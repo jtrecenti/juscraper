@@ -527,7 +527,7 @@ def _em_varios(
     varios = import_module("juscraper.utils.varios_tribunais")
     tabela: pd.DataFrame = varios.buscar_em_varios(
         metodo,
-        varios.Registro(scraper, tuple(_SCRAPERS), _classe),
+        varios.Registro(tuple(_SCRAPERS), _classe),
         tribunais,
         pesquisa,
         retomada,

@@ -1,14 +1,14 @@
 """A mesma busca em vários tribunais numa chamada só, por trás de ``jus.cjsg`` e ``jus.cjpg``.
 
-O raspador de cada sigla vem da fábrica que a fachada passa (``jus.scraper``), e as siglas de ``"todos"``
-também: a orquestração não conhece o registro dos raspadores, que mora na fachada.
+A classe de cada sigla e as siglas de ``"todos"`` vêm do :class:`Registro` que a fachada passa: a
+orquestração não conhece o registro dos raspadores, que mora na fachada.
 """
 from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, Literal, NamedTuple
+from typing import Literal, NamedTuple
 
 import pandas as pd
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, causa_original
 from juscraper.core.failures import descrever_erro, repetir_resolve
 from juscraper.core.tabelas import COLUNA_DE_DATA, juntar_tabelas
+from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.utils.params import apply_input_pipeline_search
 
 Metodo = Literal["cjsg", "cjpg"]
@@ -54,11 +55,18 @@ TODOS = "todos"
 
 
 class Registro(NamedTuple):
-    """Os raspadores da fachada: a fábrica (``jus.scraper``), as siglas de todos e a classe de cada sigla."""
+    """Os raspadores da fachada: as siglas de todos e a classe de cada sigla, que levanta para a desconhecida."""
 
-    fabrica: Callable[[str], Any]
     siglas: tuple[str, ...]
     classe: Callable[[str], type]
+
+
+class _Recusa(NamedTuple):
+    """Os tribunais que recusam a chamada: o ``ValueError`` da lista explícita e o aviso de ``"todos"``."""
+
+    siglas: set[str]
+    erro: str
+    aviso: str
 
 
 _Tabela = tuple[str, pd.DataFrame | ColetaParcialError]
@@ -84,16 +92,15 @@ def buscar_em_varios(
     """
     todos = isinstance(tribunais, str) and tribunais.strip().lower() == TODOS
     classes = _todas(metodo, registro) if todos else _classes(metodo, registro.classe, tribunais)
-    _filtros_que_faltam(metodo, classes, filtros, todos=todos)
-    recusas = _conferir_nos_schemas(metodo, classes, pesquisa, retomada, filtros)
-    _recusas_dos_schemas(metodo, recusas, classes, todos=todos)
+    _recusar_ou_tirar(metodo, classes, _filtros_que_faltam(metodo, classes, filtros), todos=todos)
+    _recusar_ou_tirar(metodo, classes, _conferir_nos_schemas(metodo, classes, pesquisa, retomada, filtros), todos=todos)
 
     tabelas: list[_Tabela] = []
     falhas: list[_Falha] = []
-    for sigla in classes:
+    for sigla, classe in classes.items():
         raspador = None
         try:
-            raspador = registro.fabrica(sigla.lower())
+            raspador = classe()
             tabelas.append((sigla, getattr(raspador, metodo)(pesquisa, **filtros, **_pasta(retomada, sigla))))
         except Exception as erro:  # noqa: BLE001 - a falha de um tribunal não descarta os outros; sobe no fim
             falhas.append((sigla, descrever_erro(erro), erro))
@@ -118,20 +125,18 @@ def _tem(classe: type, metodo: Metodo) -> bool:
     return callable(getattr(classe, metodo, None))
 
 
-def _guarda_o_chrome(classe: type) -> bool:
-    """O raspador que pode guardar o Chrome da máquina tem ``close()`` (TJGO, TSE, TJMS)."""
-    return callable(getattr(classe, "close", None))
-
-
 def _todas(metodo: Metodo, registro: Registro) -> dict[str, type]:
     """As classes do registro com o ``metodo``, pela sigla em maiúsculas.
 
-    Na ordem do registro, com as que podem abrir o Chrome no fim: numa coleta longa, a janela que pede
-    atenção não segura os outros tribunais.
+    Na ordem do registro, com as que podem abrir o Chrome da máquina (TJGO, TSE, TJMS) no fim: numa coleta
+    longa, a janela que pede atenção não segura os outros tribunais.
     """
-    classes = {sigla.upper(): registro.classe(sigla) for sigla in registro.siglas}
-    com_o_metodo = [sigla for sigla, classe in classes.items() if _tem(classe, metodo)]
-    return {sigla: classes[sigla] for sigla in sorted(com_o_metodo, key=lambda sigla: _guarda_o_chrome(classes[sigla]))}
+    classes = [(sigla.upper(), registro.classe(sigla)) for sigla in registro.siglas]
+    com_o_metodo = sorted(
+        ((sigla, classe) for sigla, classe in classes if _tem(classe, metodo)),
+        key=lambda item: issubclass(item[1], TokenNoNavegadorMixin),
+    )
+    return dict(com_o_metodo)
 
 
 def _classes(metodo: Metodo, classe: Callable[[str], type], tribunais: str | Iterable[str]) -> dict[str, type]:
@@ -174,34 +179,33 @@ def _schema(metodo: Metodo, classe: type) -> type[BaseModel]:
     return schema
 
 
-def _tirar_com_aviso(metodo: Metodo, classes: dict[str, type], siglas: Iterable[str], motivo: str) -> None:
-    """Com ``"todos"``, tira de ``classes`` os tribunais que recusam a chamada e diz quais e por quê."""
-    for sigla in set(siglas):
+def _recusar_ou_tirar(metodo: Metodo, classes: dict[str, type], recusa: _Recusa | None, *, todos: bool) -> None:
+    """``ValueError`` com a recusa; com ``"todos"``, os tribunais que recusam saem, com aviso, se algum aceita."""
+    if recusa is None:
+        return
+    if not todos or recusa.siglas == set(classes):
+        raise ValueError(f"jus.{metodo}(): {recusa.erro}")
+    for sigla in recusa.siglas:
         del classes[sigla]
-    avisar(f"jus.{metodo}('{TODOS}'): ficam de fora {motivo}")
+    avisar(f"jus.{metodo}('{TODOS}'): ficam de fora {recusa.aviso}")
 
 
-def _filtros_que_faltam(metodo: Metodo, classes: dict[str, type], filtros: dict[str, object], *, todos: bool) -> None:
-    """Os tribunais cujo schema não tem algum dos ``filtros``: ``ValueError`` na lista, aviso com ``"todos"``.
-
-    Com ``"todos"``, eles saem de ``classes``, e um ``UserWarning`` diz quais e por quê; o ``ValueError``
-    vale também com ``"todos"`` quando nenhum tribunal tem os filtros.
-    """
+def _filtros_que_faltam(metodo: Metodo, classes: dict[str, type], filtros: dict[str, object]) -> _Recusa | None:
+    """Os tribunais cujo schema não tem algum dos ``filtros``, agrupados pelo filtro."""
     faltas: dict[str, list[str]] = {}
     for nome in filtros:
         for sigla, classe in classes.items():
             if nome not in _schema(metodo, classe).model_fields:
                 faltas.setdefault(nome, []).append(sigla)
     if not faltas:
-        return
+        return None
     descricao = "; ".join(f"{nome} ({', '.join(siglas)})" for nome, siglas in faltas.items())
-    sem = {sigla for siglas in faltas.values() for sigla in siglas}
-    if not todos or sem == set(classes):
-        raise ValueError(
-            f"jus.{metodo}(): filtro que algum tribunal pedido não tem: {descricao}. "
-            "Tire o filtro ou esses tribunais da lista; nenhum pedido foi feito."
-        )
-    _tirar_com_aviso(metodo, classes, sem, f"os tribunais sem o filtro: {descricao}.")
+    return _Recusa(
+        {sigla for siglas in faltas.values() for sigla in siglas},
+        f"filtro que algum tribunal pedido não tem: {descricao}. "
+        "Tire o filtro ou esses tribunais da lista; nenhum pedido foi feito.",
+        f"os tribunais sem o filtro: {descricao}.",
+    )
 
 
 def _conferir_nos_schemas(
@@ -210,8 +214,8 @@ def _conferir_nos_schemas(
     pesquisa: str,
     retomada: str | Path | None,
     filtros: dict[str, object],
-) -> dict[str, str]:
-    """Valida a chamada pelo schema do ``metodo`` de cada tribunal e devolve as recusas, pela sigla.
+) -> _Recusa | None:
+    """Valida a chamada pelo schema do ``metodo`` de cada tribunal e junta as recusas.
 
     Os avisos do schema ficam para a chamada de cada tribunal, que os repete.
     """
@@ -231,17 +235,14 @@ def _conferir_nos_schemas(
                 )
             except (TypeError, ValueError) as erro:
                 recusas[sigla] = f"- {sigla}: {erro}"
-    return recusas
-
-
-def _recusas_dos_schemas(metodo: Metodo, recusas: dict[str, str], classes: dict[str, type], *, todos: bool) -> None:
-    """``ValueError`` com as recusas; com ``"todos"``, o tribunal que recusa sai, com aviso, se algum aceita."""
     if not recusas:
-        return
+        return None
     lista = "\n".join(recusas.values())
-    if not todos or set(recusas) == set(classes):
-        raise ValueError(f"jus.{metodo}(): a chamada foi recusada antes de qualquer pedido:\n{lista}")
-    _tirar_com_aviso(metodo, classes, recusas, f"os tribunais que recusam a chamada:\n{lista}")
+    return _Recusa(
+        set(recusas),
+        f"a chamada foi recusada antes de qualquer pedido:\n{lista}",
+        f"os tribunais que recusam a chamada:\n{lista}",
+    )
 
 
 def _com_tribunal(tabela: pd.DataFrame, sigla: str) -> pd.DataFrame:

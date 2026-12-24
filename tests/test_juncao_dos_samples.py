@@ -23,6 +23,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.core.tabelas import juntar_tabelas
+from juscraper.schemas import OutputCJPGBase, OutputCJSGBase
 from juscraper.utils.varios_tribunais import COLUNAS_COMUNS, Metodo
 from tests._helpers import classe_da_sigla
 from tests._tooling import exigir_sem_sobra
@@ -129,6 +130,12 @@ def test_samples_de_todos_os_tribunais_se_juntam(mocker, metodo):
     }
     exigir_sem_sobra("TIPOS_DIVERGENTES", TIPOS_DIVERGENTES[metodo], divergentes)
     assert {coluna: tipos for coluna, tipos in divergentes.items() if coluna not in TIPOS_DIVERGENTES[metodo]} == {}
+
+
+@pytest.mark.parametrize(("metodo", "base"), [("cjsg", OutputCJSGBase), ("cjpg", OutputCJPGBase)])
+def test_colunas_da_base_estao_entre_as_comuns(metodo, base):
+    """O schema base de saída do método não declara coluna que ``jus.cjsg``/``jus.cjpg`` não ponham na frente."""
+    assert set(base.model_fields) <= set(COLUNAS_COMUNS[metodo])
 
 
 @pytest.mark.parametrize("metodo", METODOS)

@@ -19,6 +19,7 @@ import responses
 import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
+from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.utils.varios_tribunais import COLUNAS_COMUNS
 from tests._helpers import classe_da_sigla
 
@@ -35,7 +36,7 @@ def _falsificar(mocker, respostas: dict[str, object], metodo: str = "cjsg") -> d
     return mocks
 
 
-#: Os raspadores que guardam o Chrome da máquina (têm ``close()``), que ``"todos"`` deixa para o fim.
+#: Os raspadores que podem abrir o Chrome da máquina (``TokenNoNavegadorMixin``), que ``"todos"`` deixa para o fim.
 GUARDAM_O_CHROME = ["tjms", "tjgo", "tse"]
 
 
@@ -342,8 +343,8 @@ def test_filtro_que_o_cjpg_nao_tem_e_recusado():
 # --- "todos" -----------------------------------------------------------------------------------------
 
 
-def test_guardam_o_chrome_os_raspadores_com_close():
-    assert [sigla for sigla in _SCRAPERS if callable(getattr(classe_da_sigla(sigla), "close", None))] == (
+def test_guardam_o_chrome_os_raspadores_do_mixin():
+    assert [sigla for sigla in _SCRAPERS if issubclass(classe_da_sigla(sigla), TokenNoNavegadorMixin)] == (
         GUARDAM_O_CHROME
     )
 
@@ -365,19 +366,13 @@ def test_todos_do_cjpg_sao_os_tribunais_com_sentencas():
 
 def test_todos_nao_cria_o_raspador_que_nao_vai_buscar(mocker):
     """O raspador sem o método (os agregadores, que leem token no construtor) nem é criado."""
-    _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in _com_o_metodo("cjpg")}, metodo="cjpg")
-    criados: list[str] = []
-    criar = jus.scraper
+    com_o_metodo = _com_o_metodo("cjpg")
+    _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in com_o_metodo}, metodo="cjpg")
+    for sigla in _SCRAPERS:
+        if sigla not in com_o_metodo:
+            mocker.patch.object(classe_da_sigla(sigla), "__init__", side_effect=AssertionError(f"{sigla} criado"))
 
-    def anotar(sigla: str, *args: object, **kwargs: object) -> object:
-        criados.append(sigla)
-        return criar(sigla, *args, **kwargs)
-
-    mocker.patch.object(jus, "scraper", side_effect=anotar)
-
-    jus.cjpg("todos", "dano")
-
-    assert criados == _com_o_metodo("cjpg")
+    assert jus.cjpg("todos", "dano")["tribunal"].tolist() == [sigla.upper() for sigla in com_o_metodo]
 
 
 def test_todos_deixa_de_fora_com_aviso_o_tribunal_sem_o_filtro(mocker):
