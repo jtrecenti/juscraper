@@ -51,7 +51,9 @@ def _itens(pagina: dict) -> tuple[int, list[str]]:
     return len(pagina["itens"]), pagina["itens"]
 
 
-def _baixar(pasta, portal: _Portal, paginas=None, **extra) -> pd.DataFrame:
+def _baixar(
+    pasta, portal: _Portal, paginas=None, refazer: Callable[[Retomada, int], bool] | None = None, **extra
+) -> pd.DataFrame:
     """Baixa como o ``cjsg_download`` + ``cjsg_parse`` de um raspador: abre a pasta, roda o laço e lê a pasta."""
     inp = _Entrada(paginas=paginas, retomada=pasta, **extra)
     caminho = baixar_com_retomada(
@@ -65,6 +67,7 @@ def _baixar(pasta, portal: _Portal, paginas=None, **extra) -> pd.DataFrame:
                 sleep_time=0,
                 itens_da_pagina=_itens,
                 retomada=retomada,
+                refazer=refazer,
             ),
         ),
     )
@@ -125,6 +128,26 @@ def test_coleta_completa_nao_requisita(tmp_path):
     _baixar(tmp_path, portal)
 
     assert portal.pedidas == []
+
+
+def test_refazer_pede_de_novo_so_a_pagina_marcada(tmp_path):
+    completa = _baixar(tmp_path, _Portal())
+    portal = _Portal()
+
+    refeita = _baixar(tmp_path, portal, refazer=lambda _retomada, pagina: pagina == 2)
+
+    assert portal.pedidas == [1, 2]  # a página 1 de novo, só para ler o total de agora
+    pd.testing.assert_frame_equal(refeita, completa)
+
+
+def test_refazer_que_falha_deixa_a_pagina_gravada(tmp_path):
+    """A página marcada só sai da pasta quando a nova é gravada: a falha no pedido não a tira do resultado parcial."""
+    completa = _baixar(tmp_path, _Portal())
+
+    with pytest.raises(ColetaParcialError) as erro:
+        _baixar(tmp_path, _Portal(falhar=(2,)), refazer=lambda _retomada, pagina: pagina == 2)
+
+    pd.testing.assert_frame_equal(erro.value.resultado, completa)
 
 
 def test_parametros_diferentes_levantam_antes_de_requisitar(tmp_path):
@@ -865,21 +888,6 @@ def test_descartar_tira_as_unidades_da_parte_da_leitura(tmp_path):
         assert set(retomada.gravadas()) == {1}  # a outra parte não muda
     # A janela apareceu antes da raiz: a leitura segue a ordem das partes.
     pd.testing.assert_frame_equal(_da_pasta(tmp_path, lambda _: _tabela()), _tabela("x", "raiz"))
-
-
-def test_descartar_unidade_tira_so_ela_e_so_da_parte(tmp_path):
-    inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        assert retomada is not None
-        janela = retomada.parte("2024-01-01_2024-01-31")
-        retomada.gravar(1, _tabela("a"), (1, ["a"]))
-        retomada.gravar(2, _tabela("b"), (1, ["b"]))
-        janela.gravar(1, _tabela("c"), (1, ["c"]))
-
-        retomada.descartar_unidade(1)
-
-        assert set(retomada.gravadas()) == {2}
-        assert set(janela.gravadas()) == {1}
 
 
 def test_limpar_subpartes_nao_alcanca_parte_de_nome_parecido(tmp_path):

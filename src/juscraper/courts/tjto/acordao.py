@@ -17,6 +17,7 @@ import re
 
 import requests
 
+from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
@@ -24,9 +25,6 @@ from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
 logger = logging.getLogger("juscraper.tjto")
 
 DOCUMENTO_URL = "https://jurisprudencia.tjto.jus.br/documento.php"
-
-COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna do caminho do HTML em :meth:`TJTOScraper.baixar_acordaos`."""
 
 PAUSA_ENTRE_DOCUMENTOS = 120.0
 """Segundos, no mínimo, entre dois pedidos de inteiro teor.

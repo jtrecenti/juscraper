@@ -32,7 +32,7 @@ def baixar_no_esaj(
     paginas = getattr(inp, "paginas_normalizadas", None)
 
     def baixar_o_que_falta(retomada: Retomada | None) -> str:
-        if retomada is not None and coleta_completa(retomada, paginas, None, tribunal=tribunal):
+        if retomada is not None and coleta_completa(retomada, paginas, None):
             return str(retomada.pasta)
         return baixar(retomada)
 

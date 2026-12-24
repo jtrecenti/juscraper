@@ -258,8 +258,14 @@ def motivo_que_encerra(motivos: Iterable[str | None]) -> str | None:
 
 
 def motivo_de_varios_pedidos(*motivos: str | None) -> str | None:
-    """O motivo da linha feita de vários pedidos: o que encerra o lote, se algum encerra; senão, o primeiro."""
-    return motivo_que_encerra(motivos) or next((motivo for motivo in motivos if motivo is not None), None)
+    """O motivo de vários pedidos (os de uma linha, ou as linhas de um item da retomada); ``None`` sem falha.
+
+    É o que encerra o lote, se algum encerra; senão, o primeiro passageiro; senão, o primeiro. Um motivo de
+    :data:`MOTIVOS_DEFINITIVOS` na frente do passageiro tiraria da retomada o pedido que ainda pode passar.
+    """
+    falhas = [motivo for motivo in motivos if motivo is not None]
+    passageiros = (motivo for motivo in falhas if motivo not in MOTIVOS_DEFINITIVOS)
+    return motivo_que_encerra(falhas) or next(passageiros, None) or next(iter(falhas), None)
 
 
 _MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (

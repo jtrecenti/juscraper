@@ -40,6 +40,7 @@ from juscraper.core.failures import (
     falhas_de_documentos,
     falhas_de_processos,
     linha_com_colunas,
+    motivo_de_varios_pedidos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
@@ -193,6 +194,22 @@ def test_motivo_falha_ou_inesperada(exc, esperado):
     ``resposta_inesperada``, em vez de levantar ``TypeError`` no ``except`` do lote.
     """
     assert motivo_falha_ou_inesperada(exc) == esperado
+
+
+@pytest.mark.parametrize(
+    ("motivos", "esperado"),
+    [
+        ((), None),
+        ((None, None), None),
+        (("http_404", "timeout"), "http_404"),
+        (("nao_encontrado", None), "nao_encontrado"),
+        (("nao_encontrado", "sem_acordao"), "nao_encontrado"),
+        (("nao_encontrado", "timeout"), "timeout"),
+        (("nao_encontrado", "timeout", "bloqueio_anti_bot"), "bloqueio_anti_bot"),
+    ],
+)
+def test_motivo_de_varios_pedidos_poe_o_passageiro_antes_do_definitivo(motivos, esperado):
+    assert motivo_de_varios_pedidos(*motivos) == esperado
 
 
 def test_pagina_inesperada_tem_motivo_resposta_inesperada():

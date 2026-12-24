@@ -4,6 +4,7 @@ A página 1 de ``"dano moral"`` (2025) pelo ``cjsg`` e as páginas 1 e 2 pelo
 ``cjsg_download`` são buscadas uma vez por módulo, nas fixtures; a página 1 crua
 é também a busca sem filtro contra a qual os testes de filtro contam.
 """
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -13,6 +14,7 @@ import juscraper as jus
 from juscraper.courts.tjrj.client import TJRJScraper
 from juscraper.courts.tjrj.download import _RESPOSTA
 from tests._filtros_ao_vivo import total_da_pagina_1
+from tests.tjrj._acordao_contract import ACORDAO
 
 BUSCA_2025: dict[str, Any] = {"pesquisa": "dano moral", "ano_inicio": 2025, "ano_fim": 2025}
 
@@ -30,6 +32,20 @@ def pagina_1(tjrj: TJRJScraper) -> pd.DataFrame:
 @pytest.fixture(scope="module")
 def brutos_1_e_2(tjrj: TJRJScraper) -> list:
     brutos = tjrj.cjsg_download(**BUSCA_2025, paginas=range(1, 3))
+    assert isinstance(brutos, list)
+    return brutos
+
+
+@pytest.fixture(scope="module")
+def brutos_turma_recursal(tjrj: TJRJScraper) -> list:
+    brutos = tjrj.cjsg_download(**BUSCA_2025, origem="4", paginas=1)
+    assert isinstance(brutos, list)
+    return brutos
+
+
+@pytest.fixture(scope="module")
+def brutos_so_acordaos(tjrj: TJRJScraper) -> list:
+    brutos = tjrj.cjsg_download(**BUSCA_2025, tipo_monocratica=False, paginas=1)
     assert isinstance(brutos, list)
     return brutos
 
@@ -77,9 +93,9 @@ def test_cjsg_filtro_magistrado_codigo(tjrj: TJRJScraper):
 
 
 @pytest.mark.integration
-def test_cjsg_filtro_origem(tjrj: TJRJScraper, brutos_1_e_2: list):
+def test_cjsg_filtro_origem(tjrj: TJRJScraper, brutos_1_e_2: list, brutos_turma_recursal: list):
     """Origem ``"4"``, Turma Recursal: 1.985 em 18/12/2026, todos de turmas recursais na página 1."""
-    com = tjrj.cjsg_download(**BUSCA_2025, origem="4", paginas=1)
+    com = brutos_turma_recursal
     assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
     orgaos = tjrj.cjsg_parse(com)["orgao_julgador"]
     assert len(orgaos) > 0
@@ -113,9 +129,9 @@ def test_cjsg_filtro_tipo_acordao(tjrj: TJRJScraper):
 
 
 @pytest.mark.integration
-def test_cjsg_filtro_tipo_monocratica(tjrj: TJRJScraper, brutos_1_e_2: list):
+def test_cjsg_filtro_tipo_monocratica(tjrj: TJRJScraper, brutos_1_e_2: list, brutos_so_acordaos: list):
     """Sem as monocráticas ficam só os acórdãos: 87.872 em 18/12/2026; a página sem o filtro é de monocráticas."""
-    com = tjrj.cjsg_download(**BUSCA_2025, tipo_monocratica=False, paginas=1)
+    com = brutos_so_acordaos
     assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
     assert set(tjrj.cjsg_parse(com)["tipo_documento"]) == {"Acórdão"}
 
@@ -128,3 +144,22 @@ def test_cjsg_filtro_orgao_codigo(tjrj: TJRJScraper, brutos_1_e_2: list):
     assert set(tjrj.cjsg_parse(com)["orgao_julgador"]) == {
         "DECIMA SETIMA CAMARA DE DIREITO PRIVADO (ANTIGA 26ª CÂMARA CÍVEL)"
     }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("busca", ["brutos_so_acordaos", "brutos_1_e_2", "brutos_turma_recursal"])
+def test_baixar_acordaos(tjrj: TJRJScraper, tmp_path, request, busca):
+    """O PDF da primeira decisão (acórdão, monocrática e voto) chega inteiro: do ``%PDF-`` ao ``%%EOF``."""
+    df = tjrj.cjsg_parse(request.getfixturevalue(busca))
+    resultado = tjrj.baixar_acordaos(df[df["arq_ged"].notna()].head(1), diretorio=tmp_path)
+    assert list(resultado["motivo_falha"]) == [None]
+    pdf = Path(resultado["caminho_acordao"].iloc[0]).read_bytes()
+    assert pdf.startswith(b"%PDF-")
+    assert b"%%EOF" in pdf[-1024:]
+
+
+@pytest.mark.integration
+def test_baixar_acordao(tjrj: TJRJScraper, tmp_path):
+    """A chave de um acórdão de 2024 segue valendo sem refazer a busca."""
+    caminho = tjrj.baixar_acordao(ACORDAO, diretorio=tmp_path)
+    assert Path(caminho).read_bytes().startswith(b"%PDF-")

@@ -2,7 +2,8 @@
 
 Run from repo root::
 
-    python -m tests.fixtures.capture.tjrj
+    python -m tests.fixtures.capture.tjrj                 # tudo
+    python -m tests.fixtures.capture.tjrj inteiro_teor    # só o inteiro teor
 
 Saves the live form HTML (with fresh ``__VIEWSTATE``) and the JSON XHR
 payloads under ``tests/tjrj/samples/cjsg/``. The TJRJ flow has three
@@ -16,10 +17,14 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
+import time
 from urllib.parse import parse_qs, urlparse
 
 import requests
 
+from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.courts.tjrj.acordao import INTEIRO_TEOR_URL
 from juscraper.courts.tjrj.client import TJRJScraper
 from juscraper.courts.tjrj.download import (
     _FORMULARIO,
@@ -135,8 +140,36 @@ def _capture_postback(session: requests.Session, dest, origem: str, filename: st
     logger.info("[tjrj] origem=%s postback HTML saved (bytes=%s)", origem, len(postback_resp.content))
 
 
+# Inteiro teor pelo ``ArqGed``: arquivo em ``inteiro_teor/`` e a chave.
+CENARIOS_INTEIRO_TEOR: list[tuple[str, str]] = [
+    # O acórdão (CodDoc 5371347) de ``cjsg/xhr_page_01.json``.
+    ("acordao.pdf", "0004CE35C2DDCD1C61C6476F3D33D9B16F9BC5175D1C4536"),
+    # A chave do acórdão com o último dígito trocado: "20002 - Documento inexistente".
+    ("documento_inexistente.html", "0004CE35C2DDCD1C61C6476F3D33D9B16F9BC5175D1C4537"),
+    # Chave zerada: o mesmo "Erro na obtenção do documento", com outra mensagem.
+    ("erro_na_obtencao.html", "0" * 48),
+]
+
+
+def _capture_inteiro_teor() -> None:
+    """Save the ``gedcacheweb`` answers; ``dump`` troca o PDF, que cita as partes, por um fictício."""
+    for arquivo, arq_ged in CENARIOS_INTEIRO_TEOR:
+        time.sleep(1)
+        resposta = requests.get(
+            INTEIRO_TEOR_URL, params={"UZIP": "1", "GEDID": arq_ged}, headers={"User-Agent": USER_AGENT}, timeout=60
+        )
+        resposta.raise_for_status()
+        if tem_cabecalho_pdf(resposta.content) != arquivo.endswith(".pdf"):
+            raise RuntimeError(f"inteiro_teor/{arquivo}: a resposta mudou ({resposta.content[:60]!r})")
+        dump(samples_dir_for("tjrj", "inteiro_teor") / arquivo, resposta.content)
+        logger.info("[tjrj] inteiro_teor/%s saved (bytes=%s)", arquivo, len(resposta.content))
+
+
 def main() -> None:
-    """Capture cjsg samples for TJRJ."""
+    """Capture cjsg and inteiro teor samples for TJRJ."""
+    _capture_inteiro_teor()
+    if sys.argv[1:] == ["inteiro_teor"]:
+        return
     dest = samples_dir_for("tjrj", "cjsg")
 
     typical_session = requests.Session()

@@ -16,6 +16,7 @@ de cada chamada); no TJMS, o Chrome do reCAPTCHA sai trocado por um gerador fals
 """
 from __future__ import annotations
 
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -268,6 +269,35 @@ def test_retomada_baixa_de_novo_o_arquivo_apagado(chave, mocker, tmp_path):
 
     pd.testing.assert_frame_equal(chamar(pasta), gravada)
     assert not responses.calls, "com o arquivo de volta, a pasta completa não pede nada"
+
+
+# O cpopg do eSAJ já compara o ``diretorio`` absoluto: o relativo, de outra pasta corrente, é outra busca, e a pasta
+# a recusa (``EsajCpopgScraper._cpopg_na_retomada``).
+_DIRETORIO_COMO_PASSADO = [chave for chave in CENARIOS if chave[0] not in _ESAJ or not chave[1].startswith("cpopg")]
+
+
+@pytest.mark.parametrize("chave", _DIRETORIO_COMO_PASSADO, ids=[".".join(c) for c in _DIRETORIO_COMO_PASSADO])
+@responses.activate
+def test_retomar_de_outra_pasta_corrente_acha_os_arquivos(chave, mocker, tmp_path, monkeypatch):
+    """Com ``diretorio`` relativo, o caminho vai absoluto para a pasta, e retomar de outra pasta corrente não pede nada.
+
+    Os cenários gravam os arquivos ao lado da pasta (ou nela): com a pasta relativa, o ``diretorio`` também o é.
+    """
+    mocker.patch("time.sleep")
+    chamar = CENARIOS[chave](mocker)
+    uma, outra = tmp_path / "uma", tmp_path / "outra"
+    uma.mkdir()
+    monkeypatch.chdir(uma)
+    gravada = chamar(Path("pasta"))
+    caminhos = _caminhos(gravada)
+    assert caminhos
+    assert all(Path(caminho).is_absolute() for caminho in caminhos)
+    shutil.copytree(uma / "pasta", outra / "pasta")
+    monkeypatch.chdir(outra)
+    responses.calls.reset()
+
+    pd.testing.assert_frame_equal(chamar(Path("pasta")), gravada)
+    assert not responses.calls, "os arquivos gravados existem: a pasta completa não pede nada"
 
 
 def _gravar_e_apagar_uma_peca(chave: tuple[str, str], mocker, pasta: Path) -> tuple[Chamada, pd.DataFrame, Path, bytes]:
