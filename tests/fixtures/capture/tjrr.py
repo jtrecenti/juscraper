@@ -33,6 +33,10 @@ shape:
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by ``method`` + ``scenario`` + body content.
 Samples are byte-identical to what the live backend served.
+
+O inteiro teor dos acórdãos, na ``div`` oculta do acordeão "INTEIRO TEOR",
+fica sem corte: ``tests/tjrr/test_cjsg_inteiro_teor.py`` confere que ele vai
+até a assinatura do relator (#1326).
 """
 from __future__ import annotations
 

@@ -59,6 +59,30 @@ def _coluna_do_titulo(titulo: str) -> str | None:
     return next((coluna for trecho, coluna in _COLUNA_POR_TITULO.items() if trecho in titulo), None)
 
 
+def _texto_corrido(node: HtmlElement) -> str:
+    """O texto de ``node`` como o navegador o mostra, sem HTML.
+
+    Sem cortar cada pedaço, como faria ``strip=True``: o portal marca os termos
+    da busca com ``<mark>``, e ``SIMPLES. <mark>DANO</mark> <mark>MORAL</mark>
+    NÃO`` saía ``SIMPLES.DANOMORALNÃO``. O portal separa os parágrafos só com
+    espaços duplos, que ficam.
+    """
+    return normalizar_texto(element_text(node).strip())
+
+
+# O acordeão "INTEIRO TEOR" do acórdão traz o texto inteiro numa ``div`` oculta,
+# ao lado do ``iframe`` do PDF, até a assinatura do relator. O da monocrática só
+# traz o ``iframe``, que o navegador preenche com o PDF por AJAX (#1326), e o
+# processo em segredo de justiça vem sem o acordeão.
+_INTEIRO_TEOR_CSS = 'div.ui-accordion-content div[style^="display:none"]'
+
+
+def _inteiro_teor(div: HtmlElement) -> str | None:
+    """O inteiro teor do acórdão, ou ``None`` sem a ``div`` oculta (monocrática, segredo de justiça)."""
+    oculta = css_first(div, _INTEIRO_TEOR_CSS)
+    return (_texto_corrido(oculta) or None) if oculta is not None else None
+
+
 def _parse_result_div(div: HtmlElement) -> dict:
     """Os campos de um resultado da página."""
     result = {}
@@ -74,9 +98,10 @@ def _parse_result_div(div: HtmlElement) -> dict:
         coluna = _coluna_do_titulo(title)
         if coluna is None:
             continue
-        text = element_text(text_div, strip=True)
-        result[coluna] = normalizar_texto(text) if coluna == "ementa" else text
+        result[coluna] = _texto_corrido(text_div) if coluna == "ementa" else element_text(text_div, strip=True)
 
+    if result:
+        result["inteiro_teor"] = _inteiro_teor(div)
     return result
 
 
@@ -84,7 +109,7 @@ def _parse_result_div(div: HtmlElement) -> dict:
 # resultados, as colunas saem dos rótulos que cada decisão traz.
 _COLUNAS = [
     "processo", "classe", "relator", "orgao_julgador", "data_julgamento",
-    "data_publicacao", "ementa", "tipo_decisao",
+    "data_publicacao", "ementa", "inteiro_teor", "tipo_decisao",
 ]
 
 
@@ -92,12 +117,15 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Uma linha por decisão das páginas HTML.
 
     ``tipo_decisao`` sai ``None``, com ``UserWarning``, quando a linha não diz
-    a tabela de origem.
+    a tabela de origem. O acórdão fora de segredo de justiça sem
+    ``inteiro_teor`` também avisa: de 2009 a 2026, todos o traziam (#1326), e
+    a falta indica que o portal mudou a página.
 
     Args:
         resultados_brutos: Páginas HTML, uma string por página.
     """
     registros = []
+    acordaos_sem_texto = 0
     for html in resultados_brutos:
         doc = parse_html(html)
         for div in css_select(doc, 'div[id^="resultados"]'):
@@ -105,6 +133,11 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             if registro:
                 registro["tipo_decisao"] = _tipo_decisao(div)
                 registros.append(registro)
+                acordaos_sem_texto += (
+                    registro["tipo_decisao"] == "acordao"
+                    and registro["inteiro_teor"] is None
+                    and css_first(div, "span.segredoJustica") is None
+                )
 
     if not registros:
         return pd.DataFrame(columns=_COLUNAS)
@@ -115,6 +148,11 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         avisar(
             f"TJRR: {sem_tipo} de {len(df)} linha(s) sem tipo_decisao: a linha não "
             "indica se veio da tabela de acórdãos ou da de decisões monocráticas."
+        )
+    if acordaos_sem_texto:
+        avisar(
+            f"TJRR: {acordaos_sem_texto} acórdão(s) fora de segredo de justiça sem inteiro_teor: a "
+            "página não traz o texto oculto do acordeão \"INTEIRO TEOR\", que o parser lê."
         )
 
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
