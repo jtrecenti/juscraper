@@ -102,8 +102,10 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
 
         Returns:
             Uma linha por decisão. ``ementa`` é ``None`` na decisão monocrática,
-                que o portal manda sem ela, e ``assunto`` junta os assuntos com
-                ``"; "``. ``data_julgamento`` e ``data_publicacao`` vêm vazias
+                que o portal manda sem ela. ``inteiro_teor`` é o texto que o
+                botão "Ver inteiro teor" do portal mostra, de acórdãos e
+                monocráticas, com um parágrafo por linha e sem pedido a mais.
+                ``assunto`` junta os assuntos com ``"; "``. ``data_julgamento`` e ``data_publicacao`` vêm vazias
                 (``NaT``) quando o índice não tem a data, que ele grava como
                 01/01/1970 ou ``null``; ``data_documento`` traz a data dessas
                 decisões, como vem.

@@ -153,6 +153,7 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
     """Colunas de :meth:`TJPAScraper.cjsg`."""
 
+    inteiro_teor: str | None = None
     id: int | str | None = None
     tipo: str | None = None
     area: str | None = None
