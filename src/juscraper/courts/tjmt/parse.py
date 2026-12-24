@@ -4,7 +4,7 @@ from typing import cast
 
 import pandas as pd
 
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
 
 #: Como a API grava a data que falta: 01/01/0001, o mínimo de data do .NET (``"0001-01-01T00:00:00"``).
@@ -56,14 +56,16 @@ def _inteiro_teor(item: dict, ementa: str | None) -> str | None:
 
     Nas amostras e nas sondagens de 24/12/2026, nenhuma monocrática trouxe ``documento``.
     """
-    texto = html_para_texto(item.get("documento"), preservar_quebras=True)
+    documento = campo_de_texto(item, "documento", item.get("numeroUnicoFormatado"))
+    texto = html_para_texto(documento, preservar_quebras=True)
     if not texto and item.get("tipo") == "DecisaoMonocratica":
         texto = ementa
     return texto or None
 
 
 def _mapear_resultado(item: dict) -> dict:
-    ementa = html_para_texto(item.get("conteudo") or "", preservar_quebras=True)
+    conteudo = campo_de_texto(item, "conteudo", item.get("numeroUnicoFormatado"))
+    ementa = html_para_texto(conteudo or "", preservar_quebras=True)
     return {
         "id": item.get("idDocumento"),
         "tipo": item.get("tipo"),
