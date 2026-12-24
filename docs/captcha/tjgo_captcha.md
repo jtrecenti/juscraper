@@ -36,8 +36,12 @@ widget emite o token sem clique (ver "Revalidação (2026-12-22)" e "Sondagem
 (2026-12-23)", abaixo). Desde 2026-12-23, o `cjsg` do TJGO usa esse caminho,
 como o `cjsg` do TSE e o `cpopg` do TJMS: abre o Chrome da máquina numa janela
 (`juscraper.core.token_no_navegador`), pede um token por termo, no máximo um a
-cada 3 s, e baixa as páginas por `requests`. Se o Turnstile voltar a pedir o
-clique de uma pessoa nesse Chrome, a coleta para com `TokenDoCaptchaError`.
+cada 3 s, e baixa as páginas por `requests`. Desde 2026-12-24, o raspador
+guarda o Chrome para as chamadas seguintes e só o fecha com `tjgo.close()`, na
+saída do `with`, ou quando um token falha: 14 aberturas em 7 minutos deixaram o
+IP sem resposta do Projudi (ver "Sondagem (2026-12-23)", abaixo). Se o
+Turnstile voltar a pedir o clique de uma pessoa nesse Chrome, a coleta para com
+`TokenDoCaptchaError`.
 
 Um raspador que usa o cookie de uma sessão que uma pessoa autorizou no
 próprio navegador foi esboçado (PR #1032) e abandonado: a biblioteca
@@ -137,11 +141,40 @@ anterior, com o Projudi 3.214.0 (de 2026-12-22).
 
 Nenhuma vez o Turnstile mostrou a caixa "Confirme que é humano" nesse Chrome.
 
+## Medição (2026-12-24): janela minimizada
+
+Testado a partir de um IP residencial no Brasil, num Mac, no Chrome comum da
+sondagem anterior, com a janela minimizada logo depois de aberta e um
+`turnstile.reset()` por token, sem buscas. Cada sessão abriu um Chrome, com 3
+minutos entre as sessões. "Com as flags" é o Chrome aberto também com
+`--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` e
+`--disable-background-timer-throttling`. "Timers" é quanto levam, na página,
+10 esperas seguidas de 100 ms.
+
+| Sessões | Tokens | Tempo do token (mediana) | Timers |
+| --- | --- | --- | --- |
+| 4 sem as flags, 8 tokens cada, 3 s entre eles | 32 de 32 | 2,4 s | 1,3 s a 2,7 s |
+| 5 com as flags, 8 tokens cada, 3 s entre eles | 40 de 40 | 1,4 s | 1,0 s |
+| 1 sem as flags, 30 tokens, 30 s entre eles | 30 de 30 | 2,7 s nos 20 primeiros, 5,1 s nos 10 últimos | 1,4 s a 2,8 s, e uma vez 29,8 s, perto dos 10 minutos |
+| 1 com as flags, 30 tokens, 30 s entre eles | 30 de 30 | 2,6 s nos 20 primeiros, 1,5 s nos 10 últimos | 1,0 s |
+
+Em 6 dos 132 tokens, com e sem as flags, o widget não respondeu ao reset, e o
+outro reset, 20 s depois, deu o token (21 s a 23 s no total). Nenhum token
+deixou de sair, e o Turnstile não mostrou a caixa "Confirme que é humano".
+
+Minimizado, o Chrome freia os timers da página, e depois de uns 10 minutos
+freia mais: os tokens da sessão longa sem as flags passaram de uns 2,5 s a
+4 s a 12 s. As flags deixam os timers como os de uma
+janela visível. Elas não foram adotadas: nenhuma das duas configurações perdeu
+token, e o raspador espera até 60 s por um. Se uma coleta longa com a janela
+minimizada voltar a esgotar essa espera, elas são o primeiro passo, e cabem em
+`abrir_navegador` (`juscraper.core.navegador`).
+
 ## Situação
 
 - **Raspador disponível:** 2026-04 a 2026-12-10 (o token não era conferido
   até 2026-11-12) e desde 2026-12-23, com o token gerado num Chrome comum
-- **Última verificação:** 2026-12-23
+- **Última verificação:** 2026-12-24
 - **Tipo:** Cloudflare Turnstile (num navegador controlado por automação,
   pede o clique de uma pessoa; num Chrome comum, emite o token sem clique)
 - **Backend confere o token:** sim, desde 2026-11-12
