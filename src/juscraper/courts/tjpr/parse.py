@@ -2,23 +2,19 @@
 
 import json
 import re
-from collections.abc import Callable
-from typing import TypeAlias
+from collections.abc import Collection, Mapping
+from typing import NamedTuple
 from urllib.parse import quote, urljoin
 
 import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.texto import chave_de_comparacao
-from juscraper.core.failures import falha_vira_linha
 from juscraper.core.html import HtmlElement, css_first, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 
 from .exceptions import EmentaPendenteWarning
-
-BuscarEmenta: TypeAlias = Callable[[str, str, str], str]
-"""Função ``(action_type, id_registro, criterio) -> ementa_completa`` para linhas truncadas."""
 
 PAGINA_DE_RESULTADOS = PaginaEsperada(
     "TJPR",
@@ -34,19 +30,28 @@ _CHAVE_EMENTA_PENDENTE = chave_de_comparacao(EMENTA_PENDENTE)
 
 _PORTAL = "https://portal.tjpr.jus.br"
 
-# Com ``incluir_inteiro_teor``, o download acrescenta ao fim de cada página um
-# ``script`` com o texto das decisões, pelo id. Assim a página continua uma
-# string, e a retomada grava a tabela já com o texto.
+# O download acrescenta ao fim de cada página um ``script`` com o que ela não
+# traz: as ementas completas das linhas cortadas e, com
+# ``incluir_inteiro_teor``, o texto das decisões. Assim a página continua uma
+# string, e a retomada grava a tabela já completa.
 ID_DOS_TEXTOS = "juscraper-inteiros-teores"
-# Lido no texto, e não no HTML montado, que descarta o que vem depois do
-# ``</html>``. O JSON escreve ``</`` como ``<\/``.
-_TEXTOS_RE = re.compile(rf'<script type="application/json" id="{ID_DOS_TEXTOS}">(.*?)</script>', re.DOTALL)
+ID_DAS_EMENTAS = "juscraper-ementas-completas"
 
 
-def _textos_da_pagina(html: str) -> dict[str, str | None] | None:
-    """O inteiro teor das decisões da página, pelo id; ``None`` na página baixada sem ``incluir_inteiro_teor``."""
-    anotados = _TEXTOS_RE.search(html)
-    return None if anotados is None else json.loads(anotados.group(1))
+def anotar(html: str, id_do_script: str, valores: Mapping[str, str | None]) -> str:
+    """A página de resultados com o ``script`` que :func:`_anotados` lê."""
+    # ``<\/`` mantém o JSON válido e impede que um texto com ``</script>`` feche o elemento.
+    dados = json.dumps(valores, ensure_ascii=False).replace("</", "<\\/")
+    return f'{html}<script type="application/json" id="{id_do_script}">{dados}</script>'
+
+
+def _anotados(html: str, id_do_script: str) -> dict[str, str | None] | None:
+    """O que :func:`anotar` pôs na página, de um ou mais ``script``; ``None`` sem nenhum."""
+    # Lido no texto, e não no HTML montado, que descarta o que vem depois do ``</html>``.
+    scripts = re.findall(rf'<script type="application/json" id="{id_do_script}">(.*?)</script>', html, re.DOTALL)
+    if not scripts:
+        return None
+    return {chave: valor for script in scripts for chave, valor in json.loads(script).items()}
 
 
 def _ementa_pendente(texto: str) -> bool:
@@ -100,44 +105,56 @@ def _div_por_id(container: HtmlElement, element_id: str) -> HtmlElement | None:
     return None
 
 
-def _extract_ementa(
-    ementa_td: HtmlElement,
-    id_registro: str,
-    criterio: str | None,
-    buscar_ementa: BuscarEmenta | None,
-    action_type: str = "exibirTextoCompleto",
-) -> str | None:
-    """Ementa da linha, completa quando o portal a trunca em "Leia mais..".
+class EmentaCortada(NamedTuple):
+    """Linha cuja ementa a lista corta em "Leia mais.."."""
+
+    id_registro: str
+    corte_idh: bool
+    trecho: str
+    """O começo da ementa, como a lista o mostra, sem as reticências."""
+
+    @property
+    def chave(self) -> str:
+        """O nome da ementa em :data:`ID_DAS_EMENTAS`."""
+        return _chave_da_ementa(self.id_registro, corte_idh=self.corte_idh)
+
+
+def _chave_da_ementa(id_registro: str, *, corte_idh: bool) -> str:
+    # Os casos da Corte IDH têm numeração própria, que pode repetir a do TJ.
+    return f"cidh:{id_registro}" if corte_idh else id_registro
+
+
+def _ementa_da_lista(ementa_td: HtmlElement, id_registro: str) -> tuple[str, bool]:
+    """A ementa como a lista a mostra, e se ela a corta em "Leia mais..".
 
     O texto sai do ``div#ementa<id>``, sem o link "Leia mais..", sem a nota "A
     expressão foi encontrada..." do TJ e sem a autoria das ementas da Corte
     IDH, e sem separador entre os nós: o destaque do termo buscado pode cair no
-    meio da palavra ("<span>DANO</span>S MORAIS"). Sem ``buscar_ementa`` a ementa
-    fica truncada; o ``criterio`` vazio não impede a busca da completa. A
-    decisão sem ementa (monocrática, em geral) vem com o ``div`` vazio e sai
-    ``None``, como a decisão cuja ementa o portal ainda não liberou, que vem
-    com o aviso :data:`EMENTA_PENDENTE` no lugar do texto.
+    meio da palavra ("<span>DANO</span>S MORAIS").
     """
-    truncada = "leia mais" in element_text(ementa_td).lower()
+    cortada = "leia mais" in element_text(ementa_td).lower()
     ementa_el = _div_por_id(ementa_td, f"ementa{id_registro}") if id_registro else None
     alvo = ementa_el if ementa_el is not None else ementa_td
     # Na Corte IDH o link fica dentro do ``div#ementa<id>``; no TJ, fora.
     for link in list(alvo.iter("a")):
         link.drop_tree()
-    ementa = element_text(alvo).strip()
+    return element_text(alvo).strip(), cortada
+
+
+def _extract_ementa(
+    ementa_td: HtmlElement, id_registro: str, completas: Mapping[str, str | None], *, corte_idh: bool = False
+) -> str | None:
+    """Ementa da linha: a de ``completas``, se a lista a corta e o download a completou, ou a da lista.
+
+    A decisão sem ementa (monocrática, em geral) vem com o ``div`` vazio e sai
+    ``None``, como a decisão cuja ementa o portal ainda não liberou, que vem
+    com o aviso :data:`EMENTA_PENDENTE` no lugar do texto.
+    """
+    ementa, cortada = _ementa_da_lista(ementa_td, id_registro)
     if _ementa_pendente(ementa):
         return None
-    if not truncada or not id_registro or buscar_ementa is None:
-        return ementa or None
-
-    try:
-        return buscar_ementa(action_type, id_registro, criterio or "")
-    except Exception as error:
-        # A falha de uma ementa completa não invalida os demais resultados da página; a que encerra
-        # (bloqueio) ou propaga sobe ao laço de páginas.
-        if not falha_vira_linha(error):
-            raise
-        return f"{ementa}\n[Erro ao buscar ementa completa: {error}]"
+    completa = completas.get(_chave_da_ementa(id_registro, corte_idh=corte_idh)) if cortada else None
+    return completa or ementa or None
 
 
 def _input_value(td: HtmlElement, name: str) -> str:
@@ -161,8 +178,7 @@ def _parse_row_corte_idh(
     id_caso: str,
     dados_td: HtmlElement,
     ementa_td: HtmlElement,
-    criterio: str | None,
-    buscar_ementa: BuscarEmenta | None,
+    completas: Mapping[str, str | None],
 ) -> dict[str, str | None]:
     """Linha da Corte IDH: sem processo, órgão nem relator, que o portal não tem.
 
@@ -175,7 +191,7 @@ def _parse_row_corte_idh(
         "orgao_julgador": None,
         "relator": None,
         "data_julgamento": _extract_labeled_value(dados_td, "Data Julgamento:"),
-        "ementa": _extract_ementa(ementa_td, id_caso, criterio, buscar_ementa, "exibirTextoCompletoCidh"),
+        "ementa": _extract_ementa(ementa_td, id_caso, completas, corte_idh=True),
         "id_documento": None,
         "tipo_decisao": None,
         "url_documento": None,
@@ -186,8 +202,7 @@ def _parse_row_corte_idh(
 
 def _parse_row(
     row: HtmlElement,
-    criterio: str | None,
-    buscar_ementa: BuscarEmenta | None,
+    completas: Mapping[str, str | None],
     *,
     incluir_corte_idh: bool = False,
 ) -> dict[str, str | None] | None:
@@ -204,7 +219,7 @@ def _parse_row(
     dados_td, ementa_td = cols[:2]
     if corte_idh is not None:
         id_caso = corte_idh.get("value") or ""
-        return _parse_row_corte_idh(id_caso, dados_td, ementa_td, criterio, buscar_ementa)
+        return _parse_row_corte_idh(id_caso, dados_td, ementa_td, completas)
 
     id_documento = _input_value(dados_td, "idsSelecionados")
     tipo, url = _tipo_e_url(dados_td)
@@ -213,7 +228,7 @@ def _parse_row(
         "orgao_julgador": _extract_labeled_value(dados_td, "Órgão Julgador:"),
         "relator": _extract_labeled_value(dados_td, "Relator:", use_text_sibling=True),
         "data_julgamento": _extract_labeled_value(dados_td, "Data Julgamento:", use_text_sibling=True),
-        "ementa": _extract_ementa(ementa_td, id_documento, criterio, buscar_ementa),
+        "ementa": _extract_ementa(ementa_td, id_documento, completas),
         "id_documento": id_documento or None,
         "tipo_decisao": tipo,
         "url_documento": url,
@@ -270,17 +285,35 @@ def ajustar_tabela_gravada(tabela: pd.DataFrame, *, incluir_corte_idh: bool) -> 
     return tabela[tabela["fonte"] != "Corte IDH"].drop(columns=_COLUNAS_CORTE_IDH).reset_index(drop=True)
 
 
+def _linhas_da_tabela(html: str) -> list[HtmlElement]:
+    tabela = css_first(parse_html(html), "table.resultTable.jurisprudencia")
+    return [] if tabela is None else list(tabela.iter("tr"))[1:]  # pula o cabeçalho
+
+
+def ementas_cortadas(html: str, *, incluir_corte_idh: bool) -> list[EmentaCortada]:
+    """As ementas que a página corta e que nenhum :func:`anotar` completou."""
+    anotadas: Collection[str] = _anotados(html, ID_DAS_EMENTAS) or ()
+    cortadas = []
+    for row in _linhas_da_tabela(html):
+        cols = list(row.iter("td"))
+        id_caso = _input_value(row, "idsSelecionadosCidh")
+        id_registro = id_caso or _input_value(row, "idsSelecionados")
+        if len(cols) < 2 or not id_registro or (id_caso and not incluir_corte_idh):
+            continue
+        texto, cortada = _ementa_da_lista(cols[1], id_registro)
+        if cortada:
+            cortadas.append(EmentaCortada(id_registro, bool(id_caso), texto.removesuffix("...").rstrip()))
+    return [ementa for ementa in cortadas if ementa.chave not in anotadas]
+
+
 def _ler_linhas(
-    html: str, criterio: str | None, buscar_ementa: BuscarEmenta | None, *, incluir_corte_idh: bool
+    html: str, completas: Mapping[str, str | None], *, incluir_corte_idh: bool
 ) -> tuple[list[dict[str, str | None]], int]:
     """As decisões da página e quantas delas têm a ementa pendente de liberação."""
     linhas: list[dict[str, str | None]] = []
     n_pendentes = 0
-    tabela = css_first(parse_html(html), "table.resultTable.jurisprudencia")
-    if tabela is None:
-        return linhas, n_pendentes
-    for row in list(tabela.iter("tr"))[1:]:  # pula o cabeçalho
-        linha = _parse_row(row, criterio, buscar_ementa, incluir_corte_idh=incluir_corte_idh)
+    for row in _linhas_da_tabela(html):
+        linha = _parse_row(row, completas, incluir_corte_idh=incluir_corte_idh)
         if linha is not None:
             linhas.append(linha)
             if linha["ementa"] is None and _linha_com_ementa_pendente(row):
@@ -298,18 +331,26 @@ def _avisar_sem_texto(textos_das_paginas: list[dict[str, str | None]]) -> None:
         )
 
 
+def _avisar_ementa_cortada(completas_das_paginas: list[dict[str, str | None]]) -> None:
+    """Avisa das ementas que ficaram cortadas porque o portal respondeu sem o texto."""
+    sem_texto = [chave for completas in completas_das_paginas for chave, texto in completas.items() if texto is None]
+    if sem_texto:
+        avisar(
+            f"TJPR: {len(sem_texto)} ementa(s) saem cortadas, com \"...\" no fim: o portal não trouxe o texto "
+            f"completo delas. A primeira: {sem_texto[0]}."
+        )
+
+
 def cjsg_parse(
     htmls: list[str],
-    criterio: str | None = None,
     *,
-    buscar_ementa: BuscarEmenta | None = None,
     incluir_corte_idh: bool = False,
     incluir_inteiro_teor: bool = False,
 ) -> pd.DataFrame:
     """O DataFrame do ``cjsg``, uma linha por decisão das páginas HTML.
 
-    ``buscar_ementa`` busca a ementa completa das linhas truncadas em "Leia
-    mais.."; sem ele, a ementa fica truncada, o que serve ao parse offline.
+    Não faz pedido: a ementa que a lista corta em "Leia mais.." sai completa
+    da página que ``download.completar_ementas`` anotou, e cortada das outras.
     A ementa que o portal não liberou (:data:`EMENTA_PENDENTE`) sai ``None``,
     contada num :class:`~juscraper.courts.tjpr.exceptions.EmentaPendenteWarning`.
     Das páginas baixadas com ``incluir_inteiro_teor``, sai também ``inteiro_teor``;
@@ -323,12 +364,15 @@ def cjsg_parse(
     resultados = []
     n_pendentes = 0
     textos_das_paginas = []
+    completas_das_paginas = []
     for html in htmls:
         # A página da intranet ou de erro no lugar dos resultados, que o
         # download também levanta, não é busca sem resultado.
         exigir_pagina(html, PAGINA_DE_RESULTADOS)
-        linhas, pendentes = _ler_linhas(html, criterio, buscar_ementa, incluir_corte_idh=incluir_corte_idh)
-        textos = _textos_da_pagina(html)
+        completas = _anotados(html, ID_DAS_EMENTAS) or {}
+        completas_das_paginas.append(completas)
+        linhas, pendentes = _ler_linhas(html, completas, incluir_corte_idh=incluir_corte_idh)
+        textos = _anotados(html, ID_DOS_TEXTOS)
         if textos is not None:
             textos_das_paginas.append(textos)
             for linha in linhas:
@@ -342,6 +386,7 @@ def cjsg_parse(
             EmentaPendenteWarning,
         )
     _avisar_sem_texto(textos_das_paginas)
+    _avisar_ementa_cortada(completas_das_paginas)
     com_inteiro_teor = incluir_inteiro_teor or bool(textos_das_paginas)
     colunas = _colunas(com_inteiro_teor=com_inteiro_teor, incluir_corte_idh=incluir_corte_idh)
     df = pd.DataFrame(resultados, columns=colunas)

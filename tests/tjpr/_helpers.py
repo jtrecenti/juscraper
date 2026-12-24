@@ -14,6 +14,7 @@ from responses.matchers import body_matcher
 from juscraper.courts.tjpr.download import BASE_URL, SEARCH_URL, VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, query_param_subset_matcher
+from tests.tjpr._inteiro_teor_contract import add_selecionadas
 
 __all__ = ["SEARCH_URL", "add_ementa_completa", "add_home", "add_search_page"]
 
@@ -55,16 +56,19 @@ def add_search_page(
     )
 
 
-def add_ementa_completa(*, cidh: bool = False) -> None:
-    """Resposta única para todo GET ``visualizarDecisao.do?actionType=exibirTextoCompleto``.
+def add_ementa_completa(*, cidh: bool = False, selecionadas: bool = True) -> None:
+    """As ementas completas: a página das selecionadas (salvo ``selecionadas=False``) e o GET individual.
 
-    Resposta real do id 2100000037600201 (primeira linha truncada de
+    O GET ``visualizarDecisao.do?actionType=exibirTextoCompleto`` tem uma resposta
+    única, a real do id 2100000037600201 (primeira linha truncada de
     ``results_normal_page_01.html``, busca "dano moral"), reaproveitada para
     todos os ids. Traz o destaque no meio da palavra:
     ``<span class='high'>DANO</span>S MORAIS``. Com ``cidh``, também a do
     ``exibirTextoCompletoCidh``: a do caso 120 (Comunidades Quilombolas de
     Alcântara), reaproveitada para todos os ids.
     """
+    if selecionadas:
+        add_selecionadas()
     responses.add(
         responses.GET,
         VISUALIZAR_URL,

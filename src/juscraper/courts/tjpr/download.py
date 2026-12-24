@@ -10,7 +10,6 @@ import pandas as pd
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, fragmentos_html, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     Contagem,
     Retomada,
@@ -19,13 +18,12 @@ from juscraper.utils.pagination import (
     exigir_pagina,
     extract_count_with_cascade,
     menor_pagina,
-    mensagem_de_coleta_parcial,
     parse_page_number,
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .inteiro_teor import buscar_textos, com_os_textos
-from .parse import PAGINA_DE_RESULTADOS, BuscarEmenta
+from .inteiro_teor import pagina_de_outras_decisoes, pedir_selecionadas, textos_das_pedidas
+from .parse import ID_DAS_EMENTAS, ID_DOS_TEXTOS, PAGINA_DE_RESULTADOS, EmentaCortada, anotar, ementas_cortadas
 from .schemas import InputCJSGTJPR
 
 BASE_URL = "https://portal.tjpr.jus.br/jurisprudencia/"
@@ -105,14 +103,24 @@ class TJPREmentaIndisponivelError(HTTPSemanticError):
 _TAGS_DE_PAGINA = frozenset({"html", "head", "body", "title", "script", "form", "table", "div"})
 
 
+def _texto_da_ementa(bruto: str) -> str | None:
+    """O texto da ementa, sem o destaque; ``None`` se vier vazio ou com marcação de página, como a do portal.
+
+    O termo buscado vem em ``<span class='high'>``, às vezes no meio da palavra
+    ("<span>DANO</span>S MORAIS"); por isso não há separador entre os nós.
+    """
+    fragmentos = fragmentos_html(bruto)
+    if any(isinstance(f, HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in f.iter()) for f in fragmentos):
+        return None
+    return "".join(f if isinstance(f, str) else f"{element_text(f)}{f.tail or ''}" for f in fragmentos).strip() or None
+
+
 def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: str, criterio: str) -> str:
-    """Busca o texto completo de uma ementa truncada em "Leia mais..".
+    """Busca o texto completo de uma ementa cortada em "Leia mais..", num pedido só dela.
 
     ``action_type`` é ``"exibirTextoCompleto"`` nas linhas do TJ e
     ``"exibirTextoCompletoCidh"`` nas da Corte IDH. A resposta é texto puro,
-    com quebras de linha próprias e o termo buscado em ``<span class='high'>``,
-    às vezes no meio da palavra ("<span>DANO</span>S MORAIS"); por isso o texto
-    sai sem separador entre os nós. O ``criterio`` só muda esse destaque.
+    com quebras de linha próprias. O ``criterio`` só muda o destaque, que sai.
 
     Raises:
         TJPREmentaIndisponivelError: Quando a resposta vem vazia (id que o
@@ -121,22 +129,77 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
     # ``params`` codifica o termo: "&" ou "#" num f-string cortariam o ``criterio``.
     params = {"actionType": action_type, "idProcesso": id_registro, "criterio": criterio}
     resp = request_fn("GET", VISUALIZAR_URL, params=params, headers=_XHR_HEADERS, perfil="ementa")
-    fragmentos = fragmentos_html(resp.text)
-    tem_tag_pagina = any(
-        isinstance(frag, HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in frag.iter())
-        for frag in fragmentos
-    )
-    texto = "".join(
-        frag if isinstance(frag, str) else f"{element_text(frag)}{frag.tail or ''}" for frag in fragmentos
-    ).strip()
-    if not texto or tem_tag_pagina:
+    texto = _texto_da_ementa(resp.text)
+    if texto is None:
         raise TJPREmentaIndisponivelError(f"TJPR: {action_type} de {id_registro!r} não trouxe o texto da ementa.")
     return texto
 
 
-def buscador_de_ementa(request_fn: RequestFn) -> BuscarEmenta:
-    """Liga ``request_fn`` a :func:`get_ementa_completa` no formato aceito por :func:`.parse.cjsg_parse`."""
-    return functools.partial(get_ementa_completa, request_fn)
+# A ementa na página das selecionadas; o ``div`` seguinte, com a referência, marca o fim dela.
+_EMENTA_RE = re.compile(r'<div id="ementa(\d+)">(.*?)</div>\s*<div[^>]*id="ementaRef', re.DOTALL)
+_BRANCOS_RE = re.compile(r"\s{2,}")
+
+
+def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
+    """A ementa da página das selecionadas como o portal a dá sozinha; ``None`` se não traz o ``trecho`` da lista.
+
+    A página das selecionadas mostra a ementa como foi gravada: às vezes com a
+    "DECISÃO: ACORDAM ... EMENTA:" antes, e com os espaços repetidos, que a
+    lista e o pedido individual trocam por um. Desfeitas as duas diferenças, o
+    texto é o mesmo, caractere por caractere: em 24/12/2026, nas 39 ementas
+    cortadas comparadas com o pedido individual e nas 219 que a lista traz
+    inteiras, de 9 anos entre 1998 e 2026.
+    """
+    # Antes de ler o HTML, que juntaria o ``\r\n`` numa quebra só.
+    texto = _texto_da_ementa(_BRANCOS_RE.sub(" ", bruta.replace("\xa0", " "))) or ""
+    inicio = texto.find(trecho) if trecho else -1
+    return None if inicio < 0 else texto[inicio:]
+
+
+def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: str) -> str | None:
+    acao = "exibirTextoCompletoCidh" if cortada.corte_idh else "exibirTextoCompleto"
+    try:
+        return get_ementa_completa(request_fn, acao, cortada.id_registro, criterio)
+    except TJPREmentaIndisponivelError:
+        return None  # o parser avisa, e a ementa fica como a lista a traz
+
+
+def completar_ementas(
+    html: str,
+    request_fn: RequestFn,
+    criterio: str,
+    *,
+    incluir_corte_idh: bool = False,
+    selecionadas: str | None = None,
+) -> str:
+    """A página de resultados com as ementas completas das linhas cortadas, que o parser lê.
+
+    As do TJ vêm todas de um pedido (:func:`~.inteiro_teor.pedir_selecionadas`)
+    ou de ``selecionadas``, a página dele já baixada. O pedido por linha
+    (:func:`get_ementa_completa`) fica para as da Corte IDH, que aquele não
+    aceita, e para a que não casa com o trecho da lista. A falha de um pedido
+    sobe: a página com a ementa cortada não passa por completa.
+
+    Raises:
+        PaginaInesperadaError: A página das selecionadas não traz nenhuma das
+            decisões, sinal de que o portal mudou.
+    """
+    cortadas = ementas_cortadas(html, incluir_corte_idh=incluir_corte_idh)
+    if not cortadas:
+        return html
+    ids = [cortada.id_registro for cortada in cortadas if not cortada.corte_idh]
+    brutas: dict[str, str] = {}
+    if ids:
+        brutas = dict(_EMENTA_RE.findall(pedir_selecionadas(request_fn, ids) if selecionadas is None else selecionadas))
+        if brutas.keys().isdisjoint(ids):
+            raise pagina_de_outras_decisoes(len(brutas), len(ids))
+    completas = {}
+    for cortada in cortadas:
+        bruta = "" if cortada.corte_idh else brutas.get(cortada.id_registro, "")
+        completas[cortada.chave] = _a_partir_do_trecho(bruta, cortada.trecho) or _ementa_individual(
+            request_fn, cortada, criterio
+        )
+    return anotar(html, ID_DAS_EMENTAS, completas)
 
 
 # Aspas curvas e travessão estão fora do ISO-8859-1: iriam como "?", que o portal ignora, e a busca entre
@@ -240,7 +303,7 @@ def _contagem(html: str, pagina: int = 1) -> Contagem:
     são conferidos contra ele por
     :func:`~juscraper.utils.pagination.resolve_total_pages`. O paginador não
     exibe "Página X de Y", e o maior ``pageNumber`` visível é o fim da janela
-    de links (3 na página 1), não o total. :func:`cjsg_download` lê a menor
+    de links (3 na página 1), não o total. :func:`baixar_paginas` lê a menor
     página pedida, que pode ser a última, onde "Última" vem desativada.
 
     Raises:
@@ -260,25 +323,24 @@ def _contagem(html: str, pagina: int = 1) -> Contagem:
     )
 
 
-def cjsg_download(
+def baixar_paginas(
     inp: InputCJSGTJPR,
     *,
     request_fn: RequestFn,
     ler_parcial: Callable[[list[str]], pd.DataFrame],
-    sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
     """Baixa o HTML da busca, um por página, depois de abrir a sessão (:func:`populate_session`).
 
-    Com ``inp.incluir_inteiro_teor``, cada página leva também o texto das
-    decisões do TJ que lista, de um pedido a mais
-    (:func:`~.inteiro_teor.buscar_textos`), a ``sleep_time`` da busca dela.
+    Cada página leva as ementas completas (:func:`completar_ementas`) e, com
+    ``inp.incluir_inteiro_teor``, o texto das decisões do TJ que lista, os dois
+    do mesmo pedido a mais: são 2 por página.
 
     Args:
         inp: Busca validada, repassada a :func:`build_cjsg_form_body`.
-        request_fn: Função HTTP com retry e ``raise_for_status``.
+        request_fn: Função HTTP com retry e ``raise_for_status``, que já
+            faz a pausa entre um pedido e outro.
         ler_parcial: Lê as páginas já baixadas quando uma falha depois delas.
-        sleep_time: Pausa, em segundos, entre os pedidos de página e do inteiro teor.
         retomada: Pasta da coleta retomável, aberta pelo client; com ela, cada
             página vai para a pasta como ``ler_parcial`` a lê, e o retorno é vazio.
 
@@ -302,18 +364,16 @@ def cjsg_download(
     def abrir_a_sessao() -> None:
         populate_session(request_fn, BASE_URL)
 
-    intervalo = IntervaloEntrePedidos()
-
     def _fetch_page(pagina_atual: int) -> str:
-        with intervalo.pedido(sleep_time):  # dentro do pedido do laço, não espera de novo
-            html = _pagina_de_resultados(pagina_atual)
-        if not inp.incluir_inteiro_teor:
-            return html
-        ids = [id_registro for fonte, id_registro in _linhas(html)[1] if fonte == "idsSelecionados"]
-        if not ids:
-            return com_os_textos(html, {})
-        with intervalo.pedido(sleep_time):
-            return com_os_textos(html, buscar_textos(request_fn, ids))
+        html = _pagina_de_resultados(pagina_atual)
+        selecionadas = None
+        if inp.incluir_inteiro_teor:
+            ids = [id_registro for fonte, id_registro in _linhas(html)[1] if fonte == "idsSelecionados"]
+            selecionadas = pedir_selecionadas(request_fn, ids) if ids else ""
+            html = anotar(html, ID_DOS_TEXTOS, textos_das_pedidas(selecionadas, ids))
+        return completar_ementas(
+            html, request_fn, inp.pesquisa, incluir_corte_idh=inp.incluir_corte_idh, selecionadas=selecionadas
+        )
 
     def _pagina_de_resultados(pagina_atual: int) -> str:
         abrir_a_sessao()
@@ -330,20 +390,10 @@ def cjsg_download(
         functools.partial(_contagem, pagina=menor_pagina(paginas)),
         OpcoesDoLaco(
             tribunal="TJPR",
-            sleep_time=sleep_time,
+            sleep_time=0,  # a pausa é a de ``request_fn``, que vale também para os pedidos dentro da página
             ler_parcial=ler_parcial,
-            mensagem_parcial=_mensagem_parcial,
             itens_da_pagina=_linhas,
             itens="linhas",
             retomada=retomada,
-            intervalo=intervalo,
         ),
-    )
-
-
-def _mensagem_parcial(faltando: list[int], n_baixadas: int, exc: Exception) -> str:
-    """Texto do ``ColetaParcialError``: o padrão, com o aviso das ementas truncadas no parcial."""
-    return mensagem_de_coleta_parcial("TJPR cjsg", faltando, n_baixadas, exc) + (
-        " No parcial, as ementas longas vêm truncadas em \"Leia mais..\": o portal acabou de falhar, "
-        "e a ementa completa custaria uma requisição por linha."
     )

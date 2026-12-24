@@ -13,8 +13,8 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, PaginaInesperadaError
-from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL, com_os_textos, ler_textos
-from juscraper.courts.tjpr.parse import cjsg_parse
+from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL, ler_textos
+from juscraper.courts.tjpr.parse import ID_DOS_TEXTOS, anotar, cjsg_parse
 from tests._helpers import load_sample
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 from tests.tjpr._inteiro_teor_contract import (
@@ -37,11 +37,11 @@ def _pedidos_do_texto() -> list[responses.Call]:
     return [call for call in responses.calls if call.request.url == SELECIONADAS_URL]
 
 
-def _add_busca() -> None:
+def _add_busca(*, selecionadas: bool = False) -> None:
     add_home()
     add_search_page(PESQUISA, 1, PAGINA_1)
     add_search_page(PESQUISA, 2, PAGINA_2)
-    add_ementa_completa(cidh=True)
+    add_ementa_completa(cidh=True, selecionadas=selecionadas)
 
 
 def test_sample_traz_o_texto_ate_a_assinatura():
@@ -90,13 +90,14 @@ def test_id_tipo_e_url_de_cada_decisao(sample, tipos):
 
 
 @responses.activate
-def test_cjsg_padrao_nao_pede_o_texto():
-    _add_busca()
+def test_cjsg_padrao_nao_traz_o_texto():
+    """Sem a opção, o pedido das selecionadas leva só as decisões de ementa cortada, 39 das 40."""
+    _add_busca(selecionadas=True)
 
     df = jus.scraper("tjpr").cjsg(PESQUISA, paginas=1)
 
     assert "inteiro_teor" not in df.columns
-    assert _pedidos_do_texto() == []
+    assert [len(ids_pedidos(call.request)) for call in _pedidos_do_texto()] == [39]
 
 
 @responses.activate
@@ -118,8 +119,9 @@ def test_cjsg_com_inteiro_teor_faz_um_pedido_por_pagina(pausas):
     assert df.loc[df["fonte"] == "Corte IDH", ["inteiro_teor", "id_documento", "url_documento"]].isna().all().all()
     pedidos = [ids_pedidos(call.request) for call in _pedidos_do_texto()]
     assert pedidos == [list(tj["id_documento"][:40]), list(tj["id_documento"][40:])]
-    # Entre a busca e o texto, e entre o texto e a página seguinte.
-    assert pausas == [2, 2, 2]
+    assert not tj["ementa"].str.contains(r"\.\.\.$").any()
+    # Uma antes de cada pedido depois da home: as 2 buscas, os 2 textos e as 15 ementas cortadas da Corte IDH.
+    assert pausas == [2] * 19
 
 
 @responses.activate
@@ -175,7 +177,7 @@ def test_decisao_publicada_sem_texto_sai_none_sem_aviso():
     html = load_sample("tjpr", PAGINA_1)
     ids = cjsg_parse([html])["id_documento"]
 
-    df = cjsg_parse([com_os_textos(html, dict.fromkeys(ids, ""))])
+    df = cjsg_parse([anotar(html, ID_DOS_TEXTOS, dict.fromkeys(ids, ""))])
 
     assert df["inteiro_teor"].isna().all()
 
@@ -245,7 +247,7 @@ def test_retomada_completa_a_pagina_que_ficou_sem_o_texto(tmp_path):
 
 @responses.activate
 def test_pasta_sem_o_texto_nao_serve_a_busca_com_ele(tmp_path):
-    _add_busca()
+    _add_busca(selecionadas=True)
     tjpr = jus.scraper("tjpr")
     tjpr.cjsg(PESQUISA, paginas=1, retomada=tmp_path)
 

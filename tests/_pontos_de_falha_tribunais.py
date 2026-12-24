@@ -25,7 +25,6 @@ import requests
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
-from juscraper.core.html import css_first, parse_html
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.sessao import CompressaoNaoSuportadaError
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
@@ -45,7 +44,6 @@ from juscraper.courts._esaj.parse import ler_diretorio
 from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
-from juscraper.courts.tjpr.parse import _extract_ementa
 from juscraper.courts.tjrr import download as tjrr_download
 from juscraper.courts.tjrr.download import _BaixarPdfs, _Monocratica
 from juscraper.courts.tjsp import cposg_parse
@@ -224,7 +222,7 @@ def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monke
 
 
 # ---------------------------------------------------------------------------
-# TJMG, TJPR
+# TJMG
 # ---------------------------------------------------------------------------
 
 
@@ -263,17 +261,6 @@ def _lista_de_pecas_do_stf(
         warnings.simplefilter("ignore", UserWarning)  # o aviso das falhas tem teste em tests/stf
         subiu = sobe_ou(exc, lambda: stf.listar_pecas(incidentes))
     return subiu or (LINHA if pedidos == incidentes else ENCERRA)
-
-
-def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
-    """A ementa truncada; o pedido da completa levanta ``exc``. A linha fica com a truncada e o aviso."""
-    celula = css_first(parse_html('<td><div id="ementa1">Texto truncado</div><a>Leia mais..</a></td>'), "td")
-    assert celula is not None
-    ementa: list[str | None] = []
-    subiu = sobe_ou(exc, lambda: ementa.append(_extract_ementa(celula, "1", "dano", levantar(exc))))
-    if subiu:
-        return subiu
-    return LINHA if ementa[0] and "Erro ao buscar ementa completa" in ementa[0] else "sem aviso"
 
 
 # ---------------------------------------------------------------------------
@@ -412,7 +399,6 @@ PONTOS: dict[str, Ponto] = {
     "courts/_esaj/parse.py:ler_diretorio": Ponto(esperado_sem_encerramento, _leitura_do_diretorio),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
-    "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),
     "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),
     "courts/_esaj/cpopg_download.py:_PecasPublicas.baixar": Ponto(

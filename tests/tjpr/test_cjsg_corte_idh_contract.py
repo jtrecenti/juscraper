@@ -36,10 +36,10 @@ IDS_CORTE_IDH_TRUNCADOS = {
 
 
 def _buscas_completas() -> list[tuple[str, str, str]]:
-    """``(actionType, idProcesso, criterio)`` de cada GET a ``visualizarDecisao.do``."""
+    """``(actionType, idProcesso, criterio)`` de cada GET da ementa de uma linha."""
     buscas = []
     for url in urls_enviadas():
-        if url.startswith(VISUALIZAR_URL):
+        if "exibirTextoCompleto" in url:
             q = parse_qs(urlsplit(url).query, keep_blank_values=True)
             buscas.append((q["actionType"][0], q["idProcesso"][0], q["criterio"][0]))
     return buscas
@@ -98,7 +98,7 @@ def test_cjsg_sem_incluir_corte_idh_mantem_o_contrato_anterior(mocker):
 
 
 def test_cjsg_parse_incluir_corte_idh_extrai_os_campos_da_linha():
-    """Sem ``buscar_ementa``, a ementa fica truncada como nas linhas do TJ."""
+    """Sem ``completar_ementas``, a ementa fica truncada como nas linhas do TJ."""
     df = cjsg_parse([load_sample("tjpr", "cjsg/single_page.html")], incluir_corte_idh=True)
 
     assert df.columns.tolist() == COLUNAS_COM_CORTE_IDH
@@ -118,8 +118,8 @@ def test_cjsg_parse_incluir_corte_idh_extrai_os_campos_da_linha():
 def test_cjsg_sem_termo_completa_as_ementas_do_tj_e_da_corte_idh(mocker):
     """Busca sem termo (``pesquisa=""``) também completa as ementas truncadas.
 
-    Sample real da busca vazia: 3 linhas do TJ e 9 da Corte IDH em "Leia
-    mais..". O portal manda ``criterio`` vazio, e o texto vem inteiro.
+    Sample real da busca vazia: 3 linhas do TJ, num pedido só, e 9 da Corte
+    IDH, uma por pedido, com o ``criterio`` vazio.
     """
     mocker.patch("time.sleep")
     add_home()
@@ -131,10 +131,9 @@ def test_cjsg_sem_termo_completa_as_ementas_do_tj_e_da_corte_idh(mocker):
         df = jus.scraper("tjpr").cjsg("", paginas=1, incluir_corte_idh=True)
 
     assert len(df) == 50
-    assert not df["ementa"].str.contains("Leia mais|Erro ao buscar").any()
+    assert not df["ementa"].str.contains(r"Leia mais|\.\.\.$").any()
     assert sorted(_buscas_completas()) == sorted(
-        [("exibirTextoCompleto", i, "") for i in ("2100000040060902", "2100000039933592", "2100000039781812")]
-        + [("exibirTextoCompletoCidh", i, "") for i in ("122", "121", "106", "117", "120", "119", "118", "116", "115")]
+        [("exibirTextoCompletoCidh", i, "") for i in ("122", "121", "106", "117", "120", "119", "118", "116", "115")]
     )
 
 

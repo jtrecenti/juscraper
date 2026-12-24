@@ -1,6 +1,8 @@
 """O portal do inteiro teor do TJPR nos contratos offline: o texto de várias decisões e o arquivo de uma."""
 from __future__ import annotations
 
+import functools
+import re
 from urllib.parse import parse_qsl
 
 import pandas as pd
@@ -19,11 +21,34 @@ def ids_pedidos(request) -> list[str]:
     return [valor for nome, valor in parse_qsl(str(request.body)) if nome == "idsSelecionados"]
 
 
-def pagina_das_selecionadas(ids: list[str], *, texto: str = '<div id="texto{id}">Voto de {id}.<br/>É como voto.</div>'):
-    """Uma página das selecionadas no formato do sample, com um ``texto`` por decisão."""
+@functools.cache
+def trechos_da_lista() -> dict[str, str]:
+    """O começo das ementas cortadas nos samples da busca, pelo id, sem o destaque do termo."""
+    trechos = {}
+    for nome in ("results_normal_page_01", "results_normal_page_02", "single_page", "results_sem_termo"):
+        for id_, trecho in re.findall(
+            r'<div id="ementa(\d+)">((?:(?!</div>).)*)\.\.\.</div>', load_sample("tjpr", f"cjsg/{nome}.html"), re.DOTALL
+        ):
+            trechos[id_] = re.sub(r"</?span[^>]*>", "", trecho).strip()
+    return trechos
+
+
+def fim_da_ementa(id_documento: str) -> str:
+    """O que a lista corta da ementa da decisão."""
+    return f"e o fim da ementa de {id_documento}."
+
+
+def pagina_das_selecionadas(
+    ids: list[str], *, texto: str = '<div id="texto{id}">Voto de {id}.<br/>É como voto.</div>'
+) -> str:
+    """Uma página das selecionadas no formato do sample, com a ementa inteira e um ``texto`` por decisão."""
+    da_lista = trechos_da_lista()
     trechos = (
         f'<input type="checkbox" name="idsSelecionadosImp" value="{i}">'
-        f"<b>Segredo de Justiça:</b>\n Não</td><td>{texto.replace('{id}', i)}\n</td>"
+        f"<b>Segredo de Justiça:</b>\n Não</td><td>"
+        f'<div id="ementa{i}">DECISÃO: ACORDAM.\r\nEMENTA: {da_lista.get(i, "")}  {fim_da_ementa(i)}</div>\n'
+        f'<div style="display: none;" id="ementaRef{i}">(TJPR)</div></td><td>'
+        f"{texto.replace('{id}', i)}\n</td>"
         for i in ids
     )
     return f"<html><body>{''.join(trechos)}</body></html>"

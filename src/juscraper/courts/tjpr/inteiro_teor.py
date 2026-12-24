@@ -16,7 +16,6 @@ acórdão, os votos vencidos) de 2018 em diante; as de 1998, 2004 e 2008 não t�
 from __future__ import annotations
 
 import html as html_lib
-import json
 import logging
 import re
 from collections.abc import Collection
@@ -38,8 +37,6 @@ from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperada
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
-
-from .parse import ID_DOS_TEXTOS
 
 logger = logging.getLogger("juscraper.tjpr")
 
@@ -111,37 +108,37 @@ def ler_textos(html: str) -> dict[str, str | None]:
     return textos
 
 
-def buscar_textos(request_fn: RequestFn, ids: Collection[str]) -> dict[str, str | None]:
-    """O texto das decisões ``ids`` (até 50), num pedido só; ver :func:`ler_textos`.
-
-    Raises:
-        PaginaInesperadaError: O portal devolveu outras decisões. A seleção
-            fica na sessão, e o texto sairia na linha errada ou em nenhuma.
-        BotChallengeBlockedError: O CloudFront bloqueou o pedido.
-    """
-    resp = request_fn(
+def pedir_selecionadas(request_fn: RequestFn, ids: Collection[str]) -> str:
+    """A página com as decisões ``ids`` (até 50): a ementa completa e o texto de cada uma, num pedido só."""
+    return request_fn(
         "POST",
         SELECIONADAS_URL,
         data=[*_CAMPOS_DAS_SELECIONADAS, *(("idsSelecionados", i) for i in ids)],
         perfil="inteiro_teor",
-        on_response=conferir_bloqueio,
+    ).text
+
+
+def pagina_de_outras_decisoes(n_trazidas: int, n_pedidas: int) -> PaginaInesperadaError:
+    """O erro da página das selecionadas que não traz as decisões pedidas."""
+    return PaginaInesperadaError(
+        f"TJPR: a página do inteiro teor trouxe {n_trazidas} decisão(ões), e não as {n_pedidas} pedidas.",
+        tribunal="TJPR",
+        etapa="inteiro teor",
+        url=SELECIONADAS_URL,
     )
-    textos = ler_textos(resp.text)
+
+
+def textos_das_pedidas(html: str, ids: Collection[str]) -> dict[str, str | None]:
+    """:func:`ler_textos` da página de :func:`pedir_selecionadas`, conferida.
+
+    Raises:
+        PaginaInesperadaError: O portal devolveu outras decisões. A seleção
+            fica na sessão, e o texto sairia na linha errada ou em nenhuma.
+    """
+    textos = ler_textos(html)
     if textos.keys() != set(ids):
-        raise PaginaInesperadaError(
-            f"TJPR: a página do inteiro teor trouxe {len(textos)} decisão(ões), e não as {len(set(ids))} pedidas.",
-            tribunal="TJPR",
-            etapa="inteiro teor",
-            url=SELECIONADAS_URL,
-        )
+        raise pagina_de_outras_decisoes(len(textos), len(set(ids)))
     return textos
-
-
-def com_os_textos(html: str, textos: dict[str, str | None]) -> str:
-    """A página de resultados com o ``script`` que o parser lê (:data:`~.parse.ID_DOS_TEXTOS`)."""
-    # ``<\/`` mantém o JSON válido e impede que um texto com ``</script>`` feche o elemento.
-    dados = json.dumps(textos, ensure_ascii=False).replace("</", "<\\/")
-    return f'{html}<script type="application/json" id="{ID_DOS_TEXTOS}">{dados}</script>'
 
 
 # --- arquivo da decisão ---
