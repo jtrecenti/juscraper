@@ -10,120 +10,7 @@ Estadual), cujo alias e `api_publica_tjdft`.
 
 from collections import defaultdict
 
-from ...common.cnj import clean_cnj
-
-ID_JUSTICA_TRIBUNAL_TO_ALIAS = {
-    # Justiça Estadual (id_justica="8")
-    # O código do tribunal segue a ordem alfabética do nome da UF, não da
-    # sigla: Mato Grosso (11), Mato Grosso do Sul (12), Minas Gerais (13).
-    # Conferido ao vivo: o índice ``api_publica_tjmg`` traz CNJs ``.8.13.``.
-    ("8", "01"): "api_publica_tjac",  # TJAC
-    ("8", "02"): "api_publica_tjal",  # TJAL
-    ("8", "03"): "api_publica_tjap",  # TJAP
-    ("8", "04"): "api_publica_tjam",  # TJAM
-    ("8", "05"): "api_publica_tjba",  # TJBA
-    ("8", "06"): "api_publica_tjce",  # TJCE
-    ("8", "07"): "api_publica_tjdft",  # TJDFT
-    ("8", "08"): "api_publica_tjes",  # TJES
-    ("8", "09"): "api_publica_tjgo",  # TJGO
-    ("8", "10"): "api_publica_tjma",  # TJMA
-    ("8", "11"): "api_publica_tjmt",  # TJMT
-    ("8", "12"): "api_publica_tjms",  # TJMS
-    ("8", "13"): "api_publica_tjmg",  # TJMG
-    ("8", "14"): "api_publica_tjpa",  # TJPA
-    ("8", "15"): "api_publica_tjpb",  # TJPB
-    ("8", "16"): "api_publica_tjpr",  # TJPR
-    ("8", "17"): "api_publica_tjpe",  # TJPE
-    ("8", "18"): "api_publica_tjpi",  # TJPI
-    ("8", "19"): "api_publica_tjrj",  # TJRJ
-    ("8", "20"): "api_publica_tjrn",  # TJRN
-    ("8", "21"): "api_publica_tjrs",  # TJRS
-    ("8", "22"): "api_publica_tjro",  # TJRO
-    ("8", "23"): "api_publica_tjrr",  # TJRR
-    ("8", "24"): "api_publica_tjsc",  # TJSC
-    ("8", "25"): "api_publica_tjse",  # TJSE
-    ("8", "26"): "api_publica_tjsp",  # TJSP
-    ("8", "27"): "api_publica_tjto",  # TJTO
-    # Justiça Federal (id_justica="4")
-    ("4", "01"): "api_publica_trf1",  # TRF1
-    ("4", "02"): "api_publica_trf2",  # TRF2
-    ("4", "03"): "api_publica_trf3",  # TRF3
-    ("4", "04"): "api_publica_trf4",  # TRF4
-    ("4", "05"): "api_publica_trf5",  # TRF5
-    ("4", "06"): "api_publica_trf6",  # TRF6
-    # Justiça do Trabalho (id_justica="5")
-    ("5", "00"): "api_publica_tst",  # TST
-    ("5", "01"): "api_publica_trt1",  # TRT1 (RJ)
-    ("5", "02"): "api_publica_trt2",  # TRT2 (SP capital + Grande SP)
-    ("5", "03"): "api_publica_trt3",  # TRT3 (MG)
-    ("5", "04"): "api_publica_trt4",  # TRT4 (RS)
-    ("5", "05"): "api_publica_trt5",  # TRT5 (BA)
-    ("5", "06"): "api_publica_trt6",  # TRT6 (PE)
-    ("5", "07"): "api_publica_trt7",  # TRT7 (CE)
-    ("5", "08"): "api_publica_trt8",  # TRT8 (PA/AP)
-    ("5", "09"): "api_publica_trt9",  # TRT9 (PR)
-    ("5", "10"): "api_publica_trt10",  # TRT10 (DF/TO)
-    ("5", "11"): "api_publica_trt11",  # TRT11 (AM/RR)
-    ("5", "12"): "api_publica_trt12",  # TRT12 (SC)
-    ("5", "13"): "api_publica_trt13",  # TRT13 (PB)
-    ("5", "14"): "api_publica_trt14",  # TRT14 (RO/AC)
-    ("5", "15"): "api_publica_trt15",  # TRT15 (Campinas/SP interior)
-    ("5", "16"): "api_publica_trt16",  # TRT16 (MA)
-    ("5", "17"): "api_publica_trt17",  # TRT17 (ES)
-    ("5", "18"): "api_publica_trt18",  # TRT18 (GO)
-    ("5", "19"): "api_publica_trt19",  # TRT19 (AL)
-    ("5", "20"): "api_publica_trt20",  # TRT20 (SE)
-    ("5", "21"): "api_publica_trt21",  # TRT21 (RN)
-    ("5", "22"): "api_publica_trt22",  # TRT22 (PI)
-    ("5", "23"): "api_publica_trt23",  # TRT23 (MT)
-    ("5", "24"): "api_publica_trt24",  # TRT24 (MS)
-    # Justiça Eleitoral (id_justica="6")
-    # Os IDs CNJ 01..27 seguem a mesma ordem alfabética usada na Justiça
-    # Estadual (id_justica="8"), conforme Resolução CNJ 65/2008.
-    ("6", "00"): "api_publica_tse",  # TSE
-    ("6", "01"): "api_publica_tre-ac",  # TRE-AC
-    ("6", "02"): "api_publica_tre-al",  # TRE-AL
-    ("6", "03"): "api_publica_tre-ap",  # TRE-AP
-    ("6", "04"): "api_publica_tre-am",  # TRE-AM
-    ("6", "05"): "api_publica_tre-ba",  # TRE-BA
-    ("6", "06"): "api_publica_tre-ce",  # TRE-CE
-    ("6", "07"): "api_publica_tre-df",  # TRE-DF (``tre-dft`` devolve 404; ver docstring)
-    ("6", "08"): "api_publica_tre-es",  # TRE-ES
-    ("6", "09"): "api_publica_tre-go",  # TRE-GO
-    ("6", "10"): "api_publica_tre-ma",  # TRE-MA
-    ("6", "11"): "api_publica_tre-mt",  # TRE-MT
-    ("6", "12"): "api_publica_tre-ms",  # TRE-MS
-    ("6", "13"): "api_publica_tre-mg",  # TRE-MG
-    ("6", "14"): "api_publica_tre-pa",  # TRE-PA
-    ("6", "15"): "api_publica_tre-pb",  # TRE-PB
-    ("6", "16"): "api_publica_tre-pr",  # TRE-PR
-    ("6", "17"): "api_publica_tre-pe",  # TRE-PE
-    ("6", "18"): "api_publica_tre-pi",  # TRE-PI
-    ("6", "19"): "api_publica_tre-rj",  # TRE-RJ
-    ("6", "20"): "api_publica_tre-rn",  # TRE-RN
-    ("6", "21"): "api_publica_tre-rs",  # TRE-RS
-    ("6", "22"): "api_publica_tre-ro",  # TRE-RO
-    ("6", "23"): "api_publica_tre-rr",  # TRE-RR
-    ("6", "24"): "api_publica_tre-sc",  # TRE-SC
-    ("6", "25"): "api_publica_tre-se",  # TRE-SE
-    ("6", "26"): "api_publica_tre-sp",  # TRE-SP
-    ("6", "27"): "api_publica_tre-to",  # TRE-TO
-    # Justiça Militar da União (id_justica="7"). As Auditorias das 12
-    # Circunscrições Judiciárias Militares (CJMs, 1º grau) ficam no mesmo índice
-    # do STM: conferido ao vivo, ``api_publica_stm`` traz CNJs ``.7.01.`` a ``.7.12.``.
-    ("7", "00"): "api_publica_stm",  # STM
-    **{("7", f"{cjm:02d}"): "api_publica_stm" for cjm in range(1, 13)},  # 1ª a 12ª CJM
-    # Justiça Militar Estadual (id_justica="9"): o código é o da UF na
-    # Justiça Estadual, como o ``.9.26.`` dos CNJs do ``api_publica_tjmsp``.
-    ("9", "13"): "api_publica_tjmmg",  # TJMMG (MG)
-    ("9", "21"): "api_publica_tjmrs",  # TJMRS (RS)
-    ("9", "26"): "api_publica_tjmsp",  # TJMSP (SP)
-    # Conselhos: id_justica 3
-    ("3", "00"): "api_publica_cnj",  # CNJ
-    # Tribunais Superiores (id_justica="1", "2")
-    ("1", "00"): "api_publica_stf",  # STF
-    ("2", "00"): "api_publica_stj",  # STJ
-}
+from ...common.cnj import TRIBUNAL_DO_SEGMENTO, clean_cnj
 
 
 def alias_do_cnj(numero: str) -> str | None:
@@ -270,6 +157,14 @@ TRIBUNAL_TO_ALIAS = {
     "TJMRS": "api_publica_tjmrs",
     "TJMSP": "api_publica_tjmsp",
 }
+
+ID_JUSTICA_TRIBUNAL_TO_ALIAS = {chave: TRIBUNAL_TO_ALIAS[sigla] for chave, sigla in TRIBUNAL_DO_SEGMENTO.items()}
+"""O alias do índice pelo segmento e tribunal do CNJ (``J``, ``TR``), pela sigla de
+:data:`~juscraper.common.cnj.TRIBUNAL_DO_SEGMENTO`, a tabela única do tribunal do número.
+
+Conferido ao vivo: ``api_publica_tjmg`` traz CNJs ``.8.13.``; ``api_publica_stm``, os ``.7.01.`` a
+``.7.12.`` das Auditorias; ``api_publica_tjmsp``, os ``.9.26.``.
+"""
 
 # Inverso de ``TRIBUNAL_TO_ALIAS``: rotula as linhas de ``contar_processos`` com a sigla do tribunal.
 ALIAS_TO_TRIBUNAL = {alias: sigla for sigla, alias in TRIBUNAL_TO_ALIAS.items()}

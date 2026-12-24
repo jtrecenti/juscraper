@@ -8,7 +8,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar, cast
 
 import pandas as pd
 
@@ -31,10 +31,12 @@ COLUNAS_COMUNS: tuple[str, ...] = (
 )
 """As colunas que abrem a tabela de ``jus.cjsg``, nesta ordem, presentes mesmo quando nenhum tribunal as traz."""
 
-_Tabela = tuple[str, pd.DataFrame | ColetaParcialError]
-"""A tabela de um tribunal pela sigla; a do tribunal que falhou no meio é o erro, lido em ``.resultado``."""
+_T = TypeVar("_T")
 
-_Falha = tuple[str, str, Exception]
+Resultado = tuple[str, object]
+"""O resultado de um tribunal pela sigla; o do que falhou no meio é o ``ColetaParcialError``, lido em ``.resultado``."""
+
+Falha = tuple[str, str, Exception]
 """A falha de um tribunal: a sigla, a descrição do erro para a mensagem e o erro."""
 
 
@@ -54,26 +56,40 @@ def cjsg_em_varios(
     _recusar_filtros_que_faltam(raspadores, filtros)
     _conferir_nos_schemas(raspadores, pesquisa, retomada, filtros)
 
-    tabelas: list[_Tabela] = []
-    falhas: list[_Falha] = []
+    tabelas, falhas = um_tribunal_por_vez(
+        "jus.cjsg()", raspadores, lambda sigla, raspador: raspador.cjsg(pesquisa, **filtros, **pasta(retomada, sigla))
+    )
+    if not falhas:
+        return _juntar(tabelas)
+    raise falha_parcial("jus.cjsg()", tabelas, falhas, retomada, lambda: _juntar(tabelas)) from falhas[0][2]
+
+
+def um_tribunal_por_vez(
+    rotulo: str, raspadores: dict[str, Any], coletar: Callable[[str, Any], object]
+) -> tuple[list[Resultado], list[Falha]]:
+    """Chama ``coletar(sigla, raspador)`` de cada tribunal, na ordem, e guarda o que cada um deu.
+
+    A falha de um tribunal não descarta os outros: vai para a lista das falhas, com
+    a sigla numa nota, e o ``ColetaParcialError`` entra também nos resultados, com o parcial.
+    """
+    resultados: list[Resultado] = []
+    falhas: list[Falha] = []
     for sigla, raspador in raspadores.items():
         try:
-            tabelas.append((sigla, raspador.cjsg(pesquisa, **filtros, **_pasta(retomada, sigla))))
+            resultados.append((sigla, coletar(sigla, raspador)))
         except Exception as erro:  # noqa: BLE001 - a falha de um tribunal não descarta os outros; sobe no fim
             falhas.append((sigla, descrever_erro(erro), erro))
-            erro.add_note(f"jus.cjsg(): falha no {sigla}.")
+            erro.add_note(f"{rotulo}: falha no {sigla}.")
             if isinstance(erro, ColetaParcialError):
-                tabelas.append((sigla, erro))
+                resultados.append((sigla, erro))
         finally:
             # O raspador que abre o Chrome da máquina (TJGO, TSE) o guarda até ``close()``: fecha na vez seguinte.
             if callable(fechar := getattr(raspador, "close", None)):
                 fechar()
-    if not falhas:
-        return _juntar(tabelas)
-    raise _falha_parcial(tabelas, falhas, retomada) from falhas[0][2]
+    return resultados, falhas
 
 
-def _pasta(retomada: str | Path | None, sigla: str) -> dict[str, Path]:
+def pasta(retomada: str | Path | None, sigla: str) -> dict[str, Path]:
     """O ``retomada`` do tribunal: a subpasta com a sigla dele, ou nada sem ``retomada``."""
     return {"retomada": Path(retomada) / sigla.lower()} if retomada is not None else {}
 
@@ -140,7 +156,7 @@ def _conferir_nos_schemas(
                     f"jus.cjsg() no {sigla}",
                     pesquisa=pesquisa,
                     paginas=filtros.get("paginas"),
-                    kwargs={**datas, **_pasta(retomada, sigla)},
+                    kwargs={**datas, **pasta(retomada, sigla)},
                     conferir_pesquisa=True,
                 )
             except (TypeError, ValueError) as erro:
@@ -156,12 +172,9 @@ def _com_tribunal(tabela: pd.DataFrame, sigla: str) -> pd.DataFrame:
     return tabela
 
 
-def _juntar(tabelas: list[_Tabela]) -> pd.DataFrame:
+def _juntar(tabelas: list[Resultado]) -> pd.DataFrame:
     """Junta as tabelas com a coluna ``tribunal`` e :data:`COLUNAS_COMUNS` na frente, presentes mesmo vazias."""
-    lidas = [
-        _com_tribunal(_parcial(tabela) if isinstance(tabela, ColetaParcialError) else tabela, sigla)
-        for sigla, tabela in tabelas
-    ]
+    lidas = [_com_tribunal(lido("jus.cjsg()", tabela, pd.DataFrame), sigla) for sigla, tabela in tabelas]
     colunas = list(dict.fromkeys([*COLUNAS_COMUNS, *(coluna for tabela in lidas for coluna in tabela.columns)]))
     junta = juntar_tabelas(lidas, pd.DataFrame())
     for coluna in colunas:
@@ -172,23 +185,32 @@ def _juntar(tabelas: list[_Tabela]) -> pd.DataFrame:
     return _texto_ausente_como_none(junta[colunas])
 
 
-def _parcial(erro: ColetaParcialError) -> pd.DataFrame:
-    """O que o tribunal que falhou no meio coletou; a leitura que falha (a pasta da retomada apagada) dá tabela vazia.
+def lido(rotulo: str, resultado: object, vazio: Callable[[], _T]) -> _T:
+    """O resultado de um tribunal; no que falhou no meio (o ``ColetaParcialError``), o parcial dele.
 
-    Assim a falha da leitura de um tribunal não leva as tabelas dos outros; ela fica numa nota do erro dele.
+    A leitura do parcial que falha (a pasta da retomada apagada) dá ``vazio()``: a falha da leitura de um
+    tribunal não leva os resultados dos outros; ela fica numa nota do erro dele.
     """
+    if not isinstance(resultado, ColetaParcialError):
+        return cast("_T", resultado)
     try:
-        return erro.resultado
+        return cast("_T", resultado.resultado)
     except Exception as falha:  # noqa: BLE001 - a leitura do parcial de um tribunal não derruba os outros
-        erro.add_note(f"jus.cjsg(): o parcial deste tribunal não pôde ser lido: {descrever_erro(falha)}.")
-        return pd.DataFrame()
+        resultado.add_note(f"{rotulo}: o parcial deste tribunal não pôde ser lido: {descrever_erro(falha)}.")
+        return vazio()
 
 
-def _falha_parcial(tabelas: list[_Tabela], falhas: list[_Falha], retomada: str | Path | None) -> ColetaParcialError:
-    """O ``ColetaParcialError`` com a tabela do que foi coletado, lida no primeiro acesso a ``resultado``."""
+def falha_parcial(
+    rotulo: str,
+    resultados: list[Resultado],
+    falhas: list[Falha],
+    retomada: str | Path | None,
+    juntar: Callable[[], pd.DataFrame],
+) -> ColetaParcialError:
+    """O ``ColetaParcialError`` com a junção do coletado (``juntar()``), lida no primeiro acesso a ``resultado``."""
     falharam = "; ".join(f"{sigla}: {descricao}" for sigla, descricao, _ in falhas)
-    deram_certo = [sigla for sigla, tabela in tabelas if not isinstance(tabela, ColetaParcialError)]
-    parciais = [sigla for sigla, tabela in tabelas if isinstance(tabela, ColetaParcialError)]
+    deram_certo = [sigla for sigla, resultado in resultados if not isinstance(resultado, ColetaParcialError)]
+    parciais = [sigla for sigla, resultado in resultados if isinstance(resultado, ColetaParcialError)]
     partes = [f"completos: {', '.join(deram_certo)}"] if deram_certo else []
     if parciais:
         partes.append(f"o parcial de {', '.join(parciais)}")
@@ -200,7 +222,7 @@ def _falha_parcial(tabelas: list[_Tabela], falhas: list[_Falha], retomada: str |
     if definitivas:
         dicas.append(f"A falha de {', '.join(definitivas)} não se resolve repetindo a mesma chamada.")
     return ColetaParcialError(
-        " ".join([f"jus.cjsg(): falhou {falharam}. {traz}.", *dicas]),
-        resultado=lambda: _juntar(tabelas),
+        " ".join([f"{rotulo}: falhou {falharam}. {traz}.", *dicas]),
+        resultado=juntar,
         falhas=[(None, None, erro) for _, _, erro in falhas],
     )
