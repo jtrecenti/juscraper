@@ -180,7 +180,8 @@ def test_falha_de_um_tribunal_nao_descarta_os_outros(mocker):
         {"tjsp": _tabela(["1"]), "tjrj": falha, "tjpr": parcial, "tjsc": _tabela(["2"])},
     )
 
-    with pytest.raises(ColetaParcialError, match=r"falhou TJRJ \(RuntimeError: portal fora do ar\)") as info:
+    mensagem = r"falhou TJRJ: RuntimeError\('portal fora do ar'\); TJPR: ColetaParcialError"
+    with pytest.raises(ColetaParcialError, match=mensagem) as info:
         jus.cjsg(["tjsp", "tjrj", "tjpr", "tjsc"], "dano")
 
     erro = info.value

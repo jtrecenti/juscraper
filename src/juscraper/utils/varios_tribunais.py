@@ -14,6 +14,7 @@ import pandas as pd
 
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.failures import descrever_erro
 from juscraper.utils.params import apply_input_pipeline_search
 
 COLUNAS_COMUNS: tuple[str, ...] = (
@@ -30,6 +31,9 @@ COLUNAS_COMUNS: tuple[str, ...] = (
 
 _Tabela = tuple[str, pd.DataFrame | ColetaParcialError]
 """A tabela de um tribunal pela sigla; a do tribunal que falhou no meio é o erro, lido em ``.resultado``."""
+
+_Falha = tuple[str, str, Exception]
+"""A falha de um tribunal: a sigla, a descrição do erro para a mensagem e o erro."""
 
 
 def cjsg_em_varios(
@@ -49,18 +53,18 @@ def cjsg_em_varios(
     _conferir_nos_schemas(raspadores, pesquisa, retomada, filtros)
 
     tabelas: list[_Tabela] = []
-    falhas: list[tuple[str, Exception]] = []
+    falhas: list[_Falha] = []
     for sigla, raspador in raspadores.items():
         try:
             tabelas.append((sigla, raspador.cjsg(pesquisa, **filtros, **_pasta(retomada, sigla))))
         except Exception as erro:  # noqa: BLE001 - a falha de um tribunal não descarta os outros; sobe no fim
+            falhas.append((sigla, descrever_erro(erro), erro))
             erro.add_note(f"jus.cjsg(): falha no {sigla}.")
-            falhas.append((sigla, erro))
             if isinstance(erro, ColetaParcialError):
                 tabelas.append((sigla, erro))
     if not falhas:
         return _juntar(tabelas)
-    raise _falha_parcial(tabelas, falhas, retomada) from falhas[0][1]
+    raise _falha_parcial(tabelas, falhas, retomada) from falhas[0][2]
 
 
 def _pasta(retomada: str | Path | None, sigla: str) -> dict[str, Path]:
@@ -163,24 +167,18 @@ def _juntar(tabelas: list[_Tabela]) -> pd.DataFrame:
     return _texto_ausente_como_none(junta[colunas])
 
 
-def _falha_parcial(
-    tabelas: list[_Tabela], falhas: list[tuple[str, Exception]], retomada: str | Path | None
-) -> ColetaParcialError:
+def _falha_parcial(tabelas: list[_Tabela], falhas: list[_Falha], retomada: str | Path | None) -> ColetaParcialError:
     """O ``ColetaParcialError`` com a tabela do que foi coletado, lida no primeiro acesso a ``resultado``."""
-    falharam = "; ".join(f"{sigla} ({type(erro).__name__}: {erro})" for sigla, erro in falhas)
+    falharam = "; ".join(f"{sigla}: {descricao}" for sigla, descricao, _ in falhas)
     deram_certo = [sigla for sigla, tabela in tabelas if not isinstance(tabela, ColetaParcialError)]
     parciais = [sigla for sigla, tabela in tabelas if isinstance(tabela, ColetaParcialError)]
     partes = [f"completos: {', '.join(deram_certo)}"] if deram_certo else []
     if parciais:
         partes.append(f"o parcial de {', '.join(parciais)}")
     traz = f".resultado traz {' e '.join(partes)}" if partes else ".resultado vem vazio"
-    repetir = (
-        " Repita a chamada com a mesma retomada para baixar só o que falta."
-        if retomada is not None
-        else ""
-    )
+    repetir = " Repita a chamada com a mesma retomada para baixar só o que falta." if retomada is not None else ""
     return ColetaParcialError(
         f"jus.cjsg(): falhou {falharam}. {traz}.{repetir}",
         resultado=lambda: _juntar(tabelas),
-        falhas=[(None, None, erro) for _, erro in falhas],
+        falhas=[(None, None, erro) for _, _, erro in falhas],
     )
