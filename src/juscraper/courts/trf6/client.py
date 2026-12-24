@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Iterable
-from typing import Any, NamedTuple
+from collections.abc import Iterable, Mapping
+from typing import Any, ClassVar, NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -35,6 +35,7 @@ from ...utils.consulta_em_lote import (
     linhas_de_processos,
     seguidos,
 )
+from ...utils.consulta_padrao import Padronizar
 from ...utils.pagination import (
     OpcoesDaPasta,
     PastaDeRetomada,
@@ -45,6 +46,7 @@ from ...utils.pagination import (
 )
 from ...utils.params import raise_on_extra_kwargs
 from .download import DETALHE, HEADERS, fetch_detail
+from .padrao import padronizar_cpopg
 from .parse import COLUNAS_DETALHE, parse_detail
 from .schemas import InputCpopgTRF6
 
@@ -76,6 +78,8 @@ class TRF6Scraper(BaseScraper):
     """Raspador do TRF6: consulta pública do eproc (1º grau)."""
 
     BASE_URL = "https://eproc1g.trf6.jus.br/eproc/"
+    #: Leva a saída do ``cpopg`` ao formato comum de ``jus.cpopg`` (:mod:`juscraper.utils.consulta_padrao`).
+    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_cpopg}
 
     def __init__(
         self,

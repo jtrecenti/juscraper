@@ -18,7 +18,7 @@ import re
 import requests
 
 from juscraper.common.celula import texto_da_celula
-from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
+from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
@@ -79,7 +79,7 @@ def conteudo_do_pdf(resposta: requests.Response, arq_ged: str) -> bytes:
 LOTE_ACORDAOS = DownloadEmLote(
     origem="cjsg",
     colunas=("arq_ged",),
-    coluna_caminho="caminho_acordao",
+    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de inteiro teor",
     logger=logger,
     rotulo=lambda linha: rotulo_da_linha(linha, "processo", "cod_documento", "arq_ged"),

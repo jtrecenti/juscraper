@@ -2358,6 +2358,7 @@ erro, qualquer que seja o método:
 |---|---|
 | `nao_encontrado` | A fonte diz que o item não existe (cada raspador documenta o sinal que lê). |
 | `entrada_invalida` | A linha de entrada não tem um valor utilizável (CNJ, data, código); nada foi pedido. |
+| `sem_consulta` | O tribunal do número não tem a consulta no juscraper (`jus.cpopg` e `jus.cposg`); nada foi pedido. |
 | `http_<status>` | O pedido falhou com esse status HTTP. |
 | `retry_esgotado_<status>` | O servidor respondeu um status que permite nova tentativa até as tentativas acabarem. |
 | `timeout` | A resposta não chegou a tempo; o tempo limite do perfil pode ser curto demais. |

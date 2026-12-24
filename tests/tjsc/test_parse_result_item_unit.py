@@ -55,6 +55,16 @@ ITENS_COM_VARIANTES = """\
     <div class="resValue">01/07/2025</div>
   </div>
 
+  <div class="resultadoItem" id="primeiro-grau-magistrado">
+    <div class="resLabel">MAGISTRADO</div>
+    <div class="resValue">Juiz Carlos</div>
+  </div>
+
+  <div class="resultadoItem" id="primeiro-grau-magistrada">
+    <div class="resLabel">MAGISTRADA</div>
+    <div class="resValue">Juíza Diana</div>
+  </div>
+
   <div class="resultadoItem" id="truncated-pairs">
     <div class="resLabel">UF</div>
     <div class="resLabel">RELATOR</div>
@@ -140,6 +150,12 @@ def test_parse_result_item_preserves_partial_matching():
     }
 
 
+@pytest.mark.parametrize(("item", "nome"), [("magistrado", "Juiz Carlos"), ("magistrada", "Juíza Diana")])
+def test_parse_result_item_magistrado_do_primeiro_grau_vai_a_relator(item, nome):
+    """As sentenças e os despachos do primeiro grau trazem MAGISTRADO ou MAGISTRADA no lugar de RELATOR."""
+    assert _parse_result_item(_sample_items()[f"primeiro-grau-{item}"]) == {"relator": nome}
+
+
 def test_parse_result_item_pareia_cada_rotulo_com_o_valor_seguinte():
     """Cada rótulo fica com o ``resValue`` que o segue; rótulo sem valor próprio sai.
 
@@ -154,12 +170,12 @@ def test_parse_result_item_pareia_cada_rotulo_com_o_valor_seguinte():
 def test_cjsg_parse_manager_drops_items_without_ementa_or_processo():
     """Items with neither ``ementa`` nor ``processo`` do not become rows.
 
-    ``partial-labels`` and ``truncated-pairs`` are dropped; the other three stay.
+    ``partial-labels``, ``truncated-pairs`` and the two ``primeiro-grau`` items are dropped; the other three stay.
     """
     with pytest.warns(UserWarning, match=r"3 registro\(s\) sem número de processo"):
         df = cjsg_parse_manager([ITENS_COM_VARIANTES])
 
-    assert len(_sample_items()) == 5
+    assert len(_sample_items()) == 7
     assert len(df) == 3
     assert df["ementa"].notna().all()
 
