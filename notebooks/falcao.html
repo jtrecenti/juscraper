@@ -503,12 +503,12 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 21)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 22)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_92756/3884074537.py:4: UserWarning: A ordem de relevância do Falcao (mais_relevante) varia entre chamadas da mesma busca: páginas requisitadas em momentos diferentes podem repetir ou omitir documentos. Para coleta de várias páginas, use ordenacao='menos_recente' com data_juntada_fim fechado no passado, ou confira duplicatas no resultado.
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_90797/3884074537.py:4: UserWarning: A ordem de relevância do Falcao (mais_relevante) varia entre chamadas da mesma busca: páginas requisitadas em momentos diferentes podem repetir ou omitir documentos. Para coleta de várias páginas, use ordenacao='menos_recente' com data_juntada_fim fechado no passado, ou confira duplicatas no resultado.
   df = falcao.listar_decisoes("dano moral", paginas=2, tamanho_pagina=10)
-Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31s/it]
+Falcao/acordaos: 100%|██████████| 2/2 [00:20&lt;00:00, 20.97s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -540,7 +540,6 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <th>textoAcordao</th>
       <th>ementa</th>
       <th>...</th>
-      <th>idDocumentoAcordao</th>
       <th>referenciaLegislativa</th>
       <th>prioridades</th>
       <th>score</th>
@@ -550,6 +549,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <th>data_juntada</th>
       <th>classe</th>
       <th>classe_sigla</th>
+      <th>inteiro_teor</th>
     </tr>
   </thead>
   <tbody>
@@ -566,7 +566,6 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>&lt;table width="100%" cellspacing="2" cellpaddin...</td>
       <td>DANO MORAL COLETIVO. CARACTERIZAÇÃO. Comprovad...</td>
       <td>...</td>
-      <td>52519235</td>
       <td>[art_186_ccb, art_794_clt, trt3, eca, art_319_...</td>
       <td>None</td>
       <td>163.56393</td>
@@ -576,6 +575,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>2020-07-09</td>
       <td>Recurso Ordinário Trabalhista</td>
       <td>ROT</td>
+      <td>PODER JUDICIÁRIO\nJUSTIÇA DO TRABALHO\nTRIBUNA...</td>
     </tr>
     <tr>
       <th>1</th>
@@ -590,7 +590,6 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>&lt;table width="100%" cellspacing="2" cellpaddin...</td>
       <td>None</td>
       <td>...</td>
-      <td>54012484</td>
       <td>[trt3, prgf_2_art_791_clt, art_477_clt, iv_prg...</td>
       <td>None</td>
       <td>161.79614</td>
@@ -600,6 +599,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>2020-08-07</td>
       <td>Agravo de Petição</td>
       <td>AP</td>
+      <td>PODER JUDICIÁRIO\nJUSTIÇA DO TRABALHO\nTRIBUNA...</td>
     </tr>
     <tr>
       <th>2</th>
@@ -614,7 +614,6 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>&lt;html&gt;\n&nbsp;&nbsp;&lt;head&gt;\n&nbsp;&nbsp;&nbsp;&nbsp;&lt;style&gt;\n&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&lt;!--\n&nbsp;&nbsp; ...</td>
       <td>PROCEDIMENTO DE CONTROLE ADMINISTRATIVO. TRT d...</td>
       <td>...</td>
-      <td>e70315f87fe4b814d1066dd2ae86b328</td>
       <td>[art_24_resolucao_csjt_68_10, resolucao_cnj_83...</td>
       <td>None</td>
       <td>161.42017</td>
@@ -624,10 +623,11 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>2017-03-30</td>
       <td>Procedimento de Controle Administrativo</td>
       <td>CSJT-PCA</td>
+      <td>A C Ó R D Ã O\n(Conselho Superior da Justiça d...</td>
     </tr>
   </tbody>
 </table>
-<p>3 rows × 21 columns</p>
+<p>3 rows × 22 columns</p>
 </div></div></div>
 </div>
 </section>
@@ -660,7 +660,8 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
  'data_julgamento',
  'data_juntada',
  'classe',
- 'classe_sigla']
+ 'classe_sigla',
+ 'inteiro_teor']
 </pre></div>
 </div>
 </div>
@@ -702,7 +703,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 21)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 22)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -734,7 +735,6 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <th>textoAcordao</th>
       <th>ementa</th>
       <th>...</th>
-      <th>idDocumentoAcordao</th>
       <th>referenciaLegislativa</th>
       <th>prioridades</th>
       <th>score</th>
@@ -744,6 +744,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <th>data_juntada</th>
       <th>classe</th>
       <th>classe_sigla</th>
+      <th>inteiro_teor</th>
     </tr>
   </thead>
   <tbody>
@@ -760,7 +761,6 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>&lt;!DOCTYPE html&gt;&lt;html xmlns="http://www.w3.org/...</td>
       <td>AGRAVO EM AGRAVO DE INSTRUMENTO EM RECURSO DE ...</td>
       <td>...</td>
-      <td>fc34ba2ee76e19dd51779e85d17f274b</td>
       <td>[art_389_cpc, art_896_clt, sumula_126_tst, art...</td>
       <td>None</td>
       <td>NaN</td>
@@ -770,6 +770,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>2023-12-26</td>
       <td>Agravo de Instrumento em Recurso de Revista</td>
       <td>AIRR</td>
+      <td>Poder Judiciário\nJustiça do Trabalho\nTribuna...</td>
     </tr>
     <tr>
       <th>1</th>
@@ -782,9 +783,8 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>22</td>
       <td>8ª Turma</td>
       <td>&lt;![CDATA[&lt;p align="justify"&gt;&lt;b&gt;A C Ó R D Ã O&lt;/...</td>
-      <td>&lt;![CDATA[\nRECURSO DE REVISTA -REGÊNCIA PELA L...</td>
+      <td>RECURSO DE REVISTA -REGÊNCIA PELA LEI N° 13.46...</td>
       <td>...</td>
-      <td>aa6472419237b828bfa9396814a1ecec</td>
       <td>[art_896_clt, art_7_cf, i_prgf_1_art_896_clt, ...</td>
       <td>None</td>
       <td>NaN</td>
@@ -794,6 +794,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>2023-12-26</td>
       <td>Recurso de Revista</td>
       <td>RR</td>
+      <td>A C Ó R D Ã O\n(8ª Turma)\nGMSPM/lcs/\nRECURSO...</td>
     </tr>
     <tr>
       <th>2</th>
@@ -808,7 +809,6 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>&lt;!DOCTYPE html&gt;&lt;html xmlns="http://www.w3.org/...</td>
       <td>AGRAVO DE INSTRUMENTO EM RECURSO DE REVISTA DO...</td>
       <td>...</td>
-      <td>1fac777f2b238bdaffdc786c5b4347dd</td>
       <td>[v_sumula_331_tst, art_896_clt, i_prgf_1_art_8...</td>
       <td>None</td>
       <td>NaN</td>
@@ -818,6 +818,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>2023-12-26</td>
       <td>Agravo de Instrumento em Recurso de Revista</td>
       <td>AIRR</td>
+      <td>Poder Judiciário\nJustiça do Trabalho\nTribuna...</td>
     </tr>
     <tr>
       <th>3</th>
@@ -832,7 +833,6 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>&lt;!DOCTYPE html&gt;&lt;html xmlns="http://www.w3.org/...</td>
       <td>AGRAVO DE INSTRUMENTO EM RECURSO DE REVISTA IN...</td>
       <td>...</td>
-      <td>66f00d3318ee717e73ad5619c740809e</td>
       <td>[i_prgf_1_art_896_clt, iii_prgf_1_art_896_clt,...</td>
       <td>None</td>
       <td>NaN</td>
@@ -842,6 +842,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>2023-12-26</td>
       <td>Agravo de Instrumento em Recurso de Revista</td>
       <td>AIRR</td>
+      <td>Poder Judiciário\nJustiça do Trabalho\nTribuna...</td>
     </tr>
     <tr>
       <th>4</th>
@@ -854,9 +855,8 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>22</td>
       <td>8ª Turma</td>
       <td>&lt;![CDATA[&lt;p align="justify"&gt;A C Ó R D Ã O&lt;br/&gt;...</td>
-      <td>&lt;![CDATA[\n7ª Turma\nGMAAB/GP/dao\nAGRAVO EM R...</td>
+      <td>7ª Turma\nGMAAB/GP/dao\nAGRAVO EM RECURSO DE R...</td>
       <td>...</td>
-      <td>e12d133d21853f9d128db32b62049d89</td>
       <td>[prgf_1_art_896_clt, sumula_126_tst, trt9, ii_...</td>
       <td>None</td>
       <td>NaN</td>
@@ -866,10 +866,11 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
       <td>2023-12-26</td>
       <td>Agravo de Instrumento em Recurso de Revista</td>
       <td>AIRR</td>
+      <td>A C Ó R D Ã O\n7ª Turma\nGMAAB/GP/dao\nAGRAVO ...</td>
     </tr>
   </tbody>
 </table>
-<p>5 rows × 21 columns</p>
+<p>5 rows × 22 columns</p>
 </div></div></div>
 </div>
 </section>
@@ -889,7 +890,7 @@ Falcao/acordaos: 100%|██████████| 2/2 [00:01&lt;00:00,  1.31
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>sentencas: (10, 21)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>sentencas: (10, 22)
 precedentes: (10, 72)
 </pre></div>
 </div>
@@ -931,15 +932,15 @@ precedentes: (10, 72)
     </tr>
     <tr>
       <th>2</th>
-      <td>TRT19-idIAC-4-13215-TRT19</td>
-      <td>precedentes</td>
-      <td>TRT19</td>
-    </tr>
-    <tr>
-      <th>3</th>
       <td>TRT9-idTema88-IUJ_52_TRT9</td>
       <td>precedentes</td>
       <td>TRT9</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>TRT19-idIAC-4-13215-TRT19</td>
+      <td>precedentes</td>
+      <td>TRT19</td>
     </tr>
     <tr>
       <th>4</th>
@@ -977,7 +978,7 @@ precedentes: (10, 72)
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>files: ['acordaos_0001.json']
 quantidadeTotal: 10000
 raw keys: ['documentos', 'quantidadeTotal', 'temasTopFive']
-parsed: (10, 21)
+parsed: (10, 22)
 </pre></div>
 </div>
 </div>
@@ -1077,7 +1078,7 @@ parsed: (10, 21)
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Checked on 2026-12-23
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Checked on 2026-12-24
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -1132,7 +1133,7 @@ parsed: (10, 21)
       <td>TST</td>
       <td>data_juntada</td>
       <td>2016-01-07</td>
-      <td>2026-12-22</td>
+      <td>2026-12-23</td>
     </tr>
     <tr>
       <th>3</th>

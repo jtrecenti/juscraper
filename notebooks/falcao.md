@@ -32,13 +32,13 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 21)
+(20, 22)
 ```
 
 ```myst-ansi
-/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_92756/3884074537.py:4: UserWarning: A ordem de relevância do Falcao (mais_relevante) varia entre chamadas da mesma busca: páginas requisitadas em momentos diferentes podem repetir ou omitir documentos. Para coleta de várias páginas, use ordenacao='menos_recente' com data_juntada_fim fechado no passado, ou confira duplicatas no resultado.
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_90797/3884074537.py:4: UserWarning: A ordem de relevância do Falcao (mais_relevante) varia entre chamadas da mesma busca: páginas requisitadas em momentos diferentes podem repetir ou omitir documentos. Para coleta de várias páginas, use ordenacao='menos_recente' com data_juntada_fim fechado no passado, ou confira duplicatas no resultado.
   df = falcao.listar_decisoes("dano moral", paginas=2, tamanho_pagina=10)
-Falcao/acordaos: 100%|██████████| 2/2 [00:01<00:00,  1.31s/it]
+Falcao/acordaos: 100%|██████████| 2/2 [00:20<00:00, 20.97s/it]
 ```
 
 ## Colunas disponíveis
@@ -78,7 +78,7 @@ df_filtrado.head()
 ```
 
 ```myst-ansi
-(10, 21)
+(10, 22)
 ```
 
 ## Outras coleções
@@ -97,7 +97,7 @@ df_sum[["processo", "colecao", "tribunal"]].head()
 ```
 
 ```myst-ansi
-sentencas: (10, 21)
+sentencas: (10, 22)
 precedentes: (10, 72)
 ```
 
@@ -125,7 +125,7 @@ with tempfile.TemporaryDirectory() as tmp:
 files: ['acordaos_0001.json']
 quantidadeTotal: 10000
 raw keys: ['documentos', 'quantidadeTotal', 'temasTopFive']
-parsed: (10, 21)
+parsed: (10, 22)
 ```
 
 ## Retomar uma coleta interrompida
@@ -223,5 +223,5 @@ pd.DataFrame(linhas)
 ```
 
 ```myst-ansi
-Checked on 2026-12-23
+Checked on 2026-12-24
 ```
