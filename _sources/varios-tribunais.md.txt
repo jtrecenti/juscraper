@@ -35,7 +35,7 @@ Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz um
 
 Mesmo nome não quer dizer mesmo valor. A classe sai "Apelação Cível" num tribunal, "APELAÇÃO CÍVEL" em outro e "AC - Apelação Cível" num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o TJBA, por exemplo). Confira os valores antes de comparar tribunais.
 
-O nome por extenso do TJRS ("Tribunal de Justiça do RS") sai em `nome_tribunal`, como no `cjsg` do próprio TJRS.
+No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `cjsg` do TJRS, separa: "Tribunal de Justiça do RS", "Turmas Recursais" e "Tribunal de Alçada do RS", o tribunal extinto em 1998. Numa busca por "dano" sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre `nome_tribunal == "Tribunal de Justiça do RS"`.
 
 ## Os parâmetros
 
@@ -119,7 +119,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJRN | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos | 10 | Na ementa; ignora "e" e "ou" minúsculos |
 | TJRO | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 10 | `termo_exato` põe aspas |
 | TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
-| TJRS | Sem filtro de tipo nem de instância | 10 | Na ementa; aspas sem fechar dão erro do portal |
+| TJRS | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `nome_tribunal` | 10 | Na ementa; aspas sem fechar dão erro do portal |
 | TJSC | Sem filtro de tipo; inclui turmas recursais | 10 | Na ementa |
 | TJTO | Só acórdãos de 2º grau | 20 | Sem regra documentada |
 | TRF3 | Só acórdãos do TRF3, sem as turmas recursais | 10 | Operadores do portal; "e" entre as palavras |

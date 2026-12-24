@@ -696,8 +696,9 @@ mudança, elas continuam com `numero_processo`, e só as páginas novas trazem
 
 ### TJRS `cjsg`: de `tribunal` para `nome_tribunal` (depois da 0.7.0)
 
-O nome por extenso do tribunal (“Tribunal de Justiça do RS”), que o portal
-chama `nome_tribunal`, sai na coluna `nome_tribunal`, e não mais em `tribunal`.
+O nome do tribunal de onde vem a decisão (“Tribunal de Justiça do RS”,
+“Turmas Recursais” ou “Tribunal de Alçada do RS”), que o portal chama
+`nome_tribunal`, sai na coluna `nome_tribunal`, e não mais em `tribunal`.
 A coluna `tribunal` fica para a sigla que `jus.cjsg` acrescenta (`"TJRS"`), e
 nenhum `cjsg` a traz.
 

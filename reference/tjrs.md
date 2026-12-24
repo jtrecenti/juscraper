@@ -96,7 +96,10 @@ Pesquisa jurisprudência do TJRS.
     vistas em 24/12/2026, de 2021 a 2026; nas de 1998, o portal não
     o traz, e `inteiro_teor` sai vazio. `documento_tiff` é um
     código do portal, preenchido nas decisões de 2005 vistas e
-    `0` nas de 2010 em diante.
+    `0` nas de 2010 em diante. `nome_tribunal` diz de onde vem
+    a decisão: `"Tribunal de Justiça do RS"`, `"Turmas
+    Recursais"` ou `"Tribunal de Alçada do RS"`; a busca traz as
+    três.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
