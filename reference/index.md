@@ -125,7 +125,7 @@ de nomes no TJMG. Para eles, chame o `cjsg` de cada tribunal e junte as
 tabelas com `pd.concat`.
 
 O TJGO e o TSE abrem o Chrome da máquina; `jus.cjsg` o fecha ao fim da
-vez de cada um.
+vez de cada um. Com `"todos"`, os dois entram, no fim da busca.
 
 Antes do primeiro pedido, a chamada é conferida em todos os tribunais pelo
 schema de cada um: o filtro que algum tribunal não tem, o termo que o
@@ -137,8 +137,13 @@ desse tribunal.
 
 * **Parâmetros:**
   * **tribunais** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Iterable* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Siglas de [`scraper()`](#juscraper.scraper) dos raspadores com `cjsg`, como
-    `"tjsp"` ou `["tjsp", "tjrj"]`. O STF e o Falcão buscam
-    jurisprudência por `listar_decisoes` e ficam de fora.
+    `"tjsp"` ou `["tjsp", "tjrj"]`, ou `"todos"`, todos os
+    raspadores com `cjsg`, na ordem de [`scraper()`](#juscraper.scraper), com os que
+    abrem o Chrome no fim. O STF e o Falcão buscam jurisprudência
+    por `listar_decisoes` e ficam de fora. Com `"todos"`, o
+    tribunal sem um dos filtros informados, ou cujo schema recusa a
+    chamada, sai da busca, e um `UserWarning` diz quais e por quê;
+    o `ValueError` só sai quando nenhum tribunal aceita a chamada.
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo de busca, enviado a cada portal como ele o recebe.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *np.integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based de cada tribunal; `None` baixa todas. A
     página tem tamanho diferente em cada portal.
@@ -177,6 +182,67 @@ desse tribunal.
 ```pycon
 >>> import juscraper as jus
 >>> df = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", paginas=1)
+>>> df = jus.cjsg("todos", "dano moral", paginas=1)
+```
+
+### juscraper.cjpg(tribunais, pesquisa, `*`, paginas=None, data_julgamento_inicio=None, data_julgamento_fim=None, retomada=None)
+
+Busca sentenças de primeiro grau em vários tribunais e junta os resultados numa tabela.
+
+Faz com o `cjpg` o que [`cjsg()`](#juscraper.cjsg) faz com o `cjsg`: chama o de cada
+tribunal, um por vez, na ordem pedida, com os mesmos parâmetros, e junta
+as tabelas, com a coluna `tribunal`. Cada portal mantém o próprio escopo
+e a própria sintaxe de `pesquisa`: veja a página
+[Buscar em vários tribunais](../varios-tribunais.html).
+
+Só os parâmetros que todo `cjpg` aceita estão aqui. Para os filtros
+próprios de cada tribunal (`classe`, `vara`, `comarca`, a fonte
+`"eproc"` do TJSP), chame o `cjpg` dele e junte as tabelas com
+`pd.concat`. A chamada é conferida em todos os tribunais antes do
+primeiro pedido, como em [`cjsg()`](#juscraper.cjsg).
+
+* **Parâmetros:**
+  * **tribunais** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Iterable* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Siglas de [`scraper()`](#juscraper.scraper) dos raspadores com `cjpg`
+    (TJSP, TJMS, TJES e TJTO), como `["tjsp", "tjes"]`, ou
+    `"todos"`, com a mesma regra de [`cjsg()`](#juscraper.cjsg).
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo de busca, enviado a cada portal como ele o recebe.
+    O eSAJ (TJSP e TJMS) recusa a busca sem termo e sem data.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *np.integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based de cada tribunal; `None` baixa todas. A
+    página tem tamanho diferente em cada portal.
+  * **data_julgamento_inicio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *date* *|* *None*) – Início do período. Cada portal o aplica à
+    data que tem: a da sentença no TJTO e no eproc do TJSP, a da
+    juntada no TJES e a do campo “Data” da busca no eSAJ.
+  * **data_julgamento_fim** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *date* *|* *None*) – Fim do período.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Pasta da coleta retomável. Cada tribunal grava na subpasta
+    com a sigla dele (`<retomada>/tjsp`).
+* **Retorna:**
+  Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
+  : ordem, `tribunal`, `processo`, `data_julgamento`, `classe`,
+    `assunto`, `orgao_julgador` (a vara), `relator` (o
+    magistrado), `comarca` e `inteiro_teor` (a sentença inteira),
+    presentes mesmo quando nenhum tribunal as traz; seguem as demais
+    colunas de cada tribunal, vazias nas linhas dos outros. O eSAJ não
+    dá a data da sentença, só `data_disponibilizacao`, e o TJES, só
+    `dt_juntada`: nos dois, `data_julgamento` fica vazia. O
+    `cjpg` do TJTO traz por padrão os acórdãos das turmas recursais,
+    com o texto em `ementa` e `inteiro_teor` vazio; as sentenças
+    dele vêm só com `tipo_documento="sentencas"`, no `cjpg` do
+    TJTO.
+* **Levanta:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: sigla desconhecida, raspador sem
+        `cjpg` ou chamada que o schema de algum tribunal recusa.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `tribunais` vazio ou com item que não é texto.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Algum tribunal falhou, como em [`cjsg()`](#juscraper.cjsg).
+* **Tipo de retorno:**
+  pd.DataFrame
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> df = jus.cjpg(["tjsp", "tjes", "tjto"], "dano moral",
+...               data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/01/2025")
+>>> df = jus.cjpg("todos", "dano moral", paginas=1)
 ```
 
 ## Raspadores de tribunais

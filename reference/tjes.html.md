@@ -36,6 +36,10 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)
 
+#### INPUT_CJPG
+
+apelido de [`InputCJPGTJES`](#juscraper.courts.tjes.schemas.InputCJPGTJES)
+
 #### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
 
 Cria o raspador.

@@ -594,7 +594,7 @@ recebe o código de uma lista no eSAJ, o nome em outros portais e uma lista
 de nomes no TJMG. Para eles, chame o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de cada tribunal e junte as
 tabelas com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
 <p>O TJGO e o TSE abrem o Chrome da máquina; <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> o fecha ao fim da
-vez de cada um.</p>
+vez de cada um. Com <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, os dois entram, no fim da busca.</p>
 <p>Antes do primeiro pedido, a chamada é conferida em todos os tribunais pelo
 schema de cada um: o filtro que algum tribunal não tem, o termo que o
 portal exige, o formato e a ordem das datas. As regras que o raspador só
@@ -606,8 +606,13 @@ desse tribunal.</p>
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tribunais</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Siglas de <a class="reference internal" href="#juscraper.scraper" title="juscraper.scraper"><code class="xref py py-func docutils literal notranslate"><span class="pre">scraper()</span></code></a> dos raspadores com <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, como
-<code class="docutils literal notranslate"><span class="pre">&quot;tjsp&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">[&quot;tjsp&quot;,</span> <span class="pre">&quot;tjrj&quot;]</span></code>. O STF e o Falcão buscam
-jurisprudência por <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> e ficam de fora.</p></li>
+<code class="docutils literal notranslate"><span class="pre">&quot;tjsp&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">[&quot;tjsp&quot;,</span> <span class="pre">&quot;tjrj&quot;]</span></code>, ou <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, todos os
+raspadores com <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, na ordem de <a class="reference internal" href="#juscraper.scraper" title="juscraper.scraper"><code class="xref py py-func docutils literal notranslate"><span class="pre">scraper()</span></code></a>, com os que
+abrem o Chrome no fim. O STF e o Falcão buscam jurisprudência
+por <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> e ficam de fora. Com <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, o
+tribunal sem um dos filtros informados, ou cujo schema recusa a
+chamada, sai da busca, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> diz quais e por quê;
+o <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> só sai quando nenhum tribunal aceita a chamada.</p></li>
 <li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Termo de busca, enviado a cada portal como ele o recebe.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>np.integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based de cada tribunal; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. A
 página tem tamanho diferente em cada portal.</p></li>
@@ -654,6 +659,77 @@ Recursais e o antigo Tribunal de Alçada.</p>
 <p class="rubric">Exemplo</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjrj"</span><span class="p">,</span> <span class="s2">"tjpr"</span><span class="p">],</span> <span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"todos"</span><span class="p">,</span> <span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="juscraper.cjpg">
+<span class="sig-prename descclassname"><span class="pre">juscraper.</span></span><span class="sig-name descname"><span class="pre">cjpg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tribunais</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_julgamento_inicio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_julgamento_fim</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.cjpg" title="Link para esta definição">¶</a></dt>
+<dd><p>Busca sentenças de primeiro grau em vários tribunais e junta os resultados numa tabela.</p>
+<p>Faz com o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> o que <a class="reference internal" href="#juscraper.cjsg" title="juscraper.cjsg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cjsg()</span></code></a> faz com o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: chama o de cada
+tribunal, um por vez, na ordem pedida, com os mesmos parâmetros, e junta
+as tabelas, com a coluna <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>. Cada portal mantém o próprio escopo
+e a própria sintaxe de <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>: veja a página
+<a class="reference external" href="../varios-tribunais.html">Buscar em vários tribunais</a>.</p>
+<p>Só os parâmetros que todo <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> aceita estão aqui. Para os filtros
+próprios de cada tribunal (<code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">vara</span></code>, <code class="docutils literal notranslate"><span class="pre">comarca</span></code>, a fonte
+<code class="docutils literal notranslate"><span class="pre">&quot;eproc&quot;</span></code> do TJSP), chame o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> dele e junte as tabelas com
+<code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>. A chamada é conferida em todos os tribunais antes do
+primeiro pedido, como em <a class="reference internal" href="#juscraper.cjsg" title="juscraper.cjsg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>tribunais</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Siglas de <a class="reference internal" href="#juscraper.scraper" title="juscraper.scraper"><code class="xref py py-func docutils literal notranslate"><span class="pre">scraper()</span></code></a> dos raspadores com <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>
+(TJSP, TJMS, TJES e TJTO), como <code class="docutils literal notranslate"><span class="pre">[&quot;tjsp&quot;,</span> <span class="pre">&quot;tjes&quot;]</span></code>, ou
+<code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, com a mesma regra de <a class="reference internal" href="#juscraper.cjsg" title="juscraper.cjsg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Termo de busca, enviado a cada portal como ele o recebe.
+O eSAJ (TJSP e TJMS) recusa a busca sem termo e sem data.</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>np.integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based de cada tribunal; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. A
+página tem tamanho diferente em cada portal.</p></li>
+<li><p><strong>data_julgamento_inicio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>date</em><em> | </em><em>None</em>) – Início do período. Cada portal o aplica à
+data que tem: a da sentença no TJTO e no eproc do TJSP, a da
+juntada no TJES e a do campo “Data” da busca no eSAJ.</p></li>
+<li><p><strong>data_julgamento_fim</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>date</em><em> | </em><em>None</em>) – Fim do período.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em> | </em><em>None</em>) – Pasta da coleta retomável. Cada tribunal grava na subpasta
+com a sigla dele (<code class="docutils literal notranslate"><span class="pre">&lt;retomada&gt;/tjsp</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta</dt><dd><p>ordem, <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>,
+<code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (a vara), <code class="docutils literal notranslate"><span class="pre">relator</span></code> (o
+magistrado), <code class="docutils literal notranslate"><span class="pre">comarca</span></code> e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (a sentença inteira),
+presentes mesmo quando nenhum tribunal as traz; seguem as demais
+colunas de cada tribunal, vazias nas linhas dos outros. O eSAJ não
+dá a data da sentença, só <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code>, e o TJES, só
+<code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>: nos dois, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> fica vazia. O
+<code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO traz por padrão os acórdãos das turmas recursais,
+com o texto em <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> vazio; as sentenças
+dele vêm só com <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;sentencas&quot;</span></code>, no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do
+TJTO.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Antes de qualquer pedido: sigla desconhecida, raspador sem
+    <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> ou chamada que o schema de algum tribunal recusa.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">tribunais</span></code> vazio ou com item que não é texto.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Algum tribunal falhou, como em <a class="reference internal" href="#juscraper.cjsg" title="juscraper.cjsg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>pd.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjpg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjes"</span><span class="p">,</span> <span class="s2">"tjto"</span><span class="p">],</span> <span class="s2">"dano moral"</span><span class="p">,</span>
+<span class="gp">... </span>              <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2025"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/01/2025"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"todos"</span><span class="p">,</span> <span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -780,6 +856,7 @@ Recursais e o antigo Tribunal de Alçada.</p>
 </li>
 <li><a class="reference internal" href="#busca-em-varios-tribunais">Busca em vários tribunais</a><ul>
 <li><a class="reference internal" href="#juscraper.cjsg"><code class="docutils literal notranslate"><span class="pre">cjsg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.cjpg"><code class="docutils literal notranslate"><span class="pre">cjpg()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#raspadores-de-tribunais">Raspadores de tribunais</a></li>

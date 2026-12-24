@@ -499,10 +499,11 @@ devolvem uma tabela com os resultados. Os parâmetros variam por tribunal;
 os nomes comuns estão em <a class="reference internal" href="#nomes-padronizados-dos-parametros">Nomes padronizados dos parâmetros</a>,
 abaixo.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">jus.cjsg(tribunais,</span> <span class="pre">pesquisa)</span></code> faz a mesma busca no <code class="docutils literal notranslate"><span class="pre">.cjsg()</span></code> de vários
-tribunais e junta as tabelas, com a coluna <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> e as colunas comuns
-na frente. Aceita só <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, as datas e <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, e
-recusa, antes de qualquer pedido, o filtro que algum tribunal da lista não
-tem (ver <a class="reference internal" href="varios-tribunais.html"><span class="std std-doc">Buscar em vários tribunais</span></a>).</p></li>
+tribunais, ou de todos com <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, e junta as tabelas, com a coluna
+<code class="docutils literal notranslate"><span class="pre">tribunal</span></code> e as colunas comuns na frente. Aceita só <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">paginas</span></code>,
+as datas e <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, e recusa, antes de qualquer pedido, o filtro que
+algum tribunal da lista não tem (ver <a class="reference internal" href="varios-tribunais.html"><span class="std std-doc">Buscar em vários tribunais</span></a>).
+<code class="docutils literal notranslate"><span class="pre">jus.cjpg(tribunais,</span> <span class="pre">pesquisa)</span></code> faz o mesmo com o <code class="docutils literal notranslate"><span class="pre">.cjpg()</span></code>.</p></li>
 </ul>
 <p>Com o padrão <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, <code class="docutils literal notranslate"><span class="pre">.cjsg()</span></code> e <code class="docutils literal notranslate"><span class="pre">.cjpg()</span></code> baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
@@ -1476,6 +1477,34 @@ nenhum <code class="docutils literal notranslate"><span class="pre">cjsg</span><
 <p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, e só as páginas novas trazem
 <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>: colete numa pasta nova ou junte as duas colunas como acima.</p>
+</section>
+<section id="tjsp-e-tjms-cjpg-de-decisao-para-inteiro-teor-depois-da-0-7-0">
+<h3>TJSP e TJMS <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: de <code class="docutils literal notranslate"><span class="pre">decisao</span></code> para <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjsp-e-tjms-cjpg-de-decisao-para-inteiro-teor-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>O texto da sentença sai na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, como no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJES e do
+TJTO e no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dos tribunais que trazem o texto inteiro, e não mais em
+<code class="docutils literal notranslate"><span class="pre">decisao</span></code>. Vale para as linhas do eSAJ (TJSP e TJMS) e para as do eproc do
+TJSP (<code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>). Nas duas fontes, a coluna já trazia a
+sentença inteira, do cabeçalho à assinatura; só o nome muda. Assim as tabelas
+do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> se juntam com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code> e em <code class="docutils literal notranslate"><span class="pre">jus.cjpg</span></code> com o texto numa coluna
+só (#1373). O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não muda: lá, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> continua o nome do dispositivo
+ou do campo “DECISÃO” do portal.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"decisao"</span><span class="p">]</span>
+
+<span class="c1"># Depois</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span>
+
+<span class="c1"># DataFrames do cjpg do TJSP ou do TJMS gravados antes da mudança</span>
+<span class="k">if</span> <span class="s2">"decisao"</span> <span class="ow">in</span> <span class="n">df</span><span class="p">:</span>
+    <span class="n">texto</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"decisao"</span><span class="p">)</span>
+    <span class="c1"># Na retomada com páginas de antes e de depois da mudança, vêm as duas colunas.</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">texto</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"inteiro_teor"</span> <span class="ow">in</span> <span class="n">df</span> <span class="k">else</span> <span class="n">texto</span>
+</pre></div>
+</div>
+<p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> do eSAJ guarda as páginas já lidas. Numa pasta começada
+antes da mudança, elas continuam com <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, e só as páginas novas trazem
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>: colete numa pasta nova ou junte as duas colunas como acima. A
+subpasta <code class="docutils literal notranslate"><span class="pre">eproc</span></code> é relida a cada vez e sai já com <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p>
 </section>
 <section id="tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">
 <h3>TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
@@ -3629,6 +3658,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#classe-assunto-e-orgao-julgador-em-classe-assunto-e-orgao-julgador-depois-da-0-7-0">Classe, assunto e órgão julgador em <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjrs-cjsg-de-tribunal-para-nome-tribunal-depois-da-0-7-0">TJRS <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: de <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> para <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#tjsp-e-tjms-cjpg-de-decisao-para-inteiro-teor-depois-da-0-7-0">TJSP e TJMS <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: de <code class="docutils literal notranslate"><span class="pre">decisao</span></code> para <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#construtores-verbose-e-download-path-sem-efeito-removidos">Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos</a></li>

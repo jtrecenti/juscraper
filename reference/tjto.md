@@ -36,6 +36,10 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJTO`](#juscraper.courts.tjto.schemas.InputCJSGTJTO)
 
+#### INPUT_CJPG
+
+apelido de [`InputCJPGTJTO`](#juscraper.courts.tjto.schemas.InputCJPGTJTO)
+
 #### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Configura o raspador.

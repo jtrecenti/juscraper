@@ -16,6 +16,10 @@ Se você está começando, prefira a [página de cada tribunal](../tribunais.md)
 .. autofunction:: juscraper.cjsg
 ```
 
+```{eval-rst}
+.. autofunction:: juscraper.cjpg
+```
+
 ## Raspadores de tribunais
 
 - [STF](stf.md): `STFScraper`

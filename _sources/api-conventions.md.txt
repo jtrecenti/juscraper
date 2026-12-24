@@ -40,10 +40,11 @@ métodos principais e quais deles cada tribunal e cada agregador tem.
   os nomes comuns estão em [Nomes padronizados dos parâmetros](#nomes-padronizados-dos-parametros),
   abaixo.
 - `jus.cjsg(tribunais, pesquisa)` faz a mesma busca no `.cjsg()` de vários
-  tribunais e junta as tabelas, com a coluna `tribunal` e as colunas comuns
-  na frente. Aceita só `pesquisa`, `paginas`, as datas e `retomada`, e
-  recusa, antes de qualquer pedido, o filtro que algum tribunal da lista não
-  tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
+  tribunais, ou de todos com `"todos"`, e junta as tabelas, com a coluna
+  `tribunal` e as colunas comuns na frente. Aceita só `pesquisa`, `paginas`,
+  as datas e `retomada`, e recusa, antes de qualquer pedido, o filtro que
+  algum tribunal da lista não tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
+  `jus.cjpg(tribunais, pesquisa)` faz o mesmo com o `.cjpg()`.
 
 Com o padrão `paginas=None`, `.cjsg()` e `.cjpg()` baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
@@ -765,6 +766,36 @@ else:
 A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com `tribunal`, e só as páginas novas trazem
 `nome_tribunal`: colete numa pasta nova ou junte as duas colunas como acima.
+
+### TJSP e TJMS `cjpg`: de `decisao` para `inteiro_teor` (depois da 0.7.0)
+
+O texto da sentença sai na coluna `inteiro_teor`, como no `cjpg` do TJES e do
+TJTO e no `cjsg` dos tribunais que trazem o texto inteiro, e não mais em
+`decisao`. Vale para as linhas do eSAJ (TJSP e TJMS) e para as do eproc do
+TJSP (`fonte="eproc"` ou `"ambos"`). Nas duas fontes, a coluna já trazia a
+sentença inteira, do cabeçalho à assinatura; só o nome muda. Assim as tabelas
+do `cjpg` se juntam com `pd.concat` e em `jus.cjpg` com o texto numa coluna
+só (#1373). O `cjsg` não muda: lá, `decisao` continua o nome do dispositivo
+ou do campo "DECISÃO" do portal.
+
+```python
+# Antes
+df["decisao"]
+
+# Depois
+df["inteiro_teor"]
+
+# DataFrames do cjpg do TJSP ou do TJMS gravados antes da mudança
+if "decisao" in df:
+    texto = df.pop("decisao")
+    # Na retomada com páginas de antes e de depois da mudança, vêm as duas colunas.
+    df["inteiro_teor"] = df["inteiro_teor"].fillna(texto) if "inteiro_teor" in df else texto
+```
+
+A pasta de `retomada` do eSAJ guarda as páginas já lidas. Numa pasta começada
+antes da mudança, elas continuam com `decisao`, e só as páginas novas trazem
+`inteiro_teor`: colete numa pasta nova ou junte as duas colunas como acima. A
+subpasta `eproc` é relida a cada vez e sai já com `inteiro_teor`.
 
 ### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
 

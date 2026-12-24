@@ -381,7 +381,7 @@ Baixa o PDF da sentença de uma linha do cjpg.
 
 Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
 extração de texto fica com quem usa a biblioteca (o cjpg já traz o
-texto na coluna `decisao`; o PDF guarda a formatação e as
+texto na coluna `inteiro_teor`; o PDF guarda a formatação e as
 assinaturas).
 
 O PDF que já está no destino (o arquivo começa com `%PDF-`) volta
@@ -538,7 +538,7 @@ contagens: o mesmo tema costuma ter vários.
 * **Retorna:**
   Uma linha por decisão (colunas de `OutputCJPGTJSP` —
   : `processo`, `classe`, `relator`, `orgao_julgador` e
-    `decisao` nas duas fontes; `cd_processo`, `assunto`,
+    `inteiro_teor`, a sentença inteira, nas duas fontes; `cd_processo`, `assunto`,
     `comarca`, `foro` e `data_disponibilizacao` nas do eSAJ;
     `id_jurisprudencia`, `tipo_documento`,
     `data_julgamento` e `data_publicacao` nas do eproc), com

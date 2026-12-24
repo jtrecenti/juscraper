@@ -912,7 +912,7 @@ do eproc vai ao eSAJ.</p>
 <dd><p>Baixa o PDF da sentença de uma linha do cjpg.</p>
 <p>Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
 extração de texto fica com quem usa a biblioteca (o cjpg já traz o
-texto na coluna <code class="docutils literal notranslate"><span class="pre">decisao</span></code>; o PDF guarda a formatação e as
+texto na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; o PDF guarda a formatação e as
 assinaturas).</p>
 <p>O PDF que já está no destino (o arquivo começa com <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code>) volta
 sem pedido; o arquivo que não começa assim (vazio, uma página HTML) é
@@ -1089,7 +1089,7 @@ Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quo
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por decisão (colunas de <code class="xref py py-class docutils literal notranslate"><span class="pre">OutputCJPGTJSP</span></code> —</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e
-<code class="docutils literal notranslate"><span class="pre">decisao</span></code> nas duas fontes; <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code>,
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, a sentença inteira, nas duas fontes; <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code>,
 <code class="docutils literal notranslate"><span class="pre">comarca</span></code>, <code class="docutils literal notranslate"><span class="pre">foro</span></code> e <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code> nas do eSAJ;
 <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>,
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> nas do eproc), com

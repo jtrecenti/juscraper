@@ -869,7 +869,7 @@ Files: ['cjsg_00001.html']
 </section>
 <section id="decisoes-de-primeiro-grau-cjpg">
 <h2>Decisões de primeiro grau (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>)<a class="headerlink" href="#decisoes-de-primeiro-grau-cjpg" title="Link para este cabeçalho">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">cjpg()</span></code> busca as decisões de primeiro grau (sentenças) do TJMS. Diferente do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, aqui <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> pode ficar vazia, para buscar só por filtros (por exemplo <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">vara</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code>). Cada linha traz o texto da decisão em <code class="docutils literal notranslate"><span class="pre">decisao</span></code> e os códigos que <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> usa para baixar o PDF.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cjpg()</span></code> busca as decisões de primeiro grau (sentenças) do TJMS. Diferente do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, aqui <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> pode ficar vazia, para buscar só por filtros (por exemplo <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">vara</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code>). Cada linha traz o texto da sentença em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> e os códigos que <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> usa para baixar o PDF.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">sentencas</span> <span class="o">=</span> <span class="n">tjms</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s1">'dano moral'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
@@ -915,7 +915,7 @@ Files: ['cjsg_00001.html']
       <th>foro</th>
       <th>orgao_julgador</th>
       <th>data_disponibilizacao</th>
-      <th>decisao</th>
+      <th>inteiro_teor</th>
     </tr>
   </thead>
   <tbody>

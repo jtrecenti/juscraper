@@ -523,8 +523,10 @@
 </div>
 <p>Para a mesma busca em vários tribunais de uma vez, numa tabela só, use <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> (ver <a class="reference internal" href="varios-tribunais.html"><span class="std std-doc">Buscar em vários tribunais</span></a>):</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">acordaos</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjpr"</span><span class="p">,</span> <span class="s2">"tjsc"</span><span class="p">],</span> <span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2024"</span><span class="p">)</span>
+<span class="n">sentencas</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjpg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjes"</span><span class="p">],</span> <span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2024"</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>Com <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code> no lugar da lista, a busca vai a todos os tribunais com o método.</p>
 </section>
 <section id="abrir-processos-pelo-numero">
 <span id="2-abrir-processos-pelo-numero"></span><h3>2. Abrir processos pelo número<a class="headerlink" href="#abrir-processos-pelo-numero" title="Link para este cabeçalho">¶</a></h3>

@@ -116,7 +116,7 @@ A função devolve um `pandas.DataFrame` (uma tabela) com estas colunas principa
 - `foro`: foro onde o processo tramitou
 - `orgao_julgador`: a vara onde o processo tramitou
 - `data_disponibilizacao`: data em que a decisão foi disponibilizada
-- `decisao`: texto completo da decisão ou sentença
+- `inteiro_teor`: texto completo da sentença
 
 ### Exemplo de uso
 

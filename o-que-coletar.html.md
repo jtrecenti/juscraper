@@ -39,7 +39,10 @@ Para a mesma busca em vários tribunais de uma vez, numa tabela só, use `jus.cj
 
 ```python
 acordaos = jus.cjsg(["tjsp", "tjpr", "tjsc"], "dano moral", data_julgamento_inicio="01/03/2024")
+sentencas = jus.cjpg(["tjsp", "tjes"], "dano moral", data_julgamento_inicio="01/03/2024")
 ```
+
+Com `"todos"` no lugar da lista, a busca vai a todos os tribunais com o método.
 
 ### 2. Abrir processos pelo número
 
