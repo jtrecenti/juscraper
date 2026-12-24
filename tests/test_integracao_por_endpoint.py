@@ -71,6 +71,12 @@ SEM_INTEGRACAO: dict[str, str] = {
         "já faz as 4 que cabem (ver o docstring de tests/tjto/test_cjsg.py); "
         "a ementa fica coberta offline"
     ),
+    **dict.fromkeys(
+        ("tjto.baixar_acordao", "tjto.baixar_acordaos"),
+        "o mesmo limite do AWS WAF, que conta os documentos com as buscas (sondas de 24/12/2026: o 6º pedido "
+        "do IP recebeu o desafio com 120 s entre eles, e o 7º com 3 s); o inteiro teor fica coberto offline, com "
+        "o documento real em tests/tjto/samples/cjsg/",
+    ),
 }
 """Endpoints sem teste ao vivo, com o motivo: ``"<nome>"`` vale para o raspador inteiro, ``"<nome>.<método>"``
 para um método."""

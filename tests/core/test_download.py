@@ -487,6 +487,7 @@ GRAVACOES_DE_ARQUIVO = {
     "courts/_esaj/cjpg_passadas.py": "as páginas de todas as passadas do cjpg, na pasta nova da chamada",
     "courts/_esaj/cpopg.py": "o PDF já baixado na pasta da chamada, levado para diretorio (_mover_documentos)",
     "courts/tjsp/eproc/coleta.py": "as respostas da busca do eproc, em pasta nova a cada chamada (pasta_da_chamada)",
+    "courts/tjto/client.py": "o inteiro teor em HTML, que baixar_pdf não confere; arquivo_ja_baixado antes do pedido",
 }
 
 

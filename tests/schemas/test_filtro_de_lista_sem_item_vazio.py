@@ -10,8 +10,8 @@ A convenção vale para todo campo dos ``Input*`` de
   ``ValidationError``, que no campo com :data:`~juscraper.schemas.types.SemItemVazio`
   diz ``<campo> não aceita item vazio``; antes, o download descartava o item vazio, e
   ``["", ""]`` buscava sem o filtro;
-- ``[]`` devolve ``None`` (salvo ``paginas`` e ``InputBaixarModaisSTM.tipos``,
-  que têm contrato próprio);
+- ``[]`` vale o campo omitido: ``None``, ou o padrão que o schema preenche
+  (salvo ``paginas`` e ``InputBaixarModaisSTM.tipos``, que têm contrato próprio);
 - o campo que aceita também texto solto devolve ``None`` para ``""`` e ``" "``.
 
 O item válido é o primeiro de :data:`_CANDIDATOS` que o campo aceita numa
@@ -94,7 +94,9 @@ _COM_TEXTO_SOLTO = [caso for caso in CAMPOS_DE_LISTA if _aceita_texto_solto(*cas
 
 @pytest.mark.parametrize(("schema", "campo"), _SEM_FILTRO_COM_LISTA_VAZIA)
 def test_lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str):
-    assert getattr(_valida(schema, campo, []), campo) is None
+    """``[]`` vale o campo omitido: ``None``, ou o padrão que o schema preenche (o ``tipo`` do TJRO)."""
+    omitido = getattr(schema.model_validate(payload_minimo(schema)), campo)
+    assert getattr(_valida(schema, campo, []), campo) == omitido
 
 
 @pytest.mark.parametrize(("schema", "campo"), _COM_TEXTO_SOLTO)
