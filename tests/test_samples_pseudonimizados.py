@@ -245,11 +245,39 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
         ("OAB-SP 123.456", "OAB-SP 000.000"),
         ("OAB SP-123456", "OAB SP-000000"),
         ("OAB n&ordm; RO10338A", "OAB n&ordm; RO00000A"),
+        ("OAB/PA Nº 11.809", "OAB/PA Nº 00.000"),
+        ("OAB/RR N.º 846", "OAB/RR N.º 000"),
+        ("OAB/SP N&ordm; 180.953", "OAB/SP N&ordm; 000.000"),
+        ("OAB/SP N&deg; 46.688", "OAB/SP N&deg; 00.000"),
+        ("OAB/PA n&#186; 29.825", "OAB/PA n&#186; 00.000"),
+        ("OAB/PA N\\u00ba 17.492", "OAB/PA N\\u00ba 00.000"),
+        ("OAB/PA&nbsp;Nº&nbsp;3.210", "OAB/PA&nbsp;Nº&nbsp;0.000"),
+        ("OAB&#160;nº&#160;5.273", "OAB&#160;nº&#160;0.000"),
+        ("OAB\\u00a0PA\\u00a012.387", "OAB\\u00a0PA\\u00a000.000"),
         ('"numero_oab": "70472-B"', '"numero_oab": "00000-B"'),
     ],
 )
 def test_zera_a_oab_em_cada_formato(oab: str, zerada: str) -> None:
     assert zerar_documentos(oab) == zerada
+
+
+@pytest.mark.parametrize(
+    ("cpf", "zerado"),
+    [
+        ("CPF Nº 12345678909", "CPF Nº 00000000000"),
+        ("CPF N.º 12345678909", "CPF N.º 00000000000"),
+        ("CPF n&#186; 12345678909", "CPF n&#186; 00000000000"),
+        ("CPF:&nbsp;12345678909", "CPF:&nbsp;00000000000"),
+        ("CPF\\u00a0n\\u00ba 12345678909", "CPF\\u00a0n\\u00ba 00000000000"),
+    ],
+)
+def test_zera_o_cpf_sem_pontuacao_em_cada_formato(cpf: str, zerado: str) -> None:
+    assert zerar_documentos(cpf) == zerado
+
+
+@pytest.mark.parametrize("texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024"])
+def test_nao_zera_o_numero_que_nao_vem_logo_depois_do_n(texto: str) -> None:
+    assert zerar_documentos(texto) == texto
 
 
 @pytest.mark.parametrize(
