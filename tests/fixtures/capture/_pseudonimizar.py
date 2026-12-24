@@ -99,6 +99,7 @@ PESSOA_JURIDICA = re.compile(
     r"|\bdistribuidora\b|\bcom[ée]rcio\b|\bind[úu]stria\b|\bservi[çc]os\b|\bempresa\b|\blimitada\b|\bholding\b"
     r"|\btelecom|\bcelular\b|\bseguradora\b|\bengenharia\b|\bpagamentos\b|\binvestimentos\b|\bvarejo\b|\bambiental\b"
     r"|\bcons[óo]rcio\b|\badministradora\b|\bfinanceira\b|\bfinanciamentos?\b|\bcr[ée]d(?:ito)?\b|\blojas\b|\bmagazine\b"
+    r"|\bcl[íi]nicas?\b|\bdrogaria\b|\bfarm[áa]cias?\b|\blaborat[óo]rios?\b"
     r"|\bonline\b|\bdelivery\b|\bformaturas\b|\beventos\b|\bpharma\b|\bgrupo\b|\bcentrais\b|\btecnologia\b|\bprodutos\b"
     r"|\binstituto\b|\bcentro\b|\bsenac\b|\bsesc\b|\bsenai\b|\bsesi\b|\bunibanco\b|\bbradesco\b|\bita[úu]\b"
     r"|\btelef[ôo]nica\b|\btelemar\b|\bunimed\b|\benergisa\b|\bequatorial\b|\bintermedica\b|\btecidos\b|\bjoalheria\b"
@@ -261,8 +262,9 @@ _SEPARADOR = rf"{_ESPACO}*(?:(?:[:-]|\\?/){_ESPACO}*)?"
 # CPF sem pontuação depois do rótulo: "CPF nº 41106890230", "CPF/MF: 41106890230", "cpf - 41106890230".
 CPF_SOLTO = re.compile(rf"(\b(?i:cpf)(?:\\?/MF)?{_SEPARADOR}(?:{_NUMERO}{_SEPARADOR})?)(\d{{11}})\b")
 # Conselhos profissionais cujo registro segue o nome da pessoa: OAB, Medicina, Odontologia, Psicologia, Enfermagem,
-# Fisioterapia, Farmácia, Nutrição, Engenharia, Serviço Social, Medicina Veterinária, Educação Física, Biomedicina.
-_CONSELHO = r"OAB|CRM|CRO|CRP|COREN|CREFITO|CRF|CRN|CREA|CRESS|CRMV|CREF|CRBM"
+# Fisioterapia, Nutrição, Engenharia, Serviço Social, Medicina Veterinária, Educação Física, Biomedicina.
+# Fica de fora o CRF (Farmácia), que nas decisões é quase sempre a Constituição ("CRF/88") ou o certificado do FGTS.
+_CONSELHO = r"OAB|CRM|CRO|CRP|COREN|CREFITO|CRN|CREA|CRESS|CRMV|CREF|CRBM"
 # Número de registro profissional: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB/PA N.º 29.825",
 # "OAB: MG 12.345", "OAB SP-123456", "OAB/PA: 12.345", "OAB/PA sob o nº 12.345", "CRM/DF 31.520", "CRM-SP 85020".
 REGISTRO = re.compile(
@@ -558,8 +560,9 @@ _PAPEL_NO_INICIO = re.compile(rf"^(?:(?:{_PAPEL})\s+)+", re.I)
 # Pessoa citada com o registro profissional logo depois: "nomeio o Dr. Fulano A. de Tal, OAB/RJ 43.973",
 # "FULANA (OAB/PA Nº 18.678-B)", "subscrito pela médica Fulana de Tal, CRM/DF 31.520". O nome termina no registro.
 _PALAVRA_OU_INICIAL = rf"(?:{_PALAVRA_DE_NOME}|[A-ZÀ-Ý]\.)"
+# As palavras com maiúscula antes do registro, na mesma linha; :func:`_fim_do_nome` corta o que vem antes do nome.
 _NOME_ANTES_DO_REGISTRO = re.compile(
-    rf"(?<![\w.])({_PALAVRA_OU_INICIAL}(?:\s+(?:d[aeo]s?\s+)?{_PALAVRA_OU_INICIAL}){{1,8}})\s*[,(–—-]?\s*\(?$"
+    rf"(?<![\w.])({_PALAVRA_OU_INICIAL}(?:[ \t]+(?:d[aeo]s?[ \t]+)?{_PALAVRA_OU_INICIAL}){{1,8}})\s*[,(–—-]?\s*\(?$"
 )
 _TEM_CONSELHO = re.compile(rf"\b(?:{_CONSELHO})\b")
 
@@ -591,10 +594,25 @@ def nomes_antes_do_registro(texto: str) -> Nomes:
         achado = _NOME_ANTES_DO_REGISTRO.search(legivel, max(0, registro.start() - 200), registro.start())
         if achado is None:
             continue
-        nome = _PAPEL_NO_INICIO.sub("", achado.group(1))
-        if not any(palavra.upper().strip(".") in _NAO_E_NOME for palavra in nome.split()):
+        nome = _fim_do_nome(achado.group(1))
+        if _parece_nome(nome) and not fica_no_sample(nome):
             nomes[registro.group(1).startswith("OAB")].append(nome)
     return nomes
+
+
+def _fim_do_nome(trecho: str) -> str:
+    """As palavras de nome no fim de ``trecho``, de trás para a frente até o cargo, o tratamento ou a palavra de texto.
+
+    "PROCURADORA-GERAL Fulana de Tal" dá "Fulana de Tal"; "Dr Fulano" e "Médica Fulana", "Fulano" e "Fulana".
+    """
+    palavras: list[str] = []
+    for palavra in reversed(trecho.split()):
+        if _fora_do_nome(palavra, inicio=False) or _PREFIXO_DO_NOME.match(f"{palavra} "):
+            break
+        palavras.insert(0, palavra)
+    while palavras and re.fullmatch(_CONECTIVO, palavras[0], re.I):
+        palavras.pop(0)
+    return " ".join(palavras)
 
 
 # ---------- texto livre: o nome depois do papel processual (jurisprudência, documentos) ----------
@@ -710,7 +728,9 @@ _NAO_E_NOME = frozenset(
         "DEVEDORA", "FIDUCIÁRIO", "ATINGIDA", "CONTRA", "COMO", "EMBARGOS", "TERCEIRO", "CABE", "JUSTAMENTE",
         "ESSA", "ESSE", "ESTA", "ESTE", "NESTA", "CONTUDO", "RELATIVAMENTE", "RAZÕES", "GENITORA", "GENITOR",
         "CIDADÃOS", "BRASILEIROS", "CINCO", "MIL", "NOVE", "REAIS", "SESSENTA", "CENTAVOS", "VENDA", "OFICIAL",
-        "MÉDICO", "PERFIL", "JURÍDICA", "JURIDICA", "CASO", "EXAME", "SUAS", "SEUS", "SUA", "SEU", "ONIX", "TNL",
+        "MÉDICO", "MÉDICA", "MEDICO", "MEDICA", "PERITO", "PERITA", "DENTISTA", "PSICÓLOGO", "PSICÓLOGA", "ENFERMEIRO",
+        "ENFERMEIRA", "ASSESSOR", "ASSESSORA", "PERFIL", "JURÍDICA", "JURIDICA", "CASO", "EXAME", "SUAS", "SEUS", "SUA",
+        "SEU", "ONIX", "TNL",
         "PCS", "RIACHO", "RELATÓRIO", "RELATORIO", "VOTO",
     }
 )

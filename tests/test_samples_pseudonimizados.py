@@ -207,15 +207,20 @@ def test_numeracao_continua_depois_dos_ficticios_do_lote() -> None:
         ("subscrito pela médica Joana Exemplar Teixeira, CRM/DF 31.520, atesta", (["Joana Exemplar Teixeira"], [])),
         ("RELATÓRIO MÉDICO Dr. Otavio Quintela CRM-SP 85020", (["Otavio Quintela"], [])),
         ("sua médica assistente, Dra. Joana Exemplar (CRM 165553), afirma", (["Joana Exemplar"], [])),
+        ("nomeio o Dr Otavio Quintela, OAB/RJ 43.973", ([], ["Otavio Quintela"])),
+        ("subscrito pela Médica Joana Exemplar, CRM/DF 31.520", (["Joana Exemplar"], [])),
+        ("Procuradora do Estado Joana Exemplar, OAB/PA 1234", ([], ["Joana Exemplar"])),
+        ("<p>Nome</p><p>Joana Exemplar OAB/PA 1234</p>", ([], ["Joana Exemplar"])),
+        ("Clínica São Lucas, CRM/PE 1234", ([], [])),
+        # Só o prenome não basta: a troca levaria toda "Joana" do lote.
+        ("ADVOGADA JOANA (OAB/PA 12.345)", ([], [])),
         # Sem o número, o conselho não é registro de ninguém.
         ("APROVADO NO EXAME DA ORDEM (OAB) E NO CONSELHO REGIONAL DE MEDICINA (CRM)", ([], [])),
         ("Advogado Ficticio 3 (OAB/PA Nº 00.000)", ([], [])),
     ],
 )
 def test_nome_antes_do_registro_profissional(texto: str, nomes: tuple[list[str], list[str]]) -> None:
-    partes, representantes = nomes_antes_do_registro(texto)
-
-    assert (partes, [nome for nome in representantes if not fica_no_sample(nome)]) == nomes
+    assert nomes_antes_do_registro(texto) == nomes
 
 
 def test_sobra_do_nome_trocado_aparece_na_conferencia() -> None:
@@ -316,7 +321,7 @@ def test_sequencia_de_espacos_sem_numero_nao_trava(espaco: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024", "CROSS 2024", "CRMV 2"]
+    "texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024", "CROSS 2024", "art. 5º da CRF/88"]
 )
 def test_nao_zera_o_numero_que_nao_vem_logo_depois_do_n(texto: str) -> None:
     assert zerar_documentos(texto) == texto
