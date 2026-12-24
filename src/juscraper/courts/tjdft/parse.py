@@ -83,8 +83,11 @@ def cjsg_tabela(registros: list) -> pd.DataFrame:
     df = tabela(cjsg_parse(registros), _COLUNAS_CANONICAS)
     coerce_iso_date_columns(df, ["data_julgamento"], com_hora=True)
     coerce_iso_date_and_datetime_columns(df, ["data_publicacao"])
-    # O código que falta em algum registro (a monocrática sem ``codigoClasseCnj``) faria a coluna virar ``float``.
+    # O código que falta (a monocrática sem ``codigoClasseCnj``) faria a coluna virar ``float``, ou ``object`` na
+    # página em que falta em todos; com a ``retomada``, as páginas se juntam uma a uma e a coluna sairia ``object``.
     for coluna in df.columns:
-        if coluna.startswith("codigo") and pd.api.types.is_numeric_dtype(df[coluna]):
-            df[coluna] = df[coluna].astype("Int64")
+        valores = df[coluna]
+        numerica = pd.api.types.is_numeric_dtype(valores) and not pd.api.types.is_bool_dtype(valores)
+        if coluna.startswith("codigo") and (numerica or valores.isna().all()):
+            df[coluna] = valores.astype("Int64")
     return df

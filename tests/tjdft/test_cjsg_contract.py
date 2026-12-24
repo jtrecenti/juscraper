@@ -219,9 +219,11 @@ def test_cjsg_codigo_que_falta_deixa_a_coluna_em_inteiro():
     registros[1]["codigoClasseCnj"] = None
 
     codigos = cjsg_tabela(registros)["codigoClasseCnj"]
+    so_vazios = cjsg_tabela(registros[1:])["codigoClasseCnj"]
 
     assert codigos.dtype == "Int64"
     assert codigos.isna().tolist() == [False, True]
+    assert so_vazios.dtype == "Int64"  # a página da retomada só com monocráticas sem o código
 
 
 def test_cjsg_linha_inteira_com_a_ementa_normalizada():
