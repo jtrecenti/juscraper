@@ -479,7 +479,7 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 
 ### Busca no inteiro teor que não lê as decisões do sistema novo
 
-**O que o sistema faz.** O formulário de jurisprudência do TJRS deixa escolher entre procurar na ementa, que é o padrão, e procurar em todo o inteiro teor. A segunda opção só procura nas decisões do Themis, o sistema antigo. As do eproc, em que o tribunal passou a julgar aos poucos a partir de 2019, estão na base e aparecem na busca pela ementa, mas a busca no inteiro teor não acha nenhuma. O texto delas vem codificado (em Base64) ou vazio na resposta do portal, e é provável que o índice de busca não o leia.
+**O que o sistema faz.** O formulário de jurisprudência do TJRS deixa escolher entre procurar na ementa, que é o padrão, e procurar em todo o inteiro teor. A segunda opção só procura nas decisões do Themis, o sistema antigo. As do eproc, em que o tribunal passou a julgar aos poucos a partir de 2019, estão na base e aparecem na busca pela ementa, mas a busca no inteiro teor não acha nenhuma. O texto delas vem codificado, em Base64, na resposta do portal, e é provável que o índice de busca não o leia. Em 158 decisões do eproc julgadas em março de 2021, em março de 2023 e de setembro a novembro de 2026, vistas em 24/12/2026, o texto veio em todas, e em nenhuma vazio.
 
 **Por que passa despercebido.** A opção se chama “Pesquisa em todo o Inteiro teor” e devolve milhares de decisões, sem aviso. Nos anos anteriores ao eproc, ela traz mais decisões que a busca na ementa, como se espera.
 
@@ -498,7 +498,7 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 
 Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.
 
-*Fonte:* [#1301](https://github.com/jtrecenti/juscraper/pull/1301) (medição de 23/12/2026). O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc.
+*Fonte:* [#1301](https://github.com/jtrecenti/juscraper/pull/1301) (medição de 23/12/2026) e [#1325](https://github.com/jtrecenti/juscraper/issues/1325) (o texto das decisões do eproc, 24/12/2026). O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna `inteiro_teor`.
 
 ### Resposta que pesa mais que o conteúdo
 

@@ -460,7 +460,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjrs-tribunal-de-justica-do-estado-do-rio-grande-do-sul">
 <h1>TJRS: Tribunal de Justiça do Estado do Rio Grande do Sul<a class="headerlink" href="#tjrs-tribunal-de-justica-do-estado-do-rio-grande-do-sul" title="Link para este cabeçalho">¶</a></h1>
-<p>O raspador do TJRS coleta a jurisprudência do tribunal (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, consulta de jurisprudência de segundo grau): número do processo, relator, órgão julgador, datas, classe, assunto, ementa (o resumo da decisão) e o link de cada decisão. Este notebook busca “golpe do pix” em duas páginas de resultados, decodifica o documento da primeira decisão (a coluna <code class="docutils literal notranslate"><span class="pre">documento_text</span></code> vem em base64, um jeito de escrever arquivos como texto), lista as colunas e mostra o link da primeira decisão.</p>
+<p>O raspador do TJRS coleta a jurisprudência do tribunal (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, consulta de jurisprudência de segundo grau): número do processo, relator, órgão julgador, datas, classe, assunto, ementa (o resumo da decisão) e o link de cada decisão. Este notebook busca “golpe do pix” em duas páginas de resultados, mostra o começo do texto inteiro da primeira decisão (a coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, que o raspador decodifica do <code class="docutils literal notranslate"><span class="pre">documento_text</span></code>, em que o portal o manda em base64, um jeito de escrever arquivos como texto), lista as colunas e mostra o link da primeira decisão.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
@@ -481,17 +481,150 @@
 </pre></div>
 </div>
 </div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 35)
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRS: 100%|██████████| 2/2 [00:03&lt;00:00,  1.64s/it]
+</pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>relator</th>
+      <th>orgao_julgador</th>
+      <th>data_julgamento</th>
+      <th>data_publicacao</th>
+      <th>classe</th>
+      <th>assunto</th>
+      <th>tribunal</th>
+      <th>tipo_processo</th>
+      <th>url</th>
+      <th>...</th>
+      <th>cod_org_julg</th>
+      <th>cod_redator</th>
+      <th>cod_tipo_documento</th>
+      <th>cod_tribunal</th>
+      <th>cod_assunto_cnj</th>
+      <th>cod_relator</th>
+      <th>cod_recurso</th>
+      <th>tipo_documento</th>
+      <th>dthr_criacao</th>
+      <th>_version_</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>5003371-04.2025.8.21.0145</td>
+      <td>Heleno Tregnago Saraiva</td>
+      <td>Nona Câmara Cível</td>
+      <td>2026-11-25</td>
+      <td>2026-11-26</td>
+      <td>Apelação</td>
+      <td>None</td>
+      <td>Tribunal de Justiça do RS</td>
+      <td>Apelação Cível</td>
+      <td>https://www.tjrs.jus.br/buscas/jurisprudencia/...</td>
+      <td>...</td>
+      <td>9</td>
+      <td>434</td>
+      <td>1</td>
+      <td>3</td>
+      <td>NaN</td>
+      <td>434</td>
+      <td>224</td>
+      <td>Acordao</td>
+      <td>Mon Nov 30 08:41:15 GMT-03:00 2026</td>
+      <td>1883284656177020928</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>5307581-87.2026.8.21.7000</td>
+      <td>Elisabete Correa Hoeveler</td>
+      <td>Décima Terceira Câmara Cível</td>
+      <td>2026-11-24</td>
+      <td>2026-11-24</td>
+      <td>Agravo de Instrumento</td>
+      <td>Bancários</td>
+      <td>Tribunal de Justiça do RS</td>
+      <td>Agravo de Instrumento</td>
+      <td>https://www.tjrs.jus.br/buscas/jurisprudencia/...</td>
+      <td>...</td>
+      <td>13</td>
+      <td>624</td>
+      <td>1</td>
+      <td>3</td>
+      <td>7752.0</td>
+      <td>624</td>
+      <td>296</td>
+      <td>Acordao</td>
+      <td>Sat Nov 28 08:34:50 GMT-03:00 2026</td>
+      <td>1883103397522964480</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>5007923-85.2024.8.21.0132</td>
+      <td>Eduardo João Lima Costa</td>
+      <td>Vigésima Quinta Câmara Cível</td>
+      <td>2026-11-24</td>
+      <td>2026-11-25</td>
+      <td>Apelação</td>
+      <td>Irregularidade no atendimento</td>
+      <td>Tribunal de Justiça do RS</td>
+      <td>Apelação Cível</td>
+      <td>https://www.tjrs.jus.br/buscas/jurisprudencia/...</td>
+      <td>...</td>
+      <td>85</td>
+      <td>535</td>
+      <td>1</td>
+      <td>3</td>
+      <td>53140.0</td>
+      <td>535</td>
+      <td>224</td>
+      <td>Acordao</td>
+      <td>Sun Nov 29 08:35:14 GMT-03:00 2026</td>
+      <td>1883194083619373056</td>
+    </tr>
+  </tbody>
+</table>
+<p>3 rows × 35 columns</p>
+</div></div></div>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">display</span><span class="p">,</span> <span class="n">HTML</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># o texto inteiro de cada decisão, já decodificado, vem em inteiro_teor</span>
+<span class="n">texto</span> <span class="o">=</span> <span class="n">dados_cjsg</span><span class="p">[</span><span class="s1">'inteiro_teor'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
-<span class="n">txt</span> <span class="o">=</span> <span class="n">dados_cjsg</span><span class="p">[</span><span class="s1">'documento_text'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-<span class="n">decoded_bytes</span> <span class="o">=</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64decode</span><span class="p">(</span><span class="n">txt</span><span class="p">)</span>
-<span class="n">decoded_str</span> <span class="o">=</span> <span class="n">decoded_bytes</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s1">'latin1'</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s1">'replace'</span><span class="p">)</span>
-
-<span class="c1">#display(HTML(decoded_str))</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">texto</span><span class="p">),</span> <span class="s1">'caracteres'</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'</span><span class="se">\n</span><span class="s1">'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">texto</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()[:</span><span class="mi">6</span><span class="p">]))</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>63013 caracteres
+Poder Judiciário
+Tribunal de Justiça do Estado do Rio Grande do Sul
+9ª Câmara Cível
+Avenida Borges de Medeiros, 1565 - Porto Alegre/RS - CEP 90110-906
+Apelação Cível Nº 5003371-04.2025.8.21.0145/RS
+TIPO DE AÇÃO: Fraude Bancária
 </pre></div>
 </div>
 </div>
@@ -504,15 +637,15 @@
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Index(['processo', 'relator', 'orgao_julgador', 'data_julgamento',
-       'data_publicacao', 'classe_cnj', 'assunto_cnj', 'tribunal',
-       'tipo_processo', 'url', 'ementa', 'documento_text', 'documento_tiff',
+       'data_publicacao', 'classe', 'assunto', 'tribunal', 'tipo_processo',
+       'url', 'ementa', 'inteiro_teor', 'documento_text', 'documento_tiff',
        'ementa_text', 'mes_ano_publicacao', 'origem', 'secao',
-       'ano_julgamento', 'nome_relator', 'ind_segredo_justica',
+       'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
        'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg',
        'cod_redator', 'cod_tipo_documento', 'cod_tribunal', 'cod_assunto_cnj',
        'cod_relator', 'cod_recurso', 'tipo_documento', 'dthr_criacao',
        '_version_'],
-      dtype='object')
+      dtype='str')
 </pre></div>
 </div>
 </div>
@@ -524,7 +657,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>'https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo=52627181720248217000'
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>'https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo=50033710420258210145'
 </pre></div>
 </div>
 </div>

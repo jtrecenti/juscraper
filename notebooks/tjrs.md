@@ -1,6 +1,6 @@
 # TJRS: Tribunal de Justiça do Estado do Rio Grande do Sul
 
-O raspador do TJRS coleta a jurisprudência do tribunal (`cjsg`, consulta de jurisprudência de segundo grau): número do processo, relator, órgão julgador, datas, classe, assunto, ementa (o resumo da decisão) e o link de cada decisão. Este notebook busca “golpe do pix” em duas páginas de resultados, decodifica o documento da primeira decisão (a coluna `documento_text` vem em base64, um jeito de escrever arquivos como texto), lista as colunas e mostra o link da primeira decisão.
+O raspador do TJRS coleta a jurisprudência do tribunal (`cjsg`, consulta de jurisprudência de segundo grau): número do processo, relator, órgão julgador, datas, classe, assunto, ementa (o resumo da decisão) e o link de cada decisão. Este notebook busca “golpe do pix” em duas páginas de resultados, mostra o começo do texto inteiro da primeira decisão (a coluna `inteiro_teor`, que o raspador decodifica do `documento_text`, em que o portal o manda em base64, um jeito de escrever arquivos como texto), lista as colunas e mostra o link da primeira decisão.
 
 ```ipython3
 import juscraper as jus
@@ -17,15 +17,30 @@ print(dados_cjsg.shape)
 dados_cjsg.head(3)
 ```
 
+```myst-ansi
+(20, 35)
+```
+
+```myst-ansi
+Baixando páginas TJRS: 100%|██████████| 2/2 [00:03<00:00,  1.64s/it]
+```
+
 ```ipython3
-import base64
-from IPython.display import display, HTML
+# o texto inteiro de cada decisão, já decodificado, vem em inteiro_teor
+texto = dados_cjsg['inteiro_teor'].iloc[0]
 
-txt = dados_cjsg['documento_text'].iloc[0]
-decoded_bytes = base64.b64decode(txt)
-decoded_str = decoded_bytes.decode('latin1', errors='replace')
+print(len(texto), 'caracteres')
+print('\n'.join(texto.splitlines()[:6]))
+```
 
-#display(HTML(decoded_str))
+```myst-ansi
+63013 caracteres
+Poder Judiciário
+Tribunal de Justiça do Estado do Rio Grande do Sul
+9ª Câmara Cível
+Avenida Borges de Medeiros, 1565 - Porto Alegre/RS - CEP 90110-906
+Apelação Cível Nº 5003371-04.2025.8.21.0145/RS
+TIPO DE AÇÃO: Fraude Bancária
 ```
 
 ```ipython3
