@@ -1,6 +1,6 @@
 # TJRJ: Tribunal de Justiça do Rio de Janeiro
 
-O que o juscraper coleta do TJRJ: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJRJ: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,9 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                                       |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------|
-| [`cjsg`](../reference/tjrj.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg) | Busca acórdãos e decisões monocráticas no TJRJ. |
+| Método                                                                                                                    | O que faz                                                                    |
+|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjrj.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg)                       | Busca acórdãos e decisões monocráticas no TJRJ.                              |
+| [`baixar_acordao`](../reference/tjrj.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática. |
+| [`baixar_acordaos`](../reference/tjrj.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.    |
 
 ## O site que o juscraper consulta
 

@@ -4,7 +4,7 @@ Referência completa do raspador do TJRJ. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjrj.client.TJRJScraper
 
-Base: `CjsgDownloadScraper`[[`InputCJSGTJRJ`](#juscraper.courts.tjrj.schemas.InputCJSGTJRJ)]
+Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`[[`InputCJSGTJRJ`](#juscraper.courts.tjrj.schemas.InputCJSGTJRJ)]
 
 Raspador do Tribunal de Justiça do Rio de Janeiro.
 
@@ -39,12 +39,15 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJRJ`](#juscraper.courts.tjrj.schemas.InputCJSGTJRJ)
 
-#### \_\_init_\_(sleep_time=1.0, `*`, politica=None)
+#### \_\_init_\_(sleep_time=1.0, `*`, download_path=None, politica=None)
 
 Cria o raspador.
 
 * **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da primeira.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da primeira
+    e de cada inteiro teor depois da busca ou de outro.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP
     (`RequestPolicy`), como
     `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
@@ -84,7 +87,17 @@ Busca acórdãos e decisões monocráticas no TJRJ.
         dentro do total vazia ou repetida.
 * **Retorna:**
   Uma linha por decisão; `cod_documento` é a chave do portal, e
-  : `numero_antigo`, o número anterior ao CNJ.
+  : `numero_antigo`, o número anterior ao CNJ. `ementa` não é o
+    texto inteiro, que [`baixar_acordaos()`](#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) baixa em PDF pela
+    coluna `arq_ged`. Ela vem vazia em segredo de justiça
+    (`segredo_justica`), em que o portal não oferece o
+    documento, e nas decisões de que ele não tem o arquivo, como
+    as dos Tribunais de Alçada. As outras decisões do mesmo
+    processo, que o portal lista em cada resultado (a lista
+    `Decisoes` do [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_download)), não viram linha. A
+    linha é a primeira dessa lista, mesmo quando a que casou com
+    a busca é outra: por isso a busca de 2024 pode trazer um
+    acórdão de 2022.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -95,6 +108,83 @@ Busca acórdãos e decisões monocráticas no TJRJ.
 >>> tjrj = jus.scraper("tjrj")
 >>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024,
 ...                paginas=range(1, 3))
+```
+
+#### baixar_acordao(arq_ged, diretorio=None)
+
+Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática.
+
+É o documento do link “Íntegra” da página de resultados, num pedido
+só, sem login e sem captcha. Na Turma Recursal (`origem="4"`), é o
+voto; a súmula do julgamento, de uma página, é outro documento, que
+só aparece na lista `Decisoes` do [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_download). Os PDFs
+antigos podem ser imagem digitalizada, sem texto: os três de 2003
+conferidos em 24/12/2026 eram. O PDF que já está no destino volta sem
+pedido.
+
+* **Parâmetros:**
+  * **arq_ged** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `arq_ged` do [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjrj.client.TJRJScraper.download_path). O
+    PDF vai para `<diretorio>/acordaos/<arq_ged>.pdf`.
+* **Levanta:**
+  * **ArqGedInvalidoError** – `arq_ged` fora da forma do portal (48
+        dígitos hexadecimais), como a célula vazia do segredo de
+        justiça; antes do pedido. Subclasse de `ValueError`.
+  * **InteiroTeorIndisponivelError** – O portal respondeu sem PDF; nada é
+        gravado. `DocumentoInexistenteError`, a subclasse, quando
+        ele diz que não conhece a chave.
+* **Retorna:**
+  Caminho do PDF gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrj = jus.scraper("tjrj")
+>>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+>>> caminho = tjrj.baixar_acordao(df["arq_ged"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o PDF do inteiro teor de cada linha da busca; ver [`baixar_acordao()`](#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao).
+
+Um pedido por linha, a `sleep_time` ou mais do anterior. A falha de
+uma linha não interrompe o lote. A pasta de `retomada` do
+[`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg) começada antes de a coluna `arq_ged` existir não a traz
+nas páginas já gravadas: refaça a busca numa pasta nova.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg), ou tabela com a coluna `arq_ged`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjrj.client.TJRJScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (sem pedido; é o caso do
+    `arq_ged` vazio do segredo de justiça), `nao_encontrado`, `nao_pdf` ou um
+    motivo de rede de `MOTIVOS_FALHA`,
+    num `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
+    `erro_de_gravacao` encerra o lote, e as linhas seguintes saem
+    com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrj = jus.scraper("tjrj")
+>>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+>>> df = tjrj.baixar_acordaos(df, diretorio="tjrj")
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -124,12 +214,34 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScr
 >>> paginas = tjba.cjsg_download("dano moral", paginas=1)
 ```
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -154,7 +266,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7fd6214963e0>
+  - **func** = <function \_int_vira_texto at 0x7f553929a980>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
 #### *field* origem *: Annotated[Origem, BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt)]* *= '1'*
@@ -162,7 +274,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7fd6214963e0>
+  - **func** = <function \_int_vira_texto at 0x7f553929a980>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5]]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -180,6 +292,26 @@ IDs internos do magistrado no formulário, separados por `;`; com vírgula, leva
 #### *field* orgao_codigo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 IDs internos do órgão julgador, separados por `;`, como `magistrado_codigo`.
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJRJScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 

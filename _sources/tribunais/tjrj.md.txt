@@ -1,6 +1,6 @@
 # TJRJ: Tribunal de Justiça do Rio de Janeiro
 
-O que o juscraper coleta do TJRJ: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJRJ: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -21,12 +21,23 @@ flowchart LR
   end
   S --> G_busca
   G_busca --> O_busca[/"Tabela com os resultados"/]
+  subgraph G_arquivo["Baixar arquivos"]
+    direction LR
+    M_baixar_acordao["<b>baixar_acordao</b><br/>PDF de um acórdão"]
+    M_baixar_acordaos["<b>baixar_acordaos</b><br/>PDFs de acórdãos"]
+  end
+  S --> G_arquivo
+  G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
   click M_cjsg "../reference/tjrj.html#juscraper.courts.tjrj.client.TJRJScraper.cjsg" "Abrir cjsg na referência"
+  click M_baixar_acordao "../reference/tjrj.html#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao" "Abrir baixar_acordao na referência"
+  click M_baixar_acordaos "../reference/tjrj.html#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos" "Abrir baixar_acordaos na referência"
 ```
 
 | Método | O que faz |
 | --- | --- |
 | {py:meth}`cjsg <juscraper.courts.tjrj.client.TJRJScraper.cjsg>` | Busca acórdãos e decisões monocráticas no TJRJ. |
+| {py:meth}`baixar_acordao <juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao>` | Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática. |
+| {py:meth}`baixar_acordaos <juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos>` | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`. |
 
 ## O site que o juscraper consulta
 
