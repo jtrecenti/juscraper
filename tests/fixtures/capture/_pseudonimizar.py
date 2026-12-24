@@ -776,19 +776,36 @@ _ROTULO_COLADO = re.compile(
 # FEDERALRelatorDesembargador BELTRANO". Os pontos em que falta o espaço: antes e depois do papel com "(S)", e antes
 # e depois do cargo. "CORRÉU(S)" e "COAUTOR(S)" são palavras, e não o nome colado no papel; o "\\n" escapado do
 # JSON não é letra.
-_PAPEL_COM_S = rf"(?:(?:{_RAIZ_EM_E})E|(?:{_RAIZ_EM_OA})[OA]|AUTORA?|RÉU?|REU|PACIENTE)\(S\)"
-_TITULO = r"(?:Ju[íi]z|Desembargador)"
-_CABECALHO_COLADO = re.compile(
-    rf"(?<=[\dA-Za-zÀ-ÿ.])(?<!\\[nrt])(?<!\bCO)(?<!\bCOR)(?={_PAPEL_COM_S})|(?<=\(S\))(?=[A-ZÀ-Ý])"
-    rf"|(?:(?<=[A-ZÀ-Ý]{{2}})|(?<=\.))(?=(?:Relator|Revisor)a?{_TITULO})"
-    rf"|(?:(?<=Relator|Revisor)|(?<=Relatora|Revisora))(?={_TITULO})"
-)
+_PAPEL_COM_S = re.compile(rf"(?:(?:{_RAIZ_EM_E})E|(?:{_RAIZ_EM_OA})[OA]|AUTORA?|RÉU?|REU|PACIENTE)\(S\)")
+_COLADO_ANTES_DO_PAPEL = re.compile(r"(?<=[\dA-Za-zÀ-ÿ.])(?<!\\[nrt])(?<!\bCO)(?<!\bCOR)")
+_COLADO_DEPOIS_DO_PAPEL = re.compile(r"\(S\)(?=[A-ZÀ-Ý])")
+_CARGO_COLADO = re.compile(r"(Relator|Revisor)(a?)(Ju[íi]z|Desembargador)")
+_COLADO_ANTES_DO_CARGO = re.compile(r"(?<=[A-ZÀ-Ý]{2})|(?<=\.)")
+
+
+def _descolar_cabecalho(texto: str) -> str:
+    """O cabeçalho do TJDFT com os espaços que faltam em volta do papel com "(S)" e do cargo.
+
+    Procura os literais e confere só o vizinho deles: o lookbehind no início de cada alternativa
+    rodaria em cada letra de cada sample.
+    """
+    if "(S)" in texto:
+        texto = _PAPEL_COM_S.sub(
+            lambda papel: (" " if _COLADO_ANTES_DO_PAPEL.match(papel.string, papel.start()) else "") + papel[0], texto
+        )
+        texto = _COLADO_DEPOIS_DO_PAPEL.sub("(S) ", texto)
+    if "Relator" in texto or "Revisor" in texto:
+        texto = _CARGO_COLADO.sub(
+            lambda cargo: (" " if _COLADO_ANTES_DO_CARGO.match(cargo.string, cargo.start()) else "")
+            + f"{cargo[1]}{cargo[2]} {cargo[3]}",
+            texto,
+        )
+    return texto
 
 
 def descolar_rotulos(texto: str) -> str:
     """Põe o espaço que falta entre o nome e o rótulo colado nele."""
-    texto = _CABECALHO_COLADO.sub(" ", texto)
-    return _ROTULO_COLADO.sub(r" \1", texto)
+    return _ROTULO_COLADO.sub(r" \1", _descolar_cabecalho(texto))
 
 
 # Tag em linha, que não separa as palavras de um nome ("<b>FULANA</b> DE TAL").
