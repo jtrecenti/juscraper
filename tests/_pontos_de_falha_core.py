@@ -1,7 +1,7 @@
 """Harnesses da matriz de falhas: o núcleo (``core/``), o laço de páginas, a retomada e a divisão por data.
 
 Cada entrada de :data:`PONTOS` é ``"<módulo>:<função qualificada>"`` de um
-``except`` que classifica (``tests/test_matriz_de_falhas.py``) e um
+``except`` que classifica (``tests/test_matriz_de_falhas_gates.py``) e um
 :class:`~tests._amostras_de_falha.Ponto`. O harness roda o código real com a
 amostra injetada onde o ponto a captura e só observa; o esperado sai de
 ``tests._amostras_de_falha`` ou de uma função daqui derivada de
@@ -24,7 +24,9 @@ import requests
 from juscraper.common.datas import iter_date_windows
 from juscraper.core.exceptions import ColetaParcialError, WafChallengeError
 from juscraper.core.failures import Destino, destino_da_falha, notas_do_erro
+from juscraper.core.navegador import SessaoDoNavegador
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
+from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenDoCaptchaError, _Chrome
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
@@ -68,7 +70,7 @@ from tests.utils._retomada import _Portal as _PortalDePaginas
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 TRADUZ = "traduz"
-"""Observação do WAF: a falha da renovação vira ``WafChallengeError``."""
+"""Observação do WAF e do gerador de tokens: a falha vira ``WafChallengeError`` ou ``TokenDoCaptchaError``."""
 
 
 # ---------------------------------------------------------------------------
@@ -83,6 +85,12 @@ def esperado_so_encerra(exc: BaseException) -> str:
 
 esperado_na_renovacao_do_waf = sobe_se_propaga(TRADUZ)
 """A renovação do cookie do WAF: a falha que propaga sobe; as outras viram ``WafChallengeError``."""
+
+
+def esperado_no_token_do_captcha(exc: BaseException) -> str:
+    """O Chrome do gerador: a falha de linha vira ``TokenDoCaptchaError``; as que propagam ou encerram sobem."""
+    return TRADUZ if destino_da_falha(exc) is Destino.LINHA else SOBE
+
 
 esperado_na_leitura_do_parcial = sobe_se_propaga(NOTA)
 """A leitura das páginas baixadas que falha: a que propaga sobe; a outra vira nota na falha da página."""
@@ -225,6 +233,28 @@ def _requisitar_com_renovacao(
     if traduzidas and traduzidas[0].__cause__ is exc:
         return TRADUZ
     return LINHA
+
+
+def _token_do_chrome(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """O Chrome do gerador de tokens levanta ``exc`` ao abrir a página do CAPTCHA."""
+    captcha = CaptchaNaPagina(
+        fonte="TJXX", captcha="CAPTCHA", uso="a busca", parametro="navegador=...", url="https://portal",
+        pronto="() => true", executar="async () => 'token'",
+    )
+    chrome = _Chrome(captcha, None, SessaoDoNavegador())
+    monkeypatch.setattr(chrome, "_abrir", levantar(exc))
+    traduzidas: list[TokenDoCaptchaError] = []
+
+    def chamar() -> None:
+        try:
+            chrome.token()
+        except TokenDoCaptchaError as traduzida:
+            traduzidas.append(traduzida)
+
+    subiu = sobe_ou(exc, chamar)
+    if subiu:
+        return subiu
+    return TRADUZ if traduzidas and traduzidas[0].__cause__ is exc else LINHA
 
 
 # ---------------------------------------------------------------------------
@@ -454,6 +484,7 @@ PONTOS: dict[str, Ponto] = {
     "core/pecas.py:_pedir_peca": Ponto(esperado_sem_encerramento, _pedir_peca_),
     "core/pecas.py:baixar_pecas": Ponto(esperado_so_encerra, _baixar_pecas),
     "core/waf.py:requisitar_com_renovacao": Ponto(esperado_na_renovacao_do_waf, _requisitar_com_renovacao),
+    "core/token_no_navegador.py:_Chrome.token": Ponto(esperado_no_token_do_captcha, _token_do_chrome),
     "utils/pagination/laco.py:_executar_em_memoria": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
     "utils/pagination/parcial.py:levantar_coleta_parcial": Ponto(
         esperado_na_leitura_do_parcial, _levantar_coleta_parcial

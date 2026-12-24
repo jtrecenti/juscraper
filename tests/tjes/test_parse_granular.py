@@ -3,7 +3,6 @@
 import copy
 import datetime
 import json
-from functools import cache
 
 import pytest
 
@@ -116,7 +115,6 @@ def test_parse_preserva_valores_colunas_ordem_e_entrada():
     assert paginas == original
 
 
-@cache
 def _colunas_do_sample(caminho: str) -> list[str]:
     return list(cjsg_parse([json.loads(load_sample("tjes", caminho))]).columns)
 

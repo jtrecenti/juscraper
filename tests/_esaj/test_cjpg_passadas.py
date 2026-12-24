@@ -22,6 +22,8 @@ from juscraper.courts._esaj.schemas import MAX_PASSADAS, InputCJPGEsaj
 from juscraper.utils.pagination import identidade_da_busca
 from tests._esaj._portal_cjpg import SEM_LINK, TRIBUNAIS, N, PortalFalso
 
+pytestmark = pytest.mark.usefixtures("pausas")
+
 ESTAVEL = {1: list(range(10)), 2: list(range(10, 20)), 3: [20]}
 # A decisão 9 aparece também na página 2, e a 19 fica de fora: 21 linhas, 20 distintas.
 EMBARALHADA = {1: list(range(10)), 2: [9, *range(10, 19)], 3: [20]}
@@ -38,11 +40,6 @@ def _sem_aviso(tribunal: str, tmp_path, **kwargs) -> pd.DataFrame:
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         return _cjpg(tribunal, tmp_path, **kwargs)
-
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    mocker.patch("time.sleep")
 
 
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)

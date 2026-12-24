@@ -12,6 +12,7 @@ import contextlib
 import functools
 import gc
 import io
+import itertools
 import json
 import re
 import socket
@@ -217,6 +218,26 @@ def trocar_a_primeira(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
     return texto.replace(antes, depois, 1)
 
 
+def _campo_oculto(html: str, nome: str) -> re.Match[str]:
+    achados = list(re.finditer(rf'<input type="hidden" name="{re.escape(nome)}"[^>]*?value="([^"]*)"[^>]*>', html))
+    assert len(achados) == 1, f"{len(achados)} campo(s) oculto(s) {nome!r} na página; esperado: 1"
+    return achados[0]
+
+
+def valor_oculto(html: str, nome: str) -> str:
+    """Valor do único ``<input type="hidden">`` ``nome`` da página, como o navegador o manda de volta.
+
+    Lido por expressão dos testes, sem o extrator do pacote: o teste que compara o
+    corpo enviado não confere a biblioteca com ela mesma.
+    """
+    return _campo_oculto(html, nome).group(1)
+
+
+def sem_campo_oculto(html: str, nome: str) -> str:
+    """``html`` sem o único ``<input type="hidden">`` ``nome``: a página que deixou de trazer o campo."""
+    return trocar(html, _campo_oculto(html, nome).group(0), "")
+
+
 # Chave HMAC de 32+ bytes: abaixo disso o PyJWT emite InsecureKeyLengthWarning,
 # que o ``filterwarnings = ["error"]`` transforma em falha. O ``auth()`` do
 # JusBR e do PDPJ não confere a assinatura (``core/auth.py::validar_jwt``).
@@ -319,14 +340,41 @@ def corpo_json_enviado(request: PreparedRequest) -> Any:
     return json.loads(corpo_enviado(request))
 
 
-def corpo_form_enviado(request: PreparedRequest) -> dict[str, str]:
+def corpo_form_enviado(request: PreparedRequest, *, encoding: str = "utf-8") -> dict[str, str]:
     """Corpo ``application/x-www-form-urlencoded`` de uma requisição já enviada.
 
     Para contratos que conferem os nomes de campo do backend contra um
     dicionário literal, sem depender do builder que o raspador usa (#514).
-    Campos vazios ficam no resultado.
+    Campos vazios ficam no resultado; ``encoding`` é a dos valores
+    percent-encoded (``"iso-8859-1"`` no Projudi do TJGO).
     """
-    return dict(parse_qsl(corpo_enviado(request), keep_blank_values=True))
+    return dict(parse_qsl(corpo_enviado(request), keep_blank_values=True, encoding=encoding))
+
+
+def trocar_o_gerador_de_tokens(mocker: Any, modulo: Any) -> list[str | None]:
+    """Troca o ``gerador_de_token`` de ``modulo`` por um de tokens numerados, sem Chrome.
+
+    O gerador falso devolve ``token-1``, ``token-2``... a cada coleta. Como o
+    Chrome de verdade, que só abre no primeiro token, a coleta que não pede
+    token não aparece na lista devolvida, que traz o ``navegador`` de cada
+    coleta que pediu token.
+    """
+    chamadas: list[str | None] = []
+
+    @contextlib.contextmanager
+    def falso(*_captcha: Any, navegador: str | None = None) -> Generator[Callable[[], str], None, None]:
+        numeros = itertools.count(1)
+
+        def gerar() -> str:
+            numero = next(numeros)
+            if numero == 1:
+                chamadas.append(navegador)
+            return f"token-{numero}"
+
+        yield gerar
+
+    mocker.patch.object(modulo, "gerador_de_token", side_effect=falso)
+    return chamadas
 
 
 def params_enviados(request: PreparedRequest) -> dict[str, str | list[str]]:

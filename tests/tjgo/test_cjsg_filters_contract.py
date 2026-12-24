@@ -1,0 +1,157 @@
+"""Contrato dos filtros do ``cjsg`` do TJGO: cada filtro chega ao formulário do Projudi.
+
+O filtro de data do formulário é o da publicação (``data_publicacao_*``);
+``data_julgamento_*`` levanta ``TypeError`` (``extra="forbid"`` do schema).
+"""
+import pandas as pd
+import pytest
+import responses
+from pydantic import ValidationError
+
+import juscraper as jus
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
+from tests.tjgo._helpers import formularios, responder
+
+
+@responses.activate
+@pytest.mark.usefixtures("pausas", "tokens")
+def test_cjsg_all_filters_land_in_form_body():
+    """Every TJGO public filter must reach the Projudi form body."""
+    responder("single_page.html")
+
+    df = jus.scraper("tjgo").cjsg(
+        "dano moral",
+        paginas=1,
+        id_instancia=15,
+        id_area=2,
+        id_serventia_subtipo=20,
+        numero_processo="0000000-00.0000.0.00.0000",
+        tamanho_pagina=20,
+        data_publicacao_inicio="2024-02-01",
+        data_publicacao_fim="2024-04-30",
+    )
+
+    assert isinstance(df, pd.DataFrame)
+    # Os nomes de campo do Projudi ficam pinados aqui.
+    assert formularios() == [{
+        "PaginaAtual": "2",
+        "PosicaoPaginaAtual": "0",
+        "Viewstate": "",
+        "Texto": "dano moral",
+        "Id_Instancia": "15",
+        "Id_Area": "2",
+        "Id_ServentiaSubTipo": "20",
+        "Serventia": "",
+        "Id_Serventia": "",
+        "Usuario": "",
+        "Id_Usuario": "",
+        "ArquivoTipo": "",
+        "Id_ArquivoTipo": "",
+        "ProcessoNumero": "0000000-00.0000.0.00.0000",
+        "DataInicial": "01/02/2024",
+        "DataFinal": "30/04/2024",
+        "cf-turnstile-response": "token-1",
+        "g-recaptcha-response": "token-1",
+        "Localizar": "Consultar",
+        "qtdeItensPagina": "20",
+    }]
+
+
+def test_cjsg_data_julgamento_raises_typeerror():
+    """``data_julgamento_*`` is not supported by TJGO; the schema rejects it.
+
+    Was previously ``warn_unsupported`` (silent drop) — switched to ``TypeError``
+    in refs #93/#165 so callers cannot accidentally believe the filter was
+    applied.
+    """
+    with pytest.raises(TypeError, match=r"data_julgamento_inicio"):
+        jus.scraper("tjgo").cjsg(
+            "dano moral",
+            paginas=1,
+            data_julgamento_inicio="2024-01-01",
+            data_julgamento_fim="2024-03-31",
+        )
+
+
+def test_cjsg_unknown_kwarg_raises():
+    """O filtro que :class:`InputCJSGTJGO` não declara levanta ``TypeError`` com o nome (refs #84, #93, #165)."""
+    assert_unknown_kwarg_raises(
+        jus.scraper("tjgo").cjsg,
+        "kwarg_inventado",
+        "dano moral",
+        paginas=1,
+    )
+
+
+def test_cjsg_download_unknown_kwarg_raises():
+    """O ``cjsg_download`` também recusa o filtro desconhecido, sem passar pelo :meth:`cjsg` (refs #183)."""
+    assert_unknown_kwarg_raises(
+        jus.scraper("tjgo").cjsg_download,
+        "kwarg_inventado",
+        "dano moral",
+        paginas=1,
+    )
+
+
+def test_cjsg_download_data_julgamento_raises_typeerror():
+    """O ``cjsg_download`` também recusa ``data_julgamento_*``, filtro que o formulário do Projudi não tem (#183)."""
+    with pytest.raises(TypeError, match=r"data_julgamento_inicio"):
+        jus.scraper("tjgo").cjsg_download(
+            "dano moral",
+            paginas=1,
+            data_julgamento_inicio="2024-01-01",
+        )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize(
+    ("filtros", "mensagem"),
+    [
+        ({"id_instancia": 151, "id_area": 1}, r"id_area=1 não existe com id_instancia=151"),
+        (
+            {"id_instancia": 15, "id_serventia_subtipo": 6},
+            r"id_serventia_subtipo='6' .* id_instancia=15 e id_area=0",
+        ),
+        (
+            {"id_instancia": 15, "id_area": 1, "id_serventia_subtipo": 20},
+            r"id_serventia_subtipo='20' .* id_instancia=15 e id_area=1",
+        ),
+    ],
+    ids=["area_nas_turmas_recursais", "orgao_de_outra_instancia", "orgao_de_outra_area"],
+)
+@responses.activate
+def test_cjsg_combinacao_fora_do_formulario_falha_antes_da_requisicao(metodo, filtros, mensagem):
+    """A combinação que o formulário não monta levanta ``ValidationError`` sem pedido (``responses`` sem rotas)."""
+    with pytest.raises(ValidationError, match=mensagem):
+        getattr(jus.scraper("tjgo"), metodo)("dano moral", paginas=1, **filtros)
+
+    assert len(responses.calls) == 0
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+def test_aliases_removidos_levantam_typeerror(metodo):
+    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
+
+    ``qtde_itens_pagina`` virou ``tamanho_pagina`` (refs #211).
+    """
+    assert_unknown_kwarg_raises(
+        getattr(jus.scraper("tjgo"), metodo),
+        [*ALIASES_REMOVIDOS, "qtde_itens_pagina"],
+        "dano moral",
+        paginas=1,
+        rotulo=f"TJGOScraper.{metodo}()",
+    )
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@pytest.mark.parametrize("antigo", [1, 2, 3, "1", "2", "3"])
+@responses.activate
+def test_cjsg_id_instancia_fora_do_seletor_falha_antes_da_requisicao(metodo, antigo):
+    """``1``, ``2`` e ``3`` saíram na 0.7.0: o seletor "Instância" só tem ``0``, ``15`` e ``151``.
+
+    O valor antigo levanta ``ValidationError`` sem nenhum pedido.
+    """
+    with pytest.raises(ValidationError, match=r"id_instancia\s+Input should be '0', '15' or '151'"):
+        getattr(jus.scraper("tjgo"), metodo)("dano moral", paginas=1, id_instancia=antigo)
+
+    assert len(responses.calls) == 0

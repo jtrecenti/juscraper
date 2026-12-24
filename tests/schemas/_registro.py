@@ -2,7 +2,7 @@
 
 Os mapas ``EXPECTED_*`` ligam cada endpoint publico ``(sigla, endpoint)`` ao seu
 schema ``Input*`` ou ``Output*``. A manutencao e explicita de proposito:
-:mod:`tests.schemas.test_schema_coverage` reprova endpoint implementado sem
+:mod:`tests.schemas.test_schema_coverage_gates` reprova endpoint implementado sem
 entrada e entrada sem endpoint, e os demais testes de ``tests/schemas`` derivam
 os casos daqui.
 
@@ -93,6 +93,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjdft", "cjsg"): ("juscraper.courts.tjdft.schemas", "InputCJSGTJDFT"),
     ("tjes", "cjsg"): ("juscraper.courts.tjes.schemas", "InputCJSGTJES"),
     ("tjes", "cjpg"): ("juscraper.courts.tjes.schemas", "InputCJPGTJES"),
+    ("tjgo", "cjsg"): ("juscraper.courts.tjgo.schemas", "InputCJSGTJGO"),
     ("tjmg", "cjsg"): ("juscraper.courts.tjmg.schemas", "InputCJSGTJMG"),
     ("tjmg", "cposg"): ("juscraper.courts.tjmg.schemas", "InputCPOSGTJMG"),
     ("tjmt", "cjsg"): ("juscraper.courts.tjmt.schemas", "InputCJSGTJMT"),
@@ -215,6 +216,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjdft", "cjsg"): ("juscraper.courts.tjdft.schemas", "OutputCJSGTJDFT"),
     ("tjes", "cjsg"): ("juscraper.courts.tjes.schemas", "OutputCJSGTJES"),
     ("tjes", "cjpg"): ("juscraper.courts.tjes.schemas", "OutputCJPGTJES"),
+    ("tjgo", "cjsg"): ("juscraper.courts.tjgo.schemas", "OutputCJSGTJGO"),
     ("tjmg", "cjsg"): ("juscraper.courts.tjmg.schemas", "OutputCJSGTJMG"),
     ("tjmg", "cposg"): ("juscraper.courts.tjmg.schemas", "OutputCPOSGTJMG"),
     ("tjmt", "cjsg"): ("juscraper.courts.tjmt.schemas", "OutputCJSGTJMT"),

@@ -38,6 +38,14 @@ def linha_cpopg(cnj: object, status_consulta: str, motivo: str | None = None, **
     }
 
 
+def sem_detalhes(tabela: pd.DataFrame) -> bool:
+    """Se nenhuma linha do CNJ tem os detalhes de um processo: só a de :func:`linha_cpopg` tem ``status_consulta``.
+
+    É o ``sem_dados`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens` do ``cpopg``.
+    """
+    return "status_consulta" in tabela.columns and bool(tabela["status_consulta"].notna().all())
+
+
 def tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
     """O DataFrame do ``cpopg``, com ``processo_pesquisado`` na primeira coluna; sem linha, ``processo`` e o motivo."""
     if len(linhas) == 0:

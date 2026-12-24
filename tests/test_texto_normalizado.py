@@ -1,7 +1,7 @@
 r"""Texto corrido sai dos parsers sem ``\r``, ``\xa0`` e caracteres invisíveis.
 
 Cada caso roda o parser sobre um sample real, lido como em
-``tests/schemas/test_output_columns.py::LEITURAS``, duas vezes: com
+``tests/schemas/_output_columns.py::LEITURAS``, duas vezes: com
 ``normalizar_texto`` (ou ``normalizar_colunas_texto``) trocada pela identidade,
 para provar que a coluna trazia o problema, e do jeito normal. A saída normal
 tem de ser exatamente a bruta passada por ``normalizar_texto``: nada além

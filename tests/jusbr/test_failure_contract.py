@@ -51,11 +51,7 @@ from tests.jusbr._raspador import (
     TEXT_URL as BASE_TEXT_URL,
 )
 
-
-@pytest.fixture(autouse=True)
-def _sem_pausa(mocker):
-    """Neutraliza ``sleep_time`` e o backoff do retry."""
-    mocker.patch("time.sleep")
+pytestmark = pytest.mark.usefixtures("pausas")
 
 
 def _scraper() -> JusbrScraper:

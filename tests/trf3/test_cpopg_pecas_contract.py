@@ -31,12 +31,9 @@ from tests.trf3._api import (
     registrar_processo,
 )
 
+pytestmark = pytest.mark.usefixtures("pausas")
+
 CNJ_PAGINADO = "50035362120254036342"
-
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    mocker.patch("time.sleep")
 
 
 def _ids_documentos(endpoint: str, cenario: str) -> list[str]:

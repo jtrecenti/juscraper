@@ -1,5 +1,6 @@
 """Abertura do Chrome da máquina como processo comum (``core/navegador.py``)."""
 import subprocess
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -142,6 +143,22 @@ def test_abrir_navegador_sem_porta_no_prazo_encerra_o_processo(mocker, tmp_path)
         navegador.abrir_navegador("/usr/bin/google-chrome", tmp_path)
 
     assert processo.encerrado
+
+
+@pytest.mark.parametrize(
+    "primeira_leitura",
+    [PermissionError(13, "arquivo em uso"), "412"],
+    ids=["windows_trava_o_arquivo_em_escrita", "so_o_comeco_da_porta"],
+)
+def test_abrir_navegador_espera_o_arquivo_da_porta_pronto(mocker, tmp_path, primeira_leitura):
+    """Lido enquanto o Chrome o escreve, o ``DevToolsActivePort`` trava (Windows) ou traz só parte da porta."""
+    mocker.patch.object(navegador.subprocess, "Popen", return_value=ProcessoDoNavegadorFalso())
+    ler = mocker.patch.object(Path, "read_text", side_effect=[primeira_leitura, "41234\n/devtools/browser/x\n"])
+    mocker.patch.object(navegador, "_INTERVALO_LEITURA_DA_PORTA", 0)
+
+    _, porta = navegador.abrir_navegador("/usr/bin/google-chrome", tmp_path)
+    assert porta == 41234
+    assert ler.call_count == 2
 
 
 def test_cancelar_fecha_o_navegador_registrado():

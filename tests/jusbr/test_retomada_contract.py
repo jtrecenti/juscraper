@@ -6,18 +6,27 @@ No ``cpopg`` cada CNJ vai para a pasta como as suas linhas; no
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import pytest
 import responses
+from responses.matchers import query_param_matcher
 
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
-from tests.jusbr._retomada_contract import CNJ_1, CNJ_2, TEXT_URL, raspador_jusbr, registrar_texto, tabela_base
+from tests._helpers import load_sample
+from tests.jusbr._retomada_contract import (
+    CNJ_1,
+    CNJ_2,
+    LIST_URL,
+    TEXT_URL,
+    raspador_jusbr,
+    registrar_texto,
+    tabela_base,
+)
 
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    mocker.patch("time.sleep")
+pytestmark = pytest.mark.usefixtures("pausas")
 
 
 @responses.activate
@@ -55,3 +64,50 @@ def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
     with pytest.raises(PastaRecusadaError):
         jusbr.download_documents(tabela_base().iloc[::-1], retomada=pasta)
     assert not responses.calls
+
+
+def _registrar_listagem(conteudo: list[dict]) -> None:
+    responses.add(
+        responses.GET,
+        LIST_URL,
+        json={"total": len(conteudo), "numberOfElements": len(conteudo), "maxElementsSize": 1, "content": conteudo},
+        match=[query_param_matcher({"numeroProcesso": CNJ_1})],
+    )
+
+
+@responses.activate
+def test_cpopg_refeito_sem_o_processo_mantem_os_detalhes_gravados(tmp_path) -> None:
+    """O CNJ com um detalhe gravado e outro de falha passageira, refeito sem o processo na listagem, fica como estava.
+
+    Antes, a linha "Nao encontrado na lista inicial" substituía os detalhes gravados, e o CNJ não era mais pedido.
+    """
+    jusbr = raspador_jusbr()
+    lista = json.loads(load_sample("jusbr", "cpopg/list_two_first.json"))["content"]
+    numero = lista[0]["numeroProcesso"]
+    outro = {**lista[0], "numeroProcesso": "99999999999999999999"}
+    detalhes = load_sample("jusbr", "cpopg/list_two_first_details.json")
+    _registrar_listagem([lista[0], outro])
+    responses.add(responses.GET, f"{LIST_URL}{numero}", body=detalhes, content_type="application/json")
+    responses.add(responses.GET, f"{LIST_URL}{outro['numeroProcesso']}", status=503)
+    pasta = tmp_path / "cpopg"
+    with pytest.warns(UserWarning, match="503"):
+        gravada = jusbr.cpopg([CNJ_1], retomada=pasta)
+    assert gravada["motivo_falha"].notna().tolist() == [False, True]
+
+    responses.reset()
+    _registrar_listagem([])
+    # O aviso da linha gravada com falha passageira sai de novo, com o da consulta refeita.
+    with pytest.warns(UserWarning, match="retry_esgotado_503"), pytest.warns(
+        UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ_1}: não achado"
+    ):
+        mantida = jusbr.cpopg([CNJ_1], retomada=pasta)
+    assert len(responses.calls) == 1
+    pd.testing.assert_frame_equal(mantida, gravada)
+
+    responses.reset()
+    _registrar_listagem([lista[0], outro])
+    responses.add(responses.GET, f"{LIST_URL}{numero}", body=detalhes, content_type="application/json")
+    responses.add(responses.GET, f"{LIST_URL}{outro['numeroProcesso']}", body=detalhes, content_type="application/json")
+    recuperada = jusbr.cpopg([CNJ_1], retomada=pasta)
+    assert recuperada["motivo_falha"].isna().all()
+    assert len(recuperada) == 2

@@ -38,7 +38,7 @@ from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests._helpers import load_sample
 from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import CASOS as LEITURAS_DE_SAMPLES
-from tests.schemas._output_columns import LEITURAS, _pasta, celulas, resultados_lidos
+from tests.schemas._output_columns import LEITURAS, _pasta, celulas, resultado_lido, resultados_lidos
 
 #: Os "zeros" de data conhecidos. 31/12/1969 é a época Unix lida no fuso de Brasília.
 MARCADORES = frozenset({date(1970, 1, 1), date(1969, 12, 31), date(1899, 12, 30), date(1900, 1, 1), date(1, 1, 1)})
@@ -134,7 +134,7 @@ def test_data_marcador_sai_vazia(caso):
     caminho = _pasta(caso.tribunal, caso.endpoint, LEITURAS[(caso.tribunal, caso.endpoint)]) / caso.arquivo
     assert caso.marcador in caminho.read_bytes().decode("utf-8", "replace")
 
-    resultado = resultados_lidos(caso.tribunal, caso.endpoint)[caso.arquivo]
+    resultado = resultado_lido(caso.tribunal, caso.endpoint, caso.arquivo)
     tabela = resultado[caso.tabela] if caso.tabela else resultado
 
     assert len(tabela)

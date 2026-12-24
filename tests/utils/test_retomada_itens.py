@@ -17,8 +17,8 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_RESPOSTA_INESPERADA
-from juscraper.core.pecas import consultas_da_tabela
+from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_RESPOSTA_INESPERADA, notas_do_erro
+from juscraper.core.pecas import consultas_da_tabela, sem_o_processo
 from juscraper.schemas import RetomadaMixin
 from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from juscraper.utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
@@ -87,6 +87,131 @@ def test_item_que_falhou_fica_com_a_linha_de_falha_e_e_pedido_de_novo(tmp_path):
     segunda = _coletar(["a", "b"], fonte, pasta)
     assert fonte.pedidos == ["b"]
     assert segunda["processo"].tolist() == ["a", "a", "b", "b"]
+
+
+_COM_DADOS: list[dict[str, Any]] = [{"processo": "a", "doc": i, "motivo_falha": None} for i in range(2)]
+_SEM_DADOS: list[dict[str, Any]] = [{"processo": "a", "doc": None, "motivo_falha": MOTIVO_CONEXAO}]
+# O documento 1 falhou por motivo passageiro: o item tem dados, e a retomada o pede de novo.
+_COM_DADOS_E_PASSAGEIRA = [_COM_DADOS[0], *_SEM_DADOS]
+_NAO_ACHADO = [{"processo": "a", "doc": None, "motivo_falha": None}]
+
+
+def _sem_dados(tabela: pd.DataFrame) -> bool:
+    return bool(tabela["doc"].isna().all())
+
+
+def _coleta_em_sequencia(
+    respostas: dict[str, list[list[dict[str, Any]]]],
+    pedidos: list[str],
+    *,
+    sem_dados: bool = True,
+    refazer: bool = False,
+) -> ColetaPorItem[str]:
+    """Cada processo devolve a próxima das ``respostas`` dele a cada pedido, anotado em ``pedidos``.
+
+    A resposta com o motivo do bloqueio vai também para o item, e encerra o lote.
+    """
+
+    def consultar(processo: str) -> LinhasDoItem:
+        pedidos.append(processo)
+        linhas = [{**linha, "processo": processo} for linha in respostas[processo].pop(0)]
+        return LinhasDoItem.das_linhas(linhas)
+
+    return ColetaPorItem(
+        LoteDeItens(
+            consultar,
+            lambda processo, motivo: LinhasDoItem(
+                [{"processo": processo, "doc": None, "motivo_falha": motivo}], motivo
+            ),
+            sleep_time=0,
+            sem_dados=_sem_dados if sem_dados else None,
+            refazer=(lambda _retomada, _posicao: True) if refazer else None,
+        ),
+        _tabela,
+        chamada=Chamada("TESTE", "documentos"),
+    )
+
+
+def _coletar_em_sequencia(
+    pasta, respostas: list[list[dict[str, Any]]], *, sem_dados: bool = True, refazer: bool = False
+) -> tuple[pd.DataFrame, list[str]]:
+    """O processo ``"a"`` com as ``respostas``, na ``pasta``: a pasta lida e os pedidos."""
+    pedidos: list[str] = []
+    coleta = _coleta_em_sequencia({"a": respostas}, pedidos, sem_dados=sem_dados, refazer=refazer)
+    return coletar_linhas_por_item(["a"], coleta, inp=_Lote(processos=["a"], retomada=pasta)), pedidos
+
+
+def test_consulta_refeita_sem_dados_mantem_o_item_gravado_com_dados(tmp_path):
+    """O item gravado com dados e motivo passageiro, refeito sem dados, fica como estava, com aviso.
+
+    Antes, a linha de falha da consulta refeita substituía os dados gravados.
+    """
+    pasta = tmp_path / "r"
+    gravada, _ = _coletar_em_sequencia(pasta, [_COM_DADOS_E_PASSAGEIRA])
+
+    with pytest.warns(UserWarning, match=r"consulta refeita voltou sem os dados de 1 item\(ns\).*a: conexao"):
+        mantida, pedidos = _coletar_em_sequencia(pasta, [_SEM_DADOS])
+    assert pedidos == ["a"]
+    pd.testing.assert_frame_equal(mantida, gravada)
+
+    with pytest.warns(UserWarning, match="a: não achado"):
+        mantida, _ = _coletar_em_sequencia(pasta, [_NAO_ACHADO])
+    pd.testing.assert_frame_equal(mantida, gravada)
+
+    recuperada, pedidos = _coletar_em_sequencia(pasta, [_COM_DADOS])
+    assert pedidos == ["a"]
+    assert recuperada["doc"].tolist() == [0, 1]
+
+
+def test_consulta_refeita_sem_dados_substitui_o_item_gravado_sem_dados(tmp_path):
+    """O item que falhou sem dados e depois não é achado fica não achado: a pasta não guarda o motivo antigo."""
+    pasta = tmp_path / "r"
+    _coletar_em_sequencia(pasta, [_SEM_DADOS])
+
+    nao_achado, pedidos = _coletar_em_sequencia(pasta, [_NAO_ACHADO])
+    assert pedidos == ["a"]
+    assert _motivos(nao_achado) == [None]
+
+    _, pedidos = _coletar_em_sequencia(pasta, [])
+    assert pedidos == []
+
+
+def test_item_refeito_por_refazer_e_mantido_na_pasta_gravada_sem_o_gancho(tmp_path):
+    """A linha gravada é lida na hora: a pasta gravada antes de ``sem_dados`` existir também a mantém."""
+    pasta = tmp_path / "r"
+    gravada, _ = _coletar_em_sequencia(pasta, [_COM_DADOS], sem_dados=False)
+    with pytest.warns(UserWarning, match="a: conexao"):
+        mantida, pedidos = _coletar_em_sequencia(pasta, [_SEM_DADOS], refazer=True)
+    assert pedidos == ["a"]
+    pd.testing.assert_frame_equal(mantida, gravada)
+
+
+def test_lote_parado_leva_os_itens_mantidos_numa_nota_do_erro(tmp_path):
+    """O lote que para em erro não emite o aviso, que tornado erro tomaria o lugar dele: o erro leva uma nota."""
+    processos = ["a", "b", "c"]
+    bloqueio = [{"doc": None, "motivo_falha": MOTIVO_BLOQUEIO_ANTI_BOT}]
+    respostas = {"a": [_COM_DADOS_E_PASSAGEIRA, _SEM_DADOS], "b": [_SEM_DADOS, bloqueio], "c": [_SEM_DADOS]}
+    coleta = _coleta_em_sequencia(respostas, [])
+    inp = _Lote(processos=processos, retomada=tmp_path / "r")
+    coletar_linhas_por_item(processos, coleta, inp=inp)
+
+    with pytest.raises(ColetaParcialError) as erro:
+        coletar_linhas_por_item(processos, coleta, inp=inp)
+    assert any("a: conexao" in nota for nota in notas_do_erro(erro.value))
+
+
+@pytest.mark.parametrize(
+    ("linha", "esperado"),
+    [
+        ({"id_cnj": "1", "classe": None, "pecas": [], "pecas_falhas": [], "motivo_falha": "conexao"}, True),
+        ({"id_cnj": "1", "classe": None, "data": pd.NaT, "motivo_falha": "resposta_inesperada"}, True),
+        ({"id_cnj": "1", "classe": "Apelação", "pecas": [], "motivo_falha": None}, False),
+        ({"id_cnj": "1", "classe": None, "pecas": ["/p/1.pdf"], "motivo_falha": "resposta_inesperada"}, False),
+    ],
+)
+def test_sem_o_processo_le_a_linha_e_nao_a_consulta(linha, esperado):
+    """A linha do parse recusado (só ``id_cnj`` e o motivo) é sem o processo, como a da consulta que falhou."""
+    assert sem_o_processo(pd.DataFrame([linha])) is esperado
 
 
 def _sem_linhas(_processo: str) -> LinhasDoItem:

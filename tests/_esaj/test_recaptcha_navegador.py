@@ -12,12 +12,7 @@ import responses
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.html import parse_html
 from juscraper.core.token_no_navegador import TokenDoCaptchaError, gerador_de_token
-from juscraper.courts._esaj.recaptcha import (
-    RecaptchaDoCpopg,
-    RecaptchaSemTokenError,
-    recaptcha_da_busca,
-    recaptcha_do_cpopg,
-)
+from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_da_busca, recaptcha_do_cpopg
 from tests._chrome_falso import ErroDoPlaywrightFalso, montar_chrome
 
 URL_CPOPG = "https://esaj.tjms.jus.br/cpopg5/"
@@ -60,24 +55,24 @@ def test_a_chave_do_site_sai_da_pagina_e_a_acao_e_a_do_formulario():
     assert "action: 'consulta'" in executar
 
 
-def test_desafio_ou_prazo_esgotado_vira_recaptcha_sem_token(chrome, mocker):
-    """No lote, a falha do Chrome é :class:`RecaptchaSemTokenError`, um bloqueio que encerra o lote."""
+def test_desafio_ou_prazo_esgotado_e_um_bloqueio_que_encerra_o_lote(chrome, mocker):
+    """No lote, a falha do Chrome é :class:`TokenDoCaptchaError`, um bloqueio que encerra o lote."""
     chrome([ErroDoPlaywrightFalso("prazo esgotado")])
 
-    with pytest.raises(RecaptchaSemTokenError, match="reCAPTCHA do TJMS") as erro, recaptcha_da_busca(
+    with pytest.raises(TokenDoCaptchaError, match="reCAPTCHA do TJMS") as erro, recaptcha_da_busca(
         URL_CPOPG, "TJMS", None
     ) as captcha:
         captcha.campos(mocker.Mock())
 
     assert isinstance(erro.value, BotChallengeBlockedError)
-    assert isinstance(erro.value.__cause__, TokenDoCaptchaError)
+    assert erro.value.bot_manager == "reCAPTCHA"
 
 
 def test_navegador_ausente_tambem_encerra_o_lote(chrome, mocker):
     estado = chrome(["a"])
     estado["localizar"].side_effect = RuntimeError("A consulta precisa do Google Chrome")
 
-    with pytest.raises(RecaptchaSemTokenError, match="Google Chrome"), recaptcha_da_busca(
+    with pytest.raises(TokenDoCaptchaError, match="Google Chrome"), recaptcha_da_busca(
         URL_CPOPG, "TJMS", None
     ) as captcha:
         captcha.campos(mocker.Mock())

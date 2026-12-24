@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import re
+from functools import cache
+
+import pytest
+
+from tests.schemas._registro import aceita_kwargs, schemas_mapeados
 
 # Captura nomes em backticks duplos (RST inline literal). Cobre tanto
 # "* ``foo`` (tipo): ..." quanto "* ``foo`` / ``bar``".
@@ -60,3 +65,19 @@ def docstring_bullets(doc: str) -> dict[str, str | None]:
         for name in _NAME_RE.findall(primeira[:cut]):
             bullets.setdefault(name, declared)
     return bullets
+
+
+@cache
+def casos_de_paridade() -> tuple:
+    """Um caso por método com ``**kwargs`` e schema mapeado em ``EXPECTED_*_SCHEMAS``.
+
+    O caso fica na classe que define o método: o ``cjsg`` herdado pelos cinco
+    eSAJ-puros conta uma vez, em ``EsajSearchScraper``. Método de mixin com dois
+    schemas (o ``auth_govbr`` de JusBR e PDPJ) é conferido contra os dois.
+    """
+    casos = set()
+    for par in schemas_mapeados():
+        dono = next(classe for classe in par.raspador.__mro__ if par.endpoint in vars(classe))
+        if aceita_kwargs(vars(dono)[par.endpoint]):
+            casos.add((dono.__module__, dono.__qualname__, par.endpoint, par.modulo, par.classe))
+    return tuple(pytest.param(*caso, id=f"{caso[1]}.{caso[2]}-{caso[4]}") for caso in sorted(casos))

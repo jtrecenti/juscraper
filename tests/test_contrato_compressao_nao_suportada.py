@@ -26,13 +26,7 @@ from tests.tjdft._cjsg_contract import BASE as TJDFT_URL
 TJAC_BUSCA = "https://esaj.tjac.jus.br/cpopg/search.do"
 
 
-pytestmark = pytest.mark.usefixtures("sem_brotli")
-
-
-@pytest.fixture(autouse=True)
-def sem_pausas(mocker):
-    """Sem as pausas entre pedidos."""
-    mocker.patch("time.sleep")
+pytestmark = pytest.mark.usefixtures("sem_brotli", "pausas")
 
 
 def _comprimido(sigla: str, sample: str, content_encoding: str) -> dict:

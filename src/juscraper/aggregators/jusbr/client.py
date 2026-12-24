@@ -36,6 +36,7 @@ from .linhas import (
     linha_cpopg,
     linha_documento,
     processo_da_linha,
+    sem_detalhes,
     tabela_cpopg,
     tabela_documentos,
 )
@@ -261,6 +262,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                         ),
                         sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
                         valido=numero_de_processo_valido,
+                        # A consulta refeita sem nenhum detalhe não apaga os detalhes gravados do CNJ.
+                        sem_dados=sem_detalhes,
                     ),
                     tabela_cpopg,
                     chamada=Chamada("JusBR", "cpopg"),

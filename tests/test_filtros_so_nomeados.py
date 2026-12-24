@@ -7,33 +7,34 @@ import responses
 import juscraper as jus
 from tests._helpers import classe_da_sigla
 
-#: Métodos públicos cujos filtros depois dos primeiros parâmetros só vão por nome desde a 0.7.0.
+#: Métodos públicos cujos filtros depois dos primeiros parâmetros só vão por nome desde a 0.7.0,
+#: com quantos parâmetros aceitam por posição (no ``cpopg``, só o ``id_cnj``: ``download_pecas`` vai por nome).
 _METODOS_SO_NOMEADOS = [
-    ("TJPE", "cpopg"),
-    ("TJTO", "cjpg"),
-    ("TJTO", "cjpg_download"),
-    ("TRF1", "cpopg"),
-    ("TRF5", "cpopg"),
+    ("TJPE", "cpopg", 1),
+    ("TJTO", "cjpg", 7),
+    ("TJTO", "cjpg_download", 7),
+    ("TRF1", "cpopg", 1),
+    ("TRF5", "cpopg", 1),
 ]
 
 _POSICIONAIS = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
 
 
-@pytest.mark.parametrize(("sigla", "metodo"), _METODOS_SO_NOMEADOS)
+@pytest.mark.parametrize(("sigla", "metodo", "n_posicionais"), _METODOS_SO_NOMEADOS)
 @responses.activate  # sem stub: uma requisição falharia com ConnectionError, não TypeError
-def test_filtro_so_nomeado_por_posicao_levanta_typeerror(sigla, metodo):
+def test_filtro_so_nomeado_por_posicao_levanta_typeerror(sigla, metodo, n_posicionais):
     """Um argumento posicional além dos que o método aceita levanta ``TypeError`` nativo, sem requisição.
 
-    A contagem vem da assinatura, e o parâmetro seguinte aos posicionais tem de
-    ser só nomeado: sem isso, o teste passaria por um ``*args`` que engolisse a
-    posição a mais.
+    O parâmetro seguinte aos posicionais tem de ser só nomeado: sem isso, o
+    teste passaria por um ``*args`` que engolisse a posição a mais.
     """
     parametros = list(inspect.signature(getattr(classe_da_sigla(sigla.lower()), metodo)).parameters.values())[1:]
     posicionais = [parametro for parametro in parametros if parametro.kind in _POSICIONAIS]
-    assert parametros[len(posicionais)].kind is inspect.Parameter.KEYWORD_ONLY
+    assert len(posicionais) == n_posicionais
+    assert parametros[n_posicionais].kind is inspect.Parameter.KEYWORD_ONLY
 
     with pytest.raises(TypeError, match="positional argument"):
-        getattr(jus.scraper(sigla.lower()), metodo)(*[None] * (len(posicionais) + 1))
+        getattr(jus.scraper(sigla.lower()), metodo)(*[None] * (n_posicionais + 1))
     assert not responses.calls
 
 
