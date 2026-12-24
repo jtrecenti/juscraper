@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tjdft.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O raspador do TJDFT coleta a jurisprudência do tribunal ( cjsg, consulta de jurisprudência de segundo grau): acórdãos com ementa (o resumo da decisão), resultado do julgamento e datas de julgamento..." />
-<meta name="description" content="O raspador do TJDFT coleta a jurisprudência do tribunal ( cjsg, consulta de jurisprudência de segundo grau): acórdãos com ementa (o resumo da decisão), resultado do julgamento e datas de julgamento..." />
+<meta property="og:description" content="O raspador do TJDFT coleta a jurisprudência do tribunal ( cjsg, consulta de jurisprudência de segundo grau): acórdãos e decisões monocráticas, com a ementa (o resumo da decisão), o texto inteiro ( ..." />
+<meta name="description" content="O raspador do TJDFT coleta a jurisprudência do tribunal ( cjsg, consulta de jurisprudência de segundo grau): acórdãos e decisões monocráticas, com a ementa (o resumo da decisão), o texto inteiro ( ..." />
 
 <link rel="alternate" type="text/markdown" href="tjdft.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJES: Tribunal de Justiça do Espírito Santo" href="../tribunais/tjes.html"><link rel="prev" title="TJDFT: Tribunal de Justiça do Distrito Federal e dos Territórios" href="../tribunais/tjdft.html">
@@ -460,7 +460,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjdft-tribunal-de-justica-do-distrito-federal-e-dos-territorios">
 <h1>TJDFT: Tribunal de Justiça do Distrito Federal e dos Territórios<a class="headerlink" href="#tjdft-tribunal-de-justica-do-distrito-federal-e-dos-territorios" title="Link para este cabeçalho">¶</a></h1>
-<p>O raspador do TJDFT coleta a jurisprudência do tribunal (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, consulta de jurisprudência de segundo grau): acórdãos com ementa (o resumo da decisão), resultado do julgamento e datas de julgamento e de publicação. Este notebook busca “direito penal” em duas páginas de resultados, mostra o começo de uma ementa e o número do processo da primeira decisão.</p>
+<p>O raspador do TJDFT coleta a jurisprudência do tribunal (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, consulta de jurisprudência de segundo grau): acórdãos e decisões monocráticas, com a ementa (o resumo da decisão), o texto inteiro (<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>), o resultado do julgamento e as datas de julgamento e de publicação. Este notebook busca “direito penal” em duas páginas de resultados, mostra o começo de uma ementa, o fim do texto inteiro de um acórdão e o número do processo da primeira decisão.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
@@ -485,7 +485,7 @@
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 26)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJDFT: 100%|██████████| 2/2 [00:01&lt;00:00,  1.33it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJDFT: 100%|██████████| 2/2 [00:01&lt;00:00,  1.62it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -525,7 +525,7 @@
       <th>marcadores</th>
       <th>jurisprudenciaEmFoco</th>
       <th>possuiInteiroTeor</th>
-      <th>inteiroTeor</th>
+      <th>inteiro_teor</th>
       <th>descricaoOrgao</th>
     </tr>
   </thead>
@@ -551,7 +551,7 @@
       <td>{'ementa': ['Ementa.  &lt;mark&gt;DIREITO&lt;/mark&gt; PRO...</td>
       <td>[]</td>
       <td>True</td>
-      <td>None</td>
+      <td>Poder Judiciário da UniãoTRIBUNAL DE JUSTIÇA D...</td>
       <td>None</td>
     </tr>
     <tr>
@@ -575,7 +575,7 @@
       <td>{'ementa': ['&lt;mark&gt;DIREITO&lt;/mark&gt; PROCESSUAL &lt;...</td>
       <td>[]</td>
       <td>True</td>
-      <td>None</td>
+      <td>Poder Judiciário da UniãoTRIBUNAL DE JUSTIÇA D...</td>
       <td>None</td>
     </tr>
     <tr>
@@ -615,6 +615,24 @@
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Ementa.  DIREITO PROCESSUAL PENAL. “HABEAS CORPUS”. VIAS DE FATO E INJÚRIA. VIOLÊNCIA DOMÉSTICA E FAMILIAR CONTRA A MULHER. PRISÃO EM FLAGRANTE CONVERTIDA EM PREVENTIVA. PRÉVIA PROVOCAÇÃO MINISTERIAL PARA APLICAÇÃO DE MEDIDAS CAUTELARES DIVERSAS. DECRETAÇÃO DE OFÍCIO NÃO CONFIGURADA. GRAVIDADE CONCR
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># o fim do texto inteiro do primeiro acórdão, com os votos e o resultado do julgamento</span>
+<span class="n">acordaos</span> <span class="o">=</span> <span class="n">dados_cjsg</span><span class="p">[(</span><span class="n">dados_cjsg</span><span class="p">[</span><span class="s1">'base'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'acordaos'</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">dados_cjsg</span><span class="p">[</span><span class="s1">'inteiro_teor'</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">acordaos</span><span class="p">[</span><span class="s1">'inteiro_teor'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="o">-</span><span class="mi">400</span><span class="p">:])</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>1ª Edição, vol. IV, p. 341 a 345. Campinas/SP: Ed. BookSeller, 1997.
+[6] ROSA, Inocêncio Borges da, in Processo Penal Brasileiro, vol. IV, p. 180-182, Porto Alegre/RS: Ed. Livraria do Globo, 1942.
+O Senhor Desembargador FRANCISCO ANTONIO ALVES DE OLIVEIRA - 1º Vogal Com o(a) relator(a)O Senhor Desembargador JESUINO RISSATO - 2º Vogal Com o(a) relator(a)
+DECISÃO
+CONHECER E DENEGAR A ORDEM. UNÂNIME.
 </pre></div>
 </div>
 </div>

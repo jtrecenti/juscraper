@@ -1668,6 +1668,36 @@ dados.</p>
 </pre></div>
 </div>
 </section>
+<section id="tjdft-cjsg-o-texto-inteiro-em-inteiro-teor-depois-da-0-7-0">
+<h3>TJDFT <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o texto inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjdft-cjsg-o-texto-inteiro-em-inteiro-teor-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>O texto inteiro das decisões sai na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>: o dos acórdãos, um
+parágrafo por linha, e o das monocráticas, numa linha só, como a API o manda.
+Nos acórdãos, ele é novo: a busca passa a pedir o texto à API, que antes
+mandava só a ementa e, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, a linha do resultado. Nas monocráticas, o
+texto já vinha numa coluna <code class="docutils literal notranslate"><span class="pre">inteiroTeor</span></code>, com o nome da API, que sai da tabela.
+<code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">decisao</span></code> não mudam. Não há ciclo de deprecação: a coluna não tem
+como avisar quem a lê, e mantê-la duplicaria um texto longo em cada linha.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes (só nas monocráticas; nos acórdãos, o texto não vinha)</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"inteiroTeor"</span><span class="p">]</span>
+
+<span class="c1"># Depois (acórdãos e monocráticas)</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span>
+
+<span class="c1"># DataFrames gravados antes da mudança</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"inteiroTeor"</span><span class="p">:</span> <span class="s2">"inteiro_teor"</span><span class="p">})</span>
+</pre></div>
+</div>
+<p>Nas tabelas gravadas antes, <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> fica com as quebras de linha e os
+espaços da API, e vazio nos acórdãos: o texto deles só vem numa coleta nova.</p>
+<p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com <code class="docutils literal notranslate"><span class="pre">inteiroTeor</span></code> e com os acórdãos sem o texto, e só
+as páginas novas trazem <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>. Para ter o texto de todos os acórdãos,
+colete numa pasta nova. Para só juntar as duas colunas:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="s2">"inteiroTeor"</span> <span class="ow">in</span> <span class="n">df</span> <span class="ow">and</span> <span class="s2">"inteiro_teor"</span> <span class="ow">in</span> <span class="n">df</span><span class="p">:</span>  <span class="c1"># páginas de antes e de depois</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"inteiroTeor"</span><span class="p">))</span>
+</pre></div>
+</div>
+</section>
 <section id="tjpe-cjsg-o-novo-sistema-de-busca-jurisprudencia">
 <h3>TJPE <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o novo sistema de busca (+Jurisprudência)<a class="headerlink" href="#tjpe-cjsg-o-novo-sistema-de-busca-jurisprudencia" title="Link para este cabeçalho">¶</a></h3>
 <p>Em dezembro de 2026, o TJPE passou a sua busca de jurisprudência para o
@@ -3342,6 +3372,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#filtros-booleanos-so-por-nome">Filtros booleanos só por nome</a></li>
 <li><a class="reference internal" href="#esaj-cjsg-esaj-cjpg-e-trf6-cpopg-de-relatora-magistrado-para-relator">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, eSAJ <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e TRF6 <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>: de <code class="docutils literal notranslate"><span class="pre">relatora</span></code>/<code class="docutils literal notranslate"><span class="pre">magistrado</span></code> para <code class="docutils literal notranslate"><span class="pre">relator</span></code></a></li>
 <li><a class="reference internal" href="#tjdft-cjsg-dos-nomes-de-coluna-da-api-para-os-nomes-canonicos">TJDFT <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: dos nomes de coluna da API para os nomes canônicos</a></li>
+<li><a class="reference internal" href="#tjdft-cjsg-o-texto-inteiro-em-inteiro-teor-depois-da-0-7-0">TJDFT <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o texto inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjpe-cjsg-o-novo-sistema-de-busca-jurisprudencia">TJPE <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o novo sistema de busca (+Jurisprudência)</a></li>
 <li><a class="reference internal" href="#tjes-tjpb-tjpe-tjrn-e-tjro-filtros-renomeados-removidos">TJES, TJPB, TJPE, TJRN e TJRO: filtros renomeados removidos</a></li>
 <li><a class="reference internal" href="#tjba-tjpa-tjrr-tjes-e-tjrn-filtros-ignorados-e-nomes-id-removidos">TJBA, TJPA, TJRR, TJES e TJRN: filtros ignorados e nomes <code class="docutils literal notranslate"><span class="pre">id_*</span></code> removidos</a></li>

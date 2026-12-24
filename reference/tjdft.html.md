@@ -81,7 +81,13 @@ na janela do dia seguinte e sai com o dia em que foi publicada.
     instante da API no horário de Brasília (`2026-10-28T03:00:00.000Z`
     vira 28/10/2026, e `2026-11-14T00:56:36.000Z`, 13/11/2026 21:56:36
     em `data_hora_publicacao`); nas monocráticas (`base == "decisoes"`),
-    `data_julgamento` fica vazia.
+    `data_julgamento` fica vazia. `inteiro_teor` traz o texto inteiro
+    do acórdão, um parágrafo por linha, ou da monocrática, numa linha só,
+    como a API a manda, até a assinatura; fica vazio no acórdão que a API
+    marca com `possuiInteiroTeor=False`.
+    No acórdão, `ementa` é a ementa, e `decisao`, só a linha do
+    resultado (“NEGAR PROVIMENTO. UNÂNIME.”); na monocrática, `ementa`
+    repete o texto inteiro, numa linha só.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -179,7 +185,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4cd73c47c0>
+  - **func** = <function \_reject_bool at 0x7fc1e14f47c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
