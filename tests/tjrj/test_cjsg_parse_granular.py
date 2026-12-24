@@ -27,7 +27,7 @@ _EMENTA_USUCAPIAO = (
 _COLUNAS = [
     "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
     "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
-    "arq_ged", "segredo_justica",
+    "arq_ged", "segredo_justica", "decisoes",
 ]
 
 
@@ -66,12 +66,12 @@ def test_linhas_inteiras_da_pagina_unica(variante):
         "orgao_julgador": "DECIMA QUINTA CAMARA DE DIREITO PRIVADO (ANTIGA 20ª CÂMARA CÍVEL)",
         "relator": "Des(a). RENATO LIMA CHARNAUX SERTA",
         "data_julgamento": dt.date(2022, 6, 22),
-        # O portal manda ``DtHrPubl`` como ``DateTime.MinValue`` (``TemDataPublicacao: false``).
-        "data_publicacao": None,
+        # O portal manda o ``DtHrPubl`` da linha como ``DateTime.MinValue``; a data está em ``Decisoes``.
+        "data_publicacao": dt.date(2022, 6, 24),
         "ementa": _EMENTA_USUCAPIAO,
         "segredo_justica": False,
     }
-    assert df.to_dict("records") == [
+    assert df.drop(columns="decisoes").to_dict("records") == [
         {
             "cod_documento": 4665698,
             "processo": "0257396-79.2019.8.19.0001",
@@ -96,6 +96,7 @@ def test_linha_inteira_da_primeira_pagina_pelo_metodo_publico():
     assert len(df) == 20
     linha = df.iloc[0].to_dict()
     ementa = linha.pop("ementa")
+    assert [d["cod_documento"] for d in linha.pop("decisoes")] == [5424661, 5448958, 5571864]
     assert linha == {
         "cod_documento": 5424661,
         "processo": "0102877-76.2024.8.19.0000",
@@ -107,7 +108,7 @@ def test_linha_inteira_da_primeira_pagina_pelo_metodo_publico():
         "orgao_julgador": "PRIMEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 8ª CÂMARA CÍVEL)",
         "relator": "Des(a). AUGUSTO ALVES MOREIRA JUNIOR",
         "data_julgamento": dt.date(2024, 12, 21),
-        "data_publicacao": None,
+        "data_publicacao": dt.date(2025, 1, 9),
     }
     assert ementa.startswith("AGRAVO DE INSTRUMENTO. DECISÃO PROFERIDA SOB A ÉGIDE DO NOVO CÓDIGO DE PROCESSO CIVIL")
     assert ementa.endswith("COM FUNDAMENTO NO ARTIGO 932, INCISO III DO CÓDIGO DE PROCESSO CIVIL.")
@@ -115,6 +116,48 @@ def test_linha_inteira_da_primeira_pagina_pelo_metodo_publico():
     # A primeira linha da página 2 vem depois das 10 da página 1.
     assert df.iloc[10]["cod_documento"] == 5422391
     assert df.iloc[10]["processo"] == "0002328-82.2011.8.19.0010"
+
+
+def test_decisoes_do_processo_com_a_da_linha_primeiro():
+    """A busca é de 2024 e a linha, de 2022: a decisão que casou com ela é a segunda da lista."""
+    pagina = _pagina("xhr_single_page.json")
+    linha = cjsg_parse([pagina]).iloc[0]
+    decisoes = linha["decisoes"]
+
+    assert decisoes[0] == {campo: linha[campo] for campo in decisoes[0]}
+    assert [(d["cod_documento"], d["data_julgamento"], d["data_publicacao"]) for d in decisoes] == [
+        (4665698, dt.date(2022, 6, 22), dt.date(2022, 6, 24)),
+        (5144814, dt.date(2024, 3, 6), dt.date(2024, 3, 11)),
+        (5412825, dt.date(2024, 12, 4), dt.date(2024, 12, 13)),
+    ]
+    assert {"CodDoc": 5144814} in pagina["ResultConsulta"]
+    assert [d["arq_ged"] for d in decisoes] == [d["ArqGed"] for d in pagina["DocumentosConsulta"][0]["Decisoes"]]
+    assert decisoes[2]["ementa"].startswith("EMBARGOS DE DECLARAÇÃO.")
+    assert not any("<b" in d["ementa"] for d in decisoes)
+
+
+def test_decisao_em_segredo_sai_sem_arq_ged_na_lista():
+    pagina = _pagina("xhr_single_page.json")
+    pagina["DocumentosConsulta"][0]["Decisoes"][1]["IndSegJust"] = True
+
+    decisoes = cjsg_parse([pagina])["decisoes"][0]
+
+    assert [d["arq_ged"] is None for d in decisoes] == [False, True, False]
+
+
+def test_sem_publicacao_na_propria_decisao_a_data_fica_vazia():
+    """A data de outra decisão do processo não vale para a linha."""
+    pagina = _pagina("xhr_single_page.json")
+    pagina["DocumentosConsulta"][0]["Decisoes"][0]["DtHrPubl"] = "/Date(-62135589600000)/"
+
+    assert cjsg_parse([pagina])["data_publicacao"].tolist() == [None, dt.date(2022, 6, 24)]
+
+
+def test_dia_da_decisao_assinada_a_noite_e_o_de_brasilia():
+    """O ``DtHrMov`` real da decisão 5424657 é 20/12/2024 às 21h01 em Brasília, já dia 21 em UTC."""
+    linha = cjsg_parse([_pagina("xhr_page_02.json")]).set_index("cod_documento").loc[5424657]
+
+    assert linha["data_julgamento"] == linha["decisoes"][0]["data_julgamento"] == dt.date(2024, 12, 20)
 
 
 def test_documento_sem_numero_cnj_nem_texto_sem_formatacao_usa_os_campos_de_reserva():
@@ -146,6 +189,7 @@ def test_documento_sem_numero_cnj_nem_texto_sem_formatacao_usa_os_campos_de_rese
             "data_publicacao": dt.date(2022, 6, 24),
             "ementa": _EMENTA_USUCAPIAO,
             "segredo_justica": False,
+            "decisoes": [],
         }
     ]
 

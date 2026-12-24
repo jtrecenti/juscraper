@@ -5,7 +5,9 @@ que citam as partes; que o PDF real é o da decisão da linha se confere ao vivo
 (``test_cjsg.py``). As páginas de erro são as do portal.
 """
 from pathlib import Path
+from typing import Any, cast
 
+import pandas as pd
 import pytest
 import responses
 
@@ -211,3 +213,29 @@ def test_lote_le_a_saida_do_cjsg(tmp_path):
 
     assert list(df.columns) == [*cjsg.columns, "caminho_acordao", "motivo_falha"]
     assert df.loc[0, "caminho_acordao"] == str(tmp_path / "acordaos" / f"{MONOCRATICA}.pdf")
+
+
+@responses.activate
+def test_lote_baixa_uma_linha_por_decisao_do_processo(tmp_path):
+    """A receita do docstring do ``cjsg``: as decisões de ``decisoes``, também pela pasta de ``retomada``."""
+    cjsg = cjsg_parse([xhr_payload("xhr_page_01.json")["d"]]).head(1)
+    todas = pd.json_normalize(cast("list[dict[str, Any]]", cjsg.to_dict("records")), "decisoes", "processo")
+    for chave in todas["arq_ged"]:
+        registrar(chave)
+
+    df = _tjrj().baixar_acordaos(todas, diretorio=tmp_path, retomada=tmp_path / "retomada")
+
+    assert list(df["cod_documento"]) == [5424661, 5448958, 5571864]
+    assert set(df["processo"]) == set(cjsg["processo"])
+    assert df["caminho_acordao"].notna().all()
+
+
+@responses.activate
+def test_retomada_do_cjsg_devolve_as_decisoes_iguais(tmp_path):
+    add_form_get()
+    add_form_post("dano moral", ano_inicio="2024", ano_fim="2024")
+    add_xhr(0, "xhr_page_01.json")
+
+    df = _tjrj().cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1, retomada=tmp_path / "pasta")
+
+    assert df.to_dict("records") == cjsg_parse([xhr_payload("xhr_page_01.json")["d"]]).to_dict("records")

@@ -122,18 +122,25 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
                 coluna ``arq_ged``. Ela vem vazia em segredo de justiça
                 (``segredo_justica``), em que o portal não oferece o
                 documento, e nas decisões de que ele não tem o arquivo, como
-                as dos Tribunais de Alçada. As outras decisões do mesmo
-                processo, que o portal lista em cada resultado (a lista
-                ``Decisoes`` do :meth:`cjsg_download`), não viram linha. A
-                linha é a primeira dessa lista, mesmo quando a que casou com
-                a busca é outra: por isso a busca de 2024 pode trazer um
-                acórdão de 2022.
+                as dos Tribunais de Alçada. ``decisoes`` lista as decisões do
+                mesmo processo, a da linha primeiro e depois, por exemplo, os
+                embargos e o agravo interno; cada uma é um dicionário com
+                ``cod_documento``, ``tipo_documento``,
+                ``data_julgamento``, ``data_publicacao``, ``ementa`` e
+                ``arq_ged``. A que casou com a busca pode ser outra que não a
+                da linha: por isso a busca de 2024 pode trazer um acórdão de
+                2022.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjrj = jus.scraper("tjrj")
             >>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024,
             ...                paginas=range(1, 3))
+
+            Uma linha por decisão, que o :meth:`baixar_acordaos` também aceita:
+
+            >>> import pandas as pd
+            >>> todas = pd.json_normalize(df.to_dict("records"), "decisoes", "processo")
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
@@ -143,13 +150,13 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         É o documento do link "Íntegra" da página de resultados, num pedido
         só, sem login e sem captcha. Na Turma Recursal (``origem="4"``), é o
         voto; a súmula do julgamento, de uma página, é outro documento, que
-        só aparece na lista ``Decisoes`` do :meth:`cjsg_download`. Os PDFs
+        está em ``decisoes``. Os PDFs
         antigos podem ser imagem digitalizada, sem texto: os três de 2003
         conferidos em 24/12/2026 eram. O PDF que já está no destino volta sem
         pedido.
 
         Args:
-            arq_ged: Coluna ``arq_ged`` do :meth:`cjsg`.
+            arq_ged: Coluna ``arq_ged`` do :meth:`cjsg`, ou o de uma das ``decisoes``.
             diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
                 PDF vai para ``<diretorio>/acordaos/<arq_ged>.pdf``.
 
