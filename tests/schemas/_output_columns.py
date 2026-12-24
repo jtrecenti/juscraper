@@ -12,6 +12,7 @@ import tempfile
 import warnings
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
+from numbers import Number
 from pathlib import Path
 from typing import Any
 
@@ -642,6 +643,20 @@ def celulas(resultado: Any, caminho: str = "") -> Iterator[tuple[str, Any]]:
             yield from celulas(item, f"{caminho}[]")
     else:
         yield caminho, resultado
+
+
+def tipo_da_celula(valor: Any) -> str | None:
+    """O tipo do valor de uma célula, ``None`` na vazia (``None``, ``NaN``, ``NaT``, ``pd.NA``).
+
+    Número inteiro e decimal contam juntos: o ``NaN`` da célula vazia faz a coluna de ``int`` virar ``float``.
+    """
+    if pd.api.types.is_scalar(valor) and pd.isna(valor):
+        return None
+    if isinstance(valor, bool):
+        return "bool"
+    if isinstance(valor, Number):
+        return "número"
+    return type(valor).__name__
 
 
 CASOS = [pytest.param(tribunal, endpoint, id=f"{tribunal}.{endpoint}") for tribunal, endpoint in LEITURAS]

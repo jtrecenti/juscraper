@@ -28,19 +28,32 @@ def cjsg_parse(resultados_brutos: list) -> list[dict]:
     """Uma linha por registro da API, com as chaves de :data:`_RENOMEAR` renomeadas.
 
     A ``ementa`` passa por :func:`normalizar_texto`, e o ``inteiroTeor`` da API
-    sai em ``inteiro_teor``, por :func:`_texto_em_linhas`.
+    sai em ``inteiro_teor``, por :func:`_texto_em_linhas`. O código em texto
+    (``codigo*``) sai em ``int``, por :func:`_valor`.
     """
     return [_linha(item) for item in resultados_brutos]
 
 
 def _linha(item: dict) -> dict:
     linha = {
-        _RENOMEAR.get(chave, chave): normalizar_texto(valor) if chave == "ementa" else valor
-        for chave, valor in item.items()
-        if chave != "inteiroTeor"
+        _RENOMEAR.get(chave, chave): _valor(chave, valor) for chave, valor in item.items() if chave != "inteiroTeor"
     }
     linha["inteiro_teor"] = _texto_em_linhas(item.get("inteiroTeor"))
     return linha
+
+
+def _valor(chave: str, valor: object) -> object:
+    """``valor`` da ``chave`` na linha: a ``ementa`` normalizada e o código em texto (``"198"``) em ``int``.
+
+    A API manda o ``codigoClasseCnj`` ora em número, ora em texto, na mesma
+    resposta (em 24/12/2026, na busca "enfiteuse", 9 dos 13 acórdãos em texto), e
+    ``df.codigoClasseCnj == 198`` perderia as linhas em texto.
+    """
+    if chave == "ementa":
+        return normalizar_texto(valor)
+    if chave.startswith("codigo") and isinstance(valor, str) and valor.isdecimal():
+        return int(valor)
+    return valor
 
 
 def _texto_em_linhas(texto: str | None) -> str | None:
@@ -64,9 +77,14 @@ def cjsg_tabela(registros: list) -> pd.DataFrame:
     A API grava o instante em UTC (``2026-11-14T00:56:36.000Z``), e a data sai no
     horário de Brasília. ``dataPublicacao`` traz às vezes a hora, que sai em
     ``data_hora_publicacao``; ``dataJulgamento`` é a meia-noite de Brasília, sem
-    hora a guardar. A busca sem resultado traz só as colunas canônicas.
+    hora a guardar. Os códigos (``codigo*``) saem em ``Int64``, vazios onde a
+    API não os traz. A busca sem resultado traz só as colunas canônicas.
     """
     df = tabela(cjsg_parse(registros), _COLUNAS_CANONICAS)
     coerce_iso_date_columns(df, ["data_julgamento"], com_hora=True)
     coerce_iso_date_and_datetime_columns(df, ["data_publicacao"])
+    # O código que falta em algum registro (a monocrática sem ``codigoClasseCnj``) faria a coluna virar ``float``.
+    for coluna in df.columns:
+        if coluna.startswith("codigo") and pd.api.types.is_numeric_dtype(df[coluna]):
+            df[coluna] = df[coluna].astype("Int64")
     return df

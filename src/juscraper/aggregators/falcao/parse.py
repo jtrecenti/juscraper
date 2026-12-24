@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import re
 from datetime import date
 from typing import Any
@@ -157,6 +158,11 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
 
     doc["colecao"] = colecao
     doc["tribunal"] = doc.get("tribunal")
+
+    # score: na ordenação por data (``ordenacao="menos_recente"``), sem relevância, o backend manda o texto "NaN"
+    # no lugar do número, e a coluna misturaria número e texto (em todos os samples com essa ordenação).
+    if doc.get("score") == "NaN":
+        doc["score"] = math.nan
 
     # relator: 'acordaos' ja traz 'relator'. Nas demais, 'nomeRelator' vem
     # vazio quando o documento e de juiz singular (sentencas, decisoes
