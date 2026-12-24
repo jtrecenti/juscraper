@@ -18,9 +18,7 @@ from ...schemas import (
     SemItemVazio,
 )
 
-# O ``tipo`` sem valor: a ementa e o acórdão inteiro de cada julgamento, cada um numa linha. Preenchido no schema,
-# e não só no corpo do pedido, para a identidade da ``retomada`` mudar com ele: a pasta começada com o padrão antigo,
-# só ``EMENTA``, recusa a coleta com o novo, em vez de juntar as duas buscas.
+# Preenchido no schema, e não no pedido, para entrar na identidade da ``retomada`` (``test_cjsg_schema.py``).
 TIPO_PADRAO = ("EMENTA", "ACÓRDÃO")
 
 

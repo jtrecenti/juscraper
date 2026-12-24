@@ -49,6 +49,14 @@ def test_tipo_informado_vale_como_veio():
     assert InputCJSGTJRO(pesquisa="x", tipo=["EMENTA"]).tipo == ["EMENTA"]
 
 
+#: A busca que a pasta gravava antes da #1330, com o ``tipo`` vazio: uma cópia fixa, porque aquela pasta não muda.
+BUSCA_ANTES_DA_1330: dict[str, object] = {
+    "auto_chunk": True, "data_julgamento_inicio": None, "data_julgamento_fim": None, "pesquisa": "dano moral",
+    "tipo": None, "numero_processo": None, "relator": None, "orgao_julgador": None, "orgao_julgador_colegiado": None,
+    "classe": None, "instancia": None, "termo_exato": False, "paginas": None,
+}
+
+
 def test_pasta_com_o_tipo_padrao_antigo_continua_so_com_as_ementas(tmp_path):
     """A pasta gravada com o ``tipo`` vazio de antes, que era só ``EMENTA``, é a de ``tipo=["EMENTA"]``.
 
@@ -56,9 +64,7 @@ def test_pasta_com_o_tipo_padrao_antigo_continua_so_com_as_ementas(tmp_path):
     ementas e acórdãos; com ``tipo=["EMENTA"]``, a pasta continua.
     """
     pasta = tmp_path / "coleta"
-    antiga = identidade_da_busca(InputCJSGTJRO(pesquisa="dano moral"), tribunal="TJRO", metodo="cjsg")
-    antiga["busca"]["tipo"] = None
-    retomada = Retomada(pasta, antiga, None)
+    retomada = Retomada(pasta, {"tribunal": "TJRO", "metodo": "cjsg", "busca": BUSCA_ANTES_DA_1330}, None)
     retomada.gravar(1, pd.DataFrame({"processo": ["1"]}), None)
     retomada.fechar()
 

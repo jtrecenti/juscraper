@@ -58,7 +58,7 @@ class TestCJSGTJRO(CJSGComum):
         assert len(df) > 0
         assert {clean_cnj(p) for p in df["processo"]} == {"70038406720248220001"}
 
-    # Filtros conferidos ao vivo contra a busca da auditoria (``marco_2025``). A classe toda faz 15 pedidos:
+    # Filtros conferidos ao vivo contra a busca da auditoria (``marco_2025``). A classe toda faz 14 pedidos:
     # passa de um IP parado havia horas, numa rodada só; o firewall do TJRO bloqueia o IP por horas depois de poucos
     # pedidos, e depois de um bloqueio o limite cai: esperar horas antes de rodar de novo, e sondar com poucos pedidos.
 
@@ -68,10 +68,10 @@ class TestCJSGTJRO(CJSGComum):
         return scraper.cjsg_download("dano moral", **MARCO_2025)
 
     def test_filtro_tipo(self, scraper: TJROScraper, marco_2025: Any) -> None:
-        """O padrão traz as ementas e os acórdãos: 2.029 e 2.322 em 19/12/2026.
+        """Cada tipo é uma lista: 2.029 ementas e 2.322 acórdãos em 19/12/2026.
 
-        Cada tipo é uma lista, e o padrão é a soma das duas. A ementa sai em ``ementa`` e o acórdão, inteiro, em
-        ``inteiro_teor`` (#1330).
+        A ementa sai em ``ementa`` e o acórdão, inteiro, em ``inteiro_teor`` (#1330). O padrão, os dois tipos, vai
+        ao portal como ``test_cjsg_contract.py`` confere; a lista com dois tipos, ao vivo, em ``test_filtro_instancia``.
         """
         ementas = scraper.cjsg_parse(marco_2025)
         assert set(ementas["tipo"]) == {"EMENTA"}
@@ -79,10 +79,6 @@ class TestCJSGTJRO(CJSGComum):
         assert ementas["inteiro_teor"].isna().all()
         com = scraper.cjsg_download("dano moral", tipo=["ACÓRDÃO"], **DATAS_2025)
         assert total_da_pagina_1(_RESPOSTA, com) > 0
-        padrao = scraper.cjsg_download("dano moral", **DATAS_2025)
-        assert total_da_pagina_1(_RESPOSTA, padrao) == (
-            total_da_pagina_1(_RESPOSTA, marco_2025) + total_da_pagina_1(_RESPOSTA, com)
-        )
         acordaos = scraper.cjsg_parse(com)
         assert set(acordaos["tipo"]) == {"ACÓRDÃO"}
         assert acordaos["ementa"].isna().all()
