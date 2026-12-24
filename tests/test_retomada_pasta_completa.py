@@ -24,9 +24,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts.tjgo import client as tjgo_client
-from juscraper.courts.tjgo.turnstile import TokensDoTurnstile
 from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
@@ -99,7 +97,6 @@ def _tjgo(mocker) -> Chamada:
         yield lambda: "token"
 
     mocker.patch.object(tjgo_client, "gerador_de_token", side_effect=gerador)
-    mocker.patch.object(TokensDoTurnstile, "_intervalo_entre_tokens", IntervaloEntrePedidos())
     tjgo_responder("results_normal_page_01.html", "results_normal_page_02.html")
     return lambda pasta: jus.scraper("tjgo", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 

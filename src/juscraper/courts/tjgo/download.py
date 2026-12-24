@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable
 from dataclasses import replace
 
-from juscraper.core.exceptions import CaptchaEsgotadoError, PaginaInesperadaError
+from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
@@ -21,15 +21,13 @@ from juscraper.utils.pagination.laco import OpcoesDoLaco
 
 from .parse import cjsg_parse, mensagem_do_portal, n_resultados, resultados_da_pagina
 from .schemas import InputCJSGTJGO
-from .turnstile import PAGINA_DA_BUSCA, TOKENS_POR_PAGINA, recusou
-
-SEARCH_URL = PAGINA_DA_BUSCA
+from .turnstile import SEARCH_URL, TOKENS_POR_PAGINA, recusou
 
 # A página do Projudi é ISO-8859-1, e o servidor lê o corpo da busca nessa
 # codificação: "usucapião" em UTF-8 vira a busca por "usucapiÃ£o" (23/12/2026).
 CODIFICACAO = "iso-8859-1"
 
-_PAGINA_DA_BUSCA = PaginaEsperada(
+_RESPOSTA_DA_BUSCA = PaginaEsperada(
     "TJGO",
     "cjsg",
     lambda html: n_resultados(html) is not None,
@@ -38,10 +36,8 @@ _PAGINA_DA_BUSCA = PaginaEsperada(
 )
 
 _PAGINATION_CSS_SELECTORS: tuple[str, ...] = ("legend.formLocalizarLegenda",)
-_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
-    re.compile(r"(\d[\d\.]*)\s*resultados?\s+encontrados?", re.IGNORECASE),
-    re.compile(r"(\d[\d\.]*)\s*resultados?", re.IGNORECASE),
-)
+# O ``legend`` diz "N resultados encontrados para o filtro da pesquisa".
+_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (re.compile(r"(\d[\d\.]*)\s*resultados?", re.IGNORECASE),)
 
 
 class TurnstileRecusadoError(CaptchaEsgotadoError):
@@ -122,15 +118,12 @@ class _BuscaNoProjudi:
             resp.encoding = CODIFICACAO
             self._autorizada = not recusou(resp.text)
             if self._autorizada:
-                html = exigir_pagina(resp.text, _PAGINA_DA_BUSCA, pagina=page, url=SEARCH_URL)
+                html = exigir_pagina(resp.text, _RESPOSTA_DA_BUSCA, pagina=page, url=SEARCH_URL)
                 aviso = mensagem_do_portal(html)
                 if aviso:
                     # Sem o aviso, a busca que o Projudi não fez ("É necessário informar algum filtro da
                     # pesquisa.") voltava como a busca sem resultados.
-                    raise PaginaInesperadaError(
-                        f"TJGO cjsg: o Projudi não fez a busca e respondeu {aviso!r}.",
-                        tribunal="TJGO", etapa="cjsg", pagina=page, url=SEARCH_URL,
-                    )
+                    raise BuscaRecusadaError(aviso, tribunal="TJGO", etapa="cjsg", pagina=page, url=SEARCH_URL)
                 return html
         raise TurnstileRecusadoError(
             f"TJGO cjsg: o Projudi recusou o token do Turnstile {TOKENS_POR_PAGINA} vezes na página {page} "
@@ -166,6 +159,8 @@ def cjsg_download(
         PaginaInesperadaError: Uma resposta não é a página da busca; a página
             1 traz resultados sem o total (markup novo) ou mais resultados que
             ele; ou uma página dentro do total vem sem resultados ou repete outra.
+            Com o aviso do portal (``mensagemErro``) no lugar da busca, sai a
+            subclasse ``BuscaRecusadaError``.
     """
     if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJGO"):
         # Com a pasta completa, nem o Chrome abre: o token só é gerado no primeiro pedido.

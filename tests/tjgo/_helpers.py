@@ -1,12 +1,10 @@
 """Pedidos falsos da busca do TJGO para os contratos offline: um POST por página, na ordem registrada."""
 from __future__ import annotations
 
-from urllib.parse import parse_qs
-
 import responses
 
 from juscraper.courts.tjgo.download import CODIFICACAO, SEARCH_URL
-from tests._helpers import corpo_enviado, load_sample_bytes
+from tests._helpers import corpo_form_enviado, load_sample_bytes
 
 
 def responder(*samples: str | bytes) -> None:
@@ -19,9 +17,7 @@ def responder(*samples: str | bytes) -> None:
 def formularios() -> list[dict[str, str]]:
     """O formulário de cada POST enviado, lido em ISO-8859-1 como o Projudi o lê."""
     return [
-        {campo: valores[0] for campo, valores in parse_qs(
-            corpo_enviado(chamada.request), keep_blank_values=True, encoding=CODIFICACAO
-        ).items()}
+        corpo_form_enviado(chamada.request, encoding=CODIFICACAO)
         for chamada in responses.calls
         if chamada.request.method == "POST"
     ]

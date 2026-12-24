@@ -113,7 +113,8 @@ class TJGOScraper(CjsgScraper[InputCJSGTJGO]):
             PaginaInesperadaError: A página 1 traz resultados sem o total, uma
                 resposta não é a página da busca, ou uma página dentro do total
                 vem sem resultados ou repete outra. Com outra página pedida já
-                baixada, vem dentro do ``ColetaParcialError``.
+                baixada, vem dentro do ``ColetaParcialError``. Com o aviso do
+                portal no lugar da busca, sai a subclasse ``BuscaRecusadaError``.
 
         Returns:
             Uma linha por decisão. ``texto`` traz o conteúdo do documento

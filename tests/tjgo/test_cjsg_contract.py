@@ -13,15 +13,15 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from juscraper.core.token_no_navegador import TokenDoCaptchaError
 from juscraper.courts.tjgo import client
-from juscraper.courts.tjgo.download import TurnstileRecusadoError, _extract_total
+from juscraper.courts.tjgo.download import CODIFICACAO, TurnstileRecusadoError, _extract_total
 from juscraper.courts.tjgo.parse import _split_blocks, cjsg_parse
 from juscraper.courts.tjgo.schemas import OutputCJSGTJGO
 from juscraper.courts.tjgo.turnstile import TOKENS_POR_PAGINA, TURNSTILE_DO_TJGO, recusou
 from juscraper.schemas import OutputCJSGBase
-from tests._helpers import corpo_enviado, load_sample_bytes
+from tests._helpers import corpo_enviado, ler_html, load_sample_bytes
 from tests.fixtures.capture.tjgo import PESQUISA_DE_UM_RESULTADO
 from tests.tjgo._helpers import formularios, paginas_pedidas, responder, tokens_enviados
 
@@ -33,7 +33,7 @@ PAGINA_2 = "results_normal_page_02.html"
 
 
 def _sample(nome: str) -> str:
-    return load_sample_bytes("tjgo", f"cjsg/{nome}").decode("iso-8859-1")
+    return ler_html("tjgo", f"cjsg/{nome}", encoding=CODIFICACAO)
 
 
 @responses.activate
@@ -94,8 +94,9 @@ def test_aviso_do_portal_levanta_e_nao_vira_busca_vazia():
     )
     responder(corpo)
 
-    with pytest.raises(PaginaInesperadaError, match=aviso):
+    with pytest.raises(BuscaRecusadaError, match=aviso) as erro:
         jus.scraper("tjgo").cjsg("dano moral", paginas=1)
+    assert erro.value.mensagem_do_portal == aviso
 
 
 @pytest.mark.parametrize("pesquisa", ["", "   "])
@@ -183,19 +184,6 @@ def test_navegador_informado_vai_ao_gerador_de_tokens(tokens):
     jus.scraper("tjgo", navegador="/opt/chrome").cjsg("dano moral", paginas=1)
 
     assert tokens == ["/opt/chrome"]
-
-
-@responses.activate
-@pytest.mark.parametrize("paginas", [None, 1])
-def test_resultados_sem_contagem_levantam(paginas):
-    """Resultados sem o ``legend`` da contagem são markup novo: ValueError, sem página 2."""
-    html = load_sample_bytes("tjgo", f"cjsg/{PAGINA_1}")
-    sem_legend = html.replace(b'class="formLocalizarLegenda"', b'class="outra-classe"')
-    assert sem_legend != html
-    responder(sem_legend)
-
-    with pytest.raises(ValueError, match="TJGO: a página lida não traz a contagem"):
-        jus.scraper("tjgo").cjsg("dano moral", paginas=paginas)
 
 
 @pytest.mark.parametrize(

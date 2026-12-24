@@ -12,6 +12,7 @@ import contextlib
 import functools
 import gc
 import io
+import itertools
 import json
 import re
 import socket
@@ -317,14 +318,41 @@ def corpo_json_enviado(request: PreparedRequest) -> Any:
     return json.loads(corpo_enviado(request))
 
 
-def corpo_form_enviado(request: PreparedRequest) -> dict[str, str]:
+def corpo_form_enviado(request: PreparedRequest, *, encoding: str = "utf-8") -> dict[str, str]:
     """Corpo ``application/x-www-form-urlencoded`` de uma requisição já enviada.
 
     Para contratos que conferem os nomes de campo do backend contra um
     dicionário literal, sem depender do builder que o raspador usa (#514).
-    Campos vazios ficam no resultado.
+    Campos vazios ficam no resultado; ``encoding`` é a dos valores
+    percent-encoded (``"iso-8859-1"`` no Projudi do TJGO).
     """
-    return dict(parse_qsl(corpo_enviado(request), keep_blank_values=True))
+    return dict(parse_qsl(corpo_enviado(request), keep_blank_values=True, encoding=encoding))
+
+
+def trocar_o_gerador_de_tokens(mocker: Any, modulo: Any) -> list[str | None]:
+    """Troca o ``gerador_de_token`` de ``modulo`` por um de tokens numerados, sem Chrome.
+
+    O gerador falso devolve ``token-1``, ``token-2``... a cada coleta. Como o
+    Chrome de verdade, que só abre no primeiro token, a coleta que não pede
+    token não aparece na lista devolvida, que traz o ``navegador`` de cada
+    coleta que pediu token.
+    """
+    chamadas: list[str | None] = []
+
+    @contextlib.contextmanager
+    def falso(*_captcha: Any, navegador: str | None = None) -> Generator[Callable[[], str], None, None]:
+        numeros = itertools.count(1)
+
+        def gerar() -> str:
+            numero = next(numeros)
+            if numero == 1:
+                chamadas.append(navegador)
+            return f"token-{numero}"
+
+        yield gerar
+
+    mocker.patch.object(modulo, "gerador_de_token", side_effect=falso)
+    return chamadas
 
 
 def params_enviados(request: PreparedRequest) -> dict[str, str | list[str]]:

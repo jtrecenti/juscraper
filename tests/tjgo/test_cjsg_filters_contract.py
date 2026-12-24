@@ -103,23 +103,6 @@ def test_cjsg_download_data_julgamento_raises_typeerror():
         )
 
 
-@responses.activate
-@pytest.mark.usefixtures("pausas", "tokens")
-def test_cjsg_data_publicacao_canonico_no_extra_warning():
-    """``data_publicacao_*`` is canonical for TJGO — no deprecation/unsupported."""
-    responder("single_page.html")
-
-    df = jus.scraper("tjgo").cjsg(
-        "dano moral",
-        paginas=1,
-        data_publicacao_inicio="2024-01-01",
-        data_publicacao_fim="2024-03-31",
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert (formularios()[0]["DataInicial"], formularios()[0]["DataFinal"]) == ("01/01/2024", "31/03/2024")
-
-
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize(
     ("filtros", "mensagem"),

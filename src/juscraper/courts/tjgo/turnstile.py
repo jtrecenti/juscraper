@@ -4,32 +4,14 @@ Desde 12/11/2026 o Projudi confere, na busca, o token do Turnstile do
 formulário, que o widget grava em ``g-recaptcha-response``. Num navegador
 controlado por automação, o widget pede o clique de uma pessoa; num Chrome
 aberto como processo comum (:mod:`juscraper.core.token_no_navegador`), entrega
-o token sem clique. Sondagem de 23/12/2026, de rede residencial (Projudi 3.214.0):
+o token sem clique, e o token vale na busca feita por ``requests``.
 
-- o token vale na busca feita por ``requests``, numa sessão nova, sem cookie
-  nem visita ao formulário antes; só ``g-recaptcha-response`` é conferido;
-- o token é de uso único (de novo, na mesma sessão ou em outra, é recusado) e
-  ainda valeu 60 s depois de gerado;
-- a busca com o token autoriza a sessão (``JSESSIONID``) para as páginas
-  seguintes do mesmo termo, sem token; a sessão nova, ou a que buscou outro
-  termo, é recusada; a página ``n`` com token também abre a busca, e a
-  recusa desautoriza a sessão até o próximo token;
-- a recusa volta com HTTP 200 e o formulário sem resultados, como a busca
-  vazia, mas com o aviso "O sistema de proteção identificou um comportamento
-  incomum" (``mensagemErro``), que a busca vazia de verdade não traz;
-- cada token novo pede um ``turnstile.reset()`` e sai em 2,2 s a 4,7 s; às
-  vezes o widget não responde ao reset, e um segundo reset dá o token em 3 s;
-- em rajada, 55 de 55 termos passaram, um token a cada 3 s a 4 s, e 10 termos
-  com 5 páginas cada (1 s entre as páginas) deram 50 de 50 páginas. A busca
-  com token falso, ausente ou repetido foi recusada, e a seguinte, com um
-  token novo, passou;
-- 14 aberturas do Chrome em 7 minutos, cada uma baixando a página e os
-  arquivos dela, deixaram o IP sem resposta do Projudi (a conexão expira) por
-  uns 15 minutos.
-
-Por isso a primeira página de cada busca leva um token novo, pedido a
+O token é de uso único e autoriza a sessão para as páginas seguintes do mesmo
+termo; a recusa volta com o aviso :data:`MENSAGEM_DA_RECUSA` e desautoriza a
+sessão. Por isso a primeira página de cada busca leva um token novo, pedido a
 :data:`INTERVALO_ENTRE_TOKENS` ou mais do anterior, as seguintes vão sem
-token, e a recusa é tentada de novo com outro token.
+token, e a recusa é tentada de novo com outro token. As medições (23/12/2026)
+estão em ``docs/captcha/tjgo_captcha.md``, na seção "Sondagem".
 """
 from __future__ import annotations
 
@@ -39,9 +21,9 @@ from typing import ClassVar
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.token_no_navegador import CaptchaNaPagina
 
-PAGINA_DA_BUSCA = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
+SEARCH_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
 
-# Segundos entre dois tokens: o ritmo da rajada que não teve recusa; ver a sondagem no topo do módulo.
+# Segundos entre dois tokens: o ritmo em que 55 de 55 termos seguidos passaram (23/12/2026).
 INTERVALO_ENTRE_TOKENS = 3.0
 
 # Tokens tentados numa página antes de desistir. A recusa passou no token seguinte.
@@ -53,7 +35,7 @@ MENSAGEM_DA_RECUSA = "O sistema de proteção identificou um comportamento incom
 _WIDGET = "#widget-container"
 
 # O widget desenha o primeiro token sozinho quando a página abre; os seguintes saem de um ``turnstile.reset()``.
-# Sem token 20 s depois do reset, o widget que não respondeu ganha outro (ver a sondagem no topo do módulo).
+# Sem token 20 s depois do reset, o widget que não respondeu ganha outro: às vezes ele não responde ao reset.
 _PRONTO = f"() => window.turnstile && document.querySelector('{_WIDGET} input')"
 _EXECUTAR = f"""async (ms) => {{
     const usado = window.__juscraperUsado;
@@ -83,7 +65,7 @@ TURNSTILE_DO_TJGO = CaptchaNaPagina(
     captcha="Turnstile",
     uso="a busca de jurisprudência do TJGO",
     parametro='jus.scraper("tjgo", navegador=...)',
-    url=PAGINA_DA_BUSCA,
+    url=SEARCH_URL,
     pronto=_PRONTO,
     executar=_EXECUTAR,
     # A página levou de 3 s a 12 s para montar o widget em 23/12/2026.

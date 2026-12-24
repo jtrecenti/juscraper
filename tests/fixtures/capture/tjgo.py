@@ -24,7 +24,7 @@ import requests
 import juscraper as jus
 from juscraper.core.token_no_navegador import gerador_de_token
 from juscraper.courts.tjgo.download import (
-    _PAGINA_DA_BUSCA,
+    _RESPOSTA_DA_BUSCA,
     CODIFICACAO,
     SEARCH_URL,
     _extract_total,
@@ -56,7 +56,7 @@ BUSCAS = (
 
 def _conferir(filename: str, html: str, esperado: str) -> None:
     """Levanta ``SystemExit`` se a página não é a esperada; ``PaginaInesperadaError`` se não é a da busca."""
-    n_itens = n_resultados(exigir_pagina(html, _PAGINA_DA_BUSCA, url=SEARCH_URL)) or 0
+    n_itens = n_resultados(exigir_pagina(html, _RESPOSTA_DA_BUSCA, url=SEARCH_URL)) or 0
     total = _extract_total(html)
     ok = {
         "com resultados": n_itens == 10,

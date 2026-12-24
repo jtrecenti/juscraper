@@ -27,6 +27,7 @@ from urllib3.response import HTTPResponse
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg
+from juscraper.courts.tjgo.turnstile import TokensDoTurnstile
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._txtcaptcha_falso import TxtcaptchaFalso
@@ -511,6 +512,7 @@ def extra_ausente(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
 
 
 @pytest.fixture(autouse=True)
-def _intervalo_do_recaptcha_novo(monkeypatch):
-    """O intervalo entre os tokens do reCAPTCHA do eSAJ é da classe: sem isto, um teste esperaria o anterior."""
+def _intervalo_entre_tokens_novo(monkeypatch):
+    """O intervalo entre tokens (eSAJ, TJGO) é da classe: sem isto, um teste esperaria pelo token do anterior."""
     monkeypatch.setattr(RecaptchaDoCpopg, "_intervalo_entre_tokens", IntervaloEntrePedidos())
+    monkeypatch.setattr(TokensDoTurnstile, "_intervalo_entre_tokens", IntervaloEntrePedidos())
