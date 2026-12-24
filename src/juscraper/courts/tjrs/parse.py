@@ -6,7 +6,7 @@ import re
 import pandas as pd
 
 from juscraper.common.cnj import format_cnj
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
 
@@ -59,8 +59,10 @@ def clean_value(val: object) -> object:
     return val
 
 
-# ``documento_text`` do eproc: Base64, com quebras de linha, de um ``<fieldSet>`` HTML por peça.
+# ``documento_text`` do eproc: Base64 de um ``<fieldSet>`` HTML por peça, com quebra de linha no fim.
 _BASE64_RE = re.compile(r"[A-Za-z0-9+/]+={0,2}")
+# ``<fieldSet`` em Base64: o começo do campo em todas as 158 decisões do eproc vistas em 24/12/2026.
+_FIELDSET_EM_BASE64 = "PGZpZWxkU2V0"
 _ESPACOS_RE = re.compile(r"\s+")
 # ``<?xml ...?>`` abre o HTML de cada peça; ``html_para_texto`` só tira tag que começa por letra, ``/`` ou ``!``.
 _DECLARACAO_XML_RE = re.compile(r"<\?xml[^>]*\?>")
@@ -71,19 +73,33 @@ def _inteiro_teor(documento: object) -> str | None:
 
     No eproc, o campo é o HTML das peças em Base64: o acórdão traz o voto, a
     ementa com o acórdão e o extrato da ata. Os bytes vêm em ISO-8859-1, ainda
-    que o HTML declare UTF-8. No Themis, é o texto puro, com as quebras de linha.
+    que o HTML declare UTF-8. O Base64 do eproc cortado não se lê e sai ``None``.
+    No Themis, o campo é o texto puro, com as quebras de linha, que só se
+    normaliza: o leitor de HTML tiraria um ``<...>`` do texto e leria ``&sect``.
     """
     if not isinstance(documento, str) or not documento.strip():
         return None
     compacto = _ESPACOS_RE.sub("", documento)
+    html = _html_do_base64(compacto)
+    if html is not None:
+        return html_para_texto(_DECLARACAO_XML_RE.sub("", html)) or None
+    if compacto.startswith(_FIELDSET_EM_BASE64):
+        return None
+    linhas = (" ".join(linha.split()) for linha in normalizar_texto(documento).split("\n"))
+    return "\n".join(linha for linha in linhas if linha) or None
+
+
+def _html_do_base64(compacto: str) -> str | None:
+    """O HTML que ``compacto`` (sem espaços) traz em Base64; ``None`` se não for Base64 de HTML."""
     if len(compacto) % 4 or not _BASE64_RE.fullmatch(compacto):
-        return html_para_texto(documento, preservar_quebras=True) or None
+        return None
     bruto = base64.b64decode(compacto)
+    if not bruto.lstrip().startswith(b"<"):
+        return None
     try:
-        html = bruto.decode("utf-8")
+        return bruto.decode("utf-8")
     except UnicodeDecodeError:
-        html = bruto.decode("latin-1")
-    return html_para_texto(_DECLARACAO_XML_RE.sub("", html)) or None
+        return bruto.decode("latin-1")
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.

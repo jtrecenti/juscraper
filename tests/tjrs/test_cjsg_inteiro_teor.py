@@ -73,13 +73,35 @@ def test_documento_text_fica_como_o_portal_o_manda():
     assert linha["documento_text"].startswith("PGZpZWxkU2V0IGRpc2FibGVkPSJkaXNhYmxlZCI+")
 
 
-def test_inteiro_teor_le_o_html_em_utf8():
-    """O HTML do eproc declara UTF-8 ou ISO-8859-1 e vem sempre em ISO-8859-1; se vier mesmo em UTF-8, sai igual."""
+def test_inteiro_teor_le_o_html_em_utf8_e_o_base64_com_quebras():
+    """O HTML do eproc vem sempre em ISO-8859-1, mesmo quando declara UTF-8; se vier mesmo em UTF-8, sai igual.
+
+    O Base64, aqui quebrado em linhas de 76 caracteres, é lido sem as quebras.
+    """
     bruto = _completo("monocratica_eproc")
     doc = bruto["response"]["docs"][0]
     esperado = _ler(bruto)["inteiro_teor"]
     html = base64.b64decode("".join(doc["documento_text"].split())).decode("latin-1")
-    doc["documento_text"] = base64.b64encode(html.encode("utf-8")).decode("ascii")
+    doc["documento_text"] = base64.encodebytes(html.encode("utf-8")).decode("ascii")
+
+    assert "\n" in doc["documento_text"].strip()
+    assert _ler(bruto)["inteiro_teor"] == esperado
+
+
+@pytest.mark.parametrize(("documento", "esperado"), [
+    # Sem espaços, cabe no alfabeto do Base64 e tem 8 letras: não é decodificado.
+    pytest.param("Ver anexo", "Ver anexo", id="curto_como_base64"),
+    # Sem o leitor de HTML, o "<...>" e o "&sect" ficam.
+    pytest.param(
+        "Vistos.\r\n\r\n<Intimem-se>  as partes, &sect 2º.\r\n",
+        "Vistos.\n<Intimem-se> as partes, &sect 2º.",
+        id="tag_e_entidade",
+    ),
+])
+def test_texto_puro_do_themis_sai_como_veio(documento, esperado):
+    """O texto puro sai só normalizado, uma linha por parágrafo."""
+    bruto = _completo("monocratica_themis")
+    bruto["response"]["docs"][0]["documento_text"] = documento
 
     assert _ler(bruto)["inteiro_teor"] == esperado
 
