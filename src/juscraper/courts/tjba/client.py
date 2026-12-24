@@ -2,6 +2,7 @@
 
 import functools
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, ClassVar, NoReturn
 
 import numpy as np
@@ -9,17 +10,29 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.download import gravar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
-from juscraper.utils.pagination import PastaDeRetomada
+from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.pagination import Chamada, PastaDeRetomada
 
 from . import parse
+from .acordao import (
+    INTEIRO_TEOR_URL,
+    LOTE_ACORDAOS,
+    PERFIL_ACORDAO,
+    arquivo_no_destino,
+    conferir_encontrado,
+    extensao_do_arquivo,
+    hash_da_linha,
+)
 from .download import COLUNAS_DA_DECISAO, cjsg_download
 from .exceptions import DecisoesRepetidasWarning
-from .schemas import InputCJSGTJBA
+from .schemas import InputBaixarAcordaosTJBA, InputCJSGTJBA
 
 
-class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
+class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
     """Raspador do Tribunal de Justiça do Estado da Bahia."""
 
     cposg = sem_cposg
@@ -31,19 +44,29 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
+        PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        sleep_time: float = 1.0,
+        download_path: str | None = None,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
         """Cria o raspador.
 
         Args:
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
+                primeira e entre dois inteiros teores. Default 1.
+            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
+                diretório temporário.
             politica: Ajustes por campo dos perfis HTTP do raspador (ver
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
         # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
         self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
 
@@ -155,10 +178,17 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             coleta para no teto.
 
         Returns:
-            Uma linha por decisão. A ``ementa`` é o campo que a API chama assim,
-                e costuma ser a decisão inteira, com cabeçalho, partes e às vezes
-                o relatório (mediana de cerca de 8.300 caracteres em 30/11/2026);
-                procure a ementa dentro dele se a análise precisar só dela.
+            Uma linha por decisão. ``inteiro_teor`` traz o texto inteiro, um
+                parágrafo por linha, onde a API o entrega: nas decisões do
+                Projudi (Turmas Recursais), do SAJ (Câmaras, até 2021) e nas
+                monocráticas do PJe. Nos acórdãos do PJe, das Câmaras e das
+                Turmas, sai ``None``, porque a API só traz o cabeçalho, a ementa
+                e o acórdão; o relatório e o voto vêm por :meth:`baixar_acordaos`.
+                ``ementa`` é o campo que a API chama assim: no Projudi e nas
+                monocráticas do PJe, a decisão inteira; nos acórdãos do PJe, o
+                cabeçalho, a ementa e o acórdão; no SAJ, só a ementa.
+                ``hash`` é o código que :meth:`baixar_acordaos` recebe, calculado
+                do texto; nas monocráticas do PJe, vem vazio.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -167,3 +197,98 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             ...                data_publicacao_inicio="2024-01-01")
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
+
+    def baixar_acordao(self, hash_decisao: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o inteiro teor de uma decisão da busca, no formato em que o portal o serve.
+
+        É o arquivo do botão "Inteiro Teor": HTML nos acórdãos do PJe, com o
+        relatório, o voto, a ementa e o acórdão; HTML, PDF ou DOC nas decisões
+        do Projudi; PDF nas do SAJ. É gravado como veio. O HTML do Projudi pode
+        estar em Windows-1252, sem o declarar; o texto sai, por exemplo, com
+        ``juscraper.common.texto.html_para_texto``.
+
+        Um pedido por documento, a ``sleep_time`` segundos ou mais do anterior.
+        O arquivo que já está no destino volta sem pedido.
+
+        Args:
+            hash_decisao: Coluna ``hash`` do :meth:`cjsg`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                arquivo vai para ``<diretorio>/acordaos/<hash>``, com a extensão
+                ``.html``, ``.pdf`` ou ``.doc``.
+
+        Raises:
+            EntradaInvalidaError: ``hash_decisao`` vazio, como nas monocráticas do PJe,
+                ou fora da forma do portal; antes do pedido. Subclasse de
+                ``ValueError``.
+            DocumentoNaoEncontradoError: O portal não tem o documento (HTTP 404).
+            PaginaInesperadaError: A resposta não é HTML, PDF nem DOC, ou é
+                outra página; nada é gravado.
+
+        Returns:
+            Caminho do arquivo gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjba = jus.scraper("tjba")
+            >>> df = tjba.cjsg("dano moral", paginas=1, turmas_recursais=False)
+            >>> caminho = tjba.baixar_acordao(df["hash"].iloc[0])
+        """
+        codigo = hash_da_linha(hash_decisao)
+        pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
+        baixado = arquivo_no_destino(pasta, codigo)
+        if baixado is not None:
+            return str(baixado)
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            resposta = self._request_with_retry(
+                "GET", f"{INTEIRO_TEOR_URL}{codigo}", perfil=PERFIL_ACORDAO, on_response=conferir_encontrado
+            )
+        return str(gravar_arquivo(resposta.content, pasta / f"{codigo}{extensao_do_arquivo(resposta, codigo)}"))
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o inteiro teor de cada linha da busca; ver :meth:`baixar_acordao`.
+
+        Um pedido por ``hash``, na ordem da tabela: a linha cujo arquivo já está
+        em ``diretorio`` não faz pedido, e a falha de uma linha não interrompe
+        o lote. As decisões que já trazem o texto em ``inteiro_teor`` dispensam
+        o download; para só as outras, passe
+        ``df[df["inteiro_teor"].isna()]``.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``hash``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: cada linha vai para ela assim
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo arquivo não está mais no
+                caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida`` (também nas monocráticas
+                do PJe, sem ``hash``), ``nao_encontrado``,
+                ``resposta_inesperada`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
+                ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
+                ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
+                com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjba = jus.scraper("tjba")
+            >>> df = tjba.cjsg("dano moral", paginas=1, turmas_recursais=False)
+            >>> df = tjba.baixar_acordaos(df, diretorio="tjba", retomada="tjba_acordaos")
+        """
+        inp = InputBaixarAcordaosTJBA(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_em_lote(
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.hash, inp.diretorio),
+            LOTE_ACORDAOS,
+            Chamada("TJBA", "TJBAScraper.baixar_acordaos"),
+            inp=inp,
+        )

@@ -70,6 +70,9 @@ CASOS = {
     ),
     "tjmt-documento": Caso("tjmt", "results_normal_page_01.json", _tjmt, ("documento",), ("inteiro_teor",)),
     "tjmt-conteudo": Caso("tjmt", "results_normal_page_01.json", _tjmt, ("conteudo",), ("ementa",)),
+    "tjba-conteudo": Caso(
+        "tjba", "decisao_saj.json", lambda d: d["data"]["filter"]["decisoes"][0], ("conteudo",), ("inteiro_teor",)
+    ),
     "tse-textoEmenta": Caso("tse", "single_page.json", _tse, ("textoEmenta",), ("ementa",)),
     "tse-textoDecisao": Caso("tse", "single_page.json", _tse, ("textoDecisao",), ("decisao",)),
     "tjrj-TextoSemFormat-e-Texto": Caso(

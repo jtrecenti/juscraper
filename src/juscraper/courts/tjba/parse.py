@@ -1,15 +1,35 @@
 """Lê as respostas da pesquisa de jurisprudência do TJBA."""
 import pandas as pd
 
-from juscraper.common.texto import normalizar_texto
+from juscraper.common.texto import campo_de_texto, normalizar_texto, texto_em_linhas, traduzir_c1_cp1252
 from juscraper.core.tabelas import coerce_iso_date_columns
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "relator", "orgao_julgador", "classe", "tipo_decisao",
     "data_publicacao", "ementa", "hash", "relator_id", "orgao_julgador_id",
-    "classe_id",
+    "classe_id", "inteiro_teor",
 ]
+
+# O campo da API com o documento inteiro, em texto puro, pelo sistema de origem (``source``). Conferido em 24/12/2026
+# contra o arquivo de ``/inteiroTeor/<hash>``. Os acórdãos do PJe (``"PJE"``) ficam de fora: neles, os dois campos
+# trazem só o cabeçalho, a ementa e o acórdão, e o relatório e o voto vêm por ``baixar_acordaos``.
+_CAMPO_DO_INTEIRO_TEOR = {
+    "PROJUDI": "conteudo",
+    "SAJ": "conteudo",
+    # Sem ``conteudo`` nem ``hash``: conferido pelo fim do texto, que vai até a assinatura.
+    "PJE_MONO": "ementa",
+}
+
+
+def _inteiro_teor(decisao: dict) -> str | None:
+    """O texto inteiro da decisão, um parágrafo por linha; ``None`` quando a API só traz parte dele."""
+    campo = _CAMPO_DO_INTEIRO_TEOR.get(decisao.get("source") or "")
+    if campo is None:
+        return None
+    texto = campo_de_texto(decisao, campo, decisao.get("numeroProcesso"))
+    # O SAJ grava as aspas e os travessões do windows-1252 como controles C1.
+    return texto_em_linhas(traduzir_c1_cp1252(texto)) or None if texto else None
 
 
 def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
@@ -39,6 +59,7 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
                 "data_publicacao": d.get("dataPublicacao"),
                 "ementa": normalizar_texto(d.get("ementa")),
                 "hash": d.get("hash"),
+                "inteiro_teor": _inteiro_teor(d),
             })
 
     df = pd.DataFrame(rows, columns=_COLUNAS)
