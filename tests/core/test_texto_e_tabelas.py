@@ -212,6 +212,34 @@ class TestHtmlParaTexto:
     def test_trecho_sem_fechamento_vai_ate_o_fim(self, html):
         assert html_para_texto(html) == "Texto."
 
+    def test_tag_cortada_depois_de_imagem_em_data_uri(self):
+        """A tag cortada no fim sai também depois de uma imagem ``data:`` de alguns MB, inteira ou cortada."""
+        imagem = '<img src="data:image/png;base64,' + "iVBORw0KGgo" * 300_000
+        assert html_para_texto(f"<p>Texto.</p>{imagem}\"><p>Fim.</p><p dir=\"ltr\" s") == "Texto.\nFim."
+        assert html_para_texto(f"<p>Texto.</p>{imagem}") == "Texto."
+
+    @pytest.mark.parametrize(
+        "instrucao",
+        [
+            '<?xml version="1.0" encoding="ISO-8859-1"?>',
+            '<?xml:namespace prefix = o ns = "urn:schemas-microsoft-com:office:office" />',
+        ],
+        ids=["declaracao_xml", "namespace_do_word"],
+    )
+    def test_instrucao_de_processamento_some(self, instrucao):
+        """``<?...>`` não aparece no navegador: a declaração XML do eproc do TJRS e o namespace do Word."""
+        html = f"{instrucao}<p>Poder{instrucao} Judiciário</p>"
+        assert html_para_texto(html) == "Poder Judiciário"
+        assert clean_html(html) == "Poder Judiciário"
+
+    def test_instrucao_de_processamento_cortada_no_fim(self):
+        assert html_para_texto('<p>Texto.</p><?xml versi') == "Texto."
+
+    @pytest.mark.parametrize("texto", ["a <? b", "valor <?> 100 e x > y", "fim (<?"])
+    def test_interrogacao_sem_letra_depois_fica(self, texto):
+        assert html_para_texto(f"<p>{texto}</p>") == texto
+        assert clean_html(texto) == texto
+
     def test_celulas_separadas_por_espaco(self):
         assert html_para_texto("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>") == "a b\nc"
 
