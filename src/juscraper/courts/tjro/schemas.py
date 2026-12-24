@@ -30,8 +30,7 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     tipo: Annotated[list | None, SemItemVazio] = Field(
-        default=None,
-        validate_default=True,
+        default_factory=lambda: list(TIPO_PADRAO),
         description="Tipos de documento, em maiúsculas e com acento: ``EMENTA``, ``ACÓRDÃO``, ``DECISÃO``, "
         "``SENTENÇA`` e ``VOTO``; sem valor, ``[\"EMENTA\", \"ACÓRDÃO\"]``. ``ACORDAO`` ou ``ementa`` devolvem zero "
         "resultados. Os tipos que não são ``EMENTA`` trazem o documento inteiro, na coluna ``inteiro_teor``; só as "
