@@ -139,6 +139,7 @@ Limites conhecidos:
 - o laço que tenta outro token na recusa se repete nas três fontes (`_BuscaNoProjudi.pagina` do TJGO, `_fetch_page` do TSE, `_buscar` do eSAJ), com um detalhe próprio em cada uma (a sessão já autorizada do TJGO, o `uuidCaptcha` renovado do eSAJ, o token por tentativa HTTP do TSE); o helper comum só juntaria três linhas;
 - cada raspador tem o seu Chrome: duas instâncias abrem dois, e `jus.scraper("tjgo").cjsg(...)` repetido numa linha abre um por chamada. O intervalo entre tokens vale para todas as instâncias do processo, mas não entre processos;
 - o Chrome que o raspador deixa aberto no fim do processo é fechado sem espera, e a pasta temporária do perfil pode ficar no disco.
+- com a janela minimizada por mais de uns 10 minutos, o Chrome freia os timers da página e o token demora mais (no TJGO, em 24/12/2026, a mediana passou de 2,7 s a 5,1 s, longe da espera de 60 s). As flags `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` e `--disable-background-timer-throttling` evitam o freio, mas não entram enquanto nenhuma coleta perder token por ele: 132 de 132 tokens saíram, com e sem elas (`docs/captcha/tjgo_captcha.md`, "Medição (2026-12-24)").
 
 ## Política de deprecação
 
