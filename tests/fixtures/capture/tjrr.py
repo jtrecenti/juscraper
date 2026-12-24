@@ -36,6 +36,11 @@ shape:
   ``tests/tjrr/test_cjsg_inteiro_teor.py`` confere que ele vai até a
   assinatura do relator (#1326). Só este cenário roda com
   ``python -m tests.fixtures.capture.tjrr inteiro_teor``.
+- ``pdf_monocratica_tabchange.xml`` — com ``diretorio``, a resposta ao AJAX
+  ``tabChange`` do acordeão "INTEIRO TEOR" de uma monocrática, com a URL do
+  PDF nos ``args`` do PrimeFaces. O PDF, com os nomes das partes, não é
+  gravado; os testes usam um PDF falso. Só este cenário roda com
+  ``python -m tests.fixtures.capture.tjrr pdf_monocratica``.
 
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by ``method`` + ``scenario`` + body content.
@@ -46,6 +51,7 @@ from __future__ import annotations
 import logging
 import re
 import sys
+import tempfile
 
 import juscraper as jus
 from juscraper.courts.tjrr.download import RESULTS_PER_PAGE
@@ -105,6 +111,11 @@ def _classificar_inteiro_teor(method: str, body_text: str) -> str | None:
     return None
 
 
+def _classificar_pdf_monocratica(_method: str, body_text: str) -> str | None:
+    """No cenário do PDF da monocrática, só a resposta ao ``tabChange`` do acordeão é gravada."""
+    return "pdf_monocratica_tabchange.xml" if "javax.faces.behavior.event=tabChange" in body_text else None
+
+
 def _corpo_do_pedido(body: bytes | str | None) -> str:
     if isinstance(body, bytes):
         return body.decode("utf-8", errors="replace")
@@ -135,11 +146,18 @@ def _capturar_inteiro_teor(scraper) -> None:
     logger.info("[tjrr/inteiro_teor] linhas: %s; com inteiro_teor: %s", len(df), df["inteiro_teor"].notna().sum())
 
 
+def _capturar_pdf_monocratica(scraper) -> None:
+    with tempfile.TemporaryDirectory() as pasta:
+        df = scraper.cjsg("", paginas=1, numero_processo="0841925-57.2024.8.23.0010", diretorio=pasta)
+        logger.info("[tjrr/pdf_monocratica] PDFs: %s", df["caminho_inteiro_teor"].notna().sum())
+
+
 # Os cenários que rodam sozinhos, pelo nome na linha de comando: o classificador
 # das respostas e a busca de cada um.
 _AVULSOS = {
     "relator": (_classificar_relator, _capturar_relator),
     "inteiro_teor": (_classificar_inteiro_teor, _capturar_inteiro_teor),
+    "pdf_monocratica": (_classificar_pdf_monocratica, _capturar_pdf_monocratica),
 }
 
 

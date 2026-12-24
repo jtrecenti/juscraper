@@ -867,6 +867,21 @@ def test_descartar_tira_as_unidades_da_parte_da_leitura(tmp_path):
     pd.testing.assert_frame_equal(_da_pasta(tmp_path, lambda _: _tabela()), _tabela("x", "raiz"))
 
 
+def test_descartar_unidade_tira_so_ela_e_so_da_parte(tmp_path):
+    inp = _Entrada(retomada=tmp_path)
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        janela = retomada.parte("2024-01-01_2024-01-31")
+        retomada.gravar(1, _tabela("a"), (1, ["a"]))
+        retomada.gravar(2, _tabela("b"), (1, ["b"]))
+        janela.gravar(1, _tabela("c"), (1, ["c"]))
+
+        retomada.descartar_unidade(1)
+
+        assert set(retomada.gravadas()) == {2}
+        assert set(janela.gravadas()) == {1}
+
+
 def test_limpar_subpartes_nao_alcanca_parte_de_nome_parecido(tmp_path):
     """O prefixo das subpartes é literal: ``_`` e ``%`` do nome e a caixa das letras não alcançam outra parte."""
     inp = _Entrada(retomada=tmp_path)

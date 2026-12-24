@@ -1,4 +1,6 @@
 """Integration tests for the TJRR scraper."""
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -55,6 +57,21 @@ class TestCJSGTJRR(CJSGComum):
         textos = pagina_1.loc[pagina_1["tipo_decisao"] == "acordao", "inteiro_teor"].dropna()
         assert len(textos) > 0
         assert (textos.str.len() > 2000).all()
+
+    def test_diretorio_baixa_o_pdf_de_cada_monocratica_das_duas_paginas(self, scraper: TJRRScraper, tmp_path):
+        """O PDF de cada monocrática fora de segredo de justiça, da página 1 e da 2 (#1326).
+
+        Na página 2, o PDF só sai depois de paginar as monocráticas, com o
+        ViewState da resposta. O PDF de outro processo, ou a falha, saem em
+        ``motivo_falha`` com ``UserWarning``, que nos testes vira erro.
+        """
+        df = scraper.cjsg("dano moral", paginas=[1, 2], diretorio=tmp_path, **_SEMESTRE)
+        monocraticas = df[df["tipo_decisao"] == "monocratica"]
+        caminhos = monocraticas["caminho_inteiro_teor"].dropna()
+        assert len(caminhos) >= 15  # de 20; as em segredo de justiça vêm sem o acordeão do PDF
+        assert monocraticas["motivo_falha"].isna().all()
+        for caminho in caminhos:
+            assert Path(caminho).read_bytes().startswith(b"%PDF-")
 
     @pytest.mark.usefixtures("pagina_1")
     def test_segunda_busca_na_mesma_instancia_respeita_os_filtros(self, scraper: TJRRScraper):
