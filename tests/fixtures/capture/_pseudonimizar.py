@@ -1252,30 +1252,20 @@ def ler(conteudo: bytes) -> tuple[str, str]:
 _MARCA_DO_BASE64 = "__html_em_base64_"
 """Começo da string que fica no lugar de cada HTML em Base64 enquanto o resto se troca: o JSON continua válido para os
 extratores e o texto neutro (:func:`neutro_json`), e a marca, em minúsculas e sem dígito, não parece nome nem número."""
-_MARCA_RE = re.compile(rf'"{_MARCA_DO_BASE64}([a-z]+)__"')
+# O índice da marca vai em letras (``0`` -> ``a``), para nenhum padrão de número a tocar.
+_PARA_LETRAS = str.maketrans("0123456789", "abcdefghij")
+_PARA_DIGITOS = str.maketrans("abcdefghij", "0123456789")
+_MARCA_RE = re.compile(rf'"{_MARCA_DO_BASE64}([a-j]+)__"')
 
 
 def _marca(indice: int) -> str:
-    """A string JSON da marca do ``indice``-ésimo HTML, com o número em letras (``a``, ``b``, ..., ``ba``)."""
-    letras = ""
-    while True:
-        indice, resto = divmod(indice, 26)
-        letras = chr(ord("a") + resto) + letras
-        if not indice:
-            return f'"{_MARCA_DO_BASE64}{letras}__"'
-
-
-def _indice(letras: str) -> int:
-    """O inverso de :func:`_marca`."""
-    indice = 0
-    for letra in letras:
-        indice = indice * 26 + ord(letra) - ord("a")
-    return indice
+    """A string JSON da marca do ``indice``-ésimo HTML."""
+    return f'"{_MARCA_DO_BASE64}{str(indice).translate(_PARA_LETRAS)}__"'
 
 
 @dataclass(frozen=True)
 class Base64Embutido:
-    """O HTML em Base64 de um campo JSON, decodificado (ver :func:`separar_base64`)."""
+    """O HTML em Base64 de uma string do JSON, decodificado (ver :func:`separar_base64`)."""
 
     literal: str
     """O valor como está no arquivo, com as aspas e os escapes do JSON."""
@@ -1313,20 +1303,24 @@ class Separado:
         A marca que o ``preparar`` da família apagou, junto com a string inteira (o ``texto`` das comunicações, o
         campo pessoal do PDPJ), leva o valor dela embora.
         """
+        if not self.embutidos:
+            return self.moldura
         valores = list(valores)
-        return _MARCA_RE.sub(lambda achado: valores[_indice(achado[1])], self.moldura)
+        return _MARCA_RE.sub(lambda achado: valores[int(achado[1].translate(_PARA_DIGITOS))], self.moldura)
 
 
 # Uma string JSON só com caracteres do Base64, espaço e escapes (``\n``, ``\/``, ``\u003d``): a candidata a HTML
 # em Base64. Na forma sem alternância por caractere, que percorre o Base64 longo dez vezes mais rápido.
-_CARACTERE_BASE64 = r"[A-Za-z0-9+/= ]"
-_STRING_BASE64 = re.compile(rf'"{_CARACTERE_BASE64}*(?:\\(?:[rnt/]|u[0-9a-fA-F]{{4}}){_CARACTERE_BASE64}*)*"')
-# Mais curta que isto (16 caracteres, 12 bytes, como ``<b>Ana</b>``) não guarda um HTML com nome.
+# Mais curta que isto (16 caracteres, 12 bytes, como ``<b>Ana</b>``) não guarda um HTML com nome; o lookahead
+# descarta a string curta antes do ``json.loads``.
 _BASE64_MINIMO = 16
+_CARACTERE_BASE64 = r"[A-Za-z0-9+/= ]"
+_STRING_BASE64 = re.compile(
+    rf'"(?=[^"]{{{_BASE64_MINIMO}}}){_CARACTERE_BASE64}*(?:\\(?:[rnt/]|u[0-9a-fA-F]{{4}}){_CARACTERE_BASE64}*)*"'
+)
 # Com controle C0 (fora tabulação e quebras) no começo, o decodificado é binário, e não HTML. Só o começo: o HTML
-# pode trazer um ``\x0b`` solto no meio, como a quebra manual do Word.
+# pode trazer um ``\x0b`` solto no meio, como a quebra manual do Word. O começo são os primeiros 256 caracteres.
 _CONTROLE_C0 = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
-_COMECO = 256
 
 
 def _html_em_base64(literal: str) -> Base64Embutido | None:
@@ -1340,30 +1334,37 @@ def _html_em_base64(literal: str) -> Base64Embutido | None:
     except (ValueError, binascii.Error):
         return None
     texto, encoding = ler(conteudo)
-    if not texto.lstrip().startswith("<") or _CONTROLE_C0.search(texto, 0, _COMECO):
+    if not texto.lstrip().startswith("<") or _CONTROLE_C0.search(texto, 0, 256):
         return None
     return Base64Embutido(literal, texto, encoding, valor[len(valor.rstrip()):])
 
 
 def separar_base64(caminho: Path, texto: str) -> Separado:
-    """``texto`` com cada HTML em Base64 das strings do JSON trocado pela marca, e esses HTMLs.
+    """``texto`` com cada HTML em Base64 das strings do JSON trocado por uma marca, e esses HTMLs.
 
-    Vale para todo sample de uma família, em qualquer campo do JSON e dentro de lista. A
-    string que não é Base64 (o texto puro, o Base64 cortado pela captura em
-    ``"..."``) ou que não dá um HTML fica no JSON. :meth:`Separado.juntar` desfaz a separação.
+    Vale para o sample JSON de uma família (também com BOM), em qualquer campo e
+    dentro de lista. A string que não é Base64 (o texto puro, o Base64 cortado
+    pela captura em ``"..."``) ou que não dá um HTML fica no JSON.
+    :meth:`Separado.juntar` desfaz a separação.
     """
-    if not familias_de(caminho) or _MARCA_DO_BASE64 in texto:
+    if (
+        not familias_de(caminho)
+        or texto.lstrip("\ufeff \t\r\n")[:1] not in ("{", "[")
+        or _MARCA_DO_BASE64 in texto
+    ):
         return Separado(texto)
+    pedacos: list[str] = []
     embutidos: list[Base64Embutido] = []
-
-    def separar(achado: re.Match[str]) -> str:
+    fim = 0
+    for achado in _STRING_BASE64.finditer(texto):
         embutido = _html_em_base64(achado.group(0))
-        if embutido is None:
-            return achado.group(0)
-        embutidos.append(embutido)
-        return _marca(len(embutidos) - 1)
-
-    return Separado(_STRING_BASE64.sub(separar, texto), tuple(embutidos))
+        if embutido is not None:
+            pedacos += [texto[fim:achado.start()], _marca(len(embutidos))]
+            embutidos.append(embutido)
+            fim = achado.end()
+    if not embutidos:
+        return Separado(texto)
+    return Separado("".join([*pedacos, texto[fim:]]), tuple(embutidos))
 
 
 def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:

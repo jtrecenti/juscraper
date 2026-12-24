@@ -182,18 +182,11 @@ def test_nome_real_de_volta_reprova(familia) -> None:
     assert pseudonimizar_lote({caminho: mutado})[caminho] != mutado
 
 
-def _sample_com_ficticio_em_base64() -> tuple[Path, str]:
-    for caminho in COBERTOS:
-        texto = ler(caminho.read_bytes())[0]
-        if any(PROTEGIDOS[1] in embutido.texto for embutido in separar_base64(caminho, texto).embutidos):
-            return caminho, texto
-    pytest.fail("nenhum sample traz um nome fictício num HTML em Base64")
-
-
 def test_nome_real_escondido_em_base64_reprova() -> None:
     """A guarda lê o HTML em Base64 das strings do JSON: o nome real que volta a ele também reprova."""
-    caminho, texto = _sample_com_ficticio_em_base64()
-    separado = separar_base64(caminho, texto)
+    caminho = TESTS / "tjrs" / "samples" / "cjsg" / "inteiro_teor_completo_acordao_eproc.json"
+    separado = separar_base64(caminho, ler(caminho.read_bytes())[0])
+    assert any(PROTEGIDOS[1] in embutido.texto for embutido in separado.embutidos)
     mutado = separado.juntar(
         embutido.recodificado(embutido.texto.replace(PROTEGIDOS[1], NOME_REAL)) for embutido in separado.embutidos
     ).encode()
