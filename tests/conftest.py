@@ -208,7 +208,7 @@ def _laco_que_abre_subprocessos(config: pytest.Config) -> None:
     pytest, o padrão é o ``ProactorEventLoop``, que abre. Com ``--nbmake``, fica
     a troca do plugin, feita para o kernel dos notebooks.
     """
-    # Um bloco por plataforma: o mypy de cada uma pula o bloco da outra sem acusar código inalcançável.
+    # ``if`` aninhado: com ``and``, o mypy acusaria o operando da direita como inalcançável fora do Windows.
     if sys.platform == "win32":
         if not config.getoption("nbmake", default=False):
             with warnings.catch_warnings():

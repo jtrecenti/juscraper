@@ -894,17 +894,13 @@ SEM_TZSET = pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset s�
 @contextlib.contextmanager
 def fuso_local(monkeypatch: pytest.MonkeyPatch, fuso: str) -> Generator[None, None, None]:
     """A máquina no ``fuso`` (``TZ``) dentro do bloco; ao sair, o fuso de antes. Só em Unix (:data:`SEM_TZSET`)."""
-    # Um bloco por plataforma: o mypy no Windows, que não tem ``time.tzset``, pula o ramo do Unix.
-    if sys.platform == "win32":
-        pytest.skip("time.tzset só existe em Unix")
-    else:
-        try:
-            with monkeypatch.context() as contexto:
-                contexto.setenv("TZ", fuso)
-                time.tzset()
-                yield
-        finally:
+    try:
+        with monkeypatch.context() as contexto:
+            contexto.setenv("TZ", fuso)
             time.tzset()
+            yield
+    finally:
+        time.tzset()
 
 
 @contextlib.contextmanager

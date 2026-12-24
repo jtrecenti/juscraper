@@ -162,7 +162,8 @@ def abrir_navegador(
         if processo.poll() is not None:
             raise RuntimeError(f"O navegador {executavel} fechou logo ao abrir (codigo {processo.returncode}).")
         linhas = _linhas_do_arquivo_da_porta(arquivo_porta)
-        if linhas and linhas[0].isdigit():
+        # A porta só vale com a segunda linha (o caminho do navegador): o arquivo em escrita pode ter só parte dela.
+        if len(linhas) >= 2 and linhas[0].isdigit():
             return processo, int(linhas[0])
         time.sleep(_INTERVALO_LEITURA_DA_PORTA)
     encerrar_navegador(processo)
@@ -177,7 +178,7 @@ def _linhas_do_arquivo_da_porta(arquivo: Path) -> list[str]:
     """
     try:
         return arquivo.read_text(encoding="utf-8").split()
-    except OSError:
+    except (FileNotFoundError, PermissionError):
         return []
 
 

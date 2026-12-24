@@ -84,11 +84,8 @@ def ctrl_c_na_espera(
                 return
             encerrado.wait(0.01)
         ao_enviar()
-        # O Windows não tem ``pthread_kill``, e lá os testes que usam este contexto são pulados;
-        # a condição à parte deixa o mypy no Windows ver o ramo como inalcançável.
-        if sys.platform != "win32":
-            if not encerrado.is_set():
-                signal.pthread_kill(threading.get_ident(), signal.SIGINT)
+        if not encerrado.is_set():
+            signal.pthread_kill(threading.get_ident(), signal.SIGINT)
 
     envio = threading.Thread(target=ctrl_c, name="ctrl-c-de-teste", daemon=True)
     envio.start()

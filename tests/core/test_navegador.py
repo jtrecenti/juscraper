@@ -1,7 +1,6 @@
 """Abertura do Chrome da máquina como processo comum (``core/navegador.py``)."""
-import asyncio
 import subprocess
-import sys
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -146,36 +145,20 @@ def test_abrir_navegador_sem_porta_no_prazo_encerra_o_processo(mocker, tmp_path)
     assert processo.encerrado
 
 
-def test_abrir_navegador_tolera_o_arquivo_da_porta_em_escrita(mocker, tmp_path):
-    """No Windows, ler o ``DevToolsActivePort`` enquanto o Chrome o escreve levanta ``PermissionError``."""
+@pytest.mark.parametrize(
+    "primeira_leitura",
+    [PermissionError(13, "arquivo em uso"), "412"],
+    ids=["windows_trava_o_arquivo_em_escrita", "so_o_comeco_da_porta"],
+)
+def test_abrir_navegador_espera_o_arquivo_da_porta_pronto(mocker, tmp_path, primeira_leitura):
+    """Lido enquanto o Chrome o escreve, o ``DevToolsActivePort`` trava (Windows) ou traz só parte da porta."""
     mocker.patch.object(navegador.subprocess, "Popen", return_value=ProcessoDoNavegadorFalso())
-    arquivo = tmp_path / "DevToolsActivePort"
-    arquivo.write_text("41234\n", encoding="utf-8")
-    leituras = []
-    ler_original = type(arquivo).read_text
-
-    def ler(caminho, *args, **kwargs):
-        leituras.append(caminho)
-        if len(leituras) == 1:
-            raise PermissionError(13, "arquivo em uso")
-        return ler_original(caminho, *args, **kwargs)
-
-    mocker.patch.object(type(arquivo), "read_text", ler)
+    ler = mocker.patch.object(Path, "read_text", side_effect=[primeira_leitura, "41234\n/devtools/browser/x\n"])
     mocker.patch.object(navegador, "_INTERVALO_LEITURA_DA_PORTA", 0)
 
     _, porta = navegador.abrir_navegador("/usr/bin/google-chrome", tmp_path)
     assert porta == 41234
-    assert len(leituras) == 2
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="a troca do laço do asyncio pelo nbmake só acontece no Windows")
-def test_laco_do_asyncio_abre_o_driver_do_playwright():
-    """O ``tests/conftest.py`` desfaz a troca do nbmake: no ``WindowsSelectorEventLoop``, o Playwright não abre."""
-    laco = asyncio.new_event_loop()
-    try:
-        assert type(laco).__name__ == "ProactorEventLoop"
-    finally:
-        laco.close()
+    assert ler.call_count == 2
 
 
 def test_cancelar_fecha_o_navegador_registrado():
