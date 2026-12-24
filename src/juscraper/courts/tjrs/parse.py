@@ -90,30 +90,27 @@ def _inteiro_teor(documento: object) -> str | None:
 
 #: O número do Themis, o sistema anterior ao eproc: 11 dígitos (``70068814219``).
 _NUMERO_DO_THEMIS_RE = re.compile(r"\d{11}")
-
-
-def _cnj_do_themis(numero: str, documento: object) -> str | None:
-    """O CNJ que o cabeçalho do texto dá ao número do Themis, ``Nº 70068814219 (Nº CNJ: 0091615-08.2016.8.21.7000)``.
-
-    O registro do Solr não traz o CNJ da decisão do Themis em campo nenhum (#12). O
-    cabeçalho liga os dois números; o CNJ citado em outro ponto do texto não conta.
-    Sem o cabeçalho (as decisões de 2010 e antes, em 24/12/2026), ``None``.
-    """
-    if not isinstance(documento, str):
-        return None
-    cabecalho = re.search(rf"Nº\s*{re.escape(numero)}\s*\(Nº\s*CNJ:\s*({CNJ_FORMATADO})\s*\)", documento)
-    return cabecalho.group(1) if cabecalho else None
+#: O cabeçalho do texto que liga o número do Themis ao CNJ, ``Nº 70068814219 (Nº CNJ:
+#: 0091615-08.2016.8.21.7000)``, com as grafias ``Nº``, ``N°``, ``nº.`` e ``No``.
+_CABECALHO_DO_THEMIS_RE = re.compile(
+    rf"N[º°o]\.?\s*(\d{{11}})\W{{0,5}}N[º°o]\.?\s*CNJ\s*:?\s*({CNJ_FORMATADO})", re.IGNORECASE
+)
 
 
 def _processo_e_numero_do_themis(numero: object, documento: object) -> tuple[object, str | None]:
-    """``processo`` e ``numero_themis`` da decisão: o CNJ do cabeçalho (:func:`_cnj_do_themis`) e o número antigo.
+    """``processo`` e ``numero_themis`` da decisão: o CNJ do cabeçalho do texto e o número antigo.
 
-    Sem o CNJ no texto, ``processo`` fica com o número do Themis. Fora do Themis,
+    O registro do Solr não traz o CNJ da decisão do Themis em campo nenhum (#12); o
+    CNJ citado para outro número não conta. Sem o cabeçalho (as decisões de 2010 e
+    antes, em 24/12/2026), ``processo`` fica com o número do Themis. Fora do Themis,
     ``numero_themis`` é ``None``.
     """
     if not isinstance(numero, str) or not _NUMERO_DO_THEMIS_RE.fullmatch(numero):
         return numero, None
-    return _cnj_do_themis(numero, documento) or numero, numero
+    cnj = None
+    if isinstance(documento, str) and numero in documento:
+        cnj = next((m[2] for m in _CABECALHO_DO_THEMIS_RE.finditer(documento) if m[1] == numero), None)
+    return cnj or numero, numero
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.

@@ -353,28 +353,22 @@ _BARRA = " / "
 
 
 def _com_classe_e_assunto(data: dict) -> dict:
-    """A linha com ``classe`` e ``assunto`` logo depois do texto ``Classe/Assunto:``, quando ele tem uma barra só.
+    """A linha com ``classe`` e ``assunto`` logo depois de ``classe_assunto``, separados na barra se ela é uma só.
 
-    O eSAJ escreve ``<classe> / <assunto>`` num texto só, sempre com o assunto
-    (o que falta sai "Assunto não Especificado"). A classe pode ter a barra
-    ("Apelação / Remessa Necessária"), e o assunto também ("Esbulho / Turbação
-    / Ameaça"): com duas barras ou mais, não há como saber onde a classe
-    termina, e ``classe`` e ``assunto`` ficam vazios. O texto inteiro segue em
-    ``classe_assunto`` em toda linha.
+    A classe e o assunto podem ter barra ("Apelação / Remessa Necessária"): com duas
+    ou mais, não há como saber onde a classe termina, e os dois ficam vazios. A
+    classe de rótulo próprio ("Classe:") não muda.
     """
-    texto = data.get("classe_assunto")
-    if texto is None:
+    if data.get("classe_assunto") is None:
         return data
-    classe, barra, assunto = texto.partition(_BARRA)
-    uma_barra = bool(barra) and _BARRA not in assunto
-    separados = {"classe": classe if uma_barra else None, "assunto": assunto if uma_barra else None}
-    chaves = list(data)
-    depois = chaves.index("classe_assunto") + 1
-    return {
-        **{chave: data[chave] for chave in chaves[:depois]},
-        **separados,
-        **{chave: data[chave] for chave in chaves[depois:]},
-    }
+    partes = data["classe_assunto"].split(_BARRA)
+    separados = dict(zip(("classe", "assunto"), partes if len(partes) == 2 else (None, None), strict=True))
+    linha: dict = {}
+    for chave, valor in data.items():
+        linha[chave] = valor
+        if chave == "classe_assunto":
+            linha.update({k: v for k, v in separados.items() if k not in data})
+    return linha
 
 
 def _parse_result_row(result_row: HtmlElement) -> dict | None:

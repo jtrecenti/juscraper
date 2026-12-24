@@ -15,14 +15,14 @@ import pytest
 
 from tests.schemas._output_columns import LEITURAS, resultados_lidos, tabelas_do_resultado
 
-#: Coluna com outro nome -> a coluna canônica que tem de vir junto. A coluna de outro nome pode ficar,
-#: quando é o campo bruto da fonte (``orgaoJulgador`` do Falcão) ou o texto inteiro (``classe_assunto``).
+#: Coluna com outro nome -> a coluna canônica que tem de vir junto. Estas ficam de propósito: o campo
+#: bruto da fonte (``orgaoJulgador`` do Falcão), o texto inteiro (``classe_assunto`` do eSAJ) e ``vara``,
+#: nome do filtro de vara no Input, que por isso não entra em ``DEPRECATED_SYNONYMS``. Os nomes que não
+#: podem voltar (``serventia``, ``nomeOrgao``, ``nomeClasse``) estão em ``DEPRECATED_SYNONYMS``
+#: (``tests/schemas/_canonical_types.py``), conferido nas colunas entregues por ``test_output_columns``.
 SINONIMOS: dict[str, str] = {
     "vara": "orgao_julgador",
-    "serventia": "orgao_julgador",
-    "nomeOrgao": "orgao_julgador",
     "orgaoJulgador": "orgao_julgador",
-    "nomeClasse": "classe",
     "classe_assunto": "classe",
 }
 
@@ -49,7 +49,10 @@ def test_quem_traz_o_sinonimo_traz_a_coluna_canonica(tribunal, endpoint):
 @pytest.mark.parametrize("tribunal", ["tjac", "tjal", "tjam", "tjce", "tjms", "tjsp"])
 def test_classe_assunto_do_esaj_se_separa_so_com_uma_barra(tribunal):
     """``classe`` e ``assunto`` reconstroem o texto quando ele tem uma barra; com duas ou mais, ficam vazios."""
-    tabela = pd.concat(list(resultados_lidos(tribunal, "cjsg").values()), ignore_index=True)
+    tabela = pd.concat(
+        [t for resultado in resultados_lidos(tribunal, "cjsg").values() for t in tabelas_do_resultado(resultado)],
+        ignore_index=True,
+    )
     com_texto = tabela[tabela["classe_assunto"].notna()]
     uma_barra = com_texto["classe_assunto"].str.count(" / ") == 1
 

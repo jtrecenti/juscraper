@@ -5,7 +5,14 @@ from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
-from ...schemas import DataPublicacaoMixin, OutputCJSGBase, RetomadaMixin, SearchBase, TamanhoPagina
+from ...schemas import (
+    DataPublicacaoMixin,
+    OutputCJSGBase,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+    TamanhoPagina,
+)
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.types import _id_como_texto
 
@@ -103,10 +110,8 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
         return self
 
 
-class OutputCJSGTJGO(OutputCJSGBase):
-    """Colunas de :meth:`TJGOScraper.cjsg`."""
+class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin):
+    """Colunas de :meth:`TJGOScraper.cjsg`; ``orgao_julgador`` é a "serventia" do portal, a câmara ou turma (#12)."""
 
     id_arquivo: str | None = None
-    orgao_julgador: str | None = None  # a "serventia" do portal: a câmara ou turma (#12)
-    relator: str | None = None
     texto: str | None = None

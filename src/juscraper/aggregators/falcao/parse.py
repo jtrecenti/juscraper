@@ -34,7 +34,8 @@ _CLASSE_KEYS: tuple[str, ...] = (
 # Chaves brutas candidatas a virar a coluna canonica ``orgao_julgador`` (#12), na mesma
 # regra de ``classe``: acordaos trazem a turma em 'turma'; decisoes monocraticas, o orgao
 # em 'orgaoJulgador'; sentencas e recursos de revista, o codigo em 'orgaoJulgador' e o
-# nome em 'orgaoJulgadorPorExtenso', que vem antes.
+# nome em 'orgaoJulgadorPorExtenso', que vem antes. O valor so de digitos e o codigo
+# do orgao, e nao o nome: fica de fora.
 _ORGAO_KEYS: tuple[str, ...] = (
     "orgaoJulgadorPorExtenso",
     "turma",
@@ -154,6 +155,15 @@ def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> object:
     return None
 
 
+def _nome_do_orgao(doc: dict[str, Any]) -> str | None:
+    """O primeiro nome de órgão das chaves de :data:`_ORGAO_KEYS`, sem o valor que é só o código numérico."""
+    for chave in _ORGAO_KEYS:
+        valor = doc.get(chave)
+        if isinstance(valor, str) and valor.strip() and not valor.strip().isdigit():
+            return valor
+    return None
+
+
 def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
     """Aplica os nomes canônicos a um documento bruto, preservando o resto."""
     doc = {k: v for k, v in raw.items() if not k.startswith(_PREFIXO_HIGHLIGHT)}
@@ -186,7 +196,7 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
 
     # orgao_julgador: nome, primeira chave bruta disponivel.
     if "orgao_julgador" not in doc:
-        doc["orgao_julgador"] = _primeiro_nao_vazio(doc, *_ORGAO_KEYS)
+        doc["orgao_julgador"] = _nome_do_orgao(doc)
 
     # classe_sigla: o valor que o filtro ``classe`` aceita. Acordaos e
     # decisoes monocraticas trazem 'siglaClasseProcesso'; sentencas e

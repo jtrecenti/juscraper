@@ -17,6 +17,7 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
+    _com_classe_e_assunto,
     _extract_detail,
     _extract_ementa,
     _extract_labeled_value,
@@ -855,3 +856,10 @@ class TestItensEChavesDaPaginaDoCjsg:
     def test_resposta_do_post_nao_e_pagina_de_resultados(self, sigla):
         """O ``resultadoCompleta.do`` (sem o input de total) não passa por página do ``trocaDePagina.do``."""
         assert cjsg_n_itens(load_sample(sigla, "cjsg/post_initial.html")) is None
+
+
+def test_classe_de_rotulo_proprio_nao_e_trocada_pelo_texto_classe_assunto():
+    """A linha com rótulo ``Classe:`` mantém a classe dele; ``assunto`` sai do texto ``Classe/Assunto:`` (#12)."""
+    linha = _com_classe_e_assunto({"classe": "Apelação", "classe_assunto": "Apelação Cível / Condomínio"})
+
+    assert linha == {"classe": "Apelação", "classe_assunto": "Apelação Cível / Condomínio", "assunto": "Condomínio"}

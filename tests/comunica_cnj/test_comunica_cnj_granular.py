@@ -56,7 +56,7 @@ def test_ler_resposta_prioriza_items_sobre_itens():
     assert cast(dict, ler_resposta(resposta_falsa(json.dumps(corpo))))["items"] == [{"id": 1}]
 
 
-_RENOMEADAS = {"numero_processo": "processo", "nomeClasse": "classe", "nomeOrgao": "orgao_julgador"}
+_RENOMEADAS = {"nomeClasse": "classe", "nomeOrgao": "orgao_julgador"}
 
 
 def test_parse_items_le_o_texto_e_o_numero_em_copias():

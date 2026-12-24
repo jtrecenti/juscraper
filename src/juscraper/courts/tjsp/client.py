@@ -245,12 +245,16 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão (colunas de
                 :class:`OutputCJSGTJSP` — ``processo``, ``ementa``,
-                ``data_julgamento``, ``relator``, ``orgao_julgador``, mais
-                ``cd_acordao`` e ``classe_assunto`` nas linhas do eSAJ e
-                ``id_jurisprudencia``, ``classe``, ``tipo_documento``,
+                ``data_julgamento``, ``relator``, ``orgao_julgador``,
+                ``classe``, mais ``cd_acordao``, ``classe_assunto`` e
+                ``assunto`` nas linhas do eSAJ e
+                ``id_jurisprudencia``, ``tipo_documento``,
                 ``relator_para_acordao`` e ``decisao`` nas do eproc), com
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
                 total de resultados quando ``count_only=True``. Nas linhas do
+                eSAJ, ``classe`` e ``assunto`` separam o ``classe_assunto``
+                quando ele tem uma barra só, e ficam vazios com duas ou mais
+                (a classe e o assunto também podem ter barra). Nas linhas do
                 eproc, ``processo`` é o CNJ sem o sufixo ``/TJSP``,
                 ``classe``, o nome da classe sem a sigla, e
                 ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.

@@ -233,8 +233,8 @@ class InputCJPGEsaj(
         )
 
 
-class OutputCJPGEsaj(BaseModel):
-    """Colunas de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS)."""
+class OutputCJPGEsaj(OutputRelatoriaMixin):
+    """Colunas de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS); ``orgao_julgador`` é a vara, rótulo "Vara:" (#12)."""
 
     processo: str
     # Rótulos da tabela de cada processo, como saem de ``_extrair_dados_processo``.
@@ -242,15 +242,12 @@ class OutputCJPGEsaj(BaseModel):
     assunto: str | None = None
     comarca: str | None = None
     foro: str | None = None
-    orgao_julgador: str | None = None  # a vara, rótulo "Vara:" (#12)
     data_disponibilizacao: date | None = None
     decisao: str | None = None
     cd_processo: str | None = None
     cd_foro: str | None = None
     nm_alias: str | None = None
     cd_documento: str | None = None
-    # Declarado aqui, e não herdado de ``OutputRelatoriaMixin``, que traz também ``orgao_julgador``, que o cjpg não tem.
-    relator: str | None = None
 
     model_config = ConfigDict(extra="allow")
 

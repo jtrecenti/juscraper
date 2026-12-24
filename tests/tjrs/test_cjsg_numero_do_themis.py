@@ -4,7 +4,6 @@ O registro do Solr traz no Themis, o sistema anterior ao eproc, só o número
 antigo (``70068814219``). O CNJ aparece no cabeçalho do texto, ``Nº 70068814219
 (Nº CNJ: 0091615-08.2016.8.21.7000)``, nas decisões de 2011 em diante.
 """
-import copy
 import json
 from typing import Any
 
@@ -22,7 +21,7 @@ def _bruto() -> Any:
 
 
 def _com_texto(texto: str | None) -> Any:
-    bruto = copy.deepcopy(_bruto())
+    bruto = _bruto()
     bruto["response"]["docs"][0]["documento_text"] = texto
     return bruto
 
@@ -36,6 +35,20 @@ def test_o_cnj_do_cabecalho_vai_para_processo_e_o_numero_antigo_para_numero_them
 
     assert (linha["processo"], linha["numero_themis"]) == (CNJ, THEMIS)
     assert linha["url"].endswith(f"numero_processo={THEMIS}")
+
+
+@pytest.mark.parametrize(
+    "cabecalho",
+    [
+        pytest.param(f"N° {THEMIS} (N° CNJ: {CNJ})", id="grau"),
+        pytest.param(f"nº. {THEMIS} - (nº CNJ {CNJ})", id="minusculo-ponto-traco-sem-dois-pontos"),
+        pytest.param(f"No {THEMIS}\n(No CNJ: {CNJ})", id="letra-o-quebra-de-linha"),
+    ],
+)
+def test_o_cabecalho_com_outra_grafia_tambem_da_o_cnj(cabecalho):
+    linha = _ler(_com_texto(f"DECISÃO MONOCRÁTICA\n{cabecalho}\nVistos."))
+
+    assert (linha["processo"], linha["numero_themis"]) == (CNJ, THEMIS)
 
 
 @pytest.mark.parametrize(

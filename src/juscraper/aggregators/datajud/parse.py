@@ -90,13 +90,17 @@ _DICIONARIOS: dict[str, dict[str, str]] = {
 }
 
 
-def _abrir_dicionario(tabela: pd.DataFrame, chave_api: str, colunas: dict[str, str]) -> pd.DataFrame:
-    """A coluna de dicionários ``chave_api`` aberta numa coluna por chave (``colunas``), no lugar dela.
+def _campo(valor: object, chave: str) -> object:
+    """A ``chave`` do dicionário; o valor que não é dicionário conta como o ``nome``."""
+    if isinstance(valor, dict):
+        return valor.get(chave)
+    return valor if chave == "nome" else None
 
-    O valor que não é dicionário vai para a coluna do nome, como veio.
-    """
+
+def _abrir_dicionario(tabela: pd.DataFrame, chave_api: str, colunas: dict[str, str]) -> None:
+    """Troca a coluna de dicionários ``chave_api`` por uma coluna por chave (``colunas``), no mesmo lugar."""
     if chave_api not in tabela.columns:
-        return tabela
+        return
     posicao = list(tabela.columns).index(chave_api)
     valores = tabela.pop(chave_api)
     nome = colunas["nome"]
@@ -106,12 +110,8 @@ def _abrir_dicionario(tabela: pd.DataFrame, chave_api: str, colunas: dict[str, s
             posicao + deslocamento,
             colunas.get(chave, f"{nome}_{chave}"),
             # ``object``: o código que falta numa linha não faz os das outras virarem ``float``.
-            pd.Series(
-                [v.get(chave) if isinstance(v, dict) else v if chave == "nome" else None for v in valores],
-                index=tabela.index, dtype=object,
-            ),
+            pd.Series([_campo(v, chave) for v in valores], index=tabela.index, dtype=object),
         )
-    return tabela
 
 
 def parse_datajud_api_response(
@@ -143,5 +143,5 @@ def parse_datajud_api_response(
     if "processo" in tabela.columns:
         tabela["processo"] = tabela["processo"].map(cnj_formatado)
     for chave_api, colunas in _DICIONARIOS.items():
-        tabela = _abrir_dicionario(tabela, chave_api, colunas)
+        _abrir_dicionario(tabela, chave_api, colunas)
     return tabela

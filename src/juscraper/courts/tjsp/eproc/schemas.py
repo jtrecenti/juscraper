@@ -94,15 +94,13 @@ class InputCJSGEprocTJSP(
     )
 
 
-class OutputCJPGEprocTJSP(BaseModel):
+class OutputCJPGEprocTJSP(OutputRelatoriaMixin):
     """Colunas das linhas do eproc em :meth:`TJSPScraper.cjpg`."""
 
     processo: str
     id_jurisprudencia: str | None = None
     classe: str | None = None
     tipo_documento: str | None = None
-    orgao_julgador: str | None = None
-    relator: str | None = None
     data_julgamento: date | None = None
     data_publicacao: date | None = None
     decisao: str | None = None

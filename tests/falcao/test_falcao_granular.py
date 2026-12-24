@@ -347,6 +347,7 @@ def test_tribunal_vem_do_documento_e_existe_mesmo_ausente():
             "2ª Vara do Trabalho de Teresina",
             id="sentenca-codigo-e-nome",
         ),
+        pytest.param({"orgaoJulgador": "41"}, None, id="so-o-codigo"),
         pytest.param({}, None, id="sem-orgao"),
     ],
 )
