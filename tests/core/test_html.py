@@ -312,6 +312,14 @@ def test_element_classes_inner_html_e_find_parent():
     assert find_parent(b, "table") is None
 
 
+def test_inner_html_escapa_o_texto_antes_do_primeiro_filho():
+    """Como o ``decode_contents()`` do BeautifulSoup."""
+    div = css_first(parse_html("<div>a &lt;b&gt; &amp; c <i>x &lt;y</i> z &lt;w</div>"), "div")
+    assert div is not None
+
+    assert inner_html(div) == "a &lt;b&gt; &amp; c <i>x &lt;y</i> z &lt;w"
+
+
 def test_remover_elemento_preserva_tail():
     solto = lxml.html.Element("div")
     remover_elemento(solto)  # sem pai: no-op

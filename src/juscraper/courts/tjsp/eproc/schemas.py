@@ -70,7 +70,7 @@ class InputCJPGEprocTJSP(
     id_processo: str | None = None
     vara_eproc: NomeOuLista = Field(
         default=None,
-        description=f"No eproc, a vara (a coluna ``vara``), {PELO_NOME_DA_OPCAO}, como ``assunto_eproc``.",
+        description=f"No eproc, a vara (a coluna ``orgao_julgador``), {PELO_NOME_DA_OPCAO}, como ``assunto_eproc``.",
     )
     tipo_decisao: Literal["sentenca", "monocratica"] | None = Field(
         default=None,
@@ -94,15 +94,13 @@ class InputCJSGEprocTJSP(
     )
 
 
-class OutputCJPGEprocTJSP(BaseModel):
+class OutputCJPGEprocTJSP(OutputRelatoriaMixin):
     """Colunas das linhas do eproc em :meth:`TJSPScraper.cjpg`."""
 
     processo: str
     id_jurisprudencia: str | None = None
     classe: str | None = None
     tipo_documento: str | None = None
-    vara: str | None = None
-    relator: str | None = None
     data_julgamento: date | None = None
     data_publicacao: date | None = None
     decisao: str | None = None

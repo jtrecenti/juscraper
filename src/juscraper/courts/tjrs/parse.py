@@ -5,7 +5,7 @@ import re
 
 import pandas as pd
 
-from juscraper.common.cnj import format_cnj
+from juscraper.common.cnj import CNJ_FORMATADO, format_cnj
 from juscraper.common.texto import html_para_texto, texto_em_linhas
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
@@ -62,8 +62,6 @@ def clean_value(val: object) -> object:
 
 #: ``<fieldSet`` em Base64: o começo de ``documento_text`` em todas as 158 decisões do eproc vistas em 24/12/2026.
 FIELDSET_EM_BASE64 = "PGZpZWxkU2V0"
-# ``<?xml ...?>`` abre o HTML de cada peça; ``html_para_texto`` só tira tag que começa por letra, ``/`` ou ``!``.
-_DECLARACAO_XML_RE = re.compile(r"<\?xml[^>]*\?>")
 
 
 def _inteiro_teor(documento: object) -> str | None:
@@ -83,13 +81,38 @@ def _inteiro_teor(documento: object) -> str | None:
             html = decodificar_html(binascii.a2b_base64(compacto, strict_mode=True))
         except binascii.Error:
             return None
-        return html_para_texto(_DECLARACAO_XML_RE.sub("", html)) or None
+        return html_para_texto(html) or None
     return texto_em_linhas(documento) or None
+
+
+#: O número do Themis, o sistema anterior ao eproc: 11 dígitos (``70068814219``).
+_NUMERO_DO_THEMIS_RE = re.compile(r"\d{11}")
+#: O cabeçalho do texto que liga o número do Themis ao CNJ, ``Nº 70068814219 (Nº CNJ:
+#: 0091615-08.2016.8.21.7000)``, com as grafias ``Nº``, ``N°``, ``nº.`` e ``No``.
+_CABECALHO_DO_THEMIS_RE = re.compile(
+    rf"N[º°o]\.?\s*(\d{{11}})\W{{0,5}}N[º°o]\.?\s*CNJ\s*:?\s*({CNJ_FORMATADO})", re.IGNORECASE
+)
+
+
+def _processo_e_numero_do_themis(numero: object, documento: object) -> tuple[object, str | None]:
+    """``processo`` e ``numero_themis`` da decisão: o CNJ do cabeçalho do texto e o número antigo.
+
+    O registro do Solr não traz o CNJ da decisão do Themis em campo nenhum (#12); o
+    CNJ citado para outro número não conta. Sem o cabeçalho (as decisões de 2010 e
+    antes, em 24/12/2026), ``processo`` fica com o número do Themis. Fora do Themis,
+    ``numero_themis`` é ``None``.
+    """
+    if not isinstance(numero, str) or not _NUMERO_DO_THEMIS_RE.fullmatch(numero):
+        return numero, None
+    cnj = None
+    if isinstance(documento, str) and numero in documento:
+        cnj = next((m[2] for m in _CABECALHO_DO_THEMIS_RE.finditer(documento) if m[1] == numero), None)
+    return cnj or numero, numero
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    'processo', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
+    'processo', 'numero_themis', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
     'classe', 'assunto', 'nome_tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
     'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
     'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
@@ -115,15 +138,17 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             raise
         docs = data['response'].get('docs', [])
         for doc in docs:
-            processo = clean_value(doc.get('numero_processo'))
+            numero = clean_value(doc.get('numero_processo'))
             documento = clean_value(doc.get('documento_text'))
+            processo, numero_themis = _processo_e_numero_do_themis(numero, documento)
             # O Solr não traz o endereço da decisão: ``url`` é o da busca pelo número.
             url = (
-                f"https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo={processo}"
+                f"https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo={numero}"
                 if doc.get('numero_processo') else None
             )
             resultado = {
                 'processo': processo,
+                'numero_themis': numero_themis,
                 'relator': clean_value(doc.get('nome_relator')),
                 'orgao_julgador': clean_value(doc.get('orgao_julgador')),
                 'data_julgamento': clean_value(doc.get('data_julgamento')),

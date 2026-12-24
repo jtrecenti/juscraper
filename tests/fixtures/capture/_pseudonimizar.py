@@ -11,7 +11,7 @@ módulo; nenhum grava sample com ``write_bytes``, ``write_text`` ou ``open(..., 
   antes ou depois dele (:func:`nomes_por_rotulo`);
 - :class:`Pseudonimizador` troca esses nomes, em qualquer arquivo do mesmo
   processo, por "Parte Ficticia N" e "Advogado Ficticio N", e zera os
-  números de OAB e de CPF;
+  números de CPF, de OAB e dos outros registros profissionais (CRM, CRO...);
 - :meth:`Pseudonimizador.sobras` acha a palavra de um nome trocado que ainda
   ficou no arquivo (citada só pelo sobrenome, com outra grafia); a captura
   recusa o lote com sobra;
@@ -23,8 +23,9 @@ Ficam os entes públicos, as pessoas jurídicas e os magistrados (agentes
 públicos no exercício da função: juiz, desembargador, relator, revisor, ministro, servidor e o encarregado do
 inquérito do STM; os testes de relator dependem do nome), além do nome que a fonte já protege (``REDACTED``,
 ``[REDIGIDO]``, iniciais). Os PDFs de processo viram um PDF fictício. Texto livre que cita terceiros e que o teste
-não lê sai inteiro (``[texto omitido no sample: cita pessoas]``). Os dígitos de CPF e de OAB viram zeros, mantido o
-formato. Teste que confere nome confere o fictício; nome real não entra embutido em teste nem em fixture inline.
+não lê sai inteiro (``[texto omitido no sample: cita pessoas]``). Os dígitos de CPF, de OAB e dos outros registros
+profissionais viram zeros, mantido o formato; quem vem citado com o registro (o advogado, o médico do laudo) vira
+fictício. Teste que confere nome confere o fictício; nome real não entra embutido em teste nem em fixture inline.
 Os scripts de captura juntam os arquivos de um processo num lote
 (:func:`lote_pseudonimizado`), porque a página das movimentações ou a pasta
 citam os nomes sem trazer a tabela de partes.
@@ -39,9 +40,15 @@ processos diferentes vão em lotes diferentes. Família nova: uma ``Familia`` em
 extrator, texto neutro e ``preparar``); sample sem família entra em ``SEM_PESSOAS``
 (``tests/test_samples_pseudonimizados.py``), com o motivo.
 
-Limites: um nome citado em texto livre, sem papel processual, sem CPF ou OAB ao lado e fora da tabela de partes, só sai
-pelo corte ou pela troca manual; sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa pela conferência quando
-aparece sozinho; o procurador é trocado como representante sem distinguir parte privada de ente público.
+O HTML em Base64 numa string de sample JSON (o ``documento_text`` do eproc no TJRS) não se lê no JSON. Toda string do
+JSON que se decodifica num HTML, em qualquer campo e também dentro de lista, é lida decodificada em todo passo: na busca
+dos nomes, na troca (com os mesmos fictícios do resto do lote), na conferência de sobras e na guarda dos samples; se a
+troca a muda, ela volta ao Base64, no mesmo encoding e com o mesmo espaço no fim (ver :func:`separar_base64`).
+
+Limites: um nome citado em texto livre, sem papel processual, sem CPF ou registro profissional ao lado e fora da
+tabela de partes, só sai pelo corte ou pela troca manual; sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa
+pela conferência quando aparece sozinho; o procurador é trocado como representante sem distinguir parte privada de
+ente público.
 
 Para pseudonimizar samples já gravados, cujo processo não se pode mais
 capturar::
@@ -53,6 +60,8 @@ capturar::
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import html
 import json
 import logging
@@ -61,7 +70,7 @@ from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
-from functools import cache
+from functools import cache, lru_cache
 from html.entities import codepoint2name
 from pathlib import Path
 from typing import Any
@@ -97,6 +106,7 @@ PESSOA_JURIDICA = re.compile(
     r"|\bdistribuidora\b|\bcom[ée]rcio\b|\bind[úu]stria\b|\bservi[çc]os\b|\bempresa\b|\blimitada\b|\bholding\b"
     r"|\btelecom|\bcelular\b|\bseguradora\b|\bengenharia\b|\bpagamentos\b|\binvestimentos\b|\bvarejo\b|\bambiental\b"
     r"|\bcons[óo]rcio\b|\badministradora\b|\bfinanceira\b|\bfinanciamentos?\b|\bcr[ée]d(?:ito)?\b|\blojas\b|\bmagazine\b"
+    r"|\bcl[íi]nicas?\b|\bdrogaria\b|\bfarm[áa]cias?\b|\blaborat[óo]rios?\b"
     r"|\bonline\b|\bdelivery\b|\bformaturas\b|\beventos\b|\bpharma\b|\bgrupo\b|\bcentrais\b|\btecnologia\b|\bprodutos\b"
     r"|\binstituto\b|\bcentro\b|\bsenac\b|\bsesc\b|\bsenai\b|\bsesi\b|\bunibanco\b|\bbradesco\b|\bita[úu]\b"
     r"|\btelef[ôo]nica\b|\btelemar\b|\bunimed\b|\benergisa\b|\bequatorial\b|\bintermedica\b|\btecidos\b|\bjoalheria\b"
@@ -258,14 +268,21 @@ _NUMERO = rf"(?i:n(?:{'|'.join(_formas_da_letra('º') + _formas_da_letra('°'))}
 _SEPARADOR = rf"{_ESPACO}*(?:(?:[:-]|\\?/){_ESPACO}*)?"
 # CPF sem pontuação depois do rótulo: "CPF nº 41106890230", "CPF/MF: 41106890230", "cpf - 41106890230".
 CPF_SOLTO = re.compile(rf"(\b(?i:cpf)(?:\\?/MF)?{_SEPARADOR}(?:{_NUMERO}{_SEPARADOR})?)(\d{{11}})\b")
-# Número de OAB: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB/PA N.º 29.825", "OAB: MG 12.345",
-# "OAB SP-123456", "OAB/PA: 12.345", "OAB/PA sob o nº 12.345".
-OAB = re.compile(
-    rf"(\bOAB{_SEPARADOR}(?:[A-Z]{{2}}\b{_SEPARADOR})?(?:(?:sob(?:{_ESPACO}+o)?{_ESPACO}*)?{_NUMERO}{_SEPARADOR})?"
+# Conselhos profissionais cujo registro segue o nome da pessoa: OAB, Medicina, Odontologia, Psicologia, Enfermagem,
+# Fisioterapia, Nutrição, Engenharia, Serviço Social, Medicina Veterinária, Educação Física, Biomedicina.
+# Fica de fora o CRF (Farmácia), que nas decisões é quase sempre a Constituição ("CRF/88") ou o certificado do FGTS.
+_CONSELHO = r"OAB|CRM|CRO|CRP|COREN|CREFITO|CRN|CREA|CRESS|CRMV|CREF|CRBM"
+# Número de registro profissional: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB/PA N.º 29.825",
+# "OAB: MG 12.345", "OAB SP-123456", "OAB/PA: 12.345", "OAB/PA sob o nº 12.345", "CRM/DF 31.520", "CRM-SP 85020".
+REGISTRO = re.compile(
+    rf"(\b(?:{_CONSELHO})\b{_SEPARADOR}(?:[A-Z]{{2}}\b{_SEPARADOR})?(?:(?:sob(?:{_ESPACO}+o)?{_ESPACO}*)?{_NUMERO}{_SEPARADOR})?"
     rf"(?:[A-Z]{{2}}{_SEPARADOR})?)(\d[\d.]*)"
 )
 # Número de OAB em campo de JSON: "numero_oab": "8204" (Comunica CNJ).
 OAB_JSON = re.compile(r'("(?:numero_?oab|num_?oab|oab)"\s*:\s*")(\d[\d.]*)', re.I)
+# Uma string JSON com as aspas e os escapes, na forma sem alternância por caractere: dez vezes mais rápida na
+# string longa, como o texto das comunicações.
+_STRING_JSON = r'"[^"\\]*(?:\\.[^"\\]*)*"'
 
 
 def _zerar(texto: str) -> str:
@@ -273,13 +290,15 @@ def _zerar(texto: str) -> str:
 
 
 def zerar_documentos(texto: str) -> str:
-    """Zera os dígitos dos CPFs e dos números de OAB, mantendo o formato."""
+    """Zera os dígitos dos CPFs e dos números de OAB e de outros registros profissionais, mantendo o formato."""
     # A máscara de campo dos formulários ("999.999.999-99") não é CPF.
     texto = CPF.sub(lambda m: m.group(0) if set(re.sub(r"\D", "", m.group(0))) == {"9"} else _zerar(m.group(0)), texto)
     texto = CPF_SOLTO.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
     texto = OAB_JSON.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
     # O número de uma só casa diferente de zero ("000001") já é fictício e fica.
-    return OAB.sub(lambda m: m.group(0) if len(m.group(2).lstrip("0")) <= 1 else m.group(1) + _zerar(m.group(2)), texto)
+    return REGISTRO.sub(
+        lambda m: m.group(0) if len(m.group(2).lstrip("0")) <= 1 else m.group(1) + _zerar(m.group(2)), texto
+    )
 
 
 def _variantes(nome: str) -> list[str]:
@@ -548,11 +567,14 @@ _NOME_ANTES_DO_CPF = re.compile(
     rf"({_PALAVRA_DE_NOME}(?:\s+(?:d[aeo]s?\s+|e\s+)?{_PALAVRA_DE_NOME}){{1,8}})\s*,?\s*(?:-\s*)?(?:CPF|C\.P\.F\.|CNPJ)"
 )
 _PAPEL_NO_INICIO = re.compile(rf"^(?:(?:{_PAPEL})\s+)+", re.I)
-# Advogado citado em texto livre com a OAB logo depois: "nomeio o Dr. Fulano A. de Tal, OAB/RJ 43.973".
 _PALAVRA_OU_INICIAL = rf"(?:{_PALAVRA_DE_NOME}|[A-ZÀ-Ý]\.)"
-_NOME_ANTES_DA_OAB = re.compile(
-    rf"\bDra?\.?\s+({_PALAVRA_OU_INICIAL}(?:\s+(?:d[aeo]s?\s+)?{_PALAVRA_OU_INICIAL}){{1,8}})\s*,?\s*\(?OAB\b"
+# Pessoa citada com o registro profissional logo depois ("FULANA (OAB/PA Nº 18.678-B)", "pela médica Fulana de Tal,
+# CRM/DF 31.520"): as palavras com maiúscula antes do registro, na mesma linha; :func:`_fim_do_nome` corta o resto.
+_NOME_ANTES_DO_REGISTRO = re.compile(
+    rf"(?<![\w.])({_PALAVRA_OU_INICIAL}(?:[ \t]+(?:d[aeo]s?[ \t]+)?{_PALAVRA_OU_INICIAL}){{1,8}})\s*[,(–—-]?\s*\(?$"
 )
+# Sem o ``\b`` do começo, o motor pula direto para a sigla; o ``REGISTRO`` confere a fronteira depois.
+_TEM_CONSELHO = re.compile(_CONSELHO)
 
 
 def nomes_antes_do_cpf(texto: str) -> list[str]:
@@ -568,9 +590,40 @@ def nomes_antes_do_cpf(texto: str) -> list[str]:
     return [nome for nome in nomes if not any(palavra.upper().strip(".") in _NAO_E_NOME for palavra in nome.split())]
 
 
-def nomes_antes_da_oab(texto: str) -> list[str]:
-    """Nomes de advogado tratados por "Dr."/"Dra." e seguidos da OAB, em qualquer ponto do texto."""
-    return _NOME_ANTES_DA_OAB.findall(html.unescape(texto))
+def nomes_antes_do_registro(texto: str) -> Nomes:
+    """Nomes seguidos do número de registro num conselho profissional, em qualquer ponto do texto.
+
+    Quem tem OAB entra como representante; o médico, o dentista e os outros, como parte. Sem o número
+    depois do conselho, não há registro ("EXAME DA ORDEM (OAB)"), e o nome com palavra de texto fica de fora.
+    """
+    if not _TEM_CONSELHO.search(texto):  # atalho: sem conselho, não monta o texto legível
+        return [], []
+    legivel = _texto_legivel(texto)
+    partes: list[str] = []
+    representantes: list[str] = []
+    for registro in REGISTRO.finditer(legivel):
+        achado = _NOME_ANTES_DO_REGISTRO.search(legivel, max(0, registro.start() - 200), registro.start())
+        if achado is None:
+            continue
+        nome = _fim_do_nome(achado.group(1))
+        if _parece_nome(nome) and not fica_no_sample(nome):
+            (representantes if registro.group(1).startswith("OAB") else partes).append(nome)
+    return partes, representantes
+
+
+def _fim_do_nome(trecho: str) -> str:
+    """As palavras de nome no fim de ``trecho``, de trás para a frente até o cargo, o tratamento ou a palavra de texto.
+
+    "PROCURADORA-GERAL Fulana de Tal" dá "Fulana de Tal"; "Dr Fulano" e "Médica Fulana", "Fulano" e "Fulana".
+    """
+    palavras: list[str] = []
+    for palavra in reversed(trecho.split()):
+        if _fora_do_nome(palavra, inicio=False) or _PREFIXO_DO_NOME.match(f"{palavra} "):
+            break
+        palavras.insert(0, palavra)
+    while palavras and re.fullmatch(_CONECTIVO, palavras[0], re.I):
+        palavras.pop(0)
+    return " ".join(palavras)
 
 
 # ---------- texto livre: o nome depois do papel processual (jurisprudência, documentos) ----------
@@ -603,9 +656,13 @@ _ROTULO = re.compile(
     r"(?:[ \t\xa0]*:|[ \t\xa0]+(?P<travessao>[–—-])(?=\s))"
     # A abreviação no começo da linha também sem dois-pontos: "\n RECTE FULANA" (cabeçalho do ``legado`` do TJES).
     rf"|(?m:^)[ \t\xa0]*(?:{_ABREVIACAO_DE_PARTE})(?=[ \t\xa0]+[^\W\d_])"
-    # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
+    # O papel com "(S)" também sem dois-pontos: "APELANTE(S) FULANA" (cabeçalho do acórdão do TJDFT, descolado).
+    rf"|(?<![\w.])(?:{_ROTULO_DE_PARTE})\(s\)(?=[ \t\xa0]+[^\W\d_])"
+    # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO",
+    # "ação que lhe move FULANA".
     r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
-    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b",
+    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b"
+    r"|\blhe\s+mov(?:e|em)\b",
 )
 # As letras que o ``re.I`` também casa com "i" e "s" e que o ``lower`` não troca, ou troca por duas ("İ").
 _COMO_NO_RE_I = str.maketrans("İıſ", "iis")
@@ -686,8 +743,10 @@ _NAO_E_NOME = frozenset(
         "DEVEDORA", "FIDUCIÁRIO", "ATINGIDA", "CONTRA", "COMO", "EMBARGOS", "TERCEIRO", "CABE", "JUSTAMENTE",
         "ESSA", "ESSE", "ESTA", "ESTE", "NESTA", "CONTUDO", "RELATIVAMENTE", "RAZÕES", "GENITORA", "GENITOR",
         "CIDADÃOS", "BRASILEIROS", "CINCO", "MIL", "NOVE", "REAIS", "SESSENTA", "CENTAVOS", "VENDA", "OFICIAL",
-        "MÉDICO", "PERFIL", "JURÍDICA", "JURIDICA", "CASO", "EXAME", "SUAS", "SEUS", "SUA", "SEU", "ONIX", "TNL",
-        "PCS", "RIACHO", "RELATÓRIO", "RELATORIO", "VOTO",
+        "MÉDICO", "MÉDICA", "MEDICO", "MEDICA", "PERITO", "PERITA", "DENTISTA", "PSICÓLOGO", "PSICÓLOGA", "ENFERMEIRO",
+        "ENFERMEIRA", "ASSESSOR", "ASSESSORA", "PERFIL", "JURÍDICA", "JURIDICA", "CASO", "EXAME", "SUAS", "SEUS", "SUA",
+        "SEU", "ONIX", "TNL",
+        "PCS", "RIACHO", "RELATÓRIO", "RELATORIO", "VOTO", "SAÚDE", "SAUDE",
     }
 )
 # Firma individual: o nome antes dela é o do dono, e a marca não é palavra do nome.
@@ -699,29 +758,64 @@ _FIM_QUE_NAO_E_DE_NOME = re.compile(
 # Nomes com esses fins ("NASCIMENTO", "CONCEIÇÃO"), que continuam sendo nome.
 _NOMES_COM_FIM_DE_TEXTO = frozenset(
     {
-        "CONCEIÇÃO", "CONCEICAO", "ASSUNÇÃO", "ASSUNCAO", "ENCARNAÇÃO", "ENCARNACAO", "ANUNCIAÇÃO", "ANUNCIACAO",
+        "CONCEIÇÃO", "CONCEICAO", "ASSUNÇÃO", "ASSUNCAO", "ASSUMPÇÃO", "ASSUMPCAO", "ENCARNAÇÃO", "ENCARNACAO",
+        "ANUNCIAÇÃO", "ANUNCIACAO",
         "ASCENÇÃO", "ASCENCAO", "FALCAO", "PURIFICAÇÃO", "PURIFICACAO", "CONSOLAÇÃO", "CONSOLACAO",
         "NASCIMENTO", "SACRAMENTO", "PIEDADE", "TRINDADE", "SOLEDADE", "CARIDADE",
         "PRUDÊNCIA", "PRUDENCIA", "FLORÊNCIA", "FLORENCIA", "CONSTÂNCIA", "CONSTANCIA", "CLEMÊNCIA", "CLEMENCIA",
         "VALÊNCIA", "VALENCIA",
     }
 )
+# Raízes dos papéis em maiúsculas, para o rótulo colado no nome: "APELAD" + "O"/"A", "APELANT" + "E".
+_RAIZ_EM_OA = "APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|EXECUTAD|QUERELAD"
+_RAIZ_EM_E = "APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT|EXEQUENT|QUERELANT"
 # Rótulo colado no nome, sem espaço, como o TJPI às vezes manda ("FULANA DE TALAPELADO: BANCO").
 _ROTULO_COLADO = re.compile(
-    r"(?<=[A-ZÀ-Ý]{2})((?:APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|ADVOGAD)[OA]S?"
-    r"|(?:APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT)ES?)(?=\s*(?:\([^()]{0,8}\)\s*)?:)"
+    rf"(?<=[A-ZÀ-Ý]{{2}})((?:{_RAIZ_EM_OA}|ADVOGAD)[OA]S?|(?:{_RAIZ_EM_E})ES?)(?=\s*(?:\([^()]{{0,8}}\)\s*)?:)"
 )
+
+
+# Cabeçalho do acórdão do TJDFT, todo colado: "0716185-12.2024.8.07.0018APELANTE(S)FULANA DE TALAPELADO(S)DISTRITO
+# FEDERALRelatorDesembargador BELTRANO". Os pontos em que falta o espaço: antes e depois do papel com "(S)", e antes
+# e depois do cargo. "CORRÉU(S)" e "COAUTOR(S)" são palavras, e não o nome colado no papel; o "\\n" escapado do
+# JSON não é letra.
+_PAPEL_COM_S = re.compile(rf"(?:(?:{_RAIZ_EM_E})E|(?:{_RAIZ_EM_OA})[OA]|AUTORA?|RÉU?|REU|PACIENTE)\(S\)")
+_COLADO_ANTES_DO_PAPEL = re.compile(r"(?<=[\dA-Za-zÀ-ÿ.])(?<!\\[nrt])(?<!\bCO)(?<!\bCOR)")
+_COLADO_DEPOIS_DO_PAPEL = re.compile(r"\(S\)(?=[A-ZÀ-Ý])")
+_CARGO_COLADO = re.compile(r"(Relator|Revisor)(a?)(Ju[íi]z|Desembargador)")
+_COLADO_ANTES_DO_CARGO = re.compile(r"(?<=[A-ZÀ-Ý]{2})|(?<=\.)")
+
+
+def _descolar_cabecalho(texto: str) -> str:
+    """O cabeçalho do TJDFT com os espaços que faltam em volta do papel com "(S)" e do cargo.
+
+    Procura os literais e confere só o vizinho deles: o lookbehind no início de cada alternativa
+    rodaria em cada letra de cada sample.
+    """
+    if "(S)" in texto:
+        texto = _PAPEL_COM_S.sub(
+            lambda papel: (" " if _COLADO_ANTES_DO_PAPEL.match(papel.string, papel.start()) else "") + papel[0], texto
+        )
+        texto = _COLADO_DEPOIS_DO_PAPEL.sub("(S) ", texto)
+    if "Relator" in texto or "Revisor" in texto:
+        texto = _CARGO_COLADO.sub(
+            lambda cargo: (" " if _COLADO_ANTES_DO_CARGO.match(cargo.string, cargo.start()) else "")
+            + f"{cargo[1]}{cargo[2]} {cargo[3]}",
+            texto,
+        )
+    return texto
 
 
 def descolar_rotulos(texto: str) -> str:
     """Põe o espaço que falta entre o nome e o rótulo colado nele."""
-    return _ROTULO_COLADO.sub(r" \1", texto)
+    return _ROTULO_COLADO.sub(r" \1", _descolar_cabecalho(texto))
 
 
 # Tag em linha, que não separa as palavras de um nome ("<b>FULANA</b> DE TAL").
 _TAG_EM_LINHA = re.compile(r"</?(?:b|i|u|em|strong|span|font|a|mark|small|sup|sub)\b[^>]*>", re.I)
 
 
+@lru_cache(maxsize=4)  # o extrator da família e o de nomes antes do registro leem o mesmo texto
 def _texto_legivel(texto: str) -> str:
     """O texto de ``texto`` sem JSON, entidades e tags: os valores do JSON e o texto de HTML ou XML.
 
@@ -896,7 +990,7 @@ _CAMPOS_PESSOAIS = (
     "email|telefone|celular|endereco|logradouro|bairro|cep|complemento|rg|passaporte|login|cpf"
     "|nomeMae|nomePai|nomeGenitora|nomeGenitor|filiacao|dataNascimento|oab|numeroOab|inscricaoOab"
 )
-_CAMPO_PESSOAL = re.compile(rf'("(?:{_CAMPOS_PESSOAIS})"\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d+)', re.I)
+_CAMPO_PESSOAL = re.compile(rf'("(?:{_CAMPOS_PESSOAIS})"\s*:\s*)({_STRING_JSON}|-?\d+)', re.I)
 # O que a fonte (ou a captura antiga do JusBR) já redigiu: "[REDIGIDO]", "REDACTED", "[CPF_REDACTED]".
 _MARCA_DE_REDIGIDO = re.compile(r"\[?(?:redigido|redacted|[a-z]+_redacted)\]?", re.I)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
@@ -1084,7 +1178,7 @@ def preparar_stm(texto: str) -> str:
 
 
 # ``texto`` das comunicações: o começo do diário, com partes, advogados, endereços e CPF.
-_TEXTO_COMUNICACAO = re.compile(r'("texto":\s*)"(?:[^"\\]|\\.)*"')
+_TEXTO_COMUNICACAO = re.compile(rf'("texto":\s*){_STRING_JSON}')
 # Mantém um "\r\n": é o que a normalização do ``texto`` troca (tests/comunica_cnj/test_comunica_cnj_granular.py).
 TEXTO_OMITIDO_COMUNICACAO = TEXTO_OMITIDO + "\r\n"
 
@@ -1120,19 +1214,22 @@ def preparar_eproc(texto: str) -> str:
 def neutro_json(texto: str) -> list[str]:
     """Órgão julgador, jurisdição, endereço do órgão, magistrado e meio de publicação nos JSON (PJe, Comunica CNJ).
 
-    A lista de textos sob a chave também conta: as ``facets`` do Solr do TJES
-    trazem os juízes e desembargadores como ``["NOME", 5, "OUTRO", 3]``.
+    A lista sob a chave também conta, com os textos dela e os dos dicionários
+    dela: as ``facets`` do Solr do TJES trazem os juízes e desembargadores como
+    ``["NOME", 5, "OUTRO", 3]``, e as ``agregacoes`` do TJDFT, como
+    ``[{"nome": "NOME", "total": 5}]``.
     """
     return [
-        item
+        trecho
         for chave, valor in _andar(_json(texto))
         if isinstance(valor, (str, list)) and _CHAVE_NEUTRA.search(chave)
         for item in (valor if isinstance(valor, list) else [valor])
-        if isinstance(item, str)
+        for trecho in (item.values() if isinstance(item, dict) else [item])
+        if isinstance(trecho, str)
     ]
 
 
-_CHAVE_NEUTRA = re.compile(r"orgao|jurisdicao|endereco|magistrad|relator|juiz|desembargador|meio", re.I)
+_CHAVE_NEUTRA = re.compile(r"orgao|jurisdicao|endereco|magistrad|relator|revisor|juiz|desembargador|meio", re.I)
 
 
 @dataclass(frozen=True)
@@ -1239,18 +1336,143 @@ def ler(conteudo: bytes) -> tuple[str, str]:
         return conteudo.decode("latin-1"), "latin-1"
 
 
+_MARCA_DO_BASE64 = "__html_em_base64_"
+"""Começo da string que fica no lugar de cada HTML em Base64 enquanto o resto se troca: o JSON continua válido para os
+extratores e o texto neutro (:func:`neutro_json`), e a marca, em minúsculas e sem dígito, não parece nome nem número."""
+# O índice da marca vai em letras (``0`` -> ``a``), para nenhum padrão de número a tocar.
+_PARA_LETRAS = str.maketrans("0123456789", "abcdefghij")
+_PARA_DIGITOS = str.maketrans("abcdefghij", "0123456789")
+_MARCA_RE = re.compile(rf'"{_MARCA_DO_BASE64}([a-j]+)__"')
+
+
+def _marca(indice: int) -> str:
+    """A string JSON da marca do ``indice``-ésimo HTML."""
+    return f'"{_MARCA_DO_BASE64}{str(indice).translate(_PARA_LETRAS)}__"'
+
+
+@dataclass(frozen=True)
+class Base64Embutido:
+    """O HTML em Base64 de uma string do JSON, decodificado (ver :func:`separar_base64`)."""
+
+    literal: str
+    """O valor como está no arquivo, com as aspas e os escapes do JSON."""
+    texto: str
+    """O HTML decodificado, lido como em :func:`ler`."""
+    encoding: str
+    fim: str
+    """O espaço no fim do valor (o fim de linha que o portal põe), que volta depois do Base64."""
+
+    def recodificado(self, texto: str) -> str:
+        """A string JSON com ``texto`` no lugar do HTML; a original, se ``texto`` não mudou.
+
+        O Base64 novo sai numa linha só, ainda que o original viesse quebrado em linhas.
+        """
+        if texto == self.texto:
+            return self.literal
+        return json.dumps(base64.b64encode(texto.encode(self.encoding)).decode("ascii") + self.fim)
+
+
+@dataclass(frozen=True)
+class Separado:
+    """O texto do sample com a marca no lugar de cada HTML em Base64, e esses HTMLs (ver :func:`separar_base64`)."""
+
+    moldura: str
+    embutidos: tuple[Base64Embutido, ...] = ()
+
+    @property
+    def textos(self) -> list[str]:
+        """A moldura e os HTMLs decodificados: o que os extratores e a conferência leem."""
+        return [self.moldura, *(embutido.texto for embutido in self.embutidos)]
+
+    def juntar(self, valores: Iterable[str]) -> str:
+        """A moldura com os ``valores`` (strings JSON, na ordem dos HTMLs) no lugar das marcas.
+
+        A marca que o ``preparar`` da família apagou, junto com a string inteira (o ``texto`` das comunicações, o
+        campo pessoal do PDPJ), leva o valor dela embora.
+        """
+        if not self.embutidos:
+            return self.moldura
+        valores = list(valores)
+        return _MARCA_RE.sub(lambda achado: valores[int(achado[1].translate(_PARA_DIGITOS))], self.moldura)
+
+
+# Uma string JSON só com caracteres do Base64, espaço e escapes (``\n``, ``\/``, ``\u003d``): a candidata a HTML
+# em Base64. Na forma sem alternância por caractere, que percorre o Base64 longo dez vezes mais rápido.
+# Mais curta que isto (16 caracteres, 12 bytes, como ``<b>Ana</b>``) não guarda um HTML com nome; o lookahead
+# descarta a string curta antes do ``json.loads``.
+_BASE64_MINIMO = 16
+_CARACTERE_BASE64 = r"[A-Za-z0-9+/= ]"
+_STRING_BASE64 = re.compile(
+    rf'"(?=[^"]{{{_BASE64_MINIMO}}}){_CARACTERE_BASE64}*(?:\\(?:[rnt/]|u[0-9a-fA-F]{{4}}){_CARACTERE_BASE64}*)*"'
+)
+# Com controle C0 (fora tabulação e quebras) no começo, o decodificado é binário, e não HTML. Só o começo: o HTML
+# pode trazer um ``\x0b`` solto no meio, como a quebra manual do Word. O começo são os primeiros 256 caracteres.
+_CONTROLE_C0 = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _html_em_base64(literal: str) -> Base64Embutido | None:
+    """O HTML que a string JSON ``literal`` traz em Base64; ``None`` se não é Base64 ou não dá um HTML."""
+    try:
+        valor = json.loads(literal)
+        compacto = "".join(valor.split())
+        if len(compacto) < _BASE64_MINIMO:
+            return None
+        conteudo = binascii.a2b_base64(compacto, strict_mode=True)
+    except (ValueError, binascii.Error):
+        return None
+    texto, encoding = ler(conteudo)
+    if not texto.lstrip().startswith("<") or _CONTROLE_C0.search(texto, 0, 256):
+        return None
+    return Base64Embutido(literal, texto, encoding, valor[len(valor.rstrip()):])
+
+
+def separar_base64(caminho: Path, texto: str) -> Separado:
+    """``texto`` com cada HTML em Base64 das strings do JSON trocado por uma marca, e esses HTMLs.
+
+    Vale para o sample JSON de uma família (também com BOM), em qualquer campo e
+    dentro de lista. A string que não é Base64 (o texto puro, o Base64 cortado
+    pela captura em ``"..."``) ou que não dá um HTML fica no JSON.
+    :meth:`Separado.juntar` desfaz a separação.
+    """
+    if (
+        not familias_de(caminho)
+        or texto.lstrip("\ufeff \t\r\n")[:1] not in ("{", "[")
+        or _MARCA_DO_BASE64 in texto
+    ):
+        return Separado(texto)
+    pedacos: list[str] = []
+    embutidos: list[Base64Embutido] = []
+    fim = 0
+    for achado in _STRING_BASE64.finditer(texto):
+        embutido = _html_em_base64(achado.group(0))
+        if embutido is not None:
+            pedacos += [texto[fim:achado.start()], _marca(len(embutidos))]
+            embutidos.append(embutido)
+            fim = achado.end()
+    if not embutidos:
+        return Separado(texto)
+    return Separado("".join([*pedacos, texto[fim:]]), tuple(embutidos))
+
+
 def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
-    """Partes e representantes que as famílias de ``caminho`` acham em ``conteudo``."""
+    """Partes e representantes que as famílias de ``caminho`` acham em ``conteudo`` (e no HTML em Base64 dele)."""
     familias = familias_de(caminho)
     if not familias:
         return [], []
-    texto, _ = ler(conteudo)
-    partes = nomes_antes_do_cpf(texto)
-    representantes = nomes_antes_da_oab(texto)
-    for familia in familias:
-        achadas, reps = familia.extrator(texto)
-        partes.extend(achadas)
+    return _nomes_dos_textos(familias, separar_base64(caminho, ler(conteudo)[0]).textos)
+
+
+def _nomes_dos_textos(familias: Iterable[Familia], textos: Iterable[str]) -> Nomes:
+    partes: list[str] = []
+    representantes: list[str] = []
+    for texto in textos:
+        achadas, reps = nomes_antes_do_registro(texto)
+        partes.extend(achadas + nomes_antes_do_cpf(texto))
         representantes.extend(reps)
+        for familia in familias:
+            achadas, reps = familia.extrator(texto)
+            partes.extend(achadas)
+            representantes.extend(reps)
     return partes, representantes
 
 
@@ -1280,6 +1502,7 @@ def pseudonimizar_lote(
     cidade da comarca, o sobrenome de um juiz) e que a conferência de sobras
     deixa passar. ``partes`` e ``representantes`` são nomes que o extrator não
     acha (o advogado citado com outra grafia no texto livre), trocados também.
+    O HTML em Base64 das strings dos samples JSON entra decodificado em cada passo.
 
     Raises:
         RuntimeError: Sobrou em algum arquivo uma palavra de nome trocado, ou
@@ -1288,16 +1511,21 @@ def pseudonimizar_lote(
     pseudonimizar = Pseudonimizador()
     # O nome que fica (ente, empresa) é neutro: "AMORIM & AMORIM LTDA" não é sobra de "Fulano Amorim".
     mantidos: list[str] = []
-    for caminho, conteudo in arquivos.items():
-        if familias_de(caminho):
-            pseudonimizar.continuar_depois_de(ler(conteudo)[0])
-    achados = {caminho: nomes_do_sample(caminho, conteudo) for caminho, conteudo in arquivos.items()}
+    separados = {caminho: separar_base64(caminho, ler(conteudo)[0]) for caminho, conteudo in arquivos.items()}
+    achados = {
+        caminho: _nomes_dos_textos(familias_de(caminho), separados[caminho].textos)
+        for caminho in arquivos
+        if familias_de(caminho)
+    }
+    for caminho in achados:
+        for texto in separados[caminho].textos:
+            pseudonimizar.continuar_depois_de(texto)
     for achadas, reps in achados.values():
         pseudonimizar.adicionar(achadas, reps)
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
     # O nome passado à mão entra só no lote em que aparece: o de um bloco de fora vale para
     # vários processos, e nos outros não tomaria número nem viraria palavra a conferir.
-    textos = [ler(conteudo)[0] for conteudo in arquivos.values()]
+    textos = [texto for separado in separados.values() for texto in separado.textos]
     pseudonimizar.adicionar(
         [nome for nome in partes if _no_lote(nome, textos)], [nome for nome in representantes if _no_lote(nome, textos)]
     )
@@ -1306,15 +1534,38 @@ def pseudonimizar_lote(
         if pdf_de_processo(caminho):
             saida[caminho] = trocar_pdf(conteudo)
             continue
-        familias = familias_de(caminho)
-        if not familias:
+        if caminho not in achados:
             saida[caminho] = conteudo
             continue
-        texto, encoding = ler(conteudo)
+        trocado = _trocar_no_sample(caminho, separados[caminho], pseudonimizar, (*ignorar,), mantidos)
+        novo = trocado.encode(ler(conteudo)[1])
+        # Sem mudança, os nomes do sample são os já achados.
+        reais = _pessoas(*achados[caminho]) if novo == conteudo else nomes_reais(caminho, novo)
+        if reais:
+            raise RuntimeError(f"{caminho.name}: o sample ainda traz nomes reais: {reais}")
+        saida[caminho] = novo
+    return saida
+
+
+def _trocar_no_sample(
+    caminho: Path,
+    separado: Separado,
+    pseudonimizar: Pseudonimizador,
+    ignorar: tuple[str, ...],
+    mantidos: list[str],
+) -> str:
+    """O texto do sample com os nomes trocados no JSON e em cada HTML em Base64, que volta recodificado.
+
+    Raises:
+        RuntimeError: Sobrou no texto ou num dos HTMLs uma palavra de nome trocado.
+    """
+    familias = familias_de(caminho)
+    frequentes = NOMES_FREQUENTES if any(familia.muitas_pessoas for familia in familias) else ()
+
+    def trocar(texto: str) -> str:
         for familia in familias:
             texto = familia.preparar(texto)
         trocado = pseudonimizar(texto)
-        frequentes = NOMES_FREQUENTES if any(familia.muitas_pessoas for familia in familias) else ()
         sobras = (
             pseudonimizar.sobras(trocado, (*mantidos, *neutro_do_sample(caminho, trocado)), (*ignorar, *frequentes))
             if pseudonimizar.trocas
@@ -1322,13 +1573,10 @@ def pseudonimizar_lote(
         )
         if sobras:
             raise RuntimeError(f"{caminho.name}: o sample ainda traz palavras dos nomes trocados: {sobras}")
-        novo = trocado.encode(encoding)
-        # Sem mudança, os nomes do sample são os já achados.
-        reais = _pessoas(*achados[caminho]) if novo == conteudo else nomes_reais(caminho, novo)
-        if reais:
-            raise RuntimeError(f"{caminho.name}: o sample ainda traz nomes reais: {reais}")
-        saida[caminho] = novo
-    return saida
+        return trocado
+
+    trocado = Separado(trocar(separado.moldura), separado.embutidos)
+    return trocado.juntar(embutido.recodificado(trocar(embutido.texto)) for embutido in separado.embutidos)
 
 
 def _no_lote(nome: str, textos: Iterable[str]) -> bool:

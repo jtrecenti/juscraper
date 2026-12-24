@@ -3,18 +3,19 @@
 Sem ``retornaInteiroTeor`` no pedido, a API mandava os acórdãos só com a ementa
 e a linha do resultado, e o texto das monocráticas saía na coluna crua
 ``inteiroTeor``. Os ``inteiro_teor_completo_*`` trazem uma decisão cada, sem
-cortes; as demais amostras foram gravadas sem o texto dos acórdãos, e
-``test_cjsg_contract.py`` confere nelas que ``inteiroTeor`` não sai na tabela.
+cortes; nas demais amostras, o script de captura corta o texto.
 """
 import json
+from collections import Counter
 
 import pytest
 import responses
+from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjdft.parse import cjsg_parse
 from tests._helpers import load_sample
-from tests.tjdft._cjsg_contract import _add_page
+from tests.tjdft._cjsg_contract import BASE, _add_page, _payload
 
 
 @pytest.mark.parametrize(
@@ -61,6 +62,35 @@ def test_cjsg_acordao_mantem_ementa_e_decisao(mocker):
     assert "RELATÓRIO" not in linha["ementa"]
 
 
+_AMOSTRAS_COMUNS = (
+    "results_normal_page_01",
+    "results_normal_page_02",
+    "single_page",
+    "todas_paginas_page_01",
+    "todas_paginas_page_02",
+    "com_decisoes_monocraticas",
+    "data_publicada_de_noite_em_brasilia",
+    "data_no_horario_de_verao",
+)
+
+
+def test_amostras_comuns_trazem_o_inteiro_teor_de_quem_o_tem():
+    """Nas páginas como a API as manda, o acórdão com ``possuiInteiroTeor=True`` e a monocrática trazem o texto.
+
+    O acórdão com ``possuiInteiroTeor=False`` vem sem ``inteiroTeor`` e sai com ``inteiro_teor`` vazio. A
+    monocrática vem com ``possuiInteiroTeor=False`` e o texto. As amostras trazem os três casos.
+    """
+    casos: Counter[str] = Counter()
+    for amostra in _AMOSTRAS_COMUNS:
+        registros = json.loads(load_sample("tjdft", f"cjsg/{amostra}.json"))["registros"]
+        for bruto, linha in zip(registros, cjsg_parse(registros), strict=True):
+            caso = "monocratica" if bruto["base"] == "decisoes" else f"acordao {bruto['possuiInteiroTeor']}"
+            casos[caso] += 1
+            assert bool(linha["inteiro_teor"]) == (caso != "acordao False"), (amostra, bruto["uuid"])
+
+    assert casos.keys() == {"monocratica", "acordao True", "acordao False"}
+
+
 _PARECE_HTML = "Em <https://www.tjdft.jus.br/x>. Art. 1&sect; e x<y e z>w"
 
 
@@ -80,3 +110,20 @@ def test_inteiro_teor_le_texto_puro(registro, esperado):
 
     assert linha["inteiro_teor"] == esperado
     assert "inteiroTeor" not in linha
+
+
+@pytest.mark.parametrize("valor", [True, 1, {"texto": "x"}], ids=["bool", "numero", "objeto"])
+@responses.activate
+def test_inteiro_teor_que_nao_e_texto_sai_vazio_com_aviso_e_a_pagina_segue(mocker, valor):
+    """O ``inteiroTeor`` que não é texto não derruba a página: só ele sai vazio, com aviso que diz o registro."""
+    mocker.patch("time.sleep")
+    pesquisa = '"0756598-10.2023.8.07.0016"'
+    pagina = json.loads(load_sample("tjdft", "cjsg/inteiro_teor_completo_acordao.json"))
+    pagina["registros"][0]["inteiroTeor"] = valor
+    responses.add(responses.POST, BASE, json=pagina, match=[json_params_matcher(_payload(pesquisa, 1))])
+
+    with pytest.warns(UserWarning, match=r"inteiroTeor do registro 0756598-10\.2023\.8\.07\.0016 veio como"):
+        linha = jus.scraper("tjdft").cjsg(pesquisa, paginas=1).iloc[0]
+
+    assert linha["inteiro_teor"] is None
+    assert linha["decisao"] == "CONHECER E NEGAR PROVIMENTO, UNÂNIME"

@@ -98,8 +98,10 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
 
         Returns:
             Uma linha por decisão. ``processo`` vem no formato CNJ
-                (``5051707-88.2022.8.21.0001``); o número sem 20 dígitos sai
-                como o portal o manda. ``relator`` é o relator do processo;
+                (``5051707-88.2022.8.21.0001``). Na decisão do Themis, o
+                sistema anterior ao eproc, o número antigo (``70068814219``)
+                vai para ``numero_themis``, e ``processo`` traz o CNJ do
+                cabeçalho do texto ou, sem ele, o mesmo número. ``relator`` é o relator do processo;
                 quando o redator do acórdão é outra pessoa, o nome dela vem em
                 ``nome_redator``. ``ementa`` é a ementa com a referência do
                 julgado no fim; ``ementa_text``, a mesma ementa sem ela.
@@ -112,7 +114,10 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
                 vistas em 24/12/2026, de 2021 a 2026; nas de 1998, o portal não
                 o traz, e ``inteiro_teor`` sai vazio. ``documento_tiff`` é um
                 código do portal, preenchido nas decisões de 2005 vistas e
-                ``0`` nas de 2010 em diante.
+                ``0`` nas de 2010 em diante. ``nome_tribunal`` diz de onde vem
+                a decisão: ``"Tribunal de Justiça do RS"``, ``"Turmas
+                Recursais"`` ou ``"Tribunal de Alçada do RS"``; a busca traz as
+                três.
 
         Examples: Exemplo
             >>> from datetime import date

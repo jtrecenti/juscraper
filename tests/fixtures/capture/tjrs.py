@@ -11,19 +11,16 @@ reads ``response.docs``, so the trimmed payload preserves contract
 coverage while keeping each sample under ~100 KB. The full text is
 covered by ``inteiro_teor_completo_*``, which keep ``documento_text`` whole.
 """
-import base64
 import json
 import logging
-from pathlib import Path
 from urllib.parse import urlencode
 
 import requests
 
 from juscraper.courts.tjrs.download import BASE_URL, build_cjsg_inner_payload
-from juscraper.courts.tjrs.parse import FIELDSET_EM_BASE64, TJRSBuscaError, exigir_resultados
+from juscraper.courts.tjrs.parse import TJRSBuscaError, exigir_resultados
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
 
-from ._pseudonimizar import pseudonimizar_lote
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -105,8 +102,8 @@ def main() -> None:
 
 # Uma decisão por sistema e tipo, pelo número do processo e pelo ``cod_ementa``. Escolhidas à mão em 24/12/2026, entre
 # as decisões sem segredo de justiça em que as partes são empresas ou entes públicos: no eproc, o texto traz também o
-# nome dos advogados (no extrato da ata), que o Base64 esconde do ``dump``: ver :func:`pseudonimizar_documento`. Ao
-# trocar uma, leia o texto inteiro antes de commitar.
+# nome dos advogados (no extrato da ata), que o ``dump`` lê no HTML em Base64 (``separar_base64`` em
+# ``_pseudonimizar.py``). Ao trocar uma, leia o texto inteiro antes de commitar.
 _TEXTOS_INTEIROS: dict[str, tuple[str, str]] = {
     "acordao_eproc": ("50092940520198210021", "12303456"),
     "monocratica_eproc": ("54074736620268217000", "12342703"),
@@ -126,31 +123,8 @@ def capturar_textos_inteiros(session: requests.Session, dest) -> None:
             raise RuntimeError(f"[tjrs] {nome}: {len(docs)} decisões com cod_ementa={cod_ementa}; esperava 1")
         dados["response"]["docs"] = docs
         caminho = dest / f"inteiro_teor_completo_{nome}.json"
-        dump(caminho, pseudonimizar_documento(caminho, dados))
+        dump(caminho, _json(dados))
         logger.info("[tjrs] wrote %s", caminho.name)
-
-
-def pseudonimizar_documento(caminho: Path, dados: dict) -> bytes:
-    """O sample de uma decisão, com o HTML em Base64 de ``documento_text`` pseudonimizado junto com o JSON.
-
-    O ``dump`` não lê o Base64 do eproc: o HTML vai decodificado, no mesmo lote do JSON, para a troca dar aos nomes
-    os mesmos fictícios nos dois, e volta ao Base64 em ISO-8859-1, como o portal o manda, com o mesmo fim de linha.
-    O texto puro do Themis fica no JSON, que o ``dump`` lê.
-
-    Raises:
-        RuntimeError: Como em :func:`~tests.fixtures.capture._pseudonimizar.pseudonimizar_lote`.
-    """
-    doc = dados["response"]["docs"][0]
-    documento = doc["documento_text"]
-    texto = _json(dados)
-    if not documento.startswith(FIELDSET_EM_BASE64):
-        return texto
-    html = caminho.with_suffix(".html")  # mesma família do JSON (jurisprudência); não é gravado
-    lote = pseudonimizar_lote({caminho: texto, html: base64.b64decode(documento)})
-    pronto = json.loads(lote[caminho])
-    fim_de_linha = documento[len(documento.rstrip()):]
-    pronto["response"]["docs"][0]["documento_text"] = base64.b64encode(lote[html]).decode("ascii") + fim_de_linha
-    return _json(pronto)
 
 
 def capture_erro_solr(session: requests.Session) -> None:

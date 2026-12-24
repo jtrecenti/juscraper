@@ -34,6 +34,7 @@ TIPO_DAS_COMUNS: dict[str, type] = {
     "data_julgamento": datetime.date,
     "data_publicacao": datetime.date,
     "classe": str,
+    "assunto": str,
     "orgao_julgador": str,
     "relator": str,
     "ementa": str,

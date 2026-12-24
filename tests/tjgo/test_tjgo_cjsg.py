@@ -30,7 +30,7 @@ class TestCJSGTJGO(CJSGComum):
     """O ``cjsg`` do TJGO ao vivo."""
 
     raspador = TJGOScraper
-    colunas_minimas = ("processo", "id_arquivo", "serventia", "relator", "data_julgamento", "texto")
+    colunas_minimas = ("processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto")
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -56,21 +56,21 @@ class TestCJSGTJGO(CJSGComum):
         turmas = scraper.cjsg("direito", paginas=1, id_instancia=151)
         tribunal = scraper.cjsg("direito", paginas=1, id_instancia=15)
         assert not turmas.empty
-        assert turmas["serventia"].str.contains("Turma Recursal").all()
+        assert turmas["orgao_julgador"].str.contains("Turma Recursal").all()
         assert not tribunal.empty
-        assert not tribunal["serventia"].str.contains("Turma Recursal").any()
+        assert not tribunal["orgao_julgador"].str.contains("Turma Recursal").any()
 
     def test_filtro_id_area(self, scraper):
         """A área ``2`` traz só órgãos criminais."""
         df = scraper.cjsg("direito", paginas=1, id_area=2)
         assert not df.empty
-        assert df["serventia"].str.contains("Criminal").all()
+        assert df["orgao_julgador"].str.contains("Criminal").all()
 
     def test_filtro_id_serventia_subtipo(self, scraper):
         """O órgão ``20`` traz só as Câmaras Criminais."""
         df = scraper.cjsg("direito", paginas=1, id_serventia_subtipo="20")
         assert not df.empty
-        assert df["serventia"].str.contains("Câmara Criminal").all()
+        assert df["orgao_julgador"].str.contains("Câmara Criminal").all()
 
     def test_filtro_numero_processo(self, scraper, pagina_1):
         """O número do processo, com o termo vazio, basta à busca e traz só aquele processo."""

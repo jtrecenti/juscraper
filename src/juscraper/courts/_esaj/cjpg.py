@@ -180,7 +180,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         Returns:
             Uma linha por decisão, com as colunas de :class:`OutputCJPGEsaj`
                 (``processo``, ``cd_processo``, ``classe``, ``assunto``,
-                ``relator``, o magistrado, ``comarca``, ``foro``, ``vara``,
+                ``relator``, o magistrado, ``comarca``, ``foro``, ``orgao_julgador``, a vara,
                 ``data_disponibilizacao``, ``decisao``); ``int`` com o total
                 de resultados quando ``count_only=True``. ``data_disponibilizacao``
                 vem em ``date`` e sai vazia (``NaT``) quando falta a data ou o

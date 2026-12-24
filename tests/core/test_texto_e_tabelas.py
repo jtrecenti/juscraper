@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from juscraper.common.texto import (
+    campo_de_texto,
     clean_document_text,
     clean_html,
     desfazer_mojibake,
@@ -212,6 +213,34 @@ class TestHtmlParaTexto:
     def test_trecho_sem_fechamento_vai_ate_o_fim(self, html):
         assert html_para_texto(html) == "Texto."
 
+    def test_tag_cortada_depois_de_imagem_em_data_uri(self):
+        """A tag cortada no fim sai também depois de uma imagem ``data:`` de alguns MB, inteira ou cortada."""
+        imagem = '<img src="data:image/png;base64,' + "iVBORw0KGgo" * 300_000
+        assert html_para_texto(f"<p>Texto.</p>{imagem}\"><p>Fim.</p><p dir=\"ltr\" s") == "Texto.\nFim."
+        assert html_para_texto(f"<p>Texto.</p>{imagem}") == "Texto."
+
+    @pytest.mark.parametrize(
+        "instrucao",
+        [
+            '<?xml version="1.0" encoding="ISO-8859-1"?>',
+            '<?xml:namespace prefix = o ns = "urn:schemas-microsoft-com:office:office" />',
+        ],
+        ids=["declaracao_xml", "namespace_do_word"],
+    )
+    def test_instrucao_de_processamento_some(self, instrucao):
+        """``<?...>`` não aparece no navegador: a declaração XML do eproc do TJRS e o namespace do Word."""
+        html = f"{instrucao}<p>Poder{instrucao} Judiciário</p>"
+        assert html_para_texto(html) == "Poder Judiciário"
+        assert clean_html(html) == "Poder Judiciário"
+
+    def test_instrucao_de_processamento_cortada_no_fim(self):
+        assert html_para_texto('<p>Texto.</p><?xml versi') == "Texto."
+
+    @pytest.mark.parametrize("texto", ["a <? b", "valor <?> 100 e x > y", "fim (<?"])
+    def test_interrogacao_sem_letra_depois_fica(self, texto):
+        assert html_para_texto(f"<p>{texto}</p>") == texto
+        assert clean_html(texto) == texto
+
     def test_celulas_separadas_por_espaco(self):
         assert html_para_texto("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>") == "a b\nc"
 
@@ -242,6 +271,34 @@ class TestTextoEmLinhas:
     @pytest.mark.parametrize("valor", [" ", "\r\n \n\xa0\u200b"], ids=["espaco", "linhas-em-branco"])
     def test_so_espaco_vira_string_vazia(self, valor):
         assert texto_em_linhas(valor) == ""
+
+    @pytest.mark.parametrize(
+        "separador",
+        ["\u2028", "\u2029", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85"],
+        ids=["linha-unicode", "paragrafo-unicode", "vt", "ff", "fs", "gs", "rs", "nel"],
+    )
+    def test_fim_de_linha_unicode_separa_paragrafos(self, separador):
+        """Todo fim de linha do ``str.splitlines`` separa parágrafos; no ``str.split`` eles contariam como espaço."""
+        assert texto_em_linhas(f"A.{separador}B.") == "A.\nB."
+        assert texto_em_linhas(f"A. {separador} {separador} B.") == "A.\nB."
+
+    def test_no_html_o_fim_de_linha_unicode_segue_espaco(self):
+        """No HTML, o navegador mostra ``\u2028`` e ``\u2029`` como espaço, e ``html_para_texto`` também."""
+        assert html_para_texto("<p>A.\u2029B.</p>") == "A. B."
+
+
+class TestCampoDeTexto:
+    @pytest.mark.parametrize("valor", [None, "", "EMENTA"], ids=["ausente", "vazio", "texto"])
+    def test_texto_ou_ausente_passa_calado(self, valor, recwarn):
+        assert campo_de_texto({"ementa": valor}, "ementa", "0001") is valor
+        assert not recwarn.list
+
+    @pytest.mark.parametrize(
+        ("valor", "tipo"), [(True, "bool"), (0, "int"), ({"texto": "x"}, "dict")], ids=["bool", "zero", "objeto"]
+    )
+    def test_o_que_nao_e_texto_sai_none_com_aviso(self, valor, tipo):
+        with pytest.warns(UserWarning, match=rf"campo ementa do registro 0001 veio como {tipo}, e não como texto"):
+            assert campo_de_texto({"ementa": valor}, "ementa", "0001") is None
 
 
 class TestCleanDocumentText:
