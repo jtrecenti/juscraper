@@ -1380,6 +1380,30 @@ em que a API repete o número formatado, não mudam.</p>
 mudança, elas continuam com <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, e só as páginas novas trazem
 <code class="docutils literal notranslate"><span class="pre">processo</span></code>: colete numa pasta nova ou junte as duas colunas como acima.</p>
 </section>
+<section id="tjrs-cjsg-de-tribunal-para-nome-tribunal-depois-da-0-7-0">
+<h3>TJRS <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: de <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> para <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjrs-cjsg-de-tribunal-para-nome-tribunal-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>O nome por extenso do tribunal (“Tribunal de Justiça do RS”), que o portal
+chama <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>, sai na coluna <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>, e não mais em <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>.
+A coluna <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> fica para a sigla que <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> acrescenta (<code class="docutils literal notranslate"><span class="pre">&quot;TJRS&quot;</span></code>), e
+nenhum <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> a traz.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"tribunal"</span><span class="p">]</span>  <span class="c1"># "Tribunal de Justiça do RS"</span>
+
+<span class="c1"># Depois</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"nome_tribunal"</span><span class="p">]</span>  <span class="c1"># "Tribunal de Justiça do RS"</span>
+
+<span class="c1"># DataFrames do cjsg do TJRS gravados antes da mudança (não a tabela de jus.cjsg,</span>
+<span class="c1"># em que tribunal é a sigla e já vem certa)</span>
+<span class="k">if</span> <span class="s2">"nome_tribunal"</span> <span class="ow">in</span> <span class="n">df</span><span class="p">:</span>  <span class="c1"># retomada com páginas de antes e de depois da mudança</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">"nome_tribunal"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"nome_tribunal"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"tribunal"</span><span class="p">))</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"tribunal"</span><span class="p">:</span> <span class="s2">"nome_tribunal"</span><span class="p">})</span>
+</pre></div>
+</div>
+<p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, e só as páginas novas trazem
+<code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>: colete numa pasta nova ou junte as duas colunas como acima.</p>
+</section>
 <section id="tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">
 <h3>TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p>O filtro <code class="docutils literal notranslate"><span class="pre">tipo</span></code> do TJRO escolhe os documentos: <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code> (o padrão),
@@ -3502,6 +3526,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#o-numero-do-processo-em-processo-no-formato-cnj-em-todo-lugar-depois-da-0-7-0">O número do processo em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, em todo lugar (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#tjrs-cjsg-de-tribunal-para-nome-tribunal-depois-da-0-7-0">TJRS <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: de <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> para <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#construtores-verbose-e-download-path-sem-efeito-removidos">Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos</a></li>

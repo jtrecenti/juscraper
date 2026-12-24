@@ -157,8 +157,8 @@ desse tribunal.
     `processo`, `data_julgamento`, `data_publicacao`, `classe`,
     `orgao_julgador`, `relator` e `ementa`, presentes mesmo quando
     nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
-    vazias nas linhas dos outros. A coluna `tribunal` que o TJRS já
-    traz, com o nome do tribunal por extenso, sai como `nome_tribunal`.
+    vazias nas linhas dos outros. O nome por extenso do TJRS sai em
+    `nome_tribunal`, como no `cjsg` do TJRS.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: sigla desconhecida, raspador sem
         `cjsg`, filtro que algum tribunal pedido não tem (a mensagem diz

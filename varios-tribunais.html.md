@@ -35,7 +35,7 @@ Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz um
 
 Mesmo nome não quer dizer mesmo valor. A classe sai “Apelação Cível” num tribunal, “APELAÇÃO CÍVEL” em outro e “AC - Apelação Cível” num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o TJBA, por exemplo). Confira os valores antes de comparar tribunais.
 
-O TJRS já trazia uma coluna `tribunal`, com o nome por extenso (“Tribunal de Justiça do RS”). Na tabela de `jus.cjsg`, ela se chama `nome_tribunal`.
+O nome por extenso do TJRS (“Tribunal de Justiça do RS”) sai em `nome_tribunal`, como no `cjsg` do próprio TJRS.
 
 ## Os parâmetros
 
