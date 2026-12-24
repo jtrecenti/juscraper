@@ -23,13 +23,12 @@ entregar decisões antigas com o número anterior ao CNJ que os samples não tê
 from __future__ import annotations
 
 import re
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
-import pandas as pd
 import pytest
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE
-from tests.schemas._output_columns import LEITURAS, resultados_lidos
+from tests.schemas._output_columns import LEITURAS, resultados_lidos, tabelas_do_resultado
 
 #: Endpoints, além dos ``cjsg`` e ``cjpg``, que têm de trazer o número em ``processo``.
 COM_PROCESSO = frozenset({
@@ -107,13 +106,6 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ("tjrn", "cjsg"): (
         Excecao(r"\d{11}", f"número do SAJ, anterior ao CNJ (20120028287, sistema SAJ); {_SEM_CNJ}"),
     ),
-    ("tjrs", "cjsg"): (
-        Excecao(
-            r"\d{11}",
-            "número do Themis, o sistema anterior ao eproc (70068814219); o CNJ não vem em campo do registro, só "
-            "no cabeçalho do texto (inteiro_teor), e o número sai como veio",
-        ),
-    ),
     ("tjsc", "cjsg"): (
         Excecao(
             r"\d{4}\.\d{2}\.\d{2}\.\d{6}-\d",
@@ -123,23 +115,12 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
 }
 
 
-def _tabelas(resultado: Any) -> list[pd.DataFrame]:
-    """As tabelas do resultado do parser: o DataFrame, a lista de linhas ou as tabelas do ``cpopg`` do eSAJ."""
-    if isinstance(resultado, pd.DataFrame):
-        return [resultado]
-    if isinstance(resultado, list):
-        return [pd.DataFrame(resultado)]
-    if isinstance(resultado, dict):
-        return [tabela for tabela in resultado.values() if isinstance(tabela, pd.DataFrame)]
-    return []
-
-
 def _numeros(tribunal: str, endpoint: str) -> list[tuple[str, object]]:
     """``(arquivo, número)`` de cada linha dos samples do endpoint que tem a coluna ``processo``."""
     obrigatorio = (tribunal, endpoint) in OBRIGATORIOS
     numeros: list[tuple[str, object]] = []
     for arquivo, resultado in resultados_lidos(tribunal, endpoint).items():
-        cheias = [tabela for tabela in _tabelas(resultado) if not tabela.empty]
+        cheias = [tabela for tabela in tabelas_do_resultado(resultado) if not tabela.empty]
         com_numero = [tabela for tabela in cheias if "processo" in tabela.columns]
         if obrigatorio and cheias:
             assert com_numero, f"{tribunal}.{endpoint}: {arquivo} não traz a coluna processo"

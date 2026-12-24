@@ -127,14 +127,15 @@ class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublica
     cd_foro: str | None = None
     # Rótulos do HTML de resultado: "Classe/Assunto:" e "Comarca:"; "Relator(a):" sai em ``relator``.
     classe_assunto: str | None = None
+    # O ``classe_assunto`` separado, quando ele tem uma barra só (#12); algumas páginas do TJSP e do
+    # TJMS trazem o rótulo "Classe:" sozinho, em vez de "Classe/Assunto:", e só ``classe``.
+    classe: str | None = None
+    assunto: str | None = None
     comarca: str | None = None
 
 
 class OutputCJSGEsaj(OutputCJSGEsajBase):
     """Colunas de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
-
-    # Algumas páginas do TJMS trazem o rótulo "Classe:" sozinho, em vez de "Classe/Assunto:".
-    classe: str | None = None
 
 
 class InputCJPGEsaj(
@@ -241,7 +242,7 @@ class OutputCJPGEsaj(BaseModel):
     assunto: str | None = None
     comarca: str | None = None
     foro: str | None = None
-    vara: str | None = None
+    orgao_julgador: str | None = None  # a vara, rótulo "Vara:" (#12)
     data_disponibilizacao: date | None = None
     decisao: str | None = None
     cd_processo: str | None = None

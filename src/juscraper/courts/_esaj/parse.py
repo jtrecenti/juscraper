@@ -349,6 +349,34 @@ def _extract_detail(detail_row: HtmlElement, data: dict) -> None:
         data[key] = value
 
 
+_BARRA = " / "
+
+
+def _com_classe_e_assunto(data: dict) -> dict:
+    """A linha com ``classe`` e ``assunto`` logo depois do texto ``Classe/Assunto:``, quando ele tem uma barra só.
+
+    O eSAJ escreve ``<classe> / <assunto>`` num texto só, sempre com o assunto
+    (o que falta sai "Assunto não Especificado"). A classe pode ter a barra
+    ("Apelação / Remessa Necessária"), e o assunto também ("Esbulho / Turbação
+    / Ameaça"): com duas barras ou mais, não há como saber onde a classe
+    termina, e ``classe`` e ``assunto`` ficam vazios. O texto inteiro segue em
+    ``classe_assunto`` em toda linha.
+    """
+    texto = data.get("classe_assunto")
+    if texto is None:
+        return data
+    classe, barra, assunto = texto.partition(_BARRA)
+    uma_barra = bool(barra) and _BARRA not in assunto
+    separados = {"classe": classe if uma_barra else None, "assunto": assunto if uma_barra else None}
+    chaves = list(data)
+    depois = chaves.index("classe_assunto") + 1
+    return {
+        **{chave: data[chave] for chave in chaves[:depois]},
+        **separados,
+        **{chave: data[chave] for chave in chaves[depois:]},
+    }
+
+
 def _parse_result_row(result_row: HtmlElement) -> dict | None:
     cells = [c for c in result_row if c.tag == "td"]
     if len(cells) < 2:
@@ -367,13 +395,13 @@ def _parse_result_row(result_row: HtmlElement) -> dict | None:
     for detail_row in details_table.iter("tr"):
         if "ementaClass2" in (detail_row.get("class") or ""):
             _extract_detail(detail_row, data)
-    return data
+    return _com_classe_e_assunto(data)
 
 
 # Colunas da busca sem resultado, as mesmas que a página com resultados traz
 # nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
 _COLUNAS_CJSG = [
-    "processo", "cd_acordao", "cd_foro", "classe_assunto", "relator", "comarca",
+    "processo", "cd_acordao", "cd_foro", "classe_assunto", "classe", "assunto", "relator", "comarca",
     "orgao_julgador", "data_julgamento", "data_publicacao", "ementa",
 ]
 

@@ -332,7 +332,30 @@ def test_tribunal_vem_do_documento_e_existe_mesmo_ausente():
     assert _documento("acordaos", tribunal="TRT2")["tribunal"] == "TRT2"
     sem = _documento("acordaos", numeroProcesso="1")
     assert sem["tribunal"] is None
-    assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla", "inteiro_teor"}
+    assert set(sem) == {
+        "processo", "colecao", "tribunal", "relator", "classe", "classe_sigla", "orgao_julgador", "inteiro_teor",
+    }
+
+
+@pytest.mark.parametrize(
+    ("campos", "orgao"),
+    [
+        pytest.param({"turma": "5ª Turma"}, "5ª Turma", id="acordao-turma"),
+        pytest.param({"orgaoJulgador": "Vice-Presidência Judicial"}, "Vice-Presidência Judicial", id="monocratica"),
+        pytest.param(
+            {"orgaoJulgador": "41", "orgaoJulgadorPorExtenso": "2ª Vara do Trabalho de Teresina"},
+            "2ª Vara do Trabalho de Teresina",
+            id="sentenca-codigo-e-nome",
+        ),
+        pytest.param({}, None, id="sem-orgao"),
+    ],
+)
+def test_orgao_julgador_sai_da_chave_de_cada_colecao(campos, orgao):
+    """Cada coleção dá o órgão numa chave; o nome vence o código, e as chaves brutas ficam (#12)."""
+    documento = _documento("acordaos", **campos)
+
+    assert documento["orgao_julgador"] == orgao
+    assert {chave: documento[chave] for chave in campos} == campos
 
 
 def test_classe_do_documento_nao_e_sobrescrita():

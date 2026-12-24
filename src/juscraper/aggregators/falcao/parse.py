@@ -31,6 +31,16 @@ _CLASSE_KEYS: tuple[str, ...] = (
     "classeProcessual",
 )
 
+# Chaves brutas candidatas a virar a coluna canonica ``orgao_julgador`` (#12), na mesma
+# regra de ``classe``: acordaos trazem a turma em 'turma'; decisoes monocraticas, o orgao
+# em 'orgaoJulgador'; sentencas e recursos de revista, o codigo em 'orgaoJulgador' e o
+# nome em 'orgaoJulgadorPorExtenso', que vem antes.
+_ORGAO_KEYS: tuple[str, ...] = (
+    "orgaoJulgadorPorExtenso",
+    "turma",
+    "orgaoJulgador",
+)
+
 # Campos que o backend devolve para destacar o termo buscado (``<mark>``).
 # Incluem o texto com marcação e variantes anonimizadas, que podem diferir
 # do original. Ficam fora da saída; os campos brutos de inteiro teor seguem
@@ -174,6 +184,10 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
     if "classe" not in doc:
         doc["classe"] = _primeiro_nao_vazio(doc, *_CLASSE_KEYS)
 
+    # orgao_julgador: nome, primeira chave bruta disponivel.
+    if "orgao_julgador" not in doc:
+        doc["orgao_julgador"] = _primeiro_nao_vazio(doc, *_ORGAO_KEYS)
+
     # classe_sigla: o valor que o filtro ``classe`` aceita. Acordaos e
     # decisoes monocraticas trazem 'siglaClasseProcesso'; sentencas e
     # recursos de revista trazem a sigla em 'classeProcessual', ao lado do
@@ -202,7 +216,7 @@ def _limpar_textos(doc: dict[str, Any], colecao: str) -> None:
 
 #: Colunas que :func:`parse_documentos` garante em toda linha, as da busca sem
 #: resultado. Com resultados, entram também os campos brutos de cada coleção.
-COLUNAS_GARANTIDAS = ["processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"]
+COLUNAS_GARANTIDAS = ["processo", "colecao", "tribunal", "relator", "classe", "classe_sigla", "orgao_julgador"]
 
 
 def parse_documentos(data: dict[str, Any], colecao: str) -> list[dict[str, Any]]:

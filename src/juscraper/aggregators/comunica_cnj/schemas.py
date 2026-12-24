@@ -70,5 +70,7 @@ class OutputListarComunicacoesComunicaCNJ(BaseModel):
     """Colunas de :meth:`ComunicaCNJScraper.listar_comunicacoes`."""
 
     processo: str  # o ``numero_processo`` da API, no formato CNJ
+    classe: str | None = None  # o ``nomeClasse`` da API
+    orgao_julgador: str | None = None  # o ``nomeOrgao`` da API
 
     model_config = ConfigDict(extra="allow")  # as demais chaves de ``items`` passam como vieram

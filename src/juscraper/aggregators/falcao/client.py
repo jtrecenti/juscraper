@@ -213,7 +213,8 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         Returns:
             Uma linha por documento. Colunas garantidas: ``processo``,
                 ``colecao``, ``tribunal``, ``relator``, ``classe``,
-                ``classe_sigla`` e, quando a coleção os expõe, ``ementa``
+                ``classe_sigla``, ``orgao_julgador`` (a turma, a vara ou o órgão,
+                com os campos brutos mantidos) e, quando a coleção os expõe, ``ementa``
                 (texto sem HTML), ``data_julgamento`` e ``data_juntada`` (``date``).
                 Nas coleções de decisões (todas, menos ``precedentes``),
                 ``inteiro_teor`` traz o texto inteiro da decisão, sem HTML e

@@ -97,6 +97,9 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
 class OutputCJSGTJRS(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
     """Colunas de :meth:`TJRSScraper.cjsg`; os ``cod_*`` são os códigos que os filtros recebem."""
 
+    # O número do Themis, o sistema anterior ao eproc (``70068814219``); ``processo`` traz o CNJ do
+    # cabeçalho do texto, ou o mesmo número quando o texto não o traz (#12).
+    numero_themis: str | None = None
     classe: str | None = None
     assunto: str | None = None
     tribunal: str | None = None

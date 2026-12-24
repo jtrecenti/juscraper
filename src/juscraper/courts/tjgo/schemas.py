@@ -107,6 +107,6 @@ class OutputCJSGTJGO(OutputCJSGBase):
     """Colunas de :meth:`TJGOScraper.cjsg`."""
 
     id_arquivo: str | None = None
-    serventia: str | None = None
+    orgao_julgador: str | None = None  # a "serventia" do portal: a câmara ou turma (#12)
     relator: str | None = None
     texto: str | None = None

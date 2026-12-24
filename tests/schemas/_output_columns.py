@@ -601,6 +601,17 @@ def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     return {arquivo.name: resultado_lido(tribunal, endpoint, arquivo) for arquivo in arquivos}
 
 
+def tabelas_do_resultado(resultado: Any) -> list[pd.DataFrame]:
+    """As tabelas do resultado do parser: o DataFrame, a lista de linhas ou as tabelas do ``cpopg`` do eSAJ."""
+    if isinstance(resultado, pd.DataFrame):
+        return [resultado]
+    if isinstance(resultado, list):
+        return [pd.DataFrame(resultado)]
+    if isinstance(resultado, dict):
+        return [tabela for tabela in resultado.values() if isinstance(tabela, pd.DataFrame)]
+    return []
+
+
 def resultado_lido(tribunal: str, endpoint: str, arquivo: Path | str) -> Any:
     """O que o parser do endpoint devolve para um sample, pelo caminho ou pelo nome do arquivo na pasta."""
     leitura = LEITURAS[(tribunal, endpoint)]

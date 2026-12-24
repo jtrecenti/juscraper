@@ -9,7 +9,7 @@ from ...common.cnj import cnj_formatado
 logger = logging.getLogger(__name__)
 
 #: Colunas da busca sem resultado. Com resultados, o ``_source`` de cada
-#: processo vira a linha (:func:`linha_do_processo`); sem resultado, não há ``_source`` de onde
+#: processo vira a linha (:func:`parse_datajud_api_response`); sem resultado, não há ``_source`` de onde
 #: ler as chaves, e sai só a coluna garantida do ``OutputListarProcessosDataJud``.
 COLUNAS_BUSCA_VAZIA = ["processo"]
 
@@ -78,6 +78,42 @@ def _source_do_hit(hit: object) -> dict[str, Any]:
     return processo_data
 
 
+#: Os dicionários do ``_source`` que saem abertos, uma coluna por chave (#12): o ``nome`` em texto, na
+#: coluna das buscas dos tribunais, e o código ao lado. A chave fora da lista sai em ``<coluna>_<chave>``.
+_DICIONARIOS: dict[str, dict[str, str]] = {
+    "classe": {"nome": "classe", "codigo": "classe_codigo"},
+    "orgaoJulgador": {
+        "nome": "orgao_julgador",
+        "codigo": "orgao_julgador_codigo",
+        "codigoMunicipioIBGE": "orgao_julgador_codigo_municipio_ibge",
+    },
+}
+
+
+def _abrir_dicionario(tabela: pd.DataFrame, chave_api: str, colunas: dict[str, str]) -> pd.DataFrame:
+    """A coluna de dicionários ``chave_api`` aberta numa coluna por chave (``colunas``), no lugar dela.
+
+    O valor que não é dicionário vai para a coluna do nome, como veio.
+    """
+    if chave_api not in tabela.columns:
+        return tabela
+    posicao = list(tabela.columns).index(chave_api)
+    valores = tabela.pop(chave_api)
+    nome = colunas["nome"]
+    chaves = dict.fromkeys([*colunas, *(c for v in valores if isinstance(v, dict) for c in v)])
+    for deslocamento, chave in enumerate(chaves):
+        tabela.insert(
+            posicao + deslocamento,
+            colunas.get(chave, f"{nome}_{chave}"),
+            # ``object``: o código que falta numa linha não faz os das outras virarem ``float``.
+            pd.Series(
+                [v.get(chave) if isinstance(v, dict) else v if chave == "nome" else None for v in valores],
+                index=tabela.index, dtype=object,
+            ),
+        )
+    return tabela
+
+
 def parse_datajud_api_response(
     api_response_json: dict[str, Any] | None,
     *,
@@ -100,9 +136,12 @@ def parse_datajud_api_response(
     fontes = (_source_do_hit(hit) for hit in hits)
     if not mostrar_movs:
         fontes = ({k: v for k, v in fonte.items() if k not in ("movimentacoes", "movimentos")} for fonte in fontes)
-    # O número no nome e no formato das buscas dos tribunais, para a junção (#12); o número sem
-    # 20 dígitos sai como a API o manda. As demais colunas mantêm o nome da API, em camelCase.
+    # O número, a classe e o órgão julgador no nome e no formato das buscas dos tribunais, para a
+    # junção (#12); o número sem 20 dígitos sai como a API o manda. As demais colunas mantêm o nome
+    # da API, em camelCase, e ``assuntos`` segue a lista de dicionários: a API não diz qual é o principal.
     tabela = pd.DataFrame(list(fontes)).rename(columns={"numeroProcesso": "processo"})
     if "processo" in tabela.columns:
         tabela["processo"] = tabela["processo"].map(cnj_formatado)
+    for chave_api, colunas in _DICIONARIOS.items():
+        tabela = _abrir_dicionario(tabela, chave_api, colunas)
     return tabela

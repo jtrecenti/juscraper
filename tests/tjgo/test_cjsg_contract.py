@@ -26,7 +26,7 @@ from tests.tjgo._helpers import formularios, paginas_pedidas, responder, tokens_
 
 pytestmark = pytest.mark.usefixtures("pausas", "tokens")
 
-CJSG_FIELDS = {"processo", "id_arquivo", "serventia", "relator", "data_julgamento", "texto"}
+CJSG_FIELDS = {"processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto"}
 PAGINA_1 = "results_normal_page_01.html"
 PAGINA_2 = "results_normal_page_02.html"
 
@@ -249,7 +249,7 @@ def test_a_primeira_decisao_da_pagina():
     assert primeira["processo"] == "5031152-56.2026.8.09.0094"
     # O id do inteiro teor (``abrirArquivo``), e não o ``data-id-arquivo`` da div (591273813).
     assert primeira["id_arquivo"] == "591273812"
-    assert primeira["serventia"] == "2ª Turma Recursal dos Juizados Especiais"
+    assert primeira["orgao_julgador"] == "2ª Turma Recursal dos Juizados Especiais"
     assert primeira["relator"] == "VITOR UMBELINO SOARES JUNIOR - (MAGISTRADO UPJ SEGUNDO GRAU)"
     assert primeira["data_julgamento"] == date(2026, 12, 23)
     assert primeira["texto"].startswith("EMENTA: JUIZADO ESPECIAL CÍVEL.")

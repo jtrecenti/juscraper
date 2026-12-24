@@ -459,15 +459,15 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         Returns:
             Uma linha por decisão (colunas de :class:`OutputCJPGTJSP` —
-                ``processo``, ``classe``, ``relator``, ``vara`` e
+                ``processo``, ``classe``, ``relator``, ``orgao_julgador`` e
                 ``decisao`` nas duas fontes; ``cd_processo``, ``assunto``,
                 ``comarca``, ``foro`` e ``data_disponibilizacao`` nas do eSAJ;
                 ``id_jurisprudencia``, ``tipo_documento``,
                 ``data_julgamento`` e ``data_publicacao`` nas do eproc), com
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
                 total de resultados quando ``count_only=True``. Nas linhas do
-                eproc, ``vara`` é o órgão julgador e ``relator``, o
-                magistrado, como no eSAJ. As datas vêm em ``date``; a que
+                eproc, como nas do eSAJ, ``orgao_julgador`` é a vara e
+                ``relator``, o magistrado. As datas vêm em ``date``; a que
                 falta, e a ``data_disponibilizacao`` que o eSAJ grava como
                 30/12/1899 no lugar dela, sai vazia (``NaT``).
 

@@ -5,7 +5,7 @@ import re
 
 import pandas as pd
 
-from juscraper.common.cnj import format_cnj
+from juscraper.common.cnj import CNJ_FORMATADO, format_cnj
 from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
@@ -88,9 +88,37 @@ def _inteiro_teor(documento: object) -> str | None:
     return "\n".join(linha for linha in linhas if linha) or None
 
 
+#: O número do Themis, o sistema anterior ao eproc: 11 dígitos (``70068814219``).
+_NUMERO_DO_THEMIS_RE = re.compile(r"\d{11}")
+
+
+def _cnj_do_themis(numero: str, documento: object) -> str | None:
+    """O CNJ que o cabeçalho do texto dá ao número do Themis, ``Nº 70068814219 (Nº CNJ: 0091615-08.2016.8.21.7000)``.
+
+    O registro do Solr não traz o CNJ da decisão do Themis em campo nenhum (#12). O
+    cabeçalho liga os dois números; o CNJ citado em outro ponto do texto não conta.
+    Sem o cabeçalho (as decisões de 2010 e antes, em 24/12/2026), ``None``.
+    """
+    if not isinstance(documento, str):
+        return None
+    cabecalho = re.search(rf"Nº\s*{re.escape(numero)}\s*\(Nº\s*CNJ:\s*({CNJ_FORMATADO})\s*\)", documento)
+    return cabecalho.group(1) if cabecalho else None
+
+
+def _processo_e_numero_do_themis(numero: object, documento: object) -> tuple[object, str | None]:
+    """``processo`` e ``numero_themis`` da decisão: o CNJ do cabeçalho (:func:`_cnj_do_themis`) e o número antigo.
+
+    Sem o CNJ no texto, ``processo`` fica com o número do Themis. Fora do Themis,
+    ``numero_themis`` é ``None``.
+    """
+    if not isinstance(numero, str) or not _NUMERO_DO_THEMIS_RE.fullmatch(numero):
+        return numero, None
+    return _cnj_do_themis(numero, documento) or numero, numero
+
+
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    'processo', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
+    'processo', 'numero_themis', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
     'classe', 'assunto', 'tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
     'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
     'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
@@ -116,15 +144,17 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             raise
         docs = data['response'].get('docs', [])
         for doc in docs:
-            processo = clean_value(doc.get('numero_processo'))
+            numero = clean_value(doc.get('numero_processo'))
             documento = clean_value(doc.get('documento_text'))
+            processo, numero_themis = _processo_e_numero_do_themis(numero, documento)
             # O Solr não traz o endereço da decisão: ``url`` é o da busca pelo número.
             url = (
-                f"https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo={processo}"
+                f"https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo={numero}"
                 if doc.get('numero_processo') else None
             )
             resultado = {
                 'processo': processo,
+                'numero_themis': numero_themis,
                 'relator': clean_value(doc.get('nome_relator')),
                 'orgao_julgador': clean_value(doc.get('orgao_julgador')),
                 'data_julgamento': clean_value(doc.get('data_julgamento')),

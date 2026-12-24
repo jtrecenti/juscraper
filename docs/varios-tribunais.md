@@ -145,7 +145,7 @@ df['nomeOrgao'] = (df['foro'].fillna('') + ' ' + df['vara'].fillna('')).str.stri
 df = df.drop(columns=['cd_processo', 'id_processo', 'decisao', 'classe', 'assunto', 'foro', 'vara'])
 ```
 
-Hoje o número do processo sai em `processo`, no formato CNJ, nas duas fontes, e as datas saem em `datetime.date`. O Comunica CNJ não é busca de jurisprudência e não entra em `jus.cjsg`, mas a tabela dele se junta à de `jus.cjsg` com `pd.concat`:
+Hoje o número do processo sai em `processo`, no formato CNJ, nas duas fontes, a classe em `classe` e o órgão julgador em `orgao_julgador`, e as datas saem em `datetime.date`. O Comunica CNJ não é busca de jurisprudência e não entra em `jus.cjsg`, mas a tabela dele se junta à de `jus.cjsg` com `pd.concat`:
 
 ```python
 import pandas as pd
