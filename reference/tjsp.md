@@ -31,7 +31,8 @@ Cria o raspador.
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
     temporária é criada no primeiro uso.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 0,5.
+    primeira. Default 0,5. No eproc, o mínimo é de 3 s, porque o
+    portal bloqueia por horas o IP que pede depressa.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Demais opções de `HTTPScraper`,
     como `politica`; nome desconhecido levanta `TypeError`.
 * **Tipo de retorno:**
@@ -94,6 +95,10 @@ segunda repete parte dela), então `paginas` acima de 1 levanta
 `ValueError` antes de qualquer pedido, e `auto_chunk=False` traz as
 100 primeiras, com `UserWarning`.
 
+Os filtros `assunto_eproc`, `classe_eproc`,
+`orgao_julgador_eproc` e `relator_eproc` valem com
+`fonte="eproc"` e recebem o nome, e não o id, como no [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg).
+
 * **Parâmetros:**
   * **pesquisa** – Termo livre buscado no acórdão e na ementa. Vazio, a
     busca vai só pelos filtros. Até 120 caracteres.
@@ -106,11 +111,15 @@ segunda repete parte dela), então `paginas` acima de 1 levanta
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
   * **ValidationError** – Quando um filtro tem formato inválido, ou um
-        filtro só do eSAJ vem com `fonte="eproc"` ou `"ambos"`.
+        filtro só do eSAJ vem com `fonte="eproc"` ou `"ambos"`, ou um
+        só do eproc com `fonte="esaj"` ou `"ambos"`.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – No eSAJ, quando o intervalo de julgamento passa de 1
         ano com `paginas` (fora de `count_only`) ou com
         `auto_chunk=False`; com `fonte="eproc"` ou `"ambos"`,
-        quando `paginas` passa da página 1.
+        quando `paginas` passa da página 1, ou quando um filtro
+        `*_eproc` não existe na busca.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc bloqueia o IP, depois de
+        muitos pedidos seguidos.
   * **QueryTooLongError** – Quando `pesquisa` passa de 120 caracteres.
   * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Com `fonte="eproc"` ou `"ambos"`, quando
         `retomada` é a pasta de uma coleta só do eSAJ.
@@ -480,6 +489,14 @@ partida até cada pedaço caber numa resposta de 100 decisões, como no
 e `paginas` acima de 1 levanta `ValueError` antes de qualquer
 pedido.
 
+Com `fonte="eproc"`, os filtros `assunto_eproc`, `classe_eproc`,
+`vara_eproc` e `relator_eproc` recebem um nome ou uma lista, e
+`tipo_decisao="sentenca"` deixa só as sentenças. O nome é conferido
+nas listas que a própria busca traz, num pedido a mais, e o que não
+tem nenhuma decisão nela levanta `ValueError` com os mais parecidos.
+[`listar_facetas_eproc()`](#juscraper.courts.tjsp.client.TJSPScraper.listar_facetas_eproc) mostra os nomes que existem, com as
+contagens: o mesmo tema costuma ter vários.
+
 * **Parâmetros:**
   * **pesquisa** – Termo livre buscado na decisão. Vazio, a busca vai só
     pelos filtros. Até 120 caracteres.
@@ -494,13 +511,17 @@ pedido.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
   * **ValidationError** – Quando um filtro tem formato inválido, um filtro
-        só do eSAJ vem com `fonte="eproc"` ou `"ambos"`, ou sem
-        termo nem filtro: o eSAJ recusa a busca com “Preencha ao
-        menos um campo de pesquisa.”.
+        só do eSAJ vem com `fonte="eproc"` ou `"ambos"`, um só do
+        eproc com `fonte="esaj"` ou `"ambos"`, ou sem termo nem
+        filtro: o eSAJ recusa a busca com “Preencha ao menos um campo
+        de pesquisa.”.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – No eSAJ, quando o intervalo de julgamento passa de 1
         ano com `paginas` (fora de `count_only`) ou com
         `auto_chunk=False`; com `fonte="eproc"` ou `"ambos"`,
-        quando `paginas` passa da página 1.
+        quando `paginas` passa da página 1, ou quando um filtro
+        `*_eproc` não existe na busca.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc bloqueia o IP, depois de
+        muitos pedidos seguidos.
   * [**BuscaRecusadaError**](excecoes.md#juscraper.core.exceptions.BuscaRecusadaError) – Quando o eSAJ recusa a busca mesmo assim; a
         mensagem do portal vai no erro.
   * **QueryTooLongError** – Quando `pesquisa` passa de 120 caracteres.
@@ -535,6 +556,11 @@ pedido.
 ...                data_julgamento_inicio="25/11/2026",
 ...                data_julgamento_fim="25/11/2026")
 >>> n = tjsp.cjpg("dano moral", fonte="eproc", count_only=True)
+>>> # No eproc, só as sentenças de alguns assuntos:
+>>> df = tjsp.cjpg('"dano moral" ou "danos morais"', fonte="eproc", tipo_decisao="sentenca",
+...                assunto_eproc=["Inclusão Indevida em Cadastro de Inadimplentes",
+...                               "Inclusão Indevida em Cadastro de Inadimplentes (Direito Civil)"],
+...                data_julgamento_inicio="01/11/2026", data_julgamento_fim="30/11/2026")
 ```
 
 #### cpopg(id_cnj, `*`, baixar_movimentacoes=True, download_pecas=False, diretorio=None, retomada=None)
@@ -779,6 +805,54 @@ Lista as comarcas, com o id aceito pelo filtro `comarca` de [`cjsg()`](#juscrape
 >>> ids = comarcas.loc[comarcas["nome"].isin(["Campinas", "Jundiaí"]), "id"].tolist()
 ```
 
+#### listar_facetas_eproc(pesquisa='', `*`, grau='1', \*\*kwargs)
+
+Lista os assuntos, classes, órgãos e magistrados de uma busca no eproc do TJSP, com as contagens.
+
+São os nomes que os filtros `assunto_eproc`, `classe_eproc`,
+`vara_eproc`, `orgao_julgador_eproc` e `relator_eproc` de
+[`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg) e [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg) aceitam. O portal não publica a lista à
+parte: ela sai da própria busca e só traz o que tem alguma decisão
+nela. O mesmo tema costuma aparecer com vários nomes (“Usucapião
+Extraordinária”, “Usucapião Extraordinária (Direito Civil)”); quem
+filtra por um só perde as decisões dos outros.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo livre, como no [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg) e no [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg).
+  * **grau** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"1"`, as decisões do [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg); `"2"`, as do
+    [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg) (com `baixar_sg=False`, as do Colégio
+    Recursal).
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Os filtros do eproc de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg) ou de [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg),
+    como `data_julgamento_inicio` e `tipo_decisao`. Com um
+    filtro pelo nome, as listas dos outros campos contam só as
+    decisões dele, e a do próprio campo vem inteira, como no
+    portal.
+* **Retorna:**
+  Uma linha por valor, com `filtro` (o parâmetro que o recebe),
+  : `valor` e `n` (decisões), na ordem do portal, da maior
+    contagem para a menor; vazia quando a busca não acha nada.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um filtro desconhecido é passado, ou `paginas`,
+        `retomada`, `count_only` ou `auto_chunk`, que não valem aqui.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `grau` não é `"1"` nem `"2"`, quando
+        falta o termo, o número e a data, ou quando um filtro pelo
+        nome não existe na busca.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o portal bloqueia o IP.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsp = jus.scraper("tjsp")
+>>> facetas = tjsp.listar_facetas_eproc("usucapião", data_julgamento_inicio="01/12/2026")
+>>> assuntos = facetas[facetas["filtro"] == "assunto_eproc"]
+>>> nomes = assuntos.loc[assuntos["valor"].str.contains("Usucapião"), "valor"].tolist()
+>>> df = tjsp.cjpg("usucapião", fonte="eproc", assunto_eproc=nomes,
+...                data_julgamento_inicio="01/12/2026")
+```
+
 #### listar_juizes_prolatores()
 
 Lista os juízes de primeiro grau, com o id aceito pelo filtro `juiz_prolator` de [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg).
@@ -1017,6 +1091,8 @@ Filtros de `TJSPScraper.cjsg()`: os do eSAJ e os do eproc, sem `data_publicacao_
 
 #### FILTROS_SO_DO_ESAJ *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= ('ementa', 'classe', 'assunto', 'comarca', 'orgao_julgador', 'relator', 'juiz_prolator')*
 
+#### FILTROS_SO_DO_EPROC *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= ('assunto_eproc', 'classe_eproc', 'relator_eproc', 'orgao_julgador_eproc')*
+
 #### NUMERO_NO_EPROC *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'numero_recurso'*
 
 O campo do número do processo, que basta ao eproc como critério.
@@ -1046,6 +1122,8 @@ Filtros de `TJSPScraper.cjpg()`: os do eSAJ e os do eproc.
 #### ENDPOINT_TJSP *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'CJPG'*
 
 #### FILTROS_SO_DO_ESAJ *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= ('classe', 'assunto', 'vara', 'relator')*
+
+#### FILTROS_SO_DO_EPROC *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= ('assunto_eproc', 'classe_eproc', 'relator_eproc', 'vara_eproc', 'tipo_decisao')*
 
 #### NUMERO_NO_EPROC *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'id_processo'*
 

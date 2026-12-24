@@ -472,7 +472,10 @@ Filtros de `InputCJSGTJSC`, passados por `**kwargs`.
 
 Filtros de `InputCJPGTJSP`, passados por `**kwargs`.
 
-* `fonte` (`Literal["esaj", "eproc", "ambos"]`, padrão `'esaj'`). Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com `"eproc"` ou `"ambos"`, o filtro que só o eSAJ entende (os ids de `listar_*` e `ementa`) levanta `ValidationError` antes de qualquer pedido, e também a busca sem `pesquisa`, número nem data de julgamento.
+* `fonte` (`Literal["esaj", "eproc", "ambos"]`, padrão `'esaj'`). Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com `"eproc"` ou `"ambos"`, o filtro que só o eSAJ entende (os ids de `listar_*` e `ementa`) levanta `ValidationError` antes de qualquer pedido, e também a busca sem `pesquisa`, número nem data de julgamento. Os filtros só do eproc (os `*_eproc`) pedem `fonte="eproc"`.
+* `assunto_eproc` (`str | list[str] | None`, padrão `None`). No eproc (`fonte="eproc"`), o assunto principal, [pelo nome da opção](api-conventions.md#id1): um nome ou uma lista, que traz as decisões de qualquer um. O mesmo tema costuma ter vários nomes; os que existem, com as contagens, saem de `listar_facetas_eproc()`.
+* `classe_eproc` (`str | list[str] | None`, padrão `None`). No eproc, a classe, [pelo nome da opção](api-conventions.md#id1), como `assunto_eproc`.
+* `relator_eproc` (`str | list[str] | None`, padrão `None`). No eproc, o magistrado que assina a decisão (a coluna `relator`), [pelo nome da opção](api-conventions.md#id1), como `assunto_eproc`.
 * `classe` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 * `assunto` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 * `relator` (`int | str | list[int | str] | None`, padrão `None`). Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
@@ -481,6 +484,8 @@ Filtros de `InputCJPGTJSP`, passados por `**kwargs`.
 * `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `id_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em `txtProcesso`.
+* `vara_eproc` (`str | list[str] | None`, padrão `None`). No eproc, a vara (a coluna `vara`), [pelo nome da opção](api-conventions.md#id1), como `assunto_eproc`.
+* `tipo_decisao` (`Literal["sentenca", "monocratica"] | None`, padrão `None`). No eproc, `"sentenca"` ou `"monocratica"` (as demais decisões do juiz); `None`, as duas. Só com `fonte="eproc"`.
 * `vara` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 * `max_passadas` (`int`, padrão `3`, de 1 a 10). O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem `paginas`, `retomada` nem `count_only`), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até `max_passadas` vezes contando a primeira, ou até uma passada não trazer nada novo. `1` desliga.
 * `tentativas_no_zero` (`int`, padrão `5`, de 1 a 10). Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
@@ -491,7 +496,10 @@ Filtros de `InputCJPGTJSP`, passados por `**kwargs`.
 
 Filtros de `InputCJSGTJSP`, passados por `**kwargs`.
 
-* `fonte` (`Literal["esaj", "eproc", "ambos"]`, padrão `'esaj'`). Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com `"eproc"` ou `"ambos"`, o filtro que só o eSAJ entende (os ids de `listar_*` e `ementa`) levanta `ValidationError` antes de qualquer pedido, e também a busca sem `pesquisa`, número nem data de julgamento.
+* `fonte` (`Literal["esaj", "eproc", "ambos"]`, padrão `'esaj'`). Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com `"eproc"` ou `"ambos"`, o filtro que só o eSAJ entende (os ids de `listar_*` e `ementa`) levanta `ValidationError` antes de qualquer pedido, e também a busca sem `pesquisa`, número nem data de julgamento. Os filtros só do eproc (os `*_eproc`) pedem `fonte="eproc"`.
+* `assunto_eproc` (`str | list[str] | None`, padrão `None`). No eproc (`fonte="eproc"`), o assunto principal, [pelo nome da opção](api-conventions.md#id1): um nome ou uma lista, que traz as decisões de qualquer um. O mesmo tema costuma ter vários nomes; os que existem, com as contagens, saem de `listar_facetas_eproc()`.
+* `classe_eproc` (`str | list[str] | None`, padrão `None`). No eproc, a classe, [pelo nome da opção](api-conventions.md#id1), como `assunto_eproc`.
+* `relator_eproc` (`str | list[str] | None`, padrão `None`). No eproc, o magistrado que assina a decisão (a coluna `relator`), [pelo nome da opção](api-conventions.md#id1), como `assunto_eproc`.
 * `classe` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_classes()`; com lista, as de qualquer uma.
 * `assunto` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_assuntos()`; com lista, os de qualquer um.
 * `relator` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_relatores()`; com lista, as decisões de qualquer um.
@@ -502,6 +510,7 @@ Filtros de `InputCJSGTJSP`, passados por `**kwargs`.
 * `numero_recurso` (`str | None`, padrão `None`). Número do recurso (a coluna `processo`), com ou sem máscara. No eproc, vai em `txtProcesso`, em que o recurso guarda o número do processo de origem.
 * `baixar_sg` (`bool`, padrão `True`). `True` busca no segundo grau; `False`, no colégio recursal.
 * `tipo_decisao` (`Literal["acordao", "monocratica"]`, padrão `'acordao'`). `"acordao"`, os acórdãos; `"monocratica"`, as decisões monocráticas.
+* `orgao_julgador_eproc` (`str | list[str] | None`, padrão `None`). No eproc, o órgão julgador (a coluna `orgao_julgador`), [pelo nome da opção](api-conventions.md#id1), como `assunto_eproc`.
 * `ementa` (`str | None`, padrão `None`). Termo exigido na ementa.
 * `comarca` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_comarcas()`; com lista, as de qualquer uma.
 * `orgao_julgador` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_orgaos()`; com lista, os de qualquer um.

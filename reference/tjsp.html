@@ -494,7 +494,8 @@ O <code class="docutils literal notranslate"><span class="pre">fonte</span></cod
 <li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta dos arquivos baixados; com <code class="docutils literal notranslate"><span class="pre">None</span></code>, uma pasta
 temporária é criada no primeiro uso.</p></li>
 <li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
-primeira. Default 0,5.</p></li>
+primeira. Default 0,5. No eproc, o mínimo é de 3 s, porque o
+portal bloqueia por horas o IP que pede depressa.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Demais opções de <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code>,
 como <code class="docutils literal notranslate"><span class="pre">politica</span></code>; nome desconhecido levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p></li>
 </ul>
@@ -562,6 +563,9 @@ assunto e relator). Sem <code class="docutils literal notranslate"><span class="
 segunda repete parte dela), então <code class="docutils literal notranslate"><span class="pre">paginas</span></code> acima de 1 levanta
 <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer pedido, e <code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code> traz as
 100 primeiras, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p>
+<p>Os filtros <code class="docutils literal notranslate"><span class="pre">assunto_eproc</span></code>, <code class="docutils literal notranslate"><span class="pre">classe_eproc</span></code>,
+<code class="docutils literal notranslate"><span class="pre">orgao_julgador_eproc</span></code> e <code class="docutils literal notranslate"><span class="pre">relator_eproc</span></code> valem com
+<code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> e recebem o nome, e não o id, como no <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjpg" title="juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -579,11 +583,15 @@ Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quo
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um kwarg desconhecido é passado.</p></li>
 <li><p><strong>ValidationError</strong> – Quando um filtro tem formato inválido, ou um
-    filtro só do eSAJ vem com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>.</p></li>
+    filtro só do eSAJ vem com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, ou um
+    só do eproc com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;esaj&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>.</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – No eSAJ, quando o intervalo de julgamento passa de 1
     ano com <code class="docutils literal notranslate"><span class="pre">paginas</span></code> (fora de <code class="docutils literal notranslate"><span class="pre">count_only</span></code>) ou com
     <code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code>; com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>,
-    quando <code class="docutils literal notranslate"><span class="pre">paginas</span></code> passa da página 1.</p></li>
+    quando <code class="docutils literal notranslate"><span class="pre">paginas</span></code> passa da página 1, ou quando um filtro
+    <code class="docutils literal notranslate"><span class="pre">*_eproc</span></code> não existe na busca.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – Quando o eproc bloqueia o IP, depois de
+    muitos pedidos seguidos.</p></li>
 <li><p><strong>QueryTooLongError</strong> – Quando <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> passa de 120 caracteres.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, quando
     <code class="docutils literal notranslate"><span class="pre">retomada</span></code> é a pasta de uma coleta só do eSAJ.</p></li>
@@ -1025,6 +1033,13 @@ partida até cada pedaço caber numa resposta de 100 decisões, como no
 <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjsg" title="juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>; sem <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code>, ela começa em 01/01/2025,
 e <code class="docutils literal notranslate"><span class="pre">paginas</span></code> acima de 1 levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer
 pedido.</p>
+<p>Com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code>, os filtros <code class="docutils literal notranslate"><span class="pre">assunto_eproc</span></code>, <code class="docutils literal notranslate"><span class="pre">classe_eproc</span></code>,
+<code class="docutils literal notranslate"><span class="pre">vara_eproc</span></code> e <code class="docutils literal notranslate"><span class="pre">relator_eproc</span></code> recebem um nome ou uma lista, e
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;sentenca&quot;</span></code> deixa só as sentenças. O nome é conferido
+nas listas que a própria busca traz, num pedido a mais, e o que não
+tem nenhuma decisão nela levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com os mais parecidos.
+<a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_facetas_eproc" title="juscraper.courts.tjsp.client.TJSPScraper.listar_facetas_eproc"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_facetas_eproc()</span></code></a> mostra os nomes que existem, com as
+contagens: o mesmo tema costuma ter vários.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1044,13 +1059,17 @@ Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quo
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um kwarg desconhecido é passado.</p></li>
 <li><p><strong>ValidationError</strong> – Quando um filtro tem formato inválido, um filtro
-    só do eSAJ vem com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, ou sem
-    termo nem filtro: o eSAJ recusa a busca com “Preencha ao
-    menos um campo de pesquisa.”.</p></li>
+    só do eSAJ vem com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, um só do
+    eproc com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;esaj&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, ou sem termo nem
+    filtro: o eSAJ recusa a busca com “Preencha ao menos um campo
+    de pesquisa.”.</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – No eSAJ, quando o intervalo de julgamento passa de 1
     ano com <code class="docutils literal notranslate"><span class="pre">paginas</span></code> (fora de <code class="docutils literal notranslate"><span class="pre">count_only</span></code>) ou com
     <code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code>; com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>,
-    quando <code class="docutils literal notranslate"><span class="pre">paginas</span></code> passa da página 1.</p></li>
+    quando <code class="docutils literal notranslate"><span class="pre">paginas</span></code> passa da página 1, ou quando um filtro
+    <code class="docutils literal notranslate"><span class="pre">*_eproc</span></code> não existe na busca.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – Quando o eproc bloqueia o IP, depois de
+    muitos pedidos seguidos.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BuscaRecusadaError" title="juscraper.core.exceptions.BuscaRecusadaError"><strong>BuscaRecusadaError</strong></a> – Quando o eSAJ recusa a busca mesmo assim; a
     mensagem do portal vai no erro.</p></li>
 <li><p><strong>QueryTooLongError</strong> – Quando <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> passa de 120 caracteres.</p></li>
@@ -1089,6 +1108,11 @@ falta, e a <code class="docutils literal notranslate"><span class="pre">data_dis
 <span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"25/11/2026"</span><span class="p">,</span>
 <span class="gp">... </span>               <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"25/11/2026"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">n</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">fonte</span><span class="o">=</span><span class="s2">"eproc"</span><span class="p">,</span> <span class="n">count_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="c1"># No eproc, só as sentenças de alguns assuntos:</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s1">'"dano moral" ou "danos morais"'</span><span class="p">,</span> <span class="n">fonte</span><span class="o">=</span><span class="s2">"eproc"</span><span class="p">,</span> <span class="n">tipo_decisao</span><span class="o">=</span><span class="s2">"sentenca"</span><span class="p">,</span>
+<span class="gp">... </span>               <span class="n">assunto_eproc</span><span class="o">=</span><span class="p">[</span><span class="s2">"Inclusão Indevida em Cadastro de Inadimplentes"</span><span class="p">,</span>
+<span class="gp">... </span>                              <span class="s2">"Inclusão Indevida em Cadastro de Inadimplentes (Direito Civil)"</span><span class="p">],</span>
+<span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/11/2026"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"30/11/2026"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1390,6 +1414,65 @@ linhas com <code class="docutils literal notranslate"><span class="pre">selecion
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">comarcas</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">)</span><span class="o">.</span><span class="n">listar_comarcas</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">ids</span> <span class="o">=</span> <span class="n">comarcas</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">comarcas</span><span class="p">[</span><span class="s2">"nome"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">([</span><span class="s2">"Campinas"</span><span class="p">,</span> <span class="s2">"Jundiaí"</span><span class="p">]),</span> <span class="s2">"id"</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjsp.client.TJSPScraper.listar_facetas_eproc">
+<span class="sig-name descname"><span class="pre">listar_facetas_eproc</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">grau</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'1'</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_facetas_eproc" title="Link para esta definição">¶</a></dt>
+<dd><p>Lista os assuntos, classes, órgãos e magistrados de uma busca no eproc do TJSP, com as contagens.</p>
+<p>São os nomes que os filtros <code class="docutils literal notranslate"><span class="pre">assunto_eproc</span></code>, <code class="docutils literal notranslate"><span class="pre">classe_eproc</span></code>,
+<code class="docutils literal notranslate"><span class="pre">vara_eproc</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador_eproc</span></code> e <code class="docutils literal notranslate"><span class="pre">relator_eproc</span></code> de
+<a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjpg" title="juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a> e <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjsg" title="juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> aceitam. O portal não publica a lista à
+parte: ela sai da própria busca e só traz o que tem alguma decisão
+nela. O mesmo tema costuma aparecer com vários nomes (“Usucapião
+Extraordinária”, “Usucapião Extraordinária (Direito Civil)”); quem
+filtra por um só perde as decisões dos outros.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Termo livre, como no <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjpg" title="juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a> e no <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjsg" title="juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
+<li><p><strong>grau</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code>, as decisões do <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjpg" title="juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>; <code class="docutils literal notranslate"><span class="pre">&quot;2&quot;</span></code>, as do
+<a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjsg" title="juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> (com <code class="docutils literal notranslate"><span class="pre">baixar_sg=False</span></code>, as do Colégio
+Recursal).</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Os filtros do eproc de <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjpg" title="juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a> ou de <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cjsg" title="juscraper.courts.tjsp.client.TJSPScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>,
+como <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>. Com um
+filtro pelo nome, as listas dos outros campos contam só as
+decisões dele, e a do próprio campo vem inteira, como no
+portal.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por valor, com <code class="docutils literal notranslate"><span class="pre">filtro</span></code> (o parâmetro que o recebe),</dt><dd><p><code class="docutils literal notranslate"><span class="pre">valor</span></code> e <code class="docutils literal notranslate"><span class="pre">n</span></code> (decisões), na ordem do portal, da maior
+contagem para a menor; vazia quando a busca não acha nada.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um filtro desconhecido é passado, ou <code class="docutils literal notranslate"><span class="pre">paginas</span></code>,
+    <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, <code class="docutils literal notranslate"><span class="pre">count_only</span></code> ou <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code>, que não valem aqui.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">grau</span></code> não é <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code> nem <code class="docutils literal notranslate"><span class="pre">&quot;2&quot;</span></code>, quando
+    falta o termo, o número e a data, ou quando um filtro pelo
+    nome não existe na busca.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – Quando o portal bloqueia o IP.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjsp</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">facetas</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">listar_facetas_eproc</span><span class="p">(</span><span class="s2">"usucapião"</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/12/2026"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">assuntos</span> <span class="o">=</span> <span class="n">facetas</span><span class="p">[</span><span class="n">facetas</span><span class="p">[</span><span class="s2">"filtro"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"assunto_eproc"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">nomes</span> <span class="o">=</span> <span class="n">assuntos</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">assuntos</span><span class="p">[</span><span class="s2">"valor"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"Usucapião"</span><span class="p">),</span> <span class="s2">"valor"</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"usucapião"</span><span class="p">,</span> <span class="n">fonte</span><span class="o">=</span><span class="s2">"eproc"</span><span class="p">,</span> <span class="n">assunto_eproc</span><span class="o">=</span><span class="n">nomes</span><span class="p">,</span>
+<span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/12/2026"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1720,6 +1803,11 @@ subpasta <code class="docutils literal notranslate"><span class="pre">cposg</spa
 <dd></dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.tjsp.schemas.InputCJSGTJSP.FILTROS_SO_DO_EPROC">
+<span class="sig-name descname"><span class="pre">FILTROS_SO_DO_EPROC</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(em Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('assunto_eproc',</span> <span class="pre">'classe_eproc',</span> <span class="pre">'relator_eproc',</span> <span class="pre">'orgao_julgador_eproc')</span></span><a class="headerlink" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP.FILTROS_SO_DO_EPROC" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjsp.schemas.InputCJSGTJSP.NUMERO_NO_EPROC">
 <span class="sig-name descname"><span class="pre">NUMERO_NO_EPROC</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'numero_recurso'</span></span><a class="headerlink" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP.NUMERO_NO_EPROC" title="Link para esta definição">¶</a></dt>
 <dd><p>O campo do número do processo, que basta ao eproc como critério.</p>
@@ -1764,6 +1852,11 @@ subpasta <code class="docutils literal notranslate"><span class="pre">cposg</spa
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjsp.schemas.InputCJPGTJSP.FILTROS_SO_DO_ESAJ">
 <span class="sig-name descname"><span class="pre">FILTROS_SO_DO_ESAJ</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(em Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('classe',</span> <span class="pre">'assunto',</span> <span class="pre">'vara',</span> <span class="pre">'relator')</span></span><a class="headerlink" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP.FILTROS_SO_DO_ESAJ" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.tjsp.schemas.InputCJPGTJSP.FILTROS_SO_DO_EPROC">
+<span class="sig-name descname"><span class="pre">FILTROS_SO_DO_EPROC</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(em Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('assunto_eproc',</span> <span class="pre">'classe_eproc',</span> <span class="pre">'relator_eproc',</span> <span class="pre">'vara_eproc',</span> <span class="pre">'tipo_decisao')</span></span><a class="headerlink" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP.FILTROS_SO_DO_EPROC" title="Link para esta definição">¶</a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -2015,6 +2108,7 @@ subpasta <code class="docutils literal notranslate"><span class="pre">cposg</spa
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_assuntos"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.listar_assuntos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_classes"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.listar_classes()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_comarcas"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.listar_comarcas()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_facetas_eproc"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.listar_facetas_eproc()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_juizes_prolatores"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.listar_juizes_prolatores()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_orgaos"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.listar_orgaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.listar_relatores"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.listar_relatores()</span></code></a></li>
@@ -2031,6 +2125,7 @@ subpasta <code class="docutils literal notranslate"><span class="pre">cposg</spa
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSP</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP.ENDPOINT_TJSP"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSP.ENDPOINT_TJSP</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP.FILTROS_SO_DO_ESAJ"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSP.FILTROS_SO_DO_ESAJ</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP.FILTROS_SO_DO_EPROC"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSP.FILTROS_SO_DO_EPROC</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP.NUMERO_NO_EPROC"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSP.NUMERO_NO_EPROC</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP.numero_recurso"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSP.numero_recurso</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJSGTJSP.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSP.model_post_init()</span></code></a></li>
@@ -2039,6 +2134,7 @@ subpasta <code class="docutils literal notranslate"><span class="pre">cposg</spa
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJSP</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP.ENDPOINT_TJSP"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJSP.ENDPOINT_TJSP</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP.FILTROS_SO_DO_ESAJ"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJSP.FILTROS_SO_DO_ESAJ</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP.FILTROS_SO_DO_EPROC"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJSP.FILTROS_SO_DO_EPROC</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP.NUMERO_NO_EPROC"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJSP.NUMERO_NO_EPROC</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP.id_processo"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJSP.id_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.schemas.InputCJPGTJSP.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJSP.model_post_init()</span></code></a></li>
