@@ -39,7 +39,7 @@ pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado
 
 @responses.activate
 def test_cjsg_completa_as_ementas_com_um_pedido_por_pagina():
-    """As 76 ementas cortadas das duas páginas saem inteiras, em 2 pedidos; eram 76, um por linha."""
+    """As 76 ementas cortadas das duas páginas saem inteiras em 2 pedidos, e não em um por linha."""
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
@@ -81,8 +81,22 @@ def test_cjsg_recua_para_o_pedido_individual_so_na_ementa_que_nao_casa():
 
 
 @responses.activate
+def test_cjsg_decisao_que_vem_sem_o_campo_da_ementa_recua_para_o_individual():
+    """A página é a das decisões pedidas, só que sem a ementa, como a da decisão em segredo: não é página trocada."""
+    add_home()
+    add_search_page("quilombola", 1, "cjsg/single_page.html")
+    add_ementa_completa(selecionadas=False)
+    add_selecionadas(lambda ids: trocar_todas(pagina_das_selecionadas(ids), 'id="ementa', 'id="outro'))
+
+    df = jus.scraper("tjpr").cjsg("quilombola", paginas=1)
+
+    assert len([url for url in urls_enviadas() if "exibirTextoCompleto" in url]) == 3
+    assert not df["ementa"].str.contains(r"\.\.\.$").any()
+
+
+@responses.activate
 def test_cjsg_pagina_das_selecionadas_sem_nenhuma_das_pedidas_levanta():
-    """Sinal de portal mudado: seguir com um pedido por linha voltaria a estourar o limite, sem dizer por quê."""
+    """Página trocada: seguir com um pedido por linha voltaria a estourar o limite, sem dizer por quê."""
     add_home()
     add_search_page("quilombola", 1, "cjsg/single_page.html")
     add_selecionadas(lambda _ids: "<html></html>")
@@ -160,10 +174,7 @@ def _so_a_primeira_pagina_passa(status: int, headers: dict[str, str]) -> None:
 def test_cjsg_falha_ao_completar_as_ementas_para_com_as_paginas_anteriores(
     tmp_path, resposta, causa, n_pedidos, com_retomada
 ):
-    """Antes, cada ementa da página saía com "[Erro ao buscar ementa completa: ...]", depois de 3 tentativas por linha.
-
-    E a ``retomada`` gravava o texto do erro como definitivo.
-    """
+    """A falha nas ementas da página 2 para a coleta e devolve a página 1, sem texto de erro nem ementa cortada."""
     _so_a_primeira_pagina_passa(*resposta)
     opcoes = {"retomada": tmp_path} if com_retomada else {}
 

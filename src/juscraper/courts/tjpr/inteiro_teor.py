@@ -108,37 +108,35 @@ def ler_textos(html: str) -> dict[str, str | None]:
     return textos
 
 
-def pedir_selecionadas(request_fn: RequestFn, ids: Collection[str]) -> str:
-    """A página com as decisões ``ids`` (até 50): a ementa completa e o texto de cada uma, num pedido só."""
-    return request_fn(
-        "POST",
-        SELECIONADAS_URL,
-        data=[*_CAMPOS_DAS_SELECIONADAS, *(("idsSelecionados", i) for i in ids)],
-        perfil="inteiro_teor",
-    ).text
+def pedir_selecionadas(request_fn: RequestFn, ids: Collection[str], *, exigir_todas: bool) -> str:
+    """A página com as decisões ``ids`` (até 50): a ementa completa e o texto de cada uma, num pedido só.
 
-
-def pagina_de_outras_decisoes(n_trazidas: int, n_pedidas: int) -> PaginaInesperadaError:
-    """O erro da página das selecionadas que não traz as decisões pedidas."""
-    return PaginaInesperadaError(
-        f"TJPR: a página do inteiro teor trouxe {n_trazidas} decisão(ões), e não as {n_pedidas} pedidas.",
-        tribunal="TJPR",
-        etapa="inteiro teor",
-        url=SELECIONADAS_URL,
-    )
-
-
-def textos_das_pedidas(html: str, ids: Collection[str]) -> dict[str, str | None]:
-    """:func:`ler_textos` da página de :func:`pedir_selecionadas`, conferida.
+    Args:
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        ids: O ``id_documento`` de cada decisão.
+        exigir_todas: Recusa a página que não traz exatamente as ``ids``. Sem
+            isso, basta que traga uma, para quem sabe pedir as que faltam.
 
     Raises:
         PaginaInesperadaError: O portal devolveu outras decisões. A seleção
             fica na sessão, e o texto sairia na linha errada ou em nenhuma.
     """
-    textos = ler_textos(html)
-    if textos.keys() != set(ids):
-        raise pagina_de_outras_decisoes(len(textos), len(set(ids)))
-    return textos
+    html = request_fn(
+        "POST",
+        SELECIONADAS_URL,
+        data=[*_CAMPOS_DAS_SELECIONADAS, *(("idsSelecionados", i) for i in ids)],
+        perfil="inteiro_teor",
+    ).text
+    trazidas, pedidas = set(_DECISAO_RE.findall(html)), set(ids)
+    if trazidas == pedidas or (not exigir_todas and trazidas & pedidas):
+        return html
+    raise PaginaInesperadaError(
+        f"TJPR: a página das decisões selecionadas trouxe {len(trazidas)} decisão(ões), e não as "
+        f"{len(pedidas)} pedidas.",
+        tribunal="TJPR",
+        etapa="decisões selecionadas",
+        url=SELECIONADAS_URL,
+    )
 
 
 # --- arquivo da decisão ---

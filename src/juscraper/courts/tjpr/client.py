@@ -16,7 +16,7 @@ from juscraper.utils.lote import baixar_em_lote
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, tabela_da_retomada
 from juscraper.utils.params import normalize_pesquisa
 
-from .download import baixar_paginas, completar_ementas
+from .download import baixar_paginas, completar_pagina
 from .inteiro_teor import (
     LOTE_ACORDAOS,
     arquivo_no_destino,
@@ -58,8 +58,8 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         """Cria o raspador do TJPR.
 
         Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira e entre os pedidos do inteiro teor.
+            sleep_time: Pausa, em segundos, entre um pedido e outro ao
+                portal. São 2 por página de resultados.
             download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
                 diretório temporário.
             politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca),
@@ -145,17 +145,22 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             TypeError: ``incluir_corte_idh`` que não é ``bool``.
             PaginaInesperadaError: HTML que não é página de resultados.
             BotChallengeBlockedError: O CloudFront do portal bloqueou o pedido
-                de uma ementa.
+                de uma ementa. Nesta e em outra falha de pedido, nenhuma página
+                sai lida; as brutas continuam com quem chamou.
             ValueError: ``incluir_corte_idh=True`` com uma pasta de ``retomada``
                 coletada sem a Corte IDH.
         """
         exigir_bool_incluir_corte_idh(incluir_corte_idh)
-        return self._ler_paginas(resultados_brutos, criterio, incluir_corte_idh=incluir_corte_idh)
+        if isinstance(resultados_brutos, list):
+            resultados_brutos = [
+                completar_pagina(html, self._pedir, criterio or "", incluir_corte_idh=incluir_corte_idh)
+                for html in resultados_brutos
+            ]
+        return self._ler_paginas(resultados_brutos, incluir_corte_idh=incluir_corte_idh)
 
     def _ler_paginas(
         self,
         resultados_brutos: list | PastaDeRetomada,
-        criterio: str | None,
         *,
         incluir_corte_idh: bool,
         incluir_inteiro_teor: bool = False,
@@ -163,10 +168,7 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         tabela = tabela_da_retomada(
             resultados_brutos,
             lambda paginas: cjsg_parse(
-                [
-                    completar_ementas(html, self._pedir, criterio or "", incluir_corte_idh=incluir_corte_idh)
-                    for html in paginas
-                ],
+                paginas,
                 incluir_corte_idh=incluir_corte_idh,
                 incluir_inteiro_teor=incluir_inteiro_teor,
             ),
@@ -255,7 +257,6 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         brutos = super().cjsg_download(pesquisa, paginas, **kwargs)
         return self._ler_paginas(
             brutos,
-            pesquisa,
             incluir_corte_idh=kwargs.get("incluir_corte_idh", False),
             incluir_inteiro_teor=kwargs.get("incluir_inteiro_teor", False),
         )

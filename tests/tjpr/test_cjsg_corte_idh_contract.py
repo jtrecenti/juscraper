@@ -98,7 +98,7 @@ def test_cjsg_sem_incluir_corte_idh_mantem_o_contrato_anterior(mocker):
 
 
 def test_cjsg_parse_incluir_corte_idh_extrai_os_campos_da_linha():
-    """Sem ``completar_ementas``, a ementa fica truncada como nas linhas do TJ."""
+    """Sem ``completar_pagina``, a ementa fica truncada como nas linhas do TJ."""
     df = cjsg_parse([load_sample("tjpr", "cjsg/single_page.html")], incluir_corte_idh=True)
 
     assert df.columns.tolist() == COLUNAS_COM_CORTE_IDH

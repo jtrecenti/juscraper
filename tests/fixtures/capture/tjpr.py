@@ -58,7 +58,6 @@ from juscraper.courts.tjpr.download import get_ementa_completa
 from juscraper.courts.tjpr.inteiro_teor import (
     conferir_bloqueio,
     pedir_selecionadas,
-    textos_das_pedidas,
     url_da_decisao,
 )
 from juscraper.courts.tjpr.parse import ementas_cortadas
@@ -89,10 +88,11 @@ def capturar_inteiro_teor() -> None:
 
     # O mesmo pedido do raspador, que confere se vieram as decisões pedidas.
     ids = list(DECISOES_DO_INTEIRO_TEOR.values())
-    html = pedir_selecionadas(
-        lambda method, url, **kwargs: pedir("inteiro_teor_completo.html", method, url, **kwargs), ids
+    pedir_selecionadas(
+        lambda method, url, **kwargs: pedir("inteiro_teor_completo.html", method, url, **kwargs),
+        ids,
+        exigir_todas=True,
     )
-    textos_das_pedidas(html, ids)
     for nome, caso in (("decisao_com_arquivo.html", "monocratica"), ("decisao_em_segredo.html", "em_segredo")):
         time.sleep(3)  # o CloudFront do portal limita os pedidos por IP
         url = url_da_decisao(DECISOES_DO_INTEIRO_TEOR[caso])
@@ -104,7 +104,9 @@ def capturar_ementas() -> None:
     dest = samples_dir_for("tjpr", "cjsg")
     cortadas = ementas_cortadas((dest / "single_page.html").read_text(encoding="utf-8"), incluir_corte_idh=False)
     html = pedir_selecionadas(
-        requisitar_pelo_raspador(jus.scraper("tjpr")), [cortada.id_registro for cortada in cortadas]
+        requisitar_pelo_raspador(jus.scraper("tjpr")),
+        [cortada.id_registro for cortada in cortadas],
+        exigir_todas=True,
     )
     sem_o_texto = re.sub(r'(<div id="texto\d+">).*?(</div>\s*</td>)', r"\1\2", html, flags=re.DOTALL)
     dump(dest / "ementas_das_selecionadas.html", sem_o_texto.encode())

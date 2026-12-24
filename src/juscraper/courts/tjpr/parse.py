@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Mapping
 from typing import NamedTuple
 from urllib.parse import quote, urljoin
 
@@ -292,7 +292,7 @@ def _linhas_da_tabela(html: str) -> list[HtmlElement]:
 
 def ementas_cortadas(html: str, *, incluir_corte_idh: bool) -> list[EmentaCortada]:
     """As ementas que a página corta e que nenhum :func:`anotar` completou."""
-    anotadas: Collection[str] = _anotados(html, ID_DAS_EMENTAS) or ()
+    anotadas = _anotados(html, ID_DAS_EMENTAS) or {}
     cortadas = []
     for row in _linhas_da_tabela(html):
         cols = list(row.iter("td"))
@@ -301,9 +301,9 @@ def ementas_cortadas(html: str, *, incluir_corte_idh: bool) -> list[EmentaCortad
         if len(cols) < 2 or not id_registro or (id_caso and not incluir_corte_idh):
             continue
         texto, cortada = _ementa_da_lista(cols[1], id_registro)
-        if cortada:
+        if cortada and _chave_da_ementa(id_registro, corte_idh=bool(id_caso)) not in anotadas:
             cortadas.append(EmentaCortada(id_registro, bool(id_caso), texto.removesuffix("...").rstrip()))
-    return [ementa for ementa in cortadas if ementa.chave not in anotadas]
+    return cortadas
 
 
 def _ler_linhas(
@@ -331,13 +331,12 @@ def _avisar_sem_texto(textos_das_paginas: list[dict[str, str | None]]) -> None:
         )
 
 
-def _avisar_ementa_cortada(completas_das_paginas: list[dict[str, str | None]]) -> None:
+def _avisar_ementa_cortada(chaves: list[str]) -> None:
     """Avisa das ementas que ficaram cortadas porque o portal respondeu sem o texto."""
-    sem_texto = [chave for completas in completas_das_paginas for chave, texto in completas.items() if texto is None]
-    if sem_texto:
+    if chaves:
         avisar(
-            f"TJPR: {len(sem_texto)} ementa(s) saem cortadas, com \"...\" no fim: o portal não trouxe o texto "
-            f"completo delas. A primeira: {sem_texto[0]}."
+            f"TJPR: {len(chaves)} ementa(s) saem cortadas, com \"...\" no fim: o portal não trouxe o texto "
+            f"completo delas. São as dos ids {', '.join(chaves)}."
         )
 
 
@@ -350,7 +349,7 @@ def cjsg_parse(
     """O DataFrame do ``cjsg``, uma linha por decisão das páginas HTML.
 
     Não faz pedido: a ementa que a lista corta em "Leia mais.." sai completa
-    da página que ``download.completar_ementas`` anotou, e cortada das outras.
+    da página que ``download.completar_pagina`` anotou, e cortada das outras.
     A ementa que o portal não liberou (:data:`EMENTA_PENDENTE`) sai ``None``,
     contada num :class:`~juscraper.courts.tjpr.exceptions.EmentaPendenteWarning`.
     Das páginas baixadas com ``incluir_inteiro_teor``, sai também ``inteiro_teor``;
@@ -364,13 +363,13 @@ def cjsg_parse(
     resultados = []
     n_pendentes = 0
     textos_das_paginas = []
-    completas_das_paginas = []
+    ementas_sem_texto: list[str] = []
     for html in htmls:
         # A página da intranet ou de erro no lugar dos resultados, que o
         # download também levanta, não é busca sem resultado.
         exigir_pagina(html, PAGINA_DE_RESULTADOS)
         completas = _anotados(html, ID_DAS_EMENTAS) or {}
-        completas_das_paginas.append(completas)
+        ementas_sem_texto += [chave for chave, texto in completas.items() if texto is None]
         linhas, pendentes = _ler_linhas(html, completas, incluir_corte_idh=incluir_corte_idh)
         textos = _anotados(html, ID_DOS_TEXTOS)
         if textos is not None:
@@ -386,7 +385,7 @@ def cjsg_parse(
             EmentaPendenteWarning,
         )
     _avisar_sem_texto(textos_das_paginas)
-    _avisar_ementa_cortada(completas_das_paginas)
+    _avisar_ementa_cortada(ementas_sem_texto)
     com_inteiro_teor = incluir_inteiro_teor or bool(textos_das_paginas)
     colunas = _colunas(com_inteiro_teor=com_inteiro_teor, incluir_corte_idh=incluir_corte_idh)
     df = pd.DataFrame(resultados, columns=colunas)

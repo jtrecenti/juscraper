@@ -13,8 +13,9 @@ from bs4 import BeautifulSoup
 import juscraper.core.html as modulo_html
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.courts.tjpr.download import VISUALIZAR_URL, completar_ementas
+from juscraper.courts.tjpr.download import VISUALIZAR_URL, completar_pagina
 from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
+from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL
 from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse, ementas_cortadas
 from tests._helpers import load_sample, trocar
 
@@ -149,7 +150,10 @@ def test_cjsg_parse_ignores_corte_idh_row_and_keeps_judicial_results():
 
 def _portal(mocker, resposta_do_get):
     """O ``request_fn`` em que a página das selecionadas traz a decisão 222 sem o trecho da lista."""
-    pagina = '<div id="ementa222">Outra ementa.</div>\n<div style="display: none;" id="ementaRef222">'
+    pagina = (
+        '<input name="idsSelecionadosImp" value="222">'
+        '<div id="ementa222">Outra ementa.</div>\n<div style="display: none;" id="ementaRef222">'
+    )
 
     def pedir(method, _url, **_kwargs):
         if method == "POST":
@@ -161,12 +165,22 @@ def _portal(mocker, resposta_do_get):
     return mocker.Mock(side_effect=pedir)
 
 
+def _so_as_selecionadas(pagina):
+    """O ``request_fn`` que responde ``pagina`` ao pedido das selecionadas e falha em qualquer outro."""
+
+    def pedir(method, url, **_kwargs):
+        assert (method, url) == ("POST", SELECIONADAS_URL)
+        return SimpleNamespace(text=pagina)
+
+    return pedir
+
+
 @pytest.mark.parametrize("criterio", ["dano moral", ""])
 def test_ementa_que_nao_casa_vem_do_pedido_individual(mocker, criterio):
     # Texto puro, com quebra de linha própria e o destaque no meio da palavra.
     request_fn = _portal(mocker, "Ementa <span class='high'>DANO</span>S MORAIS\nSegunda linha\n")
 
-    result = cjsg_parse([completar_ementas(PAGINA_COM_BORDAS, request_fn, criterio)])
+    result = cjsg_parse([completar_pagina(PAGINA_COM_BORDAS, request_fn, criterio)])
 
     assert result.loc[0, "ementa"] == "Ementa curta sem expansão."
     assert result.loc[1, "ementa"] == "Ementa DANOS MORAIS\nSegunda linha"
@@ -198,15 +212,15 @@ def test_resposta_que_nao_e_a_ementa_deixa_a_cortada_com_aviso(mocker, corpo):
     desconhecido. A ementa fica como a lista a traz, sem texto de erro dentro.
     """
     request_fn = _portal(mocker, corpo)
-    completada = completar_ementas(PAGINA_COM_BORDAS, request_fn, "dano moral")
+    completada = completar_pagina(PAGINA_COM_BORDAS, request_fn, "dano moral")
 
-    with pytest.warns(UserWarning, match=r"1 ementa\(s\) saem cortadas.*A primeira: 222\."):
+    with pytest.warns(UserWarning, match=r"1 ementa\(s\) saem cortadas.*São as dos ids 222\."):
         result = cjsg_parse([completada])
 
     assert result.loc[1, "ementa"] == TRUNCATED_WITH_ID
     # O portal já respondeu que não a tem: a página não a pede de novo.
     n_pedidos = request_fn.call_count
-    assert completar_ementas(completada, request_fn, "dano moral") == completada
+    assert completar_pagina(completada, request_fn, "dano moral") == completada
     assert request_fn.call_count == n_pedidos
 
 
@@ -221,7 +235,7 @@ def test_resposta_que_nao_e_a_ementa_deixa_a_cortada_com_aviso(mocker, corpo):
 def test_falha_ao_pedir_a_ementa_sobe(mocker, erro):
     """A página com a ementa cortada não passa por completa: a falha é da página, que a ``retomada`` pede de novo."""
     with pytest.raises(type(erro)):
-        completar_ementas(PAGINA_COM_BORDAS, _portal(mocker, erro), "dano moral")
+        completar_pagina(PAGINA_COM_BORDAS, _portal(mocker, erro), "dano moral")
 
 
 def test_ementa_da_pagina_das_selecionadas_sai_como_na_lista():
@@ -230,7 +244,7 @@ def test_ementa_da_pagina_das_selecionadas_sai_como_na_lista():
     selecionadas = load_sample("tjpr", "cjsg/ementas_das_selecionadas.html")
     cortadas = {cortada.id_registro: cortada.trecho for cortada in ementas_cortadas(lista, incluir_corte_idh=False)}
 
-    df = cjsg_parse([completar_ementas(lista, pytest.fail, "quilombola", selecionadas=selecionadas)])
+    df = cjsg_parse([completar_pagina(lista, _so_as_selecionadas(selecionadas), "quilombola")])
 
     ementas = df.set_index("id_documento")["ementa"]
     assert len(cortadas) == 3
@@ -248,9 +262,12 @@ def test_ementa_da_pagina_das_selecionadas_perde_o_dispositivo_e_os_espacos_repe
         '<td><div id="ementa222">APELAÇÃO CÍVEL - <span class="high">DANO</span>S...</div><a>Leia mais..</a></td>',
     )
     bruta = "DECISÃO: ACORDAM, à unanimidade.\r\nEMENTA: APELAÇÃO  CÍVEL - DANOS \r\nMORAIS.\xa0 1.\xa0Um.\n2. Dois. "
-    selecionadas = f'<div id="ementa222">{bruta}</div>\n<div style="display: none;" id="ementaRef222">'
+    selecionadas = (
+        f'<input name="idsSelecionadosImp" value="222"><div id="ementa222">{bruta}</div>\n'
+        '<div style="display: none;" id="ementaRef222">'
+    )
 
-    df = cjsg_parse([completar_ementas(lista, pytest.fail, "", selecionadas=selecionadas)])
+    df = cjsg_parse([completar_pagina(lista, _so_as_selecionadas(selecionadas), "")])
 
     assert df.loc[1, "ementa"] == "APELAÇÃO CÍVEL - DANOS MORAIS. 1. Um.\n2. Dois."
 

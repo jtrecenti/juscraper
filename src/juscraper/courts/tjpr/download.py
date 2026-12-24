@@ -22,7 +22,7 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .inteiro_teor import pagina_de_outras_decisoes, pedir_selecionadas, textos_das_pedidas
+from .inteiro_teor import ler_textos, pedir_selecionadas
 from .parse import ID_DAS_EMENTAS, ID_DOS_TEXTOS, PAGINA_DE_RESULTADOS, EmentaCortada, anotar, ementas_cortadas
 from .schemas import InputCJSGTJPR
 
@@ -164,41 +164,43 @@ def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: 
         return None  # o parser avisa, e a ementa fica como a lista a traz
 
 
-def completar_ementas(
+def completar_pagina(
     html: str,
     request_fn: RequestFn,
     criterio: str,
     *,
     incluir_corte_idh: bool = False,
-    selecionadas: str | None = None,
+    incluir_inteiro_teor: bool = False,
 ) -> str:
-    """A página de resultados com as ementas completas das linhas cortadas, que o parser lê.
+    """A página de resultados com o que a lista não traz: as ementas completas e, se pedido, o texto das decisões.
 
-    As do TJ vêm todas de um pedido (:func:`~.inteiro_teor.pedir_selecionadas`)
-    ou de ``selecionadas``, a página dele já baixada. O pedido por linha
-    (:func:`get_ementa_completa`) fica para as da Corte IDH, que aquele não
-    aceita, e para a que não casa com o trecho da lista. A falha de um pedido
-    sobe: a página com a ementa cortada não passa por completa.
+    Tudo o que é do TJ vem de um pedido (:func:`~.inteiro_teor.pedir_selecionadas`).
+    O pedido por linha (:func:`get_ementa_completa`) fica para as ementas da
+    Corte IDH, que aquele não aceita, e para a que não casa com o trecho da
+    lista. A falha de um pedido sobe: a página com a ementa cortada não passa
+    por completa.
 
     Raises:
-        PaginaInesperadaError: A página das selecionadas não traz nenhuma das
-            decisões, sinal de que o portal mudou.
+        PaginaInesperadaError: O portal devolveu outras decisões (ver
+            :func:`~.inteiro_teor.pedir_selecionadas`).
     """
     cortadas = ementas_cortadas(html, incluir_corte_idh=incluir_corte_idh)
+    if incluir_inteiro_teor:
+        ids = [id_registro for fonte, id_registro in _linhas(html)[1] if fonte == "idsSelecionados"]
+    else:
+        ids = [cortada.id_registro for cortada in cortadas if not cortada.corte_idh]
+    selecionadas = pedir_selecionadas(request_fn, ids, exigir_todas=incluir_inteiro_teor) if ids else ""
+    if incluir_inteiro_teor:
+        html = anotar(html, ID_DOS_TEXTOS, ler_textos(selecionadas))
     if not cortadas:
         return html
-    ids = [cortada.id_registro for cortada in cortadas if not cortada.corte_idh]
-    brutas: dict[str, str] = {}
-    if ids:
-        brutas = dict(_EMENTA_RE.findall(pedir_selecionadas(request_fn, ids) if selecionadas is None else selecionadas))
-        if brutas.keys().isdisjoint(ids):
-            raise pagina_de_outras_decisoes(len(brutas), len(ids))
-    completas = {}
-    for cortada in cortadas:
-        bruta = "" if cortada.corte_idh else brutas.get(cortada.id_registro, "")
-        completas[cortada.chave] = _a_partir_do_trecho(bruta, cortada.trecho) or _ementa_individual(
-            request_fn, cortada, criterio
-        )
+    brutas = dict(_EMENTA_RE.findall(selecionadas))
+    completas = {
+        # A chave da Corte IDH nunca é a de uma ementa das selecionadas, que só trazem as do TJ.
+        cortada.chave: _a_partir_do_trecho(brutas.get(cortada.chave, ""), cortada.trecho)
+        or _ementa_individual(request_fn, cortada, criterio)
+        for cortada in cortadas
+    }
     return anotar(html, ID_DAS_EMENTAS, completas)
 
 
@@ -332,9 +334,8 @@ def baixar_paginas(
 ) -> list:
     """Baixa o HTML da busca, um por página, depois de abrir a sessão (:func:`populate_session`).
 
-    Cada página leva as ementas completas (:func:`completar_ementas`) e, com
-    ``inp.incluir_inteiro_teor``, o texto das decisões do TJ que lista, os dois
-    do mesmo pedido a mais: são 2 por página.
+    Cada página sai completa (:func:`completar_pagina`), com um pedido a mais:
+    são 2 por página.
 
     Args:
         inp: Busca validada, repassada a :func:`build_cjsg_form_body`.
@@ -365,14 +366,12 @@ def baixar_paginas(
         populate_session(request_fn, BASE_URL)
 
     def _fetch_page(pagina_atual: int) -> str:
-        html = _pagina_de_resultados(pagina_atual)
-        selecionadas = None
-        if inp.incluir_inteiro_teor:
-            ids = [id_registro for fonte, id_registro in _linhas(html)[1] if fonte == "idsSelecionados"]
-            selecionadas = pedir_selecionadas(request_fn, ids) if ids else ""
-            html = anotar(html, ID_DOS_TEXTOS, textos_das_pedidas(selecionadas, ids))
-        return completar_ementas(
-            html, request_fn, inp.pesquisa, incluir_corte_idh=inp.incluir_corte_idh, selecionadas=selecionadas
+        return completar_pagina(
+            _pagina_de_resultados(pagina_atual),
+            request_fn,
+            inp.pesquisa,
+            incluir_corte_idh=inp.incluir_corte_idh,
+            incluir_inteiro_teor=inp.incluir_inteiro_teor,
         )
 
     def _pagina_de_resultados(pagina_atual: int) -> str:
