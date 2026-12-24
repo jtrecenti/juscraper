@@ -85,9 +85,12 @@ depois de hoje fica fora de toda janela, sem aviso.
   * **ValidationError** – Filtro inválido, `tipo` ou `origem` fora do
         catálogo do portal, ou só monocráticas com
         `data_julgamento_inicio` de 2023 em diante.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 100, antes da requisição.
-  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem ou a lista, ou teto
-        diferente de 10.000.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 100, antes da requisição; `relator`,
+        `orgao_julgador_colegiado` ou `classe` fora do catálogo de
+        filtros do portal, ou que casa com mais de uma opção dele,
+        antes da busca.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem ou a lista, teto
+        diferente de 10.000, ou catálogo de filtros sem a lista.
   * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada;
         `.resultado` traz o que foi baixado, e a mensagem, o intervalo
         ou as páginas que faltam.
@@ -181,18 +184,26 @@ Filtros de `TJPAScraper.cjsg()`.
 
 #### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
+Um relator do catálogo de filtros do portal, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
 #### *field* orgao_julgador_colegiado *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Um órgão julgador colegiado do catálogo de filtros do portal, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
+Uma classe do catálogo de filtros do portal, como `apelação cível`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
 #### *field* assunto *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas não contam. Vai como foi escrito: o catálogo do portal traz só os 250 primeiros assuntos em ordem alfabética, e o portal filtra também pelos que ficam fora dele (`indenização por dano moral`).
 
 #### *field* origem *: NomeOuLista* *= None*
 
 `tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f872e4f4680>
+  - **func** = <function \_sem_item_vazio at 0x7fe47d6ec680>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo *: NomeOuLista* *= None*
@@ -200,7 +211,7 @@ Filtros de `TJPAScraper.cjsg()`.
 `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f872e4f4680>
+  - **func** = <function \_sem_item_vazio at 0x7fe47d6ec680>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* sort_order *: Literal['asc', 'desc']* *= 'desc'*

@@ -714,8 +714,8 @@ DataJud.</p></li>
 <span id="id1"></span><h3>Filtros pelo nome da opção<a class="headerlink" href="#filtros-pelo-nome-da-opcao" title="Link para este cabeçalho">¶</a></h3>
 <p>Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, os <code class="docutils literal notranslate"><span class="pre">relatores</span></code> do TJBA, a classe do
-TJPE, o <code class="docutils literal notranslate"><span class="pre">tipo</span></code> do TJPA, as categorias de <code class="docutils literal notranslate"><span class="pre">tipos_movimentacao</span></code> do DataJud.
-Todos seguem uma regra só:</p>
+TJPE, o <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, a <code class="docutils literal notranslate"><span class="pre">origem</span></code>, o <code class="docutils literal notranslate"><span class="pre">relator</span></code>, o órgão e a classe do TJPA, as
+categorias de <code class="docutils literal notranslate"><span class="pre">tipos_movimentacao</span></code> do DataJud. Todos seguem uma regra só:</p>
 <ul class="simple">
 <li><p>O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
 espaços: <code class="docutils literal notranslate"><span class="pre">&quot;cristovao</span> <span class="pre">suter&quot;</span></code> acha <code class="docutils literal notranslate"><span class="pre">&quot;CRISTÓVÃO</span> <span class="pre">SUTER&quot;</span></code>.</p></li>
@@ -723,8 +723,9 @@ espaços: <code class="docutils literal notranslate"><span class="pre">&quot;cri
 <code class="docutils literal notranslate"><span class="pre">relator=&quot;Fulano&quot;</span></code> vale <code class="docutils literal notranslate"><span class="pre">relator=[&quot;Fulano&quot;]</span></code>.</p></li>
 <li><p>No filtro que aceita vários nomes, as opções que só diferem por acento,
 maiúsculas ou espaços vão juntas. No que aceita um só (a <code class="docutils literal notranslate"><span class="pre">classe</span></code> do
-TJRR, o <code class="docutils literal notranslate"><span class="pre">relator</span></code> do TJPE), elas levantam <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, salvo quando o
-nome vem escrito exatamente como uma delas. No relator do TJMG, o nome sem
+TJRR, o <code class="docutils literal notranslate"><span class="pre">relator</span></code> do TJPE, a <code class="docutils literal notranslate"><span class="pre">classe</span></code> do TJPA), elas levantam
+<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, salvo quando o nome vem escrito exatamente como uma delas
+(<code class="docutils literal notranslate"><span class="pre">&quot;apelação</span> <span class="pre">cível&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;apelacao</span> <span class="pre">civel&quot;</span></code>). No relator do TJMG, o nome sem
 o sufixo do juiz de direito leva também a opção com ele (<code class="docutils literal notranslate"><span class="pre">&quot;X&quot;</span></code> traz <code class="docutils literal notranslate"><span class="pre">&quot;X&quot;</span></code>
 e <code class="docutils literal notranslate"><span class="pre">&quot;X</span> <span class="pre">(JD</span> <span class="pre">Convocado)&quot;</span></code>).</p></li>
 <li><p>O nome que não está entre as opções levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> (ou
@@ -732,9 +733,9 @@ e <code class="docutils literal notranslate"><span class="pre">&quot;X</span> <s
 mais parecidos. O nome que casa com mais de uma opção diferente levanta o
 erro com essas opções.</p></li>
 <li><p>A lista de opções que o portal publica à parte (os relatores do TJBA, as
-listas do formulário do TJPE) é lida na primeira busca que a usa e fica
-guardada no raspador, sem prazo de validade: as buscas seguintes da mesma
-instância não a pedem de novo. Para ter a lista nova, crie outro raspador
+listas do formulário do TJPE, o catálogo de filtros do TJPA) é lida na
+primeira busca que a usa e fica guardada no raspador, sem prazo de
+validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
 (<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjba&quot;)</span></code>). Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta já completa volta sem
 ler lista nenhuma.</p></li>
 </ul>
