@@ -227,10 +227,13 @@ def test_palavra_do_nome_so_e_neutra_dentro_do_trecho_neutro() -> None:
 def test_magistrado_das_agregacoes_do_tjdft_e_neutro() -> None:
     """A lista de magistrados que o TJDFT manda junto com a página não é sobra do nome da parte."""
     pagina = {
-        "agregacoes": {"relator": [{"nome": "ISABEL PINTO", "total": 1}]},
-        "registros": [{"ementa": "AGRAVANTE: ISABEL RODRIGUES ROCHA AGRAVADO: DISTRITO FEDERAL"}],
+        "agregacoes": {
+            "relator": [{"nome": "ISABEL PINTO", "total": 1}],
+            "revisor": [{"nome": "SELMA SAUERBRONN", "total": 1}],
+        },
+        "registros": [{"ementa": "AGRAVANTE: ISABEL RODRIGUES SAUERBRONN AGRAVADO: DISTRITO FEDERAL"}],
     }
-    trocar = Pseudonimizador(["ISABEL RODRIGUES ROCHA"])
+    trocar = Pseudonimizador(["ISABEL RODRIGUES SAUERBRONN"])
     trocado = trocar(json.dumps(pagina))
 
     assert "ISABEL RODRIGUES" not in trocado
@@ -464,11 +467,23 @@ def test_descola_o_nome_grudado_na_palavra_vizinha() -> None:
     )
 
 
-def test_descola_o_cabecalho_do_acordao_do_tjdft() -> None:
+@pytest.mark.parametrize(
+    ("colado", "descolado"),
+    [
+        (
+            "0004AGRAVANTE(S)JOANA TEIXEIRAAGRAVADO(S)RUI PRETORelatorDesembargador EDES",
+            "0004 AGRAVANTE(S) JOANA TEIXEIRA AGRAVADO(S) RUI PRETO Relator Desembargador EDES",
+        ),
+        ("0001AUTOR(S)JOANA TEIXEIRARÉU(S)RUI PRETO", "0001 AUTOR(S) JOANA TEIXEIRA RÉU(S) RUI PRETO"),
+        ("APELANTE(S)Joana TeixeiraAPELADO(S)AXA S.A.RelatoraDesembargadora EDES",
+         "APELANTE(S) Joana Teixeira APELADO(S) AXA S.A. Relatora Desembargadora EDES"),
+        # Palavra, e não nome colado no papel.
+        ("DENÚNCIA CONTRA O CORRÉU(S) E O COAUTOR(S)", "DENÚNCIA CONTRA O CORRÉU(S) E O COAUTOR(S)"),
+    ],
+)
+def test_descola_o_cabecalho_do_acordao_do_tjdft(colado: str, descolado: str) -> None:
     """O sample sai com os espaços, para a troca achar o nome inteiro."""
-    assert preparar_jurisprudencia("0004AGRAVANTE(S)JOANA TEIXEIRAAGRAVADO(S)RUI PRETORelatorDesembargador EDES") == (
-        "0004 AGRAVANTE(S) JOANA TEIXEIRA AGRAVADO(S) RUI PRETO Relator Desembargador EDES"
-    )
+    assert preparar_jurisprudencia(colado) == descolado
 
 
 def test_nome_antes_do_cpf_ignora_o_que_nao_e_nome() -> None:

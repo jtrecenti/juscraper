@@ -132,11 +132,14 @@ def test_cjsg_datas_saem_como_date(mocker):
     scraper = jus.scraper("tjdft")
     df = pd.concat([scraper.cjsg(pesquisa, paginas=1) for pesquisa in ["dano moral", *DATAS_EM_UTC.values()]])
 
-    for col in ("data_julgamento", "data_publicacao"):
+    amostras = ["cjsg/results_normal_page_01.json", *(f"cjsg/{nome}.json" for nome in DATAS_EM_UTC)]
+    brutos = [registro for amostra in amostras for registro in json.loads(load_sample("tjdft", amostra))["registros"]]
+    for col, chave in (("data_julgamento", "dataJulgamento"), ("data_publicacao", "dataPublicacao")):
+        # Vazia só onde a API não traz a data: a monocrática sem julgamento, a decisão sem publicação.
+        assert df[col].isna().tolist() == [not registro.get(chave) for registro in brutos], col
         assert df[col].dropna().map(lambda valor: type(valor) is date).all(), col
     por_processo = df.set_index("processo")
     datas = por_processo[["data_julgamento", "data_publicacao"]]
-    assert df["data_julgamento"].notna().any()
     assert tuple(datas.loc["0773607-82.2023.8.07.0016"]) == (date(2026, 11, 4), date(2026, 11, 13))
     hora = por_processo.loc["0773607-82.2023.8.07.0016", "data_hora_publicacao"]
     assert hora == datetime.fromisoformat("2026-11-13T21:56:36")

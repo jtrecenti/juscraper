@@ -10,6 +10,7 @@ decisão cada.
 """
 import json
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -73,16 +74,20 @@ def _buscar(session: requests.Session, inp: InputCJSGTJDFT, pagina: int) -> dict
     return dados
 
 
+_PONTO_DE_CORTE = re.compile(r"[,;:\n]|(?<!\b\w)\.")
+
+
 def _encurtar(texto: str) -> str:
     """Os primeiros :data:`_LIMITE` caracteres de ``texto``, até a última pontuação antes do limite.
 
     O corte no meio do nome da parte ("interposto por Isabel R...", em 24/12/2026)
-    deixaria um pedaço dele, que o pseudonimizador não troca e recusa.
+    deixaria um pedaço dele, que o pseudonimizador não troca e recusa. Pelo mesmo
+    motivo, o ponto da inicial ("ISABEL R. ROCHA") não é lugar de corte.
     """
     if len(texto) <= _LIMITE:
         return texto
-    fim = max(texto.rfind(pontuacao, 0, _LIMITE) for pontuacao in ".,;:\n")
-    return texto[: fim + 1 if fim > 0 else _LIMITE] + "..."
+    cortes = [corte.end() for corte in _PONTO_DE_CORTE.finditer(texto, 0, _LIMITE)]
+    return texto[: cortes[-1] if cortes else _LIMITE] + "..."
 
 
 def _cortar(registro: dict) -> None:
@@ -100,7 +105,7 @@ def _capture(
     pesquisa: str,
     pagina: int,
     data_publicacao: str | None = None,
-) -> None:
+) -> dict:
     # As datas vão como o client as entrega, já no formato do backend.
     inp = InputCJSGTJDFT(
         pesquisa=pesquisa, data_publicacao_inicio=data_publicacao, data_publicacao_fim=data_publicacao
@@ -109,6 +114,7 @@ def _capture(
     for registro in dados.get("registros", []):
         _cortar(registro)
     _gravar(destino, dados)
+    return dados
 
 
 def _gravar(destino: Path, dados: dict) -> None:
@@ -141,7 +147,9 @@ def main() -> None:
     _capture(session, dest / "single_page.json", "mandado de seguranca", 1)
     _capture(session, dest / "no_results.json", "juscraper_probe_zero_hits_xyzqwe", 1)
     _capture(session, dest / "todas_paginas_page_01.json", PESQUISA_DUAS_PAGINAS, 1)
-    _capture(session, dest / "todas_paginas_page_02.json", PESQUISA_DUAS_PAGINAS, 2)
+    total = _capture(session, dest / "todas_paginas_page_02.json", PESQUISA_DUAS_PAGINAS, 2)["hits"]["value"]
+    if total > 20:
+        raise RuntimeError(f"[tjdft] {PESQUISA_DUAS_PAGINAS!r} tem {total} decisões, mais de 2 páginas: troque a busca")
     # Página com acórdãos e decisões monocráticas: as monocráticas
     # (``base="decisoes"``) não trazem ``dataJulgamento``.
     _capture(

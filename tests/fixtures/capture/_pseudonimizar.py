@@ -720,16 +720,18 @@ _ROTULO_COLADO = re.compile(
 
 # Cabeçalho do acórdão do TJDFT, todo colado: "0716185-12.2024.8.07.0018APELANTE(S)FULANA DE TALAPELADO(S)DISTRITO
 # FEDERALRelatorDesembargador BELTRANO". Os pontos em que falta o espaço: antes e depois do papel com "(S)", e antes
-# e depois do cargo.
+# e depois do cargo. "CORRÉU(S)" e "COAUTOR(S)" são palavras, e não o nome colado no papel; o "\\n" escapado do
+# JSON não é letra.
 _PAPEL_COM_S = (
-    r"(?:(?:APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT|EXEQUENT)E"
-    r"|(?:APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|EXECUTAD)[OA]|AUTOR|R[ÉE]U|PACIENTE)"
-    r"\(S\)"
+    r"(?:(?:APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT|EXEQUENT|QUERELANT)E"
+    r"|(?:APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|EXECUTAD|QUERELAD)[OA]"
+    r"|AUTORA?|R[ÉE]U|RÉ|PACIENTE)\(S\)"
 )
 _CARGO_E_TITULO = r"(?:Relator|Revisor)a?(?:Ju[íi]z|Desembargador)"
 _CABECALHO_COLADO = re.compile(
-    rf"(?<=[\dA-ZÀ-Ý.])(?={_PAPEL_COM_S})|(?<=[EOAU]\(S\))(?=[A-ZÀ-Ý])"
-    rf"|(?<=[A-ZÀ-Ý]{{2}})(?={_CARGO_E_TITULO})|(?:(?<=Relator)|(?<=Revisor)|(?<=Relatora)|(?<=Revisora))(?=Ju[íi]z|Desembargador)"
+    rf"(?<=[\dA-Za-zÀ-ÿ.])(?<!\\[nrt])(?<!\bCO)(?<!\bCOR)(?={_PAPEL_COM_S})|(?<=\(S\))(?=[A-ZÀ-Ý])"
+    rf"|(?:(?<=[A-ZÀ-Ý]{{2}})|(?<=\.))(?={_CARGO_E_TITULO})"
+    r"|(?:(?<=Relator)|(?<=Revisor)|(?<=Relatora)|(?<=Revisora))(?=Ju[íi]z|Desembargador)"
 )
 
 
@@ -1156,7 +1158,7 @@ def neutro_json(texto: str) -> list[str]:
     ]
 
 
-_CHAVE_NEUTRA = re.compile(r"orgao|jurisdicao|endereco|magistrad|relator|juiz|desembargador|meio", re.I)
+_CHAVE_NEUTRA = re.compile(r"orgao|jurisdicao|endereco|magistrad|relator|revisor|juiz|desembargador|meio", re.I)
 
 
 @dataclass(frozen=True)
