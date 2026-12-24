@@ -41,7 +41,7 @@ def test_cjsg_parse_linha_inteira_do_sample():
         "data_publicacao": datetime.date(2026, 11, 5),
         "classe": "Embargos Infringentes e de Nulidade",
         "assunto": "Execução Penal",
-        "tribunal": "Tribunal de Justiça do RS",
+        "nome_tribunal": "Tribunal de Justiça do RS",
         "tipo_processo": "Embargos Infringentes e de Nulidade",
         "url": "https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo=80009491520268210001",
         "documento_tiff": 0,
@@ -102,7 +102,7 @@ def test_cjsg_parse_todas_as_linhas_dos_samples_trazem_os_campos_lidos():
     df = jus.scraper("tjrs").cjsg_parse(brutos)
 
     assert len(df) == 30
-    cheias = ["processo", "relator", "orgao_julgador", "classe", "tribunal", "tipo_processo", "url", "ementa",
+    cheias = ["processo", "relator", "orgao_julgador", "classe", "nome_tribunal", "tipo_processo", "url", "ementa",
               "secao", "cod_ementa", "tipo_documento"]
     assert df[cheias].notna().all().all(), df[cheias].isna().sum()
     assert all(isinstance(valor, datetime.date) for valor in df["data_julgamento"])

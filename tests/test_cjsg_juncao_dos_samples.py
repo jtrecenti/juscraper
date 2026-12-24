@@ -6,7 +6,7 @@ devolvido pelo ``cjsg`` falso do raspador; ``jus.cjsg`` junta todos. Confere:
 - todo raspador com ``cjsg`` tem leitura de samples e entra na junção;
 - as colunas comuns (:data:`~juscraper.utils.varios_tribunais.COLUNAS_COMUNS`) abrem a tabela, cada uma no
   seu tipo em todo tribunal que a traz: o tribunal que passa a trazê-la entra na conferência sozinho;
-- a coluna ``tribunal`` fica para a sigla: só os de :data:`TRAZ_COLUNA_TRIBUNAL` a trazem no próprio ``cjsg``;
+- a coluna ``tribunal`` fica para a sigla: nenhum ``cjsg`` a traz (o nome por extenso do TJRS sai em ``nome_tribunal``);
 - a coluna de mesmo nome em dois tribunais tem o mesmo tipo nos dois, fora de :data:`TIPOS_DIVERGENTES`.
   A coluna de um tribunal só fica de fora: o tipo dela não muda a junção.
 """
@@ -47,13 +47,6 @@ TIPOS_DIVERGENTES: dict[str, str] = {
 }
 
 
-#: Tribunal cujo ``cjsg`` já traz a coluna ``tribunal``, que ``jus.cjsg`` passa a ``nome_tribunal``, com o motivo.
-#: A coluna é reservada à sigla: a lista só diminui.
-TRAZ_COLUNA_TRIBUNAL: dict[str, str] = {
-    "tjrs": "o nome por extenso que a API chama nome_tribunal; renomear no parser quebra a saída do TJRS.cjsg",
-}
-
-
 def _tabela_dos_samples(sigla: str) -> pd.DataFrame:
     return juntar_tabelas([pd.DataFrame(lido) for lido in resultados_lidos(sigla, "cjsg").values()], pd.DataFrame())
 
@@ -91,9 +84,7 @@ def test_samples_de_todos_os_cjsg_se_juntam(mocker):
     }
     assert sorted(fora_do_tipo) == []
 
-    com_tribunal = sorted(sigla for sigla, tabela in tabelas.items() if "tribunal" in tabela.columns)
-    exigir_sem_sobra("TRAZ_COLUNA_TRIBUNAL", TRAZ_COLUNA_TRIBUNAL, com_tribunal)
-    assert [sigla for sigla in com_tribunal if sigla not in TRAZ_COLUNA_TRIBUNAL] == []
+    assert [sigla for sigla, tabela in tabelas.items() if "tribunal" in tabela.columns] == []
 
     tipos_por_tribunal: dict[str, dict[str, set[str]]] = defaultdict(dict)
     for sigla, tabela in tabelas.items():

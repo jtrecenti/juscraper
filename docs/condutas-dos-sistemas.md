@@ -390,6 +390,16 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 *Fontes:* [#905](https://github.com/jtrecenti/juscraper/pull/905) e [#1112](https://github.com/jtrecenti/juscraper/pull/1112) (TJPR; medição de 16/12/2026). O juscraper devolve essas ementas vazias e avisa quantas linhas vieram assim.
 
+### Decisão monocrática sem o texto
+
+**O que o sistema faz.** Na busca de jurisprudência do TJMT, parte das decisões monocráticas do PJe, o sistema atual do tribunal, vem sem texto nenhum: os dois campos de texto da resposta, o da ementa e o do inteiro teor, vêm vazios. Nas demais monocráticas, o campo da ementa traz a decisão inteira. O site não tem outro caminho para o texto, porque a página da busca só consulta essa mesma resposta, e procurar no inteiro teor ou em todos os campos não muda nada. Em 24/12/2026, vinham assim as 3.451 monocráticas com a data de publicação 01/01/0001 (ver "Datas impossíveis", acima). Das 5.802 monocráticas publicadas em março de 2024, as 20 primeiras da busca sem termo vinham sem texto; a busca por "decisão" no mesmo mês achava 4.822, todas com o texto. Até 980 (17%) ficavam, então, sem ele.
+
+**Por que passa despercebido.** A linha traz processo, classe, relator, órgão julgador e datas, como as demais, e entra na contagem.
+
+**O efeito na pesquisa.** Quem classifica as monocráticas pelo texto perde parte delas sem saber o que decidiram. Quem procura um termo não as acha, e a busca com termo conta menos decisões que a busca sem termo do mesmo período.
+
+*Fonte:* [#1328](https://github.com/jtrecenti/juscraper/issues/1328) (sondagens de 24/12/2026). O juscraper entrega essas linhas com a `ementa` vazia e o `inteiro_teor` nulo.
+
 ### Movimentações atrás de um botão
 
 **O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.
