@@ -22,7 +22,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import parse_html
-from juscraper.courts.tjrr.download import _classes, _datatables_with_pages, _extract_cdata, _get_total_pages
+from juscraper.courts.tjrr.download import _classes, _datatables_with_pages, _extract_cdata
 from juscraper.courts.tjrr.parse import cjsg_parse_manager
 from tests._helpers import corpo_enviado, load_sample, timeout_enviado, trocar, trocar_todas
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
@@ -466,16 +466,6 @@ def test_resposta_parcial_da_outra_tabela_diz_a_url():
         _extract_cdata(load_sample("tjrr", "cjsg/step_04_pagina_02_monocraticas.xml"), _DTID, 2)
 
     assert (exc_info.value.pagina, exc_info.value.url) == (2, INDEX_URL)
-
-
-def test_sem_paginador_o_erro_e_da_contagem():
-    """single_page.html sem os paginadores."""
-    html = re.sub(r'<span class="ui-paginator-current">[^<]*</span>', "", load_sample("tjrr", "cjsg/single_page.html"))
-
-    with pytest.raises(PaginaInesperadaError) as exc_info:
-        _get_total_pages(html)
-
-    assert _erro(exc_info)[:2] == ("TJRR", "contagem")
 
 
 def test_tabela_citada_sem_o_div_o_erro_e_da_contagem():

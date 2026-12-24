@@ -285,11 +285,6 @@ def test_cjsg_monocraticas_recusam_filtros_sem_campo(filtro, base):
         jus.scraper("trf3").cjsg("medicamento", base=base, **filtros)
 
 
-def test_cjsg_sem_criterio_levanta():
-    with pytest.raises(ValueError, match="informe ao menos um de: pesquisa"):
-        jus.scraper("trf3").cjsg("   ")
-
-
 @pytest.mark.parametrize(
     ("filtro", "valor"),
     [

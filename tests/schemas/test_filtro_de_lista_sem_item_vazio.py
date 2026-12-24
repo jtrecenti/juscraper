@@ -7,7 +7,8 @@ A convenção vale para todo campo dos ``Input*`` de
 - ``[""]``, ``[<item válido>, " "]``, ``[<item válido>, None]``,
   ``[<item válido>, nan]``, ``[<item válido>, pd.NA]`` e o conjunto
   ``{<item válido>, " "}`` (que o pydantic converte em lista) levantam
-  ``ValidationError``; antes, o download descartava o item vazio, e
+  ``ValidationError``, que no campo com :data:`~juscraper.schemas.types.SemItemVazio`
+  diz ``<campo> não aceita item vazio``; antes, o download descartava o item vazio, e
   ``["", ""]`` buscava sem o filtro;
 - ``[]`` devolve ``None`` (salvo ``paginas`` e ``InputBaixarModaisSTM.tipos``,
   que têm contrato próprio);
@@ -30,6 +31,7 @@ import pandas as pd
 import pytest
 from pydantic import BaseModel, ValidationError
 
+from juscraper.schemas.types import SemItemVazio
 from tests.schemas._filtro_de_lista_sem_item_vazio import CAMPOS_DE_LISTA, _tem_str, _tipos_de_entrada
 from tests.schemas._registro import payload_minimo
 
@@ -61,13 +63,19 @@ def test_a_varredura_acha_os_filtros_de_lista():
 
 @pytest.mark.parametrize(("schema", "campo"), CAMPOS_DE_LISTA)
 def test_item_vazio_na_lista_e_recusado(schema: type[BaseModel], campo: str):
-    with pytest.raises(ValidationError):
+    # O campo com ``SemItemVazio`` diz qual filtro recusou; o de domínio próprio recusa pelo tipo.
+    mensagem = f"{campo} não aceita item vazio" if SemItemVazio in schema.model_fields[campo].metadata else None
+    with pytest.raises(ValidationError, match=mensagem):
         _valida(schema, campo, [""])
     item = _item_valido(schema, campo)
     if item is not None:
-        for valor in ([item, " "], [item, None], [item, float("nan")], [item, pd.NA], {item, " "}):
-            with pytest.raises(ValidationError):
+        for valor in ([item, " "], [item, None], [item, float("nan")], [item, pd.NA]):
+            with pytest.raises(ValidationError, match=mensagem):
                 _valida(schema, campo, valor)
+        # Do conjunto, o campo sem texto (de inteiros) recusa o " " pelo tipo, antes de montar a lista.
+        de_texto = any(_tem_str(t) for t in _tipos_de_entrada(schema.model_fields[campo]))
+        with pytest.raises(ValidationError, match=mensagem if de_texto else None):
+            _valida(schema, campo, {item, " "})
 
 
 def _lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str) -> bool:

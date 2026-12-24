@@ -57,8 +57,9 @@ def test_get_total_pages_sem_o_paginador_levanta():
     html = re.sub(r'<span class="ui-paginator-current">[^<]*</span>', "", _sample("single_page.html"))
     assert "ui-paginator-current" not in html
     assert "(fevereiro de 2009)" in html
-    with pytest.raises(ValueError, match="TJRR: a tabela de resultados não traz o paginador"):
+    with pytest.raises(PaginaInesperadaError, match="TJRR: a tabela de resultados não traz o paginador") as erro:
         _get_total_pages(html)
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJRR", "contagem")
     with pytest.raises(ValueError, match="TJRR"):
         _datatables_with_pages(html, _soup(html))
 
