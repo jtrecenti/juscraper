@@ -26,6 +26,14 @@ classifies each response by URL/scenario. Files produced:
   scenario (plain text, with the search term highlighted in
   ``<span class='high'>``). The contract tests reuse it for all
   "Leia mais..." calls.
+- ``inteiro_teor_completo.html`` — the POST that ``cjsg`` sends with
+  ``incluir_inteiro_teor=True``, for the four decisions of
+  ``DECISOES_DO_INTEIRO_TEOR``, without any cut in the texts.
+- ``decisao_com_arquivo.html`` and ``decisao_em_segredo.html`` — the decision
+  page that ``baixar_acordao`` opens to find the link of the file.
+
+``python -m tests.fixtures.capture.tjpr inteiro_teor`` captures only the last
+three (3 requests).
 
 Not captured here: ``ementa_completa_cidh.html`` (Corte IDH case 120,
 ``actionType=exibirTextoCompletoCidh``), ``parser_edge_cases.html``
@@ -36,13 +44,47 @@ ementa until 2026-11.
 from __future__ import annotations
 
 import logging
+import sys
+import time
 from urllib.parse import parse_qs, urlparse
 
 import juscraper as jus
+from juscraper.core.http import requisitar_pelo_raspador
+from juscraper.courts.tjpr.inteiro_teor import buscar_textos, conferir_bloqueio, url_da_decisao
 
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
+
+# As mais curtas entre as vistas em 24/12/2026, uma de cada caso.
+DECISOES_DO_INTEIRO_TEOR = {
+    "acordao": "2100000037895711",
+    "monocratica": "4100000004794252",
+    "em_segredo": "4100000006705582",
+    "texto_vazio": "173958",  # de 1998: o portal publica sem o texto; a ementa não cita as partes
+}
+
+
+def capturar_inteiro_teor() -> None:
+    """Capture o texto das decisões de ``DECISOES_DO_INTEIRO_TEOR`` e a página de duas delas."""
+    dest = samples_dir_for("tjpr", "cjsg")
+    pedir_pelo_raspador = requisitar_pelo_raspador(jus.scraper("tjpr"))
+
+    def pedir(nome: str, method: str, url: str, **kwargs):
+        resp = pedir_pelo_raspador(method, url, **kwargs)
+        dump(dest / nome, resp.content)
+        logger.info("[tjpr/inteiro_teor] -> %s", nome)
+        return resp
+
+    # O mesmo pedido do raspador, que confere se vieram as decisões pedidas.
+    buscar_textos(
+        lambda method, url, **kwargs: pedir("inteiro_teor_completo.html", method, url, **kwargs),
+        list(DECISOES_DO_INTEIRO_TEOR.values()),
+    )
+    for nome, caso in (("decisao_com_arquivo.html", "monocratica"), ("decisao_em_segredo.html", "em_segredo")):
+        time.sleep(3)  # o CloudFront do portal limita os pedidos por IP
+        url = url_da_decisao(DECISOES_DO_INTEIRO_TEOR[caso])
+        pedir(nome, "GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
 
 
 def _classify(url: str, kind: str, scenario: str, page_counter: dict[str, int]) -> str | None:
@@ -118,4 +160,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if sys.argv[1:] == ["inteiro_teor"]:
+        capturar_inteiro_teor()
+    else:
+        main()
+        capturar_inteiro_teor()

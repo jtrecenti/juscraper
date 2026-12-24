@@ -64,6 +64,15 @@ class Excecao(NamedTuple):
 
 _SEM_CNJ = "o registro não traz o CNJ, e o número sai como veio"
 
+_TJPR = (
+    Excecao(r"\d{7}-\d", f"número do TJPR anterior ao CNJ (1196654-2); {_SEM_CNJ}"),
+    Excecao(
+        r"0000000-\d{2}\.\d{4}\.\d\.\d-\.\d/\d{2}",
+        "o portal encaixa o número antigo com sufixo (1196654-2/01) na máscara do CNJ "
+        f"(0000000-01.1966.5.4-.2/01); {_SEM_CNJ}",
+    ),
+)
+
 _TURMAS_DO_TJSC = (
     Excecao(
         r"\d{4}\.\d{2}\.\d{2}\.\d{6}-\d",
@@ -102,14 +111,8 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
             r"\d+/\d{4}", f"número da Turma Recursal no sistema Proteus, anterior ao CNJ (396/2007); {_SEM_CNJ}"
         ),
     ),
-    ("tjpr", "cjsg"): (
-        Excecao(r"\d{7}-\d", f"número do TJPR anterior ao CNJ (1196654-2); {_SEM_CNJ}"),
-        Excecao(
-            r"0000000-\d{2}\.\d{4}\.\d\.\d-\.\d/\d{2}",
-            "o portal encaixa o número antigo com sufixo (1196654-2/01) na máscara do CNJ "
-            f"(0000000-01.1966.5.4-.2/01); {_SEM_CNJ}",
-        ),
-    ),
+    ("tjpr", "cjsg"): _TJPR,
+    ("tjpr", "baixar_acordaos"): _TJPR,
     ("tjrn", "cjsg"): (
         Excecao(r"\d{11}", f"número do SAJ, anterior ao CNJ (20120028287, sistema SAJ); {_SEM_CNJ}"),
     ),

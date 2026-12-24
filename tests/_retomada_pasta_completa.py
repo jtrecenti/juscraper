@@ -65,6 +65,7 @@ from tests.tjmg._helpers import add_captcha, add_dwr, add_form
 from tests.tjms import _cjpg_contract as tjms_cjpg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpe import _cpopg_contract as tjpe
+from tests.tjpr import _inteiro_teor_contract as tjpr_acordao
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
 from tests.tjpr._helpers import add_home as tjpr_add_home
 from tests.tjpr._helpers import add_search_page as tjpr_add_search_page
@@ -119,6 +120,15 @@ def _tjto_baixar_acordaos(_mocker) -> Chamada:
     cjsg = tjto_acordao.tabela(tjto_acordao.UUID)
     # O destino fica fora da pasta: o HTML já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
     return lambda pasta: jus.scraper("tjto").baixar_acordaos(cjsg, pasta.parent / "destino", retomada=pasta)
+
+
+def _tjpr_baixar_acordaos(_mocker) -> Chamada:
+    tjpr_acordao.add_decisao()
+    tjpr_acordao.add_arquivo()
+    cjsg = tjpr_acordao.tabela(tjpr_acordao.MONOCRATICA)
+    return lambda pasta: jus.scraper("tjpr", sleep_time=0).baixar_acordaos(
+        cjsg, pasta.parent / "destino", retomada=pasta
+    )
 
 
 def _acordao_por_processo(sigla: str, cenario: str, cnj: str, julgamento: str) -> Callable[[Any], Chamada]:
@@ -186,6 +196,7 @@ DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("tjrj", "baixar_acordaos"): _tjrj_baixar_acordaos,
     ("tjsc", "baixar_acordaos"): _tjsc_baixar_acordaos,
     ("tjto", "baixar_acordaos"): _tjto_baixar_acordaos,
+    ("tjpr", "baixar_acordaos"): _tjpr_baixar_acordaos,
     ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
         "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
     ),

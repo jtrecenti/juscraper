@@ -1,11 +1,13 @@
-"""Schemas do ``cjsg`` do TJPR."""
+"""Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJPR."""
 from __future__ import annotations
 
-from pydantic import Field, StrictBool, field_validator
+import pandas as pd
+from pydantic import ConfigDict, Field, StrictBool, field_validator
 
 from ...schemas import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     OutputCJSGBase,
     OutputRelatoriaMixin,
     RetomadaMixin,
@@ -34,6 +36,11 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
         description="Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data "
         "não valem. Só no ``cjsg``.",
     )
+    incluir_inteiro_teor: StrictBool = Field(
+        default=False,
+        description="Traz o texto inteiro de cada decisão na coluna ``inteiro_teor``, com um pedido a mais por página "
+        "de resultados.",
+    )
 
     @field_validator("incluir_corte_idh", mode="before")
     @classmethod
@@ -47,5 +54,24 @@ class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):
 
     # Opcional só por causa das linhas da Corte IDH, que não têm processo.
     processo: str | None = None  # type: ignore[assignment]
+    id_documento: str | None = None
+    tipo_decisao: str | None = None
+    url_documento: str | None = None
+    inteiro_teor: str | None = None
     fonte: str | None = None
     caso: str | None = None
+
+
+class InputBaixarAcordaosTJPR(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJPRScraper.baixar_acordaos`."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosTJPR(OutputCJSGTJPR):
+    """Colunas de :meth:`TJPRScraper.baixar_acordaos`: as do :class:`OutputCJSGTJPR`, o arquivo e o motivo."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None

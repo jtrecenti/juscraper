@@ -99,6 +99,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
     # O ``diretorio`` dos PDFs das monocráticas do TJRR, que entrou depois da 0.7.0.
     ("TJRR", "cjsg"): {"diretorio": None},
+    # O texto das decisões do TJPR, que entrou depois da 0.7.0.
+    ("TJPR", "cjsg"): {"incluir_inteiro_teor": False},
 }
 
 
