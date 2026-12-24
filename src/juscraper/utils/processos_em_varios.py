@@ -11,7 +11,7 @@ import inspect
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Literal, NoReturn, TypeVar, cast
 
 from juscraper.common.avisos import avisar, listar_com_resto
 from juscraper.common.cnj import clean_cnj, tribunal_do_cnj
@@ -53,14 +53,6 @@ class Roteamento:
         """Os CNJs a pedir ao tribunal, só com os dígitos, na ordem."""
         return [p.cnj for p in self.pedidos if p.tribunal == sigla and p.motivo_falha is None and p.cnj]
 
-    def marcar_sem_consulta(self, sigla: str, motivo: str) -> None:
-        """Tira o tribunal da consulta: os números dele saem ``sem_consulta``, e o motivo vai para o aviso."""
-        self.sem_consulta[sigla] = motivo
-        self.raspadores.pop(sigla, None)
-        for pedido in self.pedidos:
-            if pedido.tribunal == sigla:
-                pedido.motivo_falha = MOTIVO_SEM_CONSULTA
-
 
 _R = TypeVar("_R")
 
@@ -86,12 +78,7 @@ def consultar_em_varios(
     def coletar(sigla: str, raspador: object) -> object:
         return getattr(raspador, metodo)(roteamento.cnjs(sigla), **parametros, **pasta(retomada, sigla))
 
-    resultados, falhas = um_tribunal_por_vez(rotulo, dict(roteamento.raspadores), coletar)
-    # O método que só levanta ``NotImplementedError`` (o ``cpopg`` do TJBA, por captcha) não é
-    # falha: é tribunal sem a consulta.
-    for sigla, _, erro in [falha for falha in falhas if isinstance(falha[2], NotImplementedError)]:
-        roteamento.marcar_sem_consulta(sigla, str(erro))
-    falhas = [falha for falha in falhas if not isinstance(falha[2], NotImplementedError)]
+    resultados, falhas = um_tribunal_por_vez(rotulo, roteamento.raspadores, coletar)
     _avisar_sem_pedido(rotulo, roteamento)
     if not falhas:
         return juntar(roteamento, resultados)
@@ -143,12 +130,19 @@ def _abrir_raspador(fabrica: Callable[[str], Any], metodo: Metodo, sigla: str, r
         # A sigla bloqueada por captcha (TRF2, TRF4) tem o motivo em ``jus.scraper(sigla)``.
         roteamento.sem_consulta[sigla] = f"o juscraper não tem raspador do {sigla}"
         return
-    if callable(getattr(raspador, metodo, None)):
+    consultar = getattr(raspador, metodo, None)
+    if callable(consultar) and not _so_levanta(consultar):
         roteamento.raspadores[sigla] = raspador
         return
-    roteamento.sem_consulta[sigla] = f"o raspador do {sigla} não tem {metodo}"
+    roteamento.sem_consulta[sigla] = f"o juscraper não tem o {metodo} do {sigla}"
     if callable(fechar := getattr(raspador, "close", None)):
         fechar()
+
+
+def _so_levanta(consultar: Callable[..., object]) -> bool:
+    """O método anotado ``-> NoReturn``, que só levanta ``NotImplementedError`` (``sem_cpopg``, o ``cpopg`` do TJBA)."""
+    # Sem avaliar as anotações: as de muitos módulos só existem sob ``TYPE_CHECKING``.
+    return inspect.signature(consultar).return_annotation in {NoReturn, "NoReturn"}
 
 
 def _recusar_parametros_que_faltam(
