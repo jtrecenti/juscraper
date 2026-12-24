@@ -265,9 +265,10 @@ def test_download_documents_404_e_falha_http_404():
     assert df.loc[0, "motivo_falha"] == "http_404"
 
 
-# As mensagens dos 404 medidos em 24/12/2026 (#1030).
+# As mensagens dos 404 e do 400 medidos em 24/12/2026 (#1030).
 SEM_REGISTROS = {"code": 404, "message": "Não foram encontrados registros"}
 PROCESSO_INEXISTENTE = {"code": 404, "message": "Processo informado não existe no ambiente consultado."}
+ID_INVALIDO = {"code": 400, "message": "Filtro Id do Documento inválido"}
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -294,6 +295,26 @@ def test_download_documents_404_de_processo_inexistente_continua_http_404():
         df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1)]))
 
     assert df.loc[0, "motivo_falha"] == "http_404"
+
+
+@pytest.mark.parametrize(
+    ("corpo", "motivo"),
+    [
+        (ID_INVALIDO, "entrada_invalida"),
+        ({"code": 400, "message": "Requisição inválida"}, "http_400"),
+        ({}, "http_400"),
+    ],
+    ids=["id_invalido", "outra_mensagem", "sem_mensagem"],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_download_documents_400_so_e_entrada_invalida_com_a_mensagem_do_id(corpo, motivo):
+    responses.add(responses.GET, _texto_url("abc"), status=400, json=corpo)
+    responses.add(responses.GET, _binario_url("abc"), status=400, json=corpo)
+
+    with pytest.warns(UserWarning, match=f"texto: {motivo}.*binario: {motivo}"):
+        df = _scraper().download_documents(_base_df([_doc("abc", "abc")]))
+
+    assert df.loc[0, "motivo_falha"] == motivo
 
 
 @responses.activate(registry=OrderedRegistry)
