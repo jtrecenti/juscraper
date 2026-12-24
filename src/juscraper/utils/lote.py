@@ -163,17 +163,22 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
     return _Download(None, falha.motivo)
 
 
-def arquivo_sumiu(coluna_caminho: str, retomada: Retomada, posicao: int) -> bool:
+def arquivo_sumiu(coluna_caminho: str, retomada: Retomada, posicao: int, *, tabela: str | None = None) -> bool:
     """O item gravado sem falha com um arquivo que sumiu do caminho gravado (ou ficou vazio): a retomada o refaz.
 
     É o ``refazer`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`
-    dos lotes que gravam arquivo. ``coluna_caminho`` traz o caminho de um
-    arquivo (``caminho_inteiro_teor``) ou a lista deles (as ``pecas`` do
-    ``cpopg``), e basta um faltar. O arquivo conta como no download avulso, por
+    dos lotes que gravam arquivo. ``coluna_caminho``, na tabela ``tabela`` do
+    item (sem ela, a primeira), traz em cada linha o caminho de um arquivo
+    (``caminho_inteiro_teor``, o ``caminho_documento`` das movimentações do
+    ``cpopg`` do eSAJ) ou a lista deles (as ``pecas`` do ``cpopg``), e basta um
+    faltar. O arquivo conta como no download avulso, por
     :func:`~juscraper.core.download.arquivo_ja_baixado`.
     """
-    gravado = retomada.valor_gravado(posicao, coluna_caminho)
-    caminhos = gravado if isinstance(gravado, list) else [gravado]
+    caminhos = [
+        caminho
+        for celula in retomada.valores_gravados(posicao, coluna_caminho, tabela)
+        for caminho in (celula if isinstance(celula, list) else [celula])
+    ]
     return any(not celula_vazia(caminho) and not arquivo_ja_baixado(Path(str(caminho))) for caminho in caminhos)
 
 
