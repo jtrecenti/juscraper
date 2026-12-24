@@ -59,11 +59,19 @@ class NaRetomada(NamedTuple):
         motivo_das_pecas: Dado o CNJ limpo, o motivo da peça que falhou por
             motivo passageiro no processo baixado (os PDFs de ``download_pecas``
             do ``cpopg``); ``None`` sem peças.
+        refazer: O ``refazer`` do laço de itens: o processo gravado sem falha
+            que é pedido de novo (o PDF de ``download_pecas`` que sumiu do
+            destino); ``None`` sem peças.
+        sem_dados: O ``sem_dados`` do laço de itens, pela primeira tabela do
+            processo: a consulta refeita sem os dados dele não apaga as
+            tabelas gravadas; ``None`` no ``cposg`` do TJSP.
     """
 
     retomada: Retomada
     tabela_do_processo: TabelaDoProcesso
     motivo_das_pecas: Callable[[str], str | None] | None = None
+    refazer: Callable[[Retomada, int], bool] | None = None
+    sem_dados: Callable[[pd.DataFrame], bool] | None = None
 
 
 def motivo_do_processo(erro: BaseException) -> str:
@@ -112,6 +120,10 @@ def baixar_processos(
     limpo) dá o motivo da peça que falhou por motivo passageiro no processo
     baixado (os PDFs de ``download_pecas`` do ``cpopg``): ele vai para o
     índice, e não para a tabela, e a retomada pede o processo de novo.
+    ``na_retomada.refazer`` pede de novo também o processo gravado sem
+    falha cujo PDF sumiu, e, com ``na_retomada.sem_dados``, a consulta
+    refeita que falha ou não acha o processo gravado com os dados (mesmo
+    ``nao_encontrado``, que é definitivo) mantém as tabelas dele, com aviso.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo nesta
@@ -207,19 +219,17 @@ def _baixar_na_retomada(
     na_retomada: NaRetomada,
 ) -> None:
     """O laço de :func:`baixar_processos` com ``na_retomada``."""
-    retomada, tabela_do_processo, motivo_das_pecas = na_retomada
-
     def consultar(id_cnj: str) -> _Processo:
         falha = _baixar_um(id_cnj, baixar, logger)
-        if falha is not None or motivo_das_pecas is None:
+        if falha is not None or na_retomada.motivo_das_pecas is None:
             return _Processo(falha)
-        return _Processo(None, motivo_das_pecas(clean_cnj(str(id_cnj))))
+        return _Processo(None, na_retomada.motivo_das_pecas(clean_cnj(str(id_cnj))))
 
     def tabela(id_cnj: object, processo: _Processo) -> pd.DataFrame | dict[str, pd.DataFrame]:
         do_processo = pasta / clean_cnj(id_cnj) if numero_de_processo_valido(id_cnj) else None
         sem_arquivo = {} if processo.motivo is None else {chave_do_registro(id_cnj): processo.motivo}
         arquivos = sorted(do_processo.rglob("*.html")) if do_processo is not None and not sem_arquivo else []
-        tabelas = tabela_do_processo(arquivos, sem_arquivo)
+        tabelas = na_retomada.tabela_do_processo(arquivos, sem_arquivo)
         # Só depois da leitura, que já tem o que vai para a pasta: o erro inesperado do parse sobe
         # com os arquivos do processo no lugar, para o diagnóstico.
         if do_processo is not None:
@@ -238,8 +248,10 @@ def _baixar_na_retomada(
             tabela_do_item=tabela,
             motivo_na_pasta=_Processo.motivo_na_pasta,
             valido=numero_de_processo_valido,
+            refazer=na_retomada.refazer,
+            sem_dados=na_retomada.sem_dados,
         ),
-        retomada=retomada,
+        retomada=na_retomada.retomada,
         descricao="Baixando processos",
     )
 

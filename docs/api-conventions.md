@@ -1601,10 +1601,16 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     processo não apaga a linha gravada: ela fica na pasta, sai um
     `UserWarning` com o CNJ e o motivo, e a retomada seguinte pede o
     processo de novo enquanto ele ainda precisar ser refeito;
+  - no `cpopg` e no `cpopg_download` com `download_pecas=True` do eSAJ
+    (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), o processo gravado com um PDF de
+    `caminho_documento` que não está mais no caminho gravado é consultado
+    de novo, e só os PDFs que faltam são baixados; no `cpopg` do eSAJ, com
+    ou sem peças, a consulta refeita que falha ou não acha o processo
+    mantém as tabelas gravadas (ver abaixo; no `cposg` do TJSP, não);
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 
-  No `cpopg` do eSAJ (TJSP, TJAC, TJAL, TJAM e TJCE) e no `cposg` do TJSP,
+  No `cpopg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) e no `cposg` do TJSP,
   cada processo é baixado para uma pasta temporária, lido e gravado na
   pasta de `retomada` como tabelas, e não como arquivos HTML. O motivo de
   falha de cada processo vai para o índice da pasta, e não para
@@ -1629,6 +1635,23 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     processo de novo (o motivo vai para o índice da pasta, e não para a
     tabela, cujo `motivo_falha` fica vazio), e só os PDFs que faltam são
     baixados: os que já estão em `diretorio`, não.
+  - O processo gravado com um PDF que não está mais no caminho gravado em
+    `caminho_documento` (porque foi apagado ou movido) também é pedido de
+    novo, e só os PDFs que faltam são baixados quando a retomada grava na
+    mesma pasta dos PDFs (o mesmo `diretorio`; no `cpopg_download` sem
+    `diretorio`, o mesmo `download_path` do construtor, pois sem ele cada
+    raspador grava numa pasta temporária nova e baixa todos os PDFs do
+    processo de novo). Com `retomada`, o `caminho_documento` vai para a
+    pasta como caminho absoluto, e retomar de outra pasta corrente acha os
+    PDFs gravados; sem `retomada`, ele continua como o `diretorio` passado.
+    No TJMS, cada processo pedido de novo passa de novo pelo reCAPTCHA,
+    com o Chrome aberto.
+  - Se a consulta refeita de um processo gravado com os dados (com PDF
+    apagado, com PDF de falha passageira ou com um arquivo de incidente que
+    o parse recusou) falha ou não acha o processo (mesmo `nao_encontrado`),
+    as tabelas gravadas ficam como estavam, sai um `UserWarning` com o CNJ
+    e o motivo, e a retomada seguinte pede o processo de novo enquanto o
+    PDF faltar ou o motivo passageiro seguir.
   - Se a leitura de um processo falha com um erro inesperado, o erro sobe
     como `ColetaParcialError` (ou como ele mesmo, se nada foi gravado
     ainda), e os arquivos desse processo ficam na pasta da chamada dentro

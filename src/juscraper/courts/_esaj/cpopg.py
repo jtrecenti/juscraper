@@ -32,6 +32,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
+from ...core.failures import COLUNA_MOTIVO_FALHA
+from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import (
     OpcoesDaPasta,
     Retomada,
@@ -118,6 +120,19 @@ def _pdf_baixado(pasta_processo: Path, documento: str) -> str | None:
     return str(pdf) if pdf_ja_baixado(pdf) else None
 
 
+def _sem_o_processo(basicos: pd.DataFrame) -> bool:
+    """Se ``basicos`` do processo não tem linha lida, só a de falha: o ``sem_dados`` do lote da retomada.
+
+    É a consulta que não achou o processo (``nao_encontrado``), a que falhou
+    e a cujo arquivo o parse recusou (:func:`~.cpopg_parse.tabelas_do_processo`).
+    """
+    return bool(basicos[COLUNA_MOTIVO_FALHA].notna().all())
+
+
+_pdf_sumiu = functools.partial(arquivo_sumiu, "caminho_documento", tabela="movimentacoes")
+"""O ``refazer`` do lote com peças: o processo gravado com um PDF de ``caminho_documento`` que sumiu do destino."""
+
+
 def _com_documentos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """As ``tabelas`` do parse com o PDF que ``download_pecas`` gravou junto do HTML em ``caminho_documento``.
 
@@ -193,8 +208,12 @@ class EsajCpopgScraper(EsajSearchScraper):
             retomada: Pasta da coleta retomável: repetida com os mesmos
                 argumentos e a mesma pasta, a chamada consulta só os processos
                 que faltam ou que falharam por motivo passageiro
-                (``nao_encontrado`` e ``entrada_invalida`` ficam). Ver
-                "Coleta retomável" em ``docs/api-conventions.md``.
+                (``nao_encontrado`` e ``entrada_invalida`` ficam) e, com
+                ``download_pecas``, os gravados com um PDF que sumiu de
+                ``diretorio`` (no TJMS, cada um com o reCAPTCHA). A consulta
+                refeita que falha ou não acha o processo gravado com os dados
+                mantém as tabelas dele, com aviso. Ver "Coleta retomável" em
+                ``docs/api-conventions.md``.
 
         Raises:
             pydantic.ValidationError: Quando ``download_pecas`` não combina com
@@ -400,14 +419,18 @@ class EsajCpopgScraper(EsajSearchScraper):
 
         Com ``download_pecas``, os PDFs vão direto para ``diretorio`` (ou
         ``base``), onde o já baixado não é pedido de novo, e o processo cuja
-        peça falhou por motivo passageiro é pedido de novo na retomada
-        (:func:`~.falhas_processo.baixar_processos`). O ``diretorio`` passado entra na
-        busca da pasta, resolvido: o ``cpopg`` e o ``cpopg_download`` com os
-        mesmos argumentos usam a mesma pasta, e o ``download_path`` temporário
-        de cada raspador não a prende a uma sessão.
+        peça falhou por motivo passageiro, ou cujo PDF sumiu do destino, é
+        pedido de novo na retomada (:func:`~.falhas_processo.baixar_processos`).
+        Com ou sem peças, a consulta refeita que falha ou não acha o processo
+        gravado com os dados mantém as tabelas dele, com aviso. No TJMS, cada consulta refeita passa de novo pelo
+        reCAPTCHA. O ``caminho_documento`` vai para a pasta resolvido, e o
+        ``diretorio`` passado entra resolvido na busca da pasta: o ``cpopg`` e o
+        ``cpopg_download`` com os mesmos argumentos usam a mesma pasta, o
+        ``download_path`` temporário de cada raspador não a prende a uma
+        sessão, e retomar de outra pasta corrente acha os PDFs gravados.
         """
-        destino = (diretorio or base) if inp.download_pecas else None
-        na_busca = str(Path(diretorio).resolve()) if inp.download_pecas and diretorio is not None else None
+        destino = str(Path(diretorio or base).resolve()) if inp.download_pecas else None
+        na_busca = destino if diretorio is not None else None
 
         def baixar(raiz: str, retomada: Retomada | None) -> object:
             def tabela_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
@@ -416,7 +439,14 @@ class EsajCpopgScraper(EsajSearchScraper):
                     tabelas["movimentacoes"] = _apontar_documentos(tabelas["movimentacoes"], raiz, destino)
                 return tabelas
 
-            na_retomada = None if retomada is None else NaRetomada(retomada, tabela_do_processo)
+            na_retomada = None if retomada is None else NaRetomada(
+                retomada,
+                tabela_do_processo,
+                # Sem peças, a pasta não guarda caminho de arquivo, e a consulta refeita é só a de motivo passageiro,
+                # que também pode ser a do processo gravado com os dados (o arquivo do incidente que o parse recusou).
+                refazer=None if destino is None else _pdf_sumiu,
+                sem_dados=_sem_o_processo,
+            )
             return self._baixar_cpopg(inp, raiz, na_retomada=na_retomada, pasta_pecas=destino)
 
         return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})
