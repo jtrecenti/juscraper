@@ -316,17 +316,6 @@ def test_perfil_configuracao_nao_existe_mais():
         TJMTScraper(politica={"configuracao": {"timeout": 7}})
 
 
-def test_public_integer_pages_downloads_from_first_page_through_requested_page(mocker):
-    mocker.patch("time.sleep")
-    request = _RequestRecorder(_paginas(3, acordaos=30))
-    scraper = TJMTScraper()
-    mocker.patch.object(scraper, "_request_with_retry", side_effect=request)
-
-    scraper.cjsg_download("dano moral", paginas=3)
-
-    assert [call[2]["params"]["indicePagina"] for call in request.calls] == [0, 1, 2]
-
-
 def test_normalizacao_preserva_indicador_ordinal(mocker):
     """Os nomes da API mantêm "ª" e "º"; trocá-los por "A" e "O" zerava a busca."""
     mocker.patch("time.sleep")

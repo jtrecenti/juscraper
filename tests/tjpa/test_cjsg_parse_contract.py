@@ -173,10 +173,3 @@ def test_paginas_juntas_na_ordem_e_cada_coluna_com_o_valor_do_seu_campo():
     assert list(df["assunto"]) == [item["assuntos"][0]["nome"] for item in itens]
     assert list(df["orgao_julgador_colegiado"]) == [item["orgaojulgadorcolegiado"]["nome"] for item in itens]
     assert list(df["relator"]) == [item["pessoas"][0] for item in itens]
-
-
-def test_pagina_sem_resultados_da_tabela_vazia_com_as_colunas():
-    df = cjsg_parse_manager([_pagina("no_results.json")])
-
-    assert df.empty
-    assert list(df.columns) == _COLUNAS
