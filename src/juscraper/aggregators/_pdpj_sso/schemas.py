@@ -10,6 +10,7 @@ class InputAuthGovbrBase(BaseModel):
     timeout: float = Field(default=300.0, gt=0)
     salvar: bool = True
     navegador: str | None = None
+    manter_login: bool = False
 
     model_config = ConfigDict(
         extra="forbid",

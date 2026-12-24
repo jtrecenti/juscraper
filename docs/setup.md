@@ -108,6 +108,55 @@ O login precisa de um navegador com janela, então não funciona no Google Colab
 nem em CI. Nesses ambientes, passe o token para `auth(token)` ou defina a
 variável de ambiente `PDPJ_JWT` (o JusBR aceita também `JUSBR_JWT`).
 
+### Consultas longas: o login que não vence
+
+O token de acesso vale por pouco tempo e é renovado sozinho, mas a renovação
+depende da sessão aberta no login do PJe, que acaba algumas horas depois. Nas
+medições de 22 a 24 de dezembro de 2026, de uma conexão residencial:
+
+| Login | Quanto durou |
+|-------|--------------|
+| `auth_govbr()` | a renovação tentada com 9,8 h falhou; com 12 h, a sessão já tinha acabado |
+| `auth_govbr(manter_login=True)` | renovou com 12,25 h, 24,4 h e 51,6 h; não tem prazo de validade e vale até ser revogado |
+
+Para uma coleta que passa de umas 9 horas (milhares de processos, ou um
+programa que roda por dias), use `manter_login=True`:
+
+```python
+import juscraper as jus
+
+pdpj = jus.scraper("pdpj")
+pdpj.auth_govbr(manter_login=True)
+```
+
+Logo depois do login, ainda com a sessão aberta, o juscraper pede ao login do
+PJe um token offline: um token de renovação que não morre com a sessão. O token
+de acesso dele vale 8 horas e é renovado sozinho, como o outro; a cada
+renovação, o token offline é trocado por um novo, gravado no lugar do anterior.
+Ele vale para o JusBR e para o PDPJ. Se o pedido falhar, o login não falha:
+segue com o token comum e um aviso que diz o motivo.
+
+**O risco.** Com `salvar=True` (o padrão), o token offline fica no arquivo
+`~/.config/juscraper/pdpj_token.json`. Quem copiar esse arquivo consulta o JusBR
+e o PDPJ em seu nome, sem senha e sem prazo, até você revogar o token. O
+arquivo só pode ser lido pelo seu usuário, mas cópias de segurança, pastas
+sincronizadas na nuvem e computadores compartilhados podem levá-lo adiante.
+Para não gravar nada no disco, use `auth_govbr(manter_login=True,
+salvar=False)`: o login dura enquanto o programa estiver aberto.
+
+**Como revogar.** Ao terminar a coleta, chame `sair()`:
+
+```python
+pdpj.sair()
+```
+
+O `sair()` encerra no login do PJe a sessão do token de renovação desta
+instância e a do cache, e apaga o arquivo. Depois disso, nenhuma instância
+renova mais o token; o token de acesso já emitido pode valer até vencer (até
+8 horas). Se o login do PJe não responder, o `sair()` levanta um erro e
+mantém o arquivo, para você tentar de novo. A variável de ambiente `PDPJ_JWT`
+não é mexida.
+
 ## Portais bloqueados
 
 Os portais abaixo bloqueiam o raspador inteiro ou um dos seus métodos. Cada

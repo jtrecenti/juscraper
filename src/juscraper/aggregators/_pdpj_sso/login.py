@@ -21,10 +21,11 @@ from ...core.exceptions import ExtraAusenteError, importando_extra
 from ...core.navegador import SessaoDoNavegador, contexto_por_cdp, localizar_navegador, primeira_pagina
 from ...core.thread_interrompivel import rodar_em_thread_interrompivel
 from .credencial import CredencialPdpj, ler_exp
+from .offline import URL_COOKIES_SSO
 
 if TYPE_CHECKING:  # pragma: no cover - so o verificador de tipos le este bloco
     # So para anotar: o Playwright e dependencia opcional, importada em ``_obter_credencial``.
-    from playwright.sync_api import Page, Request, Response
+    from playwright.sync_api import BrowserContext, Page, Request, Response
 
 logger = logging.getLogger(__name__)
 
@@ -44,12 +45,21 @@ TIMEOUT_NAVEGACAO = 30.0
 _JANELA_FECHADA = "A janela do navegador foi fechada antes de o login terminar."
 
 
-def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None) -> CredencialPdpj:
+def obter_credencial_govbr(
+    timeout: float = 300.0,
+    navegador: str | None = None,
+    *,
+    cookies_do_sso: list[dict[str, Any]] | None = None,
+) -> CredencialPdpj:
     """Abre o portal de serviços do PDPJ, espera o login e devolve a credencial.
 
     Args:
         timeout: Segundos para a pessoa concluir o login.
         navegador: Executável do Chrome, Chromium ou Edge; ``None`` procura um instalado.
+        cookies_do_sso: Lista que recebe os cookies da sessão do SSO, copiados
+            logo depois do login, antes de o navegador fechar; o pedido do
+            token offline (``offline.pedir_token_offline``) precisa deles. Fica
+            vazia quando o navegador fecha antes da cópia. ``None`` não copia.
 
     Returns:
         Access token e, quando o SSO o entrega ao navegador, refresh token.
@@ -62,13 +72,18 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
     # Ctrl-C, o navegador e encerrado daqui mesmo: o worker pode estar preso num ``goto``.
     sessao = SessaoDoNavegador()
     return rodar_em_thread_interrompivel(
-        lambda: _obter_credencial(timeout, navegador, sessao),
+        lambda: _obter_credencial(timeout, navegador, sessao, cookies_do_sso),
         nome="govbr",
         ao_interromper=sessao.cancelar_e_fechar,
     )
 
 
-def _obter_credencial(timeout: float, navegador: str | None, sessao: SessaoDoNavegador) -> CredencialPdpj:
+def _obter_credencial(
+    timeout: float,
+    navegador: str | None,
+    sessao: SessaoDoNavegador,
+    cookies_do_sso: list[dict[str, Any]] | None = None,
+) -> CredencialPdpj:
     # Import tardio: o Playwright e dependencia opcional, do extra ``navegador``.
     with importando_extra(ExtraAusenteError(
         "playwright",
@@ -86,7 +101,23 @@ def _obter_credencial(timeout: float, navegador: str | None, sessao: SessaoDoNav
         page = primeira_pagina(context)
         inicio = time.monotonic()
         _navegar(page, _timeout_de_navegacao(inicio + timeout, inicio), playwright.TimeoutError)
-        return _esperar_credencial(page, captura, timeout, sessao.cancelar, playwright.Error)
+        credencial = _esperar_credencial(page, captura, timeout, sessao.cancelar, playwright.Error)
+        if cookies_do_sso is not None:
+            # Ainda dentro do ``with``: na saida dele o navegador fecha, e com ele os cookies.
+            _copiar_cookies_do_sso(context, cookies_do_sso, playwright.Error)
+        return credencial
+
+
+def _copiar_cookies_do_sso(
+    context: BrowserContext, destino: list[dict[str, Any]], erro_do_navegador: type[Exception]
+) -> None:
+    """Acrescenta a ``destino`` os cookies do SSO; o navegador que já fechou deixa ``destino`` como está."""
+    try:
+        cookies = context.cookies(URL_COOKIES_SSO)
+    except erro_do_navegador as exc:
+        logger.debug("Os cookies do SSO nao puderam ser lidos (%s).", type(exc).__name__)
+        return
+    destino.extend(dict(cookie) for cookie in cookies)
 
 
 class _Captura:

@@ -11,8 +11,12 @@ from ...core.exceptions import FalhaDeAutenticacaoError
 from ...core.sessao import CompressaoNaoSuportadaError, nova_sessao
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
-# URL do endpoint do SSO que emite e renova o access token.
-URL_EMISSAO = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/token"
+# Endpoints OpenID Connect do SSO do PJe.
+URL_SSO = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect"
+# O que emite e renova o access token.
+URL_EMISSAO = f"{URL_SSO}/token"
+# O que encerra a sessao do refresh token, que deixa de renovar.
+URL_LOGOUT = f"{URL_SSO}/logout"
 # Cliente publico do portal de servicos: o Keycloak nao exige segredo na troca.
 CLIENT_ID = "portalexterno-frontend"
 
@@ -81,6 +85,37 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
         raise RenovacaoPdpjError(f"{_MENSAGEM_RECUSA} (resposta sem access_token)")
     # O Keycloak pode rotacionar o refresh token; sem um novo, o antigo segue valendo.
     return CredencialPdpj(access, dados.get("refresh_token") or refresh_token)
+
+
+def revogar(refresh_token: str, timeout: float = 30.0) -> bool:
+    """Encerra no SSO a sessão do refresh token: as renovações seguintes são recusadas.
+
+    Returns:
+        ``True`` quando o SSO revogou a sessão; ``False`` quando ele recusou o
+            refresh token (HTTP 400 ou 401), que já não valia.
+
+    Raises:
+        SsoPdpjIndisponivelError: Em erro de rede ou outro erro HTTP do SSO; a
+            sessão pode continuar valendo, e repetir a chamada pode resolver.
+    """
+    try:
+        with nova_sessao() as sessao:
+            resposta = sessao.post(
+                URL_LOGOUT, data={"client_id": CLIENT_ID, "refresh_token": refresh_token}, timeout=timeout,
+            )
+    except (requests.RequestException, CompressaoNaoSuportadaError) as exc:
+        raise SsoPdpjIndisponivelError(
+            f"O SSO do PJe nao respondeu ao encerrar a sessao ({type(exc).__name__}); tente de novo."
+        ) from exc
+    # Medido entre 22 e 24/12/2026: o logout que revoga responde 204, e a
+    # renovacao seguinte com o mesmo refresh da 400 ``invalid_grant``.
+    if resposta.status_code in _STATUS_RECUSA:
+        return False
+    if not resposta.ok:
+        raise SsoPdpjIndisponivelError(
+            f"O SSO do PJe respondeu HTTP {resposta.status_code} ao encerrar a sessao; tente de novo."
+        )
+    return True
 
 
 class AuthPdpj(requests.auth.AuthBase):

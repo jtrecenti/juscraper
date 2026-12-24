@@ -63,7 +63,7 @@ ORDEM_CANONICA = ("cpopg", "cposg", "cjsg", "cjpg")
 # (``tests/schemas/_registro.py``) leem daqui; ``tests/test_tabela_cobertura.py``
 # reprova o nome que nenhum raspador tem mais.
 CONFIGURACAO = frozenset({"close", "set_download_path", "set_verbose"})
-AUTENTICACAO = frozenset({"auth", "auth_govbr"})
+AUTENTICACAO = frozenset({"auth", "auth_govbr", "sair"})
 # As listas de valores aceitos nos filtros (família eSAJ e eproc do TJSP) e os catálogos do TSE.
 LISTAS_DE_VALORES = frozenset(
     {

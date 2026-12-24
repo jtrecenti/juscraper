@@ -23,7 +23,7 @@ def test_instala_a_credencial_com_renovacao_e_grava_o_cache(mocker, scraper):
 
     assert scraper.auth_govbr(timeout=60) is True
 
-    login.assert_called_once_with(timeout=60, navegador=None)
+    login.assert_called_once_with(timeout=60, navegador=None, cookies_do_sso=None)
     assert scraper.token == credencial.access_token
     assert scraper.session.auth.credencial == credencial
     assert carregar_credencial_cache() == credencial
@@ -137,7 +137,7 @@ def test_timeout_e_navegador_chegam_ao_login(mocker, scraper, kwargs, navegador)
 
     scraper.auth_govbr(**kwargs)
 
-    login.assert_called_once_with(timeout=300.0, navegador=navegador)
+    login.assert_called_once_with(timeout=300.0, navegador=navegador, cookies_do_sso=None)
 
 
 def test_login_salvo_renova_pelo_cache_e_grava_as_renovacoes(mocker, scraper):

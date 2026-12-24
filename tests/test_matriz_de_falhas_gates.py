@@ -60,6 +60,13 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     "aggregators/_pdpj_sso/renovacao.py:renovar": (
         "a falha de rede do SSO vira SsoPdpjIndisponivelError, que propaga como falha de autenticação"
     ),
+    "aggregators/_pdpj_sso/renovacao.py:revogar": (
+        "a falha de rede do SSO no logout vira SsoPdpjIndisponivelError, que propaga do sair()"
+    ),
+    "aggregators/_pdpj_sso/offline.py:pedir_token_offline": (
+        "a falha de rede do SSO vira TokenOfflineError, que o auth_govbr(manter_login=True) troca por aviso, "
+        "porque o login do portal já deu certo"
+    ),
     "core/exceptions.py:importando_extra": "traduz o ImportError do extra em ExtraAusenteError, que propaga",
     "utils/varios_tribunais.py:cjsg_em_varios": (
         "jus.cjsg: cada tribunal é um portal à parte, e a falha de um (também a que a matriz propaga ou encerra, "
