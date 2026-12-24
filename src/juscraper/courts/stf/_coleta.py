@@ -26,6 +26,7 @@ import math
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from functools import partial
 from typing import TYPE_CHECKING
 
 from ...common.avisos import avisar
@@ -174,7 +175,10 @@ class Coleta:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
         brutos = baixar_com_retomada(self.inp, tribunal="STF", metodo="listar_decisoes", baixar=self._baixar)
         return tabela_da_retomada(
-            brutos, tabela_de_decisoes, tribunal="STF", metodo="listar_decisoes",
+            brutos,
+            partial(tabela_de_decisoes, com_inteiro_teor=self.inp.incluir_inteiro_teor),
+            tribunal="STF",
+            metodo="listar_decisoes",
         )
 
     def _baixar(self, retomada: Retomada | None) -> list[dict]:
@@ -231,6 +235,7 @@ class Coleta:
             pagina=page,
             tamanho_pagina=size,
             reference_time=self.referencia if self.selecao is None else None,
+            incluir_inteiro_teor=self.inp.incluir_inteiro_teor,
         )
         payload["track_total_hits"] = True
         payload["aggs"] = {}

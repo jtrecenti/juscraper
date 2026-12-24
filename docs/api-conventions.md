@@ -115,7 +115,9 @@ do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
 - No STF, no TJDFT e no TSE, `"inteiro_teor"` acrescenta o texto completo aos campos
   da busca padrão, como faz a opção do portal. Essa busca padrão já vai além
   da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes;
-  no TJDFT, o *espelho* do acórdão.
+  no TJDFT, o *espelho* do acórdão. O STF só tem o texto completo, em regra,
+  dos acórdãos julgados de 2012 em diante (ver
+  [Condutas dos sistemas](condutas-dos-sistemas.md)).
 - No TJRS, `"inteiro_teor"` não acha as decisões do eproc, o sistema em que o
   tribunal passou a julgar a partir de 2019, e a busca que chega a esse
   período emite um `SemInteiroTeorDoEprocWarning` (ver
@@ -2552,6 +2554,15 @@ aviso.
     `DecisoesRepetidasWarning` (uma subclasse de `UserWarning` em
     `juscraper.courts.tjba.exceptions`) dá o número de linhas repetidas.
   - Mais em `docs/condutas-dos-sistemas.md`.
+
+### STF `listar_decisoes`
+
+- **O texto dos acórdãos é opcional.** Com `base="acordaos"`,
+  `incluir_inteiro_teor=True` traz o texto inteiro na coluna `inteiro_teor`,
+  com os mesmos pedidos e respostas cerca de seis vezes maiores. Quase todos os
+  julgados até 2011 vêm sem ele, com `None`. O das monocráticas já vem em
+  `decisao_texto`, e a opção com `base="decisoes"` levanta `ValidationError`
+  (ver a [página do STF](stf.md)).
 
 ### TJPR `cjsg`
 

@@ -269,14 +269,20 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento. A ``ementa`` só vem nos acórdãos; o texto
-                das monocráticas sai em ``decisao_texto``. O restante do
-                ``_source`` da API sai com o nome dela.
+                inteiro das monocráticas sai em ``decisao_texto``. O dos acórdãos
+                (ementa, relatório, votos e extrato de ata) sai em
+                ``inteiro_teor``, só com ``incluir_inteiro_teor=True``; é
+                ``None`` em quase todos os julgados até 2011, de que o índice do
+                STF não tem o texto. O restante do ``_source`` da API sai com o
+                nome dela.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> stf = jus.scraper("stf")
             >>> df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=1,
             ...                          data_publicacao_fim="20/08/2023")
+            >>> acordaos = stf.listar_decisoes("pejotização", base="acordaos", paginas=1,
+            ...                                tamanho_pagina=50, incluir_inteiro_teor=True)
         """
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(

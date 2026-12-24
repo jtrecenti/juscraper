@@ -1,0 +1,152 @@
+{
+ "result": {
+  "took": 8,
+  "timed_out": false,
+  "_shards": {
+   "total": 5,
+   "successful": 5,
+   "skipped": 0,
+   "failed": 0
+  },
+  "hits": {
+   "total": {
+    "value": 1,
+    "relation": "eq"
+   },
+   "max_score": null,
+   "hits": [
+    {
+     "_index": "jurisprudencia-idx20230518",
+     "_id": "despacho1788313",
+     "_score": 40.81338,
+     "_source": {
+      "base": "decisoes",
+      "id": "despacho1788313",
+      "dg_unique": "despacho1788313",
+      "titulo": "ADI 7872",
+      "ministro_facet": [
+       "NUNES MARQUES"
+      ],
+      "procedencia_geografica_completo": "RO - RONDÔNIA",
+      "procedencia_geografica_pais_sigla": "BR",
+      "procedencia_geografica_uf_sigla": "RO",
+      "procedencia_geografica_uf_extenso": "Rondônia",
+      "processo_codigo_completo": "ADI 7872",
+      "processo_classe_processual_unificada_extenso": "AÇÃO DIRETA DE INCONSTITUCIONALIDADE",
+      "processo_classe_processual_unificada_classe_sigla": "ADI",
+      "processo_classe_processual_unificada_incidente_sigla": null,
+      "processo_numero": 7872,
+      "julgamento_data": "2026-06-08",
+      "publicacao_data": "2026-06-11",
+      "is_decisao_presidencia": false,
+      "relator_processo_nome": "NUNES MARQUES",
+      "presidente_nome": null,
+      "relator_decisao_nome": null,
+      "decisao_texto": "DECISÃO\n\n1. Associação Nacional dos Agentes de Trânsito do Brasil (AGTBrasil) ajuizou ação direta, com pedido de medida cautelar, em face dos arts. 1º, segunda parte, 2º, 4º, 6º, 7º, 8º e 9º da Lei n. 6.143, de 29 de agosto de 2025, do Estado de Rondônia, bem como os respectivos anexos I, II, III e V, que altera o Plano de Carreira, Cargos e Remuneração dos servidores do Departamento Estadual de Trânsito de Rondônia (Detran/RO).\n\nA Associação dos Agentes de Trânsito de Rondônia - AGETRAN-RO, mediante a petição (eDoc 59), requer a admissão no feito, na qualidade de amicus curiae.  Alega afinidade entre a matéria em apreço e os objetivos da instituição, destacando o impacto dos agentes de transito no Estado de Rondônia.\n \n2. A requerente preenche os requisitos para ingressar no processo, na condição de amicus curiae, de acordo com a jurisprudência desta Corte – relevância da controvérsia, representatividade da interessada e liame das finalidades institucionais com o objeto da ação.\n\nDada a importância da pluralização de atores na jurisdição constitucional, com o intuito de colaborar com a justiça, é pertinente a intervenção da entidade.\n\n3. Admito, com base no art. 7º, § 2º, da Lei n. 9.868, de 10 de novembro de 1999, a Associação dos Agentes de Trânsito de Rondônia - AGETRAN-RO como  amicus curiae nesta ação direta de inconstitucionalidade.\n\n4. Publique-se. \n\nBrasília, 8 de junho de 2026.\n\nMinistro NUNES MARQUES\nRelator\nDocumento assinado digitalmente",
+      "partes_lista_texto": "REQTE.(S)           : ASSOCIACAO NACIONAL DOS AGENTES DE TRANSITO DO BRASIL - AGTBRASIL\r\nADV.(A/S)           : Advogado Ficticio 1\r\nINTDO.(A/S)         : GOVERNADOR DO ESTADO DE RONDÔNIA\r\nPROC.(A/S)(ES)      : PROCURADOR-GERAL DO ESTADO DE RONDÔNIA\r\nINTDO.(A/S)         : ASSEMBLEIA LEGISLATIVA DO ESTADO DE RONDÔNIA\r\nADV.(A/S)           : PROCURADOR-GERAL DA ASSEMBLEIA LEGISLATIVA DO ESTADO DE RONDÔNIA\r\nAM. CURIAE.         : SINDICATO DOS SERV DO DEP EST DE TRANS DO ESTADO DE RON\r\nADV.(A/S)           : Advogado Ficticio 2 E OUTRO(A/S)\r\nAM. CURIAE.         : AGETRAN - ASSOCIACAO DOS AGENTES DE TRANSITO DE RO\r\nADV.(A/S)           : Advogado Ficticio 3\r\nADV.(A/S)           : Advogado Ficticio 4",
+      "inteiro_teor_url": "http://portal.stf.jus.br/processos/downloadPeca.asp?id=15387894787&ext=.pdf",
+      "acompanhamento_processual_url": "https://portal.stf.jus.br/processos/listarProcessos.asp?numeroProcesso=7872&classe=ADI",
+      "dje_url": "https://portal.stf.jus.br/servicos/dje/listarDiarioJustica.asp?tipoPesquisaDJ=AP&numero=7872&classe=ADI",
+      "documental_publicacao_lista_texto": "PROCESSO ELETRÔNICO\r\nDJe-s/n DIVULG 10/06/2026 PUBLIC 11/06/2026",
+      "documental_decisao_mesmo_sentido_lista_texto": "ADI 7872 PROCESSO ELETRÔNICO\n      JULG-08/06/2026 UF-RO MIN-NUNES MARQUES\n      DJe-s/n DIVULG 11/06/2026 PUBLIC 12/06/2026",
+      "documental_decisao_mesmo_sentido_lista_html": "<a onclick=\"openPopup('http://portal.stf.jus.br/processos/downloadPeca.asp?id=15388896771&ext=.pdf')\" class=\"urls\">ADI 7872</a> PROCESSO ELETRÔNICO\n      JULG-08/06/2026 UF-RO MIN-NUNES MARQUES\n      DJe-s/n DIVULG 11/06/2026 PUBLIC 12/06/2026",
+      "documental_decisao_mesmo_sentido_is_secundario": false,
+      "documental_legislacao_citada_texto": [
+       "LEG-EST   LEI-009868 ANO-1999\n    ART-00007 PAR-00002\n    LEI ORDINÁRIA, RO\n\n",
+       "LEG-EST   LEI-006143 ANO-2025\n    ART-00001 ART-00002 ART-00004 ART-00006\n    ART-00007 ART-00008 ART-00009\n    LEI ORDINÁRIA, RO"
+      ],
+      "documental_indexacao_texto": null,
+      "documental_observacao_html": "30/06/2026\nLegislação feita por: (BRC)",
+      "documental_observacao_texto": "30/06/2026\nLegislação feita por: (BRC)",
+      "documental_doutrina_texto": null,
+      "externo_seq_objeto_incidente": 7361062,
+      "dg_atualizado_em": "2026-08-03T17:59:00.951134",
+      "ods_onu": [
+       "8"
+      ]
+     },
+     "sort": [
+      40.81338,
+      "despacho1788313"
+     ]
+    }
+   ]
+  },
+  "aggregations": {
+   "processo_classe_processual_unificada_classe_sigla_agg": {
+    "doc_count": 1,
+    "processo_classe_processual_unificada_classe_sigla_agg": {
+     "doc_count_error_upper_bound": 0,
+     "sum_other_doc_count": 0,
+     "buckets": [
+      {
+       "key": "ADI",
+       "doc_count": 1
+      }
+     ]
+    }
+   },
+   "orgao_julgador_agg": {
+    "doc_count": 1,
+    "orgao_julgador_agg": {
+     "doc_count_error_upper_bound": 0,
+     "sum_other_doc_count": 0,
+     "buckets": []
+    }
+   },
+   "procedencia_geografica_uf_sigla_agg": {
+    "doc_count": 1,
+    "procedencia_geografica_uf_sigla_agg": {
+     "doc_count_error_upper_bound": 0,
+     "sum_other_doc_count": 0,
+     "buckets": [
+      {
+       "key": "RO",
+       "doc_count": 1
+      }
+     ]
+    }
+   },
+   "is_decisao_presidencia_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 1
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "base_agg": {
+    "buckets": {
+     "acordaos": {
+      "doc_count": 0
+     },
+     "decisoes": {
+      "doc_count": 1
+     },
+     "informativos": {
+      "doc_count": 0
+     },
+     "sumulas": {
+      "doc_count": 0
+     }
+    }
+   },
+   "ministro_facet_agg": {
+    "doc_count": 1,
+    "ministro_facet_agg": {
+     "doc_count_error_upper_bound": 0,
+     "sum_other_doc_count": 0,
+     "buckets": [
+      {
+       "key": "NUNES MARQUES",
+       "doc_count": 1
+      }
+     ]
+    }
+   }
+  }
+ },
+ "search_id": 1
+}

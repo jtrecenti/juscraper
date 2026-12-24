@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from juscraper.common.texto import normalizar_texto
+from juscraper.common.texto import clean_document_text, normalizar_texto
 from juscraper.core.tabelas import coerce_iso_date_columns, tabela
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
@@ -18,6 +18,9 @@ _RENOMEAR = {
     "publicacao_data": "data_publicacao",
 }
 
+CAMPO_INTEIRO_TEOR = "inteiro_teor_texto"
+"""O texto do acórdão no índice; as monocráticas não o têm."""
+
 #: Colunas da busca sem resultado. Com resultados, as colunas são as chaves do
 #: ``_source`` de cada documento; sem resultado, não há de onde lê-las, e saem
 #: só as canônicas de :data:`_RENOMEAR`.
@@ -28,8 +31,12 @@ def _normalizar_campo(chave: str, valor: object) -> object:
     r"""Normaliza os campos de texto corrido (``*_texto`` e ``acordao_ata``), que vem com ``\r\n``.
 
     Alguns, como ``documental_legislacao_citada_texto``, sao listas de textos.
-    Os ``*_html`` ficam como vem.
+    Os ``*_html`` ficam como vem. No inteiro teor, o ``\f`` que separa as páginas vira
+    quebra de linha, porque o ``DataFrame.to_excel`` recusa a célula com ele; o acórdão
+    sem texto no índice sai ``None``.
     """
+    if chave == CAMPO_INTEIRO_TEOR:
+        return clean_document_text(valor.replace("\f", "\n")) if isinstance(valor, str) else None
     if not (chave.endswith("_texto") or chave == "acordao_ata"):
         return valor
     if isinstance(valor, list):
@@ -52,22 +59,25 @@ def validate_search_response(response: dict) -> None:
 def parse_decisoes(respostas: list[dict]) -> list[dict]:
     """Uma linha por documento das respostas de busca, com as chaves de :data:`_RENOMEAR` renomeadas.
 
-    Os campos ``*_texto`` e ``acordao_ata`` passam por :func:`normalizar_texto`.
+    Os campos ``*_texto`` e ``acordao_ata`` passam por :func:`normalizar_texto`. O texto do
+    acórdão, pedido com ``incluir_inteiro_teor``, sai em ``inteiro_teor``.
     """
+    nomes = {**_RENOMEAR, CAMPO_INTEIRO_TEOR: "inteiro_teor"}
     return [
-        {_RENOMEAR.get(chave, chave): _normalizar_campo(chave, valor) for chave, valor in hit["_source"].items()}
+        {nomes.get(chave, chave): _normalizar_campo(chave, valor) for chave, valor in hit["_source"].items()}
         for resposta in respostas
         for hit in resposta["result"]["hits"]["hits"]
     ]
 
 
-def tabela_de_decisoes(linhas: list[dict]) -> pd.DataFrame:
+def tabela_de_decisoes(linhas: list[dict], *, com_inteiro_teor: bool = False) -> pd.DataFrame:
     """O DataFrame das linhas de :func:`parse_decisoes`, com ``data_julgamento`` e ``data_publicacao`` em ``date``.
 
-    Sem linha, vazio com :data:`COLUNAS_BUSCA_VAZIA`.
+    Sem linha, vazio com :data:`COLUNAS_BUSCA_VAZIA` e, ``com_inteiro_teor``, a coluna ``inteiro_teor``.
     """
+    colunas = [*COLUNAS_BUSCA_VAZIA, "inteiro_teor"] if com_inteiro_teor else COLUNAS_BUSCA_VAZIA
     return coerce_iso_date_columns(
-        tabela(linhas, COLUNAS_BUSCA_VAZIA), ["data_julgamento", "data_publicacao"], com_hora=True
+        tabela(linhas, colunas), ["data_julgamento", "data_publicacao"], com_hora=True
     )
 
 

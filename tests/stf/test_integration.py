@@ -49,14 +49,18 @@ def test_filtro_base_ao_vivo(contagem_acordaos):
 def test_filtro_buscar_em_ao_vivo(stf, contagem_acordaos):
     """O inteiro teor soma o campo à busca: o total sobe (18 para 107 em 17/12/2026).
 
-    A tabela não traz o inteiro teor, e a conferência é só pelo total; a página 1 confere a ``base``.
+    A conferência é só pelo total; a página 1 confere a ``base`` e o texto pedido com ``incluir_inteiro_teor``.
     """
     n = _total(stf.contar_decisoes("pejotização", base="acordaos", buscar_em="inteiro_teor"))
-    df = stf.listar_decisoes("pejotização", base="acordaos", buscar_em="inteiro_teor", paginas=1, tamanho_pagina=5)
+    df = stf.listar_decisoes(
+        "pejotização", base="acordaos", buscar_em="inteiro_teor", paginas=1, tamanho_pagina=5,
+        incluir_inteiro_teor=True, data_julgamento_inicio="01/01/2020", data_julgamento_fim="31/12/2024",
+    )
 
     assert n > _total(contagem_acordaos)
     assert len(df) == 5
     assert set(df["base"]) == {"acordaos"}
+    assert df["inteiro_teor"].str.contains("EXTRATO DE ATA").all()
 
 
 def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):

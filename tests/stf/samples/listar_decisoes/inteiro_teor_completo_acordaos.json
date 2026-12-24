@@ -1,0 +1,335 @@
+{
+ "result": {
+  "took": 12,
+  "timed_out": false,
+  "_shards": {
+   "total": 5,
+   "successful": 5,
+   "skipped": 0,
+   "failed": 0
+  },
+  "hits": {
+   "total": {
+    "value": 2,
+    "relation": "eq"
+   },
+   "max_score": null,
+   "hits": [
+    {
+     "_index": "jurisprudencia-idx20230518",
+     "_id": "sjur525122",
+     "_score": 45.177204,
+     "_ignored": [
+      "documental_observacao_html.keyword"
+     ],
+     "_source": {
+      "base": "acordaos",
+      "id": "sjur525122",
+      "dg_unique": "sjur525122",
+      "titulo": "ADI 3781 ED",
+      "ministro_facet": [
+       "NUNES MARQUES"
+      ],
+      "procedencia_geografica_pais_sigla": "BR",
+      "procedencia_geografica_uf_sigla": "CE",
+      "procedencia_geografica_uf_extenso": "Ceará",
+      "procedencia_geografica_completo": "CE - CEARÁ",
+      "processo_codigo_completo": "ADI 3781 ED",
+      "processo_numero": 3781,
+      "processo_classe_processual_unificada_sigla": "ADI-ED",
+      "processo_classe_processual_unificada_extenso": "EMB.DECL. NA AÇÃO DIRETA DE INCONSTITUCIONALIDADE",
+      "processo_classe_processual_unificada_classe_sigla": "ADI",
+      "processo_classe_processual_unificada_incidente_sigla": "ED",
+      "is_questao_ordem": false,
+      "is_repercussao_geral_admissibilidade": false,
+      "is_repercussao_geral_merito": false,
+      "is_repercussao_geral": false,
+      "is_processo_antigo": false,
+      "is_colac": false,
+      "colac_numero": null,
+      "colac_pagina": null,
+      "relator_processo_nome": "NUNES MARQUES",
+      "revisor_processo_nome": null,
+      "relator_acordao_nome": null,
+      "julgamento_data": "2025-02-17",
+      "orgao_julgador": "Tribunal Pleno",
+      "julgamento_is_sessao_virtual": null,
+      "publicacao_data": "2025-03-11",
+      "republicacao_data": null,
+      "ementa_texto": "Ementa: CONSTITUCIONAL. EMBARGOS DE DECLARAÇÃO EM AÇÃO DIRETA DE INCONSTITUCIONALIDADE. MODULAÇÃO DOS EFEITOS. RAZÕES DE SEGURANÇA JURÍDICA E INTERESSE SOCIAL. EMBARGOS PARCIALMENTE ACOLHIDOS.\n\n\n\n    I. CASO EM EXAME\n\n\n\n    1. Embargos de declaração opostos contra acórdão do STF que julgou parcialmente prejudicado o objeto e declarou a inconstitucionalidade dos arts. 172, § 1º, “a”, “c” e “d”; e § 2º, II, “a”, “b” e “c”, da Lei n. 12.342/1994 do Estado do Ceará.\n\n\n\n    2. As normas impugnadas dispunham sobre a fixação de condições para a promoção por antiguidade de magistrados. Razões de decidir fundadas em precedentes, incluída a ADI 4.462.\n\n\n\n    II. QUESTÃO EM DISCUSSÃO\n\n\n\n    3. A questão em discussão consiste em saber se há razões de segurança jurídica e excepcional interesse social que justifiquem a modulação dos efeitos da declaração de inconstitucionalidade a fim de preservar os atos praticados sob a vigência da norma declarada inconstitucional.\n\n\n\n    III. RAZÕES DE DECIDIR\n\n\n\n    4. A jurisprudência do Supremo reconhece que a modulação se justifica para evitar a desestabilização de situações jurídicas consolidadas ao longo de décadas de vigência da norma declarada inconstitucional, em observância aos princípios da segurança jurídica, da confiança legítima e da boa-fé objetiva.\n\n\n\n    5. A aplicação do instituto da modulação dos efeitos na espécie harmoniza o princípio da nulidade da norma inconstitucional com os valores constitucionais que protegem a estabilidade das relações jurídicas, além de evitar prejuízos ao funcionamento do Poder Judiciário do Estado do Ceará.\n\n\n\n    IV. DISPOSITIVO\n\n\n\n    6. Embargos de declaração providos, em parte, para modular os efeitos da decisão e fixar, como marco temporal do início da produção dos seus efeitos, a data de publicação da ata de julgamento do mérito desta ação, resguardando-se os atos e as situações até então praticados.",
+      "acordao_ata": "O Tribunal, por unanimidade, conheceu dos embargos de declaração e lhes deu parcial provimento, para modular a eficácia da decisão e fixar como marco temporal do início da produção dos seus efeitos a data de publicação da ata de julgamento do mérito desta ação, resguardados os atos e as situações até então praticados, nos termos do voto do Relator. Plenário, Sessão Virtual de 7.2.2025 a 14.2.2025.",
+      "inteiro_teor_texto": "Supremo Tribunal Federal\nEmenta e Acórdão\n\nInteiro Teor do Acórdão - Página 1 de 13\n\n17/02/2025\n\nPLENÁRIO\n\nEMB.DECL. NA AÇÃO DIRETA DE INCONSTITUCIONALIDADE 3.781 CEARÁ\nRELATOR\nEMBTE.(S)\nPROC.(A/S)(ES)\nEMBDO.(A/S)\nINTDO.(A/S)\nADV.(A/S)\nINTDO.(A/S)\n\n: MIN. NUNES MARQUES\n: GOVERNADOR DO ESTADO DO CEARÁ\n: PROCURADOR-GERAL DO ESTADO DO CEARÁ\n: PROCURADOR-GERAL DA REPÚBLICA\n: ASSEMBLÉIA LEGISLATIVA DO ESTADO DO CEARÁ\n: PROCURADOR-GERAL\nDA\nASSEMBLEIA\nLEGISLATIVA DO ESTADO DO CEARÁ\n: TRIBUNAL DE JUSTIÇA DO ESTADO DO CEARÁ\n\nEmenta: CONSTITUCIONAL. EMBARGOS DE DECLARAÇÃO EM\nAÇÃO DIRETA DE INCONSTITUCIONALIDADE. MODULAÇÃO DOS\nEFEITOS. RAZÕES DE SEGURANÇA JURÍDICA E INTERESSE SOCIAL.\nEMBARGOS PARCIALMENTE ACOLHIDOS.\nI. CASO EM EXAME\n1. Embargos de declaração opostos contra acórdão do STF que\njulgou\nparcialmente\nprejudicado\no\nobjeto\ne\ndeclarou\na\ninconstitucionalidade dos arts. 172, § 1º, “a”, “c” e “d”; e § 2º, II, “a”, “b” e\n“c”, da Lei n. 12.342/1994 do Estado do Ceará.\n2. As normas impugnadas dispunham sobre a fixação de condições\npara a promoção por antiguidade de magistrados. Razões de decidir\nfundadas em precedentes, incluída a ADI 4.462.\nII. QUESTÃO EM DISCUSSÃO\n3. A questão em discussão consiste em saber se há razões de\nsegurança jurídica e excepcional interesse social que justifiquem a\nmodulação dos efeitos da declaração de inconstitucionalidade a fim de\npreservar os atos praticados sob a vigência da norma declarada\ninconstitucional.\nIII. RAZÕES DE DECIDIR\n4. A jurisprudência do Supremo reconhece que a modulação se\n\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 4002-56C5-C731-0167 e senha D799-17D5-E725-9FD6\n\n\fSupremo Tribunal Federal\nEmenta e Acórdão\n\nInteiro Teor do Acórdão - Página 2 de 13\n\nADI 3781 ED / CE\njustifica para evitar a desestabilização de situações jurídicas consolidadas\nao longo de décadas de vigência da norma declarada inconstitucional, em\nobservância aos princípios da segurança jurídica, da confiança legítima e\nda boa-fé objetiva.\n5. A aplicação do instituto da modulação dos efeitos na espécie\nharmoniza o princípio da nulidade da norma inconstitucional com os\nvalores constitucionais que protegem a estabilidade das relações jurídicas,\nalém de evitar prejuízos ao funcionamento do Poder Judiciário do Estado\ndo Ceará.\nIV. DISPOSITIVO\n6. Embargos de declaração providos, em parte, para modular os\nefeitos da decisão e fixar, como marco temporal do início da produção\ndos seus efeitos, a data de publicação da ata de julgamento do mérito\ndesta ação, resguardando-se os atos e as situações até então praticados.\nACÓRDÃO\nVistos, relatados e discutidos estes autos, acordam os Ministros\ndo Supremo Tribunal Federal, em sessão virtual realizada de 7 a 14 de\nfevereiro de 2025, na conformidade da ata de julgamentos, por\nunanimidade, em conhecer dos embargos de declaração e lhes deu parcial\nprovimento, para modular a eficácia da decisão e fixar como marco\ntemporal do início da produção dos seus efeitos a data de publicação da\nata de julgamento do mérito desta ação, resguardados os atos e as\nsituações até então praticados, nos termos do voto do Relator.\n\nBrasília, 17 de fevereiro de 2025.\n\nMinistro NUNES MARQUES\nRelator\n\n2\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 4002-56C5-C731-0167 e senha D799-17D5-E725-9FD6\n\n\fSupremo Tribunal Federal\nEmenta e Acórdão\n\nInteiro Teor do Acórdão - Página 3 de 13\n\nADI 3781 ED / CE\n\n3\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 4002-56C5-C731-0167 e senha D799-17D5-E725-9FD6\n\n\fSupremo Tribunal Federal\nRelatório\n\nInteiro Teor do Acórdão - Página 4 de 13\n\n17/02/2025\n\nPLENÁRIO\n\nEMB.DECL. NA AÇÃO DIRETA DE INCONSTITUCIONALIDADE 3.781 CEARÁ\nRELATOR\nEMBTE.(S)\nPROC.(A/S)(ES)\nEMBDO.(A/S)\nINTDO.(A/S)\nADV.(A/S)\nINTDO.(A/S)\n\n: MIN. NUNES MARQUES\n: GOVERNADOR DO ESTADO DO CEARÁ\n: PROCURADOR-GERAL DO ESTADO DO CEARÁ\n: PROCURADOR-GERAL DA REPÚBLICA\n: ASSEMBLÉIA LEGISLATIVA DO ESTADO DO CEARÁ\n: PROCURADOR-GERAL\nDA\nASSEMBLEIA\nLEGISLATIVA DO ESTADO DO CEARÁ\n: TRIBUNAL DE JUSTIÇA DO ESTADO DO CEARÁ\nRELATÓRIO\n\nO SENHOR MINISTRO NUNES MARQUES: Trata-se de\nembargos de declaração opostos contra acórdão em que o Plenário, por\nunanimidade, declarou o prejuízo parcial do pedido quanto ao art. 35, §\n2º, da Lei n. 12.342/1994 do Estado do Ceará e, no mais, julgou procedente\no pedido, para declarar a inconstitucionalidade do art. 172, § 1º, “a”, “c” e\n“d”; e § 2º, II, “a”, “b” e “c”. Eis a ementa do acórdão, publicado no DJe\nde 16 de outubro de 2024:\nAÇÃO DIRETA DE INCONSTITUCIONALIDADE. LEI\nESTADUAL. MODIFICAÇÃO SUBSTANCIAL DE NORMA.\nPREJUÍZO PARCIAL DO PEDIDO. CRITÉRIOS DE\nDESEMPATE PARA EFEITO DE PROMOÇÃO DE\nMAGISTRADO POR MERECIMENTO. COMPETÊNCIA\nPRIVATIVA DA UNIÃO PARA DISPOR SOBRE O ESTATUTO\nDA MAGISTRATURA MEDIANTE LEI COMPLEMENTAR DE\nINICIATIVA DO SUPREMO. INCONSTITUCIONALIDADE\nDA UTILIZAÇÃO DE FATORES DE PREFERÊNCIA DE\nORDEM TEMPORAL. PRECEDENTES.\n1. Nos termos da jurisprudência do Supremo, a\nmodificação substancial implica a insubsistência do quadro de\ninconstitucionalidade articulado na inicial e a perda de objeto\nno ponto, independentemente da eventual existência de efeitos\n\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código A6E3-244B-F4E5-C598 e senha E25B-6661-A079-8F34\n\n\fSupremo Tribunal Federal\nRelatório\n\nInteiro Teor do Acórdão - Página 5 de 13\n\nADI 3781 ED / CE\nresiduais concretos.\n2. Compete privativamente à União dispor, mediante lei\ncomplementar de iniciativa do Supremo, sobre o Estatuto da\nMagistratura Nacional (CF, art. 93), de modo que a autonomia\ndos Tribunais para versar sobre a competência e o\nfuncionamento de seus órgãos jurisdicionais e administrativos\n(CF, art. 96, I, “a”) encontra limites nas balizas fixadas no\nEstatuto da Magistratura.\n3. Até que sobrevenha a lei complementar prevista no art.\n93 da Constituição Federal, o Estatuto da Magistratura é\nregulado pela Lei Complementar n. 35/1979 – Lei Orgânica da\nMagistratura Nacional (Loman) –, recepcionada pela\nConstituição de 1988. Precedentes.\n4. O tempo de serviço público é fator de desempate para\nefeito de promoção de magistrado por merecimento que se\nrevela desarrazoado, na medida em que favorece injustamente\no juiz com atuação profissional preponderante no setor público.\nPrecedentes.\n5. É inconstitucional a consideração da antiguidade na\nentrância ou mesmo na carreira para fins de promoção de\nmagistrado por merecimento, desestruturando a dualidade de\ncritérios para acesso aos tribunais de segundo grau estabelecida\nno art. 93, II, da Constituição Federal. Precedentes.\n6. A legislação impugnada, ao privilegiar fatores\ntemporais para aferição do mérito do magistrado na hipótese\nde desempate na promoção por merecimento para além das\npossibilidades previstas na Carta da República, desborda das\nbalizas fixadas no Texto Constitucional, violando a unidade do\nPoder Judiciário nacional e a competência federal para dispor\nacerca dos princípios do Estatuto da Magistratura.\n7. Prejuízo parcial do pedido quanto ao art. 35, § 2º, da Lei\nn. 12.342/1994 do Estado do Ceará e, no mais, pedido julgado\nprocedente, para declarar a inconstitucionalidade do art. 172, §\n1º, “a”, “c” e “d”; e § 2º, II, “a”, “b” e “c”, da Lei estadual n.\n12.342/1994.\n\n2\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código A6E3-244B-F4E5-C598 e senha E25B-6661-A079-8F34\n\n\fSupremo Tribunal Federal\nRelatório\n\nInteiro Teor do Acórdão - Página 6 de 13\n\nADI 3781 ED / CE\nO Governador do Estado do Ceará aponta omissão no tocante às\nsituações que se consumaram na vigência da legislação declarada\ninconstitucional, especialmente as promoções ocorridas. Assinala que as\nnormas vigeram por mais de trinta anos. Alega ser necessário modular os\nefeitos da decisão, de modo a conferir-lhe caráter prospectivo, observados\nos princípios da segurança jurídica e da proteção da confiança legítima.\nAfirma que o desfazimento dos atos decorrentes da aplicação da lei\nensejaria graves consequências administrativas e jurisdicionais. Pretende\nver assentada a data do trânsito em julgado ou, subsidiariamente, a de\npublicação da ata de julgamento como marco inicial de produção dos\nefeitos do pronunciamento embargado.\nA Assembleia Legislativa do Estado do Ceará e o Procurador-Geral\nda República não se manifestaram no prazo concedido – certidão de 5 de\nnovembro de 2024.\nÉ o relatório.\n\n3\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código A6E3-244B-F4E5-C598 e senha E25B-6661-A079-8F34\n\n\fSupremo Tribunal Federal\nVoto - MIN. NUNES MARQUES\n\nInteiro Teor do Acórdão - Página 7 de 13\n\n17/02/2025\n\nPLENÁRIO\n\nEMB.DECL. NA AÇÃO DIRETA DE INCONSTITUCIONALIDADE 3.781 CEARÁ\nVOTO\nO SENHOR MINISTRO NUNES MARQUES (RELATOR): Reputo\natendidos os pressupostos de admissibilidade e conheço dos aclaratórios,\nopostos pelo Governador do Estado do Ceará, porquanto protocolados\ntempestivamente e por quem ostenta legitimidade.\nProcede a articulação de modulação dos efeitos da decisão.\nFoi no julgamento da ADI 4.462, ministra Cármen Lúcia, DJe de 14\nde setembro de 2016, que o Supremo declarou pela primeira vez a\ninconstitucionalidade da fixação de condições estranhas à função\njurisdicional para efeito de desempate entre os magistrados que\nconcorrem à promoção por antiguidade.\nO tema voltou a ser discutido nos seguintes precedentes: ADI 3.698,\nministro Gilmar Mendes, DJe de 15 de agosto de 2019; ADI 6.766, ministro\nAlexandre de Moraes, DJe de 30 de agosto de 2021; ADI 6.779, ministro\nAlexandre de Moraes, DJe de 3 de setembro de 2021; ADIs 6.769 e 4.042,\nministra Rosa Weber, DJe de 18 de novembro de 2021; ADI 6.771, ministra\nCármen Lúcia, DJe de 1º de dezembro de 2021; ADI 6.781, ministra\nCármen Lúcia, DJe de 29 de março de 2022; ADI 6.772, ministro Edson\nFachin, DJe de 27 de outubro de 2022; e ADIs 6.770 e 6.765, ministro\nGilmar Mendes, DJe de 25 de janeiro de 2023.\nO acórdão prolatado na ADI 6.769, ministra Rosa Weber, foi\nimpugnado via embargos de declaração nos quais se postulava a projeção\ntemporal dos efeitos do pronunciamento, a fim de resguardar os atos\npraticados até a data do julgamento do mérito da ação. À luz do\npostulado da segurança jurídica, o Tribunal deu provimento, por\nunanimidade, ao recurso, nos termos da ementa a seguir:\n\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 720F-405C-C527-111A e senha E2D4-0EF1-AA06-F6B3\n\n\fSupremo Tribunal Federal\nVoto - MIN. NUNES MARQUES\n\nInteiro Teor do Acórdão - Página 8 de 13\n\nADI 3781 ED / CE\n\nEMBARGOS DE DECLARAÇÃO EM AÇÃO DIRETA DE\nINCONSTITUCIONALIDADE. MODULAÇÃO DOS EFEITOS\nDE DECLARAÇÃO DE INCONSTITUCIONALIDADE.\nVIABILIDADE. ART. 27 DA LEI Nº 9.868/1999. REGIME\nJURÍDICO DA MAGISTRATURA. ANTIGUIDADE. ARTIGO\n80, PARÁGRAFO ÚNICO, DA LEI 14.277/2003 DO ESTADO\nDO PARANÁ, QUE DISPÕE SOBRE DIVISÃO E\nORGANIZAÇÃO\nJUDICIÁRIA\nESTADUAL.\nINCONSTITUCIONALIDADE FORMAL E MATERIAL.\nEFICÁCIA EX NUNC. PRECEDENTES. EMBARGOS DE\nDECLARAÇÃO CONHECIDOS E ACOLHIDOS.\n1. Verificadas razões de segurança jurídica ou de\nexcepcional interesse social, nos termos do que prescreve o art.\n27 da Lei nº 9.868/1999, cumpre ao Supremo Tribunal Federal\nharmonizar o princípio da nulidade da norma inconstitucional\ncom a exigência de preservação, considerado o aspecto\ntemporal, histórico e irreversível da realidade, de outros\npreceitos constitucionais, como a segurança jurídica, a confiança\nlegítima e a boa-fé objetiva. Atribuir eficácia retroativa ou plena\nà decisão implicaria danos irreversíveis a tais valores\nconstitucionais.\n2. A confiança justificada e a segurança jurídica dos atos\npraticados para a movimentação na carreira da magistratura\ndo Estado do Paraná impõem a incidência do art. 27 da Lei nº\n9.868/1999 para restringir os efeitos da declaração de\ninconstitucionalidade, de modo a assegurar a perfectibilidade\ndos atos praticados até a data da publicação da ata do\njulgamento do mérito da presente ação direta. Precedentes\njudiciais formados pelo Plenário desta Corte.\n3. Embargos de declaração acolhidos para fins de\nmodulação dos efeitos da declaração de inconstitucionalidade.\n(ADI 6.769 ED, ministra Rosa Weber, DJe de 31 de maio de\n2022 – grifei)\n\nConsiderando a similitude do caso ora em análise com o precedente,\n2\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 720F-405C-C527-111A e senha E2D4-0EF1-AA06-F6B3\n\n\fSupremo Tribunal Federal\nVoto - MIN. NUNES MARQUES\n\nInteiro Teor do Acórdão - Página 9 de 13\n\nADI 3781 ED / CE\nentendo que o acórdão embargado deve ter a eficácia diferida.\nAs normas declaradas inconstitucionais ampararam, durante trinta\nanos, diversos atos jurídicos que deram ensejo a diferentes\nmovimentações na carreira da magistratura no Estado do Ceará, de modo\nque houve a consolidação de situações cuja nulidade ex tunc, a esta altura,\nparece acarretar prejuízos mais graves à ordem jurídica.\nEsses atos, vale ressaltar, foram formalizados ao abrigo de lei\npresumidamente compatível com a Constituição Federal.\nAssim, penso ser inevitável o surgimento, a partir da proclamação\nde inconstitucionalidade, de efeitos concretos merecedores da atenção\ndesta Corte.\nÉ cediço que disposição inconstitucional nasce morta. Como\ncorolário do princípio da nulidade, as decisões do Supremo em processo\nobjetivo produzem efeito retroativo no que concerne à edição da norma\nem análise. Nada obstante, o art. 27 da Lei n. 9.868, de 10 de novembro de\n1999, previu a seguinte exceção à regra:\nArt. 27. Ao declarar a inconstitucionalidade de lei ou ato\nnormativo, e tendo em vista razões de segurança jurídica ou de\nexcepcional interesse social, poderá o Supremo Tribunal\nFederal, por maioria de dois terços de seus membros, restringir\nos efeitos daquela declaração ou decidir que ela só tenha\neficácia a partir de seu trânsito em julgado ou de outro\nmomento que venha a ser fixado.\n\nDaí se depreende que a eficácia da proclamação de\ninconstitucionalidade deve levar em conta, a par do princípio da\nsupremacia da Constituição, o da unidade de seu sentido normativo e\npolítico-axiológico.\n\n3\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 720F-405C-C527-111A e senha E2D4-0EF1-AA06-F6B3\n\n\fSupremo Tribunal Federal\nVoto - MIN. NUNES MARQUES\n\nInteiro Teor do Acórdão - Página 10 de 13\n\nADI 3781 ED / CE\nAtente-se, quanto ao ponto, para a lição de José Gomes Canotilho (A\ndecisão de inconstitucionalidade: os autores, o conteúdo e os efeitos da\ndecisão de inconstitucionalidade da lei. Lisboa: Universidade Católica,\n1999. p. 712):\nO princípio da constitucionalidade, se bem que exija o\nafastamento efectivo e o mais rapidamente possível da\ninconstitucionalidade, não se contenta apenas com uma\nimediata maximização parcial (da norma constitucional\nviolada) sem consideração das restantes disposições e\nprincípios constitucionais. O princípio da unidade da\nConstituição postula uma concordância prática entre os\ndiferentes interesses protegidos.\n[...]\nA premissa fundamental que está na base da renúncia à\ndeclaração de inconstitucionalidade com eficácia retroativa e\nrepristinatória há-de estar, por isso, na verificação de que, no\ncaso concreto, a declaração de inconstitucionalidade com\nlimitação de efeitos assegura melhor a normatividade da\nConstituição\ndo\nque\na\nsimples\ndeclaração\nde\ninconstitucionalidade. Isto significa que a reação à normação\nconstitucional ou, mesmo é dizer, as consequências da\ninconstitucionalidade da lei devem ser determinadas no quadro\nda Constituição no seu todo e na sua unidade.\n(Grifei)\n\nÉ dizer, o Supremo tem o dever precípuo de guardar a Constituição,\nzelando por sua máxima efetividade, o que contempla, para além da\npreservação da norma utilizada como parâmetro de controle, a proteção\nde toda a unidade normativa da Lei Maior.\nA restrição do alcance da decisão quanto aos atos praticados na\nvigência da norma declarada inconstitucional visa concretizar a\nsegurança jurídica, protegendo a confiança legítima e a boa-fé objetiva\ndos magistrados promovidos na forma da Lei cearense n. 12.342/1994.\n4\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 720F-405C-C527-111A e senha E2D4-0EF1-AA06-F6B3\n\n\fSupremo Tribunal Federal\nVoto - MIN. NUNES MARQUES\n\nInteiro Teor do Acórdão - Página 11 de 13\n\nADI 3781 ED / CE\n\nConforme consignado no julgamento da ADI 2.797 ED, os\naclaratórios são a última fronteira processual hábil a impedir que da\ndeclaração de inconstitucionalidade com efeito retroativo decorram\nconsequências graves sob o ângulo dos fatos e relações sociais – e, nesse\ncaso, da estabilidade e confiabilidade do Poder Judiciário do Estado do\nCeará. Confira-se trecho do voto do ministro Ayres Britto, redator do\nacórdão, publicado no DJe de 28 de fevereiro de 2013:\nQuando, no julgamento de mérito dessa ou daquela\ncontrovérsia, o STF deixa de se pronunciar acerca da eficácia\ntemporal do julgado, é de se presumir que o Tribunal deu pela\nausência de razões de segurança jurídica ou de interesse social.\nPresunção, porém, que apenas se torna absoluta com o trânsito\nem julgado da ação direta. O Supremo Tribunal Federal, ao\ntomar conhecimento, em sede de embargos de declaração\n(antes, portanto, do trânsito em julgado de sua decisão), de\nrazões de segurança jurídica ou de excepcional interesse social\nque justifiquem a modulação de efeitos da declaração de\ninconstitucionalidade, não deve considerar a mera presunção\n(ainda relativa) obstáculo intransponível para a preservação da\nprópria unidade material da Constituição.\n\nAssim, compete ao Supremo, no desempenho de suas funções\nconstitucionais, harmonizar o princípio da nulidade da norma\ninconstitucional com os postulados alusivos à segurança jurídica e à\nproteção da confiança legítima e da boa-fé objetiva, fundamentos do\nEstado de direito e expressões do devido processo legal.\nNão há fundamento para provocar tumulto ou desordem no regular\nfuncionamento do Poder Judiciário do Estado do Ceará. Em que pese a\ninconstitucionalidade das normas em tela, eventual aplicação retroativa\nda decisão produziria cenário de notória incerteza e insegurança jurídica,\nprejudiciais à organização da Justiça estadual e à continuidade na\nprestação de serviços públicos.\n5\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 720F-405C-C527-111A e senha E2D4-0EF1-AA06-F6B3\n\n\fSupremo Tribunal Federal\nVoto - MIN. NUNES MARQUES\n\nInteiro Teor do Acórdão - Página 12 de 13\n\nADI 3781 ED / CE\n\nConstatado o atendimento dos pressupostos legais (Lei n. 9.868/1999,\nart. 27), cumpre modular a eficácia do acórdão embargado, a fim de\npreservar e assegurar perfectibilidade a todos os atos praticados com base\nna Lei estadual n. 12.342/1994 do Ceará até a publicação da ata de\njulgamento do mérito desta ação. Esse, a propósito, o marco temporal\nadotado pelo Tribunal nos precedentes aqui citados.\nDo exposto, conheço dos embargos de declaração e lhes dou parcial\nprovimento, para modular a eficácia da decisão e fixar como marco\ntemporal do início da produção dos seus efeitos a data de publicação da\nata de julgamento do mérito desta ação, resguardados os atos e as\nsituações até então praticados.\nÉ como voto.\n\n6\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 720F-405C-C527-111A e senha E2D4-0EF1-AA06-F6B3\n\n\fSupremo Tribunal Federal\nExtrato de Ata - 17/02/2025\n\nInteiro Teor do Acórdão - Página 13 de 13\n\nPLENÁRIO\nEXTRATO DE ATA\nEMB.DECL. NA AÇÃO DIRETA DE INCONSTITUCIONALIDADE 3.781\nPROCED. : CEARÁ\nRELATOR : MIN. NUNES MARQUES\nEMBTE.(S) : GOVERNADOR DO ESTADO DO CEARÁ\nPROC.(A/S)(ES) : PROCURADOR-GERAL DO ESTADO DO CEARÁ\nEMBDO.(A/S) : PROCURADOR-GERAL DA REPÚBLICA\nINTDO.(A/S) : ASSEMBLÉIA LEGISLATIVA DO ESTADO DO CEARÁ\nADV.(A/S) : PROCURADOR-GERAL DA ASSEMBLEIA LEGISLATIVA DO ESTADO\nDO CEARÁ\nINTDO.(A/S) : TRIBUNAL DE JUSTIÇA DO ESTADO DO CEARÁ\nDecisão: O Tribunal, por unanimidade, conheceu dos embargos de\ndeclaração e lhes deu parcial provimento, para modular a eficácia\nda decisão e fixar como marco temporal do início da produção dos\nseus efeitos a data de publicação da ata de julgamento do mérito\ndesta ação, resguardados os atos e as situações até então\npraticados, nos termos do voto do Relator. Plenário, Sessão\nVirtual de 7.2.2025 a 14.2.2025.\nComposição: Ministros Luís Roberto Barroso (Presidente),\nGilmar Mendes, Cármen Lúcia, Dias Toffoli, Luiz Fux, Edson Fachin,\nAlexandre de Moraes, Nunes Marques, André Mendonça, Cristiano\nZanin e Flávio Dino.\n\nCarmen Lilian Oliveira de Souza\nAssessora-Chefe do Plenário\n\nDocumento assinado digitalmente conforme MP n° 2.200-2/2001 de 24/08/2001. O documento pode ser acessado pelo endereço\nhttp://www.stf.jus.br/portal/autenticacao/autenticarDocumento.asp sob o código 038B-B897-B9A6-0954 e senha BA9A-3F6E-55DC-8C65",
+      "inteiro_teor_url": "https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?idDocumento=784815439",
+      "acompanhamento_processual_url": "https://portal.stf.jus.br/processos/listarProcessos.asp?numeroProcesso=3781&classe=ADI",
+      "dje_url": "https://portal.stf.jus.br/servicos/dje/listarDiarioJustica.asp?tipoPesquisaDJ=AP&numero=3781&classe=ADI",
+      "partes_lista_texto": "EMBTE.(S)  : GOVERNADOR DO ESTADO DO CEARÁ \nPROC.(A/S)(ES) : PROCURADOR-GERAL DO ESTADO DO CEARÁ \nEMBDO.(A/S)  : PROCURADOR-GERAL DA REPÚBLICA \nINTDO.(A/S)  : ASSEMBLÉIA LEGISLATIVA DO ESTADO DO CEARÁ \nADV.(A/S)  : PROCURADOR-GERAL DA ASSEMBLEIA LEGISLATIVA DO ESTADO DO CEARÁ \nINTDO.(A/S)  : TRIBUNAL DE JUSTIÇA DO ESTADO DO CEARÁ",
+      "documental_publicacao_lista_texto": "PROCESSO ELETRÔNICO\nDJe-s/n  DIVULG 10-03-2025  PUBLIC 11-03-2025",
+      "documental_acordao_mesmo_sentido_lista_texto": null,
+      "documental_acordao_mesmo_sentido_lista_html": null,
+      "documental_acordao_mesmo_sentido_is_secundario": false,
+      "documental_jurisprudencia_citada_texto": null,
+      "documental_legislacao_citada_texto": [
+       "LEG-FED   CF ANO-1988\n    CF-1988 CONSTITUIÇÃO FEDERAL\n\n",
+       "LEG-FED   LEI-009868 ANO-1999\n    ART-00027\n    LEI ORDINÁRIA\n\n",
+       "LEG-EST   LEI-012342 ANO-1994\n    ART-00172 PAR-00001 LET-A LET-C\n    LET-D PAR-00002 INC-00002 LET-B\n    LET-A LET-C\n    LEI ORDINÁRIA, CE"
+      ],
+      "documental_indexacao_texto": "- COROLÁRIO, PRINCÍPIO DA NULIDADE, EFEITO RETROATIVO, DECLARAÇÃO DE INCONSTITUCIONALIDADE, VIA DE REGRA, FUNDAMENTO, PRINCÍPIO DA SUPREMACIA DA CONSTITUIÇÃO. LEGISLAÇÃO, PREVISÃO, EXCEÇÃO, REGRA, FUNDAMENTO, PRINCÍPIO DA UNIDADE DA CONSTITUIÇÃO. CABIMENTO, EMBARGOS DE DECLARAÇÃO, FINALIDADE, IMPEDIMENTO, EFEITO RETROATIVO, DECLARAÇÃO DE INCONSTITUCIONALIDADE.",
+      "documental_observacao_texto": "- Acórdão(s) citado(s):\n(EMBARGOS DE DECLARAÇÃO, MODULAÇÃO DE EFEITOS, DECLARAÇÃO DE INCONSTITUCIONALIDADE)\nADI 2797 ED (TP). \n(CRITÉRIO, PROMOÇÃO POR ANTIGUIDADE, MAGISTRADO)\nADI 3698 (TP), ADI 4042 (TP), ADI 4462 (TP), ADI 6765 (TP), ADI 6766 (TP), ADI 6769 (TP), ADI 6770 (TP), ADI 6771 (TP), ADI 6772 (TP), ADI 6779 (TP), ADI 6781 (TP). \n(MODULAÇÃO DE EFEITOS, DECLARAÇÃO DE INCONSTITUCIONALIDADE, CRITÉRIO, PROMOÇÃO POR ANTIGUIDADE, MAGISTRADO)\nADI 6769 ED (TP). \nNúmero de páginas: 13.\nAnálise: 09/04/2025, AMA.",
+      "documental_observacao_html": "- Acórdão(s) citado(s):\n(EMBARGOS DE DECLARAÇÃO, MODULAÇÃO DE EFEITOS, DECLARAÇÃO DE INCONSTITUCIONALIDADE)\n<a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=2797&classe=ADI-ED')\" class=\"urls\">ADI 2797 ED</a> (TP). \n(CRITÉRIO, PROMOÇÃO POR ANTIGUIDADE, MAGISTRADO)\n<a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=3698&classe=ADI')\" class=\"urls\">ADI 3698</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=4042&classe=ADI')\" class=\"urls\">ADI 4042</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=4462&classe=ADI')\" class=\"urls\">ADI 4462</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6765&classe=ADI')\" class=\"urls\">ADI 6765</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6766&classe=ADI')\" class=\"urls\">ADI 6766</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6769&classe=ADI')\" class=\"urls\">ADI 6769</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6770&classe=ADI')\" class=\"urls\">ADI 6770</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6771&classe=ADI')\" class=\"urls\">ADI 6771</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6772&classe=ADI')\" class=\"urls\">ADI 6772</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6779&classe=ADI')\" class=\"urls\">ADI 6779</a> (TP), <a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6781&classe=ADI')\" class=\"urls\">ADI 6781</a> (TP). \n(MODULAÇÃO DE EFEITOS, DECLARAÇÃO DE INCONSTITUCIONALIDADE, CRITÉRIO, PROMOÇÃO POR ANTIGUIDADE, MAGISTRADO)\n<a onclick=\"openPopup('https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=6769&classe=ADI-ED')\" class=\"urls\">ADI 6769 ED</a> (TP). \nNúmero de páginas: 13.\nAnálise: 09/04/2025, AMA.",
+      "documental_assunto_texto": null,
+      "documental_doutrina_texto": "CANOTILHO, José Gomes. A decisão de inconstitucionalidade: os autores, o conteúdo e os efeitos da decisão de inconstitucionalidade da lei. Lisboa: Universidade Católica, 1999. p. 712.",
+      "documental_tese_tipo": null,
+      "documental_tese_texto": null,
+      "documental_tese_tema_texto": null,
+      "dg_atualizado_em": "2025-04-09T14:40:13.648940",
+      "externo_seq_objeto_incidente": 7070835,
+      "old_seq_colac": null,
+      "old_seq_repercussao_geral": null,
+      "old_seq_sjur": 525122,
+      "ods_onu": [
+       "16"
+      ]
+     },
+     "sort": [
+      45.177204,
+      "sjur525122"
+     ]
+    },
+    {
+     "_index": "jurisprudencia-idx20230518",
+     "_id": "sjur169061",
+     "_score": 36.384857,
+     "_source": {
+      "base": "acordaos",
+      "id": "sjur169061",
+      "dg_unique": "sjur169061",
+      "titulo": "ADI 1042",
+      "ministro_facet": [
+       "CEZAR PELUSO"
+      ],
+      "procedencia_geografica_pais_sigla": "BR",
+      "procedencia_geografica_uf_sigla": "DF",
+      "procedencia_geografica_uf_extenso": "Distrito Federal",
+      "procedencia_geografica_completo": "DF - DISTRITO FEDERAL",
+      "processo_codigo_completo": "ADI 1042",
+      "processo_numero": 1042,
+      "processo_classe_processual_unificada_sigla": "ADI",
+      "processo_classe_processual_unificada_extenso": "AÇÃO DIRETA DE INCONSTITUCIONALIDADE",
+      "processo_classe_processual_unificada_classe_sigla": "ADI",
+      "processo_classe_processual_unificada_incidente_sigla": null,
+      "is_questao_ordem": false,
+      "is_repercussao_geral_admissibilidade": false,
+      "is_repercussao_geral_merito": false,
+      "is_repercussao_geral": false,
+      "is_processo_antigo": false,
+      "is_colac": false,
+      "colac_numero": null,
+      "colac_pagina": null,
+      "relator_processo_nome": "CEZAR PELUSO",
+      "revisor_processo_nome": null,
+      "relator_acordao_nome": null,
+      "julgamento_data": "2009-08-12",
+      "orgao_julgador": "Tribunal Pleno",
+      "julgamento_is_sessao_virtual": null,
+      "publicacao_data": "2009-11-06",
+      "republicacao_data": null,
+      "ementa_texto": "EMENTA: INCONSTITUCIONALIDADE. Ação Direta. Lei nº 670, de 02 de \r\n   março de 1994, do Distrito Federal. Cobrança de anuidades \r\n   escolares. Natureza das normas que versam sobre contraprestação \r\n   de serviços educacionais. Tema próprio de contratos. Direito \r\n   Civil. Usurpação de competência privativa da União. Ofensa ao \r\n   art. 22, I, da CF. Vício formal caracterizado. Ação julgada \r\n   procedente. Precedente. É inconstitucional norma do Estado ou do \r\n   Distrito Federal sobre obrigações ou outros aspectos típicos de \r\n   contratos de prestação de serviços escolares ou educacionais.",
+      "acordao_ata": "O Tribunal, por unanimidade e nos termos do voto do \r\n   Relator, julgou procedente a ação direta. Votou o Presidente, \r\n   Ministro Gilmar Mendes. Ausentes, licenciados, os Senhores \r\n   Ministros Joaquim Barbosa e Menezes Direito e, neste julgamento, \r\n   o Senhor Ministro Eros Grau. Plenário, 12.08.2009.",
+      "inteiro_teor_texto": null,
+      "inteiro_teor_url": "https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?numero=1042&classe=ADI",
+      "acompanhamento_processual_url": "https://portal.stf.jus.br/processos/listarProcessos.asp?numeroProcesso=1042&classe=ADI",
+      "dje_url": "https://portal.stf.jus.br/servicos/dje/listarDiarioJustica.asp?tipoPesquisaDJ=AP&numero=1042&classe=ADI",
+      "partes_lista_texto": "REQTE.              : PROCURADOR-GERAL DA REPÚBLICA\r\nREQDO.              : CÂMARA LEGISLATIVA DO DISTRITO FEDERAL",
+      "documental_publicacao_lista_texto": "DJe-208  DIVULG 05-11-2009  PUBLIC 06-11-2009\nEMENT VOL-02381-02  PP-00335\nRTJ VOL-00212-01 PP-00011",
+      "documental_acordao_mesmo_sentido_lista_texto": null,
+      "documental_acordao_mesmo_sentido_lista_html": null,
+      "documental_acordao_mesmo_sentido_is_secundario": false,
+      "documental_jurisprudencia_citada_texto": null,
+      "documental_legislacao_citada_texto": [
+       "LEG-FED   CF       ANO-1988\r\n          ART-00022 INC-00001  \r\n                CF-1988 CONSTITUIÇÃO FEDERAL\r\n",
+       "LEG-FED   DEL-003200      ANO-1941\r\n          ART-00024   \r\n          DECRETO-LEI\r\n",
+       "LEG-DIS   LEI-000670      ANO-1994\r\n          LEI ORDINÁRIA, DF"
+      ],
+      "documental_indexacao_texto": "- VIDE EMENTA.",
+      "documental_observacao_texto": "- Acórdão citado: ADI 1007.\r\nNúmero de páginas: 8.\r\nAnálise: 13/11/2009, KBP.\r\nRevisão: 17/11/2009, JBM.",
+      "documental_observacao_html": "- Acórdão citado: ADI 1007.\r\nNúmero de páginas: 8.\r\nAnálise: 13/11/2009, KBP.\r\nRevisão: 17/11/2009, JBM.",
+      "documental_assunto_texto": null,
+      "documental_doutrina_texto": null,
+      "documental_tese_tipo": null,
+      "documental_tese_texto": null,
+      "documental_tese_tema_texto": null,
+      "dg_atualizado_em": "2024-08-19T11:35:06.408512",
+      "externo_seq_objeto_incidente": 1582792,
+      "old_seq_colac": null,
+      "old_seq_repercussao_geral": null,
+      "old_seq_sjur": 169061,
+      "ods_onu": []
+     },
+     "sort": [
+      36.384857,
+      "sjur169061"
+     ]
+    }
+   ]
+  },
+  "aggregations": {
+   "orgao_julgador_agg": {
+    "doc_count": 2,
+    "orgao_julgador_agg": {
+     "doc_count_error_upper_bound": 0,
+     "sum_other_doc_count": 0,
+     "buckets": [
+      {
+       "key": "Tribunal Pleno",
+       "doc_count": 2
+      }
+     ]
+    }
+   },
+   "is_questao_ordem_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 2
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "is_repercussao_geral_merito_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 2
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "is_repercussao_geral_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 2
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "procedencia_geografica_uf_sigla_agg": {
+    "doc_count": 2,
+    "procedencia_geografica_uf_sigla_agg": {
+     "doc_count_error_upper_bound": 0,
+     "sum_other_doc_count": 0,
+     "buckets": [
+      {
+       "key": "CE",
+       "doc_count": 1
+      },
+      {
+       "key": "DF",
+       "doc_count": 1
+      }
+     ]
+    }
+   },
+   "ministro_facet_agg": {
+    "doc_count": 2,
+    "ministro_facet_agg": {
+     "doc_count_error_upper_bound": 0,
+     "sum_other_doc_count": 0,
+     "buckets": [
+      {
+       "key": "CEZAR PELUSO",
+       "doc_count": 1
+      },
+      {
+       "key": "NUNES MARQUES",
+       "doc_count": 1
+      }
+     ]
+    }
+   },
+   "processo_classe_processual_unificada_classe_sigla_agg": {
+    "doc_count": 2,
+    "processo_classe_processual_unificada_classe_sigla_agg": {
+     "doc_count_error_upper_bound": 0,
+     "sum_other_doc_count": 0,
+     "buckets": [
+      {
+       "key": "ADI",
+       "doc_count": 2
+      }
+     ]
+    }
+   },
+   "is_iac_admissibilidade_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 0
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "is_iac_merito_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 0
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "is_repercussao_geral_admissibilidade_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 2
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "is_colac_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 2
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "is_iac_agg": {
+    "buckets": {
+     "false": {
+      "doc_count": 0
+     },
+     "true": {
+      "doc_count": 0
+     }
+    }
+   },
+   "base_agg": {
+    "buckets": {
+     "acordaos": {
+      "doc_count": 2
+     },
+     "decisoes": {
+      "doc_count": 0
+     },
+     "informativos": {
+      "doc_count": 0
+     },
+     "sumulas": {
+      "doc_count": 0
+     }
+    }
+   }
+  }
+ },
+ "search_id": 1
+}
