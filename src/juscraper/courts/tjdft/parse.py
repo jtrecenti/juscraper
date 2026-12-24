@@ -31,9 +31,7 @@ def cjsg_parse(resultados_brutos: list) -> list[dict]:
     sai em ``inteiro_teor``, por :func:`texto_em_linhas` (``None`` sem texto). A
     API o manda em texto puro (em 24/12/2026, nenhum de cerca de 200 registros
     trazia HTML): o acórdão com um parágrafo por linha, entre linhas só de
-    espaços, e a monocrática numa linha só. Por isso não passa por
-    :func:`~juscraper.common.texto.html_para_texto`, que apagaria o que parece
-    tag, como ``<https://...>``, e decodificaria ``&sect``.
+    espaços, e a monocrática numa linha só.
     """
     return [_linha(item) for item in resultados_brutos]
 

@@ -225,15 +225,12 @@ class TestHtmlParaTexto:
 
 class TestTextoEmLinhas:
     def test_paragrafo_por_linha_sem_linhas_vazias(self):
-        texto = "  EMENTA:   DANO\r\n \t \nMORAL.\rRecurso\xa0 provido.\n\n"
+        texto = "  EMENTA:   DANO\r\n \t \nMO\u200bRAL.\xad\rRecurso\xa0 provido.\n\n"
         assert texto_em_linhas(texto) == "EMENTA: DANO\nMORAL.\nRecurso provido."
 
     def test_o_que_parece_tag_ou_entidade_fica(self):
         texto = "Ver <https://www.tjdft.jus.br> e x<y e z>w\n&sect; 1 &amp; &lt;CDC&gt;"
         assert texto_em_linhas(texto) == texto
-
-    def test_caracteres_invisiveis_saem(self):
-        assert texto_em_linhas("S\u00famula\u200b 7\xad") == "Súmula 7"
 
     def test_linha_unica(self):
         assert texto_em_linhas("  decisão   monocrática  ") == "decisão monocrática"
