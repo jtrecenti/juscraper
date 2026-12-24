@@ -6,6 +6,7 @@ module). Fixtures are kept here so pytest picks them up automatically.
 """
 from __future__ import annotations
 
+import asyncio
 import functools
 import ipaddress
 import itertools
@@ -13,9 +14,11 @@ import os
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
+import warnings
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -196,8 +199,27 @@ def _apontar_tmp(tmp: pytest.MonkeyPatch, pasta: Path | str) -> None:
     tmp.setattr(tempfile, "tempdir", str(pasta))
 
 
+def _laco_que_abre_subprocessos(config: pytest.Config) -> None:
+    """No Windows, devolve ao asyncio o laço padrão, que abre o driver do Playwright, fora da rodada de notebooks.
+
+    O plugin ``nbmake``, ao carregar, troca para o pytest inteiro o laço do
+    Windows pelo ``WindowsSelectorEventLoop``, que não abre subprocessos: todo
+    teste que abre o Playwright levantava ``NotImplementedError``. Fora do
+    pytest, o padrão é o ``ProactorEventLoop``, que abre. Com ``--nbmake``, fica
+    a troca do plugin, feita para o kernel dos notebooks.
+    """
+    # Um bloco por plataforma: o mypy de cada uma pula o bloco da outra sem acusar código inalcançável.
+    if sys.platform == "win32":
+        if not config.getoption("nbmake", default=False):
+            with warnings.catch_warnings():
+                # A troca de política do asyncio é obsoleta no Python 3.14, mas é a do nbmake.
+                warnings.simplefilter("ignore", DeprecationWarning)
+                asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+
+
 @pytest.hookimpl(trylast=True)  # depois do plugin tmpdir, que cria a ``_tmp_path_factory``
 def pytest_configure(config: pytest.Config) -> None:
+    _laco_que_abre_subprocessos(config)
     if hasattr(config, "workerinput"):
         return  # o worker do xdist herda o TMP do controlador
     base = config._tmp_path_factory.getbasetemp()  # type: ignore[attr-defined]  # noqa: SLF001 - como o xdist a lê
