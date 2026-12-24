@@ -6,7 +6,7 @@ import re
 import pandas as pd
 
 from juscraper.common.cnj import CNJ_FORMATADO, format_cnj
-from juscraper.common.texto import html_para_texto, normalizar_texto
+from juscraper.common.texto import html_para_texto, texto_em_linhas
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
 from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
@@ -62,8 +62,6 @@ def clean_value(val: object) -> object:
 
 #: ``<fieldSet`` em Base64: o começo de ``documento_text`` em todas as 158 decisões do eproc vistas em 24/12/2026.
 FIELDSET_EM_BASE64 = "PGZpZWxkU2V0"
-# ``<?xml ...?>`` abre o HTML de cada peça; ``html_para_texto`` só tira tag que começa por letra, ``/`` ou ``!``.
-_DECLARACAO_XML_RE = re.compile(r"<\?xml[^>]*\?>")
 
 
 def _inteiro_teor(documento: object) -> str | None:
@@ -83,9 +81,8 @@ def _inteiro_teor(documento: object) -> str | None:
             html = decodificar_html(binascii.a2b_base64(compacto, strict_mode=True))
         except binascii.Error:
             return None
-        return html_para_texto(_DECLARACAO_XML_RE.sub("", html)) or None
-    linhas = (" ".join(linha.split()) for linha in normalizar_texto(documento).split("\n"))
-    return "\n".join(linha for linha in linhas if linha) or None
+        return html_para_texto(html) or None
+    return texto_em_linhas(documento) or None
 
 
 #: O número do Themis, o sistema anterior ao eproc: 11 dígitos (``70068814219``).
@@ -116,7 +113,7 @@ def _processo_e_numero_do_themis(numero: object, documento: object) -> tuple[obj
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     'processo', 'numero_themis', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
-    'classe', 'assunto', 'tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
+    'classe', 'assunto', 'nome_tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
     'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
     'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
     'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg', 'cod_redator',
@@ -158,7 +155,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 'data_publicacao': clean_value(doc.get('data_publicacao')),
                 'classe': clean_value(doc.get('nome_classe_cnj')),
                 'assunto': clean_value(doc.get('nome_assunto_cnj')),
-                'tribunal': clean_value(doc.get('nome_tribunal')),
+                'nome_tribunal': clean_value(doc.get('nome_tribunal')),
                 'tipo_processo': clean_value(doc.get('tipo_processo')),
                 'url': url,
                 'ementa': clean_value(doc.get('ementa_completa')),

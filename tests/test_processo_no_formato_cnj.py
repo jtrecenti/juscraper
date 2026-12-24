@@ -120,7 +120,7 @@ def _numeros(tribunal: str, endpoint: str) -> list[tuple[str, object]]:
     obrigatorio = (tribunal, endpoint) in OBRIGATORIOS
     numeros: list[tuple[str, object]] = []
     for arquivo, resultado in resultados_lidos(tribunal, endpoint).items():
-        cheias = [tabela for tabela in tabelas_do_resultado(resultado) if not tabela.empty]
+        cheias = [tabela for tabela in tabelas_do_resultado(resultado).values() if not tabela.empty]
         com_numero = [tabela for tabela in cheias if "processo" in tabela.columns]
         if obrigatorio and cheias:
             assert com_numero, f"{tribunal}.{endpoint}: {arquivo} não traz a coluna processo"

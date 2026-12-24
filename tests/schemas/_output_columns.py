@@ -12,6 +12,7 @@ import tempfile
 import warnings
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
+from numbers import Number
 from pathlib import Path
 from typing import Any
 
@@ -601,17 +602,6 @@ def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     return {arquivo.name: resultado_lido(tribunal, endpoint, arquivo) for arquivo in arquivos}
 
 
-def tabelas_do_resultado(resultado: Any) -> list[pd.DataFrame]:
-    """As tabelas do resultado do parser: o DataFrame, a lista de linhas ou as tabelas do ``cpopg`` do eSAJ."""
-    if isinstance(resultado, pd.DataFrame):
-        return [resultado]
-    if isinstance(resultado, list):
-        return [pd.DataFrame(resultado)]
-    if isinstance(resultado, dict):
-        return [tabela for tabela in resultado.values() if isinstance(tabela, pd.DataFrame)]
-    return []
-
-
 def resultado_lido(tribunal: str, endpoint: str, arquivo: Path | str) -> Any:
     """O que o parser do endpoint devolve para um sample, pelo caminho ou pelo nome do arquivo na pasta."""
     leitura = LEITURAS[(tribunal, endpoint)]
@@ -653,6 +643,35 @@ def celulas(resultado: Any, caminho: str = "") -> Iterator[tuple[str, Any]]:
             yield from celulas(item, f"{caminho}[]")
     else:
         yield caminho, resultado
+
+
+def tabelas_do_resultado(resultado: Any) -> dict[str, pd.DataFrame]:
+    """As tabelas de um resultado de :func:`resultados_lidos`, pelo nome.
+
+    O DataFrame e a lista de linhas do parser dão uma tabela, de nome ``""``; o dict de tabelas (o ``cpopg`` do eSAJ),
+    as tabelas dele, pela chave.
+    """
+    if isinstance(resultado, list):
+        resultado = pd.DataFrame(resultado)
+    if isinstance(resultado, pd.DataFrame):
+        return {"": resultado}
+    if isinstance(resultado, dict):
+        return {nome: tabela for nome, tabela in resultado.items() if isinstance(tabela, pd.DataFrame)}
+    return {}
+
+
+def tipo_da_celula(valor: Any) -> str | None:
+    """O tipo do valor de uma célula, ``None`` na vazia (``None``, ``NaN``, ``NaT``, ``pd.NA``).
+
+    Número inteiro e decimal contam juntos: o ``NaN`` da célula vazia faz a coluna de ``int`` virar ``float``.
+    """
+    if pd.api.types.is_scalar(valor) and pd.isna(valor):
+        return None
+    if isinstance(valor, bool):
+        return "bool"
+    if isinstance(valor, Number):
+        return "número"
+    return type(valor).__name__
 
 
 CASOS = [pytest.param(tribunal, endpoint, id=f"{tribunal}.{endpoint}") for tribunal, endpoint in LEITURAS]

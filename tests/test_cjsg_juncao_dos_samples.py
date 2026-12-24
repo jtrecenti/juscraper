@@ -6,16 +6,15 @@ devolvido pelo ``cjsg`` falso do raspador; ``jus.cjsg`` junta todos. Confere:
 - todo raspador com ``cjsg`` tem leitura de samples e entra na junção;
 - as colunas comuns (:data:`~juscraper.utils.varios_tribunais.COLUNAS_COMUNS`) abrem a tabela, cada uma no
   seu tipo em todo tribunal que a traz: o tribunal que passa a trazê-la entra na conferência sozinho;
-- a coluna ``tribunal`` fica para a sigla: só os de :data:`TRAZ_COLUNA_TRIBUNAL` a trazem no próprio ``cjsg``;
+- a coluna ``tribunal`` fica para a sigla: nenhum ``cjsg`` a traz (o nome por extenso do TJRS sai em ``nome_tribunal``);
 - a coluna de mesmo nome em dois tribunais tem o mesmo tipo nos dois, fora de :data:`TIPOS_DIVERGENTES`.
-  A coluna de um tribunal só fica de fora: o tipo dela não muda a junção.
+  A coluna de um tribunal só fica de fora: o tipo dela não muda a junção, e o tipo único dentro do tribunal fica
+  em ``test_tipo_unico_por_coluna.py``.
 """
 from __future__ import annotations
 
 import datetime
-import math
 from collections import defaultdict
-from numbers import Number
 
 import pandas as pd
 
@@ -24,7 +23,7 @@ from juscraper.core.tabelas import juntar_tabelas
 from juscraper.utils.varios_tribunais import COLUNAS_COMUNS
 from tests._helpers import classe_da_sigla
 from tests._tooling import exigir_sem_sobra
-from tests.schemas._output_columns import LEITURAS, resultados_lidos
+from tests.schemas._output_columns import LEITURAS, resultados_lidos, tipo_da_celula
 from tests.schemas._registro import INPUT_SCHEMAS
 
 CJSG = sorted(sigla for sigla, endpoint in LEITURAS if endpoint == "cjsg")
@@ -47,26 +46,8 @@ TIPOS_DIVERGENTES: dict[str, str] = {
 }
 
 
-#: Tribunal cujo ``cjsg`` já traz a coluna ``tribunal``, que ``jus.cjsg`` passa a ``nome_tribunal``, com o motivo.
-#: A coluna é reservada à sigla: a lista só diminui.
-TRAZ_COLUNA_TRIBUNAL: dict[str, str] = {
-    "tjrs": "o nome por extenso que a API chama nome_tribunal; renomear no parser quebra a saída do TJRS.cjsg",
-}
-
-
 def _tabela_dos_samples(sigla: str) -> pd.DataFrame:
     return juntar_tabelas([pd.DataFrame(lido) for lido in resultados_lidos(sigla, "cjsg").values()], pd.DataFrame())
-
-
-def _tipo(valor: object) -> str | None:
-    """O tipo do valor para a junção; número inteiro e decimal contam juntos (o ``NaN`` faz o int virar float)."""
-    if valor is None or valor is pd.NaT or (isinstance(valor, float) and math.isnan(valor)):
-        return None
-    if isinstance(valor, bool):
-        return "bool"
-    if isinstance(valor, Number):
-        return "número"
-    return type(valor).__name__
 
 
 def test_todo_raspador_com_cjsg_tem_leitura_de_samples():
@@ -87,18 +68,16 @@ def test_samples_de_todos_os_cjsg_se_juntam(mocker):
         f"{tribunal}.{coluna}: {type(valor).__name__}"
         for coluna, tipo in TIPO_DAS_COMUNS.items()
         for tribunal, valor in zip(junta["tribunal"], junta[coluna], strict=True)
-        if _tipo(valor) is not None and type(valor) is not tipo
+        if tipo_da_celula(valor) is not None and type(valor) is not tipo
     }
     assert sorted(fora_do_tipo) == []
 
-    com_tribunal = sorted(sigla for sigla, tabela in tabelas.items() if "tribunal" in tabela.columns)
-    exigir_sem_sobra("TRAZ_COLUNA_TRIBUNAL", TRAZ_COLUNA_TRIBUNAL, com_tribunal)
-    assert [sigla for sigla in com_tribunal if sigla not in TRAZ_COLUNA_TRIBUNAL] == []
+    assert [sigla for sigla, tabela in tabelas.items() if "tribunal" in tabela.columns] == []
 
     tipos_por_tribunal: dict[str, dict[str, set[str]]] = defaultdict(dict)
     for sigla, tabela in tabelas.items():
         for coluna, valores in tabela.items():
-            if tipos := {tipo for valor in valores if (tipo := _tipo(valor)) is not None}:
+            if tipos := {tipo for valor in valores if (tipo := tipo_da_celula(valor)) is not None}:
                 tipos_por_tribunal[str(coluna)][sigla] = tipos
     divergentes = {
         coluna: {sigla: sorted(tipos) for sigla, tipos in por_tribunal.items()}

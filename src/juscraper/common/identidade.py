@@ -68,11 +68,14 @@ def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> di
 #: ``(tribunal, método)`` -> parâmetros que saíram da API, com o único valor que a pasta gravada antes da
 #: saída pode trazer na busca. É a migração das pastas do formato 1 (``FORMATO`` de :mod:`.retomada`):
 #: :func:`atualizar_busca_gravada` os tira da busca gravada antes da comparação, e a busca nova já não os
-#: grava. Sai inteira quando o formato mudar.
+#: grava. Sai inteira quando o formato mudar. O padrão que mudou entra aqui com o valor vazio e em
+#: :data:`CAMPOS_ACRESCENTADOS` com o padrão antigo: a pasta da busca sem o parâmetro vira a do padrão antigo.
 CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # ``method`` do TJSP, que só aceitava ``"html"``, saiu depois da 0.7.0.
     ("TJSP", "cpopg"): {"method": "html"},
     ("TJSP", "cposg"): {"method": "html"},
+    # O ``tipo`` vazio do TJRO era só a ementa até a #1330; hoje é a ementa e o acórdão.
+    ("TJRO", "cjsg"): {"tipo": None},
 }
 
 
@@ -85,6 +88,8 @@ _FILTROS_DO_EPROC_2G = dict.fromkeys(("assunto_eproc", "classe_eproc", "orgao_ju
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
+    # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`.
+    ("TJRO", "cjsg"): {"tipo": ["EMENTA"]},
     # Os filtros do eproc do TJSP, que a 0.7.0 não tinha; o schema público os leva também à pasta do eSAJ.
     ("TJSP", "cjpg"): _FILTROS_DO_EPROC_1G,
     ("TJSP", "cjpg_eproc"): _FILTROS_DO_EPROC_1G,

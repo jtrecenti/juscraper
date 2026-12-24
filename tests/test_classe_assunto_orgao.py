@@ -38,7 +38,7 @@ def test_quem_traz_o_sinonimo_traz_a_coluna_canonica(tribunal, endpoint):
         {
             (arquivo, sinonimo, canonica)
             for arquivo, resultado in resultados_lidos(tribunal, endpoint).items()
-            for tabela in tabelas_do_resultado(resultado)
+            for tabela in tabelas_do_resultado(resultado).values()
             for sinonimo, canonica in SINONIMOS.items()
             if sinonimo in tabela.columns and canonica not in tabela.columns
         }
@@ -50,7 +50,11 @@ def test_quem_traz_o_sinonimo_traz_a_coluna_canonica(tribunal, endpoint):
 def test_classe_assunto_do_esaj_se_separa_so_com_uma_barra(tribunal):
     """``classe`` e ``assunto`` reconstroem o texto quando ele tem uma barra; com duas ou mais, ficam vazios."""
     tabela = pd.concat(
-        [t for resultado in resultados_lidos(tribunal, "cjsg").values() for t in tabelas_do_resultado(resultado)],
+        [
+            tabela
+            for resultado in resultados_lidos(tribunal, "cjsg").values()
+            for tabela in tabelas_do_resultado(resultado).values()
+        ],
         ignore_index=True,
     )
     com_texto = tabela[tabela["classe_assunto"].notna()]
