@@ -8,6 +8,7 @@ representa data depois de 2262 e a deixa vazia.
 from __future__ import annotations
 
 import functools
+import re
 from collections.abc import Callable, Iterable
 from datetime import date, datetime
 
@@ -15,6 +16,12 @@ import pandas as pd
 
 from ..common.datas import e_data_ausente, ler_data_br, ler_data_e_hora_br, ler_data_e_hora_iso, ler_data_iso
 from ..common.texto import normalizar_texto
+
+COLUNA_DE_DATA = re.compile(r"(data|dt)(_[a-z0-9_]+)?")
+"""O nome que o juscraper dá à coluna de data (``data``, ``data_*``, ``dt_*``, também ``data_hora*``), em ``fullmatch``.
+
+O nome da API (``dataJulgamento``) não casa. Ver "Datas na saída" no ``CONTRIBUTING.md``.
+"""
 
 
 def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> pd.DataFrame:

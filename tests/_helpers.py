@@ -82,12 +82,16 @@ def gerador_docs() -> Any:
 def entradas_publicadas() -> list[tuple[str, bool]]:
     """``(caminho, herdados)`` de cada objeto que a referência do site publica.
 
-    É a função :func:`juscraper.scraper` e a classe de cada raspador registrado,
+    São as funções :func:`juscraper.scraper` e :func:`juscraper.cjsg` e a classe de cada raspador registrado,
     com os métodos herdados (``:inherited-members:`` na página que
     ``docs/_gerar.py`` gera). O caminho é o completo
     (``juscraper.courts.tjsp.client.TJSPScraper``).
     """
-    return [("juscraper.scraper", False), *((r.caminho, True) for r in gerador_docs().raspadores())]
+    return [
+        ("juscraper.scraper", False),
+        ("juscraper.cjsg", False),
+        *((r.caminho, True) for r in gerador_docs().raspadores()),
+    ]
 
 
 def classes_publicadas() -> dict[type, bool]:
