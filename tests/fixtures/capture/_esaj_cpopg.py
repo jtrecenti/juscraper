@@ -42,6 +42,7 @@ from bs4 import BeautifulSoup
 import juscraper as jus
 from juscraper.common.cnj import clean_cnj, format_cnj, split_cnj
 from juscraper.core.html import HtmlElement, css_first, parse_html
+from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._esaj.cpopg import EsajCpopgScraper
 from juscraper.courts._esaj.cpopg_download import _pede_senha
 from juscraper.courts._esaj.cpopg_parse import _party_rows
@@ -123,8 +124,11 @@ class _Busca:
 def busca_do_cpopg(tribunal: str) -> Iterator[_Busca]:
     """A :class:`_Busca` do raspador de ``tribunal``, com o CAPTCHA do download; no TJMS, o Chrome fecha na saída."""
     scraper = jus.scraper(tribunal)
-    with scraper._captcha_do_cpopg() as captcha:  # noqa: SLF001 - o CAPTCHA do download, o mesmo do lote
-        yield _Busca(scraper, captcha)
+    try:
+        yield _Busca(scraper, scraper._captcha_do_cpopg())  # noqa: SLF001 - o CAPTCHA do download, o mesmo do lote
+    finally:
+        if isinstance(scraper, TokenNoNavegadorMixin):
+            scraper.close()
 
 
 def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_senha: str | None = None) -> None:

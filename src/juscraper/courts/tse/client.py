@@ -16,6 +16,7 @@ from juscraper.core.download import baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import STATUS_PASSAGEIROS, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper
 from juscraper.utils.consulta_em_lote import seguidos
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
@@ -25,17 +26,39 @@ from juscraper.utils.pagination.retomada import Retomada
 from .download import (
     CATALOGO_BODY,
     INTERVALO_INTEIRO_TEOR,
+    PORTAL,
     catalogo_url,
     cjsg_download,
     inteiro_teor_url,
     normalizar_codigo_decisao,
     pdf_da_resposta,
 )
-from .navegador import gerador_de_token
 from .parse import COLUNAS_CLASSES, COLUNAS_NORMAS, cjsg_tabela, parse_lista, parse_registros
 from .schemas import InputBaixarInteirosTeoresTSE, InputCJSGTSE, normalizar_tribunal
 
 logger = logging.getLogger("juscraper.tse")
+
+# A busca exige um token do hCaptcha invisível do portal, de uso único. Num Chrome aberto como processo comum,
+# com o Playwright ligado a ele só por CDP, o hCaptcha entrega o token sem desafio, em menos de 1 s; num
+# navegador lançado pelo Playwright, ele pede um desafio (22/12/2026).
+HCAPTCHA_DO_TSE = CaptchaNaPagina(
+    fonte="TSE",
+    captcha="hCaptcha",
+    uso="a busca de jurisprudência do TSE",
+    parametro='jus.scraper("tse", navegador=...)',
+    url=f"{PORTAL}/#/jurisprudencia/pesquisa",
+    pronto="() => window.hcaptcha && document.querySelector('iframe[data-hcaptcha-widget-id]')",
+    executar="""async (ms) => {
+        const prazo = new Promise((_, falhar) => setTimeout(() => falhar(new Error("prazo esgotado")), ms));
+        return (await Promise.race([window.hcaptcha.execute({async: true}), prazo])).response;
+    }""",
+    # O Akamai do portal bloqueia o IP com uma página "Access Denied", sem o widget.
+    bloqueio=("Akamai", "Access Denied"),
+    # O portal levou de 2 s a 12 s para montar o widget do hCaptcha em 22/12/2026.
+    espera_pela_pagina=60.0,
+    # Sem desafio, o token sai em menos de 3 s.
+    espera_pelo_token=60.0,
+)
 
 COLUNA_CODIGO_DECISAO = "codigo_decisao"
 COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
@@ -60,7 +83,7 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
 )
 
 
-class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
+class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
     """Raspador do Tribunal Superior Eleitoral.
 
     Cobre a busca de jurisprudência do TSE e dos TREs (:meth:`cjsg`), que
@@ -78,7 +101,8 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
         politica: Ajustes dos perfis HTTP ``cjsg``, ``catalogo`` e
             ``inteiro_teor``, por campo de :class:`~juscraper.core.http.RequestPolicy`.
         navegador: Executável do Chrome, Chromium ou Edge que o :meth:`cjsg`
-            abre; ``None`` procura um instalado.
+            abre; ``None`` procura um instalado. O Chrome fica aberto até
+            :meth:`close` (ou a saída de ``with jus.scraper("tse") as tse:``).
     """
 
     INPUT_CJSG = InputCJSGTSE
@@ -109,19 +133,17 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
         navegador: str | None = None,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__("TSE", sleep_time=sleep_time, politica=politica)
+        super().__init__("TSE", sleep_time=sleep_time, politica=politica, navegador=navegador)
         self.set_download_path(download_path)
-        self.navegador = navegador
 
     def _baixar_cjsg(self, inp: InputCJSGTSE, retomada: Retomada | None) -> list:
-        with gerador_de_token(navegador=self.navegador) as gerar_token:
-            return cjsg_download(
-                inp,
-                request_fn=self._request_with_retry,
-                gerar_token=gerar_token,
-                sleep_time=INTERVALO_BUSCA,
-                retomada=retomada,
-            )
+        return cjsg_download(
+            inp,
+            request_fn=self._request_with_retry,
+            gerar_token=self._gerador_de_token(HCAPTCHA_DO_TSE),
+            sleep_time=INTERVALO_BUSCA,
+            retomada=retomada,
+        )
 
     def cjsg(
         self,
@@ -133,8 +155,10 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
 
         A busca exige um token do hCaptcha do portal a cada página. O
         raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
-        janela com perfil temporário, só para gerar os tokens, e a fecha ao
-        terminar; as páginas vêm por pedidos HTTP comuns. Precisa do extra
+        janela com perfil temporário, só para gerar os tokens; a janela fica
+        aberta para as chamadas seguintes e fecha com :meth:`close`, na saída
+        do ``with`` ou no fim do processo. As páginas vêm por pedidos HTTP
+        comuns. Precisa do extra
         ``juscraper[navegador]`` e de um computador com tela: não roda no
         Google Colab nem em CI. Se o hCaptcha mostrar um desafio na janela, a
         coleta para.
@@ -166,9 +190,9 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
                 primeiros 10.000 resultados.
             ValidationError: Filtro inválido, como ``tamanho_pagina`` acima de 250.
             ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
-            RuntimeError: Sem Chrome, Chromium ou Edge instalado.
-            TokenDoCaptchaError: O hCaptcha não entregou o token (pediu um
-                desafio); fica em :mod:`juscraper.courts.tse.navegador`.
+            TokenDoCaptchaError: O Chrome não deu o token (o hCaptcha pediu um
+                desafio, a janela foi fechada, ou não há Chrome, Chromium ou
+                Edge instalado); fica em :mod:`juscraper.core.token_no_navegador`.
             VerificacaoAntirroboError: A API recusou o token em todas as
                 tentativas de uma página; fica em :mod:`juscraper.courts.tse.download`.
             ServidorDaBuscaError: A API respondeu com erro do servidor (429,

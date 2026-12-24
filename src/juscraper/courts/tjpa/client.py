@@ -1,10 +1,12 @@
 """Raspador do Tribunal de Justiça do Estado do Pará (TJPA)."""
+import functools
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
+from juscraper.common.opcoes import CatalogosLidos
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 
@@ -38,6 +40,8 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJPA", sleep_time=sleep_time, politica=politica)
+        # As listas do catálogo de filtros lidas do portal ficam nesta instância (``CatalogosLidos``).
+        self._cjsg_download = functools.partial(cjsg_download_manager, catalogos=CatalogosLidos())
 
     def cjsg(
         self,
@@ -78,9 +82,12 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
             ValidationError: Filtro inválido, ``tipo`` ou ``origem`` fora do
                 catálogo do portal, ou só monocráticas com
                 ``data_julgamento_inicio`` de 2023 em diante.
-            ValueError: Página além da 100, antes da requisição.
-            PaginaInesperadaError: Resposta sem a contagem ou a lista, ou teto
-                diferente de 10.000.
+            ValueError: Página além da 100, antes da requisição; ``relator``,
+                ``orgao_julgador_colegiado`` ou ``classe`` fora do catálogo de
+                filtros do portal, ou que casa com mais de uma opção dele,
+                antes da busca.
+            PaginaInesperadaError: Resposta sem a contagem ou a lista, teto
+                diferente de 10.000, ou catálogo de filtros sem a lista.
             ColetaParcialError: Falha depois de outra página baixada;
                 ``.resultado`` traz o que foi baixado, e a mensagem, o intervalo
                 ou as páginas que faltam.
