@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/tjto.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criand..." />
-<meta name="description" content="O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criand..." />
+<meta property="og:description" content="O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar r..." />
+<meta name="description" content="O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar r..." />
 
 <link rel="alternate" type="text/markdown" href="tjto.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJTO: Tribunal de Justiça do Estado do Tocantins" href="../notebooks/tjto.html"><link rel="prev" title="TJSP: Tribunal de Justiça de São Paulo" href="../notebooks/tjsp.html">
@@ -461,7 +461,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjto-tribunal-de-justica-do-tocantins">
 <h1>TJTO: Tribunal de Justiça do Tocantins<a class="headerlink" href="#tjto-tribunal-de-justica-do-tocantins" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjto</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjto"</span><span class="p">)</span>
@@ -481,9 +481,18 @@
   end
   S --&gt; G_busca
   G_busca --&gt; O_busca[/&quot;Tabela com os resultados&quot;/]
+  subgraph G_arquivo[&quot;Baixar arquivos&quot;]
+    direction LR
+    M_baixar_acordao[&quot;&lt;b&gt;baixar_acordao&lt;/b&gt;&lt;br/&gt;PDF de um acórdão&quot;]
+    M_baixar_acordaos[&quot;&lt;b&gt;baixar_acordaos&lt;/b&gt;&lt;br/&gt;PDFs de acórdãos&quot;]
+  end
+  S --&gt; G_arquivo
+  G_arquivo --&gt; O_arquivo[/&quot;Arquivos (PDF ou HTML) numa pasta&quot;/]
   click M_cjsg &quot;../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.cjsg&quot; &quot;Abrir cjsg na referência&quot;
   click M_cjpg &quot;../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.cjpg&quot; &quot;Abrir cjpg na referência&quot;
   click M_cjsg_ementa &quot;../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa&quot; &quot;Abrir cjsg_ementa na referência&quot;
+  click M_baixar_acordao &quot;../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao&quot; &quot;Abrir baixar_acordao na referência&quot;
+  click M_baixar_acordaos &quot;../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos&quot; &quot;Abrir baixar_acordaos na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -497,6 +506,12 @@
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.cjpg" title="juscraper.courts.tjto.client.TJTOScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg</span></code></a></p></td>
 <td><p>Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao" title="juscraper.courts.tjto.client.TJTOScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao</span></code></a></p></td>
+<td><p>Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos" title="juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></a></p></td>
+<td><p>Baixa o inteiro teor de cada linha da busca, em HTML; ver <code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="../reference/tjto.html#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa" title="juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_ementa</span></code></a></p></td>
 <td><p>Busca a ementa de um documento pelo UUID, num pedido ao <code class="docutils literal notranslate"><span class="pre">ementa.php</span></code>.</p></td>

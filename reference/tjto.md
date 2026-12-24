@@ -4,7 +4,7 @@ Referência completa do raspador do TJTO. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjto.client.TJTOScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJTO`](#juscraper.courts.tjto.schemas.InputCJSGTJTO)]
+Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJTO`](#juscraper.courts.tjto.schemas.InputCJSGTJTO)]
 
 Raspador do Tribunal de Justiça do Tocantins.
 
@@ -36,14 +36,17 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJTO`](#juscraper.courts.tjto.schemas.InputCJSGTJTO)
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Configura o raspador.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `ementa` e `cjsg`.
+    primeira. Default 1. Entre dois inteiros teores, vale o maior
+    entre ele e 120 s ([`baixar_acordao()`](#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)).
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `ementa`, `cjsg` e `acordao`.
 * **Tipo de retorno:**
   None
 
@@ -195,6 +198,94 @@ bloqueio do AWS WAF, que chega depois de poucas requisições.
 >>> ementa = tjto.cjsg_ementa(df["uuid"].iloc[0])
 ```
 
+#### baixar_acordao(uuid, diretorio=None)
+
+Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.
+
+O botão “Inteiro Teor” da busca leva a uma página HTML (ISO-8859-1),
+e não a um PDF. No acórdão, ela traz o voto, o acórdão, o relatório
+e o extrato da ata, um depois do outro. O arquivo é
+gravado como veio; o texto sai, por exemplo, com
+`juscraper.common.texto.html_para_texto`. Serve também às decisões
+monocráticas e às sentenças, cujo texto já vem na busca, em
+`inteiro_teor`.
+
+Um pedido por documento, a 120 s ou mais do anterior, também de uma
+página da busca (ou `sleep_time`, se maior). O AWS WAF do portal
+conta as buscas e os documentos juntos: de IP de datacenter, o 6º
+pedido recebeu o desafio mesmo com 120 s entre eles (sonda de
+24/12/2026). Pela mesma razão, a falha do servidor tem uma nova
+tentativa só, 120 s depois. O arquivo que já está no destino volta sem
+pedido.
+
+* **Parâmetros:**
+  * **uuid** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `uuid` do [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg) ou do [`cjpg()`](#juscraper.courts.tjto.client.TJTOScraper.cjpg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjto.client.TJTOScraper.download_path). O
+    HTML vai para `<diretorio>/acordaos/<uuid>.html`.
+* **Levanta:**
+  * **UuidInvalidoError** – `uuid` fora da forma do portal (32 dígitos
+        hexadecimais), como a célula vazia; antes do pedido. Subclasse
+        de `ValueError`.
+  * **DocumentoNaoEncontradoError** – O portal respondeu sem documento (corpo
+        vazio), como ao `uuid` que ele não conhece; nada é gravado.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu com outra página.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O AWS WAF desafiou ou pediu CAPTCHA.
+* **Retorna:**
+  Caminho do HTML gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjto = jus.scraper("tjto")
+>>> df = tjto.cjsg("dano moral", paginas=1)
+>>> caminho = tjto.baixar_acordao(df["uuid"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao).
+
+Um pedido por linha, na ordem da tabela, a 120 s ou mais do anterior:
+um lote de 20 documentos leva uns 40 minutos. A linha cujo arquivo já
+está em `diretorio` não faz pedido, e a falha de uma linha não
+interrompe o lote. O bloqueio do AWS WAF encerra o lote; repita a
+chamada com a mesma `retomada` depois de pelo menos 10 minutos.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg) ou de [`cjpg()`](#juscraper.courts.tjto.client.TJTOScraper.cjpg), ou tabela com a
+    coluna `uuid`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjto.client.TJTOScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida`, `nao_encontrado`,
+    `resposta_inesperada` ou um motivo de rede de
+    `MOTIVOS_FALHA`, num
+    `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
+    `erro_de_gravacao` encerra o lote, e as linhas seguintes saem
+    com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjto = jus.scraper("tjto")
+>>> df = tjto.cjsg("dano moral", paginas=1)
+>>> df = tjto.baixar_acordaos(df.head(3), diretorio="tjto", retomada="tjto_acordaos")
+```
+
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
 Baixa os resultados brutos da pesquisa de jurisprudência.
@@ -234,12 +325,34 @@ Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjto.client.TJTO
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -268,6 +381,26 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Base: `_InputFiltrosTJTO`
 
 Filtros de `TJTOScraper.cjpg()`, os mesmos do `cjsg`.
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjto.schemas.InputBaixarAcordaosTJTO
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJTOScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 

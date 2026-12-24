@@ -1,6 +1,6 @@
 # TJTO: Tribunal de Justiça do Tocantins
 
-O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,11 +14,13 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                            | O que faz                                                                        |
-|-------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`cjsg`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)               | Busca jurisprudência de 2º grau no TJTO.                                         |
-| [`cjpg`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)               | Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de `cjsg`. |
-| [`cjsg_ementa`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa) | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.            |
+| Método                                                                                                                    | O que faz                                                                        |
+|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)                       | Busca jurisprudência de 2º grau no TJTO.                                         |
+| [`cjpg`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)                       | Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de `cjsg`. |
+| [`baixar_acordao`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.   |
+| [`baixar_acordaos`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.      |
+| [`cjsg_ementa`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa)         | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.            |
 
 ## O site que o juscraper consulta
 
