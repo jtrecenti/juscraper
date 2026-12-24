@@ -464,7 +464,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tse.client.TSEScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tse.client.</span></span><span class="sig-name descname"><span class="pre">TSEScraper</span></span><a class="headerlink" href="#juscraper.courts.tse.client.TSEScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE" title="juscraper.courts.tse.schemas.InputCJSGTSE"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">TokenNoNavegadorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE" title="juscraper.courts.tse.schemas.InputCJSGTSE"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code></a>]</p>
 <p>Raspador do Tribunal Superior Eleitoral.</p>
 <p>Cobre a busca de jurisprudência do TSE e dos TREs (<a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.cjsg" title="juscraper.courts.tse.client.TSEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>), que
 precisa do Chrome da máquina para o captcha, e o que o portal entrega sem
@@ -482,7 +482,8 @@ serviço não distingue uma da outra; cada pedido espera o
 <li><p><strong>politica</strong> – Ajustes dos perfis HTTP <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">catalogo</span></code> e
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, por campo de <code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>.</p></li>
 <li><p><strong>navegador</strong> – Executável do Chrome, Chromium ou Edge que o <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.cjsg" title="juscraper.courts.tse.client.TSEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>
-abre; <code class="docutils literal notranslate"><span class="pre">None</span></code> procura um instalado.</p></li>
+abre; <code class="docutils literal notranslate"><span class="pre">None</span></code> procura um instalado. O Chrome fica aberto até
+<a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.close" title="juscraper.courts.tse.client.TSEScraper.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a> (ou a saída de <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">jus.scraper(&quot;tse&quot;)</span> <span class="pre">as</span> <span class="pre">tse:</span></code>).</p></li>
 </ul>
 </dd>
 </dl>
@@ -517,8 +518,10 @@ abre; <code class="docutils literal notranslate"><span class="pre">None</span></
 <dd><p>Busca jurisprudência do TSE ou dos TREs no portal <code class="docutils literal notranslate"><span class="pre">jurisprudencia.tse.jus.br</span></code>.</p>
 <p>A busca exige um token do hCaptcha do portal a cada página. O
 raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
-janela com perfil temporário, só para gerar os tokens, e a fecha ao
-terminar; as páginas vêm por pedidos HTTP comuns. Precisa do extra
+janela com perfil temporário, só para gerar os tokens; a janela fica
+aberta para as chamadas seguintes e fecha com <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.close" title="juscraper.courts.tse.client.TSEScraper.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a>, na saída
+do <code class="docutils literal notranslate"><span class="pre">with</span></code> ou no fim do processo. As páginas vêm por pedidos HTTP
+comuns. Precisa do extra
 <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e de um computador com tela: não roda no
 Google Colab nem em CI. Se o hCaptcha mostrar um desafio na janela, a
 coleta para.</p>
@@ -556,9 +559,9 @@ explícitas, as páginas vêm como a API as serviu.</p>
     primeiros 10.000 resultados.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido, como <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code> acima de 250.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Sem o Playwright (extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>).</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Sem Chrome, Chromium ou Edge instalado.</p></li>
-<li><p><strong>TokenDoCaptchaError</strong> – O hCaptcha não entregou o token (pediu um
-    desafio); fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tse.navegador</span></code>.</p></li>
+<li><p><strong>TokenDoCaptchaError</strong> – O Chrome não deu o token (o hCaptcha pediu um
+    desafio, a janela foi fechada, ou não há Chrome, Chromium ou
+    Edge instalado); fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.core.token_no_navegador</span></code>.</p></li>
 <li><p><strong>VerificacaoAntirroboError</strong> – A API recusou o token em todas as
     tentativas de uma página; fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tse.download</span></code>.</p></li>
 <li><p><strong>ServidorDaBuscaError</strong> – A API respondeu com erro do servidor (429,
@@ -886,6 +889,29 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tse.client.TSEScraper.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tse.client.TSEScraper.close" title="Link para esta definição">¶</a></dt>
+<dd><p>Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.</p>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Ou, com o mesmo efeito na saída do bloco:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tjgo</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="juscraper.courts.tse.client.TSEScraper.download_path">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.tse.client.TSEScraper.download_path" title="Link para esta definição">¶</a></dt>
@@ -938,7 +964,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = int | numpy.integer | float | str</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7f471cff9c60&gt;)</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7f9ac57dede0&gt;)</p></li>
 <li><p><strong>id_solto</strong> = False</p></li>
 </ul>
 </dd>
@@ -988,7 +1014,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f471d902020&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f9ac67de020&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1010,7 +1036,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 250</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f471d902160&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f9ac67de160&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1111,6 +1137,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores"><code class="docutils literal notranslate"><span class="pre">TSEScraper.baixar_inteiros_teores()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TSEScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TSEScraper.cjsg_parse()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.close"><code class="docutils literal notranslate"><span class="pre">TSEScraper.close()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.download_path"><code class="docutils literal notranslate"><span class="pre">TSEScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TSEScraper.intervalo_entre_pedidos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TSEScraper.set_download_path()</span></code></a></li>

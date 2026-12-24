@@ -4,13 +4,14 @@ Referência completa do raspador do TJGO. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjgo.client.TJGOScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJGO`](#juscraper.courts.tjgo.schemas.InputCJSGTJGO)]
+Base: `TokenNoNavegadorMixin`, `CjsgScraper`[[`InputCJSGTJGO`](#juscraper.courts.tjgo.schemas.InputCJSGTJGO)]
 
 Raspador do Tribunal de Justiça de Goiás.
 
 Cobre a busca de jurisprudência do Projudi ([`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg)), que confere o
 token do Cloudflare Turnstile a cada termo buscado. O raspador abre o
-Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens.
+Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens, e o
+deixa aberto até [`close()`](#juscraper.courts.tjgo.client.TJGOScraper.close) (ou a saída de `with jus.scraper("tjgo") as tjgo:`).
 
 * **Parâmetros:**
   * **sleep_time** – Pausa, em segundos, antes de cada página depois da
@@ -66,8 +67,9 @@ Busca jurisprudência no TJGO (Projudi).
 A busca exige um token do Cloudflare Turnstile a cada termo; as
 páginas seguintes do mesmo termo vêm sem token. O raspador abre o
 Chrome da máquina numa janela com perfil temporário, só para gerar
-os tokens, e a fecha ao terminar; as páginas vêm por pedidos HTTP
-comuns. Precisa do extra `juscraper[navegador]` e de um computador
+os tokens; a janela fica aberta para as chamadas seguintes e fecha
+com [`close()`](#juscraper.courts.tjgo.client.TJGOScraper.close), na saída do `with` ou no fim do processo. As
+páginas vêm por pedidos HTTP comuns. Precisa do extra `juscraper[navegador]` e de um computador
 com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
 a caixa “Confirme que é humano” na janela, a coleta para.
 
@@ -149,6 +151,29 @@ Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjgo.client.TJGO
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
+#### close()
+
+Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjgo = jus.scraper("tjgo")
+>>> df = tjgo.cjsg("dano moral", paginas=1)
+>>> tjgo.close()
+```
+
+Ou, com o mesmo efeito na saída do bloco:
+
+```pycon
+>>> with jus.scraper("tjgo") as tjgo:
+...     df = tjgo.cjsg("dano moral", paginas=1)
+```
+
+* **Tipo de retorno:**
+  None
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
@@ -171,7 +196,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fee4e2ec5e0>
+  - **func** = <function \_id_como_texto at 0x7f872e4f45e0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -179,7 +204,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fee4e2ec5e0>
+  - **func** = <function \_id_como_texto at 0x7f872e4f45e0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -187,7 +212,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fee4e2ec5e0>
+  - **func** = <function \_id_como_texto at 0x7f872e4f45e0>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -200,7 +225,7 @@ Itens por página (`qtdeItensPagina`).
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fee4e2ec7c0>
+  - **func** = <function \_reject_bool at 0x7f872e4f47c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

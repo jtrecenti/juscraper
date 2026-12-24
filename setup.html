@@ -769,7 +769,7 @@ desafio: o <code class="docutils literal notranslate"><span class="pre">cjsg</sp
 ou um arrasto a cada busca, ele serviria só para poucas buscas, com uma pessoa
 ao lado.
 Antes de contar com ele, considere que:</p>
-<ul class="simple">
+<ul>
 <li><p><strong>Precisa de janela.</strong> Como o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>, só funciona num computador
 com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
 Google Colab nem em CI.</p></li>
@@ -781,6 +781,20 @@ caixa de clique, o quebra-cabeça ou o desafio de imagens, a coleta para.
 Nenhum serviço pago de resolução de CAPTCHA entra no pacote.</p></li>
 <li><p><strong>Não traz dependência nova.</strong> O navegador é o Chrome da máquina, ligado
 pelo Playwright do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code>, o mesmo do <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>.</p></li>
+<li><p><strong>A janela fica aberta entre as chamadas.</strong> O raspador abre o Chrome no
+primeiro token e o usa nas chamadas seguintes, porque abri-lo muitas vezes
+seguidas bloqueia o endereço IP (ver <a class="reference internal" href="#tjgo">TJGO</a>). A janela fecha com
+<code class="docutils literal notranslate"><span class="pre">close()</span></code>, na saída do <code class="docutils literal notranslate"><span class="pre">with</span></code> ou no fim do programa (no Jupyter, ao
+reiniciar o kernel). Se a janela for fechada à mão entre duas chamadas, a
+seguinte abre outra; se o Chrome falhar ou a coleta for interrompida, a
+chamada seguinte abre outro:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tjgo</span><span class="p">:</span>
+    <span class="n">dfs</span> <span class="o">=</span> <span class="p">[</span><span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="n">termo</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">termo</span> <span class="ow">in</span> <span class="n">termos</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>Cada raspador tem o seu Chrome: <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjgo&quot;).cjsg(...)</span></code> numa linha
+só, repetida, abre um Chrome por chamada.</p>
+</li>
 </ul>
 </section>
 <section id="tjap">
@@ -817,8 +831,9 @@ pessoa, e a Cloudflare recusa esse clique (verificado de novo em 10 de dezembro
 de 2026). Num Chrome comum, o token sai sem clique, e vale também num pedido
 feito fora do navegador (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>).</p>
 <p>Por isso o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJGO abre o Chrome da máquina (ou o Chromium, ou o Edge)
-numa janela com perfil temporário, só para gerar os tokens, e a fecha ao
-terminar; as páginas vêm por pedidos HTTP comuns. Ele precisa do extra
+numa janela com perfil temporário, só para gerar os tokens, e a deixa aberta
+para as chamadas seguintes (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>);
+as páginas vêm por pedidos HTTP comuns. Ele precisa do extra
 <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de um computador com tela:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>
 </pre></div>
@@ -842,9 +857,10 @@ Com <code class="docutils literal notranslate"><span class="pre">retomada=</span
 completa não abre o Chrome.</p>
 <p>Abrir o Chrome muitas vezes seguidas também bloqueia: 14 aberturas em 7
 minutos, cada uma baixando a página do formulário, deixaram o endereço IP sem
-resposta do Projudi por uns 15 minutos (23 de dezembro de 2026). Cada chamada
-do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> abre o Chrome uma vez, então prefira poucas chamadas com várias
-páginas a muitas chamadas de uma página. Sem termo nem número de processo, o
+resposta do Projudi por uns 15 minutos (23 de dezembro de 2026). Por isso o
+raspador abre o Chrome uma vez e o usa em todas as chamadas do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: para
+buscar muitos termos, use o mesmo raspador (<code class="docutils literal notranslate"><span class="pre">tjgo</span> <span class="pre">=</span> <span class="pre">jus.scraper(&quot;tjgo&quot;)</span></code>, ou o
+<code class="docutils literal notranslate"><span class="pre">with</span></code> acima), e não um raspador novo a cada termo. Sem termo nem número de processo, o
 portal recusa a busca (“É necessário informar algum filtro da pesquisa.”), e o
 <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> antes de abrir o Chrome. O diagnóstico
 completo está em
@@ -864,8 +880,9 @@ de dezembro de 2026). Pedidos HTTP simples não geram o token, mas um Chrome
 comum o gera sem desafio, e o token vale também num pedido feito fora do
 navegador (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>).</p>
 <p>Por isso o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS abre o Chrome da máquina (ou o Chromium, ou o
-Edge) numa janela com perfil temporário, só para gerar os tokens, e a fecha ao
-terminar; os processos e os documentos vêm por pedidos HTTP comuns. Ele
+Edge) numa janela com perfil temporário, só para gerar os tokens, e a deixa
+aberta para as chamadas seguintes (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>);
+os processos e os documentos vêm por pedidos HTTP comuns. Ele
 precisa do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de um computador com tela:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>
 </pre></div>
@@ -901,7 +918,8 @@ token novo a cada página. Sem ele, ou com um token já usado, a API responde
 token, mas um Chrome comum o gera sem desafio, e o token vale também num pedido
 feito fora do navegador (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>).</p>
 <p>Por isso o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
-janela com perfil temporário, só para gerar os tokens, e a fecha ao terminar;
+janela com perfil temporário, só para gerar os tokens, e a deixa aberta para as
+chamadas seguintes (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>);
 as páginas vêm por pedidos HTTP comuns. Ele precisa do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de
 um computador com tela:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>

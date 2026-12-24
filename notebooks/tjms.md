@@ -136,7 +136,7 @@ pdfs[['id_processo', 'caminho_sentenca', 'motivo_falha']]
 
 `cpopg()` recebe números de processo (CNJ) e devolve um dicionário de tabelas: `basicos` (uma linha por processo), `partes`, `movimentacoes`, `audiencias` e as demais da página do processo. O número que o portal não acha sai com `motivo_falha` igual a `nao_encontrado`.
 
-A busca exige, a cada processo, um token do Google reCAPTCHA v3 (um teste para barrar robôs, sem caixa, que dá uma nota ao navegador). O raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela com perfil temporário, só para gerar os tokens, e a fecha ao terminar; as páginas vêm por pedidos HTTP comuns. Precisa do extra `navegador` (`pip install "juscraper[navegador]"`) e de um computador com tela: não roda no Google Colab. Como a nota do reCAPTCHA cai com a pressa, o raspador pede no máximo um token a cada 3 segundos. Mais detalhes em [Instalação e acesso](../setup.md#tjms).
+A busca exige, a cada processo, um token do Google reCAPTCHA v3 (um teste para barrar robôs, sem caixa, que dá uma nota ao navegador). O raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela com perfil temporário, só para gerar os tokens, e a deixa aberta para as chamadas seguintes, até `tjms.close()` ou o fim do programa; as páginas vêm por pedidos HTTP comuns. Precisa do extra `navegador` (`pip install "juscraper[navegador]"`) e de um computador com tela: não roda no Google Colab. Como a nota do reCAPTCHA cai com a pressa, o raspador pede no máximo um token a cada 3 segundos. Mais detalhes em [Instalação e acesso](../setup.md#tjms).
 
 ```ipython3
 processos = tjms.cpopg(["0823846-34.2022.8.12.0001", "0000001-00.2024.8.12.0001"])

@@ -464,11 +464,12 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjgo.client.</span></span><span class="sig-name descname"><span class="pre">TJGOScraper</span></span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO" title="juscraper.courts.tjgo.schemas.InputCJSGTJGO"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJGO</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">TokenNoNavegadorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO" title="juscraper.courts.tjgo.schemas.InputCJSGTJGO"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJGO</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça de Goiás.</p>
 <p>Cobre a busca de jurisprudência do Projudi (<a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>), que confere o
 token do Cloudflare Turnstile a cada termo buscado. O raspador abre o
-Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens.</p>
+Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens, e o
+deixa aberto até <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.close" title="juscraper.courts.tjgo.client.TJGOScraper.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a> (ou a saída de <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">jus.scraper(&quot;tjgo&quot;)</span> <span class="pre">as</span> <span class="pre">tjgo:</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -552,8 +553,9 @@ abre; <code class="docutils literal notranslate"><span class="pre">None</span></
 <p>A busca exige um token do Cloudflare Turnstile a cada termo; as
 páginas seguintes do mesmo termo vêm sem token. O raspador abre o
 Chrome da máquina numa janela com perfil temporário, só para gerar
-os tokens, e a fecha ao terminar; as páginas vêm por pedidos HTTP
-comuns. Precisa do extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e de um computador
+os tokens; a janela fica aberta para as chamadas seguintes e fecha
+com <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.close" title="juscraper.courts.tjgo.client.TJGOScraper.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a>, na saída do <code class="docutils literal notranslate"><span class="pre">with</span></code> ou no fim do processo. As
+páginas vêm por pedidos HTTP comuns. Precisa do extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e de um computador
 com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
 a caixa “Confirme que é humano” na janela, a coleta para.</p>
 <p>O formulário filtra só pela data de publicação (<code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>);
@@ -662,6 +664,29 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.close" title="Link para esta definição">¶</a></dt>
+<dd><p>Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.</p>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Ou, com o mesmo efeito na saída do bloco:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tjgo</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.intervalo_entre_pedidos">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
@@ -687,7 +712,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f471d901f80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f9ac67ddf80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -701,7 +726,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f471d901f80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f9ac67ddf80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -715,7 +740,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f471d901f80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f9ac67ddf80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -736,7 +761,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f471d902160&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f9ac67de160&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -833,6 +858,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.cjsg_parse()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.close"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.close()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.intervalo_entre_pedidos</span></code></a></li>
 </ul>
 </li>

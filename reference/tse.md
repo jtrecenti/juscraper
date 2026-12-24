@@ -4,7 +4,7 @@ Referência completa do raspador do TSE. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.tse.client.TSEScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTSE`](#juscraper.courts.tse.schemas.InputCJSGTSE)]
+Base: `TokenNoNavegadorMixin`, `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTSE`](#juscraper.courts.tse.schemas.InputCJSGTSE)]
 
 Raspador do Tribunal Superior Eleitoral.
 
@@ -23,7 +23,8 @@ TRE, e os catálogos do formulário (classes, relatores, eleições e normas).
   * **politica** – Ajustes dos perfis HTTP `cjsg`, `catalogo` e
     `inteiro_teor`, por campo de `RequestPolicy`.
   * **navegador** – Executável do Chrome, Chromium ou Edge que o [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg)
-    abre; `None` procura um instalado.
+    abre; `None` procura um instalado. O Chrome fica aberto até
+    [`close()`](#juscraper.courts.tse.client.TSEScraper.close) (ou a saída de `with jus.scraper("tse") as tse:`).
 
 #### INPUT_CJSG
 
@@ -47,8 +48,10 @@ Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`.
 
 A busca exige um token do hCaptcha do portal a cada página. O
 raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
-janela com perfil temporário, só para gerar os tokens, e a fecha ao
-terminar; as páginas vêm por pedidos HTTP comuns. Precisa do extra
+janela com perfil temporário, só para gerar os tokens; a janela fica
+aberta para as chamadas seguintes e fecha com [`close()`](#juscraper.courts.tse.client.TSEScraper.close), na saída
+do `with` ou no fim do processo. As páginas vêm por pedidos HTTP
+comuns. Precisa do extra
 `juscraper[navegador]` e de um computador com tela: não roda no
 Google Colab nem em CI. Se o hCaptcha mostrar um desafio na janela, a
 coleta para.
@@ -82,9 +85,9 @@ explícitas, as páginas vêm como a API as serviu.
         primeiros 10.000 resultados.
   * **ValidationError** – Filtro inválido, como `tamanho_pagina` acima de 250.
   * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – Sem o Playwright (extra `juscraper[navegador]`).
-  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Sem Chrome, Chromium ou Edge instalado.
-  * **TokenDoCaptchaError** – O hCaptcha não entregou o token (pediu um
-        desafio); fica em `juscraper.courts.tse.navegador`.
+  * **TokenDoCaptchaError** – O Chrome não deu o token (o hCaptcha pediu um
+        desafio, a janela foi fechada, ou não há Chrome, Chromium ou
+        Edge instalado); fica em `juscraper.core.token_no_navegador`.
   * **VerificacaoAntirroboError** – A API recusou o token em todas as
         tentativas de uma página; fica em `juscraper.courts.tse.download`.
   * **ServidorDaBuscaError** – A API respondeu com erro do servidor (429,
@@ -338,6 +341,29 @@ Converte os resultados de [`cjsg_download()`](#juscraper.courts.tse.client.TSESc
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
+#### close()
+
+Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjgo = jus.scraper("tjgo")
+>>> df = tjgo.cjsg("dano moral", paginas=1)
+>>> tjgo.close()
+```
+
+Ou, com o mesmo efeito na saída do bloco:
+
+```pycon
+>>> with jus.scraper("tjgo") as tjgo:
+...     df = tjgo.cjsg("dano moral", paginas=1)
+```
+
+* **Tipo de retorno:**
+  None
+
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
@@ -381,7 +407,7 @@ Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7fee4d778220>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f872d971080>)
   - **id_solto** = False
 
 #### model_post_init(context, `/`)
@@ -413,7 +439,7 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fee4e2ec680>
+  - **func** = <function \_sem_item_vazio at 0x7f872e4f4680>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
@@ -427,7 +453,7 @@ Cada página pede um token do captcha; `None` usa o padrão.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fee4e2ec7c0>
+  - **func** = <function \_reject_bool at 0x7f872e4f47c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

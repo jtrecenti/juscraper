@@ -464,13 +464,15 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjms.client.</span></span><span class="sig-name descname"><span class="pre">TJMSScraper</span></span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">EsajCpopgScraper</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">EsajCjpgScraper</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">EsajAcordaoCjsgScraper</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">TokenNoNavegadorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">EsajCpopgScraper</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">EsajCjpgScraper</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">EsajAcordaoCjsgScraper</span></code></p>
 <p>TJMS no eSAJ: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e os PDFs do acórdão (<code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code>) e da sentença.</p>
 <p>A busca do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> exige o token de um reCAPTCHA v3. O raspador abre o
 Chrome da máquina (ou o Chromium, ou o Edge) numa janela com perfil
-temporário, só para gerar os tokens, e a fecha ao terminar; os processos
-vêm por pedidos HTTP comuns. Precisa do extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e
-de um computador com tela. Ver <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts._esaj.recaptcha</span></code>.
+temporário, só para gerar os tokens; a janela fica aberta para as chamadas
+seguintes e fecha com <code class="docutils literal notranslate"><span class="pre">close()</span></code>, na saída de <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">jus.scraper(&quot;tjms&quot;)</span>
+<span class="pre">as</span> <span class="pre">tjms:</span></code> ou no fim do processo. Os processos vêm por pedidos HTTP
+comuns. Precisa do extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e de um computador com
+tela. Ver <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts._esaj.recaptcha</span></code>.
 O PDF da sentença sai de <code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
@@ -1001,6 +1003,29 @@ janelas saem no <a class="reference internal" href="#juscraper.courts.tjms.clien
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.close" title="Link para esta definição">¶</a></dt>
+<dd><p>Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.</p>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Ou, com o mesmo efeito na saída do bloco:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tjgo</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.cpopg">
 <span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">baixar_movimentacoes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_pecas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.cpopg" title="Link para esta definição">¶</a></dt>
 <dd><p>Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.</p>
@@ -1498,7 +1523,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f471d9023e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f9ac67de3e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1512,7 +1537,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f471d9023e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f9ac67de3e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1544,7 +1569,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f471d9023e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f9ac67de3e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1558,7 +1583,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f471d9023e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f9ac67de3e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1627,7 +1652,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f471d901ee0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f9ac67ddee0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1641,7 +1666,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f471d901ee0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f9ac67ddee0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1655,7 +1680,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f471d901ee0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f9ac67ddee0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1669,7 +1694,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f471d901ee0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f9ac67ddee0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1859,6 +1884,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.cjsg_parse()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.close"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.close()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.cpopg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cpopg_download"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.cpopg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cpopg_parse"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.cpopg_parse()</span></code></a></li>

@@ -4,15 +4,17 @@ Referência completa do raspador do TJMS. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjms.client.TJMSScraper
 
-Base: `EsajCpopgScraper`, `EsajCjpgScraper`, `EsajAcordaoCjsgScraper`
+Base: `TokenNoNavegadorMixin`, `EsajCpopgScraper`, `EsajCjpgScraper`, `EsajAcordaoCjsgScraper`
 
 TJMS no eSAJ: `cjsg`, `cjpg`, `cpopg` e os PDFs do acórdão (`baixar_acordao`) e da sentença.
 
 A busca do `cpopg` exige o token de um reCAPTCHA v3. O raspador abre o
 Chrome da máquina (ou o Chromium, ou o Edge) numa janela com perfil
-temporário, só para gerar os tokens, e a fecha ao terminar; os processos
-vêm por pedidos HTTP comuns. Precisa do extra `juscraper[navegador]` e
-de um computador com tela. Ver `juscraper.courts._esaj.recaptcha`.
+temporário, só para gerar os tokens; a janela fica aberta para as chamadas
+seguintes e fecha com `close()`, na saída de `with jus.scraper("tjms")
+as tjms:` ou no fim do processo. Os processos vêm por pedidos HTTP
+comuns. Precisa do extra `juscraper[navegador]` e de um computador com
+tela. Ver `juscraper.courts._esaj.recaptcha`.
 O PDF da sentença sai de `baixar_sentenca`.
 
 * **Parâmetros:**
@@ -430,6 +432,29 @@ Lê os arquivos HTML baixados por [`cjsg_download()`](#juscraper.courts.tjms.cli
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
+#### close()
+
+Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjgo = jus.scraper("tjgo")
+>>> df = tjgo.cjsg("dano moral", paginas=1)
+>>> tjgo.close()
+```
+
+Ou, com o mesmo efeito na saída do bloco:
+
+```pycon
+>>> with jus.scraper("tjgo") as tjgo:
+...     df = tjgo.cjsg("dano moral", paginas=1)
+```
+
+* **Tipo de retorno:**
+  None
+
 #### cpopg(id_cnj, `*`, baixar_movimentacoes=True, download_pecas=False, diretorio=None, retomada=None)
 
 Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.
@@ -821,7 +846,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fee4e2eca40>
+  - **func** = <function \_ja_convertida at 0x7f872e4f4a40>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -829,7 +854,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fee4e2eca40>
+  - **func** = <function \_ja_convertida at 0x7f872e4f4a40>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -849,7 +874,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fee4e2eca40>
+  - **func** = <function \_ja_convertida at 0x7f872e4f4a40>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -857,7 +882,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fee4e2eca40>
+  - **func** = <function \_ja_convertida at 0x7f872e4f4a40>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -903,7 +928,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fee4e2ec540>
+  - **func** = <function \_coerce_id_filtro at 0x7f872e4f4540>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -911,7 +936,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fee4e2ec540>
+  - **func** = <function \_coerce_id_filtro at 0x7f872e4f4540>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -919,7 +944,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fee4e2ec540>
+  - **func** = <function \_coerce_id_filtro at 0x7f872e4f4540>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -927,7 +952,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fee4e2ec540>
+  - **func** = <function \_coerce_id_filtro at 0x7f872e4f4540>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

@@ -221,6 +221,20 @@ Antes de contar com ele, considere que:
   Nenhum serviço pago de resolução de CAPTCHA entra no pacote.
 - **Não traz dependência nova.** O navegador é o Chrome da máquina, ligado
   pelo Playwright do extra `navegador`, o mesmo do `auth_govbr()`.
+- **A janela fica aberta entre as chamadas.** O raspador abre o Chrome no
+  primeiro token e o usa nas chamadas seguintes, porque abri-lo muitas vezes
+  seguidas bloqueia o endereço IP (ver [TJGO]()). A janela fecha com
+  `close()`, na saída do `with` ou no fim do programa (no Jupyter, ao
+  reiniciar o kernel). Se a janela for fechada à mão entre duas chamadas, a
+  seguinte abre outra; se o Chrome falhar ou a coleta for interrompida, a
+  chamada seguinte abre outro:
+  ```python
+  with jus.scraper("tjgo") as tjgo:
+      dfs = [tjgo.cjsg(termo, paginas=1) for termo in termos]
+  ```
+
+  Cada raspador tem o seu Chrome: `jus.scraper("tjgo").cjsg(...)` numa linha
+  só, repetida, abre um Chrome por chamada.
 
 ### TJAP
 
@@ -257,8 +271,9 @@ de 2026). Num Chrome comum, o token sai sem clique, e vale também num pedido
 feito fora do navegador (ver [CAPTCHA num Chrome comum]()).
 
 Por isso o `cjsg` do TJGO abre o Chrome da máquina (ou o Chromium, ou o Edge)
-numa janela com perfil temporário, só para gerar os tokens, e a fecha ao
-terminar; as páginas vêm por pedidos HTTP comuns. Ele precisa do extra
+numa janela com perfil temporário, só para gerar os tokens, e a deixa aberta
+para as chamadas seguintes (ver [CAPTCHA num Chrome comum]());
+as páginas vêm por pedidos HTTP comuns. Ele precisa do extra
 `navegador` e de um computador com tela:
 
 ```console
@@ -286,9 +301,10 @@ completa não abre o Chrome.
 
 Abrir o Chrome muitas vezes seguidas também bloqueia: 14 aberturas em 7
 minutos, cada uma baixando a página do formulário, deixaram o endereço IP sem
-resposta do Projudi por uns 15 minutos (23 de dezembro de 2026). Cada chamada
-do `cjsg` abre o Chrome uma vez, então prefira poucas chamadas com várias
-páginas a muitas chamadas de uma página. Sem termo nem número de processo, o
+resposta do Projudi por uns 15 minutos (23 de dezembro de 2026). Por isso o
+raspador abre o Chrome uma vez e o usa em todas as chamadas do `cjsg`: para
+buscar muitos termos, use o mesmo raspador (`tjgo = jus.scraper("tjgo")`, ou o
+`with` acima), e não um raspador novo a cada termo. Sem termo nem número de processo, o
 portal recusa a busca (“É necessário informar algum filtro da pesquisa.”), e o
 `cjsg` levanta `ValidationError` antes de abrir o Chrome. O diagnóstico
 completo está em
@@ -309,8 +325,9 @@ comum o gera sem desafio, e o token vale também num pedido feito fora do
 navegador (ver [CAPTCHA num Chrome comum]()).
 
 Por isso o `cpopg` do TJMS abre o Chrome da máquina (ou o Chromium, ou o
-Edge) numa janela com perfil temporário, só para gerar os tokens, e a fecha ao
-terminar; os processos e os documentos vêm por pedidos HTTP comuns. Ele
+Edge) numa janela com perfil temporário, só para gerar os tokens, e a deixa
+aberta para as chamadas seguintes (ver [CAPTCHA num Chrome comum]());
+os processos e os documentos vêm por pedidos HTTP comuns. Ele
 precisa do extra `navegador` e de um computador com tela:
 
 ```console
@@ -351,7 +368,8 @@ token, mas um Chrome comum o gera sem desafio, e o token vale também num pedido
 feito fora do navegador (ver [CAPTCHA num Chrome comum]()).
 
 Por isso o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
-janela com perfil temporário, só para gerar os tokens, e a fecha ao terminar;
+janela com perfil temporário, só para gerar os tokens, e a deixa aberta para as
+chamadas seguintes (ver [CAPTCHA num Chrome comum]());
 as páginas vêm por pedidos HTTP comuns. Ele precisa do extra `navegador` e de
 um computador com tela:
 

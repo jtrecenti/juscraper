@@ -2,7 +2,7 @@
 
 Notebook de exemplo do raspador do TSE.
 
-O portal de jurisprudência do TSE ([jurisprudencia.tse.jus.br](https://jurisprudencia.tse.jus.br/)) exige, em cada página da busca, um token de CAPTCHA (um teste para barrar robôs), gerado no navegador e conferido pelo servidor. Pedidos HTTP simples não geram esse token, mas um Chrome comum o gera sem pedir nada a quem usa. Por isso, o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar os tokens, e a fecha ao terminar; as decisões vêm por pedidos HTTP comuns.
+O portal de jurisprudência do TSE ([jurisprudencia.tse.jus.br](https://jurisprudencia.tse.jus.br/)) exige, em cada página da busca, um token de CAPTCHA (um teste para barrar robôs), gerado no navegador e conferido pelo servidor. Pedidos HTTP simples não geram esse token, mas um Chrome comum o gera sem pedir nada a quem usa. Por isso, o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar os tokens, e a deixa aberta para as chamadas seguintes, até `tse.close()` ou o fim do programa; as decisões vêm por pedidos HTTP comuns.
 
 Isso tem duas consequências para quem roda o `cjsg`:
 

@@ -2,7 +2,7 @@
 
 Notebook de exemplo do raspador do TJGO.
 
-A [busca de jurisprudência do TJGO](https://projudi.tjgo.jus.br/ConsultaJurisprudencia), no Projudi, exige um token de CAPTCHA (o Cloudflare Turnstile, um teste para barrar robôs) a cada termo buscado, gerado no navegador e conferido pelo servidor. Pedidos HTTP simples não geram esse token, mas um Chrome comum o gera sem pedir nada a quem usa. Por isso, o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar os tokens, e a fecha ao terminar; as páginas vêm por pedidos HTTP comuns.
+A [busca de jurisprudência do TJGO](https://projudi.tjgo.jus.br/ConsultaJurisprudencia), no Projudi, exige um token de CAPTCHA (o Cloudflare Turnstile, um teste para barrar robôs) a cada termo buscado, gerado no navegador e conferido pelo servidor. Pedidos HTTP simples não geram esse token, mas um Chrome comum o gera sem pedir nada a quem usa. Por isso, o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar os tokens, e a deixa aberta para as chamadas seguintes, até `tjgo.close()` ou o fim do programa; as páginas vêm por pedidos HTTP comuns.
 
 Isso tem duas consequências para quem roda o `cjsg`:
 
