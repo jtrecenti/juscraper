@@ -207,6 +207,33 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))
 
 
+def test_cjsg_codigo_da_classe_em_texto_sai_em_int():
+    """A API mistura ``"codigoClasseCnj": "198"`` e ``1689`` na mesma página; a coluna sai só em ``int``."""
+    registros = json.loads(load_sample("tjdft", "cjsg/data_no_horario_de_verao.json"))["registros"]
+    brutos = [registro["codigoClasseCnj"] for registro in registros if "codigoClasseCnj" in registro]
+    assert "198" in brutos
+    assert 1689 in brutos
+
+    tabela = cjsg_tabela(registros).dropna(subset=["codigoClasseCnj"])
+
+    assert tabela["codigoClasseCnj"].tolist() == [int(codigo) for codigo in brutos]
+    assert tabela["codigoClasseCnj"].dtype == "Int64"
+    assert (tabela["codigoClasseCnj"] == 198).sum() == 1
+
+
+def test_cjsg_codigo_que_falta_deixa_a_coluna_em_inteiro():
+    """A decisão da presidência sem ``codigoClasseCnj`` sai vazia, e a coluna segue em inteiro."""
+    registros = json.loads(load_sample("tjdft", "cjsg/data_no_horario_de_verao.json"))["registros"]
+    assert ["codigoClasseCnj" in registro for registro in registros] == [True, True, True, False]
+
+    codigos = cjsg_tabela(registros)["codigoClasseCnj"]
+    so_vazios = cjsg_tabela(registros[3:])["codigoClasseCnj"]
+
+    assert codigos.dtype == "Int64"
+    assert codigos.isna().tolist() == [False, False, False, True]
+    assert so_vazios.dtype == "Int64"  # a página da retomada só com decisões sem o código
+
+
 def test_cjsg_linha_inteira_com_a_ementa_e_o_inteiro_teor_normalizados():
     r"""O quinto registro de ``com_decisoes_monocraticas.json``: as chaves da API como vêm, as canônicas renomeadas.
 

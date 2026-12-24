@@ -83,6 +83,7 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_retomada_pasta_completa.py",
     "tests/test_sleep_time_configuravel.py",
     "tests/test_texto_normalizado.py",
+    "tests/test_tipo_unico_por_coluna.py",
 ]
 
 
