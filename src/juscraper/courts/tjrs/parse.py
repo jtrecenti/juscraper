@@ -1,7 +1,6 @@
 """Lê as respostas da pesquisa de jurisprudência do TJRS."""
 import binascii
 import json
-import re
 
 import pandas as pd
 
@@ -62,8 +61,6 @@ def clean_value(val: object) -> object:
 
 #: ``<fieldSet`` em Base64: o começo de ``documento_text`` em todas as 158 decisões do eproc vistas em 24/12/2026.
 FIELDSET_EM_BASE64 = "PGZpZWxkU2V0"
-# ``<?xml ...?>`` abre o HTML de cada peça; ``html_para_texto`` só tira tag que começa por letra, ``/`` ou ``!``.
-_DECLARACAO_XML_RE = re.compile(r"<\?xml[^>]*\?>")
 
 
 def _inteiro_teor(documento: object) -> str | None:
@@ -83,7 +80,7 @@ def _inteiro_teor(documento: object) -> str | None:
             html = decodificar_html(binascii.a2b_base64(compacto, strict_mode=True))
         except binascii.Error:
             return None
-        return html_para_texto(_DECLARACAO_XML_RE.sub("", html)) or None
+        return html_para_texto(html) or None
     return texto_em_linhas(documento) or None
 
 
