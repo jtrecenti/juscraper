@@ -5,7 +5,7 @@ Estas tabelas reúnem os últimos testes de cada consulta. Os [relatos dos teste
 <!-- status:inicio -->
 Cada resultado vale para a consulta e a data indicadas. Após 30 dias, a próxima atualização marca a consulta como não verificada e preserva o resultado anterior entre parênteses. Um traço na coluna de verificação indica que ainda não há teste registrado.
 
-Tabelas geradas em 2026-12-23.
+Tabelas geradas em 2026-12-24.
 
 ## Tribunais
 
@@ -80,6 +80,8 @@ Tabelas geradas em 2026-12-23.
 | TJTO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjpg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjsg_ementa` | Não verificado | - | - |
+| TJTO | `baixar_acordao` | Não verificado | - | - |
+| TJTO | `baixar_acordaos` | Não verificado | - | - |
 | TRF1 | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TRF1 | `cposg` | Não verificado | - | - |
 | TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |
