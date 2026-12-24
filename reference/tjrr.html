@@ -572,7 +572,13 @@ do formulário; o portal tem um intervalo de datas só.</p>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Acórdãos e monocráticas juntos; <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> diz de que tabela</dt><dd><p>veio a linha (<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>).</p>
+<dt>Acórdãos e monocráticas juntos; <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> diz de que tabela</dt><dd><p>veio a linha (<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>). O texto
+inteiro do acórdão, até a assinatura do relator, vem em
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, sem pedido a mais, com as quebras de linha
+que o portal marca: de 2015 a 2025, uma por linha do texto;
+em parte dos de 2026, nenhuma. Ficam sem <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>
+as monocráticas, cujo texto o portal só serve em PDF, e os
+processos em segredo de justiça, que vêm sem o texto.</p>
 </dd>
 </dl>
 </p>
@@ -683,7 +689,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f65b03fe200&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fb62eff6200&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -697,7 +703,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f65b03fe200&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fb62eff6200&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

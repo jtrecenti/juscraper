@@ -81,7 +81,13 @@ do formulário; o portal tem um intervalo de datas só.
         01/01/2006.
 * **Retorna:**
   Acórdãos e monocráticas juntos; `tipo_decisao` diz de que tabela
-  : veio a linha (`"acordao"` ou `"monocratica"`).
+  : veio a linha (`"acordao"` ou `"monocratica"`). O texto
+    inteiro do acórdão, até a assinatura do relator, vem em
+    `inteiro_teor`, sem pedido a mais, com as quebras de linha
+    que o portal marca: de 2015 a 2025, uma por linha do texto;
+    em parte dos de 2026, nenhuma. Ficam sem `inteiro_teor`
+    as monocráticas, cujo texto o portal só serve em PDF, e os
+    processos em segredo de justiça, que vêm sem o texto.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -161,7 +167,7 @@ Filtros de `TJRRScraper.cjsg()`.
 Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f88eaeec860>
+  - **func** = <function \_sem_item_vazio at 0x7fddbdae8860>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -169,7 +175,7 @@ Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as lis
 Códigos do órgão, como `["PRIMEIRA_TURMA_CIVEL"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f88eaeec860>
+  - **func** = <function \_sem_item_vazio at 0x7fddbdae8860>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

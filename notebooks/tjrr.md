@@ -21,11 +21,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(40, 8)
+(40, 9)
 ```
 
 ```myst-ansi
-Baixando CJSG TJRR: 100%|██████████| 2/2 [00:02<00:00,  1.39s/it]
+Baixando páginas TJRR: 100%|██████████| 2/2 [00:03<00:00,  1.92s/it]
 ```
 
 ## Colunas disponíveis
@@ -39,11 +39,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(20, 8)
-```
-
-```myst-ansi
-Baixando CJSG TJRR: 100%|██████████| 1/1 [00:00<00:00, 12595.51it/s]
+(20, 9)
 ```
 
 ## Ver uma ementa
@@ -53,7 +49,26 @@ print(df['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-DIREITO DO CONSUMIDOR E DIREITO BANCÁRIO. APELAÇÃO CÍVEL. EMPRÉSTIMO CONSIGNADO. JUROS ABAIXO DA MÉDIA DE MERCADO E TABELA PRICE. LEGALIDADE. SEGURO PRESTAMISTA SEM LIBERDADE DE ESCOLHA DA SEGURADORA. VENDA CASADA. RESTITUIÇÃO SIMPLES.DANOMORALNÃO CONFIGURADO. RECURSO PARCIALMENTE PROVIDO.  I. CASO
+DIREITO CONSTITUCIONAL, ADMINISTRATIVO E PROCESSUAL CIVIL. APELAÇÃO CÍVEL E RECURSO ADESIVO. FORNECIMENTO DE TRATAMENTO MULTIDISCIPLINAR A CRIANÇA COM TRANSTORNO DO ESPECTRO AUTISTA (TEA). RECURSO ADESIVO INTERPOSTO EM PEÇA ÚNICA COM AS CONTRARRAZÕES. INADMISSIBILIDADE. PRELIMINAR DE CERCEAMENTO DE
+```
+
+## Ver o inteiro teor
+
+O texto inteiro do acórdão, até a assinatura do relator, vem na coluna `inteiro_teor`, sem pedido a mais. As quebras de linha que o portal marca, nos acórdãos de 2015 a 2025, saem como quebras de linha. As decisões monocráticas vêm sem texto, porque o portal só as serve em PDF, e os processos em segredo de justiça vêm sem o texto.
+
+```ipython3
+acordaos = df[df['tipo_decisao'] == 'acordao']
+textos = acordaos['inteiro_teor'].dropna()
+print(len(textos), 'de', len(acordaos), 'acórdãos com o texto')
+print('caracteres:', textos.str.len().min(), 'a', textos.str.len().max())
+# O fim do primeiro texto, com a assinatura do relator
+print(textos.iloc[0][-160:])
+```
+
+```myst-ansi
+16 de 20 acórdãos com o texto
+caracteres: 6694 a 50766
+te), Almiro Padilha (Julgador) e Tânia Vasconcelos (Relatora). Boa Vista/RR, 17 de dezembro de 2026. Desa. Tânia Vasconcelos Relatora (Assinado Eletronicamente)
 ```
 
 ## Filtros
@@ -73,9 +88,5 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(20, 8)
-```
-
-```myst-ansi
-Baixando CJSG TJRR: 100%|██████████| 1/1 [00:00<00:00, 18978.75it/s]
+(20, 9)
 ```
