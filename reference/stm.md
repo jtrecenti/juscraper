@@ -619,8 +619,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7fe2a36e85e0>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7fe2a36e8680>
+  - **item** = <function \_acordao at 0x7f86030fc7c0>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7f86030fc860>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -690,7 +690,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7fe2a36e8540>
+  - **item** = <function \_celula at 0x7f86030fc720>
 
 #### model_post_init(context, `/`)
 
@@ -736,7 +736,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7fe2a36e8540>
+  - **item** = <function \_celula at 0x7f86030fc720>
 
 #### model_post_init(context, `/`)
 

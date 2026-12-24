@@ -1406,16 +1406,20 @@ mudança, elas continuam com <code class="docutils literal notranslate"><span cl
 </section>
 <section id="tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">
 <h3>TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
-<p>O filtro <code class="docutils literal notranslate"><span class="pre">tipo</span></code> do TJRO escolhe os documentos: <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code> (o padrão),
-<code class="docutils literal notranslate"><span class="pre">ACÓRDÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">DECISÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">SENTENÇA</span></code> e <code class="docutils literal notranslate"><span class="pre">VOTO</span></code>. O portal manda o texto de todos no
+<p>O filtro <code class="docutils literal notranslate"><span class="pre">tipo</span></code> do TJRO escolhe os documentos: <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code>, <code class="docutils literal notranslate"><span class="pre">ACÓRDÃO</span></code>,
+<code class="docutils literal notranslate"><span class="pre">DECISÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">SENTENÇA</span></code> e <code class="docutils literal notranslate"><span class="pre">VOTO</span></code>. O portal manda o texto de todos no
 mesmo campo, e o parser o punha sempre na coluna <code class="docutils literal notranslate"><span class="pre">ementa</span></code>. Com
 <code class="docutils literal notranslate"><span class="pre">tipo=[&quot;ACÓRDÃO&quot;]</span></code>, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> trazia o acórdão inteiro: o cabeçalho com as
 partes, o relatório, o voto, a ementa e a assinatura do relator.</p>
 <p>Agora a ementa sai em <code class="docutils literal notranslate"><span class="pre">ementa</span></code> só nas linhas do tipo <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code>. Nas dos outros
 tipos, o documento inteiro sai na coluna nova <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, e <code class="docutils literal notranslate"><span class="pre">ementa</span></code> fica
-vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>). Quem usa o <code class="docutils literal notranslate"><span class="pre">tipo</span></code> padrão não vê diferença. Não há ciclo de
-deprecação: a coluna não tem como avisar quem a lê, e manter o texto nas duas
-colunas duplicaria o dado.</p>
+vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>). Não há ciclo de deprecação: a coluna não tem como avisar quem
+a lê, e manter o texto nas duas colunas duplicaria o dado.</p>
+<p>O padrão de <code class="docutils literal notranslate"><span class="pre">tipo</span></code> também muda, de <code class="docutils literal notranslate"><span class="pre">[&quot;EMENTA&quot;]</span></code> para <code class="docutils literal notranslate"><span class="pre">[&quot;EMENTA&quot;,</span> <span class="pre">&quot;ACÓRDÃO&quot;]</span></code>.
+A busca sem <code class="docutils literal notranslate"><span class="pre">tipo</span></code> traz a ementa e o acórdão inteiro de cada julgamento, cada
+um numa linha, e o total é a soma dos dois. Quem quer só as ementas, como
+antes, passa <code class="docutils literal notranslate"><span class="pre">tipo=[&quot;EMENTA&quot;]</span></code>; para contar julgamentos, conte as linhas de
+um tipo só.</p>
 <p>Três colunas novas, inteiras, ligam os documentos de um processo:
 <code class="docutils literal notranslate"><span class="pre">id_processo</span></code>, o mesmo em todos eles, e <code class="docutils literal notranslate"><span class="pre">id_processo_documento</span></code> e
 <code class="docutils literal notranslate"><span class="pre">id_documento_principal</span></code>. O <code class="docutils literal notranslate"><span class="pre">id_documento_principal</span></code> da ementa e do voto é o
@@ -1424,12 +1428,15 @@ colunas duplicaria o dado.</p>
 seus documentos e processos, e o mesmo número pode aparecer nos dois: junte
 pelo sistema e pelo id.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tjro</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjro"</span><span class="p">)</span>
-<span class="n">df</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="p">[</span><span class="s2">"EMENTA"</span><span class="p">,</span> <span class="s2">"ACÓRDÃO"</span><span class="p">])</span>
 
-<span class="c1"># Antes</span>
-<span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ACÓRDÃO"</span><span class="p">,</span> <span class="s2">"ementa"</span><span class="p">]</span>  <span class="c1"># o acórdão inteiro</span>
+<span class="c1"># Antes: só as ementas; o acórdão, com tipo=["ACÓRDÃO"], vinha em ementa</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
-<span class="c1"># Depois</span>
+<span class="c1"># Depois: só as ementas</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="p">[</span><span class="s2">"EMENTA"</span><span class="p">])</span>
+
+<span class="c1"># Depois: as ementas e os acórdãos (o padrão), com o acórdão em inteiro_teor</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ACÓRDÃO"</span><span class="p">,</span> <span class="s2">"inteiro_teor"</span><span class="p">]</span>
 
 <span class="c1"># Para voltar a ter o texto de todos os tipos numa coluna só</span>
@@ -1464,6 +1471,10 @@ dessas linhas:</p>
 </div>
 <p>As três colunas de id só vêm nas páginas novas: para ligar as ementas aos
 acórdãos das páginas antigas, colete de novo.</p>
+<p>A pasta começada sem <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, com o padrão antigo, recusa a coleta com o novo,
+com <code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code> (“parâmetros que diferem: tipo”), em vez de juntar
+páginas só de ementas a páginas de ementas e acórdãos. Para continuá-la,
+repita a chamada com <code class="docutils literal notranslate"><span class="pre">tipo=[&quot;EMENTA&quot;]</span></code>.</p>
 </section>
 <section id="modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">
 <h3>Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)<a class="headerlink" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>

@@ -89,10 +89,11 @@ baixa as 1.000 primeiras páginas, com aviso.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-O filtro `tipo` escolhe os documentos: o padrão, `["EMENTA"]`,
-traz só as ementas. O documento inteiro vem com `ACÓRDÃO`,
-`DECISÃO` (monocrática), `SENTENÇA` ou `VOTO`, cada documento
-numa linha, como `tipo=["EMENTA", "ACÓRDÃO"]`.
+O filtro `tipo` escolhe os documentos, cada um numa linha. O padrão,
+`["EMENTA", "ACÓRDÃO"]`, traz a ementa e o acórdão inteiro de cada
+julgamento; `tipo=["EMENTA"]` traz só as ementas. `DECISÃO`
+(monocrática), `SENTENÇA` e `VOTO` também trazem o documento
+inteiro.
 
 * **Retorna:**
   Uma linha por documento; `id_documento` é a chave dele no portal.
@@ -113,8 +114,8 @@ numa linha, como `tipo=["EMENTA", "ACÓRDÃO"]`.
     `id_processo_documento`, e nenhuma é removida.
     `data_publicacao` só vem nos documentos do sistema antigo
     (`sistema_origem` `SDSG_ACORDAO` e `SDSG_DECISAO`): nos do
-    PJe, o que inclui toda ementa, o tipo padrão, o portal não a
-    informa, e ela sai vazia (`NaT`).
+    PJe, o que inclui toda ementa, o portal não a informa, e ela
+    sai vazia (`NaT`).
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -129,8 +130,7 @@ numa linha, como `tipo=["EMENTA", "ACÓRDÃO"]`.
 >>> tjro = jus.scraper("tjro")
 >>> df = tjro.cjsg("dano moral", paginas=1,
 ...                data_julgamento_inicio="2024-01-01")
->>> acordaos = tjro.cjsg("dano moral", paginas=1, tipo=["ACÓRDÃO"])
->>> acordaos["inteiro_teor"]
+>>> ementas = tjro.cjsg("dano moral", paginas=1, tipo=["EMENTA"])
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -191,12 +191,12 @@ Filtros de `TJROScraper.cjsg()`.
 
 #### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%Y-%m-%d'*
 
-#### *field* tipo *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
+#### *field* tipo *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *[Optional]*
 
-Tipos de documento, em maiúsculas e com acento: `EMENTA` (sem valor), `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`. `ACORDAO` ou `ementa` devolvem zero resultados. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`.
+Tipos de documento, em maiúsculas e com acento: `EMENTA`, `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`; sem valor, `["EMENTA", "ACÓRDÃO"]`. `ACORDAO` ou `ementa` devolvem zero resultados. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`; só as ementas, `["EMENTA"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fe2a41cc860>
+  - **func** = <function \_sem_item_vazio at 0x7f8603be0a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -224,7 +224,7 @@ Nome inteiro e com acento, como na coluna `classe`, como `APELAÇÃO CÍVEL`; ca
 Como `[2]` ou `[1, 2]`. Com o `tipo` padrão, só de 2º grau, `[1]` devolve zero resultados sem `SENTENÇA`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fe2a41cc860>
+  - **func** = <function \_sem_item_vazio at 0x7f8603be0a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* termo_exato *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*

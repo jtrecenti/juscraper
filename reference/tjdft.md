@@ -185,7 +185,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fe2a41cc9a0>
+  - **func** = <function \_reject_bool at 0x7f8603be0b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
