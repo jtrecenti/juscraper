@@ -9,6 +9,8 @@ nenhum sample.
 
 from __future__ import annotations
 
+import base64
+import json
 import re
 import time
 from pathlib import Path
@@ -25,8 +27,9 @@ from tests.fixtures.capture._pseudonimizar import (
     casa_com,
     familias_de,
     fica_no_sample,
-    nomes_antes_da_oab,
+    ler,
     nomes_antes_do_cpf,
+    nomes_antes_do_registro,
     nomes_pje_html,
     nomes_por_rotulo,
     nomes_reais,
@@ -35,6 +38,7 @@ from tests.fixtures.capture._pseudonimizar import (
     pdf_ficticio,
     preparar_jurisprudencia,
     pseudonimizar_lote,
+    separar_base64,
     trocar_pdf,
     zerar_documentos,
     zerar_oab_sem_rotulo,
@@ -178,6 +182,98 @@ def test_nome_real_de_volta_reprova(familia) -> None:
     assert pseudonimizar_lote({caminho: mutado})[caminho] != mutado
 
 
+def _sample_com_ficticio_em_base64(familia) -> tuple[Path, str]:
+    for caminho in COBERTOS:
+        if familia.cobre(caminho):
+            texto = ler(caminho.read_bytes())[0]
+            if any(PROTEGIDOS[1] in embutido.texto for embutido in separar_base64(caminho, texto).embutidos):
+                return caminho, texto
+    pytest.fail(f"nenhum sample da família {familia.nome} traz um nome fictício no HTML em Base64")
+
+
+@pytest.mark.parametrize(
+    "familia", [familia for familia in FAMILIAS if familia.campos_base64], ids=lambda familia: familia.nome
+)
+def test_nome_real_escondido_em_base64_reprova(familia) -> None:
+    """A guarda lê o HTML em Base64 dos ``campos_base64``: o nome real que volta a ele também reprova."""
+    caminho, texto = _sample_com_ficticio_em_base64(familia)
+    separado = separar_base64(caminho, texto)
+    mutado = separado.juntar(
+        embutido.recodificado(embutido.texto.replace(PROTEGIDOS[1], NOME_REAL)) for embutido in separado.embutidos
+    ).encode()
+
+    assert NOME_REAL.encode() not in mutado
+    assert NOME_REAL in nomes_reais(caminho, mutado)
+    pronto = pseudonimizar_lote({caminho: mutado})[caminho]
+    assert pronto != mutado
+    assert all(NOME_REAL not in embutido.texto for embutido in separar_base64(caminho, pronto.decode()).embutidos)
+
+
+# Um sample de jurisprudência que não existe: a família vem do caminho.
+_SAMPLE_COM_BASE64 = TESTS / "tjrs" / "samples" / "cjsg" / "base64_sintetico.json"
+
+
+def _json_com_html(html: str, *, ementa: str, fim: str = "\r\n") -> bytes:
+    documento = base64.b64encode(html.encode("latin-1")).decode("ascii") + fim
+    dados = {"docs": [{"ementa": ementa, "documento_text": documento}]}
+    return json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def test_html_em_base64_e_pseudonimizado_com_os_ficticios_do_json() -> None:
+    """O nome no HTML em Base64 e no JSON vira o mesmo fictício; o HTML volta ao Base64 no encoding e com o fim."""
+    html = (
+        "<p>APELANTE: JOANA EXEMPLAR TEIXEIRA</p>"
+        "<p>Ação de cobrança. Dr. Otavio Zanetti Quintela, OAB/RS 43.973</p>"
+    )
+    conteudo = _json_com_html(html, ementa="Recurso de Joana Exemplar Teixeira.")
+
+    pronto = json.loads(pseudonimizar_lote({_SAMPLE_COM_BASE64: conteudo})[_SAMPLE_COM_BASE64])
+
+    doc = pronto["docs"][0]
+    assert doc["ementa"] == "Recurso de Parte Ficticia 1."
+    assert doc["documento_text"].endswith("\r\n")
+    assert base64.b64decode(doc["documento_text"]).decode("latin-1") == (
+        "<p>APELANTE: Parte Ficticia 1</p><p>Ação de cobrança. Dr. Advogado Ficticio 1, OAB/RS 00.000</p>"
+    )
+
+
+@pytest.mark.parametrize(
+    "documento",
+    [
+        pytest.param("Vistos.\r\nIntimem-se.", id="texto_puro"),
+        pytest.param("Veranexo", id="base64_que_nao_da_html"),
+        pytest.param(base64.b64encode(b"<p>APELANTE: JOANA</p>").decode()[:12] + "...", id="base64_cortado"),
+    ],
+)
+def test_valor_que_nao_e_html_em_base64_fica_no_json(documento: str) -> None:
+    texto = json.dumps({"documento_text": documento})
+
+    assert separar_base64(_SAMPLE_COM_BASE64, texto).textos == [texto]
+
+
+def test_campo_base64_em_lista_reprova() -> None:
+    """O HTML em Base64 dentro de uma lista não seria lido: a separação recusa, em vez de deixá-lo sem conferência."""
+    texto = json.dumps({"documento_text": [base64.b64encode(b"<p>APELANTE: JOANA</p>").decode()]})
+
+    with pytest.raises(RuntimeError, match="documento_text vem em lista"):
+        separar_base64(_SAMPLE_COM_BASE64, texto)
+
+
+def test_html_em_base64_sem_troca_volta_byte_a_byte() -> None:
+    """Sem nome a trocar, o valor fica como estava, com as quebras de linha do Base64."""
+    documento = base64.encodebytes(("<p>" + "Ação de cobrança. " * 20 + "</p>").encode("latin-1")).decode("ascii")
+    texto = json.dumps({"documento_text": documento})
+
+    separado = separar_base64(_SAMPLE_COM_BASE64, texto)
+
+    (embutido,) = separado.embutidos
+    assert embutido.encoding == "latin-1"
+    assert json.loads(separado.moldura)  # os extratores e o texto neutro leem o JSON sem o Base64
+    assert separado.juntar([embutido.recodificado(embutido.texto)]) == texto
+    conteudo = texto.encode()
+    assert pseudonimizar_lote({_SAMPLE_COM_BASE64: conteudo})[_SAMPLE_COM_BASE64] == conteudo
+
+
 def test_troca_o_nome_em_toda_grafia() -> None:
     trocar = Pseudonimizador(["José da Conceição"], ["Maria Antônia Souza"])
     texto = "JOS&Eacute; DA CONCEI&Ccedil;&Atilde;O; Jose da Conceicao; Maria Ant\\u00f4nia Souza (OAB 123456/SP)"
@@ -198,10 +294,29 @@ def test_numeracao_continua_depois_dos_ficticios_do_lote() -> None:
     assert trocar("Joana Exemplar Teixeira; Otavio Zanetti Quintela") == "Parte Ficticia 3; Advogado Ficticio 7"
 
 
-def test_advogado_tratado_por_doutor_antes_da_oab() -> None:
-    texto = "nomeio o Dr. Otavio Z. Quintela, OAB/RJ 43.973, para a defesa dativa"
-
-    assert nomes_antes_da_oab(texto) == ["Otavio Z. Quintela"]
+@pytest.mark.parametrize(
+    ("texto", "nomes"),
+    [
+        ("nomeio o Dr. Otavio Z. Quintela, OAB/RJ 43.973, para a defesa dativa", ([], ["Otavio Z. Quintela"])),
+        ("PROCURADORA-GERAL DO MUNICÍPIO: JOANA EXEMPLAR (OAB/PA Nº 18.678-B) APELADA", ([], ["JOANA EXEMPLAR"])),
+        ("APELANTE: Parte Ficticia 9 (ADVOGADO OTAVIO QUINTELA – OAB/PA Nº 12.387)", ([], ["OTAVIO QUINTELA"])),
+        ("subscrito pela médica Joana Exemplar Teixeira, CRM/DF 31.520, atesta", (["Joana Exemplar Teixeira"], [])),
+        ("RELATÓRIO MÉDICO Dr. Otavio Quintela CRM-SP 85020", (["Otavio Quintela"], [])),
+        ("sua médica assistente, Dra. Joana Exemplar (CRM 165553), afirma", (["Joana Exemplar"], [])),
+        ("nomeio o Dr Otavio Quintela, OAB/RJ 43.973", ([], ["Otavio Quintela"])),
+        ("subscrito pela Médica Joana Exemplar, CRM/DF 31.520", (["Joana Exemplar"], [])),
+        ("Procuradora do Estado Joana Exemplar, OAB/PA 1234", ([], ["Joana Exemplar"])),
+        ("<p>Nome</p><p>Joana Exemplar OAB/PA 1234</p>", ([], ["Joana Exemplar"])),
+        ("Clínica São Lucas, CRM/PE 1234", ([], [])),
+        # Só o prenome não basta: a troca levaria toda "Joana" do lote.
+        ("ADVOGADA JOANA (OAB/PA 12.345)", ([], [])),
+        # Sem o número, o conselho não é registro de ninguém.
+        ("APROVADO NO EXAME DA ORDEM (OAB) E NO CONSELHO REGIONAL DE MEDICINA (CRM)", ([], [])),
+        ("Advogado Ficticio 3 (OAB/PA Nº 00.000)", ([], [])),
+    ],
+)
+def test_nome_antes_do_registro_profissional(texto: str, nomes: tuple[list[str], list[str]]) -> None:
+    assert nomes_antes_do_registro(texto) == nomes
 
 
 def test_sobra_do_nome_trocado_aparece_na_conferencia() -> None:
@@ -238,7 +353,7 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
 
 
 @pytest.mark.parametrize(
-    ("oab", "zerada"),
+    ("registro", "zerado"),
     [
         ("(OAB 123/SP)", "(OAB 000/SP)"),
         ("OAB GO11125-A", "OAB GO00000-A"),
@@ -262,10 +377,15 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
         ("OAB/PA: 12.345", "OAB/PA: 00.000"),
         ("OAB\\/SP 12.345", "OAB\\/SP 00.000"),
         ('"numero_oab": "70472-B"', '"numero_oab": "00000-B"'),
+        ("médica Parte Ficticia 3, CRM/DF 31.520", "médica Parte Ficticia 3, CRM/DF 00.000"),
+        ("Dr. Advogado Ficticio 1 CRM-SP 85020", "Dr. Advogado Ficticio 1 CRM-SP 00000"),
+        ("(CRM 165553)", "(CRM 000000)"),
+        ("CRMV-MS nº 1234", "CRMV-MS nº 0000"),
+        ("COREN/SP 123.456", "COREN/SP 000.000"),
     ],
 )
-def test_zera_a_oab_em_cada_formato(oab: str, zerada: str) -> None:
-    assert zerar_documentos(oab) == zerada
+def test_zera_o_registro_profissional_em_cada_formato(registro: str, zerado: str) -> None:
+    assert zerar_documentos(registro) == zerado
 
 
 @pytest.mark.parametrize(
@@ -296,7 +416,9 @@ def test_sequencia_de_espacos_sem_numero_nao_trava(espaco: str) -> None:
     assert time.perf_counter() - inicio < 1
 
 
-@pytest.mark.parametrize("texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024"])
+@pytest.mark.parametrize(
+    "texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024", "CROSS 2024", "art. 5º da CRF/88"]
+)
 def test_nao_zera_o_numero_que_nao_vem_logo_depois_do_n(texto: str) -> None:
     assert zerar_documentos(texto) == texto
 

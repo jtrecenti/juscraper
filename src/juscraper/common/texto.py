@@ -246,14 +246,21 @@ _C1_PARA_CP1252 = {
 _C1 = re.compile(f"[{''.join(_C1_PARA_CP1252)}]")
 
 # Trechos que o navegador não mostra: comentários (o Word guarda neles o XML de
-# estilos, que virava ``"Normal 0 21 false ..."`` no TJAP), o conteúdo de
+# estilos, que virava ``"Normal 0 21 false ..."`` no TJAP) e o conteúdo de
 # ``<style>``, ``<script>`` e ``<title>`` (``"p{text-align: justify;}"`` no
-# TJRN) e a tag cortada no fim do texto (``'<p dir="ltr" s...'``). Sem o
-# fechamento, o comentário e esses blocos valem até o fim, como no navegador.
+# TJRN). Sem o fechamento, o comentário e esses blocos valem até o fim, como no navegador.
 _SEM_TEXTO_RE = re.compile(
-    r"<!--.*?(?:-->|\Z)|<(style|script|title)\b[^>]*>.*?(?:</\1\s*>|\Z)|<[a-zA-Z/][^<>\n]*\Z",
+    r"<!--.*?(?:-->|\Z)|<(style|script|title)\b[^>]*>.*?(?:</\1\s*>|\Z)",
     re.DOTALL | re.IGNORECASE,
 )
+# O que abre tag depois do ``<``: letra, ``/`` ou ``?`` e letra, que abre a instrução de processamento
+# que o navegador não mostra (``<?xml version="1.0"?>``, que abre cada peça do eproc do TJRS, e o
+# ``<?xml:namespace prefix = o ... />`` do HTML do Word). ``"(<18 anos)"`` e ``"<?>"`` ficam.
+_ABRE_TAG = r"[a-zA-Z/]|\?[a-zA-Z]"
+# A tag cortada no fim do texto (``'<p dir="ltr" s...'``). Só pode começar no último
+# ``<``, e é procurada só ali: tentada a cada ``<``, ela percorria até o ``>`` cada
+# atributo ``data:...;base64,`` de imagem, com vários MB no inteiro teor do TJRS.
+_TAG_CORTADA_RE = re.compile(rf"<(?:{_ABRE_TAG})[^<>\n]*\Z")
 # Tags de bloco e ``<br>``, que abrem uma linha nova; ``<td>``/``<th>`` separam
 # células com espaço. As demais (``<b>``, ``<span>``, ``<font>``...) somem sem
 # deixar espaço, como no navegador: ``"<b>dano</b>,"`` vira ``"dano,"``.
@@ -264,8 +271,8 @@ _BLOCOS = (
 )
 _TAG_BLOCO_RE = re.compile(rf"</?(?:{_BLOCOS})\b[^>]*>", re.IGNORECASE)
 _TAG_CELULA_RE = re.compile(r"</?t[dh]\b[^>]*>", re.IGNORECASE)
-# Só ``<`` seguido de letra, ``/`` ou ``!`` abre tag: ``"(<18 anos)"`` fica.
-_TAG_ABERTA_RE = re.compile(r"<[a-zA-Z/!][^<>]*>")
+# A tag fechada também pode abrir por ``!`` (``<!DOCTYPE>``, o ``<![endif]>`` do Word).
+_TAG_ABERTA_RE = re.compile(rf"<(?:{_ABRE_TAG}|!)[^<>]*>")
 # Marca o fim de linha até o fim da limpeza, para que o ``\n`` do código-fonte
 # e o de ``&#10;`` contem como espaço.
 _SEPARADOR_DE_LINHA = "\x00"
@@ -298,8 +305,9 @@ def html_para_texto(text: str | None, *, preservar_quebras: bool = False) -> str
 
     Para ementa e inteiro teor; campos curtos vão por :func:`clean_html`.
     ``<br>`` e as tags de bloco viram ``\n``; como no navegador, a quebra do
-    código-fonte vale um espaço, as demais tags somem sem deixar espaço, e
-    comentários, ``<style>``, ``<script>`` e ``<title>`` saem com o conteúdo.
+    código-fonte vale um espaço, as demais tags e a instrução de processamento
+    (``<?xml ...?>``) somem sem deixar espaço, e comentários, ``<style>``,
+    ``<script>`` e ``<title>`` saem com o conteúdo.
     Depois, :func:`normalizar_texto`, espaços colapsados e linhas vazias fora.
 
     Args:
@@ -324,7 +332,7 @@ def _linhas_do_html(
 ) -> list[str]:
     """Linhas não vazias do texto de ``text``, como :func:`html_para_texto` as separa."""
     if "<" in text:
-        text = _SEM_TEXTO_RE.sub("", text)
+        text = _SEM_TEXTO_RE.sub("", _sem_tag_cortada(text))
         if preservar_quebras:
             text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
         text = _TAG_BLOCO_RE.sub(_SEPARADOR_DE_LINHA, text)
@@ -394,6 +402,18 @@ def campo_de_texto(item: dict, campo: str, registro: object) -> str | None:
         return valor
     avisar(f"O campo {campo} do registro {registro} veio como {type(valor).__name__}, e não como texto; sai vazio.")
     return None
+
+
+def _sem_tag_cortada(text: str) -> str:
+    """``text`` sem a tag cortada no fim (:data:`_TAG_CORTADA_RE`), que começa no último ``<``.
+
+    Cortar antes de tirar comentários e blocos dá o mesmo texto: a tag cortada
+    não tem ``>``, e por isso não fica dentro de um comentário ou bloco fechado.
+    """
+    inicio = text.rfind("<")
+    if inicio >= 0 and _TAG_CORTADA_RE.match(text, inicio):
+        return text[:inicio]
+    return text
 
 
 #: O inverso de :data:`_C1_PARA_CP1252`: o caractere do windows-1252 -> o byte 0x80-0x9F.

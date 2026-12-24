@@ -14,7 +14,7 @@ import pytest
 
 from juscraper.common.texto import html_para_texto
 from juscraper.courts.tjto.parse import cjsg_parse_manager
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar
 
 _ACORDAOS = [
     "cjpg/results_normal_page_01.html",
@@ -93,3 +93,13 @@ def test_sem_a_aba_ativa_o_rodape_decide_a_coluna(sample, coluna, vazia):
 
     assert tabela[coluna].notna().all()
     assert tabela[vazia].isna().all()
+
+
+def test_texto_escapado_do_inicio_nao_some():
+    """O ``&lt;`` do começo de ``div.content_ementa`` não vira tag nem some com o texto até o ``>``."""
+    html = load_sample("tjto", "cjsg/decisoes_single_page.html")
+    abertura = 'id="content_b38943196c84633d6e61389335437366" readonly="">'
+
+    tabela = cjsg_parse_manager([trocar(html, abertura, abertura + "Ver &lt;https://www.tjto.jus.br&gt;. ")])
+
+    assert tabela["inteiro_teor"].iloc[0].startswith("Ver <https://www.tjto.jus.br>. Apelação Cível")

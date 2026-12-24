@@ -7,14 +7,12 @@ demais samples, a captura corta o Base64 em 200 caracteres.
 """
 import base64
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 import juscraper as jus
 from tests._helpers import load_sample
-from tests.fixtures.capture._pseudonimizar import nomes_reais
 
 
 def _completo(tipo: str) -> Any:
@@ -115,13 +113,3 @@ def test_decisao_sem_texto_sai_sem_inteiro_teor():
     df = jus.scraper("tjrs").cjsg_parse([bruto])
 
     assert df["inteiro_teor"].iloc[:2].isna().all()
-
-
-@pytest.mark.parametrize("tipo", ["acordao_eproc", "monocratica_eproc"])
-def test_html_do_sample_sem_nome_real(tipo):
-    """O Base64 esconde o HTML da guarda dos samples: decodificado, ele não traz nome real de pessoa física."""
-    documento = _completo(tipo)["response"]["docs"][0]["documento_text"]
-    html = base64.b64decode(documento)
-    caminho = Path(__file__).parent / "samples" / "cjsg" / f"inteiro_teor_completo_{tipo}.html"
-
-    assert nomes_reais(caminho, html) == []
