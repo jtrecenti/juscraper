@@ -1,18 +1,19 @@
 """O reCAPTCHA do ``cpopg`` do eSAJ (``_esaj/recaptcha.py``) no gerador comum, com um Playwright e um Chrome falsos.
 
-O gerador é o de :mod:`juscraper.core.token_no_navegador`, o mesmo do TSE
-(``tests/tse/test_navegador.py``); aqui ficam a página do TJMS e o que só o
-reCAPTCHA pede: esperar o token que a própria página gera e desligar a
-renovação dela antes do primeiro token.
+O Chrome é o de :mod:`juscraper.core.token_no_navegador`
+(``tests/core/test_token_no_navegador.py``); aqui ficam a página do TJMS e o
+que só o reCAPTCHA pede: esperar o token que a própria página gera e desligar
+a renovação dela antes do primeiro token.
 """
 import pytest
 import requests
 import responses
 
+import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.html import parse_html
-from juscraper.core.token_no_navegador import TokenDoCaptchaError, gerador_de_token
-from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_da_busca, recaptcha_do_cpopg
+from juscraper.core.token_no_navegador import ChromeDoCaptcha, TokenDoCaptchaError
+from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
 from tests._chrome_falso import ErroDoPlaywrightFalso, montar_chrome
 
 URL_CPOPG = "https://esaj.tjms.jus.br/cpopg5/"
@@ -29,12 +30,14 @@ def chrome(mocker, monkeypatch):
     return montar
 
 
+@pytest.mark.usefixtures("pausas")
 def test_a_pagina_do_formulario_e_preparada_uma_vez_antes_dos_tokens(chrome):
     estado = chrome(["a", "b"])
     captcha = recaptcha_do_cpopg(URL_CPOPG, "TJMS")
 
-    with gerador_de_token(captcha) as gerar:
-        assert [gerar(), gerar()] == ["a", "b"]
+    gerador = ChromeDoCaptcha(captcha)
+    assert [gerador.token(), gerador.token()] == ["a", "b"]
+    gerador.fechar()
 
     page = estado["page"]
     assert page.urls == [f"{URL_CPOPG}open.do"]
@@ -59,10 +62,8 @@ def test_desafio_ou_prazo_esgotado_e_um_bloqueio_que_encerra_o_lote(chrome, mock
     """No lote, a falha do Chrome é :class:`TokenDoCaptchaError`, um bloqueio que encerra o lote."""
     chrome([ErroDoPlaywrightFalso("prazo esgotado")])
 
-    with pytest.raises(TokenDoCaptchaError, match="reCAPTCHA do TJMS") as erro, recaptcha_da_busca(
-        URL_CPOPG, "TJMS", None
-    ) as captcha:
-        captcha.campos(mocker.Mock())
+    with pytest.raises(TokenDoCaptchaError, match="reCAPTCHA do TJMS") as erro:
+        jus.scraper("tjms")._captcha_do_cpopg().campos(mocker.Mock())  # noqa: SLF001 - o CAPTCHA do lote
 
     assert isinstance(erro.value, BotChallengeBlockedError)
     assert erro.value.bot_manager == "reCAPTCHA"
@@ -72,10 +73,8 @@ def test_navegador_ausente_tambem_encerra_o_lote(chrome, mocker):
     estado = chrome(["a"])
     estado["localizar"].side_effect = RuntimeError("A consulta precisa do Google Chrome")
 
-    with pytest.raises(TokenDoCaptchaError, match="Google Chrome"), recaptcha_da_busca(
-        URL_CPOPG, "TJMS", None
-    ) as captcha:
-        captcha.campos(mocker.Mock())
+    with pytest.raises(TokenDoCaptchaError, match="Google Chrome"):
+        jus.scraper("tjms")._captcha_do_cpopg().campos(mocker.Mock())  # noqa: SLF001 - o CAPTCHA do lote
 
     estado["localizar"].assert_called_once_with(
         None, uso="a consulta de processos de 1º grau (cpopg) do TJMS", parametro='jus.scraper("tjms", navegador=...)'

@@ -50,13 +50,25 @@ class TestCJSGTJPA(CJSGComum):
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assert set(scraper.cjsg_parse(com)["relator"].str.upper()) == {relator}
 
+    def test_relator_orgao_e_classe_pelo_nome_da_opcao(self, scraper: TJPAScraper):
+        """Sem acento e em minúsculas, o nome vai como o catálogo o escreve e dá o total do valor exato."""
+        exato = scraper.cjsg_download(
+            "pix", paginas=1, relator="LUANA DE NAZARETH AMARAL HENRIQUES SANTALICES",
+            orgao_julgador_colegiado="2ª Turma de Direito Privado", classe="apelação cível",
+        )
+        digitado = scraper.cjsg_download(
+            "pix", paginas=1, relator="luana de nazareth amaral henriques santalices",
+            orgao_julgador_colegiado="2a turma de direito privado", classe="apelação cível",
+        )
+        assert total_da_pagina_1(_RESPOSTA, digitado) == total_da_pagina_1(_RESPOSTA, exato) > 0
+
     def test_filtro_orgao_julgador_colegiado(self, scraper: TJPAScraper, total_pix: int):
         com = scraper.cjsg_download("pix", paginas=1, orgao_julgador_colegiado="2ª Turma de Direito Privado")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assert set(scraper.cjsg_parse(com)["orgao_julgador_colegiado"]) == {"2ª Turma de Direito Privado"}
 
     def test_filtro_classe(self, scraper: TJPAScraper, total_pix: int):
-        com = scraper.cjsg_download("pix", paginas=1, classe="APELAÇÃO CÍVEL")
+        com = scraper.cjsg_download("pix", paginas=1, classe="apelação cível")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assert set(scraper.cjsg_parse(com)["classe"].str.upper()) == {"APELAÇÃO CÍVEL"}
 
