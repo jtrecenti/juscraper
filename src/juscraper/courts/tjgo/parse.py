@@ -74,7 +74,7 @@ def _parse_block(block: str) -> dict:
     # <p><b>serventia</b></p>  (a câmara ou turma: sai em ``orgao_julgador``, #12)
     # <p><b><i>relator</i></b></p>
     # <p><b><i>Julgado em ...</i></b></p>
-    # <p class="conteudoTexto ementa">texto</p>
+    # <p class="conteudoTexto ementa">texto</p>  (sai em ``texto`` e, com o nome dos outros tribunais, em ``ementa``)
     # Depois do texto vem o bloco de trechos do INTEIRO TEOR, que nao entra.
     paragraphs = re.findall(r"<p([^>]*)>(.*?)</p>", block, re.DOTALL)
     orgao_julgador: str | None = None
@@ -106,6 +106,7 @@ def _parse_block(block: str) -> dict:
         "relator": relator,
         "data_julgamento": ler_data_br(data_raw, com_hora=True),
         "texto": texto,
+        "ementa": texto,
     }
 
 

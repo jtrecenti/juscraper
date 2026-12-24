@@ -8,6 +8,7 @@ resposta do Projudi por uns 15 minutos (23/12/2026).
 """
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -30,7 +31,7 @@ class TestCJSGTJGO(CJSGComum):
     """O ``cjsg`` do TJGO ao vivo."""
 
     raspador = TJGOScraper
-    colunas_minimas = ("processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto")
+    colunas_minimas = ("processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto", "ementa")
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -78,3 +79,15 @@ class TestCJSGTJGO(CJSGComum):
         df = scraper.cjsg("", numero_processo=numero)
         assert not df.empty
         assert (df["processo"] == numero).all()
+
+    def test_baixar_acordaos(self, scraper, tmp_path):
+        """O arquivo da própria busca vem sem token, e o que a sessão não listou, com um; os dois chegam inteiros."""
+        df = scraper.cjsg("dano moral", paginas=1).head(1)
+        # De "usucapião extraordinária", em 24/12/2026.
+        de_outra_busca = df.assign(id_arquivo="588056327")
+        for tabela in (df, de_outra_busca):
+            baixados = scraper.baixar_acordaos(tabela, diretorio=tmp_path)
+            assert list(baixados["motivo_falha"]) == [None]
+            pdf = Path(baixados["caminho_acordao"].iloc[0]).read_bytes()
+            assert pdf.startswith(b"%PDF-")
+            assert b"%%EOF" in pdf[-1024:]
