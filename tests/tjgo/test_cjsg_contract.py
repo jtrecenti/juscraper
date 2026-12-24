@@ -14,14 +14,13 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
-from juscraper.core.token_no_navegador import TokenDoCaptchaError
-from juscraper.courts.tjgo import client
+from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA, TokenDoCaptchaError
 from juscraper.courts.tjgo.download import CODIFICACAO, TurnstileRecusadoError, _extract_total
 from juscraper.courts.tjgo.parse import _split_blocks, cjsg_parse
 from juscraper.courts.tjgo.schemas import OutputCJSGTJGO
-from juscraper.courts.tjgo.turnstile import TOKENS_POR_PAGINA, TURNSTILE_DO_TJGO, recusou
+from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, recusou
 from juscraper.schemas import OutputCJSGBase
-from tests._helpers import corpo_enviado, ler_html, load_sample_bytes
+from tests._helpers import corpo_enviado, ler_html, load_sample_bytes, trocar_o_chrome_dos_tokens
 from tests.fixtures.capture.tjgo import PESQUISA_DE_UM_RESULTADO
 from tests.tjgo._helpers import formularios, paginas_pedidas, responder, tokens_enviados
 
@@ -139,7 +138,7 @@ def test_a_recusa_em_todas_as_tentativas_levanta():
     with pytest.raises(TurnstileRecusadoError, match="recusou o token do Turnstile 3 vezes na página 1"):
         jus.scraper("tjgo").cjsg("dano moral", paginas=1)
 
-    assert tokens_enviados() == [f"token-{n}" for n in range(1, TOKENS_POR_PAGINA + 1)]
+    assert tokens_enviados() == [f"token-{n}" for n in range(1, TOKENS_POR_RECUSA + 1)]
 
 
 @responses.activate
@@ -167,9 +166,11 @@ def test_a_pagina_1_incompleta_nao_e_reprovada():
 @responses.activate
 def test_falha_do_chrome_levanta_antes_de_pedir_a_busca(mocker):
     """O Chrome que não dá o token (desafio, janela fechada, navegador ausente) para a coleta, sem POST."""
-    mocker.patch.object(
-        client.TokensDoTurnstile, "__call__", side_effect=TokenDoCaptchaError(TURNSTILE_DO_TJGO, "prazo esgotado")
-    )
+
+    def sem_token() -> str:
+        raise TokenDoCaptchaError(TURNSTILE_DO_TJGO, "prazo esgotado")
+
+    trocar_o_chrome_dos_tokens(mocker, sem_token)
 
     with pytest.raises(TokenDoCaptchaError, match="Turnstile do TJGO"):
         jus.scraper("tjgo").cjsg("dano moral", paginas=1)

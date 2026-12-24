@@ -35,6 +35,6 @@ def test_retomada_com_pagina_1_aberta_antes_do_laco(tmp_path):
     df = tjgo.cjsg(PESQUISA, paginas=PAGINAS, retomada=tmp_path)
 
     assert paginas_pedidas() == [1, 2]
-    # Cada coleta abre o Chrome de novo: o token da página 1 é novo, e a 2 vai sem token.
-    assert tokens_enviados() == ["token-1", ""]
+    # As três coletas usam o Chrome do raspador: a página 1 leva o terceiro token, e a 2 vai sem token.
+    assert tokens_enviados() == ["token-3", ""]
     pd.testing.assert_frame_equal(df, sem_retomada)
