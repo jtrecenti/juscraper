@@ -13,7 +13,7 @@ ESCREVEM_O_MOTIVO = {
     "core/failures.py": "define a constante",
     "utils/consulta_em_lote.py": "o laço comum, que recusa o item pelo valido=",
     "utils/processos_em_varios.py": (
-        "jus.cpopg e jus.cposg: o número inválido não tem tribunal, e portanto laço de raspador que o recuse"
+        "jus.cpopg e jus.cposg: o número inválido não tem tribunal, e não há laço de raspador que o recuse"
     ),
 }
 """Os módulos que escrevem o motivo ``entrada_invalida``, com o porquê."""

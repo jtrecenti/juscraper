@@ -27,6 +27,7 @@ sem uso de propósito entra em ``EXCECOES``, com o motivo.
 import ast
 import re
 
+import juscraper
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nome_de, nomes_do_modulo, nos_da_arvore
 
 # ``"juscraper.x.y:Classe"``: o módulo e a classe que se carrega dele sob demanda.
@@ -38,7 +39,6 @@ EXCECOES = {
         "a lista dos valores de motivo_falha para quem usa a biblioteca; "
         "tests/test_docs_motivos_falha.py a confere com a tabela da documentação"
     ),
-    "__init__.py: cposg": "a fachada jus.cposg, para quem usa a biblioteca; o pacote não a chama",
 }
 
 
@@ -109,7 +109,9 @@ def modulos_sem_import(arvores: dict[str, ast.Module]) -> list[str]:
 
 
 def test_nome_de_modulo_tem_uso_no_pacote():
-    mortos = set(nomes_sem_uso(arvores_do_pacote()))
+    # A fachada (``juscraper.__all__``: ``jus.scraper``, ``jus.cjsg``...) é para quem usa a biblioteca.
+    fachada = {f"__init__.py: {nome}" for nome in juscraper.__all__}
+    mortos = set(nomes_sem_uso(arvores_do_pacote())) - fachada
     assert not mortos - EXCECOES.keys(), (
         "Nome sem uso em src/juscraper: remova-o. Se for API pública, registre a remoção no CHANGELOG.md "
         f"e no guia de migração de docs/api-conventions.md: {sorted(mortos - EXCECOES.keys())}"

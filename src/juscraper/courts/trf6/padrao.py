@@ -6,6 +6,7 @@ from typing import Any
 
 import pandas as pd
 
+from ...core.tabelas import tabela
 from ...utils.consulta_padrao import (
     CHAVE,
     COLUNAS_PARTES,
@@ -13,9 +14,9 @@ from ...utils.consulta_padrao import (
     advogado,
     com_chave,
     linhas_da_lista,
+    listas_com_chave,
     nao_encontrado_na_linha_so_com_numero,
     padronizada,
-    sem_colunas,
 )
 
 _POLOS = {"polo_ativo": "ativo", "polo_passivo": "passivo", "mpf": "mpf", "perito": "perito"}
@@ -46,12 +47,12 @@ def _parte(descricao: str) -> dict[str, Any]:
 def _partes(processos: pd.DataFrame) -> pd.DataFrame:
     """Uma linha por parte dos polos, do MPF e do perito; o eproc não diz o tipo da parte no polo."""
     linhas = [
-        {**{coluna: item[coluna] for coluna in CHAVE}, "polo": polo, "tipo": None,
-         **_parte(str(item.get("descricao") or ""))}
+        {**chave, "polo": polo, "tipo": None, **_parte(str(item.get("descricao") or ""))}
         for coluna, polo in _POLOS.items()
-        for item in linhas_da_lista(processos, coluna).to_dict("records")
+        for chave, itens in listas_com_chave(processos, coluna)
+        for item in itens
     ]
-    return pd.DataFrame(linhas, columns=None if linhas else list(COLUNAS_PARTES))
+    return tabela(linhas, COLUNAS_PARTES)
 
 
 def padronizar_cpopg(saida: pd.DataFrame) -> Tabelas:
@@ -74,7 +75,7 @@ def padronizar_cpopg(saida: pd.DataFrame) -> Tabelas:
     movimentacoes = linhas_da_lista(processos, "movimentacoes", {"descricao": "movimento", "documentos": "documento"})
     if "documento" in movimentacoes:
         movimentacoes["documento"] = movimentacoes["documento"].where(movimentacoes["documento"] != _SEM_DOCUMENTO)
-    resumo = sem_colunas(processos, [*_POLOS, "assuntos", "movimentacoes"])
+    resumo = processos.drop(columns=[*_POLOS, "assuntos", "movimentacoes"], errors="ignore")
     resumo.insert(
         len(CHAVE),
         "assunto",

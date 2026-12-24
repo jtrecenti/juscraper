@@ -11,7 +11,6 @@ from ...utils.consulta_padrao import (
     com_chave,
     linhas_da_lista,
     padronizada,
-    sem_colunas,
 )
 
 
@@ -26,4 +25,4 @@ def padronizar_cposg(saida: pd.DataFrame) -> Tabelas:
     if "advogados" in partes:
         partes.insert(len(CHAVE), "polo", None)
         partes["advogados"] = advogados_da_coluna(partes, lambda item: advogado(item.get("nome"), item.get("oab")))
-    return padronizada(sem_colunas(processos, ["partes"]), partes=partes)
+    return padronizada(processos.drop(columns="partes", errors="ignore"), partes=partes)

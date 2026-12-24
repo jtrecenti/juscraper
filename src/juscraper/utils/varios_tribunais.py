@@ -83,10 +83,14 @@ def um_tribunal_por_vez(
             if isinstance(erro, ColetaParcialError):
                 resultados.append((sigla, erro))
         finally:
-            # O raspador que abre o Chrome da máquina (TJGO, TSE) o guarda até ``close()``: fecha na vez seguinte.
-            if callable(fechar := getattr(raspador, "close", None)):
-                fechar()
+            fechar(raspador)
     return resultados, falhas
+
+
+def fechar(raspador: object) -> None:
+    """Fecha o raspador (a sessão; o Chrome da máquina, que o TJGO e o TSE guardam até ``close()``)."""
+    if callable(fecha := getattr(raspador, "close", None)):
+        fecha()
 
 
 def pasta(retomada: str | Path | None, sigla: str) -> dict[str, Path]:

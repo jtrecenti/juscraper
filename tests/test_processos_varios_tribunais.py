@@ -141,6 +141,14 @@ def test_todo_raspador_que_consulta_entra_no_roteamento(metodo):
         assert metodo in getattr(classe_da_sigla(sigla), "PADRAO_DA_CONSULTA", {}), sigla
 
 
+def test_padrao_da_consulta_so_lista_metodo_que_consulta():
+    # O roteamento confia em PADRAO_DA_CONSULTA: o método que só levanta (sem_cpopg, o cpopg do TJBA) fica fora.
+    for sigla in _SCRAPERS:
+        for metodo in getattr(classe_da_sigla(sigla), "PADRAO_DA_CONSULTA", {}):
+            anotacao = inspect.signature(getattr(classe_da_sigla(sigla), metodo)).return_annotation
+            assert anotacao not in {NoReturn, "NoReturn"}, f"{sigla}.{metodo}"
+
+
 def test_numeros_misturados_um_tribunal_por_vez_e_todo_numero_em_processos(mocker):
     mocks = _falsificar(mocker, "cpopg", {"tjsp": _esaj, "trf5": _pje})
     pedidos: list[Any] = [TJSP, TRF5, "abc", TRT2, TJSP_2.replace("-", "").replace(".", ""), TJRS, None, TJSP]
@@ -299,7 +307,7 @@ def test_sem_retomada_nada_alem_dos_numeros(mocker):
 def test_parametro_que_algum_tribunal_nao_tem_recusado_antes_de_qualquer_pedido(mocker):
     mocks = _falsificar(mocker, "cpopg", {"tjsp": _esaj, "trf6": _pje})
 
-    fechados = mocker.patch("juscraper.utils.processos_em_varios._fechar")
+    fechados = mocker.patch("juscraper.utils.processos_em_varios.fechar")
 
     with pytest.raises(ValueError, match=r"download_pecas \(TRF6\); diretorio \(TRF6\).*nenhum pedido"):
         jus.cpopg([TJSP, TRF6], download_pecas=True, diretorio="pecas")

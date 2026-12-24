@@ -5,18 +5,19 @@ from typing import Any
 
 import pandas as pd
 
+from ...core.tabelas import tabela
 from ...utils.consulta_padrao import (
-    CHAVE,
     COLUNAS_PARTES,
     Tabelas,
     advogado,
     com_chave,
     linhas_da_lista,
+    listas_com_chave,
     padronizada,
-    sem_colunas,
 )
 
-_LISTAS = ("movimentacoes", "partes", "historico", "decisoes", "composicao", "primeira_inst")
+_OUTRAS_LISTAS = ("historico", "decisoes", "composicao", "primeira_inst")
+"""As listas do ``cposg`` que viram tabela como vêm, além de ``partes`` e ``movimentacoes``."""
 
 
 def _partes(processos: pd.DataFrame) -> pd.DataFrame:
@@ -26,20 +27,20 @@ def _partes(processos: pd.DataFrame) -> pd.DataFrame:
     ``papel`` (o próprio tipo, na parte; "Advogado", no advogado).
     """
     linhas: list[dict[str, Any]] = []
-    da_parte: dict[tuple[object, ...], dict[str, Any]] = {}
-    for item in linhas_da_lista(processos, "partes").to_dict("records"):
-        da_pagina = {coluna: item[coluna] for coluna in CHAVE}
-        chave = (*da_pagina.values(), item.get("id_parte"))
-        if chave in da_parte and item.get("papel") != item.get("parte"):
-            da_parte[chave]["advogados"].append(advogado(item.get("nome")))
-            continue
-        linha = {
-            **da_pagina, "polo": None, "tipo": item.get("parte"),
-            "nome": item.get("nome"), "documento": None, "advogados": [],
-        }
-        da_parte.setdefault(chave, linha)
-        linhas.append(linha)
-    return pd.DataFrame(linhas, columns=None if linhas else list(COLUNAS_PARTES))
+    for da_pagina, itens in listas_com_chave(processos, "partes"):
+        da_parte: dict[object, dict[str, Any]] = {}
+        for item in itens:
+            id_parte = item.get("id_parte")
+            if id_parte in da_parte and item.get("papel") != item.get("parte"):
+                da_parte[id_parte]["advogados"].append(advogado(item.get("nome")))
+                continue
+            linha = {
+                **da_pagina, "polo": None, "tipo": item.get("parte"),
+                "nome": item.get("nome"), "documento": None, "advogados": [],
+            }
+            da_parte.setdefault(id_parte, linha)
+            linhas.append(linha)
+    return tabela(linhas, COLUNAS_PARTES)
 
 
 def padronizar_cposg(saida: pd.DataFrame) -> Tabelas:
@@ -52,11 +53,9 @@ def padronizar_cposg(saida: pd.DataFrame) -> Tabelas:
     processos = com_chave(saida.drop(columns="id_original", errors="ignore")).rename(
         columns={"status": "situacao", "valor_da_acao": "valor_acao"}
     )
-    outras = {
-        lista: linhas_da_lista(processos, lista) for lista in _LISTAS if lista not in {"movimentacoes", "partes"}
-    }
+    outras = {lista: linhas_da_lista(processos, lista) for lista in _OUTRAS_LISTAS}
     return padronizada(
-        sem_colunas(processos, _LISTAS),
+        processos.drop(columns=[*_OUTRAS_LISTAS, "partes", "movimentacoes"], errors="ignore"),
         partes=_partes(processos),
         movimentacoes=linhas_da_lista(processos, "movimentacoes", {"descricao": "observacao"}),
         **outras,

@@ -18,13 +18,14 @@ escrevem a parte no mesmo texto (:func:`partes_do_pje`).
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import pandas as pd
 
 from juscraper.common.cnj import cnj_formatado
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO
+from juscraper.core.tabelas import tabela
 
 CHAVE: tuple[str, ...] = ("id_cnj", "processo", "pagina")
 """As colunas que ligam as tabelas da consulta: o número pedido, o devolvido e a página.
@@ -62,20 +63,20 @@ Padronizar = Callable[[Any], Tabelas]
 """A função de ``PADRAO_DA_CONSULTA``: a saída do ``cpopg`` ou do ``cposg`` do raspador no formato comum."""
 
 
-def com_chave(tabela: pd.DataFrame) -> pd.DataFrame:
+def com_chave(dados: pd.DataFrame) -> pd.DataFrame:
     """A tabela com :data:`CHAVE` na frente: ``id_cnj`` com a máscara e, se faltar, ``pagina``.
 
     Sem ``id_cnj`` (a coluna ou o valor), vale o ``processo``. A ``pagina`` que falta conta as linhas de
     cada ``id_cnj``, na ordem da tabela.
     """
-    tabela = tabela.copy()
-    if "processo" not in tabela:
-        tabela["processo"] = None
-    pedido = tabela["id_cnj"] if "id_cnj" in tabela else pd.Series(None, index=tabela.index, dtype=object)
-    tabela["id_cnj"] = [cnj_formatado(numero) for numero in pedido.where(pedido.notna(), tabela["processo"])]
-    if "pagina" not in tabela:
-        tabela["pagina"] = tabela.groupby("id_cnj", dropna=False, sort=False).cumcount() + 1
-    return tabela[[*CHAVE, *(coluna for coluna in tabela.columns if coluna not in CHAVE)]]
+    dados = dados.copy()
+    if "processo" not in dados:
+        dados["processo"] = None
+    pedido = dados["id_cnj"] if "id_cnj" in dados else pd.Series(None, index=dados.index, dtype=object)
+    dados["id_cnj"] = [cnj_formatado(numero) for numero in pedido.where(pedido.notna(), dados["processo"])]
+    if "pagina" not in dados:
+        dados["pagina"] = dados.groupby("id_cnj", dropna=False, sort=False).cumcount() + 1
+    return dados[[*CHAVE, *(coluna for coluna in dados.columns if coluna not in CHAVE)]]
 
 
 def nao_encontrado_na_linha_so_com_numero(processos: pd.DataFrame) -> pd.DataFrame:
@@ -98,23 +99,18 @@ def linhas_da_lista(
     renomear = renomear or {}
     linhas = [
         {**chave, **{renomear.get(nome, nome): valor for nome, valor in item.items()}}
-        for chave, itens in _chave_e(processos, coluna)
+        for chave, itens in listas_com_chave(processos, coluna)
         for item in itens
     ]
-    return pd.DataFrame(linhas, columns=None if linhas else list(CHAVE))
+    return tabela(linhas, CHAVE)
 
 
-def _chave_e(processos: pd.DataFrame, coluna: str) -> list[tuple[dict[str, Any], list[dict[str, Any]]]]:
+def listas_com_chave(processos: pd.DataFrame, coluna: str) -> list[tuple[dict[str, Any], list[dict[str, Any]]]]:
     """A :data:`CHAVE` (``{coluna: valor}``) e a lista de cada linha com lista na ``coluna``."""
     if coluna not in processos:
         return []
     chaves = [dict(zip(CHAVE, valores, strict=True)) for valores in zip(*(processos[c] for c in CHAVE), strict=True)]
     return [(chave, itens) for chave, itens in zip(chaves, processos[coluna], strict=True) if isinstance(itens, list)]
-
-
-def sem_colunas(processos: pd.DataFrame, colunas: Iterable[str]) -> pd.DataFrame:
-    """A tabela ``processos`` sem as colunas de lista que viraram tabela."""
-    return processos.drop(columns=[coluna for coluna in colunas if coluna in processos])
 
 
 def padronizada(processos: pd.DataFrame, **outras: pd.DataFrame) -> Tabelas:
@@ -169,7 +165,7 @@ def partes_do_pje(processos: pd.DataFrame, polos: Mapping[str, str]) -> pd.DataF
     """
     linhas: list[dict[str, Any]] = []
     for coluna, polo in polos.items():
-        for chave, itens in _chave_e(processos, coluna):
+        for chave, itens in listas_com_chave(processos, coluna):
             da_parte: list[dict[str, Any]] = []
             for item in itens:
                 linha = _parte_do_pje(item)
@@ -179,7 +175,7 @@ def partes_do_pje(processos: pd.DataFrame, polos: Mapping[str, str]) -> pd.DataF
                 linha.pop("oab")
                 da_parte.append({**chave, "polo": polo, **linha})
             linhas.extend(da_parte)
-    return pd.DataFrame(linhas, columns=None if linhas else list(COLUNAS_PARTES))
+    return tabela(linhas, COLUNAS_PARTES)
 
 
 def _parte_do_pje(item: Mapping[str, Any]) -> dict[str, Any]:
@@ -218,7 +214,7 @@ def padronizar_pje(saida: pd.DataFrame) -> Tabelas:
     if "pecas_falhas" in processos:
         pecas["pecas_falhas"] = linhas_da_lista(processos, "pecas_falhas")
     return padronizada(
-        sem_colunas(processos, [*_POLOS_DO_PJE, "movimentacoes", "documentos", "pecas", "pecas_falhas"]),
+        processos.drop(columns=[*_POLOS_DO_PJE, "movimentacoes", "documentos", *pecas], errors="ignore"),
         partes=partes_do_pje(processos, _POLOS_DO_PJE),
         movimentacoes=linhas_da_lista(processos, "movimentacoes", {"descricao": "movimento"}),
         documentos=linhas_da_lista(processos, "documentos"),
