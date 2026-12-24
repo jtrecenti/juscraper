@@ -36,7 +36,7 @@ from .secoes import (
 _CANONICAL_KEYS = {
     'assunto': 'assunto',
     'foro': 'foro',
-    'vara': 'vara',
+    'vara': 'orgao_julgador',  # a vara é o órgão julgador do 1º grau (#12)
     'juiz': 'juiz',
     'classe': 'classe',
     'valor_da_acao': 'valor_acao',
@@ -50,7 +50,7 @@ _BASIC_SELECTORS = (
     ('classe', 'span', 'classeProcesso'),
     ('assunto', 'span', 'assuntoProcesso'),
     ('foro', 'span', 'foroProcesso'),
-    ('vara', 'span', 'varaProcesso'),
+    ('orgao_julgador', 'span', 'varaProcesso'),
     ('juiz', 'span', 'juizProcesso'),
     ('data_distribuicao', 'div', 'dataHoraDistribuicaoProcesso'),
     ('valor_acao', 'div', 'valorAcaoProcesso'),

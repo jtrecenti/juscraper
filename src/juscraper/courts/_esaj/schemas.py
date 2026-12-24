@@ -127,14 +127,15 @@ class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublica
     cd_foro: str | None = None
     # Rótulos do HTML de resultado: "Classe/Assunto:" e "Comarca:"; "Relator(a):" sai em ``relator``.
     classe_assunto: str | None = None
+    # O ``classe_assunto`` separado, quando ele tem uma barra só (#12); algumas páginas do TJSP e do
+    # TJMS trazem o rótulo "Classe:" sozinho, em vez de "Classe/Assunto:", e só ``classe``.
+    classe: str | None = None
+    assunto: str | None = None
     comarca: str | None = None
 
 
 class OutputCJSGEsaj(OutputCJSGEsajBase):
     """Colunas de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
-
-    # Algumas páginas do TJMS trazem o rótulo "Classe:" sozinho, em vez de "Classe/Assunto:".
-    classe: str | None = None
 
 
 class InputCJPGEsaj(
@@ -232,8 +233,8 @@ class InputCJPGEsaj(
         )
 
 
-class OutputCJPGEsaj(BaseModel):
-    """Colunas de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS)."""
+class OutputCJPGEsaj(OutputRelatoriaMixin):
+    """Colunas de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS); ``orgao_julgador`` é a vara, rótulo "Vara:" (#12)."""
 
     processo: str
     # Rótulos da tabela de cada processo, como saem de ``_extrair_dados_processo``.
@@ -241,15 +242,12 @@ class OutputCJPGEsaj(BaseModel):
     assunto: str | None = None
     comarca: str | None = None
     foro: str | None = None
-    vara: str | None = None
     data_disponibilizacao: date | None = None
     decisao: str | None = None
     cd_processo: str | None = None
     cd_foro: str | None = None
     nm_alias: str | None = None
     cd_documento: str | None = None
-    # Declarado aqui, e não herdado de ``OutputRelatoriaMixin``, que traz também ``orgao_julgador``, que o cjpg não tem.
-    relator: str | None = None
 
     model_config = ConfigDict(extra="allow")
 

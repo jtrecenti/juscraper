@@ -28,12 +28,17 @@ def parse_items(dados: object) -> list[dict[str, Any]]:
     return [_comunicacao(item) for item in RESPOSTA.lista(dados) or []]
 
 
+#: Chaves da API que saem com o nome das buscas dos tribunais, para a junção (#12). Os códigos
+#: (``codigoClasse``, ``idOrgao``) e as demais chaves passam como vieram.
+_RENOMEAR = {"numero_processo": "processo", "nomeClasse": "classe", "nomeOrgao": "orgao_julgador"}
+
+
 def _comunicacao(item: dict[str, Any]) -> dict[str, Any]:
-    """O item com o ``texto`` normalizado e o ``numero_processo`` da API em ``processo``, no formato CNJ.
+    """O item com o ``texto`` normalizado e as chaves de :data:`_RENOMEAR` renomeadas, o número no formato CNJ.
 
     A API manda só os 20 dígitos; o número que não tem 20 dígitos sai como veio.
     """
-    linha = {"processo" if chave == "numero_processo" else chave: valor for chave, valor in item.items()}
+    linha = {_RENOMEAR.get(chave, chave): valor for chave, valor in item.items()}
     if "processo" in linha:
         linha["processo"] = format_cnj(linha["processo"], strict=False)
     if "texto" in linha:

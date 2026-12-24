@@ -59,7 +59,7 @@ COLUNAS_CJSG = {
     "relator_para_acordao", "data_julgamento", "data_publicacao", "ementa", "decisao", "fonte",
 }
 COLUNAS_CJPG = {
-    "id_jurisprudencia", "processo", "classe", "tipo_documento", "vara", "relator",
+    "id_jurisprudencia", "processo", "classe", "tipo_documento", "orgao_julgador", "relator",
     "data_julgamento", "data_publicacao", "decisao", "fonte",
 }
 
@@ -152,8 +152,8 @@ def test_cjpg_usa_os_nomes_do_esaj(tjsp):
     df = tjsp.cjpg("usucapião", fonte="eproc", **DATAS_DO_DIA)
     assert len(df) == 49
     assert set(df.columns) >= COLUNAS_CJPG
-    assert not {"orgao_julgador", "ementa", "relator_para_acordao"} & set(df.columns)
-    assert df["vara"].iloc[0] == "2ª Vara da Comarca de Itapecerica da Serra"
+    assert not {"vara", "ementa", "relator_para_acordao"} & set(df.columns)
+    assert df["orgao_julgador"].iloc[0] == "2ª Vara da Comarca de Itapecerica da Serra"
     assert {type(d) for d in df["data_julgamento"]} == {date}
 
 

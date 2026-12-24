@@ -35,6 +35,7 @@ def test_cjsg_parse_linha_inteira_do_sample():
 
     assert linha == {
         "processo": "8000949-15.2026.8.21.0001",
+        "numero_themis": None,
         "relator": "José Conrado Kurtz de Souza",
         "orgao_julgador": "Primeira Câmara Criminal",
         "data_julgamento": datetime.date(2026, 11, 4),

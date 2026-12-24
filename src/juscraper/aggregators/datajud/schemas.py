@@ -291,5 +291,11 @@ class OutputListarProcessosDataJud(BaseModel):
     """Colunas de :meth:`DatajudScraper.listar_processos`."""
 
     processo: str  # o ``numeroProcesso`` da API, no formato CNJ
+    # Os dicionários ``classe`` e ``orgaoJulgador`` da API, abertos: o ``nome`` em texto e cada outra chave
+    # ao lado, em snake_case (também ``orgao_julgador_codigo_municipio_ibge``).
+    classe: str | None = None
+    classe_codigo: int | None = None
+    orgao_julgador: str | None = None
+    orgao_julgador_codigo: int | None = None
 
     model_config = ConfigDict(extra="allow")  # o resto do ``_source`` passa como veio, em camelCase

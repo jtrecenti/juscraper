@@ -22,4 +22,10 @@ DEPRECATED_SYNONYMS: dict[str, str] = {
     # texto integral no Output de TRF3 e TJPI.
     "campo": "buscar_em",
     "query_scope": "buscar_em",
+    # #12: os nomes da fonte que saíam nas tabelas, com o canônico das buscas dos tribunais.
+    # ``vara`` fica de fora: é o filtro de vara no Input do cjpg (ver ``SINONIMOS`` em
+    # ``tests/test_classe_assunto_orgao.py``).
+    "serventia": "orgao_julgador",
+    "nomeOrgao": "orgao_julgador",
+    "nomeClasse": "classe",
 }
