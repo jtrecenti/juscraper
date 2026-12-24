@@ -27,7 +27,13 @@ import requests
 
 from juscraper.common.celula import texto_da_celula
 from juscraper.common.texto import html_para_texto
-from juscraper.core.download import RespostaSemPdfError, arquivo_ja_baixado, mensagem_sem_pdf, tem_cabecalho_pdf
+from juscraper.core.download import (
+    COLUNA_CAMINHO_ACORDAO,
+    RespostaSemPdfError,
+    arquivo_ja_baixado,
+    mensagem_sem_pdf,
+    tem_cabecalho_pdf,
+)
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
@@ -218,7 +224,7 @@ def extensao_do_arquivo(resp: requests.Response) -> str:
 LOTE_ACORDAOS = DownloadEmLote(
     origem="cjsg",
     colunas=("id_documento",),
-    coluna_caminho="caminho_acordao",
+    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de acórdão",
     logger=logger,
     rotulo=lambda linha: rotulo_da_linha(linha, "processo", "id_documento"),

@@ -69,6 +69,7 @@ from tests.tjpr import _inteiro_teor_contract as tjpr_acordao
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
 from tests.tjpr._helpers import add_home as tjpr_add_home
 from tests.tjpr._helpers import add_search_page as tjpr_add_search_page
+from tests.tjrj import _acordao_contract as tjrj_acordao
 from tests.tjrj import _cjsg as tjrj
 from tests.tjrr import _cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
@@ -91,6 +92,15 @@ def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
     cjsg = stm_inteiro_teor.tabela_cjsg(stm_inteiro_teor.URL_EPROC)
     # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
     return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_inteiros_teores(
+        cjsg, pasta.parent / "destino", retomada=pasta
+    )
+
+
+def _tjrj_baixar_acordaos(_mocker) -> Chamada:
+    tjrj_acordao.registrar(tjrj_acordao.ACORDAO)
+    cjsg = tjrj_acordao.tabela(tjrj_acordao.ACORDAO)
+    # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
+    return lambda pasta: jus.scraper("tjrj", sleep_time=0).baixar_acordaos(
         cjsg, pasta.parent / "destino", retomada=pasta
     )
 
@@ -173,6 +183,7 @@ def _stf_baixar_pecas(_mocker) -> Chamada:
 DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("stf", "baixar_pecas"): _stf_baixar_pecas,
     ("stm", "baixar_inteiros_teores"): _stm_baixar_inteiros_teores,
+    ("tjrj", "baixar_acordaos"): _tjrj_baixar_acordaos,
     ("tjto", "baixar_acordaos"): _tjto_baixar_acordaos,
     ("tjpr", "baixar_acordaos"): _tjpr_baixar_acordaos,
     ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(

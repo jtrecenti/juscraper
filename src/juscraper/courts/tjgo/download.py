@@ -162,7 +162,7 @@ def cjsg_download(
             Com o aviso do portal (``mensagemErro``) no lugar da busca, sai a
             subclasse ``BuscaRecusadaError``.
     """
-    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJGO"):
+    if coleta_completa(retomada, inp.paginas_normalizadas, None):
         # Com a pasta completa, nem o Chrome abre: o token só é gerado no primeiro pedido.
         return []
     busca = _BuscaNoProjudi(inp, request_fn, gerar_token)

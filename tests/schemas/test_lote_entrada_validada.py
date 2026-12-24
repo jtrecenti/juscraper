@@ -23,6 +23,7 @@ import juscraper as jus
 from juscraper.courts._esaj.schemas import InputBaixarAcordaosEsaj, InputBaixarSentencasEsaj
 from juscraper.courts.stm.schemas import InputBaixarInteirosTeoresSTM
 from juscraper.courts.tjpr.schemas import InputBaixarAcordaosTJPR
+from juscraper.courts.tjrj.schemas import InputBaixarAcordaosTJRJ
 from juscraper.courts.tjto.schemas import InputBaixarAcordaosTJTO
 from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
 
@@ -40,10 +41,13 @@ SCHEMAS = pytest.mark.parametrize(
         (InputBaixarAcordaosEsaj, "cjsg"),
         (InputBaixarSentencasEsaj, "cjpg"),
         (InputBaixarInteirosTeoresSTM, "cjsg"),
+        (InputBaixarAcordaosTJRJ, "cjsg"),
         (InputBaixarAcordaosTJTO, "cjsg"),
         (InputBaixarAcordaosTJPR, "cjsg"),
     ],
-    ids=["esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjto-acordaos", "tjpr-acordaos"],
+    ids=[
+        "esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjrj-acordaos", "tjto-acordaos", "tjpr-acordaos",
+    ],
 )
 
 
@@ -51,8 +55,12 @@ def test_schemas_cobrem_os_casos():
     assert {INPUT_SCHEMAS[sigla, endpoint] for sigla, endpoint, _, _ in CASOS} == {
         (schema.__module__, schema.__name__)
         for schema in (
-            InputBaixarAcordaosEsaj, InputBaixarSentencasEsaj, InputBaixarInteirosTeoresSTM, InputBaixarAcordaosTJTO,
+            InputBaixarAcordaosEsaj,
+            InputBaixarSentencasEsaj,
+            InputBaixarInteirosTeoresSTM,
             InputBaixarAcordaosTJPR,
+            InputBaixarAcordaosTJRJ,
+            InputBaixarAcordaosTJTO,
         )
     }
 

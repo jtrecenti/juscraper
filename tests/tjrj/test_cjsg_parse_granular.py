@@ -27,6 +27,7 @@ _EMENTA_USUCAPIAO = (
 _COLUNAS = [
     "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
     "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
+    "arq_ged", "segredo_justica",
 ]
 
 
@@ -68,18 +69,21 @@ def test_linhas_inteiras_da_pagina_unica(variante):
         # O portal manda ``DtHrPubl`` como ``DateTime.MinValue`` (``TemDataPublicacao: false``).
         "data_publicacao": None,
         "ementa": _EMENTA_USUCAPIAO,
+        "segredo_justica": False,
     }
     assert df.to_dict("records") == [
         {
             "cod_documento": 4665698,
             "processo": "0257396-79.2019.8.19.0001",
             "numero_antigo": "2021.001.33883",
+            "arq_ged": "00041513928E430A13C831D318CEACC632F0C5120A2B4722",
             **comum,
         },
         {
             "cod_documento": 4665697,
             "processo": "0257373-36.2019.8.19.0001",
             "numero_antigo": "2021.001.33893",
+            "arq_ged": "0004CCB8442FD50DDB736CD51D29FE136CCAC5120A2B3A3B",
             **comum,
         },
     ]
@@ -97,6 +101,8 @@ def test_linha_inteira_da_primeira_pagina_pelo_metodo_publico():
         "processo": "0102877-76.2024.8.19.0000",
         "numero_antigo": "2024002151230",
         "classe": "AGRAVO DE INSTRUMENTO",
+        "arq_ged": "00045E578F122AC9E2ECEEB690FB226B5F50C51819294406",
+        "segredo_justica": False,
         "tipo_documento": "Decisão monocrática",
         "orgao_julgador": "PRIMEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 8ª CÂMARA CÍVEL)",
         "relator": "Des(a). AUGUSTO ALVES MOREIRA JUNIOR",
@@ -131,6 +137,7 @@ def test_documento_sem_numero_cnj_nem_texto_sem_formatacao_usa_os_campos_de_rese
             "cod_documento": 4665698,
             "processo": "0257396-79.2019.8.19.0001",
             "numero_antigo": "2021.001.33883",
+            "arq_ged": "00041513928E430A13C831D318CEACC632F0C5120A2B4722",
             "classe": None,
             "tipo_documento": "Acórdão",
             "orgao_julgador": None,
@@ -138,6 +145,7 @@ def test_documento_sem_numero_cnj_nem_texto_sem_formatacao_usa_os_campos_de_rese
             "data_julgamento": dt.date(2022, 6, 22),
             "data_publicacao": dt.date(2022, 6, 24),
             "ementa": _EMENTA_USUCAPIAO,
+            "segredo_justica": False,
         }
     ]
 

@@ -244,15 +244,21 @@ class PastaDeDownloadMixin:
     def download_path(self, path: str) -> None:
         self._download_path = path
 
-    def _pasta_das_pecas(self, *, diretorio: str | Path | None, download_pecas: bool) -> str | None:
+    def _pasta_das_pecas(
+        self, *, diretorio: str | Path | None, download_pecas: bool, com_retomada: bool
+    ) -> str | None:
         """A pasta, já criada, onde o método composto grava as peças; ``None`` sem ``download_pecas``.
 
         ``diretorio`` vale sobre :attr:`download_path`, que só é lido quando há peças a baixar.
+        ``com_retomada``, ela sai absoluta: os caminhos das peças vão para a pasta da coleta, e retomar de
+        outra pasta corrente acha as gravadas.
         """
         if not download_pecas:
             return None
-        pasta = diretorio if diretorio is not None else self.download_path
-        Path(pasta).mkdir(parents=True, exist_ok=True)
+        pasta = Path(diretorio if diretorio is not None else self.download_path)
+        if com_retomada:
+            pasta = pasta.absolute()
+        pasta.mkdir(parents=True, exist_ok=True)
         return str(pasta)
 
     def set_download_path(self, path: str | None) -> None:
