@@ -38,18 +38,15 @@ from .schemas import InputBaixarInteirosTeoresTSE, InputCJSGTSE, normalizar_trib
 
 logger = logging.getLogger("juscraper.tse")
 
-USO = "a busca de jurisprudência do TSE"
-PAGINA_DA_BUSCA = f"{PORTAL}/#/jurisprudencia/pesquisa"
-
 # A busca exige um token do hCaptcha invisível do portal, de uso único. Num Chrome aberto como processo comum,
 # com o Playwright ligado a ele só por CDP, o hCaptcha entrega o token sem desafio, em menos de 1 s; num
 # navegador lançado pelo Playwright, ele pede um desafio (22/12/2026).
 HCAPTCHA_DO_TSE = CaptchaNaPagina(
     fonte="TSE",
     captcha="hCaptcha",
-    uso=USO,
+    uso="a busca de jurisprudência do TSE",
     parametro='jus.scraper("tse", navegador=...)',
-    url=PAGINA_DA_BUSCA,
+    url=f"{PORTAL}/#/jurisprudencia/pesquisa",
     pronto="() => window.hcaptcha && document.querySelector('iframe[data-hcaptcha-widget-id]')",
     executar="""async (ms) => {
         const prazo = new Promise((_, falhar) => setTimeout(() => falhar(new Error("prazo esgotado")), ms));
@@ -136,9 +133,8 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
         navegador: str | None = None,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__("TSE", sleep_time=sleep_time, politica=politica)
+        super().__init__("TSE", sleep_time=sleep_time, politica=politica, navegador=navegador)
         self.set_download_path(download_path)
-        self.navegador = navegador
 
     def _baixar_cjsg(self, inp: InputCJSGTSE, retomada: Retomada | None) -> list:
         return cjsg_download(

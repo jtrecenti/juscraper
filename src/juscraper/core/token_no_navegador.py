@@ -24,13 +24,14 @@ seguinte passaria, e o lote encerra em vez de reabrir o navegador a cada item.
 """
 from __future__ import annotations
 
+import threading
 import weakref
 from collections import defaultdict
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 from .exceptions import BotChallengeBlockedError, ExtraAusenteError, importando_extra
 from .failures import falha_vira_linha
@@ -116,9 +117,10 @@ class ChromeDoCaptcha:
 
     Cada Chrome aberto vive numa :class:`~.thread_interrompivel.ThreadDedicada`
     sua; os pedidos ao portal e a pasta de retomada ficam na thread de quem
-    chama. A falha do token, o Ctrl-C e :meth:`fechar` fecham o Chrome e a
-    thread, e o token seguinte abre outros. Sem :meth:`fechar`, o Chrome fecha
-    quando o objeto é coletado ou o processo termina, sem esperar por ele.
+    chama. A falha do token, o Ctrl-C e :meth:`fechar` (ou a saída do ``with``)
+    fecham o Chrome e a thread, e o token seguinte abre outros. Sem :meth:`fechar`, o Chrome fecha
+    quando o objeto é coletado ou o processo termina, sem esperar por ele. A
+    cópia (``pickle``, ``copy.deepcopy``) vai sem o Chrome e abre o seu.
 
     Args:
         captcha: A página e o JavaScript do CAPTCHA da fonte.
@@ -134,10 +136,18 @@ class ChromeDoCaptcha:
         """Prepara o Chrome, que só abre no primeiro :meth:`token`."""
         self._captcha = captcha
         self._navegador = navegador
-        # O Chrome aberto e a thread dele; no máximo um par. A lista é dividida com o finalizador, que não guarda
-        # ``self``: a rede de segurança roda na coleta do objeto ou no fim do processo.
-        self._aberto: list[tuple[_Chrome, ThreadDedicada]] = []
-        weakref.finalize(self, _encerrar, self._aberto, esperar=False)
+        self._trava = threading.Lock()
+        # O Chrome aberto, a thread dele e o finalizador que a encerra sem esperar; o finalizador não guarda
+        # ``self``, e roda na falha do token, na coleta do objeto ou no fim do processo.
+        self._aberto: tuple[_Chrome, ThreadDedicada, weakref.finalize[Any, Any]] | None = None
+
+    def __getstate__(self) -> dict[str, Any]:
+        """Só o CAPTCHA e o navegador: o Chrome, a thread e a trava não se copiam."""
+        return {"captcha": self._captcha, "navegador": self._navegador}
+
+    def __setstate__(self, estado: dict[str, Any]) -> None:
+        """A cópia começa sem Chrome."""
+        ChromeDoCaptcha.__init__(self, estado["captcha"], navegador=estado["navegador"])
 
     def token(self) -> str:
         """Um token novo, a :attr:`CaptchaNaPagina.intervalo_entre_tokens` ou mais do anterior.
@@ -150,62 +160,72 @@ class ChromeDoCaptcha:
             BaseException: A interrupção (Ctrl-C) da espera, como veio.
         """
         captcha = self._captcha
-        # A trava do intervalo cobre também a abertura e o fechamento: as threads que dividem o raspador (ou a
-        # fonte) pedem um token por vez, e nenhuma usa o Chrome que outra acabou de fechar.
-        with self._intervalos_entre_tokens[captcha.fonte, captcha.captcha].pedido(captcha.intervalo_entre_tokens):
-            if not self._aberto:
-                chrome = _Chrome(captcha, self._navegador)
-                nome = f"{captcha.fonte.lower()}-{captcha.captcha.lower()}"
-                thread = ThreadDedicada(nome=nome, ao_interromper=chrome.interromper, ao_fim=chrome.fechar)
-                self._aberto.append((chrome, thread))
-            chrome, thread = self._aberto[0]
+        intervalo = self._intervalos_entre_tokens[captcha.fonte, captcha.captcha]
+        with intervalo.pedido(captcha.intervalo_entre_tokens), self._trava:
+            chrome, thread, encerrar = self._aberto or self._abrir()
             try:
                 return thread.rodar(chrome.token)
             except BaseException:
                 # O Chrome que falhou não dá o token seguinte, que abre outro, noutra thread. O fechamento fica na
                 # fila da thread, sem espera: a falha dele não troca o erro que sobe, e o Ctrl-C volta já.
-                _encerrar(self._aberto, esperar=False)
+                self._aberto = None
+                encerrar()
                 raise
+
+    def _abrir(self) -> tuple[_Chrome, ThreadDedicada, weakref.finalize[Any, Any]]:
+        captcha = self._captcha
+        chrome = _Chrome(captcha, self._navegador)
+        nome = f"{captcha.fonte.lower()}-{captcha.captcha.lower()}"
+        thread = ThreadDedicada(nome=nome, ao_interromper=chrome.interromper, ao_fim=chrome.fechar)
+        self._aberto = (chrome, thread, weakref.finalize(self, thread.encerrar, esperar=False))
+        return self._aberto
 
     def fechar(self) -> None:
         """Fecha o Chrome, esperando por ele; o :meth:`token` seguinte abre outro."""
-        _encerrar(self._aberto, esperar=True)
+        with self._trava:
+            aberto, self._aberto = self._aberto, None
+        if aberto is not None:
+            _chrome, thread, encerrar = aberto
+            encerrar.detach()
+            thread.encerrar(esperar=True)
 
+    def __enter__(self) -> Self:
+        """Devolve o próprio Chrome, que fecha na saída do ``with``."""
+        return self
 
-def _encerrar(aberto: list[tuple[_Chrome, ThreadDedicada]], *, esperar: bool) -> None:
-    """Fecha o Chrome aberto e a thread dele, se houver (:meth:`ThreadDedicada.encerrar`)."""
-    while aberto:
-        aberto.pop()[1].encerrar(esperar=esperar)
+    def __exit__(
+        self, tipo: type[BaseException] | None, erro: BaseException | None, rastro: TracebackType | None
+    ) -> None:
+        """Fecha o Chrome (:meth:`fechar`)."""
+        self.fechar()
 
 
 class TokenNoNavegadorMixin:
     """Raspador que gera tokens de CAPTCHA no Chrome da máquina, com :meth:`close` e ``with``.
 
-    Guarda um :class:`ChromeDoCaptcha` por CAPTCHA, aberto no primeiro token
-    e aberto entre uma chamada e outra; :meth:`close`, a saída do ``with``, a
-    coleta do raspador ou o fim do processo o fecham. A subclasse guarda o
-    executável em ``navegador``.
+    Guarda um :class:`ChromeDoCaptcha` por CAPTCHA, que fica aberto entre uma
+    chamada e outra até :meth:`close`, a saída do ``with``, a coleta do
+    raspador ou o fim do processo.
+
+    Args:
+        navegador: Executável do Chrome, Chromium ou Edge; ``None`` procura um instalado.
+        *args: Repassados ao ``__init__`` seguinte.
+        **kwargs: Repassados ao ``__init__`` seguinte.
     """
 
-    navegador: str | None
+    def __init__(self, *args: Any, navegador: str | None = None, **kwargs: Any) -> None:
+        """Guarda o executável; nenhum Chrome abre aqui."""
+        super().__init__(*args, **kwargs)
+        self.navegador = navegador
+        self._chromes: dict[CaptchaNaPagina, ChromeDoCaptcha] = {}
 
     def _gerador_de_token(self, captcha: CaptchaNaPagina) -> Callable[[], str]:
         """A função que devolve um token novo de ``captcha`` a cada chamada, no Chrome do raspador."""
-        chromes = self._chromes_do_captcha()
-        if captcha not in chromes:
-            # ``setdefault``: das threads que chegam juntas, vale o primeiro; o Chrome só abre no primeiro token.
-            chromes.setdefault(captcha, ChromeDoCaptcha(captcha, navegador=self.navegador))
-        return chromes[captcha].token
-
-    def _chromes_do_captcha(self) -> dict[CaptchaNaPagina, ChromeDoCaptcha]:
-        # Criado no primeiro uso: o mixin não entra na cadeia de ``__init__`` dos raspadores.
-        return cast("dict[CaptchaNaPagina, ChromeDoCaptcha]", self.__dict__.setdefault("_chromes", {}))
-
-    def __getstate__(self) -> dict[str, Any]:
-        """O estado sem o Chrome: a cópia (``pickle``, ``copy.deepcopy``) abre o seu no primeiro token."""
-        estado = dict(self.__dict__)
-        estado.pop("_chromes", None)
-        return estado
+        # ``setdefault``: das threads que chegam juntas, vale o primeiro; o Chrome só abre no primeiro token.
+        chrome = self._chromes.get(captcha) or self._chromes.setdefault(
+            captcha, ChromeDoCaptcha(captcha, navegador=self.navegador)
+        )
+        return chrome.token
 
     def close(self) -> None:
         """Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.
@@ -221,9 +241,8 @@ class TokenNoNavegadorMixin:
             >>> with jus.scraper("tjgo") as tjgo:
             ...     df = tjgo.cjsg("dano moral", paginas=1)
         """
-        chromes = self._chromes_do_captcha()
-        while chromes:
-            chromes.popitem()[1].fechar()
+        for chrome in self._chromes.values():
+            chrome.fechar()
 
     def __enter__(self) -> Self:
         """Devolve o próprio raspador."""

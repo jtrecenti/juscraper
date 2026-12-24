@@ -8,6 +8,7 @@ o token seguinte abre outro; o raspador guarda um por CAPTCHA, fechado por
 """
 import ast
 import copy
+import dataclasses
 import gc
 import pickle
 
@@ -20,7 +21,7 @@ from juscraper.core.token_no_navegador import (
     TokenDoCaptchaError,
     TokenNoNavegadorMixin,
 )
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
+from tests._ast_do_pacote import achados_no_pacote, nome_chamado, nomes_do_modulo, nos_da_arvore
 from tests._chrome_falso import ErroDoPlaywrightFalso, montar_chrome
 
 CAPTCHA = CaptchaNaPagina(
@@ -32,9 +33,6 @@ CAPTCHA = CaptchaNaPagina(
 
 class Raspador(TokenNoNavegadorMixin):
     """O mínimo de um raspador com o Chrome dos tokens."""
-
-    def __init__(self, navegador: str | None = None) -> None:
-        self.navegador = navegador
 
     def coletar(self, n: int) -> list[str]:
         gerar = self._gerador_de_token(CAPTCHA)
@@ -149,7 +147,7 @@ def test_o_chrome_que_o_objeto_larga_fecha_na_coleta(chrome):
 def test_o_intervalo_entre_tokens_vale_para_todas_as_instancias(chrome, pausas):
     """O portal vê o navegador e o IP: o segundo Chrome da fonte espera o intervalo do primeiro."""
     chrome(["a", "b"])
-    captcha = CaptchaNaPagina(**{**CAPTCHA.__dict__, "intervalo_entre_tokens": 3.0})
+    captcha = dataclasses.replace(CAPTCHA, intervalo_entre_tokens=3.0)
     primeiro, segundo = ChromeDoCaptcha(captcha), ChromeDoCaptcha(captcha)
 
     primeiro.token()
@@ -226,20 +224,23 @@ def test_o_navegador_do_raspador_vai_ao_chrome(chrome):
 DONO_DO_CHROME = "core/token_no_navegador.py"
 
 
+def _cria_o_chrome(arvore: ast.Module) -> list[str]:
+    criadores = {"ChromeDoCaptcha", "_Chrome", "ThreadDedicada"}
+    return [
+        f"{no.lineno}: {nome}"
+        for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Call) and (nome := nome_chamado(no)) in criadores
+    ]
+
+
 def test_o_chrome_dos_tokens_so_se_cria_no_core():
     """O raspador pede o token por ``self._gerador_de_token(captcha)`` e guarda o Chrome até ``close()``.
 
     Criado em outro lugar, o Chrome volta a abrir a cada chamada: no TJGO, 14
     aberturas em 7 minutos deixaram o IP sem resposta do Projudi (23/12/2026).
     """
-    criadores = {"ChromeDoCaptcha", "_Chrome", "ThreadDedicada"}
-    achados = sorted(
-        f"{rel}:{no.lineno}: {nome_chamado(no)}"
-        for rel, arvore in arvores_do_pacote().items()
-        if rel != DONO_DO_CHROME
-        for no in nos_da_arvore(arvore)
-        if isinstance(no, ast.Call) and nome_chamado(no) in criadores
-    )
+    achados = achados_no_pacote(_cria_o_chrome)
+    achados.pop(DONO_DO_CHROME, None)
     assert not achados, (
         f"Chrome dos tokens criado fora de {DONO_DO_CHROME}: {achados}. O raspador herda TokenNoNavegadorMixin e "
         "pede a função dos tokens a self._gerador_de_token(captcha); o intervalo entre tokens vai em "
@@ -247,17 +248,14 @@ def test_o_chrome_dos_tokens_so_se_cria_no_core():
     )
 
 
+def _contagens_de_tokens(arvore: ast.Module) -> list[str]:
+    return sorted(nome for nome in nomes_do_modulo(arvore) if nome.startswith("TOKENS_POR_"))
+
+
 def test_a_contagem_de_tokens_por_recusa_e_uma_so():
     """Quantos tokens a busca recusada tenta é ``TOKENS_POR_RECUSA``, do core, e não uma constante de cada fonte."""
-    achados = sorted(
-        f"{rel}:{no.lineno}: {alvo.id}"
-        for rel, arvore in arvores_do_pacote().items()
-        for no in arvore.body
-        if isinstance(no, ast.Assign | ast.AnnAssign)
-        for alvo in (no.targets if isinstance(no, ast.Assign) else [no.target])
-        if isinstance(alvo, ast.Name) and alvo.id.startswith("TOKENS_POR_")
-        and (rel, alvo.id) != (DONO_DO_CHROME, "TOKENS_POR_RECUSA")
-    )
+    achados = achados_no_pacote(_contagens_de_tokens)
+    assert achados.pop(DONO_DO_CHROME, None) == ["TOKENS_POR_RECUSA"]
     assert not achados, (
         f"Contagem de tokens própria de uma fonte: {achados}. Use TOKENS_POR_RECUSA de {DONO_DO_CHROME}; "
         "a fonte que precisar de outra mede e muda a de todas."

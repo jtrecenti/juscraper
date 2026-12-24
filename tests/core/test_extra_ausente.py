@@ -167,11 +167,8 @@ def _pelo_waf() -> None:
 
 def _token_do_tse() -> str:
     """O primeiro token do TSE, que é quando o Chrome abre e o Playwright é importado."""
-    chrome = ChromeDoCaptcha(HCAPTCHA_DO_TSE)
-    try:
+    with ChromeDoCaptcha(HCAPTCHA_DO_TSE) as chrome:
         return chrome.token()
-    finally:
-        chrome.fechar()
 
 
 #: Cada ponto de import de extra em ``src/``, pela função que contém o ``with importando_extra``:

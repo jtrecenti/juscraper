@@ -60,8 +60,7 @@ class TJGOScraper(TokenNoNavegadorMixin, CjsgScraper[InputCJSGTJGO]):
         navegador: str | None = None,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__("TJGO", sleep_time=sleep_time, politica=politica)
-        self.navegador = navegador
+        super().__init__("TJGO", sleep_time=sleep_time, politica=politica, navegador=navegador)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT

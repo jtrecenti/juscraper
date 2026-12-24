@@ -49,8 +49,7 @@ class TJMSScraper(  # pylint: disable=too-many-ancestors
         **kwargs: Any,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__(download_path=download_path, sleep_time=sleep_time, **kwargs)
-        self.navegador = navegador
+        super().__init__(download_path=download_path, sleep_time=sleep_time, navegador=navegador, **kwargs)
 
     def _captcha_do_cpopg(self) -> RecaptchaDoCpopg:
         """O reCAPTCHA v3 da busca do ``cpopg``, com os tokens do Chrome do raspador."""

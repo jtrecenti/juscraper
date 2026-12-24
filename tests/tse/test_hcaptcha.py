@@ -10,7 +10,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.token_no_navegador import ChromeDoCaptcha
-from juscraper.courts.tse.client import HCAPTCHA_DO_TSE, PAGINA_DA_BUSCA, USO
+from juscraper.courts.tse.client import HCAPTCHA_DO_TSE
 from tests._chrome_falso import montar_chrome
 from tests._helpers import corpo_json_enviado, load_sample
 
@@ -34,7 +34,7 @@ def test_a_pagina_e_a_da_busca_do_tse(chrome):
     assert gerador.token() == "a"
     gerador.fechar()
 
-    assert estado["page"].urls == [PAGINA_DA_BUSCA]
+    assert estado["page"].urls == [HCAPTCHA_DO_TSE.url]
     assert estado["page"].threads == {"juscraper-tse-hcaptcha"}
 
 
@@ -45,7 +45,7 @@ def test_portal_bloqueado_pelo_akamai_levanta_sem_esperar_o_widget(chrome):
         ChromeDoCaptcha(HCAPTCHA_DO_TSE).token()
 
     # O "Access Denied" é o bloqueio do IP: a mensagem é a padrão, testada no core.
-    assert erro.value.args == BotChallengeBlockedError("TSE", PAGINA_DA_BUSCA, bot_manager="Akamai").args
+    assert erro.value.args == BotChallengeBlockedError("TSE", HCAPTCHA_DO_TSE.url, bot_manager="Akamai").args
     assert estado["fechado"].wait(5)
 
 
@@ -56,7 +56,7 @@ def test_navegador_informado_e_procurado_com_a_dica_do_tse(chrome):
         tse._gerador_de_token(HCAPTCHA_DO_TSE)()  # noqa: SLF001 - o gerador que o cjsg usa
 
     estado["localizar"].assert_called_once_with(
-        "/opt/chrome", uso=USO, parametro='jus.scraper("tse", navegador=...)'
+        "/opt/chrome", uso=HCAPTCHA_DO_TSE.uso, parametro='jus.scraper("tse", navegador=...)'
     )
 
 

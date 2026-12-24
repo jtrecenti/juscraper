@@ -140,8 +140,7 @@ CENARIOS_CJSG = (
 def capturar_cjsg(session: requests.Session) -> None:
     """Capture the search scenarios, each page with a fresh hCaptcha token from the local Chrome."""
     dest = samples_dir_for("tse", "cjsg")
-    chrome = ChromeDoCaptcha(HCAPTCHA_DO_TSE)
-    try:
+    with ChromeDoCaptcha(HCAPTCHA_DO_TSE) as chrome:
         for filename, filtros, pagina, confere in CENARIOS_CJSG:
             inp = InputCJSGTSE(tamanho_pagina=TAMANHO_DA_AMOSTRA, **filtros)
             payload = build_cjsg_payload(inp, pagina - 1, chrome.token())
@@ -153,8 +152,6 @@ def capturar_cjsg(session: requests.Session) -> None:
                 dump(dest / filename, response.content)
             logger.info("wrote cjsg/%s", filename)
             time.sleep(INTERVALO_BUSCA)
-    finally:
-        chrome.fechar()
     # Token que o hCaptcha não emitiu: a recusa da API.
     inp = InputCJSGTSE(tamanho_pagina=TAMANHO_DA_AMOSTRA, **NORMAL)
     response = session.post(

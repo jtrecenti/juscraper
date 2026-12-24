@@ -85,14 +85,11 @@ def capturar() -> dict[str, bytes]:
     """Faz as buscas e devolve o conteúdo de cada arquivo, conferido."""
     arquivos: dict[str, bytes] = {}
     session = jus.scraper("tjgo").session
-    chrome = ChromeDoCaptcha(TURNSTILE_DO_TJGO)
-    try:
+    with ChromeDoCaptcha(TURNSTILE_DO_TJGO) as chrome:
         for filename, pesquisa, pagina, com_token, esperado in BUSCAS:
             conteudo = _post(session, pesquisa, pagina, chrome.token() if com_token else SEM_TOKEN)
             _conferir(filename, conteudo.decode(CODIFICACAO), esperado)
             arquivos[filename] = conteudo
-    finally:
-        chrome.fechar()
     recusada = _post(jus.scraper("tjgo").session, "dano moral", 1, SEM_TOKEN)
     _conferir("recusada.html", recusada.decode(CODIFICACAO), "recusada")
     arquivos["recusada.html"] = recusada
