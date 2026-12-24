@@ -3,6 +3,10 @@
 Cada coluna é comparada com o valor literal do sample: trocar a chave do
 ``_source`` lida, o nome da coluna, a conversão de data ou a máscara CNJ
 muda a linha.
+
+``inteiro_teor_completo.json`` traz a ementa, o acórdão e o voto de um
+processo, com o texto sem cortes; nos demais, a captura corta
+``ds_modelo_documento`` em 500 caracteres.
 """
 import copy
 import json
@@ -10,6 +14,7 @@ from datetime import date
 from typing import Any
 
 import pandas as pd
+import pytest
 
 import juscraper as jus
 from tests._helpers import load_sample
@@ -34,7 +39,8 @@ def test_linha_da_turma_recursal():
 
     assert list(df.columns) == [
         "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado", "relator", "assunto",
-        "data_julgamento", "data_publicacao", "ementa", "grau_jurisdicao", "sistema_origem", "id_documento",
+        "data_julgamento", "data_publicacao", "ementa", "inteiro_teor", "grau_jurisdicao", "sistema_origem",
+        "id_processo", "id_processo_documento", "id_documento_principal", "id_documento",
     ]
     assert _linha(df, 0) == {
         "processo": "0801036-50.2025.8.22.9000",
@@ -46,8 +52,12 @@ def test_linha_da_turma_recursal():
         "assunto": "Turismo",
         "data_julgamento": date(2025, 12, 13),
         "ementa": "EMENTA\nTURMA RECURSAL. MANDADO DE SEGURANÇA. DIREITO PROCESSUAL CIVIL. DESCABIMENTO...",
+        "inteiro_teor": None,
         "grau_jurisdicao": 2,
         "sistema_origem": "PJESG",
+        "id_processo": 503206,
+        "id_processo_documento": 30437734,
+        "id_documento_principal": 30437780,
         "id_documento": "30437734-PJESG",
     }
 
@@ -70,8 +80,12 @@ def test_linha_da_camara_civel_na_segunda_pagina_lida():
             "EMENTA\nDIREITO DO CONSUMIDOR. RECURSO DE APELAÇÃO. RESCISÃO CONTRATUAL. CANCELAMENTO UNILATERAL DE "
             "PASSAGENS AÉREAS. DANO MORAL. NÃO CONFIGURAÇÃO. RECURSO DESPROVIDO."
         ),
+        "inteiro_teor": None,
         "grau_jurisdicao": 2,
         "sistema_origem": "PJESG",
+        "id_processo": 437856,
+        "id_processo_documento": 27477641,
+        "id_documento_principal": 27477593,
         "id_documento": "27477641-PJESG",
     }
 
@@ -95,14 +109,14 @@ def test_hit_sem_numero_de_processo_fica_com_o_processo_vazio():
 def test_data_de_publicacao_so_no_acordao_do_sistema_antigo():
     """O portal preenche ``dtpublicacao`` só nos documentos do sistema antigo (``SDSG_*``), não nos do PJe.
 
-    ``acordaos_sistema_antigo.json`` traz acórdãos de 2017 dos dois sistemas. A
-    ``ementa`` fica fora: o sample guarda só os 500 primeiros caracteres do HTML,
-    que no sistema antigo são o cabeçalho da página.
+    ``acordaos_sistema_antigo.json`` traz acórdãos de 2017 dos dois sistemas. O
+    ``inteiro_teor`` fica fora: o sample guarda só os 500 primeiros caracteres do
+    HTML, que no sistema antigo são o cabeçalho da página.
     """
     df = jus.scraper("tjro").cjsg_parse([_pagina("acordaos_sistema_antigo.json")])
 
     antigo = {str(coluna): valor for coluna, valor in df.iloc[0].items()}
-    del antigo["ementa"]
+    del antigo["inteiro_teor"]
     assert antigo == {
         "processo": "0005711-88.2014.8.22.0007",
         "tipo": "ACÓRDÃO",
@@ -113,10 +127,78 @@ def test_data_de_publicacao_so_no_acordao_do_sistema_antigo():
         "assunto": "",
         "data_julgamento": date(2017, 12, 14),
         "data_publicacao": date(2017, 12, 18),
+        "ementa": None,
         "grau_jurisdicao": 2,
         "sistema_origem": "SDSG_ACORDAO",
+        "id_processo": 82158,
+        "id_processo_documento": 884686,
+        "id_documento_principal": pd.NA,
         "id_documento": "884686-SDSG_ACORDAO",
     }
     assert df.loc[df["sistema_origem"] == "PJESG", "id_documento"].tolist() == ["2966931-PJESG", "2035685-PJESG"]
     assert df.loc[df["sistema_origem"] == "PJESG", "data_publicacao"].isna().all()
     assert df.loc[df["sistema_origem"] == "SDSG_ACORDAO", "data_publicacao"].notna().all()
+
+
+def _inteiro_teor_completo() -> pd.DataFrame:
+    """As três linhas de ``inteiro_teor_completo.json``, uma por tipo, indexadas pelo tipo."""
+    return jus.scraper("tjro").cjsg_parse([_pagina("inteiro_teor_completo.json")]).set_index("tipo")
+
+
+@pytest.mark.parametrize(("tipo", "comeco", "fim"), [
+    (
+        "ACÓRDÃO",
+        "PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA\nTribunal de Justiça de Rondônia\nGabinete Des. Torres Ferreira\n",
+        "\nPorto Velho, 09 de novembro de 2026\nJuiz Convocado HARUO MIZUSAKI\nRelator\nRodapé",
+    ),
+    (
+        "VOTO",
+        "2. MÉRITO\nSuperada a preliminar, passo ao exame das questões de mérito",
+        "mantidos os demais termos da sentença.\nÉ como voto.",
+    ),
+], ids=["acordao", "voto"])
+def test_documento_que_nao_e_ementa_sai_inteiro_em_inteiro_teor(tipo, comeco, fim):
+    """O corpo dos tipos que não são ``EMENTA`` sai inteiro em ``inteiro_teor``, e não em ``ementa`` (#1330)."""
+    linha = _inteiro_teor_completo().loc[tipo]
+
+    assert linha["ementa"] is None
+    assert linha["inteiro_teor"].startswith(comeco)
+    assert linha["inteiro_teor"].endswith(fim)
+    assert "<" not in linha["inteiro_teor"]
+
+
+def test_acordao_traz_relatorio_voto_ementa_e_dispositivo():
+    """O acórdão é o documento inteiro: relatório, voto, ementa e o dispositivo, nessa ordem."""
+    texto = str(_inteiro_teor_completo().loc["ACÓRDÃO", "inteiro_teor"])
+
+    partes = ["\nRELATÓRIO\n", "\nÉ o relatório.\nVOTO\n", "\nÉ como voto.\nEmenta: ", "\nACÓRDÃO\nVistos"]
+    posicoes = [texto.find(parte) for parte in partes]
+    assert -1 not in posicoes
+    assert posicoes == sorted(posicoes)
+
+
+def test_ementa_fica_em_ementa_e_sem_inteiro_teor():
+    """A linha do tipo ``EMENTA`` continua com o texto em ``ementa``, inteiro, e ``inteiro_teor`` vazio."""
+    linha = _inteiro_teor_completo().loc["EMENTA"]
+
+    assert linha["inteiro_teor"] is None
+    assert linha["ementa"].startswith("Ementa: DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APELAÇÃO CÍVEL.")
+    assert linha["ementa"].endswith("nº 7006609-79.2023.8.22.0002, Rel. Des. Torres Ferreira, j. 20.05.2024.")
+
+
+def test_ementa_e_voto_se_ligam_ao_acordao_pelo_id_documento_principal():
+    """O ``id_documento_principal`` da ementa e do voto é o ``id_processo_documento`` do acórdão (#1330)."""
+    df = jus.scraper("tjro").cjsg_parse([_pagina("inteiro_teor_completo.json")])
+    acordaos = df[df["tipo"] == "ACÓRDÃO"]
+    outros = df[df["tipo"] != "ACÓRDÃO"]
+
+    juntos = outros.merge(
+        acordaos, left_on="id_documento_principal", right_on="id_processo_documento", suffixes=("", "_acordao")
+    )
+
+    assert sorted(juntos["tipo"]) == ["EMENTA", "VOTO"]
+    assert (juntos["id_documento_acordao"] == "37206970-PJESG").all()
+    assert juntos["inteiro_teor_acordao"].str.endswith("Relator\nRodapé").all()
+    assert df["id_processo"].tolist() == [551446] * 3
+    assert df[["id_processo", "id_processo_documento", "id_documento_principal"]].dtypes.eq("Int64").all()
+    assert acordaos["id_documento_principal"].isna().all()

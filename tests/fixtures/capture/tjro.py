@@ -17,6 +17,10 @@ ao pedido sem os cabeçalhos do ``cjsg`` (``CJSG_HEADERS``).
 sistema antigo (``sistema_origem`` ``SDSG_ACORDAO``) trazem ``dtpublicacao`` e
 os do PJe vêm sem ela.
 
+``python -m tests.fixtures.capture.tjro inteiro_teor`` grava só
+``inteiro_teor_completo.json``: a ementa, o acórdão e o voto de um processo,
+sem cortar ``ds_modelo_documento``.
+
 ``python -m tests.fixtures.capture.tjro desafio`` grava só ``desafio_f5.html``,
 o desafio em JavaScript do F5 (TSPD). O sample atual são os 3.000 primeiros
 caracteres do desafio de 16/12/2026, como a sessão do #1125 os registrou: em
@@ -40,7 +44,8 @@ from ._util import build_session, dump, resposta_recusada, samples_dir_for, sess
 
 logger = logging.getLogger(__name__)
 
-# Heavy field on each hit: truncate HTML blob to keep samples small.
+# Heavy field on each hit: truncate HTML blob to keep samples small. O texto
+# inteiro fica em ``inteiro_teor_completo.json`` (:func:`capture_inteiro_teor`).
 _HIT_TRUNCATE = {"ds_modelo_documento": 500}
 
 
@@ -95,6 +100,40 @@ def capture_publicacao() -> None:
         raise RuntimeError("[tjro] a página não traz acórdãos com e sem dtpublicacao; nada foi gravado")
     dump(samples_dir_for("tjro", "cjsg") / "acordaos_sistema_antigo.json", _minify(resposta.content))
     logger.info("[tjro] wrote acordaos_sistema_antigo.json")
+
+
+# Apelação cível julgada em 12/11/2026, escolhida em 24/12/2026 entre as de "dano moral": o processo tem a ementa,
+# o acórdão e o voto, e o acórdão vai do cabeçalho à assinatura do relator.
+_PROCESSO_INTEIRO = "7003741-17.2026.8.22.0005"
+
+
+def capture_inteiro_teor() -> None:
+    """Grava ``inteiro_teor_completo.json``: a ementa, o acórdão e o voto de um processo, sem cortes.
+
+    Medido em 24/12/2026: o corpo dos tipos que não são ``EMENTA``
+    (``ACÓRDÃO``, ``DECISÃO``, ``SENTENÇA`` e ``VOTO``, também no sistema antigo)
+    é o documento inteiro, até a assinatura ou "É como voto.". A ementa e o voto
+    apontam para o acórdão: o ``id_documento_principal`` deles é o
+    ``id_processo_documento`` do acórdão.
+
+    Raises:
+        RuntimeError: A resposta não traz um documento de cada tipo; nada é gravado.
+    """
+    tipos = ["EMENTA", "ACÓRDÃO", "VOTO"]
+    filtros = InputCJSGTJRO(pesquisa="", numero_processo=_PROCESSO_INTEIRO, tipo=tipos)
+    resposta = jus.scraper("tjro").session.post(BASE_URL, json=build_cjsg_payload(filtros), timeout=30)
+    resposta.raise_for_status()
+    dados = resposta.json()
+    for hit in dados["hits"]["hits"]:
+        hit.pop("highlight", None)
+    achados = sorted(hit["_source"]["tipo"] for hit in dados["hits"]["hits"])
+    if achados != sorted(tipos):
+        raise RuntimeError(f"[tjro] {_PROCESSO_INTEIRO}: veio {achados}, esperava um documento de cada {tipos}")
+    dump(
+        samples_dir_for("tjro", "cjsg") / "inteiro_teor_completo.json",
+        json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+    )
+    logger.info("[tjro] wrote inteiro_teor_completo.json")
 
 
 def capture_bloqueio() -> None:
@@ -161,6 +200,8 @@ if __name__ == "__main__":
         capture_bloqueio()
     elif sys.argv[1:] == ["publicacao"]:
         capture_publicacao()
+    elif sys.argv[1:] == ["inteiro_teor"]:
+        capture_inteiro_teor()
     elif sys.argv[1:] == ["desafio"]:
         capture_desafio()
     else:

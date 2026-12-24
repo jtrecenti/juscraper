@@ -632,6 +632,68 @@ A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes d
 mudança, elas continuam com `numero_processo`, e só as páginas novas trazem
 `processo`: colete numa pasta nova ou junte as duas colunas como acima.
 
+### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
+
+O filtro `tipo` do TJRO escolhe os documentos: `EMENTA` (o padrão),
+`ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`. O portal manda o texto de todos no
+mesmo campo, e o parser o punha sempre na coluna `ementa`. Com
+`tipo=["ACÓRDÃO"]`, `ementa` trazia o acórdão inteiro: o cabeçalho com as
+partes, o relatório, o voto, a ementa e a assinatura do relator.
+
+Agora a ementa sai em `ementa` só nas linhas do tipo `EMENTA`. Nas dos outros
+tipos, o documento inteiro sai na coluna nova `inteiro_teor`, e `ementa` fica
+vazia (`None`). Quem usa o `tipo` padrão não vê diferença. Não há ciclo de
+deprecação: a coluna não tem como avisar quem a lê, e manter o texto nas duas
+colunas duplicaria o dado.
+
+Três colunas novas, inteiras, ligam os documentos de um processo:
+`id_processo`, o mesmo em todos eles, e `id_processo_documento` e
+`id_documento_principal`. O `id_documento_principal` da ementa e do voto é o
+`id_processo_documento` do acórdão.
+
+```python
+tjro = jus.scraper("tjro")
+df = tjro.cjsg("dano moral", paginas=1, tipo=["EMENTA", "ACÓRDÃO"])
+
+# Antes
+df.loc[df["tipo"] == "ACÓRDÃO", "ementa"]  # o acórdão inteiro
+
+# Depois
+df.loc[df["tipo"] == "ACÓRDÃO", "inteiro_teor"]
+
+# Para voltar a ter o texto de todos os tipos numa coluna só
+df["texto"] = df["ementa"].fillna(df["inteiro_teor"])
+
+# Cada ementa ao lado do seu acórdão
+ementas = df[df["tipo"] == "EMENTA"]
+acordaos = df[df["tipo"] == "ACÓRDÃO"]
+pares = ementas.merge(
+    acordaos[["id_processo_documento", "inteiro_teor"]],
+    left_on="id_documento_principal", right_on="id_processo_documento",
+    suffixes=("", "_acordao"),
+)
+```
+
+A ementa e o acórdão de um mesmo processo podem cair em páginas diferentes da
+busca, ou só um deles casar com o termo. Para ter os dois, busque pelo número
+do processo (`numero_processo=`) com os dois tipos.
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com o texto em `ementa`, sem `inteiro_teor` e sem as
+três colunas de id. Colete numa pasta nova ou mova o texto dessas linhas:
+
+```python
+antigas = df["tipo"].ne("EMENTA") & df["inteiro_teor"].isna()
+df.loc[antigas, "inteiro_teor"] = df.loc[antigas, "ementa"]
+df.loc[antigas, "ementa"] = None
+# O id_processo_documento está no começo de id_documento ("37206970-PJESG");
+# id_processo e id_documento_principal só vêm numa coleta nova.
+sem_id = df["id_processo_documento"].isna()
+df.loc[sem_id, "id_processo_documento"] = (
+    df.loc[sem_id, "id_documento"].str.split("-").str[0].astype("Int64")
+)
+```
+
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
 Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só

@@ -27,7 +27,8 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     tipo: Annotated[list | None, SemItemVazio] = Field(
         default=None,
         description="Tipos de documento, em maiúsculas e com acento: ``EMENTA`` (sem valor), ``ACÓRDÃO``, "
-        "``DECISÃO``, ``SENTENÇA`` e ``VOTO``. ``ACORDAO`` ou ``ementa`` devolvem zero resultados.",
+        "``DECISÃO``, ``SENTENÇA`` e ``VOTO``. ``ACORDAO`` ou ``ementa`` devolvem zero resultados. Os tipos que "
+        "não são ``EMENTA`` trazem o documento inteiro, na coluna ``inteiro_teor``.",
     )
     numero_processo: str | None = Field(default=None, description="Número CNJ, com ou sem a máscara.")
     relator: str | None = Field(
@@ -74,9 +75,13 @@ class OutputCJSGTJRO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     """Colunas de :meth:`TJROScraper.cjsg`; ``id_documento`` é a chave do documento no índice."""
 
     tipo: str | None = None
+    inteiro_teor: str | None = None
     classe: str | None = None
     orgao_julgador_colegiado: str | None = None
     assunto: str | None = None
     grau_jurisdicao: str | None = None
     sistema_origem: str | None = None
     id_documento: str | None = None
+    id_processo: int | None = None
+    id_processo_documento: int | None = None
+    id_documento_principal: int | None = None
