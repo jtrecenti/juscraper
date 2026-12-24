@@ -30,7 +30,7 @@ from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
 from types import TracebackType
-from typing import TYPE_CHECKING, ClassVar, Self, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
 from .exceptions import BotChallengeBlockedError, ExtraAusenteError, importando_extra
 from .failures import falha_vira_linha
@@ -150,19 +150,21 @@ class ChromeDoCaptcha:
             BaseException: A interrupção (Ctrl-C) da espera, como veio.
         """
         captcha = self._captcha
-        if not self._aberto:
-            chrome = _Chrome(captcha, self._navegador)
-            nome = f"{captcha.fonte.lower()}-{captcha.captcha.lower()}"
-            self._aberto.append((chrome, ThreadDedicada(nome=nome, ao_interromper=chrome.interromper,
-                                                        ao_fim=chrome.fechar)))
-        chrome, thread = self._aberto[0]
+        # A trava do intervalo cobre também a abertura e o fechamento: as threads que dividem o raspador (ou a
+        # fonte) pedem um token por vez, e nenhuma usa o Chrome que outra acabou de fechar.
         with self._intervalos_entre_tokens[captcha.fonte, captcha.captcha].pedido(captcha.intervalo_entre_tokens):
+            if not self._aberto:
+                chrome = _Chrome(captcha, self._navegador)
+                nome = f"{captcha.fonte.lower()}-{captcha.captcha.lower()}"
+                thread = ThreadDedicada(nome=nome, ao_interromper=chrome.interromper, ao_fim=chrome.fechar)
+                self._aberto.append((chrome, thread))
+            chrome, thread = self._aberto[0]
             try:
                 return thread.rodar(chrome.token)
-            except BaseException as exc:
-                # O Chrome que falhou não dá o token seguinte, que abre outro, noutra thread. A falha do Chrome já
-                # voltou, e a thread está livre para fechá-lo; no Ctrl-C, ela pode seguir presa nele, e não se espera.
-                _encerrar(self._aberto, esperar=isinstance(exc, Exception))
+            except BaseException:
+                # O Chrome que falhou não dá o token seguinte, que abre outro, noutra thread. O fechamento fica na
+                # fila da thread, sem espera: a falha dele não troca o erro que sobe, e o Ctrl-C volta já.
+                _encerrar(self._aberto, esperar=False)
                 raise
 
     def fechar(self) -> None:
@@ -191,15 +193,34 @@ class TokenNoNavegadorMixin:
         """A função que devolve um token novo de ``captcha`` a cada chamada, no Chrome do raspador."""
         chromes = self._chromes_do_captcha()
         if captcha not in chromes:
-            chromes[captcha] = ChromeDoCaptcha(captcha, navegador=self.navegador)
+            # ``setdefault``: das threads que chegam juntas, vale o primeiro; o Chrome só abre no primeiro token.
+            chromes.setdefault(captcha, ChromeDoCaptcha(captcha, navegador=self.navegador))
         return chromes[captcha].token
 
     def _chromes_do_captcha(self) -> dict[CaptchaNaPagina, ChromeDoCaptcha]:
         # Criado no primeiro uso: o mixin não entra na cadeia de ``__init__`` dos raspadores.
         return cast("dict[CaptchaNaPagina, ChromeDoCaptcha]", self.__dict__.setdefault("_chromes", {}))
 
+    def __getstate__(self) -> dict[str, Any]:
+        """O estado sem o Chrome: a cópia (``pickle``, ``copy.deepcopy``) abre o seu no primeiro token."""
+        estado = dict(self.__dict__)
+        estado.pop("_chromes", None)
+        return estado
+
     def close(self) -> None:
-        """Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro."""
+        """Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjgo = jus.scraper("tjgo")
+            >>> df = tjgo.cjsg("dano moral", paginas=1)
+            >>> tjgo.close()
+
+            Ou, com o mesmo efeito na saída do bloco:
+
+            >>> with jus.scraper("tjgo") as tjgo:
+            ...     df = tjgo.cjsg("dano moral", paginas=1)
+        """
         chromes = self._chromes_do_captcha()
         while chromes:
             chromes.popitem()[1].fechar()

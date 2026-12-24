@@ -151,12 +151,15 @@ class ThreadDedicada:
         """
         if self._thread is None:
             return
-        if esperar:
-            self.rodar(self._ao_fim)
-        else:
-            self._ao_interromper()
-            self._fila.put(_Pedido(self._ao_fim))
-        self._fila.put(None)
+        try:
+            if esperar:
+                self.rodar(self._ao_fim)
+            else:
+                self._ao_interromper()
+                self._fila.put(_Pedido(self._ao_fim))
+        finally:
+            # Também se ``ao_fim`` falha ou a espera é interrompida: a thread não fica presa na fila.
+            self._fila.put(None)
 
     def rodar(self, funcao: Callable[[], T]) -> T:
         """Roda ``funcao`` na thread dedicada e devolve o resultado, ou levanta o erro dela como veio."""

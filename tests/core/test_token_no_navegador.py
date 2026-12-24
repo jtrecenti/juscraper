@@ -7,7 +7,9 @@ o token seguinte abre outro; o raspador guarda um por CAPTCHA, fechado por
 (``tests/tse/test_hcaptcha.py``, ``tests/_esaj/test_recaptcha_navegador.py``).
 """
 import ast
+import copy
 import gc
+import pickle
 
 import pytest
 
@@ -195,6 +197,21 @@ def test_a_saida_do_with_fecha_o_chrome_tambem_com_erro(chrome):
         coletar()
 
     assert estado["processo"].encerrado
+
+
+def test_o_raspador_com_o_chrome_aberto_aceita_pickle_e_deepcopy(chrome):
+    """O raspador vai a um worker de ``multiprocessing``: a cópia vai sem o Chrome e abre o seu."""
+    estado = chrome(["a", "b", "c"])
+    raspador = Raspador(navegador="/opt/chrome")
+    raspador.coletar(1)
+
+    for copia in (pickle.loads(pickle.dumps(raspador)), copy.deepcopy(raspador)):
+        assert copia.navegador == "/opt/chrome"
+        copia.coletar(1)
+        copia.close()
+
+    assert estado["abrir"].call_count == 3
+    raspador.close()
 
 
 def test_o_navegador_do_raspador_vai_ao_chrome(chrome):
