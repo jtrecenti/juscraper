@@ -235,6 +235,9 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
         "a primeira já está na pasta, e o aviso das decisões que faltam cobra a diferença"
     ),
     "courts/stm/schemas.py:InputListarSessoesSTM._converter_datas": "validação de datas da entrada, antes de pedir",
+    "utils/varios_tribunais.py:_raspadores": (
+        "recusa das siglas de jus.cjsg e jus.cjpg antes de qualquer pedido, juntada num ValueError só"
+    ),
     "utils/varios_tribunais.py:_conferir_nos_schemas": (
         "validação da chamada de jus.cjsg e jus.cjpg pelo schema de cada tribunal, antes de qualquer pedido"
     ),
