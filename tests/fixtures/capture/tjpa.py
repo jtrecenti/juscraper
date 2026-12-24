@@ -18,7 +18,7 @@ from typing import Any
 
 from juscraper.core.http import requisitar_pelo_raspador
 from juscraper.courts.tjpa.client import TJPAScraper
-from juscraper.courts.tjpa.download import RESULTS_PER_PAGE, build_cjsg_payload, post_cjsg
+from juscraper.courts.tjpa.download import CJSG_HEADERS, FILTROS_URL, RESULTS_PER_PAGE, build_cjsg_payload, post_cjsg
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 
 from ._pseudonimizar import lote_pseudonimizado
@@ -93,6 +93,18 @@ def main() -> None:
     _capture(scraper, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     capturar_divisao(scraper, dest)
     capturar_dia_1970(scraper, dest)
+    capturar_filtros(scraper, dest)
+
+
+def capturar_filtros(scraper: TJPAScraper, dest) -> None:
+    """O catálogo de filtros do portal (``filtros.json``), que ``relator``, o órgão e ``classe`` conferem.
+
+    Os nomes são de magistrados e de órgãos, sem partes: o catálogo vai como veio.
+    """
+    response = requisitar_pelo_raspador(scraper)("GET", FILTROS_URL, headers=CJSG_HEADERS, perfil="cjsg")
+    response.encoding = "utf-8"
+    dump(dest / "filtros.json", _minify(response.content))
+    logger.info("[tjpa] wrote filtros.json")
 
 
 def capturar_divisao(scraper: TJPAScraper, dest) -> None:

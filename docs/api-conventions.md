@@ -233,8 +233,8 @@ números de processo a consultar, que têm regra própria:
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo` do TJPA, as categorias de `tipos_movimentacao` do DataJud.
-Todos seguem uma regra só:
+TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, as
+categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -242,8 +242,9 @@ Todos seguem uma regra só:
   `relator="Fulano"` vale `relator=["Fulano"]`.
 - No filtro que aceita vários nomes, as opções que só diferem por acento,
   maiúsculas ou espaços vão juntas. No que aceita um só (a `classe` do
-  TJRR, o `relator` do TJPE), elas levantam `ValueError`, salvo quando o
-  nome vem escrito exatamente como uma delas. No relator do TJMG, o nome sem
+  TJRR, o `relator` do TJPE, a `classe` do TJPA), elas levantam
+  `ValueError`, salvo quando o nome vem escrito exatamente como uma delas
+  (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
 - O nome que não está entre as opções levanta `ValueError` (ou
@@ -251,9 +252,9 @@ Todos seguem uma regra só:
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
   erro com essas opções.
 - A lista de opções que o portal publica à parte (os relatores do TJBA, as
-  listas do formulário do TJPE) é lida na primeira busca que a usa e fica
-  guardada no raspador, sem prazo de validade: as buscas seguintes da mesma
-  instância não a pedem de novo. Para ter a lista nova, crie outro raspador
+  listas do formulário do TJPE, o catálogo de filtros do TJPA) é lida na
+  primeira busca que a usa e fica guardada no raspador, sem prazo de
+  validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
   ler lista nenhuma.
 
