@@ -1,5 +1,5 @@
 """Lê as respostas da pesquisa de jurisprudência do TJRS."""
-import base64
+import binascii
 import json
 import re
 
@@ -8,6 +8,7 @@ import pandas as pd
 from juscraper.common.cnj import format_cnj
 from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
+from juscraper.core.html import decodificar_html
 from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
 
 
@@ -59,11 +60,8 @@ def clean_value(val: object) -> object:
     return val
 
 
-# ``documento_text`` do eproc: Base64 de um ``<fieldSet>`` HTML por peça, com quebra de linha no fim.
-_BASE64_RE = re.compile(r"[A-Za-z0-9+/]+={0,2}")
-# ``<fieldSet`` em Base64: o começo do campo em todas as 158 decisões do eproc vistas em 24/12/2026.
-_FIELDSET_EM_BASE64 = "PGZpZWxkU2V0"
-_ESPACOS_RE = re.compile(r"\s+")
+#: ``<fieldSet`` em Base64: o começo de ``documento_text`` em todas as 158 decisões do eproc vistas em 24/12/2026.
+FIELDSET_EM_BASE64 = "PGZpZWxkU2V0"
 # ``<?xml ...?>`` abre o HTML de cada peça; ``html_para_texto`` só tira tag que começa por letra, ``/`` ou ``!``.
 _DECLARACAO_XML_RE = re.compile(r"<\?xml[^>]*\?>")
 
@@ -79,27 +77,15 @@ def _inteiro_teor(documento: object) -> str | None:
     """
     if not isinstance(documento, str) or not documento.strip():
         return None
-    compacto = _ESPACOS_RE.sub("", documento)
-    html = _html_do_base64(compacto)
-    if html is not None:
+    compacto = "".join(documento.split())
+    if compacto.startswith(FIELDSET_EM_BASE64):
+        try:
+            html = decodificar_html(binascii.a2b_base64(compacto, strict_mode=True))
+        except binascii.Error:
+            return None
         return html_para_texto(_DECLARACAO_XML_RE.sub("", html)) or None
-    if compacto.startswith(_FIELDSET_EM_BASE64):
-        return None
     linhas = (" ".join(linha.split()) for linha in normalizar_texto(documento).split("\n"))
     return "\n".join(linha for linha in linhas if linha) or None
-
-
-def _html_do_base64(compacto: str) -> str | None:
-    """O HTML que ``compacto`` (sem espaços) traz em Base64; ``None`` se não for Base64 de HTML."""
-    if len(compacto) % 4 or not _BASE64_RE.fullmatch(compacto):
-        return None
-    bruto = base64.b64decode(compacto)
-    if not bruto.lstrip().startswith(b"<"):
-        return None
-    try:
-        return bruto.decode("utf-8")
-    except UnicodeDecodeError:
-        return bruto.decode("latin-1")
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.

@@ -3,6 +3,7 @@ import pytest
 
 from juscraper.common.cnj import CNJ_FORMATADO
 from juscraper.courts.tjrs.client import TJRSScraper
+from juscraper.courts.tjrs.parse import FIELDSET_EM_BASE64
 
 
 @pytest.mark.integration
@@ -17,7 +18,7 @@ def test_cjsg_basic_dataframe():
     # O Solr guarda o CNJ só com os dígitos; ``processo`` sai formatado (#1145).
     assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
     # O texto das decisões do eproc sai decodificado do Base64, sem o HTML (#1325).
-    eproc = df[df["documento_text"].str.startswith("PGZpZWxkU2V0", na=False)]
+    eproc = df[df["documento_text"].str.startswith(FIELDSET_EM_BASE64, na=False)]
     assert not eproc.empty
     assert eproc["inteiro_teor"].notnull().all()
     assert not eproc["inteiro_teor"].str.contains(r"<\?xml|<html|</p>", case=False).any()

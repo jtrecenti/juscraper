@@ -8,6 +8,7 @@ demais samples, a captura corta o Base64 em 200 caracteres.
 import base64
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -16,14 +17,12 @@ from tests._helpers import load_sample
 from tests.fixtures.capture._pseudonimizar import nomes_reais
 
 
-def _completo(tipo: str) -> dict:
-    bruto: dict = json.loads(load_sample("tjrs", f"cjsg/inteiro_teor_completo_{tipo}.json"))
-    return bruto
+def _completo(tipo: str) -> Any:
+    return json.loads(load_sample("tjrs", f"cjsg/inteiro_teor_completo_{tipo}.json"))
 
 
-def _ler(bruto: dict) -> dict:
-    linha: dict = jus.scraper("tjrs").cjsg_parse([bruto]).iloc[0].to_dict()
-    return linha
+def _ler(bruto: dict) -> Any:
+    return jus.scraper("tjrs").cjsg_parse([bruto]).iloc[0].to_dict()
 
 
 @pytest.mark.parametrize(("tipo", "comeco", "trechos", "fim"), [
@@ -81,7 +80,7 @@ def test_inteiro_teor_le_o_html_em_utf8_e_o_base64_com_quebras():
     bruto = _completo("monocratica_eproc")
     doc = bruto["response"]["docs"][0]
     esperado = _ler(bruto)["inteiro_teor"]
-    html = base64.b64decode("".join(doc["documento_text"].split())).decode("latin-1")
+    html = base64.b64decode(doc["documento_text"]).decode("latin-1")
     doc["documento_text"] = base64.encodebytes(html.encode("utf-8")).decode("ascii")
 
     assert "\n" in doc["documento_text"].strip()
@@ -122,7 +121,7 @@ def test_decisao_sem_texto_sai_sem_inteiro_teor():
 def test_html_do_sample_sem_nome_real(tipo):
     """O Base64 esconde o HTML da guarda dos samples: decodificado, ele não traz nome real de pessoa física."""
     documento = _completo(tipo)["response"]["docs"][0]["documento_text"]
-    html = base64.b64decode("".join(documento.split()))
+    html = base64.b64decode(documento)
     caminho = Path(__file__).parent / "samples" / "cjsg" / f"inteiro_teor_completo_{tipo}.html"
 
     assert nomes_reais(caminho, html) == []
