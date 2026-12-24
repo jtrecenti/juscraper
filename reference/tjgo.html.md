@@ -179,7 +179,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais); `0`, todos. Só os que o formulário oferece para a instância e a área.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f7ef25c8680>
+  - **func** = <function \_id_como_texto at 0x7f7e478fc680>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -192,7 +192,7 @@ Itens por página (`qtdeItensPagina`).
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f7ef25c8860>
+  - **func** = <function \_reject_bool at 0x7f7e478fc860>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

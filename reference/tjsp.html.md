@@ -564,8 +564,12 @@ nem apagado.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetida com os mesmos
     argumentos e a mesma pasta, a chamada consulta só os processos
     que faltam ou que falharam por motivo passageiro
-    (`nao_encontrado` e `entrada_invalida` ficam). Ver
-    “Coleta retomável” em `docs/api-conventions.md`.
+    (`nao_encontrado` e `entrada_invalida` ficam) e, com
+    `download_pecas`, os gravados com um PDF que sumiu de
+    `diretorio` (no TJMS, cada um com o reCAPTCHA). A consulta
+    refeita que falha ou não acha o processo gravado com os dados
+    mantém as tabelas dele, com aviso. Ver “Coleta retomável” em
+    `docs/api-conventions.md`.
 * **Levanta:**
   * **pydantic.ValidationError** – Quando `download_pecas` não combina com
         `baixar_movimentacoes` ou `diretorio`, antes de qualquer

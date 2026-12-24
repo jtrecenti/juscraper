@@ -782,8 +782,12 @@ com <code class="docutils literal notranslate"><span class="pre">download_pecas=
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: repetida com os mesmos
 argumentos e a mesma pasta, a chamada consulta só os processos
 que faltam ou que falharam por motivo passageiro
-(<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> e <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> ficam). Ver
-“Coleta retomável” em <code class="docutils literal notranslate"><span class="pre">docs/api-conventions.md</span></code>.</p></li>
+(<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> e <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> ficam) e, com
+<code class="docutils literal notranslate"><span class="pre">download_pecas</span></code>, os gravados com um PDF que sumiu de
+<code class="docutils literal notranslate"><span class="pre">diretorio</span></code> (no TJMS, cada um com o reCAPTCHA). A consulta
+refeita que falha ou não acha o processo gravado com os dados
+mantém as tabelas dele, com aviso. Ver “Coleta retomável” em
+<code class="docutils literal notranslate"><span class="pre">docs/api-conventions.md</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
@@ -1215,7 +1219,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f04591e2520&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f82f13ee480&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1229,7 +1233,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f04591e2520&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f82f13ee480&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1261,7 +1265,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f04591e2520&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f82f13ee480&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1275,7 +1279,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f04591e2520&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f82f13ee480&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
