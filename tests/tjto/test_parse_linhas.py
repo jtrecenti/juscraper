@@ -60,7 +60,8 @@ LINHAS = {
 def test_primeira_linha_inteira_do_sample(sample):
     tabela = cjsg_parse_manager([load_sample("tjto", sample)])
 
-    assert tabela.iloc[0].to_dict() == LINHAS[sample]
+    # O texto, longo, tem os testes de ``test_parse_texto.py``.
+    assert tabela.iloc[0].drop(["ementa", "inteiro_teor"]).to_dict() == LINHAS[sample]
 
 
 _CNJ = re.compile(r"\d{7}-\d{2}\.\d{4}\.8\.27\.\d{4}")
