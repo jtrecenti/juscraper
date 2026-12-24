@@ -238,3 +238,13 @@ def test_parcial_que_nao_se_le_nao_leva_os_outros(mocker):
 
     assert info.value.resultado["tribunal"].tolist() == ["TJSP"]
     assert any("o parcial deste tribunal não pôde ser lido" in nota for nota in parcial.__notes__)
+
+
+def test_fecha_o_raspador_que_guarda_o_chrome_ao_fim_da_vez_dele(mocker):
+    _falsificar(mocker, {"tjgo": _tabela(["1"]), "tse": RuntimeError("caiu")})
+    fechados = [mocker.patch.object(classe_da_sigla(sigla), "close", autospec=True) for sigla in ("tjgo", "tse")]
+
+    with pytest.raises(ColetaParcialError):
+        jus.cjsg(["tjgo", "tse"], "dano")
+
+    assert all(fechar.call_count == 1 for fechar in fechados)

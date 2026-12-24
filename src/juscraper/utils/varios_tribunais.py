@@ -63,6 +63,10 @@ def cjsg_em_varios(
             erro.add_note(f"jus.cjsg(): falha no {sigla}.")
             if isinstance(erro, ColetaParcialError):
                 tabelas.append((sigla, erro))
+        finally:
+            # O raspador que abre o Chrome da máquina (TJGO, TSE) o guarda até ``close()``: fecha na vez seguinte.
+            if callable(fechar := getattr(raspador, "close", None)):
+                fechar()
     if not falhas:
         return _juntar(tabelas)
     raise _falha_parcial(tabelas, falhas, retomada) from falhas[0][2]

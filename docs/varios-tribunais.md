@@ -130,7 +130,7 @@ Para mudar o escopo de um tribunal (incluir as monocráticas, o Colégio Recursa
 
 ### Tribunais que abrem o Chrome
 
-O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra `navegador` e de tela (ver [Instalação](setup.md)). Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.
+O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra `navegador` e de tela (ver [Instalação](setup.md)). `jus.cjsg` fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.
 
 ## Juntar com outras fontes: o caso TJSP e Comunica CNJ
 

@@ -365,6 +365,9 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     de nomes no TJMG. Para eles, chame o ``cjsg`` de cada tribunal e junte as
     tabelas com ``pd.concat``.
 
+    O TJGO e o TSE abrem o Chrome da máquina; ``jus.cjsg`` o fecha ao fim da
+    vez de cada um.
+
     Antes do primeiro pedido, a chamada é conferida em todos os tribunais pelo
     schema de cada um: o filtro que algum tribunal não tem, o termo que o
     portal exige, o formato e a ordem das datas. As regras que o raspador só
