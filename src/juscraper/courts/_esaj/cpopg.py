@@ -32,7 +32,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
-from ...core.failures import COLUNA_MOTIVO_FALHA
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import (
     OpcoesDaPasta,
@@ -118,15 +117,6 @@ def _pdf_baixado(pasta_processo: Path, documento: str) -> str | None:
     """O PDF do ``documento`` na pasta do processo, ou ``None``: o vazio, ou que não começa com ``%PDF-``, falta."""
     pdf = caminho_do_documento(pasta_processo, documento)
     return str(pdf) if pdf_ja_baixado(pdf) else None
-
-
-def _sem_o_processo(basicos: pd.DataFrame) -> bool:
-    """Se ``basicos`` do processo não tem linha lida, só a de falha: o ``sem_dados`` do lote da retomada.
-
-    É a consulta que não achou o processo (``nao_encontrado``), a que falhou
-    e a cujo arquivo o parse recusou (:func:`~.cpopg_parse.tabelas_do_processo`).
-    """
-    return bool(basicos[COLUNA_MOTIVO_FALHA].notna().all())
 
 
 _pdf_sumiu = functools.partial(arquivo_sumiu, "caminho_documento", tabela="movimentacoes")
@@ -422,7 +412,8 @@ class EsajCpopgScraper(EsajSearchScraper):
         peça falhou por motivo passageiro, ou cujo PDF sumiu do destino, é
         pedido de novo na retomada (:func:`~.falhas_processo.baixar_processos`).
         Com ou sem peças, a consulta refeita que falha ou não acha o processo
-        gravado com os dados mantém as tabelas dele, com aviso. No TJMS, cada consulta refeita passa de novo pelo
+        gravado com os dados mantém as tabelas dele, com aviso (como no
+        ``cposg`` do TJSP). No TJMS, cada consulta refeita passa de novo pelo
         reCAPTCHA. O ``caminho_documento`` vai para a pasta resolvido, e o
         ``diretorio`` passado entra resolvido na busca da pasta: o ``cpopg`` e o
         ``cpopg_download`` com os mesmos argumentos usam a mesma pasta, o
@@ -439,14 +430,9 @@ class EsajCpopgScraper(EsajSearchScraper):
                     tabelas["movimentacoes"] = _apontar_documentos(tabelas["movimentacoes"], raiz, destino)
                 return tabelas
 
-            na_retomada = None if retomada is None else NaRetomada(
-                retomada,
-                tabela_do_processo,
-                # Sem peças, a pasta não guarda caminho de arquivo, e a consulta refeita é só a de motivo passageiro,
-                # que também pode ser a do processo gravado com os dados (o arquivo do incidente que o parse recusou).
-                refazer=None if destino is None else _pdf_sumiu,
-                sem_dados=_sem_o_processo,
-            )
+            # Sem peças, a pasta não guarda caminho de arquivo, e a consulta refeita é só a de motivo passageiro.
+            refazer = None if destino is None else _pdf_sumiu
+            na_retomada = None if retomada is None else NaRetomada(retomada, tabela_do_processo, refazer=refazer)
             return self._baixar_cpopg(inp, raiz, na_retomada=na_retomada, pasta_pecas=destino)
 
         return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})

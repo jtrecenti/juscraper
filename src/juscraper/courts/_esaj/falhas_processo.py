@@ -62,16 +62,12 @@ class NaRetomada(NamedTuple):
         refazer: O ``refazer`` do laço de itens: o processo gravado sem falha
             que é pedido de novo (o PDF de ``download_pecas`` que sumiu do
             destino); ``None`` sem peças.
-        sem_dados: O ``sem_dados`` do laço de itens, pela primeira tabela do
-            processo: a consulta refeita sem os dados dele não apaga as
-            tabelas gravadas; ``None`` no ``cposg`` do TJSP.
     """
 
     retomada: Retomada
     tabela_do_processo: TabelaDoProcesso
     motivo_das_pecas: Callable[[str], str | None] | None = None
     refazer: Callable[[Retomada, int], bool] | None = None
-    sem_dados: Callable[[pd.DataFrame], bool] | None = None
 
 
 def motivo_do_processo(erro: BaseException) -> str:
@@ -121,9 +117,9 @@ def baixar_processos(
     baixado (os PDFs de ``download_pecas`` do ``cpopg``): ele vai para o
     índice, e não para a tabela, e a retomada pede o processo de novo.
     ``na_retomada.refazer`` pede de novo também o processo gravado sem
-    falha cujo PDF sumiu, e, com ``na_retomada.sem_dados``, a consulta
-    refeita que falha ou não acha o processo gravado com os dados (mesmo
-    ``nao_encontrado``, que é definitivo) mantém as tabelas dele, com aviso.
+    falha cujo PDF sumiu. Nos dois graus, a consulta refeita que falha ou
+    não acha o processo gravado com os dados (mesmo ``nao_encontrado``, que é
+    definitivo) mantém as tabelas dele, com aviso (:func:`_sem_linha_lida`).
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo nesta
@@ -249,11 +245,22 @@ def _baixar_na_retomada(
             motivo_na_pasta=_Processo.motivo_na_pasta,
             valido=numero_de_processo_valido,
             refazer=na_retomada.refazer,
-            sem_dados=na_retomada.sem_dados,
+            sem_dados=_sem_linha_lida,
         ),
         retomada=na_retomada.retomada,
         descricao="Baixando processos",
     )
+
+
+def _sem_linha_lida(tabela: pd.DataFrame) -> bool:
+    """Se a (primeira) tabela do processo só tem linhas de falha: o ``sem_dados`` do laço da retomada.
+
+    É ``basicos`` no ``cpopg`` e a tabela do ``cposg``: a consulta que não achou
+    o processo (``nao_encontrado``), a que falhou e a cujos arquivos o parse
+    recusou. O processo lido em parte (um arquivo de incidente ou recurso
+    recusado, ``resposta_inesperada``) tem linha lida e conta como com dados.
+    """
+    return bool(tabela[COLUNA_MOTIVO_FALHA].notna().all())
 
 
 def _baixar_um(id_cnj: str, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:

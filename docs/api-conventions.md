@@ -1606,7 +1606,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `caminho_documento` que não está mais no caminho gravado é consultado
     de novo, e só os PDFs que faltam são baixados; no `cpopg` do eSAJ, com
     ou sem peças, a consulta refeita que falha ou não acha o processo
-    mantém as tabelas gravadas (ver abaixo; no `cposg` do TJSP, não);
+    mantém as tabelas gravadas (ver abaixo), como no `cposg` do TJSP;
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 
@@ -1647,8 +1647,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     No TJMS, cada processo pedido de novo passa de novo pelo reCAPTCHA,
     com o Chrome aberto.
   - Se a consulta refeita de um processo gravado com os dados (com PDF
-    apagado, com PDF de falha passageira ou com um arquivo de incidente que
-    o parse recusou) falha ou não acha o processo (mesmo `nao_encontrado`),
+    apagado, com PDF de falha passageira ou com um arquivo de incidente ou,
+    no `cposg`, de recurso que o parse recusou) falha ou não acha o processo
+    (mesmo `nao_encontrado`),
     as tabelas gravadas ficam como estavam, sai um `UserWarning` com o CNJ
     e o motivo, e a retomada seguinte pede o processo de novo enquanto o
     PDF faltar ou o motivo passageiro seguir.
