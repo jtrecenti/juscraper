@@ -645,6 +645,21 @@ def celulas(resultado: Any, caminho: str = "") -> Iterator[tuple[str, Any]]:
         yield caminho, resultado
 
 
+def tabelas_do_resultado(resultado: Any) -> dict[str, pd.DataFrame]:
+    """As tabelas de um resultado de :func:`resultados_lidos`, pelo nome.
+
+    O DataFrame e a lista de linhas do parser dão uma tabela, de nome ``""``; o dict de tabelas (o ``cpopg`` do eSAJ),
+    as tabelas dele, pela chave.
+    """
+    if isinstance(resultado, list):
+        resultado = pd.DataFrame(resultado)
+    if isinstance(resultado, pd.DataFrame):
+        return {"": resultado}
+    if isinstance(resultado, dict):
+        return {nome: tabela for nome, tabela in resultado.items() if isinstance(tabela, pd.DataFrame)}
+    return {}
+
+
 def tipo_da_celula(valor: Any) -> str | None:
     """O tipo do valor de uma célula, ``None`` na vazia (``None``, ``NaN``, ``NaT``, ``pd.NA``).
 

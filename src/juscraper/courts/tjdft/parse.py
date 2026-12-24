@@ -28,32 +28,19 @@ def cjsg_parse(resultados_brutos: list) -> list[dict]:
     """Uma linha por registro da API, com as chaves de :data:`_RENOMEAR` renomeadas.
 
     A ``ementa`` passa por :func:`normalizar_texto`, e o ``inteiroTeor`` da API
-    sai em ``inteiro_teor``, por :func:`_texto_em_linhas`. O código em texto
-    (``codigo*``) sai em ``int``, por :func:`_valor`.
+    sai em ``inteiro_teor``, por :func:`_texto_em_linhas`.
     """
     return [_linha(item) for item in resultados_brutos]
 
 
 def _linha(item: dict) -> dict:
     linha = {
-        _RENOMEAR.get(chave, chave): _valor(chave, valor) for chave, valor in item.items() if chave != "inteiroTeor"
+        _RENOMEAR.get(chave, chave): normalizar_texto(valor) if chave == "ementa" else valor
+        for chave, valor in item.items()
+        if chave != "inteiroTeor"
     }
     linha["inteiro_teor"] = _texto_em_linhas(item.get("inteiroTeor"))
     return linha
-
-
-def _valor(chave: str, valor: object) -> object:
-    """``valor`` da ``chave`` na linha: a ``ementa`` normalizada e o código em texto (``"198"``) em ``int``.
-
-    A API manda o ``codigoClasseCnj`` ora em número, ora em texto, na mesma
-    resposta (em 24/12/2026, na busca "enfiteuse", 9 dos 13 acórdãos em texto), e
-    ``df.codigoClasseCnj == 198`` perderia as linhas em texto.
-    """
-    if chave == "ementa":
-        return normalizar_texto(valor)
-    if chave.startswith("codigo") and isinstance(valor, str) and valor.isdecimal():
-        return int(valor)
-    return valor
 
 
 def _texto_em_linhas(texto: str | None) -> str | None:
@@ -83,11 +70,9 @@ def cjsg_tabela(registros: list) -> pd.DataFrame:
     df = tabela(cjsg_parse(registros), _COLUNAS_CANONICAS)
     coerce_iso_date_columns(df, ["data_julgamento"], com_hora=True)
     coerce_iso_date_and_datetime_columns(df, ["data_publicacao"])
-    # O código que falta (a monocrática sem ``codigoClasseCnj``) faria a coluna virar ``float``, ou ``object`` na
-    # página em que falta em todos; com a ``retomada``, as páginas se juntam uma a uma e a coluna sairia ``object``.
-    for coluna in df.columns:
-        valores = df[coluna]
-        numerica = pd.api.types.is_numeric_dtype(valores) and not pd.api.types.is_bool_dtype(valores)
-        if coluna.startswith("codigo") and (numerica or valores.isna().all()):
-            df[coluna] = valores.astype("Int64")
+    # A API manda o ``codigoClasseCnj`` ora em número, ora em texto, na mesma resposta (em 24/12/2026, na busca
+    # "enfiteuse", 9 dos 13 acórdãos em texto), e ``df.codigoClasseCnj == 198`` perderia as linhas em texto; a
+    # monocrática sem o código faria a coluna virar ``float``. Código que não for número sai vazio, como no TJRO.
+    for coluna in [coluna for coluna in df.columns if coluna.startswith("codigo")]:
+        df[coluna] = pd.to_numeric(df[coluna], errors="coerce").astype("Int64")
     return df
