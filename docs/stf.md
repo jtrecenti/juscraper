@@ -105,9 +105,8 @@ df = stf.listar_decisoes(
   254.810 anteriores. Nos demais, `inteiro_teor` sai `None`. Parte dos antigos que
   têm texto vem de documento digitalizado, com palavras trocadas de ordem ou
   faltando.
-- **O texto é o do PDF.** Cada página repete o cabeçalho ("Inteiro Teor do Acórdão
-  - Página 1 de 13") e o rodapé da assinatura digital, e as linhas quebram onde
-  quebram no PDF.
+- **O texto é o do PDF.** Cada página repete o cabeçalho, com o número da página,
+  e o rodapé da assinatura digital, e as linhas quebram onde quebram no PDF.
 - **O PDF.** A coluna `inteiro_teor_url` leva ao arquivo. Nos acórdãos, o endereço
   passa pelo AWS WAF, e o juscraper não o baixa.
 - **Com `retomada`,** a pasta de uma busca sem o texto não serve à busca com ele:

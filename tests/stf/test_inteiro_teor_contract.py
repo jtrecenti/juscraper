@@ -54,6 +54,37 @@ def test_texto_do_acordao_sai_sem_caractere_de_controle():
     assert not [letra for letra in texto if ord(letra) < 32 and letra not in "\n\t"]
 
 
+def _acordaos_ficticios(count: int, **campos: Any) -> list[dict[str, Any]]:
+    return [dict(linha, base="acordaos", **campos) for linha in make_rows(count)]
+
+
+@responses.activate
+def test_outros_caracteres_de_controle_saem():
+    Source(_acordaos_ficticios(1, inteiro_teor_texto="V\x0bO\x02TO\fFIM\x1f")).install()
+
+    [texto] = jus.scraper("stf").listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True)["inteiro_teor"]
+
+    assert texto == "VOTO\nFIM"
+
+
+@responses.activate
+def test_texto_que_nao_e_texto_sai_vazio_com_aviso():
+    Source(_acordaos_ficticios(1, inteiro_teor_texto=["VOTO"])).install()
+
+    with pytest.warns(UserWarning, match="inteiro_teor_texto do registro doc-0 veio como list"):
+        df = jus.scraper("stf").listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True)
+    assert df["inteiro_teor"].isna().all()
+
+
+@responses.activate
+def test_api_que_deixa_de_mandar_o_campo_avisa_e_mantem_a_coluna():
+    Source(_acordaos_ficticios(2)).install()
+
+    with pytest.warns(UserWarning, match="não devolveu o campo inteiro_teor_texto"):
+        df = jus.scraper("stf").listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True)
+    assert list(df["inteiro_teor"].isna()) == [True, True]
+
+
 @responses.activate
 def test_acordao_antigo_sem_texto_no_indice_sai_none():
     linha = _acordaos()["sjur169061"]
@@ -88,7 +119,7 @@ def test_sem_a_opcao_o_texto_nao_e_pedido_nem_sai():
 
 @responses.activate
 def test_com_a_opcao_o_texto_e_pedido_em_toda_pagina():
-    source = Source([dict(linha, base="acordaos", inteiro_teor_texto="VOTO") for linha in make_rows(3)]).install()
+    source = Source(_acordaos_ficticios(3, inteiro_teor_texto="VOTO")).install()
 
     df = jus.scraper("stf").listar_decisoes("x", base="acordaos", tamanho_pagina=2, incluir_inteiro_teor=True)
 
@@ -116,7 +147,7 @@ def test_monocraticas_recusam_a_opcao_antes_do_pedido():
 
 @responses.activate
 def test_retomada_guarda_o_texto_e_separa_as_duas_buscas(tmp_path):
-    Source([dict(linha, base="acordaos", inteiro_teor_texto="VOTO") for linha in make_rows(2)]).install()
+    Source(_acordaos_ficticios(2, inteiro_teor_texto="VOTO")).install()
     stf = jus.scraper("stf")
     com_texto, sem_texto = tmp_path / "com", tmp_path / "sem"
     completa = stf.listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True, retomada=com_texto)

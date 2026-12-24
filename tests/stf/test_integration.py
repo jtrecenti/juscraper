@@ -60,7 +60,7 @@ def test_filtro_buscar_em_ao_vivo(stf, contagem_acordaos):
     assert n > _total(contagem_acordaos)
     assert len(df) == 5
     assert set(df["base"]) == {"acordaos"}
-    assert df["inteiro_teor"].str.contains("EXTRATO DE ATA").all()
+    assert df["inteiro_teor"].str.contains("EXTRATO DE ATA", na=False).all()
 
 
 def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):

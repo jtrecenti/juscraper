@@ -1,9 +1,12 @@
 """Conversao das respostas da API de jurisprudencia do STF em linhas."""
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 
-from juscraper.common.texto import clean_document_text, normalizar_texto
+from juscraper.common.avisos import avisar
+from juscraper.common.texto import campo_de_texto, clean_document_text, normalizar_texto
 from juscraper.core.tabelas import coerce_iso_date_columns, tabela
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
@@ -21,6 +24,8 @@ _RENOMEAR = {
 CAMPO_INTEIRO_TEOR = "inteiro_teor_texto"
 """O texto do acórdão no índice; as monocráticas não o têm."""
 
+_CONTROLES_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
 #: Colunas da busca sem resultado. Com resultados, as colunas são as chaves do
 #: ``_source`` de cada documento; sem resultado, não há de onde lê-las, e saem
 #: só as canônicas de :data:`_RENOMEAR`.
@@ -31,17 +36,32 @@ def _normalizar_campo(chave: str, valor: object) -> object:
     r"""Normaliza os campos de texto corrido (``*_texto`` e ``acordao_ata``), que vem com ``\r\n``.
 
     Alguns, como ``documental_legislacao_citada_texto``, sao listas de textos.
-    Os ``*_html`` ficam como vem. No inteiro teor, o ``\f`` que separa as páginas vira
-    quebra de linha, porque o ``DataFrame.to_excel`` recusa a célula com ele; o acórdão
-    sem texto no índice sai ``None``.
+    Os ``*_html`` ficam como vem.
     """
-    if chave == CAMPO_INTEIRO_TEOR:
-        return clean_document_text(valor.replace("\f", "\n")) if isinstance(valor, str) else None
     if not (chave.endswith("_texto") or chave == "acordao_ata"):
         return valor
     if isinstance(valor, list):
         return [normalizar_texto(item) for item in valor]
     return normalizar_texto(valor)
+
+
+def _inteiro_teor(documento: dict) -> str | None:
+    r"""O texto do acórdão em texto puro; ``None`` quando o índice não o tem.
+
+    O ``\f`` que separa as páginas vira quebra de linha, e os outros caracteres de
+    controle saem: o ``DataFrame.to_excel`` recusa a célula com eles.
+    """
+    texto = campo_de_texto(documento, CAMPO_INTEIRO_TEOR, documento.get("id"))
+    return clean_document_text(_CONTROLES_RE.sub("", texto.replace("\f", "\n"))) if texto else None
+
+
+def _linha(documento: dict) -> dict:
+    linha = {
+        _RENOMEAR.get(chave, chave): _normalizar_campo(chave, valor)
+        for chave, valor in documento.items()
+        if chave != CAMPO_INTEIRO_TEOR
+    }
+    return {**linha, "inteiro_teor": _inteiro_teor(documento)} if CAMPO_INTEIRO_TEOR in documento else linha
 
 
 def validate_search_response(response: dict) -> None:
@@ -62,23 +82,26 @@ def parse_decisoes(respostas: list[dict]) -> list[dict]:
     Os campos ``*_texto`` e ``acordao_ata`` passam por :func:`normalizar_texto`. O texto do
     acórdão, pedido com ``incluir_inteiro_teor``, sai em ``inteiro_teor``.
     """
-    nomes = {**_RENOMEAR, CAMPO_INTEIRO_TEOR: "inteiro_teor"}
-    return [
-        {nomes.get(chave, chave): _normalizar_campo(chave, valor) for chave, valor in hit["_source"].items()}
-        for resposta in respostas
-        for hit in resposta["result"]["hits"]["hits"]
-    ]
+    return [_linha(hit["_source"]) for resposta in respostas for hit in resposta["result"]["hits"]["hits"]]
 
 
 def tabela_de_decisoes(linhas: list[dict], *, com_inteiro_teor: bool = False) -> pd.DataFrame:
     """O DataFrame das linhas de :func:`parse_decisoes`, com ``data_julgamento`` e ``data_publicacao`` em ``date``.
 
-    Sem linha, vazio com :data:`COLUNAS_BUSCA_VAZIA` e, ``com_inteiro_teor``, a coluna ``inteiro_teor``.
+    Sem linha, vazio com :data:`COLUNAS_BUSCA_VAZIA`. ``com_inteiro_teor``, a coluna ``inteiro_teor``
+    sai sempre, e a resposta com linhas que não a traz emite aviso.
     """
-    colunas = [*COLUNAS_BUSCA_VAZIA, "inteiro_teor"] if com_inteiro_teor else COLUNAS_BUSCA_VAZIA
-    return coerce_iso_date_columns(
-        tabela(linhas, colunas), ["data_julgamento", "data_publicacao"], com_hora=True
+    df = coerce_iso_date_columns(
+        tabela(linhas, COLUNAS_BUSCA_VAZIA), ["data_julgamento", "data_publicacao"], com_hora=True
     )
+    if com_inteiro_teor and "inteiro_teor" not in df.columns:
+        if linhas:
+            avisar(
+                f"STF: a API não devolveu o campo {CAMPO_INTEIRO_TEOR} em nenhum acórdão; inteiro_teor sai vazio. "
+                "O portal pode ter mudado."
+            )
+        df["inteiro_teor"] = None
+    return df
 
 
 def parse_contagem(resposta: dict) -> list[dict]:
