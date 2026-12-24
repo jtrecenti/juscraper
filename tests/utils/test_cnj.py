@@ -3,7 +3,15 @@ from typing import Any
 
 import pytest
 
-from juscraper.common.cnj import CNJ_FORMATADO_RE, clean_cnj, cnj_formatado, format_cnj, split_cnj
+from juscraper.common.cnj import (
+    CNJ_FORMATADO_RE,
+    TRIBUNAL_DO_SEGMENTO,
+    clean_cnj,
+    cnj_formatado,
+    format_cnj,
+    split_cnj,
+    tribunal_do_cnj,
+)
 
 
 class TestCleanCnj:
@@ -110,3 +118,53 @@ class TestCnjFormatadoRe:
 )
 def test_cnj_formatado_poe_a_mascara_so_no_numero_valido(numero, esperado):
     assert cnj_formatado(numero) == esperado
+
+
+@pytest.mark.parametrize(
+    ("numero", "tribunal"),
+    [
+        ("1000149-71.2024.8.26.0346", "TJSP"),
+        ("10001497120248260346", "TJSP"),
+        (" 1000149-71.2024.8.26.0346\n", "TJSP"),
+        ("0000000-00.2024.8.07.0001", "TJDFT"),
+        ("0000000-00.2024.8.12.0001", "TJMS"),
+        ("0000000-00.2024.8.13.0001", "TJMG"),
+        ("0800123-45.2023.4.05.8300", "TRF5"),
+        ("0000000-00.2024.4.06.3801", "TRF6"),
+        ("0000000-00.2024.5.02.0001", "TRT2"),
+        ("0000000-00.2024.5.00.0000", "TST"),
+        ("0000000-00.2024.6.07.0001", "TRE-DF"),
+        ("0000000-00.2024.7.05.0001", "STM"),
+        ("0000000-00.2024.9.26.0001", "TJMSP"),
+        ("0000000-00.2024.1.00.0000", "STF"),
+    ],
+)
+def test_tribunal_do_cnj_pelo_segmento_e_tribunal(numero, tribunal):
+    assert tribunal_do_cnj(numero) == tribunal
+
+
+@pytest.mark.parametrize(
+    "numero",
+    [
+        "0000000-00.2024.8.28.0001",  # não há 28º tribunal estadual
+        "0000000-00.2024.4.07.0001",  # nem 7ª região federal
+        "0000000-00.2024.0.00.0000",  # segmento 0
+        "0000000-00.2024.8.26.000",  # 19 dígitos
+        "1000149-71.2024.8.26.0346x",
+        None,
+        float("nan"),
+        20240826,
+    ],
+)
+def test_tribunal_do_cnj_none_no_numero_que_nao_e_de_tribunal(numero):
+    assert tribunal_do_cnj(numero) is None
+
+
+def test_tribunal_do_segmento_tem_todos_os_tribunais_estaduais_e_eleitorais():
+    estaduais = {sigla for (segmento, _), sigla in TRIBUNAL_DO_SEGMENTO.items() if segmento == "8"}
+    eleitorais = {
+        sigla for (segmento, codigo), sigla in TRIBUNAL_DO_SEGMENTO.items() if segmento == "6" and codigo != "00"
+    }
+    assert len(estaduais) == len(eleitorais) == 27
+    assert {"TJDFT", "TJSP", "TJTO"} <= estaduais
+    assert {"TRE-DF", "TRE-SP", "TRE-TO"} <= eleitorais

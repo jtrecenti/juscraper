@@ -26,6 +26,9 @@ _FIELD_MAP = {
     "DATA DA PUBLICACAO": "data_publicacao",
     "RELATOR": "relator",
     "RELATORA": "relator",
+    # Nas sentenças, nos despachos e nos termos de audiência do primeiro grau.
+    "MAGISTRADO": "relator",
+    "MAGISTRADA": "relator",
     "EMENTA": "ementa",
     "DECISAO": "decisao",
 }

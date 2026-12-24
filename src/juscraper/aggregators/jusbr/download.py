@@ -17,8 +17,8 @@ from ...common.cnj import clean_cnj
 from ...common.logging_cfg import redact_headers
 from ...core.corpo_json import exigir_json
 from ...core.exceptions import InvalidJSONResponseError
-from ...core.failures import MOTIVO_NAO_ENCONTRADO, e_status, motivo_do_item
-from .._pdpj_sso.ausencia import e_sem_registro
+from ...core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, e_status, motivo_do_item
+from .._pdpj_sso.ausencia import e_id_de_documento_invalido, e_sem_registro
 
 logger = logging.getLogger(__name__)
 
@@ -94,15 +94,20 @@ def fetch_process_details(
 
 
 def motivo_do_documento(exc: BaseException) -> str:
-    """O motivo da falha no texto ou no binário: ``nao_encontrado`` no 404 que diz que o documento não existe.
+    """O motivo da falha no texto ou no binário, com os dois definitivos que a API declara no corpo.
 
-    Em 24/12/2026 (#1030), o ``idDocumento`` inexistente num processo real deu 404 com "Não foram encontrados
-    registros". O 404 sem essa mensagem sai ``http_404``, inclusive o de "Processo informado não existe no
-    ambiente consultado.", que contradiz a listagem de onde o processo veio. A falha que interrompe o lote
-    sobe, como em :func:`~juscraper.core.failures.motivo_do_item`.
+    Em 24/12/2026 (#1030), num processo real, o ``idDocumento`` inexistente deu 404 com "Não foram encontrados
+    registros" (``nao_encontrado``), e o fora do formato, 400 com "Filtro Id do Documento inválido"
+    (``entrada_invalida``). Sem essas mensagens, saem ``http_404`` e ``http_400``, inclusive o 404 de "Processo
+    informado não existe no ambiente consultado.", que contradiz a listagem de onde o processo veio. A falha que
+    interrompe o lote sobe, como em :func:`~juscraper.core.failures.motivo_do_item`.
     """
     motivo = motivo_do_item(exc)
-    return MOTIVO_NAO_ENCONTRADO if e_sem_registro(exc) else motivo
+    if e_sem_registro(exc):
+        return MOTIVO_NAO_ENCONTRADO
+    if e_id_de_documento_invalido(exc):
+        return MOTIVO_ENTRADA_INVALIDA
+    return motivo
 
 
 def fetch_document_text(

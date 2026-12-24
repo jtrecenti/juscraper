@@ -131,15 +131,13 @@ def test_bloco_de_dentro_soma_as_opcoes_do_de_fora(monkeypatch: pytest.MonkeyPat
 
     monkeypatch.setattr(_pseudonimizar, "pseudonimizar_lote", lote)
     with (
-        gravacao_conjunta(ignorar=("Manaus",), partes=("Joana Exemplar",)),
-        # Um nome só, sem a tupla, conta como um item.
-        lote_pseudonimizado(ignorar="Bastos", representantes=("Otavio Quintela",)),
+        gravacao_conjunta(ignorar=("Manaus",), partes_hash=("a1",)),
+        # Um valor só, sem a tupla, conta como um item.
+        lote_pseudonimizado(ignorar="Bastos", representantes_hash=("b2",)),
     ):
         pass
 
-    assert vistos == [
-        {"ignorar": ("Manaus", "Bastos"), "partes": ("Joana Exemplar",), "representantes": ("Otavio Quintela",)}
-    ]
+    assert vistos == [{"ignorar": ("Manaus", "Bastos"), "partes_hash": ("a1",), "representantes_hash": ("b2",)}]
 
 
 def test_nome_passado_a_mao_so_entra_no_lote_em_que_aparece() -> None:

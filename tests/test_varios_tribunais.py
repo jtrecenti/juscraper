@@ -218,7 +218,7 @@ def test_falha_de_um_tribunal_nao_descarta_os_outros(mocker):
 def test_falha_de_todos_traz_resultado_vazio(mocker):
     _falsificar(mocker, {"tjsp": RuntimeError("a"), "tjpr": RuntimeError("b")})
 
-    with pytest.raises(ColetaParcialError, match=r"\.resultado vem vazio") as info:
+    with pytest.raises(ColetaParcialError, match=r"nenhum tribunal deu dados a \.resultado") as info:
         jus.cjsg(["tjsp", "tjpr"], "dano")
 
     assert info.value.resultado.empty
