@@ -28,7 +28,14 @@ from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, 
 from ...utils.pagination import Chamada
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
-from .download import USER_AGENT, fetch_document_binary, fetch_document_text, fetch_process_details, fetch_process_list
+from .download import (
+    USER_AGENT,
+    fetch_document_binary,
+    fetch_document_text,
+    fetch_process_details,
+    fetch_process_list,
+    motivo_do_documento,
+)
 from .linhas import (
     documentos_da_linha,
     documentos_sem_pedido,
@@ -48,15 +55,21 @@ logger = logging.getLogger(__name__)
 # Descrição das falhas no aviso agregado e na nota do 401 de cada método.
 _DESCRICAO_FALHAS_CPOPG = "consulta(s) de processo"
 _DESCRICAO_FALHAS_DOCUMENTOS = "download(s) de documento"
+_SINAL_DOCUMENTO_NAO_ENCONTRADO = "a API respondeu 404 com a mensagem de que não há registro do documento"
 
 
-def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tuple[Any, str | None]:
-    """Executa ``buscar``; na falha, devolve ``(None, motivo)`` com o motivo de ``motivo_do_item``.
+def _tentar(
+    buscar: Callable[[], Any],
+    descricao: str,
+    falhas: list[str],
+    motivo_de: Callable[[BaseException], str] | None = None,
+) -> tuple[Any, str | None]:
+    """Executa ``buscar``; na falha, devolve ``(None, motivo)`` com o motivo de ``motivo_de`` (``motivo_do_item``).
 
     O motivo entra em ``falhas`` com ``descricao``. O destino da falha é o de
     ``destino_da_falha`` (``juscraper.core.failures``).
     """
-    with capturar_falha_do_item() as falha:
+    with capturar_falha_do_item(motivo_de) as falha:
         return buscar(), None
     logger.warning("Falha em %s: %s", descricao, falha.motivo)
     falhas.append(f"{descricao}: {falha.motivo}")
@@ -350,6 +363,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         baixado, motivo = _tentar(
             partial(fetch, self._request_with_retry, clean_cnj(numero_processo), uuid, base_url),
             f"{rotulo_do_documento(cnj_formatado(numero_processo), uuid)}, {conteudo}", falhas,
+            motivo_do_documento,
         )
         if baixado == '':
             logger.warning("Texto vazio no doc UUID %s (processo %s).", uuid, numero_processo)
@@ -363,10 +377,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     ) -> dict[str, Any]:
         """A linha de um documento com uuid (``documentos_da_linha``), com o texto e o binário baixados.
 
-        O texto e o binário são pedidos de forma independente. O motivo é o do
-        bloqueio anti-bot, se um dos dois o teve; senão, o do texto quando o
-        texto falha, senão o do binário. As duas falhas entram em ``falhas``,
-        e o ``None`` de cada conteúdo diz qual faltou.
+        O texto e o binário são pedidos de forma independente, e o motivo é o de
+        ``motivo_de_varios_pedidos``. As duas falhas entram em ``falhas``, e o
+        ``None`` de cada conteúdo diz qual faltou.
         """
         if not document_metadata.get('arquivo'):
             # A API omite ``arquivo`` na peça sem conteúdo no data lake e
@@ -401,6 +414,12 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Um download que falha não interrompe o lote: o conteúdo sai ``None`` e a
         coluna ``motivo_falha`` traz o motivo, o do texto quando o texto falha,
         senão o do binário. O ``UserWarning`` agregado cita as duas falhas.
+
+        O documento que a API diz não existir (404 com "Não foram encontrados
+        registros") sai ``nao_encontrado``, que a ``retomada`` não pede de novo;
+        qualquer outro 404 sai ``http_404``. Se só um dos dois conteúdos sai
+        ``nao_encontrado`` e o outro falha por motivo passageiro, a coluna traz
+        o passageiro, para a ``retomada`` pedir o processo de novo.
 
         A peça sem ``arquivo`` no metadado não tem conteúdo no data lake, e a
         API responde 404 ao pedido de texto dela. Ela sai com os metadados,
@@ -499,5 +518,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             )
         if inp.retomada is not None:
             falhas = falhas_do_download(df)
-        avisar_falhas(falhas, "JusbrScraper.download_documents", _DESCRICAO_FALHAS_DOCUMENTOS)
+        avisar_falhas(
+            falhas, "JusbrScraper.download_documents", _DESCRICAO_FALHAS_DOCUMENTOS,
+            sinal_nao_encontrado=_SINAL_DOCUMENTO_NAO_ENCONTRADO,
+        )
         return df

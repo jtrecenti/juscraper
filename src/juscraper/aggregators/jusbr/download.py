@@ -3,7 +3,8 @@
 Os ``fetch_*`` recebem ``request_fn``, em geral o ``_request_with_retry`` do raspador.
 Nenhum absorve erro (``HTTPError``, ``RetryExhaustedError``, ``Timeout``,
 ``ConnectionError``, ``InvalidJSONResponseError`` sobem ao :mod:`client`), exceto o
-404 da listagem, que a API usa para CNJ inexistente.
+404 da listagem, que a API usa para CNJ inexistente. O motivo da falha de um
+documento sai de :func:`motivo_do_documento`.
 """
 
 import logging
@@ -16,7 +17,8 @@ from ...common.cnj import clean_cnj
 from ...common.logging_cfg import redact_headers
 from ...core.corpo_json import exigir_json
 from ...core.exceptions import InvalidJSONResponseError
-from ...core.failures import e_status
+from ...core.failures import MOTIVO_NAO_ENCONTRADO, e_status, motivo_do_item
+from .._pdpj_sso.ausencia import e_sem_registro
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +35,10 @@ USER_AGENT = (
 )
 
 # A listagem responde 404 com JSON de erro para CNJ inexistente, nunca 200 com
-# ``content`` vazio (``tests/fixtures/capture/README.md``). Nos detalhes e nos
-# documentos, o 404 não está documentado como ausência e conta como falha.
+# ``content`` vazio (``tests/fixtures/capture/README.md``). Nos detalhes, o CNJ
+# inexistente responde 401, com o corpo do token inválido (medido em 24/12/2026,
+# #1030): o 404 deles nunca foi visto e conta como falha. O 404 dos documentos se
+# lê pelo corpo, em ``motivo_do_documento``.
 _STATUS_CNJ_INEXISTENTE = 404
 
 
@@ -87,6 +91,18 @@ def fetch_process_details(
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data
     raise InvalidJSONResponseError.fora_da_forma(response, url=url)
+
+
+def motivo_do_documento(exc: BaseException) -> str:
+    """O motivo da falha no texto ou no binário: ``nao_encontrado`` no 404 que diz que o documento não existe.
+
+    Em 24/12/2026 (#1030), o ``idDocumento`` inexistente num processo real deu 404 com "Não foram encontrados
+    registros". O 404 sem essa mensagem sai ``http_404``, inclusive o de "Processo informado não existe no
+    ambiente consultado.", que contradiz a listagem de onde o processo veio. A falha que interrompe o lote
+    sobe, como em :func:`~juscraper.core.failures.motivo_do_item`.
+    """
+    motivo = motivo_do_item(exc)
+    return MOTIVO_NAO_ENCONTRADO if e_sem_registro(exc) else motivo
 
 
 def fetch_document_text(

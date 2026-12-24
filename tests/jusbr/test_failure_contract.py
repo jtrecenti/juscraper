@@ -265,6 +265,48 @@ def test_download_documents_404_e_falha_http_404():
     assert df.loc[0, "motivo_falha"] == "http_404"
 
 
+# As mensagens dos 404 medidos em 24/12/2026 (#1030).
+SEM_REGISTROS = {"code": 404, "message": "Não foram encontrados registros"}
+PROCESSO_INEXISTENTE = {"code": 404, "message": "Processo informado não existe no ambiente consultado."}
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_download_documents_404_com_mensagem_de_ausencia_e_nao_encontrado():
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404, json=SEM_REGISTROS)
+    responses.add(responses.GET, _binario_url(UUID_BIN_1), status=404, json=SEM_REGISTROS)
+
+    with pytest.warns(UserWarning, match="falharam") as avisos:
+        df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+
+    assert df.loc[0, "motivo_falha"] == "nao_encontrado"
+    mensagem = str(avisos[0].message)
+    assert "texto: nao_encontrado" in mensagem
+    assert "binario: nao_encontrado" in mensagem
+    assert "nao_encontrado: a API respondeu 404 com a mensagem de que não há registro do documento." in mensagem
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_download_documents_404_de_processo_inexistente_continua_http_404():
+    """O processo veio da listagem: o 404 que o nega é incoerência da API, e a retomada pede de novo."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404, json=PROCESSO_INEXISTENTE)
+
+    with pytest.warns(UserWarning, match="texto: http_404"):
+        df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1)]))
+
+    assert df.loc[0, "motivo_falha"] == "http_404"
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_falha_passageira_do_binario_vence_o_texto_nao_encontrado():
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404, json=SEM_REGISTROS)
+    responses.add(responses.GET, _binario_url(UUID_BIN_1), status=403)
+
+    with pytest.warns(UserWarning, match="texto: nao_encontrado.*binario: http_403"):
+        df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+
+    assert df.loc[0, "motivo_falha"] == "http_403"
+
+
 # ---------------------------------------------------------------------------
 # 200 com JSON na forma errada, ou sem JSON
 # ---------------------------------------------------------------------------
