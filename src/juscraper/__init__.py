@@ -399,8 +399,9 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             ``processo``, ``data_julgamento``, ``data_publicacao``, ``classe``,
             ``orgao_julgador``, ``relator`` e ``ementa``, presentes mesmo quando
             nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
-            vazias nas linhas dos outros. O nome por extenso do TJRS sai em
-            ``nome_tribunal``, como no ``cjsg`` do TJRS.
+            vazias nas linhas dos outros. No TJRS, ``nome_tribunal``, como
+            no ``cjsg`` do TJRS, separa o Tribunal de Justiça, as Turmas
+            Recursais e o antigo Tribunal de Alçada.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem

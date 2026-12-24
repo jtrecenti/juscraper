@@ -57,6 +57,7 @@ e lida sem erro da 2.13 em diante.
 from __future__ import annotations
 
 import functools
+import html
 import re
 from collections.abc import Callable, Iterator
 from typing import TypeVar, cast
@@ -263,8 +264,12 @@ def element_classes(node: HtmlElement) -> list[str]:
 
 
 def inner_html(node: HtmlElement) -> str:
-    """HTML interno dos filhos de ``node``, equivalente a ``Tag.decode_contents()``."""
-    partes: list[str] = [node.text] if node.text else []
+    """HTML interno dos filhos de ``node``, equivalente a ``Tag.decode_contents()``.
+
+    O texto antes do primeiro filho (``node.text``) vem decodificado do lxml e
+    é escapado aqui, como o ``tostring`` escapa o dos filhos e o ``tail``.
+    """
+    partes: list[str] = [html.escape(node.text, quote=False)] if node.text else []
     partes.extend(lxml.html.tostring(filho, encoding="unicode") for filho in node)
     return "".join(partes)
 
