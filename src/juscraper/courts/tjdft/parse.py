@@ -1,7 +1,7 @@
 """Lê os registros da pesquisa de jurisprudência do TJDFT."""
 import pandas as pd
 
-from juscraper.common.texto import normalizar_texto
+from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, coerce_iso_date_columns, tabela
 
 # Chaves da API com nome canonico no projeto (refs #12). As demais passam como
@@ -16,24 +16,32 @@ _RENOMEAR = {
 
 # Colunas da busca sem resultado. Com resultados, saem todas as chaves da API,
 # que o parser repassa; sem resultado, não há registro de onde lê-las, e saem
-# só as canônicas, que todo registro traz, e a ``data_hora_publicacao``, lida de ``data_publicacao``.
+# só as canônicas, que todo registro traz, a ``data_hora_publicacao``, lida de ``data_publicacao``, e o
+# ``inteiro_teor``, que toda linha tem, vazio quando a API não traz o ``inteiroTeor``.
 _COLUNAS_CANONICAS = [
     "processo", "relator", "orgao_julgador", "data_julgamento", "data_publicacao", "data_hora_publicacao", "ementa",
+    "inteiro_teor",
 ]
 
 
 def cjsg_parse(resultados_brutos: list) -> list[dict]:
     """Uma linha por registro da API, com as chaves de :data:`_RENOMEAR` renomeadas.
 
-    A ``ementa`` passa por :func:`normalizar_texto`.
+    A ``ementa`` passa por :func:`normalizar_texto`. O ``inteiroTeor`` da API
+    sai em ``inteiro_teor``, por :func:`html_para_texto`, um parágrafo por linha,
+    e ``None`` quando a API não o traz (acórdão com ``possuiInteiroTeor=False``).
     """
-    return [
-        {
-            _RENOMEAR.get(chave, chave): normalizar_texto(valor) if chave == "ementa" else valor
-            for chave, valor in item.items()
-        }
-        for item in resultados_brutos
-    ]
+    return [_linha(item) for item in resultados_brutos]
+
+
+def _linha(item: dict) -> dict:
+    linha = {
+        _RENOMEAR.get(chave, chave): normalizar_texto(valor) if chave == "ementa" else valor
+        for chave, valor in item.items()
+        if chave != "inteiroTeor"
+    }
+    linha["inteiro_teor"] = html_para_texto(item.get("inteiroTeor"), preservar_quebras=True) or None
+    return linha
 
 
 def cjsg_tabela(registros: list) -> pd.DataFrame:

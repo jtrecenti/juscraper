@@ -29,6 +29,8 @@ COLUNAS_CRUAS_RENOMEADAS = {"nomeRelator", "descricaoOrgaoJulgador", "dataJulgam
         "todas_paginas_page_01.json",
         "todas_paginas_page_02.json",
         "com_decisoes_monocraticas.json",
+        "inteiro_teor_completo_acordao.json",
+        "inteiro_teor_completo_monocratica.json",
     ],
 )
 def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
@@ -233,6 +235,8 @@ def test_cjsg_linha_inteira_com_a_ementa_normalizada():
         "codigoClasseCnj": 460,
         "codigoSistjOrgaoJulgador": 15,
         "possuiInteiroTeor": True,
+        # A amostra foi gravada antes de o pedido trazer o texto dos acórdãos (#1329).
+        "inteiro_teor": None,
     }
 
 
