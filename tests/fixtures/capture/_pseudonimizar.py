@@ -37,8 +37,13 @@ sobrenome do juiz), ``--ignorar``. Na captura, as mesmas opções vão em ``lote
 representantes=...)`` ou ``gravacao_conjunta(...)``; os arquivos de um mesmo processo vão juntos num
 ``lote_pseudonimizado()`` (ou ``dump_por_processo``), porque só um deles costuma trazer a tabela de partes, e
 processos diferentes vão em lotes diferentes. Família nova: uma ``Familia`` em ``FAMILIAS`` (padrão de caminho,
-extrator, texto neutro e ``preparar``); sample sem família entra em ``SEM_PESSOAS``
-(``tests/test_samples_pseudonimizados.py``), com o motivo.
+extrator, texto neutro, ``preparar`` e os campos JSON com HTML em Base64); sample sem família entra em
+``SEM_PESSOAS`` (``tests/test_samples_pseudonimizados.py``), com o motivo.
+
+O HTML em Base64 num campo JSON (o ``documento_text`` do eproc no TJRS) não se lê no JSON. A família declara o campo em
+``campos_base64``, e o valor que se decodifica num HTML é lido decodificado em todo passo: na busca dos nomes, na troca
+(com os mesmos fictícios do resto do lote), na conferência de sobras e na guarda dos samples; se a troca o muda, ele
+volta ao Base64, no mesmo encoding e com o mesmo espaço no fim.
 
 Limites: um nome citado em texto livre, sem papel processual, sem CPF ou registro profissional ao lado e fora da
 tabela de partes, só sai pelo corte ou pela troca manual; sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa
@@ -55,6 +60,8 @@ capturar::
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import html
 import json
 import logging
@@ -1196,6 +1203,8 @@ class Familia:
     preparar: Callable[[str], str] = str
     # Página que cita muitas pessoas: a conferência de sobras deixa passar os NOMES_FREQUENTES.
     muitas_pessoas: bool = False
+    # Chaves JSON cujo valor pode ser um HTML em Base64, lido decodificado (ver :func:`separar_base64`).
+    campos_base64: tuple[str, ...] = ()
 
     def cobre(self, caminho: Path) -> bool:
         """Se o sample em ``caminho`` é desta família."""
@@ -1267,6 +1276,8 @@ FAMILIAS: tuple[Familia, ...] = (
         neutro_jurisprudencia,
         preparar_jurisprudencia,
         muitas_pessoas=True,
+        # O HTML das peças do eproc no TJRS; o texto puro do Themis, no mesmo campo, não é Base64 e fica no JSON.
+        campos_base64=("documento_text",),
     ),
 )
 
@@ -1285,18 +1296,122 @@ def ler(conteudo: bytes) -> tuple[str, str]:
         return conteudo.decode("latin-1"), "latin-1"
 
 
+_MARCA_DO_BASE64 = '"__html_em_base64__"'
+"""Fica no lugar de cada valor em Base64 do JSON enquanto o resto se troca: o JSON continua válido para os extratores
+e o texto neutro (:func:`neutro_json`), e a marca, em minúsculas, não parece nome."""
+# Uma string JSON com as aspas e os escapes, na forma sem alternância por caractere (dez vezes mais rápida no
+# Base64 de 160 mil caracteres do TJRS).
+_STRING_JSON = r'"[^"\\]*(?:\\.[^"\\]*)*"'
+
+
+@dataclass(frozen=True)
+class Base64Embutido:
+    """O HTML em Base64 de um campo JSON, decodificado (ver :func:`separar_base64`)."""
+
+    literal: str
+    """O valor como está no arquivo, com as aspas e os escapes do JSON."""
+    texto: str
+    """O HTML decodificado, lido como em :func:`ler`."""
+    encoding: str
+    fim: str
+    """O espaço no fim do valor (o fim de linha que o portal põe), que volta depois do Base64."""
+
+    def recodificado(self, texto: str) -> str:
+        """A string JSON com ``texto`` no lugar do HTML; a original, se ``texto`` não mudou.
+
+        O Base64 novo sai numa linha só, ainda que o original viesse quebrado em linhas.
+        """
+        if texto == self.texto:
+            return self.literal
+        return json.dumps(base64.b64encode(texto.encode(self.encoding)).decode("ascii") + self.fim)
+
+
+@dataclass(frozen=True)
+class Separado:
+    """O texto do sample com a marca no lugar de cada HTML em Base64, e esses HTMLs (ver :func:`separar_base64`)."""
+
+    moldura: str
+    embutidos: tuple[Base64Embutido, ...] = ()
+
+    @property
+    def textos(self) -> list[str]:
+        """A moldura e os HTMLs decodificados: o que os extratores e a conferência leem."""
+        return [self.moldura, *(embutido.texto for embutido in self.embutidos)]
+
+    def juntar(self, valores: Iterable[str]) -> str:
+        """A moldura com os ``valores`` (strings JSON) no lugar das marcas, na ordem."""
+        valores = list(valores)
+        pedacos = self.moldura.split(_MARCA_DO_BASE64)
+        if len(pedacos) != len(valores) + 1:
+            raise RuntimeError(f"{len(pedacos) - 1} marcas de Base64 no texto para {len(valores)} valores")
+        return pedacos[0] + "".join(valor + pedaco for valor, pedaco in zip(valores, pedacos[1:], strict=True))
+
+
+@cache
+def _campos_json(chaves: tuple[str, ...]) -> re.Pattern[str]:
+    """O ``"chave": "valor"`` (ou o ``"chave": [``, no grupo ``lista``) de uma das ``chaves`` no texto do JSON."""
+    nomes = "|".join(re.escape(chave) for chave in chaves)
+    return re.compile(rf'("({nomes})"\s*:\s*)(?:(?P<valor>{_STRING_JSON})|(?P<lista>\[))')
+
+
+def _html_em_base64(literal: str) -> Base64Embutido | None:
+    """O HTML que a string JSON ``literal`` traz em Base64; ``None`` se não é Base64 ou não dá um HTML."""
+    try:
+        valor = json.loads(literal)
+        conteudo = binascii.a2b_base64("".join(valor.split()), strict_mode=True)
+    except (ValueError, binascii.Error):
+        return None
+    texto, encoding = ler(conteudo)
+    if not texto.lstrip().startswith("<"):
+        return None
+    return Base64Embutido(literal, texto, encoding, valor[len(valor.rstrip()):])
+
+
+def separar_base64(caminho: Path, texto: str) -> Separado:
+    """``texto`` com cada HTML em Base64 dos ``campos_base64`` das famílias trocado pela marca, e esses HTMLs.
+
+    O valor que não é Base64 (o texto puro, o Base64 cortado pela captura em
+    ``"..."``) ou que não dá um HTML fica no JSON. :meth:`Separado.juntar` desfaz a separação.
+
+    Raises:
+        RuntimeError: Um dos campos vem em lista (``"documento_text": [...]``), que a separação não lê.
+    """
+    chaves = tuple(sorted({chave for familia in familias_de(caminho) for chave in familia.campos_base64}))
+    if not any(f'"{chave}"' in texto for chave in chaves) or _MARCA_DO_BASE64 in texto:
+        return Separado(texto)
+    embutidos: list[Base64Embutido] = []
+
+    def separar(achado: re.Match[str]) -> str:
+        if achado["lista"]:
+            raise RuntimeError(f"{caminho.name}: {achado[2]} vem em lista, e o HTML em Base64 dele não seria lido")
+        embutido = _html_em_base64(achado["valor"])
+        if embutido is None:
+            return achado.group(0)
+        embutidos.append(embutido)
+        return achado.group(1) + _MARCA_DO_BASE64
+
+    return Separado(_campos_json(chaves).sub(separar, texto), tuple(embutidos))
+
+
 def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
-    """Partes e representantes que as famílias de ``caminho`` acham em ``conteudo``."""
+    """Partes e representantes que as famílias de ``caminho`` acham em ``conteudo`` (e no HTML em Base64 dele)."""
     familias = familias_de(caminho)
     if not familias:
         return [], []
-    texto, _ = ler(conteudo)
-    partes, representantes = nomes_antes_do_registro(texto)
-    partes.extend(nomes_antes_do_cpf(texto))
-    for familia in familias:
-        achadas, reps = familia.extrator(texto)
-        partes.extend(achadas)
+    return _nomes_dos_textos(familias, separar_base64(caminho, ler(conteudo)[0]).textos)
+
+
+def _nomes_dos_textos(familias: Iterable[Familia], textos: Iterable[str]) -> Nomes:
+    partes: list[str] = []
+    representantes: list[str] = []
+    for texto in textos:
+        achadas, reps = nomes_antes_do_registro(texto)
+        partes.extend(achadas + nomes_antes_do_cpf(texto))
         representantes.extend(reps)
+        for familia in familias:
+            achadas, reps = familia.extrator(texto)
+            partes.extend(achadas)
+            representantes.extend(reps)
     return partes, representantes
 
 
@@ -1326,6 +1441,7 @@ def pseudonimizar_lote(
     cidade da comarca, o sobrenome de um juiz) e que a conferência de sobras
     deixa passar. ``partes`` e ``representantes`` são nomes que o extrator não
     acha (o advogado citado com outra grafia no texto livre), trocados também.
+    O HTML em Base64 dos ``campos_base64`` entra decodificado em cada passo.
 
     Raises:
         RuntimeError: Sobrou em algum arquivo uma palavra de nome trocado, ou
@@ -1334,16 +1450,21 @@ def pseudonimizar_lote(
     pseudonimizar = Pseudonimizador()
     # O nome que fica (ente, empresa) é neutro: "AMORIM & AMORIM LTDA" não é sobra de "Fulano Amorim".
     mantidos: list[str] = []
-    for caminho, conteudo in arquivos.items():
-        if familias_de(caminho):
-            pseudonimizar.continuar_depois_de(ler(conteudo)[0])
-    achados = {caminho: nomes_do_sample(caminho, conteudo) for caminho, conteudo in arquivos.items()}
+    separados = {caminho: separar_base64(caminho, ler(conteudo)[0]) for caminho, conteudo in arquivos.items()}
+    achados = {
+        caminho: _nomes_dos_textos(familias_de(caminho), separados[caminho].textos)
+        for caminho in arquivos
+        if familias_de(caminho)
+    }
+    for caminho in achados:
+        for texto in separados[caminho].textos:
+            pseudonimizar.continuar_depois_de(texto)
     for achadas, reps in achados.values():
         pseudonimizar.adicionar(achadas, reps)
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
     # O nome passado à mão entra só no lote em que aparece: o de um bloco de fora vale para
     # vários processos, e nos outros não tomaria número nem viraria palavra a conferir.
-    textos = [ler(conteudo)[0] for conteudo in arquivos.values()]
+    textos = [texto for separado in separados.values() for texto in separado.textos]
     pseudonimizar.adicionar(
         [nome for nome in partes if _no_lote(nome, textos)], [nome for nome in representantes if _no_lote(nome, textos)]
     )
@@ -1352,15 +1473,38 @@ def pseudonimizar_lote(
         if pdf_de_processo(caminho):
             saida[caminho] = trocar_pdf(conteudo)
             continue
-        familias = familias_de(caminho)
-        if not familias:
+        if caminho not in achados:
             saida[caminho] = conteudo
             continue
-        texto, encoding = ler(conteudo)
+        trocado = _trocar_no_sample(caminho, separados[caminho], pseudonimizar, (*ignorar,), mantidos)
+        novo = trocado.encode(ler(conteudo)[1])
+        # Sem mudança, os nomes do sample são os já achados.
+        reais = _pessoas(*achados[caminho]) if novo == conteudo else nomes_reais(caminho, novo)
+        if reais:
+            raise RuntimeError(f"{caminho.name}: o sample ainda traz nomes reais: {reais}")
+        saida[caminho] = novo
+    return saida
+
+
+def _trocar_no_sample(
+    caminho: Path,
+    separado: Separado,
+    pseudonimizar: Pseudonimizador,
+    ignorar: tuple[str, ...],
+    mantidos: list[str],
+) -> str:
+    """O texto do sample com os nomes trocados no JSON e em cada HTML em Base64, que volta recodificado.
+
+    Raises:
+        RuntimeError: Sobrou no texto ou num dos HTMLs uma palavra de nome trocado.
+    """
+    familias = familias_de(caminho)
+    frequentes = NOMES_FREQUENTES if any(familia.muitas_pessoas for familia in familias) else ()
+
+    def trocar(texto: str) -> str:
         for familia in familias:
             texto = familia.preparar(texto)
         trocado = pseudonimizar(texto)
-        frequentes = NOMES_FREQUENTES if any(familia.muitas_pessoas for familia in familias) else ()
         sobras = (
             pseudonimizar.sobras(trocado, (*mantidos, *neutro_do_sample(caminho, trocado)), (*ignorar, *frequentes))
             if pseudonimizar.trocas
@@ -1368,13 +1512,10 @@ def pseudonimizar_lote(
         )
         if sobras:
             raise RuntimeError(f"{caminho.name}: o sample ainda traz palavras dos nomes trocados: {sobras}")
-        novo = trocado.encode(encoding)
-        # Sem mudança, os nomes do sample são os já achados.
-        reais = _pessoas(*achados[caminho]) if novo == conteudo else nomes_reais(caminho, novo)
-        if reais:
-            raise RuntimeError(f"{caminho.name}: o sample ainda traz nomes reais: {reais}")
-        saida[caminho] = novo
-    return saida
+        return trocado
+
+    trocado = Separado(trocar(separado.moldura), separado.embutidos)
+    return trocado.juntar(embutido.recodificado(trocar(embutido.texto)) for embutido in separado.embutidos)
 
 
 def _no_lote(nome: str, textos: Iterable[str]) -> bool:
