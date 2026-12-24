@@ -103,7 +103,15 @@ fim. O dia que sozinho passa do teto vem até o teto.
   Uma linha por documento, com as datas em `datetime.date`, vazias
   : quando a API grava 01/01/0001 no lugar da que falta. `id` vem
     `0` nas decisões monocráticas antigas (`origem="Proteus"`); para
-    deduplicar, use `uuid`.
+    deduplicar, use `uuid`. `inteiro_teor` traz o texto inteiro, sem
+    HTML e com um parágrafo por linha: nos acórdãos, com o relatório e o
+    voto; nas decisões monocráticas, que a API manda sem o acórdão, o
+    mesmo texto de `ementa`, que nelas é a decisão inteira. Parte das
+    monocráticas do PJe vem da API sem texto, e o portal não tem outra
+    rota para ele: `ementa` sai vazia e `inteiro_teor`, nulo. Em
+    24/12/2026, eram assim as 3.451 monocráticas com publicação em
+    01/01/0001 e até 980 das 5.802 publicadas em março de 2024 (as que
+    a busca por “decisão” não acha).
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -189,7 +197,7 @@ Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVAD
 Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f99f23d4860>
+  - **func** = <function \_sem_item_vazio at 0x7f88eaeec860>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -201,7 +209,7 @@ Amplia a busca com sinônimos.
 * **Constraints:**
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f99f23d49a0>
+  - **func** = <function \_reject_bool at 0x7f88eaeec9a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tjmt.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Raspador da busca de jurisprudência do TJMT ( cjsg), com acórdãos e decisões monocráticas. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros, os tipos de decisã..." />
-<meta name="description" content="Raspador da busca de jurisprudência do TJMT ( cjsg), com acórdãos e decisões monocráticas. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros, os tipos de decisã..." />
+<meta property="og:description" content="Raspador da busca de jurisprudência do TJMT ( cjsg), com acórdãos e decisões monocráticas. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), o texto inteiro, os filtros, o..." />
+<meta name="description" content="Raspador da busca de jurisprudência do TJMT ( cjsg), com acórdãos e decisões monocráticas. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), o texto inteiro, os filtros, o..." />
 
 <link rel="alternate" type="text/markdown" href="tjmt.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJPA: Tribunal de Justiça do Pará" href="../tribunais/tjpa.html"><link rel="prev" title="TJMT: Tribunal de Justiça de Mato Grosso" href="../tribunais/tjmt.html">
@@ -461,7 +461,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjmt-tribunal-de-justica-do-estado-de-mato-grosso">
 <h1>TJMT: Tribunal de Justiça do Estado de Mato Grosso<a class="headerlink" href="#tjmt-tribunal-de-justica-do-estado-de-mato-grosso" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador da busca de jurisprudência do TJMT (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), com acórdãos e decisões monocráticas. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros, os tipos de decisão e o download separado da leitura.</p>
+<p>Raspador da busca de jurisprudência do TJMT (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), com acórdãos e decisões monocráticas. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), o texto inteiro, os filtros, os tipos de decisão e o download separado da leitura.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -495,12 +495,13 @@
 
 <span class="n">dados_cjsg</span> <span class="o">=</span> <span class="n">tjmt</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s1">'dano moral'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">dados_cjsg</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
-<span class="n">dados_cjsg</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="c1"># Sem o texto inteiro, que é longo e começa pelos nomes das partes; ele aparece mais abaixo.</span>
+<span class="n">dados_cjsg</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="s1">'inteiro_teor'</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 21)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 22)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -635,6 +636,7 @@
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>['id',
  'tipo',
  'ementa',
+ 'inteiro_teor',
  'observacao',
  'processo',
  'classe',
@@ -674,6 +676,32 @@ O
 </div>
 </div>
 </section>
+<section id="o-texto-inteiro">
+<h2>O texto inteiro<a class="headerlink" href="#o-texto-inteiro" title="Link para este cabeçalho">¶</a></h2>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, sem HTML e com um parágrafo por linha. Nos acórdãos, é o acórdão com o relatório e o voto, bem mais longo que a ementa. Nas decisões monocráticas, é a decisão, o mesmo texto de <code class="docutils literal notranslate"><span class="pre">ementa</span></code>. Parte das monocráticas do PJe vem do portal sem texto nenhum, e nelas <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> fica vazio.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">dados_cjsg</span><span class="p">[[</span><span class="s1">'ementa'</span><span class="p">,</span> <span class="s1">'inteiro_teor'</span><span class="p">]]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">coluna</span><span class="p">:</span> <span class="n">coluna</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">len</span><span class="p">())</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">dados_cjsg</span><span class="p">[</span><span class="s1">'inteiro_teor'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="o">-</span><span class="mi">300</span><span class="p">:])</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>   ementa  inteiro_teor
+0     801         12627
+1     339          4164
+2     659         13098
+
+proferiu a seguinte decisão: RECURSO DOS AUTORES DESPROVIDO, RECURSO DO BANCO DO BRASIL S. A. PARCIALMENTE PROVIDO, POR UNANIMIDADE.
+Cuiabá, 19 de julho de 2017.
+-------------------------------------------------------------------------------------------
+DESEMBARGADOR GUIOMAR TEODORO BORGES - RELATOR
+</pre></div>
+</div>
+</div>
+</div>
+</section>
 <section id="filtros">
 <h2>Filtros<a class="headerlink" href="#filtros" title="Link para este cabeçalho">¶</a></h2>
 <p>É possível filtrar por intervalo de datas de publicação (<code class="docutils literal notranslate"><span class="pre">data_publicacao_inicio</span></code>/<code class="docutils literal notranslate"><span class="pre">data_publicacao_fim</span></code>, com a data final incluída), relator (<code class="docutils literal notranslate"><span class="pre">relator</span></code>), órgão julgador (<code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>), tipo de processo (<code class="docutils literal notranslate"><span class="pre">tipo_processo</span></code>) e classe (<code class="docutils literal notranslate"><span class="pre">classe</span></code>). A API não filtra por data de julgamento: passar <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>. <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">classe</span></code> recebem o nome exato, não um código numérico: <code class="docutils literal notranslate"><span class="pre">classe=&quot;Apelação</span> <span class="pre">Cível&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">classe=&quot;Apelação&quot;</span></code> são classes diferentes.</p>
@@ -692,7 +720,7 @@ O
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 21)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 22)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -716,13 +744,13 @@ O
       <th>id</th>
       <th>tipo</th>
       <th>ementa</th>
+      <th>inteiro_teor</th>
       <th>observacao</th>
       <th>processo</th>
       <th>classe</th>
       <th>assunto</th>
       <th>tipo_acao</th>
       <th>tipo_processo</th>
-      <th>relator</th>
       <th>...</th>
       <th>orgao_julgador</th>
       <th>sigla_classe_feito</th>
@@ -742,13 +770,13 @@ O
       <td>288393382</td>
       <td>Acordao</td>
       <td>DIREITO PENAL E PROCESSO PENAL – APELAÇÃO CRIM...</td>
+      <td>ESTADO DE MATO GROSSO\nPODER JUDICIÁRIO\nSEGUN...</td>
       <td>(TJ-MT, APELAÇÃO CRIMINAL 1002956-28.2020.8.11...</td>
       <td>1002956-28.2020.8.11.0021</td>
       <td>APELAÇÃO CRIMINAL</td>
       <td>Crimes de Trânsito</td>
       <td>DIREITO PENAL (287) \ Crimes Previstos na Legi...</td>
       <td>Criminal</td>
-      <td>RUI RAMOS RIBEIRO</td>
       <td>...</td>
       <td>SEGUNDA CÂMARA CRIMINAL</td>
       <td>None</td>
@@ -766,13 +794,13 @@ O
       <td>267574764</td>
       <td>Acordao</td>
       <td>DIREITO PENAL E PROCESSO PENAL. APELAÇÃO CRIMI...</td>
+      <td>ESTADO DE MATO GROSSO\nPODER JUDICIÁRIO\nSEGUN...</td>
       <td>(TJ-MT, APELAÇÃO CRIMINAL 0003108-04.2017.8.11...</td>
       <td>0003108-04.2017.8.11.0020</td>
       <td>APELAÇÃO CRIMINAL</td>
       <td>Homicídio Simples</td>
       <td>DIREITO PENAL (287) \ Crimes contra a vida (33...</td>
       <td>Criminal</td>
-      <td>MARCOS REGENOLD FERNANDES</td>
       <td>...</td>
       <td>SEGUNDA CÂMARA CRIMINAL</td>
       <td>None</td>
@@ -790,13 +818,13 @@ O
       <td>280381394</td>
       <td>Acordao</td>
       <td>E M E N T A\nDIREITO PENAL E PROCESSUAL PENAL....</td>
+      <td>ESTADO DE MATO GROSSO\nPODER JUDICIÁRIO\nPRIME...</td>
       <td>(TJ-MT, APELAÇÃO CRIMINAL 1022330-50.2021.8.11...</td>
       <td>1022330-50.2021.8.11.0003</td>
       <td>APELAÇÃO CRIMINAL</td>
       <td>Crimes de Trânsito</td>
       <td>DIREITO PENAL (287) \ Crimes Previstos na Legi...</td>
       <td>Criminal</td>
-      <td>WESLEY SANCHEZ LACERDA</td>
       <td>...</td>
       <td>PRIMEIRA CÂMARA CRIMINAL</td>
       <td>None</td>
@@ -811,7 +839,7 @@ O
     </tr>
   </tbody>
 </table>
-<p>3 rows × 21 columns</p>
+<p>3 rows × 22 columns</p>
 </div></div></div>
 </div>
 </section>
@@ -828,7 +856,7 @@ O
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 21)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 22)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -852,13 +880,13 @@ O
       <th>id</th>
       <th>tipo</th>
       <th>ementa</th>
+      <th>inteiro_teor</th>
       <th>observacao</th>
       <th>processo</th>
       <th>classe</th>
       <th>assunto</th>
       <th>tipo_acao</th>
       <th>tipo_processo</th>
-      <th>relator</th>
       <th>...</th>
       <th>orgao_julgador</th>
       <th>sigla_classe_feito</th>
@@ -878,13 +906,13 @@ O
       <td>0</td>
       <td>DecisaoMonocratica</td>
       <td>EMENTA – DECISÃO MONOCRÁTICA – CONFLITO NEGATI...</td>
+      <td>EMENTA – DECISÃO MONOCRÁTICA – CONFLITO NEGATI...</td>
       <td>(TJ-MT, Conflito de competência 0011968-82.200...</td>
       <td>0011968-82.2004.8.11.0041</td>
       <td>Conflito de competência</td>
       <td>Conflito de competência</td>
       <td>PROCESSO CÍVEL E DO TRABALHO\Outros Procedimen...</td>
       <td>Cível</td>
-      <td>DIRCEU DOS SANTOS</td>
       <td>...</td>
       <td>SEGUNDA TURMA DE CÂMARAS CÍVEIS REUNIDAS DE DI...</td>
       <td>None</td>
@@ -902,13 +930,13 @@ O
       <td>0</td>
       <td>DecisaoMonocratica</td>
       <td>Vistos etc.\nMandado de segurança impetrado po...</td>
+      <td>Vistos etc.\nMandado de segurança impetrado po...</td>
       <td>(TJ-MT, Mandado de Segurança 0041807-03.2012.8...</td>
       <td>0041807-03.2012.8.11.0000</td>
       <td>Mandado de Segurança</td>
       <td>Mandado de Segurança</td>
       <td>PROCESSO CÍVEL E DO TRABALHO\Processo de Conhe...</td>
       <td>Cível</td>
-      <td>LUIZ CARLOS DA COSTA</td>
       <td>...</td>
       <td>TURMA DE CÂMARAS CÍVEIS REUNIDAS DE DIREITO PÚ...</td>
       <td>None</td>
@@ -926,13 +954,13 @@ O
       <td>0</td>
       <td>DecisaoMonocratica</td>
       <td>Vistos etc.\nMandado de segurança impetrado po...</td>
+      <td>Vistos etc.\nMandado de segurança impetrado po...</td>
       <td>(TJ-MT, Mandado de Segurança 0037238-56.2012.8...</td>
       <td>0037238-56.2012.8.11.0000</td>
       <td>Mandado de Segurança</td>
       <td>Mandado de Segurança</td>
       <td>PROCESSO CÍVEL E DO TRABALHO\Processo de Conhe...</td>
       <td>Cível</td>
-      <td>LUIZ CARLOS DA COSTA</td>
       <td>...</td>
       <td>TURMA DE CÂMARAS CÍVEIS REUNIDAS DE DIREITO PÚ...</td>
       <td>None</td>
@@ -947,7 +975,7 @@ O
     </tr>
   </tbody>
 </table>
-<p>3 rows × 21 columns</p>
+<p>3 rows × 22 columns</p>
 </div></div></div>
 </div>
 </section>
@@ -962,7 +990,7 @@ O
 
 <span class="n">df</span> <span class="o">=</span> <span class="n">tjmt</span><span class="o">.</span><span class="n">cjsg_parse</span><span class="p">(</span><span class="n">brutos</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Parsed shape: </span><span class="si">{</span><span class="n">df</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">df</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="s1">'inteiro_teor'</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -970,10 +998,7 @@ O
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Pages downloaded: 1
 Keys in response: ['value', 'errorMessage', 'success']
 
-Parsed shape: (10, 21)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>HTTP 403 em GET https://hellsgate.tjmt.jus.br/jurisprudencia/consulta (tentativa 1/3). Aguardando 2.00s.
+Parsed shape: (10, 22)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -1160,6 +1185,7 @@ Parsed shape: (10, 21)
 <li><a class="reference internal" href="#busca-basica">Busca básica</a></li>
 <li><a class="reference internal" href="#colunas-disponiveis">Colunas disponíveis</a></li>
 <li><a class="reference internal" href="#ver-uma-ementa">Ver uma ementa</a></li>
+<li><a class="reference internal" href="#o-texto-inteiro">O texto inteiro</a></li>
 <li><a class="reference internal" href="#filtros">Filtros</a></li>
 <li><a class="reference internal" href="#outros-tipos-de-decisao">Outros tipos de decisão</a></li>
 <li><a class="reference internal" href="#baixar-e-ler-em-etapas-separadas">Baixar e ler em etapas separadas</a></li>

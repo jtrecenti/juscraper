@@ -606,7 +606,15 @@ fim. O dia que sozinho passa do teto vem até o teto.</p>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por documento, com as datas em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>, vazias</dt><dd><p>quando a API grava 01/01/0001 no lugar da que falta. <code class="docutils literal notranslate"><span class="pre">id</span></code> vem
 <code class="docutils literal notranslate"><span class="pre">0</span></code> nas decisões monocráticas antigas (<code class="docutils literal notranslate"><span class="pre">origem=&quot;Proteus&quot;</span></code>); para
-deduplicar, use <code class="docutils literal notranslate"><span class="pre">uuid</span></code>.</p>
+deduplicar, use <code class="docutils literal notranslate"><span class="pre">uuid</span></code>. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, sem
+HTML e com um parágrafo por linha: nos acórdãos, com o relatório e o
+voto; nas decisões monocráticas, que a API manda sem o acórdão, o
+mesmo texto de <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, que nelas é a decisão inteira. Parte das
+monocráticas do PJe vem da API sem texto, e o portal não tem outra
+rota para ele: <code class="docutils literal notranslate"><span class="pre">ementa</span></code> sai vazia e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, nulo. Em
+24/12/2026, eram assim as 3.451 monocráticas com publicação em
+01/01/0001 e até 980 das 5.802 publicadas em março de 2024 (as que
+a busca por “decisão” não acha).</p>
 </dd>
 </dl>
 </p>
@@ -726,7 +734,7 @@ deduplicar, use <code class="docutils literal notranslate"><span class="pre">uui
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f7ad4906200&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f65b03fe200&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -747,7 +755,7 @@ deduplicar, use <code class="docutils literal notranslate"><span class="pre">uui
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 10000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f7ad4906340&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f65b03fe340&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

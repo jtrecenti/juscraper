@@ -821,6 +821,13 @@
 <p><strong>O efeito na pesquisa.</strong> Em 30/11/2026, 79 das 100 primeiras decisões da busca “apostas online” vinham com a frase. Em 16/12/2026, 11 das 80 primeiras decisões julgadas de 10 a 13/03/2025 vinham assim, e nenhuma das 80 primeiras julgadas de 1º a 5/12/2026. Quem conta, classifica ou lê as ementas sem separar essas linhas trata a frase do portal como decisão, e a mesma busca, repetida meses depois, traz ementas que antes não vinham.</p>
 <p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/905">#905</a> e <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1112">#1112</a> (TJPR; medição de 16/12/2026). O juscraper devolve essas ementas vazias e avisa quantas linhas vieram assim.</p>
 </section>
+<section id="decisao-monocratica-sem-o-texto">
+<h3>Decisão monocrática sem o texto<a class="headerlink" href="#decisao-monocratica-sem-o-texto" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> Na busca de jurisprudência do TJMT, parte das decisões monocráticas do PJe, o sistema atual do tribunal, vem sem texto nenhum: os dois campos de texto da resposta, o da ementa e o do inteiro teor, vêm vazios. Nas demais monocráticas, o campo da ementa traz a decisão inteira. O site não tem outro caminho para o texto, porque a página da busca só consulta essa mesma resposta, e procurar no inteiro teor ou em todos os campos não muda nada. Em 24/12/2026, vinham assim as 3.451 monocráticas com a data de publicação 01/01/0001 (ver “Datas impossíveis”, acima). Das 5.802 monocráticas publicadas em março de 2024, as 20 primeiras da busca sem termo vinham sem texto; a busca por “decisão” no mesmo mês achava 4.822, todas com o texto. Até 980 (17%) ficavam, então, sem ele.</p>
+<p><strong>Por que passa despercebido.</strong> A linha traz processo, classe, relator, órgão julgador e datas, como as demais, e entra na contagem.</p>
+<p><strong>O efeito na pesquisa.</strong> Quem classifica as monocráticas pelo texto perde parte delas sem saber o que decidiram. Quem procura um termo não as acha, e a busca com termo conta menos decisões que a busca sem termo do mesmo período.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1328">#1328</a> (sondagens de 24/12/2026). O juscraper entrega essas linhas com a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vazia e o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> nulo.</p>
+</section>
 <section id="movimentacoes-atras-de-um-botao">
 <h3>Movimentações atrás de um botão<a class="headerlink" href="#movimentacoes-atras-de-um-botao" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que os sistemas fazem.</strong> No TJSP, as movimentações do processo passaram a aparecer só depois do clique em “Exibir movimentações”, cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.</p>
@@ -1139,6 +1146,7 @@
 <li><a class="reference internal" href="#relator-que-nao-e-o-relator">Relator que não é o relator</a></li>
 <li><a class="reference internal" href="#linha-de-sentenca-sem-a-sentenca">Linha de sentença sem a sentença</a></li>
 <li><a class="reference internal" href="#ementa-pendente-de-liberacao-no-lugar-do-texto">Ementa “pendente de liberação” no lugar do texto</a></li>
+<li><a class="reference internal" href="#decisao-monocratica-sem-o-texto">Decisão monocrática sem o texto</a></li>
 <li><a class="reference internal" href="#movimentacoes-atras-de-um-botao">Movimentações atrás de um botão</a></li>
 <li><a class="reference internal" href="#o-sorteio-do-processo-escondido-no-campo-da-data">O sorteio do processo escondido no campo da data</a></li>
 <li><a class="reference internal" href="#partes-atras-do-botao-mais">Partes atrás do botão “Mais”</a></li>
