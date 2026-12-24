@@ -39,9 +39,7 @@ def build_cjsg_payload(inp: InputCJSGTJDFT, pagina: int) -> dict:
 
     A API conta as páginas a partir de 0, e ``cjsg_download`` subtrai 1 da
     página 1-based. ``retornaInteiroTeor`` traz o texto dos acórdãos, que sem
-    ele vêm só com a ementa e a linha do resultado; em 24/12/2026, a página
-    ficava de 1,03 a 2,4 vezes maior (até 2,2 MB nas de 40) e levava até 0,5 s
-    a mais, com o mesmo total e os mesmos registros. Compartilhado com o script de captura offline, para que os
+    ele vêm só com a ementa e a linha do resultado. Compartilhado com o script de captura offline, para que os
     dois sigam o mesmo contrato.
     """
     return {
