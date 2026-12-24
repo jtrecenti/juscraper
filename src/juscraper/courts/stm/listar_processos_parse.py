@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
+from ...common.texto import texto_em_paragrafos
 from ...core.tabelas import coerce_br_date_and_datetime_columns
 from .parse import desfazer_windows_1252, levantar_se_bloqueio
 
@@ -102,10 +103,8 @@ _NUMERO_DO_ASSUNTO = re.compile(r"^\d+\)\s*")
 
 
 def _texto(fragmento: str) -> str | None:
-    """Texto de um pedaço de HTML: sem tags, com as entidades desfeitas e os espaços reduzidos."""
-    texto = htmlmod.unescape(_TAG.sub(" ", _BR.sub("\n", fragmento)))
-    linhas = (" ".join(linha.split()) for linha in texto.split("\n"))
-    return "\n".join(linha for linha in linhas if linha) or None
+    """Texto de um pedaço de HTML: sem tags, com as entidades desfeitas e um parágrafo por linha."""
+    return texto_em_paragrafos(htmlmod.unescape(_TAG.sub(" ", _BR.sub("\n", fragmento))))
 
 
 def paineis(html: str) -> list[str]:

@@ -9,6 +9,8 @@ nenhum sample.
 
 from __future__ import annotations
 
+import base64
+import json
 import re
 from pathlib import Path
 
@@ -24,6 +26,8 @@ from tests.fixtures.capture._pseudonimizar import (
     casa_com,
     familias_de,
     fica_no_sample,
+    juntar_base64,
+    ler,
     nomes_antes_da_oab,
     nomes_antes_do_cpf,
     nomes_pje_html,
@@ -33,6 +37,7 @@ from tests.fixtures.capture._pseudonimizar import (
     pdf_ficticio,
     preparar_jurisprudencia,
     pseudonimizar_lote,
+    separar_base64,
     trocar_pdf,
     zerar_documentos,
     zerar_oab_sem_rotulo,
@@ -174,6 +179,89 @@ def test_nome_real_de_volta_reprova(familia) -> None:
 
     assert NOME_REAL in nomes_reais(caminho, mutado)
     assert pseudonimizar_lote({caminho: mutado})[caminho] != mutado
+
+
+def _sample_com_ficticio_em_base64(familia) -> tuple[Path, str]:
+    for caminho in COBERTOS:
+        if familia.cobre(caminho):
+            texto = ler(caminho.read_bytes())[0]
+            if any(PROTEGIDOS[1] in embutido.texto for embutido in separar_base64(caminho, texto)[1]):
+                return caminho, texto
+    pytest.fail(f"nenhum sample da família {familia.nome} traz um nome fictício no HTML em Base64")
+
+
+@pytest.mark.parametrize(
+    "familia", [familia for familia in FAMILIAS if familia.campos_base64], ids=lambda familia: familia.nome
+)
+def test_nome_real_escondido_em_base64_reprova(familia) -> None:
+    """A guarda lê o HTML em Base64 dos ``campos_base64``: o nome real que volta a ele também reprova."""
+    caminho, texto = _sample_com_ficticio_em_base64(familia)
+    moldura, embutidos = separar_base64(caminho, texto)
+    mutado = juntar_base64(
+        moldura, [embutido.recodificado(embutido.texto.replace(PROTEGIDOS[1], NOME_REAL)) for embutido in embutidos]
+    ).encode()
+
+    assert NOME_REAL.encode() not in mutado
+    assert NOME_REAL in nomes_reais(caminho, mutado)
+    pronto = pseudonimizar_lote({caminho: mutado})[caminho]
+    assert pronto != mutado
+    assert all(NOME_REAL not in embutido.texto for embutido in separar_base64(caminho, pronto.decode())[1])
+
+
+# Um sample de jurisprudência que não existe: a família vem do caminho.
+_SAMPLE_COM_BASE64 = TESTS / "tjrs" / "samples" / "cjsg" / "base64_sintetico.json"
+
+
+def _json_com_html(html: str, *, ementa: str, fim: str = "\r\n") -> bytes:
+    documento = base64.b64encode(html.encode("latin-1")).decode("ascii") + fim
+    dados = {"docs": [{"ementa": ementa, "documento_text": documento}]}
+    return json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def test_html_em_base64_e_pseudonimizado_com_os_ficticios_do_json() -> None:
+    """O nome no HTML em Base64 e no JSON vira o mesmo fictício; o HTML volta ao Base64 no encoding e com o fim."""
+    html = (
+        "<p>APELANTE: JOANA EXEMPLAR TEIXEIRA</p>"
+        "<p>Ação de cobrança. Dr. Otavio Zanetti Quintela, OAB/RS 43.973</p>"
+    )
+    conteudo = _json_com_html(html, ementa="Recurso de Joana Exemplar Teixeira.")
+
+    pronto = json.loads(pseudonimizar_lote({_SAMPLE_COM_BASE64: conteudo})[_SAMPLE_COM_BASE64])
+
+    doc = pronto["docs"][0]
+    assert doc["ementa"] == "Recurso de Parte Ficticia 1."
+    assert doc["documento_text"].endswith("\r\n")
+    assert base64.b64decode(doc["documento_text"]).decode("latin-1") == (
+        "<p>APELANTE: Parte Ficticia 1</p><p>Ação de cobrança. Dr. Advogado Ficticio 1, OAB/RS 00.000</p>"
+    )
+
+
+@pytest.mark.parametrize(
+    "documento",
+    [
+        pytest.param("Vistos.\r\nIntimem-se.", id="texto_puro"),
+        pytest.param("Veranexo", id="base64_que_nao_da_html"),
+        pytest.param(base64.b64encode(b"<p>APELANTE: JOANA</p>").decode()[:12] + "...", id="base64_cortado"),
+    ],
+)
+def test_valor_que_nao_e_html_em_base64_fica_no_json(documento: str) -> None:
+    texto = json.dumps({"documento_text": documento})
+
+    assert separar_base64(_SAMPLE_COM_BASE64, texto) == (texto, [])
+
+
+def test_html_em_base64_sem_troca_volta_byte_a_byte() -> None:
+    """Sem nome a trocar, o valor fica como estava, com as quebras de linha do Base64."""
+    documento = base64.encodebytes(("<p>" + "Ação de cobrança. " * 20 + "</p>").encode("latin-1")).decode("ascii")
+    texto = json.dumps({"documento_text": documento})
+
+    moldura, embutidos = separar_base64(_SAMPLE_COM_BASE64, texto)
+
+    assert len(embutidos) == 1
+    assert embutidos[0].encoding == "latin-1"
+    assert juntar_base64(moldura, [embutidos[0].recodificado(embutidos[0].texto)]) == texto
+    conteudo = texto.encode()
+    assert pseudonimizar_lote({_SAMPLE_COM_BASE64: conteudo})[_SAMPLE_COM_BASE64] == conteudo
 
 
 def test_troca_o_nome_em_toda_grafia() -> None:

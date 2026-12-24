@@ -1,12 +1,11 @@
 """Lê as respostas da pesquisa de jurisprudência do TJRS."""
 import binascii
 import json
-import re
 
 import pandas as pd
 
 from juscraper.common.cnj import format_cnj
-from juscraper.common.texto import html_para_texto, normalizar_texto
+from juscraper.common.texto import html_para_texto, texto_em_paragrafos
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
 from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
@@ -62,8 +61,6 @@ def clean_value(val: object) -> object:
 
 #: ``<fieldSet`` em Base64: o começo de ``documento_text`` em todas as 158 decisões do eproc vistas em 24/12/2026.
 FIELDSET_EM_BASE64 = "PGZpZWxkU2V0"
-# ``<?xml ...?>`` abre o HTML de cada peça; ``html_para_texto`` só tira tag que começa por letra, ``/`` ou ``!``.
-_DECLARACAO_XML_RE = re.compile(r"<\?xml[^>]*\?>")
 
 
 def _inteiro_teor(documento: object) -> str | None:
@@ -83,9 +80,8 @@ def _inteiro_teor(documento: object) -> str | None:
             html = decodificar_html(binascii.a2b_base64(compacto, strict_mode=True))
         except binascii.Error:
             return None
-        return html_para_texto(_DECLARACAO_XML_RE.sub("", html)) or None
-    linhas = (" ".join(linha.split()) for linha in normalizar_texto(documento).split("\n"))
-    return "\n".join(linha for linha in linhas if linha) or None
+        return html_para_texto(html) or None
+    return texto_em_paragrafos(documento)
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.

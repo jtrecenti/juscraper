@@ -12,6 +12,7 @@ from juscraper.common.texto import (
     desfazer_mojibake,
     html_para_texto,
     normalizar_texto,
+    texto_em_paragrafos,
     traduzir_c1_cp1252,
 )
 from juscraper.core.tabelas import (
@@ -211,6 +212,32 @@ class TestHtmlParaTexto:
     def test_trecho_sem_fechamento_vai_ate_o_fim(self, html):
         assert html_para_texto(html) == "Texto."
 
+    def test_tag_cortada_depois_de_imagem_em_data_uri(self):
+        """A tag cortada no fim sai também depois de uma imagem ``data:`` de alguns MB, inteira ou cortada."""
+        imagem = '<img src="data:image/png;base64,' + "iVBORw0KGgo" * 300_000
+        assert html_para_texto(f"<p>Texto.</p>{imagem}\"><p>Fim.</p><p dir=\"ltr\" s") == "Texto.\nFim."
+        assert html_para_texto(f"<p>Texto.</p>{imagem}") == "Texto."
+
+    @pytest.mark.parametrize(
+        "instrucao",
+        [
+            '<?xml version="1.0" encoding="ISO-8859-1"?>',
+            '<?xml:namespace prefix = o ns = "urn:schemas-microsoft-com:office:office" />',
+        ],
+        ids=["declaracao_xml", "namespace_do_word"],
+    )
+    def test_instrucao_de_processamento_some(self, instrucao):
+        """``<?...>`` não aparece no navegador: a declaração XML do eproc do TJRS e o namespace do Word."""
+        html = f"{instrucao}<p>Poder{instrucao} Judiciário</p>"
+        assert html_para_texto(html) == "Poder Judiciário"
+        assert clean_html(html) == "Poder Judiciário"
+
+    def test_instrucao_de_processamento_cortada_no_fim(self):
+        assert html_para_texto('<p>Texto.</p><?xml versi') == "Texto."
+
+    def test_interrogacao_depois_de_menor_que_sem_fechar_fica(self):
+        assert html_para_texto("<p>a <? b</p>") == "a <? b"
+
     def test_celulas_separadas_por_espaco(self):
         assert html_para_texto("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>") == "a b\nc"
 
@@ -220,6 +247,23 @@ class TestHtmlParaTexto:
 
     def test_html_sem_texto_vira_string_vazia(self):
         assert html_para_texto("<p>&nbsp;</p>") == ""
+
+
+class TestTextoEmParagrafos:
+    def test_um_paragrafo_por_linha(self):
+        assert texto_em_paragrafos("Vistos.\r\n\r\n   Intimem-se \t as partes.\rFim.\n") == (
+            "Vistos.\nIntimem-se as partes.\nFim."
+        )
+
+    def test_normaliza_e_nao_le_html(self):
+        """Ao contrário de ``html_para_texto``, ``<...>`` e entidades ficam como vieram."""
+        assert texto_em_paragrafos("<Intimem-se>\xa0as partes,\u200b &sect 2º\xad.") == (
+            "<Intimem-se> as partes, &sect 2º."
+        )
+
+    @pytest.mark.parametrize("vazio", [None, "", "   ", " \r\n\t\xa0\n"])
+    def test_sem_texto_devolve_none(self, vazio):
+        assert texto_em_paragrafos(vazio) is None
 
 
 class TestCleanDocumentText:
