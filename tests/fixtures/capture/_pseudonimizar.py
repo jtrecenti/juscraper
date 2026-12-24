@@ -63,15 +63,20 @@ O nome com " E " no meio não se parte: o sobrenome de uma palavra é do nome de
 razão social fica pela palavra de empresa ("AGRICULTURA E PECUARIA LTDA"). Os campos de metadado da busca (os temas
 do Falcão, as facetas e agregações) não são lidos.
 
-Limites: um nome citado em texto livre, sem papel processual, sem CPF ou registro profissional ao lado e fora da
-tabela de partes, só sai pelo corte ou pela troca manual (como as visitantes citadas numa ementa do TJSC); a string
-solta numa lista do JSON (``"ementa": ["..."]``) não é lida pelo extrator, só pela troca; a lista de partes sem número
-e com linha em branco entre os nomes rende só o primeiro (os advogados, a OAB depois de cada um acha); a razão social
-com " E " no meio e sem palavra de empresa antes dele ("FANTASIA E PECUARIA LTDA") sai como pessoa e empresa, porque
-não se distingue de "FULANA E CLARO S.A."; o cabeçalho antigo do TJDFT, de antes do PJe, que lista as partes sem
-papel, não é lido (nenhum sample o tem); sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa pela
-conferência quando aparece sozinho; o procurador é trocado como representante sem distinguir parte privada de ente
-público.
+Limites: um nome citado em texto livre, sem papel processual, sem CPF ou registro profissional ao lado e fora da tabela
+de partes, só sai pelo corte ou pela troca manual (como as visitantes citadas numa ementa do TJSC); a string solta numa
+lista do JSON (``"ementa": ["..."]``) não é lida pelo extrator nem pela conferência de sobras, só pela troca (medido em
+24/12/2026 nos 52 samples JSON cobertos com string em lista: elas trazem magistrados, como o relator nas ``pessoas`` do
+TJPA e o "Relator:" nas ementas do TJRS, assunto, legislação e datas, e nenhum nome de parte ou advogado; lê-las todas
+multiplica o texto legível do TJRS por 13 e só traz falsos positivos); a lista de partes sem número e com linha em
+branco entre os nomes rende só o primeiro (os advogados, a OAB depois de cada um acha); a razão social com " E " no meio
+e sem palavra de empresa antes dele ("FANTASIA E PECUARIA LTDA") sai como pessoa e empresa, porque não se distingue de
+"FULANA E CLARO S.A."; o cabeçalho antigo do TJDFT, de antes do PJe, que lista as partes sem papel, não é lido (nenhum
+sample o tem); sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa pela conferência quando aparece sozinho; o
+procurador é trocado como representante sem distinguir parte privada de ente público.
+
+A área está fechada (24/12/2026, depois da #1354): PR novo nela só corrige nome real vazado num sample, com o teste
+fictício em ``tests/test_samples_pseudonimizados.py`` que falha antes da correção. O resto fica como os limites acima.
 
 Para pseudonimizar samples já gravados, cujo processo não se pode mais
 capturar::
