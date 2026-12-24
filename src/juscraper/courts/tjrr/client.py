@@ -80,7 +80,13 @@ class TJRRScraper(CjsgScraper[InputCJSGTJRR]):
 
         Returns:
             Acórdãos e monocráticas juntos; ``tipo_decisao`` diz de que tabela
-                veio a linha (``"acordao"`` ou ``"monocratica"``).
+                veio a linha (``"acordao"`` ou ``"monocratica"``). O texto
+                inteiro do acórdão, até a assinatura do relator, vem em
+                ``inteiro_teor``, sem pedido a mais, com as quebras de linha
+                que o portal marca: de 2015 a 2025, uma por linha do texto;
+                em parte dos de 2026, nenhuma. Ficam sem ``inteiro_teor``
+                as monocráticas, cujo texto o portal só serve em PDF, e os
+                processos em segredo de justiça, que vêm sem o texto.
 
         Examples: Exemplo
             >>> import juscraper as jus
