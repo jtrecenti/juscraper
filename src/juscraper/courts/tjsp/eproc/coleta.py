@@ -12,7 +12,9 @@ valores devolve a soma deles), e o valor acima de 100 vira um pedaço só dele,
 partido pelo campo seguinte. O campo cujas contagens não somam o total do
 pedaço (decisão sem o campo, ou contada em dois valores) é pulado; a escolha
 e a conferência do pedaço contra a faceta são as de :mod:`juscraper.utils.facetas`,
-comuns com a subdivisão do dia do TJPA. Por isso a
+comuns com a subdivisão do dia do TJPA. O filtro que quem usa pediu
+(``BuscaNoEproc.filtro``) vai em todos os pedidos, e o campo dele também parte
+o pedaço quando tem mais de um valor. Por isso a
 coleta é própria, e não a divisão por data comum
 (:mod:`juscraper.utils.divisao`), que só parte até o dia.
 
@@ -45,6 +47,7 @@ from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultad
 from ....utils.pagination.chaves import chave_da_janela
 from ....utils.pagination.laco import OpcoesDoLaco
 from .busca import RESULTADOS_POR_PAGINA, URL, BuscaNoEproc, Periodo, corpo_da_busca
+from .filtros import conferir_filtro, rotulo_dos_filtros
 from .parse import CAMPOS_DA_DIVISAO, COLUNAS, TRIBUNAL, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_pagina
 
 if TYPE_CHECKING:
@@ -54,13 +57,6 @@ if TYPE_CHECKING:
 
 Pedir = Callable[[list[tuple[str, str]]], bytes]
 """Faz o ``POST`` do corpo e devolve a resposta em bytes, já espaçada da anterior."""
-
-_ROTULO_DO_CAMPO = {
-    "des_orgao": "órgão julgador",
-    "classe_processo_facet": "classe",
-    "assunto_principal": "assunto",
-    "relator": "relator",
-}
 
 
 def dia_da_pasta(texto: object) -> date:
@@ -170,12 +166,7 @@ class Pedaco:
         datas = f"de {self.inicio:%d/%m/%Y}"
         if self.fim != self.inicio:
             datas += f" a {self.fim:%d/%m/%Y}"
-        filtros = "".join(
-            f", {_ROTULO_DO_CAMPO.get(campo, campo)} {valores[0]!r}"
-            + (f" e mais {len(valores) - 1}" if len(valores) > 1 else "")
-            for campo, valores in self.filtros
-        )
-        return f"o pedaço {datas}{filtros}"
+        return ", ".join(filter(None, [f"o pedaço {datas}", rotulo_dos_filtros(self.filtros)]))
 
 
 def _total_gravado(pedaco: Pedaco, parte: Retomada) -> int:
@@ -270,6 +261,8 @@ class ColetaNoEproc:
         return self._coletar_filhos(pedaco, parte, total, filhos, dividido_agora=True)
 
     def _conferir_esperado(self, pedaco: Pedaco, total: int, *, contado_agora: bool) -> None:
+        if pedaco == Pedaco(self.inicio, self.fim):
+            conferir_filtro(self.busca.filtro, total)
         if pedaco.esperado is None:
             return
         if contado_agora:
@@ -301,7 +294,7 @@ class ColetaNoEproc:
         facetas = (
             Faceta(campo, contagens, completa=True)
             for campo in CAMPOS_DA_DIVISAO
-            if (contagens := pagina.facetas.get(campo, {})) and sum(contagens.values()) == pagina.total
+            if (contagens := self._contagens(campo, pagina)) and sum(contagens.values()) == pagina.total
         )
         faceta = escolher_faceta(facetas, {campo for campo, _ in pedaco.filtros})
         if faceta is None:
@@ -310,6 +303,12 @@ class ColetaNoEproc:
             Pedaco(pedaco.inicio, pedaco.fim, (*pedaco.filtros, (faceta.campo, valores)), esperado=soma)
             for valores, soma in agrupar(faceta.valores)
         ]
+
+    def _contagens(self, campo: str, pagina: PaginaDoEproc) -> dict[str, int]:
+        """A faceta do campo; a do campo já filtrado ignora o próprio filtro, e fica só com os valores dele."""
+        contagens = pagina.facetas.get(campo, {})
+        pedidos = self.busca.filtro.valores.get(campo)
+        return contagens if pedidos is None else {valor: contagens.get(valor, 0) for valor in pedidos}
 
     # ------------------------------------------------------------------ folhas
 
@@ -357,7 +356,9 @@ def pagina_do_eproc(
     bruto = pedir(corpo_da_busca(busca, periodo, pagina=numero))
     if pasta_bruta is not None:
         gravar_arquivo(bruto, pasta_bruta / f"pagina_{numero}.html")
-    return ler_pagina(bruto, pagina=numero, url=URL)
+    pagina = ler_pagina(bruto, pagina=numero, url=URL)
+    conferir_filtro(busca.filtro, pagina.total)
+    return pagina
 
 
 def baixar_paginas_do_eproc(

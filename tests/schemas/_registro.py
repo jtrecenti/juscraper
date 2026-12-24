@@ -36,7 +36,8 @@ _TABELA_COBERTURA = carregar_script(
 
 _LOOKUP = (
     "devolve a tabela de codigos do formulario do portal; so recebe um literal "
-    "(``grau``, ``tribunal``), e um ``Input*`` seria cerimonia sem validacao (refs #228)"
+    "(``grau``, ``tribunal``), e um ``Input*`` seria cerimonia sem validacao (refs #228); "
+    "``listar_facetas_eproc`` valida os filtros pelos schemas do ``cjpg`` e do ``cjsg``"
 )
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"

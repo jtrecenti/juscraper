@@ -19,7 +19,6 @@ from urllib.parse import parse_qs
 import pandas as pd
 import pytest
 import responses
-from responses.matchers import urlencoded_params_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
@@ -41,6 +40,8 @@ from juscraper.courts.tjsp.eproc.busca import (
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEprocInesperadaError, ler_pagina
 from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import corpo_enviado, load_sample_bytes
+from tests.tjsp._eproc import enviado as _corpo_enviado
+from tests.tjsp._eproc import responder as _responder
 
 CJSG_DO_ESAJ = "https://esaj.tjsp.jus.br/cjsg"
 DIA = date(2026, 12, 1)
@@ -65,18 +66,6 @@ COLUNAS_CJPG = {
 
 def _sample(caminho: str) -> bytes:
     return load_sample_bytes("tjsp", caminho)
-
-
-def _responder(caminho: str, corpo: list[tuple[str, str]] | None = None) -> None:
-    responses.add(
-        responses.POST, URL, body=_sample(caminho), status=200,
-        content_type="text/html; charset=iso-8859-1",
-        match=[urlencoded_params_matcher(dict(corpo), allow_blank=True)] if corpo is not None else [],
-    )
-
-
-def _corpo_enviado(numero: int) -> dict[str, list[str]]:
-    return parse_qs(str(responses.calls[numero].request.body), keep_blank_values=True)
 
 
 def _responder_divisao() -> None:
@@ -137,7 +126,7 @@ def test_total_que_nao_bate_com_o_titulo_levanta():
 @responses.activate
 def test_cjsg_no_colegio_recursal(tjsp):
     busca = BuscaNoEproc(ORIGEM_COLEGIO_RECURSAL, "plano de saúde", tipo_documento=TIPO_ACORDAO)
-    _responder("cjsg/eproc_colegio_recursal.html", corpo_da_busca(busca, Periodo(DIA, date(2026, 12, 5))))
+    _responder("cjsg/eproc_colegio_recursal.html", corpo=corpo_da_busca(busca, Periodo(DIA, date(2026, 12, 5))))
     df = tjsp.cjsg(fonte="eproc", **COLEGIO)
     assert len(responses.calls) == 1
     assert len(df) == df["id_jurisprudencia"].nunique() == 38
@@ -151,7 +140,7 @@ def test_cjsg_no_colegio_recursal(tjsp):
 @responses.activate
 def test_cjsg_no_segundo_grau_com_monocraticas(tjsp):
     busca = BuscaNoEproc(ORIGEM_SEGUNDO_GRAU, "usucapião", tipo_documento="2")
-    _responder("cjsg/eproc_segundo_grau.html", corpo_da_busca(busca, Periodo(DIA, DIA)))
+    _responder("cjsg/eproc_segundo_grau.html", corpo=corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjsg("usucapião", fonte="eproc", tipo_decisao="monocratica", **DATAS_DO_DIA)
     assert len(df) == 34
 
@@ -159,7 +148,7 @@ def test_cjsg_no_segundo_grau_com_monocraticas(tjsp):
 @responses.activate
 def test_cjpg_usa_os_nomes_do_esaj(tjsp):
     busca = BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "usucapião")
-    _responder("cjpg/eproc_resultados.html", corpo_da_busca(busca, Periodo(DIA, DIA)))
+    _responder("cjpg/eproc_resultados.html", corpo=corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjpg("usucapião", fonte="eproc", **DATAS_DO_DIA)
     assert len(df) == 49
     assert set(df.columns) >= COLUNAS_CJPG
@@ -171,7 +160,7 @@ def test_cjpg_usa_os_nomes_do_esaj(tjsp):
 @responses.activate
 def test_cjpg_pelo_numero_do_processo(tjsp):
     busca = BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, processo="6100002-17.2026.8.26.0404")
-    _responder("cjpg/eproc_numero_sem_link.html", corpo_da_busca(busca, Periodo(DIA, DIA)))
+    _responder("cjpg/eproc_numero_sem_link.html", corpo=corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjpg(fonte="eproc", id_processo=" 6100002-17.2026.8.26.0404 ", **DATAS_DO_DIA)
     assert df["id_processo"].tolist() == ["6100002-17.2026.8.26.0404"]
 

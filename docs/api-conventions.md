@@ -257,6 +257,38 @@ Todos seguem uma regra só:
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
   ler lista nenhuma.
 
+No `cjpg` e no `cjsg` do TJSP com `fonte="eproc"`, os filtros pelo nome levam
+o sufixo `_eproc`: `assunto_eproc`, `classe_eproc`, `relator_eproc` e, no
+`cjpg`, `vara_eproc`, no `cjsg`, `orgao_julgador_eproc`. O sufixo os separa de
+`assunto`, `classe` e dos demais, que recebem o id do eSAJ e continuam só dele;
+com `fonte="esaj"` ou `"ambos"`, os `_eproc` levantam `ValidationError` (para
+filtrar nas duas fontes, faça uma chamada para cada uma). Também só com
+`fonte="eproc"`, `tipo_decisao="sentenca"` deixa no `cjpg` só as sentenças.
+
+O portal do eproc não publica a lista dos nomes à parte: ela vem com cada
+busca, e só com os nomes que têm alguma decisão nela. O raspador faz um pedido
+a mais para lê-la, sem guardá-la entre as buscas, e o nome que não tem decisão
+no período pedido também levanta `ValueError`. Ao coletar mês a mês, prefira uma
+chamada só com o período inteiro, que o raspador já divide.
+`listar_facetas_eproc()` mostra os nomes de uma busca com as contagens:
+
+```python
+tjsp = jus.scraper("tjsp")
+periodo = {"data_julgamento_inicio": "01/11/2026", "data_julgamento_fim": "30/11/2026"}
+facetas = tjsp.listar_facetas_eproc("dano moral", grau="1", tipo_decisao="sentenca", **periodo)
+assuntos = facetas[facetas["filtro"] == "assunto_eproc"]
+nomes = assuntos.loc[assuntos["valor"].str.contains("Inadimplentes"), "valor"].tolist()
+df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc=nomes, tipo_decisao="sentenca", **periodo)
+```
+
+Vários nomes no mesmo filtro trazem as decisões de qualquer um; filtros
+diferentes se combinam. Confira que `nomes` não está vazia: como nos demais
+filtros, a lista vazia é o mesmo que não filtrar, e a busca vem inteira.
+
+O portal bloqueia por horas o IP que pede depressa. Os pedidos ao eproc têm
+ao menos 3 s entre eles, mesmo com `sleep_time` menor; numa coleta grande, use
+um `sleep_time` maior e `retomada=`.
+
 Onde o portal filtra um só intervalo de datas e um seletor diz a que data
 ele se aplica (TJRR, TRF3), passar `data_julgamento_*` e `data_publicacao_*`
 juntos levanta `ValidationError`.

@@ -9,7 +9,7 @@ A API pública do TJSP diverge da dos cinco eSAJ-puros:
   limite de ``pesquisa``.
 - ``cjsg`` e ``cjpg`` buscam também no eproc (``fonte``): os schemas públicos
   juntam os do eSAJ e os do eproc (:mod:`juscraper.courts.tjsp.eproc.schemas`),
-  e o filtro que só o eSAJ entende é recusado quando a busca vai ao eproc.
+  e o filtro que só uma das fontes entende é recusado quando a busca vai à outra.
 - ``cpopg`` / ``cposg``: consulta processual pelas páginas do eSAJ. O
   ``cpopg`` usa os schemas da família
   (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`); o ``cposg``, os
@@ -36,7 +36,13 @@ from .._esaj.schemas import (
     OutputCJPGEsaj,
     OutputCJSGEsajBase,
 )
-from .eproc.schemas import InputCJPGEprocTJSP, InputCJSGEprocTJSP, OutputCJPGEprocTJSP, OutputCJSGEprocTJSP
+from .eproc.schemas import (
+    CAMPOS_DOS_FILTROS,
+    InputCJPGEprocTJSP,
+    InputCJSGEprocTJSP,
+    OutputCJPGEprocTJSP,
+    OutputCJSGEprocTJSP,
+)
 from .exceptions import QueryTooLongError, validate_pesquisa_length
 
 Fonte = Literal["esaj", "eproc", "ambos"]
@@ -71,15 +77,17 @@ class _PesquisaAte120(BaseModel):
 
 
 class _FonteDaBusca(BaseModel):
-    """Filtro ``fonte`` da busca e, quando ela vai ao eproc, as recusas antes da rede."""
+    """Filtro ``fonte`` da busca e as recusas, antes da rede, do filtro que uma das fontes não entende."""
 
-    # O filtro que só o eSAJ entende é recusado, e também a busca sem termo, sem
-    # número e sem data, que traria todas as decisões do eproc desde 2025 (no 1º
+    # O filtro que só uma fonte entende é recusado quando a busca vai à outra,
+    # que traria as decisões sem ele. No eproc, também a busca sem termo, sem
+    # número e sem data, que traria todas as decisões dele desde 2025 (no 1º
     # grau, cerca de 200 mil por mês, medido em 17/12/2026). ``fonte`` fica fora
     # da identidade da pasta de ``retomada`` (``exclude=True``): a pasta do eSAJ
     # gravada antes dele continua a mesma busca.
 
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ()
+    FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = ()
     NUMERO_NO_EPROC: ClassVar[str]
     """O campo do número do processo, que basta ao eproc como critério."""
 
@@ -89,18 +97,29 @@ class _FonteDaBusca(BaseModel):
         description="Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que "
         'estiver nos dois. Com ``"eproc"`` ou ``"ambos"``, o filtro que só o eSAJ entende (os ids de '
         "``listar_*`` e ``ementa``) levanta ``ValidationError`` antes de qualquer pedido, e também a busca sem "
-        "``pesquisa``, número nem data de julgamento.",
+        "``pesquisa``, número nem data de julgamento. Os filtros só do eproc (os ``*_eproc``) pedem "
+        '``fonte="eproc"``.',
     )
+
+    def _usados(self, nomes: tuple[str, ...]) -> list[str]:
+        return [nome for nome in nomes if getattr(self, nome, None) is not None]
 
     @model_validator(mode="after")
     def _filtros_da_fonte(self) -> Self:
+        do_eproc = self._usados(self.FILTROS_SO_DO_EPROC)
+        if do_eproc and self.fonte != "eproc":
+            raise ValueError(
+                f"{', '.join(do_eproc)}: filtro(s) que só o eproc entende, e a busca com fonte={self.fonte!r} vai ao "
+                "eSAJ. Use fonte='eproc', ou tire o filtro; para as duas fontes, faça uma chamada para cada uma, com "
+                "os filtros dela."
+            )
         if self.fonte == "esaj":
             return self
-        usados = [nome for nome in self.FILTROS_SO_DO_ESAJ if getattr(self, nome, None) is not None]
-        if usados:
+        if do_esaj := self._usados(self.FILTROS_SO_DO_ESAJ):
             raise ValueError(
-                f"{', '.join(usados)}: filtro(s) que só o eSAJ entende (IDs das árvores do eSAJ), e a busca com "
-                f"fonte={self.fonte!r} vai ao eproc. Use fonte='esaj', ou tire o filtro."
+                f"{', '.join(do_esaj)}: filtro(s) que só o eSAJ entende (IDs das árvores do eSAJ), e a busca com "
+                f"fonte={self.fonte!r} vai ao eproc. Use fonte='esaj', ou tire o filtro. O eproc filtra "
+                "pelo nome, com os filtros *_eproc."
             )
         numero = getattr(self, self.NUMERO_NO_EPROC, None)
         exigir_algum_criterio(
@@ -124,6 +143,7 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = (
         "ementa", "classe", "assunto", "comarca", "orgao_julgador", "relator", "juiz_prolator",
     )
+    FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = tuple(CAMPOS_DOS_FILTROS["cjsg"])
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
     numero_recurso: str | None = Field(
@@ -149,7 +169,7 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
 
     ENDPOINT_TJSP: ClassVar[str] = "CJPG"
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara", "relator")
-
+    FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = (*CAMPOS_DOS_FILTROS["cjpg"], "tipo_decisao")
     NUMERO_NO_EPROC: ClassVar[str] = "id_processo"
 
     id_processo: str | None = Field(

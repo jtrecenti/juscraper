@@ -64,13 +64,14 @@ ORDEM_CANONICA = ("cpopg", "cposg", "cjsg", "cjpg")
 # reprova o nome que nenhum raspador tem mais.
 CONFIGURACAO = frozenset({"set_download_path", "set_verbose"})
 AUTENTICACAO = frozenset({"auth", "auth_govbr"})
-# As listas de valores aceitos nos filtros (família eSAJ) e os catálogos do TSE.
+# As listas de valores aceitos nos filtros (família eSAJ e eproc do TJSP) e os catálogos do TSE.
 LISTAS_DE_VALORES = frozenset(
     {
         "listar_assuntos",
         "listar_classes",
         "listar_comarcas",
         "listar_eleicoes",
+        "listar_facetas_eproc",
         "listar_juizes_prolatores",
         "listar_normas",
         "listar_orgaos",
