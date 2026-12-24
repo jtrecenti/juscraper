@@ -4,6 +4,7 @@ A página 1 de ``"dano moral"`` (2025) pelo ``cjsg`` e as páginas 1 e 2 pelo
 ``cjsg_download`` são buscadas uma vez por módulo, nas fixtures; a página 1 crua
 é também a busca sem filtro contra a qual os testes de filtro contam.
 """
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -128,3 +129,22 @@ def test_cjsg_filtro_orgao_codigo(tjrj: TJRJScraper, brutos_1_e_2: list):
     assert set(tjrj.cjsg_parse(com)["orgao_julgador"]) == {
         "DECIMA SETIMA CAMARA DE DIREITO PRIVADO (ANTIGA 26ª CÂMARA CÍVEL)"
     }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("filtros", [{"tipo_monocratica": False}, {}, {"origem": "4"}], ids=["acordao", "mono", "voto"])
+def test_baixar_acordaos(tjrj: TJRJScraper, tmp_path, filtros):
+    """O PDF da primeira decisão da busca chega inteiro: do ``%PDF-`` ao ``%%EOF``."""
+    df = tjrj.cjsg(**BUSCA_2025, **filtros, paginas=1)
+    resultado = tjrj.baixar_acordaos(df[df["arq_ged"].notna()].head(1), diretorio=tmp_path)
+    assert list(resultado["motivo_falha"]) == [None]
+    pdf = Path(resultado["caminho_acordao"].iloc[0]).read_bytes()
+    assert pdf.startswith(b"%PDF-")
+    assert b"%%EOF" in pdf[-1024:]
+
+
+@pytest.mark.integration
+def test_baixar_acordao(tjrj: TJRJScraper, tmp_path):
+    """A chave de um acórdão de 2024 segue valendo sem refazer a busca."""
+    caminho = tjrj.baixar_acordao("0004CE35C2DDCD1C61C6476F3D33D9B16F9BC5175D1C4536", diretorio=tmp_path)
+    assert Path(caminho).read_bytes().startswith(b"%PDF-")
