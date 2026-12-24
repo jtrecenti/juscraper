@@ -2,8 +2,9 @@
 
 Cada número vai ao raspador do tribunal dele (:func:`~juscraper.common.cnj.tribunal_do_cnj`). O raspador de
 cada sigla vem da fábrica que a fachada passa (``jus.scraper``): a orquestração não conhece o registro dos
-raspadores. O laço de um tribunal por vez e o ``ColetaParcialError`` são os de ``jus.cjsg``
-(:mod:`juscraper.utils.varios_tribunais`).
+raspadores. A saída de cada um vai ao formato comum pela função que a classe dele declara em
+``PADRAO_DA_CONSULTA`` (:mod:`juscraper.utils.consulta_padrao`). O laço de um tribunal por vez e o
+``ColetaParcialError`` são os de ``jus.cjsg`` (:mod:`juscraper.utils.varios_tribunais`).
 """
 from __future__ import annotations
 
@@ -11,15 +12,30 @@ import inspect
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, NoReturn, TypeVar, cast
+from typing import Any, Literal, NoReturn, cast
+
+import pandas as pd
 
 from juscraper.common.avisos import avisar, listar_com_resto
-from juscraper.common.cnj import clean_cnj, tribunal_do_cnj
-from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_SEM_CONSULTA
-from juscraper.utils.varios_tribunais import Resultado, falha_parcial, pasta, um_tribunal_por_vez
-
-if TYPE_CHECKING:
-    import pandas as pd
+from juscraper.common.cnj import clean_cnj, cnj_formatado, tribunal_do_cnj
+from juscraper.core.exceptions import causa_original
+from juscraper.core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVO_ENTRADA_INVALIDA,
+    MOTIVO_RESPOSTA_INESPERADA,
+    MOTIVO_SEM_CONSULTA,
+    motivo_falha_ou_inesperada,
+)
+from juscraper.utils.consulta_padrao import CHAVE, COLUNAS_DAS_TABELAS, Padronizar, Tabelas
+from juscraper.utils.varios_tribunais import (
+    Resultado,
+    com_tribunal,
+    falha_parcial,
+    juntar_com_colunas,
+    lido,
+    pasta,
+    um_tribunal_por_vez,
+)
 
 Metodo = Literal["cpopg", "cposg"]
 
@@ -40,21 +56,22 @@ class Pedido:
 
 @dataclass
 class Roteamento:
-    """Os números pedidos, um por número, na ordem, e os raspadores dos tribunais que têm a consulta.
+    """Os números pedidos, um por número, na ordem, e o raspador e o formato de cada tribunal com a consulta.
 
-    ``sem_consulta`` leva a sigla do tribunal sem a consulta ao motivo, para o aviso.
+    ``sem_consulta`` leva a sigla do tribunal sem a consulta ao motivo, para o aviso; ``falhas``, a sigla
+    do tribunal que falhou ao motivo, para os números dele que não vieram.
     """
 
+    rotulo: str
     pedidos: list[Pedido] = field(default_factory=list)
     raspadores: dict[str, Any] = field(default_factory=dict)
+    padroes: dict[str, Padronizar] = field(default_factory=dict)
     sem_consulta: dict[str, str] = field(default_factory=dict)
+    falhas: dict[str, str] = field(default_factory=dict)
 
     def cnjs(self, sigla: str) -> list[str]:
         """Os CNJs a pedir ao tribunal, só com os dígitos, na ordem."""
         return [p.cnj for p in self.pedidos if p.tribunal == sigla and p.motivo_falha is None and p.cnj]
-
-
-_R = TypeVar("_R")
 
 
 def consultar_em_varios(
@@ -62,36 +79,39 @@ def consultar_em_varios(
     metodo: Metodo,
     processos: object,
     retomada: str | Path | None,
-    juntar: Callable[[Roteamento, list[Resultado]], _R],
     **parametros: object,
-) -> _R:
+) -> Tabelas:
     """O corpo de ``jus.cpopg`` e ``jus.cposg``, que documentam o comportamento.
 
     ``parametros`` são os informados (``download_pecas`` e ``diretorio``), repassados ao método de cada
-    tribunal; ``retomada`` vai a cada um como a subpasta com a sigla dele. ``juntar`` monta o retorno com os
-    pedidos e o resultado de cada tribunal (o ``ColetaParcialError`` no que falhou no meio).
+    tribunal; ``retomada`` e ``diretorio`` vão a cada um como a subpasta com a sigla dele.
     """
-    rotulo = f"jus.{metodo}()"
     roteamento = rotear(fabrica, metodo, processos)
-    _recusar_parametros_que_faltam(rotulo, metodo, roteamento.raspadores, parametros)
+    _recusar_parametros_que_faltam(roteamento.rotulo, metodo, roteamento.raspadores, parametros)
 
     def coletar(sigla: str, raspador: object) -> object:
-        return getattr(raspador, metodo)(roteamento.cnjs(sigla), **parametros, **pasta(retomada, sigla))
+        argumentos = {**parametros, **pasta(retomada, sigla)}
+        if (diretorio := parametros.get("diretorio")) is not None:
+            argumentos["diretorio"] = Path(str(diretorio)) / sigla.lower()
+        return getattr(raspador, metodo)(roteamento.cnjs(sigla), **argumentos)
 
-    resultados, falhas = um_tribunal_por_vez(rotulo, roteamento.raspadores, coletar)
-    _avisar_sem_pedido(rotulo, roteamento)
+    resultados, falhas = um_tribunal_por_vez(roteamento.rotulo, roteamento.raspadores, coletar)
+    for sigla, _, erro in falhas:
+        roteamento.falhas[sigla] = motivo_falha_ou_inesperada(causa_original(erro))
+    _avisar_sem_pedido(roteamento)
     if not falhas:
         return juntar(roteamento, resultados)
 
     def juntado() -> pd.DataFrame:
+        # ``ColetaParcialError`` tipa o resultado como tabela; aqui ele é o dicionário de tabelas, como no retorno.
         return cast("pd.DataFrame", juntar(roteamento, resultados))
 
-    raise falha_parcial(rotulo, resultados, falhas, retomada, juntado) from falhas[0][2]
+    raise falha_parcial(roteamento.rotulo, resultados, falhas, retomada, juntado) from falhas[0][2]
 
 
 def rotear(fabrica: Callable[[str], Any], metodo: Metodo, processos: object) -> Roteamento:
     """Os pedidos, sem repetir número, e os raspadores; o inválido e o de tribunal sem ``metodo`` ficam sem pedido."""
-    roteamento = Roteamento()
+    roteamento = Roteamento(rotulo=f"jus.{metodo}()")
     vistos: set[str] = set()
     for numero in _numeros(processos, metodo):
         tribunal = tribunal_do_cnj(numero)
@@ -123,7 +143,7 @@ def _numeros(processos: object, metodo: Metodo) -> list[object]:
 
 
 def _abrir_raspador(fabrica: Callable[[str], Any], metodo: Metodo, sigla: str, roteamento: Roteamento) -> None:
-    """Guarda o raspador da sigla, ou o motivo de ela ficar sem consulta: sem raspador ou sem ``metodo``."""
+    """Guarda o raspador e o formato da sigla, ou o motivo de ela ficar sem consulta: sem raspador ou sem ``metodo``."""
     try:
         raspador = fabrica(sigla.lower())
     except ValueError:
@@ -131,8 +151,10 @@ def _abrir_raspador(fabrica: Callable[[str], Any], metodo: Metodo, sigla: str, r
         roteamento.sem_consulta[sigla] = f"o juscraper não tem raspador do {sigla}"
         return
     consultar = getattr(raspador, metodo, None)
-    if callable(consultar) and not _so_levanta(consultar):
+    padronizar = getattr(type(raspador), "PADRAO_DA_CONSULTA", {}).get(metodo)
+    if callable(consultar) and not _so_levanta(consultar) and padronizar is not None:
         roteamento.raspadores[sigla] = raspador
+        roteamento.padroes[sigla] = padronizar
         return
     roteamento.sem_consulta[sigla] = f"o juscraper não tem o {metodo} do {sigla}"
     if callable(fechar := getattr(raspador, "close", None)):
@@ -166,7 +188,7 @@ def _recusar_parametros_que_faltam(
         )
 
 
-def _avisar_sem_pedido(rotulo: str, roteamento: Roteamento) -> None:
+def _avisar_sem_pedido(roteamento: Roteamento) -> None:
     """Um ``UserWarning`` com os números sem pedido: os inválidos e os de tribunal sem a consulta, com o motivo."""
     invalidos = [repr(p.numero) for p in roteamento.pedidos if p.motivo_falha == MOTIVO_ENTRADA_INVALIDA]
     partes = []
@@ -176,4 +198,73 @@ def _avisar_sem_pedido(rotulo: str, roteamento: Roteamento) -> None:
         quantos = sum(p.tribunal == sigla for p in roteamento.pedidos)
         partes.append(f"{quantos} do {sigla} ({MOTIVO_SEM_CONSULTA}: {motivo})")
     if partes:
-        avisar(f"{rotulo}: números sem pedido: " + "; ".join(partes) + ". Eles saem com o motivo em motivo_falha.")
+        avisar(
+            f"{roteamento.rotulo}: números sem pedido: " + "; ".join(partes)
+            + ". Eles saem em processos com o motivo em motivo_falha."
+        )
+
+
+def juntar(roteamento: Roteamento, resultados: list[Resultado]) -> Tabelas:
+    """As tabelas de todos os tribunais, cada uma com ``tribunal`` na frente e as linhas na ordem dos pedidos.
+
+    ``processos`` tem todo número pedido: o que o tribunal não devolveu (sem pedido, tribunal que
+    falhou) entra só com o número e o motivo.
+    """
+    por_tabela: dict[str, list[pd.DataFrame]] = {nome: [] for nome in COLUNAS_DAS_TABELAS}
+    for sigla, resultado in resultados:
+        # O parcial que não pôde ser lido vem vazio: os números do tribunal saem com o motivo da falha.
+        saida: object = lido(roteamento.rotulo, resultado, dict)
+        if isinstance(saida, dict) and not saida:
+            continue
+        for nome, tabela in roteamento.padroes[sigla](saida).items():
+            por_tabela.setdefault(nome, []).append(com_tribunal(tabela, sigla))
+    por_tabela["processos"].append(_sem_resposta(roteamento, por_tabela["processos"]))
+    posicao = _posicao_dos_pedidos(roteamento)
+    return {
+        nome: _na_ordem(juntar_com_colunas(tabelas, ("tribunal", *COLUNAS_DAS_TABELAS.get(nome, CHAVE))), posicao)
+        for nome, tabelas in por_tabela.items()
+    }
+
+
+def _id_cnj(pedido: Pedido) -> object:
+    """O número pedido como sai em ``id_cnj``: com a máscara, ou como veio no inválido."""
+    return cnj_formatado(pedido.numero) if pedido.cnj else pedido.numero
+
+
+def _sem_resposta(roteamento: Roteamento, processos: list[pd.DataFrame]) -> pd.DataFrame:
+    """As linhas dos números que nenhum tribunal devolveu, com o motivo, e a posição do pedido em ``_posicao``."""
+    devolvidos = {
+        (tribunal, id_cnj)
+        for tabela in processos
+        for tribunal, id_cnj in zip(tabela["tribunal"], tabela["id_cnj"], strict=True)
+    }
+    linhas = [
+        {
+            "tribunal": pedido.tribunal,
+            "id_cnj": _id_cnj(pedido),
+            "processo": None,
+            COLUNA_MOTIVO_FALHA: pedido.motivo_falha
+            or roteamento.falhas.get(pedido.tribunal or "", MOTIVO_RESPOSTA_INESPERADA),
+            "_posicao": posicao,
+        }
+        for posicao, pedido in enumerate(roteamento.pedidos)
+        if pedido.motivo_falha or (pedido.tribunal, _id_cnj(pedido)) not in devolvidos
+    ]
+    return pd.DataFrame(linhas, columns=None if linhas else ["tribunal", "id_cnj", "_posicao"])
+
+
+def _posicao_dos_pedidos(roteamento: Roteamento) -> dict[tuple[object, object], int]:
+    """A posição de cada número pedido válido, por ``(tribunal, id_cnj)``."""
+    return {(p.tribunal, _id_cnj(p)): posicao for posicao, p in enumerate(roteamento.pedidos) if p.cnj}
+
+
+def _na_ordem(tabela: pd.DataFrame, posicao: dict[tuple[object, object], int]) -> pd.DataFrame:
+    """As linhas na ordem dos pedidos, sem mudar a ordem das de um mesmo número."""
+    if tabela.empty:
+        return tabela.drop(columns="_posicao", errors="ignore")
+    chaves = zip(tabela["tribunal"], tabela["id_cnj"], strict=True)
+    ordem = pd.Series([posicao.get(chave, len(posicao)) for chave in chaves], index=tabela.index)
+    if "_posicao" in tabela:
+        ordem = pd.to_numeric(tabela["_posicao"]).fillna(ordem)
+    tabela = tabela.assign(_ordem=ordem).sort_values("_ordem", kind="stable")
+    return tabela.drop(columns=["_ordem", "_posicao"], errors="ignore").reset_index(drop=True)

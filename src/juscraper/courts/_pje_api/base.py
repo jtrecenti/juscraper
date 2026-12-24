@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
@@ -24,6 +24,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
 from ...core.tls import montar_tls_navegador
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...utils.consulta_padrao import Padronizar, padronizar_pje
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -57,6 +58,8 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     INPUT_CPOPG: type[CnjInputPJe]
     #: Schema dos argumentos do ``cposg`` (``extra="forbid"``).
     INPUT_CPOSG: type[CnjInputPJe]
+    #: Leva a saída do ``cpopg`` e do ``cposg`` ao formato comum de ``jus.cpopg`` e ``jus.cposg``.
+    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_pje, "cposg": padronizar_pje}
 
     def __init__(
         self,

@@ -38,6 +38,7 @@ EXCECOES = {
         "a lista dos valores de motivo_falha para quem usa a biblioteca; "
         "tests/test_docs_motivos_falha.py a confere com a tabela da documentação"
     ),
+    "__init__.py: cposg": "a fachada jus.cposg, para quem usa a biblioteca; o pacote não a chama",
 }
 
 

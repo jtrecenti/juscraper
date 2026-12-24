@@ -165,24 +165,34 @@ def _conferir_nos_schemas(
         raise ValueError("jus.cjsg(): a chamada foi recusada antes de qualquer pedido:\n" + "\n".join(recusas))
 
 
-def _com_tribunal(tabela: pd.DataFrame, sigla: str) -> pd.DataFrame:
+def com_tribunal(tabela: pd.DataFrame, sigla: str) -> pd.DataFrame:
     """A tabela com a coluna ``tribunal``, reservada à sigla, na frente, no lugar da que a tabela traga."""
     tabela = tabela.drop(columns="tribunal", errors="ignore")
     tabela.insert(0, "tribunal", sigla)
     return tabela
 
 
-def _juntar(tabelas: list[Resultado]) -> pd.DataFrame:
-    """Junta as tabelas com a coluna ``tribunal`` e :data:`COLUNAS_COMUNS` na frente, presentes mesmo vazias."""
-    lidas = [_com_tribunal(lido("jus.cjsg()", tabela, pd.DataFrame), sigla) for sigla, tabela in tabelas]
-    colunas = list(dict.fromkeys([*COLUNAS_COMUNS, *(coluna for tabela in lidas for coluna in tabela.columns)]))
-    junta = juntar_tabelas(lidas, pd.DataFrame())
+def juntar_com_colunas(tabelas: Iterable[pd.DataFrame], comuns: Iterable[str]) -> pd.DataFrame:
+    """Junta as tabelas com ``comuns`` na frente, presentes mesmo quando nenhuma tabela as traz.
+
+    Seguem as demais colunas, na ordem em que aparecem, vazias nas linhas das tabelas sem elas.
+    """
+    tabelas = list(tabelas)
+    colunas = list(dict.fromkeys([*comuns, *(coluna for tabela in tabelas for coluna in tabela.columns)]))
+    junta = juntar_tabelas(tabelas, pd.DataFrame())
     for coluna in colunas:
         if coluna not in junta.columns:
             # Coluna que só as tabelas vazias trazem: o ausente da de datas é ``NaT`` ("Datas na saída").
             vazio = pd.NaT if COLUNA_DE_DATA.fullmatch(coluna) else None
             junta[coluna] = pd.Series([vazio] * len(junta), index=junta.index, dtype=object)
     return _texto_ausente_como_none(junta[colunas])
+
+
+def _juntar(tabelas: list[Resultado]) -> pd.DataFrame:
+    """Junta as tabelas com a coluna ``tribunal`` e :data:`COLUNAS_COMUNS` na frente, presentes mesmo vazias."""
+    return juntar_com_colunas(
+        (com_tribunal(lido("jus.cjsg()", tabela, pd.DataFrame), sigla) for sigla, tabela in tabelas), COLUNAS_COMUNS
+    )
 
 
 def lido(rotulo: str, resultado: object, vazio: Callable[[], _T]) -> _T:

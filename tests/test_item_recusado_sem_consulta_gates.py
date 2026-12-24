@@ -9,6 +9,15 @@ import ast
 
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 
+ESCREVEM_O_MOTIVO = {
+    "core/failures.py": "define a constante",
+    "utils/consulta_em_lote.py": "o laço comum, que recusa o item pelo valido=",
+    "utils/processos_em_varios.py": (
+        "jus.cpopg e jus.cposg: o número inválido não tem tribunal, e portanto laço de raspador que o recuse"
+    ),
+}
+"""Os módulos que escrevem o motivo ``entrada_invalida``, com o porquê."""
+
 
 def _motivo_entrada_invalida(arvore: ast.Module) -> list[int]:
     """Linhas que escrevem o motivo ``entrada_invalida``: a constante (nome ou atributo) ou o literal."""
@@ -32,7 +41,7 @@ def test_entrada_invalida_so_pelo_laco_comum():
     fora = [
         f"{modulo}:{linha}"
         for modulo, arvore in arvores_do_pacote().items()
-        if modulo not in {"core/failures.py", "utils/consulta_em_lote.py"}
+        if modulo not in ESCREVEM_O_MOTIVO
         for linha in _motivo_entrada_invalida(arvore)
     ]
     assert not fora, f"Motivo entrada_invalida escrito fora do laço comum: {fora}"
