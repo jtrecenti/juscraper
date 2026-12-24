@@ -240,7 +240,7 @@ def test_html_em_base64_e_pseudonimizado_com_os_ficticios_do_json() -> None:
         pytest.param("Veranexo", id="base64_curto"),
         pytest.param(base64.b64encode(bytes(range(60))).decode(), id="base64_que_nao_da_html"),
         pytest.param(base64.b64encode(b"<\x01\x02" * 20).decode(), id="base64_binario_que_comeca_por_menor_que"),
-        pytest.param(base64.b64encode(b"<p>APELANTE: JOANA</p>").decode()[:12] + "...", id="base64_cortado"),
+        pytest.param(base64.b64encode(b"<p>APELANTE: JOANA EXEMPLAR</p>").decode()[:30] + "...", id="base64_cortado"),
     ],
 )
 def test_valor_que_nao_e_html_em_base64_fica_no_json(documento: str) -> None:
@@ -260,6 +260,39 @@ def test_html_em_base64_de_qualquer_campo_e_familia_e_lido() -> None:
     pronto = json.loads(pseudonimizar_lote({caminho: conteudo})[caminho])
     assert base64.b64decode(pronto["itens"][0]["anexos"][0]).decode() == (
         "<p>Ação de cobrança. Dr. Advogado Ficticio 1, OAB/RS 00.000</p>"
+    )
+
+
+@pytest.mark.parametrize(
+    "documento",
+    [
+        pytest.param(base64.b64encode(b"<b>Ana Lima</b>").decode(), id="curto"),
+        pytest.param(
+            base64.b64encode(b"<p>" + b"Vistos. " * 40 + b"Ana Lima\x0bfim</p>").decode(), id="controle_no_meio"
+        ),
+        pytest.param(base64.b64encode(b"<p>Ana Lima</p>").decode().replace("=", "\\u003d"), id="igual_escapado"),
+        pytest.param(base64.b64encode(b"<p>Ana Lima Exemplar</p>???").decode().replace("/", "\\/"), id="barra"),
+    ],
+)
+def test_html_em_base64_em_outra_grafia_e_lido(documento: str) -> None:
+    r"""O HTML curto, com um controle no meio e com os escapes do JSON (``\u003d``, ``\/``) também é decodificado."""
+    texto = '\ufeff{"documento_text": "' + documento + '"}'
+
+    (embutido,) = separar_base64(_SAMPLE_COM_BASE64, texto).embutidos
+    assert "Ana Lima" in embutido.texto
+
+
+def test_preparar_que_apaga_a_string_leva_o_html_embora() -> None:
+    """O ``preparar`` que troca a string inteira (o ``texto`` das comunicações) leva junto a marca do HTML."""
+    html = base64.b64encode(b"<p>Intimado Dr. Otavio Zanetti Quintela, OAB/RS 43.973</p>").decode()
+    caminho = TESTS / "comunica_cnj" / "samples" / "comunicacoes" / "base64_sintetico.json"
+    conteudo = json.dumps({"items": [{"texto": html, "outro": html}]}).encode()
+
+    pronto = json.loads(pseudonimizar_lote({caminho: conteudo})[caminho])
+
+    assert pronto["items"][0]["texto"].startswith("[texto omitido")
+    assert base64.b64decode(pronto["items"][0]["outro"]).decode() == (
+        "<p>Intimado Dr. Advogado Ficticio 1, OAB/RS 00.000</p>"
     )
 
 

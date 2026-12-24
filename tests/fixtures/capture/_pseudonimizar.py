@@ -1249,9 +1249,28 @@ def ler(conteudo: bytes) -> tuple[str, str]:
         return conteudo.decode("latin-1"), "latin-1"
 
 
-_MARCA_DO_BASE64 = '"__html_em_base64__"'
-"""Fica no lugar de cada valor em Base64 do JSON enquanto o resto se troca: o JSON continua válido para os extratores
-e o texto neutro (:func:`neutro_json`), e a marca, em minúsculas, não parece nome."""
+_MARCA_DO_BASE64 = "__html_em_base64_"
+"""Começo da string que fica no lugar de cada HTML em Base64 enquanto o resto se troca: o JSON continua válido para os
+extratores e o texto neutro (:func:`neutro_json`), e a marca, em minúsculas e sem dígito, não parece nome nem número."""
+_MARCA_RE = re.compile(rf'"{_MARCA_DO_BASE64}([a-z]+)__"')
+
+
+def _marca(indice: int) -> str:
+    """A string JSON da marca do ``indice``-ésimo HTML, com o número em letras (``a``, ``b``, ..., ``ba``)."""
+    letras = ""
+    while True:
+        indice, resto = divmod(indice, 26)
+        letras = chr(ord("a") + resto) + letras
+        if not indice:
+            return f'"{_MARCA_DO_BASE64}{letras}__"'
+
+
+def _indice(letras: str) -> int:
+    """O inverso de :func:`_marca`."""
+    indice = 0
+    for letra in letras:
+        indice = indice * 26 + ord(letra) - ord("a")
+    return indice
 
 
 @dataclass(frozen=True)
@@ -1289,33 +1308,39 @@ class Separado:
         return [self.moldura, *(embutido.texto for embutido in self.embutidos)]
 
     def juntar(self, valores: Iterable[str]) -> str:
-        """A moldura com os ``valores`` (strings JSON) no lugar das marcas, na ordem."""
+        """A moldura com os ``valores`` (strings JSON, na ordem dos HTMLs) no lugar das marcas.
+
+        A marca que o ``preparar`` da família apagou, junto com a string inteira (o ``texto`` das comunicações, o
+        campo pessoal do PDPJ), leva o valor dela embora.
+        """
         valores = list(valores)
-        pedacos = self.moldura.split(_MARCA_DO_BASE64)
-        if len(pedacos) != len(valores) + 1:
-            raise RuntimeError(f"{len(pedacos) - 1} marcas de Base64 no texto para {len(valores)} valores")
-        return pedacos[0] + "".join(valor + pedaco for valor, pedaco in zip(valores, pedacos[1:], strict=True))
+        return _MARCA_RE.sub(lambda achado: valores[_indice(achado[1])], self.moldura)
 
 
-# Uma string JSON só com caracteres do Base64 e as quebras de linha escapadas: a candidata a HTML em Base64.
-_STRING_BASE64 = re.compile(r'"[A-Za-z0-9+/=]+(?:\\[rn][A-Za-z0-9+/=]*)*"')
-# Mais curta que isto (24 caracteres, 18 bytes) não guarda um HTML com texto; fica de fora a maior parte das chaves.
-_BASE64_MINIMO = 24
-# O texto decodificado com controle C0 (fora tabulação e quebras) é binário, e não HTML.
+# Uma string JSON só com caracteres do Base64, espaço e escapes (``\n``, ``\/``, ``\u003d``): a candidata a HTML
+# em Base64. Na forma sem alternância por caractere, que percorre o Base64 longo dez vezes mais rápido.
+_CARACTERE_BASE64 = r"[A-Za-z0-9+/= ]"
+_STRING_BASE64 = re.compile(rf'"{_CARACTERE_BASE64}*(?:\\(?:[rnt/]|u[0-9a-fA-F]{{4}}){_CARACTERE_BASE64}*)*"')
+# Mais curta que isto (16 caracteres, 12 bytes, como ``<b>Ana</b>``) não guarda um HTML com nome.
+_BASE64_MINIMO = 16
+# Com controle C0 (fora tabulação e quebras) no começo, o decodificado é binário, e não HTML. Só o começo: o HTML
+# pode trazer um ``\x0b`` solto no meio, como a quebra manual do Word.
 _CONTROLE_C0 = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_COMECO = 256
 
 
 def _html_em_base64(literal: str) -> Base64Embutido | None:
     """O HTML que a string JSON ``literal`` traz em Base64; ``None`` se não é Base64 ou não dá um HTML."""
-    if len(literal) - 2 < _BASE64_MINIMO:  # sem as aspas
-        return None
     try:
         valor = json.loads(literal)
-        conteudo = binascii.a2b_base64("".join(valor.split()), strict_mode=True)
+        compacto = "".join(valor.split())
+        if len(compacto) < _BASE64_MINIMO:
+            return None
+        conteudo = binascii.a2b_base64(compacto, strict_mode=True)
     except (ValueError, binascii.Error):
         return None
     texto, encoding = ler(conteudo)
-    if not texto.lstrip().startswith("<") or _CONTROLE_C0.search(texto):
+    if not texto.lstrip().startswith("<") or _CONTROLE_C0.search(texto, 0, _COMECO):
         return None
     return Base64Embutido(literal, texto, encoding, valor[len(valor.rstrip()):])
 
@@ -1323,11 +1348,11 @@ def _html_em_base64(literal: str) -> Base64Embutido | None:
 def separar_base64(caminho: Path, texto: str) -> Separado:
     """``texto`` com cada HTML em Base64 das strings do JSON trocado pela marca, e esses HTMLs.
 
-    Vale para o sample JSON de uma família, em qualquer campo e dentro de lista. A
+    Vale para todo sample de uma família, em qualquer campo do JSON e dentro de lista. A
     string que não é Base64 (o texto puro, o Base64 cortado pela captura em
     ``"..."``) ou que não dá um HTML fica no JSON. :meth:`Separado.juntar` desfaz a separação.
     """
-    if not familias_de(caminho) or texto.lstrip()[:1] not in ("{", "[") or _MARCA_DO_BASE64 in texto:
+    if not familias_de(caminho) or _MARCA_DO_BASE64 in texto:
         return Separado(texto)
     embutidos: list[Base64Embutido] = []
 
@@ -1336,7 +1361,7 @@ def separar_base64(caminho: Path, texto: str) -> Separado:
         if embutido is None:
             return achado.group(0)
         embutidos.append(embutido)
-        return _MARCA_DO_BASE64
+        return _marca(len(embutidos) - 1)
 
     return Separado(_STRING_BASE64.sub(separar, texto), tuple(embutidos))
 
