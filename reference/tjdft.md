@@ -77,7 +77,9 @@ na janela do dia seguinte e sai com o dia em que foi publicada.
 * **Retorna:**
   Uma linha por acórdão ou decisão monocrática; as chaves da API sem
   : nome canônico (`decisao`, `codigoClasseCnj`,
-    `turmaRecursal`…) saem com o nome da API. As datas são as do
+    `turmaRecursal`…) saem com o nome da API, e os códigos
+    (`codigoClasseCnj`…) em `Int64`, mesmo quando a API os manda
+    em texto. As datas são as do
     instante da API no horário de Brasília (`2026-10-28T03:00:00.000Z`
     vira 28/10/2026, e `2026-11-14T00:56:36.000Z`, 13/11/2026 21:56:36
     em `data_hora_publicacao`); nas monocráticas (`base == "decisoes"`),
@@ -185,7 +187,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f8603be0b80>
+  - **func** = <function \_reject_bool at 0x7fa0806e0b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
