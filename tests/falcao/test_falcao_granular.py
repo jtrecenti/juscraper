@@ -366,6 +366,7 @@ def test_data_juntada_de_quem_nao_e_documento_e_none(doc):
     assert data_juntada(doc) is None
 
 
+# Cópia de ``parse._CAMPOS_INTEIRO_TEOR`` de propósito: o teste não confere o parser com ele mesmo.
 _CAMPO_HTML = {
     "acordaos": "textoAcordao",
     "sentencas": "textoSentenca",
@@ -375,46 +376,46 @@ _CAMPO_HTML = {
 _CABECALHO_TRT = "PODER JUDICIÁRIO\nJUSTIÇA DO TRABALHO\nTRIBUNAL REGIONAL DO TRABALHO DA {}ª REGIÃO\n"
 
 
-class TextoInteiro(NamedTuple):
+class CasoInteiroTeor(NamedTuple):
     """Uma decisão de um ``*_inteiro_teor_completo``, com o começo e o fim do texto (a assinatura)."""
 
     colecao: str
-    cenario: str
-    indice: int
     comeco: str
     fim: str
+    cenario: str = "inteiro_teor_completo"
+    indice: int = 0
     com_imagem: bool = True
 
 
 _TEXTOS_INTEIROS = [
-    TextoInteiro(
-        "acordaos", "inteiro_teor_completo", 0, _CABECALHO_TRT.format(4),
+    CasoInteiroTeor(
+        "acordaos", _CABECALHO_TRT.format(4),
         # A composição da turma vem depois da assinatura.
         "\nMARIA SILVANA ROTTA TEDESCO\nRelator\nVOTOS\nPARTICIPARAM DO JULGAMENTO:\n"
         "DESEMBARGADORA MARIA SILVANA ROTTA TEDESCO (RELATORA)\nDESEMBARGADOR MANUEL CID JARDON\n"
         "DESEMBARGADOR ROSIUL DE FREITAS AZAMBUJA",
     ),
-    TextoInteiro(
-        "acordaos", "tst_inteiro_teor_completo", 0, "A C Ó R D Ã O\n7ª Turma\nGMAAB/lt/cmt\nAGRAVO.",
+    CasoInteiroTeor(
+        "acordaos", "A C Ó R D Ã O\n7ª Turma\nGMAAB/lt/cmt\nAGRAVO.",
         "\nBrasília, 21 de fevereiro de 2024.\nFirmado por assinatura digital (MP 2.200-2/2001)\n"
         "ALEXANDRE AGRA BELMONTE\nMinistro Relator",
-        com_imagem=False,
+        cenario="tst_inteiro_teor_completo", com_imagem=False,
     ),
-    TextoInteiro(  # o HTML dentro de ``<![CDATA[...]]>``
-        "acordaos", "tst_inteiro_teor_completo", 1, "A C Ó R D Ã O\n2ª Turma\nGDCMRC/ita/mcb\nRECURSO DE REVISTA",
+    CasoInteiroTeor(  # o HTML dentro de ``<![CDATA[...]]>``
+        "acordaos", "A C Ó R D Ã O\n2ª Turma\nGDCMRC/ita/mcb\nRECURSO DE REVISTA",
         "\nBrasília, de de\nMARGARETH RODRIGUES COSTA\nDesembargadora Convocada Relatora",
-        com_imagem=False,
+        cenario="tst_inteiro_teor_completo", indice=1, com_imagem=False,
     ),
-    TextoInteiro(
-        "sentencas", "inteiro_teor_completo", 0, _CABECALHO_TRT.format(4),
+    CasoInteiroTeor(
+        "sentencas", _CABECALHO_TRT.format(4),
         "\nPORTO ALEGRE/RS, 01 de março de 2024.\nMARIANA VIEIRA DA COSTA\nJuíza do Trabalho Substituta",
     ),
-    TextoInteiro(
-        "decisoesmonocraticas", "inteiro_teor_completo", 0, _CABECALHO_TRT.format(4),
+    CasoInteiroTeor(
+        "decisoesmonocraticas", _CABECALHO_TRT.format(4),
         "\nGRAMADO/RS, 01 de março de 2024.\nOSVALDO ANTONIO DA SILVA STOCHER\nJuiz do Trabalho Substituto",
     ),
-    TextoInteiro(
-        "recursorevista", "inteiro_teor_completo", 0, _CABECALHO_TRT.format(3),
+    CasoInteiroTeor(
+        "recursorevista", _CABECALHO_TRT.format(3),
         "\nBELO HORIZONTE/MG, 01 de março de 2024.\nSebastião Geraldo de Oliveira\nDesembargador do Trabalho",
     ),
 ]

@@ -107,16 +107,28 @@ class Cenario(NamedTuple):
     partes: tuple[str, ...] = ()  # nomes de pessoas que a pseudonimização não acha sozinha
 
 
-class TextoInteiro(NamedTuple):
-    """Documentos de uma busca de março de 2024 cujos campos de texto inteiro vão sem corte (#1331)."""
+# Datas de juntada em março de 2024, na ordem crescente: a combinação que a coleta integral e a retomada enviam.
+_MARCO_2024 = (
+    ("ordenacao", "menos_recente"), ("data_juntada_inicio", "2024-03-01"), ("data_juntada_fim", "2024-03-31"),
+)
+# A chave do id do documento em cada coleção de decisões.
+_CHAVE_DO_ID = {
+    "acordaos": "idDocumentoAcordao",
+    "sentencas": "idSentenca",
+    "decisoesmonocraticas": "idDocumento",
+    "recursorevista": "idRecursoRevista",
+}
 
-    colecao: str
-    tribunal: str
-    pesquisa: str
-    chave: str
-    ids: frozenset[str]
-    inteiros: frozenset[str]
-    partes: tuple[str, ...] = ()
+
+def _texto_inteiro(
+    colecao: str, tribunal: str, pesquisa: str, ids: set[str], inteiros: set[str], **opcoes: Any
+) -> Cenario:
+    """Os documentos ``ids`` da busca de março de 2024 no ``tribunal``, com os campos ``inteiros`` sem corte (#1331)."""
+    nome = "acordaos_tst" if tribunal == "TST" else colecao
+    return Cenario(
+        colecao, pesquisa, f"{nome}_inteiro_teor_completo.json", frozenset(inteiros),
+        filtros=(("tribunais", tribunal), *_MARCO_2024), documentos=(_CHAVE_DO_ID[colecao], frozenset(ids)), **opcoes,
+    )
 
 
 # Escolhidos à mão em 24/12/2026, entre os mais curtos da página: sem dado de saúde nem outro dado sensível (a
@@ -124,31 +136,21 @@ class TextoInteiro(NamedTuple):
 # do TRT3, e o do TST, num acórdão com o HTML do Word e noutro com o HTML dentro de ``<![CDATA[...]]>``. Ao trocar
 # um, leia o sample inteiro antes de commitar.
 _PESQUISA_ACP = "ação civil pública Ministério Público do Trabalho"
-_TEXTOS_INTEIROS: dict[str, TextoInteiro] = {
-    "acordaos_inteiro_teor_completo.json": TextoInteiro(
-        "acordaos", "TRT4", _PESQUISA_ACP, "idDocumentoAcordao", frozenset({"80490351"}),
-        frozenset({"textoAcordao", "ementa"}),
-    ),
-    "acordaos_tst_inteiro_teor_completo.json": TextoInteiro(
-        "acordaos", "TST", "horas extras", "idDocumentoAcordao",
-        frozenset({"5de96d6cce532f3f10ebfebde3b51bbb", "7c42531ec66ca4678ae17cc7b8dee6e1"}),
-        frozenset({"textoAcordao", "ementa"}),
+_TEXTOS_INTEIROS = [
+    _texto_inteiro("acordaos", "TRT4", _PESQUISA_ACP, {"80490351"}, {"textoAcordao", "ementa"}),
+    _texto_inteiro(
+        "acordaos", "TST", "horas extras",
+        {"5de96d6cce532f3f10ebfebde3b51bbb", "7c42531ec66ca4678ae17cc7b8dee6e1"}, {"textoAcordao", "ementa"},
         # O extrator não acha a parte citada sem dois-pontos ("em que é RECORRIDO FULANO").
         partes=("LOURENCO DE SOUZA TAVARES", "WANDERLEY DE JESUS PINHEIRO"),
     ),
-    "sentencas_inteiro_teor_completo.json": TextoInteiro(
-        "sentencas", "TRT4", _PESQUISA_ACP, "idSentenca", frozenset({"143541937"}), frozenset({"textoSentenca"}),
-    ),
-    "decisoesmonocraticas_inteiro_teor_completo.json": TextoInteiro(
-        "decisoesmonocraticas", "TRT4", "horas extras", "idDocumento", frozenset({"104430657"}),
-        frozenset({"conteudoDocumento", "textoDocumentoAnonim"}),
+    _texto_inteiro("sentencas", "TRT4", _PESQUISA_ACP, {"143541937"}, {"textoSentenca"}),
+    _texto_inteiro(
+        "decisoesmonocraticas", "TRT4", "horas extras", {"104430657"}, {"conteudoDocumento", "textoDocumentoAnonim"},
     ),
     # O do TRT4 lista os advogados com a OAB sem o rótulo, "FULANO (RS - 12345)", que a pseudonimização não acha.
-    "recursorevista_inteiro_teor_completo.json": TextoInteiro(
-        "recursorevista", "TRT3", "horas extras", "idRecursoRevista", frozenset({"107968386"}),
-        frozenset({"textoRecursoRevista"}),
-    ),
-}
+    _texto_inteiro("recursorevista", "TRT3", "horas extras", {"107968386"}, {"textoRecursoRevista"}),
+]
 
 
 def _truncar(valor: Any, inteiros: frozenset[str] = frozenset()) -> Any:
@@ -226,22 +228,9 @@ def main() -> None:
     cenarios.append(Cenario(
         "acordaos", "horas extras", "acordaos_ementa_inteira.json", frozenset({"ementa"}), pagina=2,
     ))
-    cenarios.append(Cenario(
-        "acordaos", PESQUISA, "acordaos_menos_recente_marco_2024.json",
-        filtros=(("ordenacao", "menos_recente"), ("data_juntada_inicio", "2024-03-01"),
-                 ("data_juntada_fim", "2024-03-31")),
-    ))
+    cenarios.append(Cenario("acordaos", PESQUISA, "acordaos_menos_recente_marco_2024.json", filtros=_MARCO_2024))
     cenarios.append(Cenario("acordaos", PESQUISA, "erro_403_alem_de_200_documentos.json", pagina=41, recusa=True))
-    cenarios.extend(
-        Cenario(
-            texto.colecao, texto.pesquisa, arquivo, texto.inteiros,
-            filtros=(("tribunais", texto.tribunal), ("ordenacao", "menos_recente"),
-                     ("data_juntada_inicio", "2024-03-01"), ("data_juntada_fim", "2024-03-31")),
-            documentos=(texto.chave, texto.ids),
-            partes=texto.partes,
-        )
-        for arquivo, texto in _TEXTOS_INTEIROS.items()
-    )
+    cenarios.extend(_TEXTOS_INTEIROS)
     pedidos = set(sys.argv[1:])
     if desconhecidos := pedidos - {cenario.arquivo for cenario in cenarios}:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
