@@ -8,7 +8,7 @@ import pandas as pd
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
 from juscraper.common.texto import html_para_texto, normalizar_texto
-from juscraper.core.failures import COLUNA_MOTIVO_FALHA, avisar_falhas, falhas_de_processos
+from juscraper.core.failures import avisar_falhas, falhas_de_processos
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 
@@ -139,7 +139,7 @@ def _com_o_pdf(registro: dict, div: HtmlElement, pdfs: dict[str, dict]) -> None:
     linha = linha_da_tabela(div)
     pdf = pdfs.get(linha[1], {}) if linha is not None and linha[0] == _MONOCRATICAS else {}
     registro[COLUNA_CAMINHO_INTEIRO_TEOR] = pdf.get("caminho")
-    registro[COLUNA_MOTIVO_FALHA] = pdf.get("motivo")
+    registro["motivo_falha"] = pdf.get("motivo")
 
 
 def _acordao_sem_texto(div: HtmlElement, registro: dict) -> bool:
@@ -208,7 +208,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             "página não traz o texto oculto do acordeão \"INTEIRO TEOR\", que o parser lê."
         )
 
-    if COLUNA_MOTIVO_FALHA in df.columns:
+    if "motivo_falha" in df.columns:
         avisar_falhas(
             falhas_de_processos(df, "processo"),
             "TJRRScraper.cjsg",

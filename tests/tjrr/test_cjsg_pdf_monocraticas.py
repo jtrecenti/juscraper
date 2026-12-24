@@ -192,7 +192,7 @@ def test_monocratica_fora_de_segredo_sem_acordeao_vira_resposta_inesperada():
 @responses.activate
 def test_erro_de_gravacao_interrompe_a_busca(tmp_path):
     registrar_portal_com_pdfs()
-    (tmp_path / "inteiro_teor").write_text("um arquivo no lugar da pasta")
+    (tmp_path / "inteiro_teor").write_text("um arquivo no lugar da pasta", encoding="utf-8")
 
     with pytest.raises(ErroDeGravacaoError):
         _cjsg(tmp_path, paginas=1)
