@@ -2675,7 +2675,7 @@ número de processo e os downloads de documentos também aceitam
 <li><p>no eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (TJSP, TJMS, TJCE),
 <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> (TJSP, TJAC, TJAL, TJAM) e
 <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> (TJSP, TJMS);</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJRJ e do TJTO;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJPR, do TJRJ, do TJSC e do TJTO;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pautas</span></code> do STM;</p></li>
@@ -2706,7 +2706,8 @@ itens restantes sem consulta;</p></li>
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>);</p></li>
 <li><p>os downloads do eSAJ devolvem a tabela com um índice novo (<code class="docutils literal notranslate"><span class="pre">0..n-1</span></code>);</p></li>
 <li><p>nos downloads em lote (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>
-e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJRJ e do TJTO,
+e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJPR, do TJRJ, do TJSC
+e do TJTO,
 <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF),
 a linha gravada sem falha cujo arquivo não está mais no caminho gravado
 (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -3089,7 +3090,8 @@ lido). Isso vale para:</p>
 <li><p>o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TRF1, TRF3, TRF5, TRF6 e TJPE, e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1, TRF3 e
 TJMG;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> nos
-tribunais do eSAJ;</p></li>
+tribunais do eSAJ, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> no TJPR, no TJRJ, no TJSC
+e no TJTO;</p></li>
 <li><p>os métodos em lote do JusBR e do PDPJ.</p></li>
 </ul>
 <p>As falhas de uma chamada vão para um único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> no fim:</p>
@@ -3402,6 +3404,17 @@ segundo.</p></li>
 Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
 ficam de fora por padrão; <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh=True</span></code> os mantém, com a coluna
 <code class="docutils literal notranslate"><span class="pre">fonte</span></code>.</p></li>
+<li><p><strong>O texto da decisão é opcional.</strong> A busca do portal só mostra a ementa.
+<code class="docutils literal notranslate"><span class="pre">cjsg(...,</span> <span class="pre">incluir_inteiro_teor=True)</span></code> traz o texto inteiro na coluna
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, também nas monocráticas, com um pedido a mais por página de
+resultados (cerca de 1 MB). É a transcrição que o portal mostra, sem as
+imagens e sem o voto vencido.</p></li>
+<li><p><strong>O arquivo da decisão.</strong> <code class="docutils literal notranslate"><span class="pre">baixar_acordaos(df)</span></code> baixa o documento original
+de cada linha, em dois pedidos por decisão: um PDF ou, nas mais novas, um
+ZIP com um ou mais PDFs. As antigas não têm arquivo, só o texto.</p></li>
+<li><p><strong>Segredo de justiça.</strong> O portal lista essas decisões, às vezes com a
+ementa, mas sem o texto e sem o arquivo: <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> sai <code class="docutils literal notranslate"><span class="pre">None</span></code>, e
+<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> devolve <code class="docutils literal notranslate"><span class="pre">motivo_falha=&quot;nao_encontrado&quot;</span></code>.</p></li>
 </ul>
 </section>
 <section id="tjpe-cjsg">

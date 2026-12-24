@@ -1864,7 +1864,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
-  - `baixar_acordaos` do TJRJ e do TJTO;
+  - `baixar_acordaos` do TJPR, do TJRJ, do TJSC e do TJTO;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -1895,7 +1895,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJRJ e do TJTO,
+    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJPR, do TJRJ, do TJSC
+    e do TJTO,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2286,7 +2287,8 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ;
+  tribunais do eSAJ, e `baixar_acordaos` no TJPR, no TJRJ, no TJSC
+  e no TJTO;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:
@@ -2557,6 +2559,17 @@ aviso.
   Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
   ficam de fora por padrão; `incluir_corte_idh=True` os mantém, com a coluna
   `fonte`.
+- **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
+  `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
+  `inteiro_teor`, também nas monocráticas, com um pedido a mais por página de
+  resultados (cerca de 1 MB). É a transcrição que o portal mostra, sem as
+  imagens e sem o voto vencido.
+- **O arquivo da decisão.** `baixar_acordaos(df)` baixa o documento original
+  de cada linha, em dois pedidos por decisão: um PDF ou, nas mais novas, um
+  ZIP com um ou mais PDFs. As antigas não têm arquivo, só o texto.
+- **Segredo de justiça.** O portal lista essas decisões, às vezes com a
+  ementa, mas sem o texto e sem o arquivo: `inteiro_teor` sai `None`, e
+  `baixar_acordaos` devolve `motivo_falha="nao_encontrado"`.
 
 ### TJPE `cjsg`
 

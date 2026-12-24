@@ -16,3 +16,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 ```{eval-rst}
 .. autopydantic_model:: juscraper.courts.tjpr.schemas.InputCJSGTJPR
 ```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.tjpr.schemas.InputBaixarAcordaosTJPR
+```

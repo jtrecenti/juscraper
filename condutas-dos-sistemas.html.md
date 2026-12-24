@@ -400,6 +400,16 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 *Fonte:* [#1328](https://github.com/jtrecenti/juscraper/issues/1328) (sondagens de 24/12/2026). O juscraper entrega essas linhas com a `ementa` vazia e o `inteiro_teor` nulo.
 
+### Decisão na lista, sem o texto e sem o arquivo
+
+**O que o sistema faz.** Na busca de jurisprudência do TJPR, as decisões em segredo de justiça aparecem na lista, com processo, relator, órgão julgador e data, mas a página delas não traz o texto nem o arquivo. Parte das decisões de 1998 também vem com o espaço do texto vazio, sem aviso. Em 24/12/2026, de 40 decisões da busca “recurso” em cada um de 9 anos, de 1998 a 2026, 32 das 360 estavam em segredo e 25, todas de 1998, tinham o texto vazio. O arquivo original (PDF ou ZIP) só apareceu nas decisões de 2012 em diante, e não nas de 1998, 2004 e 2008.
+
+**Por que passa despercebido.** A linha entra na contagem como as demais, quase sempre com a ementa. A lista marca “Segredo de Justiça” na linha, mas não diz que o texto falta, e nas de 1998 com o texto vazio não há marca nenhuma.
+
+**O efeito na pesquisa.** A falta de texto não é aleatória: na busca “guarda compartilhada”, 92 das 94 primeiras decisões vinham sem o texto. Em temas de família, quem lê só as decisões com texto lê uma fração pequena e nada representativa delas.
+
+*Fonte:* [#1333](https://github.com/jtrecenti/juscraper/issues/1333) (sondagens de 24/12/2026). O juscraper entrega essas linhas com o `inteiro_teor` nulo e, ao baixar o arquivo, marca `nao_encontrado`.
+
 ### Movimentações atrás de um botão
 
 **O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em “Exibir movimentações”, cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.

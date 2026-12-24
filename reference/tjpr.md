@@ -4,7 +4,7 @@ Referência completa do raspador do TJPR. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpr.client.TJPRScraper
 
-Base: `CjsgDownloadScraper`[[`InputCJSGTJPR`](#juscraper.courts.tjpr.schemas.InputCJSGTJPR)]
+Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`[[`InputCJSGTJPR`](#juscraper.courts.tjpr.schemas.InputCJSGTJPR)]
 
 Raspador do Tribunal de Justiça do Paraná.
 
@@ -36,14 +36,18 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJPR`](#juscraper.courts.tjpr.schemas.InputCJSGTJPR)
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Cria o raspador do TJPR.
 
 * **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da primeira.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajuste dos perfis HTTP `"cjsg"` (home e busca) e
-    `"ementa"` (ementa completa), como `{"cjsg": {"timeout": 120}}`.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira e entre os pedidos do inteiro teor.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajuste dos perfis HTTP `"cjsg"` (home e busca),
+    `"ementa"` (ementa completa) e `"inteiro_teor"` (texto e
+    arquivo da decisão), como `{"cjsg": {"timeout": 120}}`.
 * **Tipo de retorno:**
   None
 
@@ -52,8 +56,9 @@ Cria o raspador do TJPR.
 Baixa o HTML das páginas de [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg), sem `incluir_corte_idh`.
 
 * **Retorna:**
-  Um HTML por página, que [`cjsg_parse()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse) lê; com `retomada`, a
-  : pasta, gravada sem as linhas da Corte IDH.
+  Um HTML por página, que [`cjsg_parse()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse) lê, com o texto das
+  : decisões anexado se `incluir_inteiro_teor`; com `retomada`,
+    a pasta, gravada sem as linhas da Corte IDH.
 * **Levanta:**
   [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Com `incluir_corte_idh`: as páginas sempre trazem a Corte
       IDH; para mantê-la, passe a opção a [`cjsg_parse()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse).
@@ -76,7 +81,8 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjpr.client.TJPRScraper
   * **incluir_corte_idh** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Mantém os precedentes da Corte IDH, como em
     [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg).
 * **Retorna:**
-  Uma linha por decisão, como em [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg).
+  Uma linha por decisão, como em [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg); `inteiro_teor` só
+  : das páginas baixadas com `incluir_inteiro_teor`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `incluir_corte_idh` que não é `bool`.
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – HTML que não é página de resultados.
@@ -103,6 +109,14 @@ gravada já traz as ementas completas (uma requisição por linha
 truncada) e a Corte IDH só se `incluir_corte_idh` estava ligado; a
 mesma pasta não serve às duas opções.
 
+A busca não traz o texto das decisões. Com `incluir_inteiro_teor`,
+ele vem na coluna `inteiro_teor`, em texto puro e um parágrafo por
+linha, com um pedido a mais por página de resultados (cerca de 1 MB),
+também nas monocráticas, que o portal publica sem ementa. É a
+transcrição que o portal mostra, sem as imagens e sem o voto vencido;
+o documento original é o de [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos). Na busca de
+muitas páginas, use `retomada`, que não guarda as páginas na memória.
+
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, ou `incluir_corte_idh` que não é `bool`.
   * **ValidationError** – Filtro inválido.
@@ -110,7 +124,10 @@ mesma pasta não serve às duas opções.
         páginas (`juscraper.utils.pagination.resolve_total_pages()`).
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta que não é a página de resultados (a
         da intranet, uma página de erro), ou página dentro do total vazia
-        ou repetida.
+        ou repetida; com `incluir_inteiro_teor`, texto de outras
+        decisões que não as da página.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – Com `incluir_inteiro_teor`, o
+        CloudFront do portal bloqueou o pedido do texto.
   * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outras páginas baixadas.
         `resultado` traz as anteriores, com as ementas longas
         truncadas em “Leia mais..” (com `retomada`, completas), e a
@@ -125,9 +142,15 @@ mesma pasta não serve às duas opções.
 * **Retorna:**
   Uma linha por decisão, sem `data_publicacao`, mais `fonte` e
   : `caso` com `incluir_corte_idh=True`; nas linhas da Corte IDH, `processo`,
-    `orgao_julgador` e `relator` vêm vazios. `ementa` é `None`
+    `orgao_julgador`, `relator`, `id_documento`,
+    `tipo_decisao` e `url_documento` vêm vazios. `ementa` é `None`
     na decisão monocrática, que o portal publica sem ementa, e na que
-    tem a ementa pendente.
+    tem a ementa pendente. `tipo_decisao` é `"Acórdão"` ou
+    `"Decisão monocrática"`, `id_documento` serve a
+    [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos) e `url_documento` abre a decisão no
+    portal. `inteiro_teor`, só com `incluir_inteiro_teor=True`,
+    é `None` nas decisões em segredo de justiça e em parte das de
+    1998, que o portal publica sem o texto.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -142,7 +165,94 @@ mesma pasta não serve às duas opções.
 >>> tjpr = jus.scraper("tjpr")
 >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_corte_idh=True)
 >>> corte_idh = df[df["fonte"] == "Corte IDH"]
+>>> df = tjpr.cjsg("dano moral", paginas=1, incluir_inteiro_teor=True)
 ```
+
+#### baixar_acordao(id_documento, diretorio=None)
+
+Baixa o arquivo de uma decisão da busca, acórdão ou monocrática, como o portal o serve.
+
+É um PDF ou, nas decisões mais novas, um ZIP com um ou mais PDFs (o
+acórdão e os votos vencidos), que fica como veio. São dois pedidos por
+decisão, a `sleep_time` um do outro: a página dela e o arquivo, cujo
+endereço o portal gera na página. O arquivo que já está no destino
+volta sem pedido.
+
+As decisões em segredo de justiça e as antigas não têm arquivo (em
+24/12/2026, tinham as de 2012 em diante, e não as de 2008 para trás);
+o texto das antigas vem no [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg) com `incluir_inteiro_teor`.
+
+* **Parâmetros:**
+  * **id_documento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_documento` do [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpr.client.TJPRScraper.download_path). O
+    arquivo vai para `<diretorio>/acordaos/<id_documento>.pdf` ou
+    `.zip`.
+* **Levanta:**
+  * **IdDocumentoInvalidoError** – `id_documento` que não é só dígitos,
+        como a célula vazia; antes do pedido. Subclasse de `ValueError`.
+  * **ArquivoIndisponivelError** – O portal não oferece o arquivo da decisão.
+  * **ArquivoInesperadoError** – O arquivo não é PDF nem ZIP; nada é gravado.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu com outra página.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O CloudFront do portal bloqueou o pedido.
+* **Retorna:**
+  Caminho do arquivo gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpr = jus.scraper("tjpr")
+>>> df = tjpr.cjsg("dano moral", paginas=1)
+>>> caminho = tjpr.baixar_acordao(df["id_documento"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o arquivo de cada linha do cjsg, acórdão ou monocrática; ver [`baixar_acordao()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordao).
+
+Dois pedidos por linha, na ordem da tabela; a linha cujo arquivo já
+está em `diretorio` não faz pedido, e a falha de uma linha não
+interrompe o lote. Para só o texto,
+`cjsg(..., incluir_inteiro_teor=True)` faz um pedido por página de
+até 50 decisões.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg), ou tabela com a coluna `id_documento`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpr.client.TJPRScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (também nas linhas da
+    Corte IDH), `nao_encontrado` (sem arquivo no portal),
+    `nao_pdf`, `resposta_inesperada` ou um motivo de rede de
+    `MOTIVOS_FALHA`, num
+    `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
+    `erro_de_gravacao` encerra o lote, e as linhas seguintes saem
+    com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpr = jus.scraper("tjpr")
+>>> df = tjpr.cjsg("dano moral", paginas=1)
+>>> df = tjpr.baixar_acordaos(df.head(5), diretorio="tjpr")
+```
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
 
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
@@ -150,6 +260,24 @@ O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -167,6 +295,33 @@ Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os fi
 
 * **Constraints:**
   - **strict** = True
+
+#### *field* incluir_inteiro_teor *: StrictBool* *= False*
+
+Traz o texto inteiro de cada decisão na coluna `inteiro_teor`, com um pedido a mais por página de resultados.
+
+* **Constraints:**
+  - **strict** = True
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjpr.schemas.InputBaixarAcordaosTJPR
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJPRScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 
