@@ -107,8 +107,12 @@ class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
                 uma página dentro do total vem vazia ou repetida.
 
         Returns:
-            Uma linha por decisão, sem a ementa, que :meth:`cjsg_ementa` busca
-                pelo ``uuid``.
+            Uma linha por decisão, com o texto que a busca já traz, sem pedido
+                a mais. Com ``tipo_documento="acordaos"``, a ementa, em
+                ``ementa``, igual à de :meth:`cjsg_ementa`, sem o rodapé de
+                citação; com ``"decisoes"`` (monocráticas) ou ``"sentencas"``,
+                a decisão inteira, até a assinatura, em ``inteiro_teor``, com um
+                parágrafo por linha. A outra coluna fica ``None``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -217,7 +221,9 @@ class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
 
         Returns:
             Uma linha por decisão, com as colunas de :meth:`cjsg`; ``relator``
-                traz o juiz.
+                traz o juiz. Com ``tipo_documento="sentencas"`` ou
+                ``"decisoes"``, a decisão inteira vem em ``inteiro_teor``; com
+                ``"acordaos"`` (os das turmas recursais), a ementa, em ``ementa``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -240,14 +246,22 @@ class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
     # --- ementa ---
 
     def cjsg_ementa(self, uuid: str) -> dict:
-        """Busca a ementa de um documento pelo UUID.
+        """Busca a ementa de um documento pelo UUID, num pedido ao ``ementa.php``.
+
+        O :meth:`cjsg` e o :meth:`cjpg` já trazem o mesmo texto, sem pedido a
+        mais: a ementa dos acórdãos em ``ementa`` e a decisão inteira das
+        monocráticas e das sentenças em ``inteiro_teor``. Este método serve
+        para o documento de que só se tem o ``uuid``, e devolve também o
+        rodapé de citação (``rodape_ementa``). Cada pedido conta para o
+        bloqueio do AWS WAF, que chega depois de poucas requisições.
 
         Args:
             uuid: UUID do documento, da coluna ``uuid`` do resultado de
                 :meth:`cjsg` ou :meth:`cjpg`.
 
         Returns:
-            Dicionário com o texto da ementa e o número do processo.
+            Dicionário do ``ementa.php``: ``ementa``, em HTML, ``rodape_ementa``
+                e ``numero_processo``; vazio quando o documento não é achado.
 
         Raises:
             BotChallengeBlockedError: O AWS WAF desafia ou pede CAPTCHA.
