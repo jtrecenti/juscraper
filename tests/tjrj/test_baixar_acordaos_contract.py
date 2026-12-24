@@ -5,7 +5,6 @@ que citam as partes; que o PDF real é o da decisão da linha se confere ao vivo
 (``test_cjsg.py``). As páginas de erro são as do portal.
 """
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import responses
@@ -15,7 +14,7 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, MOTIVO_NAO_PDF
 from juscraper.courts.tjrj.acordao import ArqGedInvalidoError, DocumentoInexistenteError, InteiroTeorIndisponivelError
 from juscraper.courts.tjrj.parse import cjsg_parse
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, params_enviados
 from tests.tjrj._acordao_contract import ACORDAO, MONOCRATICA, PDF, registrar, tabela
 from tests.tjrj._cjsg import add_form_get, add_form_post, add_xhr, xhr_payload
 
@@ -196,7 +195,7 @@ def test_lote_com_retomada_baixa_so_o_que_falta(tmp_path, mocker):
 
     df = _tjrj().baixar_acordaos(cjsg, diretorio=tmp_path, retomada=pasta)
 
-    pedidos = [parse_qs(urlsplit(str(call.request.url)).query)["GEDID"][0] for call in responses.calls]
+    pedidos = [params_enviados(call.request)["GEDID"] for call in responses.calls]
     assert pedidos == [MONOCRATICA, TERCEIRO]
     assert df["motivo_falha"].isna().all()
     assert df["caminho_acordao"].notna().all()

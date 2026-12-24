@@ -124,7 +124,10 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
                 documento, e nas decisões de que ele não tem o arquivo, como
                 as dos Tribunais de Alçada. As outras decisões do mesmo
                 processo, que o portal lista em cada resultado (a lista
-                ``Decisoes`` do :meth:`cjsg_download`), não viram linha.
+                ``Decisoes`` do :meth:`cjsg_download`), não viram linha. A
+                linha é a primeira dessa lista, mesmo quando a que casou com
+                a busca é outra: por isso a busca de 2024 pode trazer um
+                acórdão de 2022.
 
         Examples: Exemplo
             >>> import juscraper as jus

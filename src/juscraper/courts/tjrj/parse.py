@@ -47,7 +47,9 @@ def _arq_ged(doc: dict) -> str | None:
     de Justiça" no lugar do link; a chave não sai para que ninguém peça o
     documento que o portal não oferece.
     """
-    return (doc.get("ArqGed") or None) if doc.get("IndSegJust") is False else None
+    if doc.get("IndSegJust") is not False:
+        return None
+    return doc.get("ArqGed") or None
 
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:

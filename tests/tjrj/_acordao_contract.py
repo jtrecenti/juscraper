@@ -12,13 +12,12 @@ MONOCRATICA = "00045E578F122AC9E2ECEEB690FB226B5F50C51819294406"
 PDF = load_sample_bytes("tjrj", "inteiro_teor/acordao.pdf")
 
 
-def registrar(arq_ged: str, corpo: bytes = PDF, status: int = 200) -> None:
+def registrar(arq_ged: str, corpo: bytes = PDF) -> None:
     """O ``gedcacheweb`` da chave, com o PDF do sample ou outro corpo."""
     responses.add(
         responses.GET,
         INTEIRO_TEOR_URL,
         body=corpo,
-        status=status,
         content_type="application/pdf" if corpo.startswith(b"%PDF-") else "text/html; charset=utf-8",
         match=[query_param_matcher({"UZIP": "1", "GEDID": arq_ged})],
     )
