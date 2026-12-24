@@ -112,12 +112,13 @@ class _Previstas:
 
 
 def _previstas(
-    retomada: Retomada, paginas: Paginas | None, teto: int | None, *, tribunal: str, avisar_fora: bool = True
+    retomada: Retomada, paginas: Paginas | None, teto: int | None, *, avisar_fora: bool = True
 ) -> _Previstas | None:
     if (totais := retomada.totais) is None:
         return None
     n_pags = totais[0] if teto is None else min(totais[0], teto)
-    return _Previstas(totais, n_pags, paginas_no_intervalo(paginas, n_pags, tribunal=tribunal, avisar=avisar_fora))
+    pedidas = paginas_no_intervalo(paginas, n_pags, tribunal=retomada.tribunal, avisar=avisar_fora)
+    return _Previstas(totais, n_pags, pedidas)
 
 
 def _completa(previstas: _Previstas | None, gravadas: dict[int, PaginaGravada], repassadas: int) -> bool:
@@ -165,7 +166,7 @@ def coleta_completa(
     """
     if retomada is None:
         return False
-    previstas = _previstas(retomada, paginas, teto, tribunal=retomada.tribunal, avisar_fora=False)
+    previstas = _previstas(retomada, paginas, teto, avisar_fora=False)
     return _completa(previstas, _que_valem(retomada, refazer), repassadas if paginas is None else 0)
 
 
@@ -178,8 +179,8 @@ def _avisar_da_completa(retomada: Retomada, lida: Contagem) -> None:
         )
 
 
-def _observar(retomada: Retomada, lida: Contagem) -> None:
-    """Registra os totais lidos na pasta; se mudaram, descarta as páginas gravadas com ``UserWarning``."""
+def _observar(retomada: Retomada, lida: Contagem) -> bool:
+    """Registra os totais lidos na pasta; se mudaram, descarta as páginas gravadas com ``UserWarning`` e diz que sim."""
     texto = retomada.mudanca_de_total(lida.n_pags, lida.n_resultados)
     _, n_unidades = retomada.atualizar_total(lida.n_resultados, n_pags=lida.n_pags)
     if texto is not None and n_unidades:
@@ -187,6 +188,7 @@ def _observar(retomada: Retomada, lida: Contagem) -> None:
             f"{texto} As {n_unidades} página(s) gravadas em {retomada.pasta} saem do resultado, "
             "e a busca é baixada de novo desde a primeira página pedida."
         )
+    return bool(n_unidades)
 
 
 def _pedir_com_retomada(
@@ -313,7 +315,7 @@ def baixar_paginas_pedidas(
     pedir = _espacado(buscar, _preparar_intervalo(opcoes.intervalo, pagina_1), opcoes.sleep_time)
 
     gravadas: dict[int, PaginaGravada] = {} if retomada is None else _que_valem(retomada, opcoes.refazer)
-    previstas = None if retomada is None else _previstas(retomada, paginas, teto, tribunal=tribunal)
+    previstas = None if retomada is None else _previstas(retomada, paginas, teto)
     repassadas = _passadas_extras(repasse, paginas, itens_da_pagina)
     completa = _completa(previstas, gravadas, repassadas)
     if completa and pagina_1 is None:
@@ -326,9 +328,8 @@ def baixar_paginas_pedidas(
         _avisar_da_completa(retomada, lida)
         return []
 
-    if retomada is not None:
-        _observar(retomada, lida)
-        gravadas = _que_valem(retomada, opcoes.refazer)
+    if retomada is not None and _observar(retomada, lida):
+        gravadas = {}
 
     n_pags = _limitar_ao_teto(paginas, lida.n_pags, teto, tribunal=tribunal)
     validas = _paginas_validas(paginas, n_pags, previstas, tribunal=tribunal, retomada=retomada)
