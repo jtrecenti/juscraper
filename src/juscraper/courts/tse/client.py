@@ -12,7 +12,7 @@ import pandas as pd
 
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.download import baixar_pdf
+from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import STATUS_PASSAGEIROS, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -61,8 +61,6 @@ HCAPTCHA_DO_TSE = CaptchaNaPagina(
 )
 
 COLUNA_CODIGO_DECISAO = "codigo_decisao"
-COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
-"""Coluna do caminho do PDF em :meth:`TSEScraper.baixar_inteiros_teores`."""
 
 # Segundos entre duas páginas da busca: 30 buscas seguidas, uma por segundo,
 # vieram todas com resultado (22/12/2026).

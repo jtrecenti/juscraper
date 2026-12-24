@@ -67,6 +67,37 @@ def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
     assert not responses.calls
 
 
+@pytest.mark.parametrize("com_passageira", [False, True])
+@responses.activate
+def test_documento_inexistente_so_sai_da_retomada_sem_falha_passageira_no_processo(tmp_path, com_passageira) -> None:
+    """O processo com um documento inexistente não é pedido de novo, salvo se outro documento dele pode vir."""
+    jusbr = raspador_jusbr()
+    base = tabela_base().iloc[[0]]
+    documentos = base.iloc[0]["detalhes"]["dadosBasicos"]["documentos"]
+    documentos.append(
+        {**documentos[0], "idDocumento": "uuid-2", "hrefTexto": f"/processos/{CNJ_1}/documentos/uuid-2/texto"}
+    )
+    responses.add(
+        responses.GET, f"{TEXT_URL}/{CNJ_1}/documentos/uuid-1/texto", status=404,
+        json={"code": 404, "message": "Não foram encontrados registros"},
+    )
+    segundo = responses.add(
+        responses.GET, f"{TEXT_URL}/{CNJ_1}/documentos/uuid-2/texto", body="texto",
+        status=403 if com_passageira else 200,
+    )
+    pasta = tmp_path / "docs"
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        jusbr.download_documents(base, retomada=pasta)
+    feitos = len(responses.calls)
+
+    responses.replace(responses.GET, segundo.url, body="texto")
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        df = jusbr.download_documents(base, retomada=pasta)
+
+    assert len(responses.calls) - feitos == (2 if com_passageira else 0)
+    assert df["texto"].tolist() == [None, "texto"]
+
+
 def _registrar_listagem(conteudo: list[dict]) -> None:
     responses.add(
         responses.GET,
