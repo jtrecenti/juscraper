@@ -67,13 +67,13 @@ def _ler(conteudo: bytes) -> dict[str, Any]:
     return dados
 
 
-def valor_da_primeira_linha(conteudo: bytes, coluna: str) -> object:
-    """O valor de ``coluna`` na primeira linha da tabela serializada; ``None`` sem a coluna ou sem linha."""
+def valores_da_coluna(conteudo: bytes, coluna: str) -> list[Any]:
+    """Os valores de ``coluna`` em todas as linhas da tabela serializada; vazio sem a coluna."""
     dados = _ler(conteudo)
     if coluna not in dados["colunas"]:
-        return None
-    valores = dados["valores"][dados["colunas"].index(coluna)]
-    return valores[0] if valores else None
+        return []
+    valores: list[Any] = dados["valores"][dados["colunas"].index(coluna)]
+    return valores
 
 
 def tabela_de_bytes(conteudo: bytes) -> pd.DataFrame:
