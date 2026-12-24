@@ -16,6 +16,7 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjrj.client import TJRJScraper
 from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL
+from juscraper.courts.tjrj.parse import cjsg_parse
 from tests._helpers import (
     corpo_form_enviado,
     corpo_json_enviado,
@@ -25,7 +26,7 @@ from tests._helpers import (
     trocar,
     valor_oculto,
 )
-from tests.tjrj._cjsg import RESULTS_PAGE_URL, add_form_get, add_xhr, form_html
+from tests.tjrj._cjsg import RESULTS_PAGE_URL, add_form_get, add_xhr, form_html, xhr_payload
 
 _P = "ctl00$ContentPlaceHolder1$"
 _PALAVRAS_BLOQUEADAS = "A;ACIMA;COM;DA;DAS;DE;DO;DOS;E;EM;NA;NAS;NO;NOS;O;PARA;POR;SEM;SOB;SOBRE"
@@ -222,6 +223,8 @@ def test_retomada_grava_a_pasta_e_reabre_sem_rede(mocker, tmp_path):
     responses.reset()
 
     assert len(inteiro) == 20
+    paginas = [xhr_payload(arquivo)["d"] for arquivo in ("xhr_page_01.json", "xhr_page_02.json")]
+    assert inteiro.to_dict("records") == cjsg_parse(paginas).to_dict("records")
     pd.testing.assert_frame_equal(scraper.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path), inteiro)
     pd.testing.assert_frame_equal(scraper.cjsg_parse(str(tmp_path)), inteiro)
     assert not responses.calls

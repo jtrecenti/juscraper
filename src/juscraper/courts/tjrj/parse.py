@@ -3,15 +3,18 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
+from typing import Any
 
 import pandas as pd
 
+from juscraper.common.datas import FUSO_DE_BRASILIA
 from juscraper.common.texto import campo_de_texto, html_para_texto
 
 _DATE_RE = re.compile(r"/Date\((-?\d+)\)/")
 
 
 def _parse_aspnet_date(raw: object) -> date | None:
+    """O dia, em Brasília, do ``/Date(ms)/`` do portal; ``None`` na data zero do .NET, que vale como ausente."""
     if not isinstance(raw, str):
         return None
     match = _DATE_RE.search(raw)
@@ -23,14 +26,14 @@ def _parse_aspnet_date(raw: object) -> date | None:
         return None
     if millis <= 0:
         return None
-    return datetime.fromtimestamp(millis / 1000, tz=timezone.utc).date()
+    return datetime.fromtimestamp(millis / 1000, tz=timezone.utc).astimezone(FUSO_DE_BRASILIA).date()
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
     "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
-    "arq_ged", "segredo_justica",
+    "arq_ged", "segredo_justica", "decisoes",
 ]
 
 
@@ -46,34 +49,65 @@ def _arq_ged(doc: dict) -> str | None:
     No segredo, o JSON traz a chave, mas a página do portal põe "em Segredo
     de Justiça" no lugar do link; a chave não sai para que ninguém peça o
     documento que o portal não oferece.
+
+    Na Turma Recursal, é a do voto. O resultado a traz em ``ArqGed``; a
+    decisão de ``Decisoes``, em ``VotoJulgamento``, e o ``ArqGed`` dela é o
+    da súmula do julgamento, de uma página.
     """
     if doc.get("IndSegJust") is not False:
         return None
-    return doc.get("ArqGed") or None
+    votos = doc.get("VotoJulgamento")
+    return (votos[0] if votos else doc).get("ArqGed") or None
+
+
+def _campos_da_decisao(doc: dict) -> dict[str, Any]:
+    """Os campos comuns ao resultado e a cada decisão da lista ``Decisoes`` dele.
+
+    Os nomes são os mesmos, e os valores nem sempre: ver :func:`_linha` e :func:`_arq_ged`.
+    """
+    return {
+        "cod_documento": doc.get("CodDoc"),
+        "tipo_documento": doc.get("DescrTipDoc"),
+        "data_julgamento": _parse_aspnet_date(doc.get("DtHrMov")),
+        "data_publicacao": _parse_aspnet_date(doc.get("DtHrPubl")),
+        # O texto vem com um parágrafo por linha (``\n``), sem ``<br>``.
+        "ementa": html_para_texto(_texto(doc), preservar_quebras=True) or "",
+        "arq_ged": _arq_ged(doc),
+    }
+
+
+def _linha(doc: dict) -> dict[str, Any]:
+    """A linha de um resultado.
+
+    O portal deixa ``DtHrPubl`` do resultado na data zero; a publicação sai
+    da decisão de mesmo ``CodDoc`` em ``Decisoes``. O segredo de justiça do
+    resultado vale para todas as decisões dele.
+    """
+    linha = _campos_da_decisao(doc)
+    decisoes = [_campos_da_decisao(decisao) for decisao in doc.get("Decisoes") or []]
+    if linha["data_publicacao"] is None:
+        linha["data_publicacao"] = next(
+            (d["data_publicacao"] for d in decisoes if d["cod_documento"] == linha["cod_documento"]), None
+        )
+    if doc.get("IndSegJust") is not False:
+        for decisao in decisoes:
+            decisao["arq_ged"] = None
+    return linha | {
+        "processo": doc.get("NumProcCnj") or doc.get("Processo"),
+        "numero_antigo": doc.get("NumAntigo"),
+        "classe": doc.get("Classe") or doc.get("DescrRecurso"),
+        "orgao_julgador": doc.get("NomeOrgJulg"),
+        "relator": doc.get("NomeMagRel"),
+        "segredo_justica": doc.get("IndSegJust"),
+        "decisoes": decisoes,
+    }
 
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
-    """O DataFrame do ``cjsg``, uma linha por documento das páginas JSON."""
+    """O DataFrame do ``cjsg``, uma linha por resultado das páginas JSON."""
     rows: list = []
     for page in raw_pages:
         if not page:
             continue
-        rows.extend(
-            {
-                "cod_documento": doc.get("CodDoc"),
-                "processo": doc.get("NumProcCnj") or doc.get("Processo"),
-                "numero_antigo": doc.get("NumAntigo"),
-                "classe": doc.get("Classe") or doc.get("DescrRecurso"),
-                "tipo_documento": doc.get("DescrTipDoc"),
-                "orgao_julgador": doc.get("NomeOrgJulg"),
-                "relator": doc.get("NomeMagRel"),
-                "data_julgamento": _parse_aspnet_date(doc.get("DtHrMov")),
-                "data_publicacao": _parse_aspnet_date(doc.get("DtHrPubl")),
-                # O texto vem com um parágrafo por linha (``\n``), sem ``<br>``.
-                "ementa": html_para_texto(_texto(doc), preservar_quebras=True) or "",
-                "arq_ged": _arq_ged(doc),
-                "segredo_justica": doc.get("IndSegJust"),
-            }
-            for doc in page.get("DocumentosConsulta", []) or []
-        )
+        rows.extend(_linha(doc) for doc in page.get("DocumentosConsulta", []) or [])
     return pd.DataFrame(rows, columns=_COLUNAS)

@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
+from ...utils.consulta_padrao import Padronizar
 from ...utils.pagination.retomada import (
     Retomada,
     recusar_diretorio_com_retomada,
@@ -36,6 +37,7 @@ from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
 from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
+from .padrao import padronizar_cposg
 from .schemas import InputCJPGTJSP, InputCJSGTJSP, InputCPOSGTJSP
 
 HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
@@ -68,6 +70,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     TRIBUNAL_NAME = "TJSP"
     CPOSG_PATH = "cposg/"
     FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
+    #: Leva a saída do ``cpopg`` (do eSAJ) e do ``cposg`` ao formato comum de ``jus.cpopg`` e ``jus.cposg``.
+    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {
+        **EsajCpopgScraper.PADRAO_DA_CONSULTA, "cposg": padronizar_cposg,
+    }
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
@@ -566,7 +572,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         Returns:
             Uma linha por processo pedido, e só por ele, com o número em
-                ``processo`` (``None`` na célula vazia), os dados do processo
+                ``processo`` (``None`` na célula vazia) e o pedido em ``id_cnj``
+                (o mesmo, salvo no incidente cujo cabeçalho não traz o
+                número), os dados do processo
                 (``data`` em ``date`` nas listas ``movimentacoes`` e
                 ``decisoes``) e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
@@ -674,8 +682,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
-            Uma linha por processo, com ``processo``, os dados do processo e
-                ``motivo_falha``.
+            Uma linha por processo, com ``processo``, ``id_cnj`` (o número da
+                pasta do arquivo, ``None`` no arquivo fora dela), os dados do
+                processo e ``motivo_falha``.
 
         Raises:
             FileNotFoundError: Quando ``path`` não existe.
