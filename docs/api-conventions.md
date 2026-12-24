@@ -1764,7 +1764,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   `listar_decisoes_download` do Falcão, sem `retomada`: com os dois, eles
   levantam `ValueError` antes de qualquer pedido, porque a `retomada` já
   define onde gravar. No `cjsg` do TJRR, `diretorio` é a pasta dos PDFs das
-  decisões monocráticas, baixados durante a busca, e vale com `retomada`.
+  decisões monocráticas, baixados durante a busca, e vale com `retomada`:
+  a página com um PDF que sumiu ou que teve falha passageira é pedida de
+  novo, e a gravada fica na pasta até a nova chegar.
   Nos demais tribunais, `diretorio` levanta `TypeError` com a dica de usar
   `retomada`.
 - **Total que mudou.** A sessão retomada pede de novo a primeira página
@@ -1869,6 +1871,13 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
     falha, a linha sai sem caminho e com o `motivo_falha` dele;
+  - com `retomada`, o caminho de cada arquivo (nesses lotes, nas `pecas` dos
+    `cpopg` e `cposg` e no `cjsg` do TJRR) sai absoluto, mesmo com
+    `diretorio` relativo, e retomar de outra pasta corrente acha os arquivos
+    gravados; se a coleta for levada a outra máquina ou os arquivos mudarem
+    de lugar, eles são baixados de novo. O `cpopg` do eSAJ também grava o
+    caminho absoluto, mas recusa (`PastaRecusadaError`) o `diretorio` relativo
+    que, na outra pasta corrente, aponta para outro lugar;
   - no `cpopg` com `download_pecas=True` do TRF5 e do TJPE, e no `cpopg` e
     no `cposg` com `download_pecas=True` do TRF1 e do TRF3, o processo
     gravado com uma peça de `pecas` que não está mais no caminho gravado é

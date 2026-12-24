@@ -725,6 +725,12 @@ def _pagina_sem_os_pdfs(retomada: Retomada, numero: int) -> bool:
     return passageira or arquivo_sumiu(COLUNA_CAMINHO_INTEIRO_TEOR, retomada, numero)
 
 
+def _pasta_dos_pdfs(diretorio: str | Path, retomada: Retomada | None) -> Path:
+    """A pasta dos PDFs; com ``retomada``, absoluta, para que retomar de outra pasta corrente ache os gravados."""
+    pasta = Path(diretorio) / PASTA_DOS_PDFS
+    return pasta if retomada is None else pasta.absolute()
+
+
 def _form_da_paginacao(doc: HtmlElement, n_pags: int, pdfs: _BaixarPdfs | None) -> dict:
     """O form da página 1 que a paginação ecoa: o dos PDFs, se já lido, e nenhum sem página 2."""
     if pdfs is not None:
@@ -774,7 +780,7 @@ def cjsg_download_manager(
     pedido = partial(intervalo.pedido, sleep_time)
     pdfs = None
     if inp.diretorio is not None:
-        pdfs = _BaixarPdfs(request_fn, _pagination_form(doc), Path(inp.diretorio) / PASTA_DOS_PDFS, pedido)
+        pdfs = _BaixarPdfs(request_fn, _pagination_form(doc), _pasta_dos_pdfs(inp.diretorio, retomada), pedido)
         # Os PDFs da página 1 saem antes de qualquer paginação, enquanto ela é a das tabelas no servidor. Com
         # retomada, saem também com a página 1 já gravada: se o total mudou, o laço a grava de novo desta.
         first_html = _com_os_pdfs(first_html, pdfs(first_html, None) if pagina_pedida(paginas, 1) else {})

@@ -113,7 +113,7 @@ def baixar_em_lote(
     Com ``inp.retomada``, cada linha vai para a pasta, e repetir a chamada com
     a mesma tabela e a mesma pasta baixa só as linhas que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no caminho
-    gravado; a busca inclui :func:`impressao_das_linhas`.
+    gravado; a busca inclui :func:`impressao_das_linhas`, e o caminho sai absoluto.
 
     Args:
         tabela: Linhas de entrada.
@@ -205,7 +205,9 @@ def _baixar_com_pasta(
     linhas = list(tabela.itertuples(index=False))
 
     def linha_da_tabela(posicao: int, download: _Download) -> pd.DataFrame:
-        colunas = {lote.coluna_caminho: [download.caminho], COLUNA_MOTIVO_FALHA: [download.motivo]}
+        # Absoluto na pasta, para que retomar de outra pasta corrente ache o arquivo gravado.
+        caminho = None if download.caminho is None else str(Path(download.caminho).absolute())
+        colunas = {lote.coluna_caminho: [caminho], COLUNA_MOTIVO_FALHA: [download.motivo]}
         # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
         return tabela.iloc[[posicao]].assign(**colunas)  # type: ignore[arg-type]
 
