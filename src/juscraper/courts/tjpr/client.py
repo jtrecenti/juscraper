@@ -1,23 +1,36 @@
 """Raspador do Tribunal de Justiça do Paraná (TJPR)."""
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 import requests
 
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.download import gravar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
-from juscraper.utils.pagination import PastaDeRetomada, Retomada, tabela_da_retomada
+from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, tabela_da_retomada
 from juscraper.utils.params import normalize_pesquisa
 
 from .download import buscador_de_ementa, cjsg_download
+from .inteiro_teor import (
+    DECISAO_URL,
+    LOTE_ACORDAOS,
+    arquivo_no_destino,
+    conferir_bloqueio,
+    extensao_do_arquivo,
+    id_da_linha,
+    url_do_arquivo,
+)
 from .parse import ajustar_tabela_gravada, cjsg_parse
-from .schemas import InputCJSGTJPR, exigir_bool_incluir_corte_idh
+from .schemas import InputBaixarAcordaosTJPR, InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
-class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
+class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
     """Raspador do Tribunal de Justiça do Paraná."""
 
     cpopg = sem_cpopg
@@ -32,17 +45,29 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60),
         "ementa": RequestPolicy(timeout=30),
+        "inteiro_teor": RequestPolicy(timeout=60),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        sleep_time: float = 1.0,
+        download_path: str | None = None,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
         """Cria o raspador do TJPR.
 
         Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
-            politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca) e
-                ``"ementa"`` (ementa completa), como ``{"cjsg": {"timeout": 120}}``.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira e entre os pedidos do inteiro teor.
+            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
+                diretório temporário.
+            politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca),
+                ``"ementa"`` (ementa completa) e ``"inteiro_teor"`` (texto e
+                arquivo da decisão), como ``{"cjsg": {"timeout": 120}}``.
         """
         super().__init__("TJPR", sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         """O portal recusa pedidos sem o User-Agent do Chrome."""
@@ -57,8 +82,9 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         """Baixa o HTML das páginas de :meth:`cjsg`, sem ``incluir_corte_idh``.
 
         Returns:
-            Um HTML por página, que :meth:`cjsg_parse` lê; com ``retomada``, a
-                pasta, gravada sem as linhas da Corte IDH.
+            Um HTML por página, que :meth:`cjsg_parse` lê, com o texto das
+                decisões anexado se ``incluir_inteiro_teor``; com ``retomada``,
+                a pasta, gravada sem as linhas da Corte IDH.
 
         Raises:
             TypeError: Com ``incluir_corte_idh``: as páginas sempre trazem a Corte
@@ -105,7 +131,8 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
                 :meth:`cjsg`.
 
         Returns:
-            Uma linha por decisão, como em :meth:`cjsg`.
+            Uma linha por decisão, como em :meth:`cjsg`; ``inteiro_teor`` só
+                das páginas baixadas com ``incluir_inteiro_teor``.
 
         Raises:
             TypeError: ``incluir_corte_idh`` que não é ``bool``.
@@ -149,6 +176,13 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         truncada) e a Corte IDH só se ``incluir_corte_idh`` estava ligado; a
         mesma pasta não serve às duas opções.
 
+        A busca não traz o texto das decisões. Com ``incluir_inteiro_teor``,
+        ele vem na coluna ``inteiro_teor``, em texto puro e um parágrafo por
+        linha, com um pedido a mais por página de resultados (cerca de 1 MB),
+        também nas monocráticas, que o portal publica sem ementa. É a
+        transcrição que o portal mostra, sem as imagens e sem o voto vencido;
+        o documento original é o de :meth:`baixar_acordaos`.
+
         Raises:
             TypeError: Filtro desconhecido, ou ``incluir_corte_idh`` que não é ``bool``.
             ValidationError: Filtro inválido.
@@ -156,7 +190,10 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
                 páginas (:func:`juscraper.utils.pagination.resolve_total_pages`).
             PaginaInesperadaError: Resposta que não é a página de resultados (a
                 da intranet, uma página de erro), ou página dentro do total vazia
-                ou repetida.
+                ou repetida; com ``incluir_inteiro_teor``, texto de outras
+                decisões que não as da página.
+            BotChallengeBlockedError: Com ``incluir_inteiro_teor``, o
+                CloudFront do portal bloqueou o pedido do texto.
             ColetaParcialError: Falha depois de outras páginas baixadas.
                 ``resultado`` traz as anteriores, com as ementas longas
                 truncadas em "Leia mais.." (com ``retomada``, completas), e a
@@ -173,16 +210,121 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         Returns:
             Uma linha por decisão, sem ``data_publicacao``, mais ``fonte`` e
                 ``caso`` com ``incluir_corte_idh=True``; nas linhas da Corte IDH, ``processo``,
-                ``orgao_julgador`` e ``relator`` vêm vazios. ``ementa`` é ``None``
+                ``orgao_julgador``, ``relator``, ``id_documento``,
+                ``tipo_decisao`` e ``url_documento`` vêm vazios. ``ementa`` é ``None``
                 na decisão monocrática, que o portal publica sem ementa, e na que
-                tem a ementa pendente.
+                tem a ementa pendente. ``tipo_decisao`` é ``"Acórdão"`` ou
+                ``"Decisão monocrática"``, ``id_documento`` serve a
+                :meth:`baixar_acordaos` e ``url_documento`` abre a decisão no
+                portal. ``inteiro_teor``, só com ``incluir_inteiro_teor=True``,
+                é ``None`` nas decisões em segredo de justiça e em parte das de
+                1998, que o portal publica sem o texto.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjpr = jus.scraper("tjpr")
             >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_corte_idh=True)
             >>> corte_idh = df[df["fonte"] == "Corte IDH"]
+            >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_inteiro_teor=True)
         """
         pesquisa = normalize_pesquisa(pesquisa)
         brutos = super().cjsg_download(pesquisa, paginas, **kwargs)
         return self.cjsg_parse(brutos, pesquisa, incluir_corte_idh=kwargs.get("incluir_corte_idh", False))
+
+    def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o arquivo de uma decisão da busca, acórdão ou monocrática, como o portal o serve.
+
+        É um PDF ou, nas decisões mais novas, um ZIP com um ou mais PDFs (o
+        acórdão e os votos vencidos), que fica como veio. São dois pedidos por
+        decisão, a ``sleep_time`` um do outro: a página dela e o arquivo, cujo
+        endereço o portal gera na página. O arquivo que já está no destino
+        volta sem pedido.
+
+        As decisões em segredo de justiça e as antigas não têm arquivo (em
+        24/12/2026, tinham as de 2012 em diante, e não as de 2008 para trás);
+        o texto das antigas vem no :meth:`cjsg` com ``incluir_inteiro_teor``.
+
+        Args:
+            id_documento: Coluna ``id_documento`` do :meth:`cjsg`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                arquivo vai para ``<diretorio>/acordaos/<id_documento>.pdf`` ou
+                ``.zip``.
+
+        Raises:
+            IdDocumentoInvalidoError: ``id_documento`` que não é só dígitos,
+                como a célula vazia; antes do pedido. Subclasse de ``ValueError``.
+            ArquivoIndisponivelError: O portal não oferece o arquivo da decisão.
+            ArquivoInesperadoError: O arquivo não é PDF nem ZIP; nada é gravado.
+            PaginaInesperadaError: O portal respondeu com outra página.
+            BotChallengeBlockedError: O CloudFront do portal bloqueou o pedido.
+
+        Returns:
+            Caminho do arquivo gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpr = jus.scraper("tjpr")
+            >>> df = tjpr.cjsg("dano moral", paginas=1)
+            >>> caminho = tjpr.baixar_acordao(df["id_documento"].iloc[0])
+        """
+        codigo = id_da_linha(id_documento)
+        pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
+        baixado = arquivo_no_destino(pasta, codigo)
+        if baixado is not None:
+            return str(baixado)
+        pagina = self._pedir_inteiro_teor(f"{DECISAO_URL}{codigo}")
+        arquivo = self._pedir_inteiro_teor(url_do_arquivo(pagina, codigo))
+        return str(gravar_arquivo(arquivo.content, pasta / f"{codigo}{extensao_do_arquivo(arquivo)}"))
+
+    def _pedir_inteiro_teor(self, url: str) -> requests.Response:
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            return self._request_with_retry("GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o arquivo de cada linha do cjsg, acórdão ou monocrática; ver :meth:`baixar_acordao`.
+
+        Dois pedidos por linha, na ordem da tabela; a linha cujo arquivo já
+        está em ``diretorio`` não faz pedido, e a falha de uma linha não
+        interrompe o lote. Para só o texto,
+        ``cjsg(..., incluir_inteiro_teor=True)`` faz um pedido por página de
+        até 50 decisões.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: cada linha vai para ela assim
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo arquivo não está mais no
+                caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida`` (também nas linhas da
+                Corte IDH), ``nao_encontrado`` (sem arquivo no portal),
+                ``nao_pdf``, ``resposta_inesperada`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
+                ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
+                ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
+                com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpr = jus.scraper("tjpr")
+            >>> df = tjpr.cjsg("dano moral", paginas=1)
+            >>> df = tjpr.baixar_acordaos(df.head(5), diretorio="tjpr")
+        """
+        inp = InputBaixarAcordaosTJPR(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_em_lote(
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.id_documento, inp.diretorio),
+            LOTE_ACORDAOS,
+            Chamada("TJPR", "TJPRScraper.baixar_acordaos"),
+            inp=inp,
+        )

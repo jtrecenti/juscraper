@@ -54,7 +54,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJPB     | cjsg |
 | TJPE     | cpopg, cjsg |
 | TJPI     | cjsg |
-| TJPR     | cjsg |
+| TJPR     | cjsg, baixar_acordao, baixar_acordaos |
 | TJRJ     | cjsg |
 | TJRN     | cjsg |
 | TJRO     | cjsg |

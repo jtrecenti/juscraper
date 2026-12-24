@@ -2520,6 +2520,17 @@ aviso.
   Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
   ficam de fora por padrão; `incluir_corte_idh=True` os mantém, com a coluna
   `fonte`.
+- **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
+  `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
+  `inteiro_teor`, também nas monocráticas, com um pedido a mais por página de
+  resultados (cerca de 1 MB). É a transcrição que o portal mostra, sem as
+  imagens e sem o voto vencido.
+- **O arquivo da decisão.** `baixar_acordaos(df)` baixa o documento original
+  de cada linha, em dois pedidos por decisão: um PDF ou, nas mais novas, um
+  ZIP com um ou mais PDFs. As antigas não têm arquivo, só o texto.
+- **Segredo de justiça.** O portal lista essas decisões, às vezes com a
+  ementa, mas sem o texto e sem o arquivo: `inteiro_teor` sai `None`, e
+  `baixar_acordaos` devolve `motivo_falha="nao_encontrado"`.
 
 ### TJPE `cjsg`
 

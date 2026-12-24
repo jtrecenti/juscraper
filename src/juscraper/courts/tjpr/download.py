@@ -10,6 +10,7 @@ import pandas as pd
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, fragmentos_html, parse_html
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     Contagem,
     Retomada,
@@ -23,6 +24,7 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
+from .inteiro_teor import buscar_textos, com_os_textos
 from .parse import PAGINA_DE_RESULTADOS, BuscarEmenta
 from .schemas import InputCJSGTJPR
 
@@ -268,6 +270,10 @@ def cjsg_download(
 ) -> list:
     """Baixa o HTML da busca, um por página, depois de abrir a sessão (:func:`populate_session`).
 
+    Com ``inp.incluir_inteiro_teor``, cada página leva também o texto das
+    decisões do TJ que lista, de um pedido a mais
+    (:func:`~.inteiro_teor.buscar_textos`), a ``sleep_time`` da busca dela.
+
     Args:
         inp: Busca validada, repassada a :func:`build_cjsg_form_body`.
         request_fn: Função HTTP com retry e ``raise_for_status``.
@@ -296,7 +302,21 @@ def cjsg_download(
     def abrir_a_sessao() -> None:
         populate_session(request_fn, BASE_URL)
 
+    intervalo = IntervaloEntrePedidos()
+
     def _fetch_page(pagina_atual: int) -> str:
+        html = _pagina_de_resultados(pagina_atual)
+        if not inp.incluir_inteiro_teor:
+            return html
+        ids = [id_registro for fonte, id_registro in _linhas(html)[1] if fonte == "idsSelecionados"]
+        if not ids:
+            return com_os_textos(html, {})
+        # O laço já contou a busca como um pedido em curso: o próximo espera a partir do fim dela.
+        intervalo.marcar_pedido()
+        with intervalo.pedido(sleep_time):
+            return com_os_textos(html, buscar_textos(request_fn, ids))
+
+    def _pagina_de_resultados(pagina_atual: int) -> str:
         abrir_a_sessao()
         data = build_cjsg_form_body(inp, page=pagina_atual)
         resp = request_fn("POST", url, data=corpo_latin1(data), headers=headers, perfil="cjsg")
@@ -317,6 +337,7 @@ def cjsg_download(
             itens_da_pagina=_linhas,
             itens="linhas",
             retomada=retomada,
+            intervalo=intervalo,
         ),
     )
 
