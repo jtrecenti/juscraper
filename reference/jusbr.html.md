@@ -162,9 +162,11 @@ coluna `motivo_falha` traz o motivo, o do texto quando o texto falha,
 senão o do binário. O `UserWarning` agregado cita as duas falhas.
 
 O documento que a API diz não existir (404 com “Não foram encontrados
-registros”) sai `nao_encontrado`, que a `retomada` não pede de novo;
-qualquer outro 404 sai `http_404`. Se só um dos dois conteúdos sai
-`nao_encontrado` e o outro falha por motivo passageiro, a coluna traz
+registros”) sai `nao_encontrado`, e o de id fora do formato (400 com
+“Filtro Id do Documento inválido”), `entrada_invalida`: a `retomada`
+não pede nenhum dos dois de novo. Qualquer outro 404 ou 400 sai
+`http_404` ou `http_400`. Se só um dos dois conteúdos sai com motivo
+definitivo e o outro falha por motivo passageiro, a coluna traz
 o passageiro, para a `retomada` pedir o processo de novo.
 
 A peça sem `arquivo` no metadado não tem conteúdo no data lake, e a

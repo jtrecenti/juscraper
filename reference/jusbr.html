@@ -656,9 +656,11 @@ quando o mesmo processo aparece em mais de uma linha.</p>
 coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> traz o motivo, o do texto quando o texto falha,
 senão o do binário. O <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> agregado cita as duas falhas.</p>
 <p>O documento que a API diz não existir (404 com “Não foram encontrados
-registros”) sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, que a <code class="docutils literal notranslate"><span class="pre">retomada</span></code> não pede de novo;
-qualquer outro 404 sai <code class="docutils literal notranslate"><span class="pre">http_404</span></code>. Se só um dos dois conteúdos sai
-<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> e o outro falha por motivo passageiro, a coluna traz
+registros”) sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, e o de id fora do formato (400 com
+“Filtro Id do Documento inválido”), <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>: a <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
+não pede nenhum dos dois de novo. Qualquer outro 404 ou 400 sai
+<code class="docutils literal notranslate"><span class="pre">http_404</span></code> ou <code class="docutils literal notranslate"><span class="pre">http_400</span></code>. Se só um dos dois conteúdos sai com motivo
+definitivo e o outro falha por motivo passageiro, a coluna traz
 o passageiro, para a <code class="docutils literal notranslate"><span class="pre">retomada</span></code> pedir o processo de novo.</p>
 <p>A peça sem <code class="docutils literal notranslate"><span class="pre">arquivo</span></code> no metadado não tem conteúdo no data lake, e a
 API responde 404 ao pedido de texto dela. Ela sai com os metadados,
