@@ -137,7 +137,8 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
 
 # A ementa na página das selecionadas; o ``div`` seguinte, com a referência, marca o fim dela.
 _EMENTA_RE = re.compile(r'<div id="ementa(\d+)">(.*?)</div>\s*<div[^>]*id="ementaRef', re.DOTALL)
-_BRANCOS_RE = re.compile(r"\s{2,}")
+# Só os brancos ASCII, como o portal: o espaço estreito (U+202F), comum nas ementas, ele deixa como está.
+_BRANCOS_RE = re.compile(r"\s{2,}", re.ASCII)
 
 
 def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
@@ -146,7 +147,7 @@ def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
     A página das selecionadas mostra a ementa como foi gravada: às vezes com a
     "DECISÃO: ACORDAM ... EMENTA:" antes, e com os espaços repetidos, que a
     lista e o pedido individual trocam por um. Desfeitas as duas diferenças, o
-    texto é o mesmo, caractere por caractere: em 24/12/2026, nas 39 ementas
+    texto é o mesmo, caractere por caractere: em 24/12/2026, nas 49 ementas
     cortadas comparadas com o pedido individual e nas 219 que a lista traz
     inteiras, de 9 anos entre 1998 e 2026.
     """

@@ -255,13 +255,19 @@ def test_ementa_da_pagina_das_selecionadas_sai_como_na_lista():
 
 
 def test_ementa_da_pagina_das_selecionadas_perde_o_dispositivo_e_os_espacos_repetidos():
-    """Como o portal a dá sozinha: sem o "DECISÃO: ... EMENTA:", com um espaço por sequência e a quebra simples."""
+    """Como o portal a dá sozinha: sem o "DECISÃO: ... EMENTA:" e com um espaço por sequência de espaços.
+
+    A quebra simples e o espaço estreito (U+202F), que não é ASCII, ficam.
+    """
     lista = trocar(
         PAGINA_COM_BORDAS,
         "<td>Resumo truncado. Leia mais...</td>",
         '<td><div id="ementa222">APELAÇÃO CÍVEL - <span class="high">DANO</span>S...</div><a>Leia mais..</a></td>',
     )
-    bruta = "DECISÃO: ACORDAM, à unanimidade.\r\nEMENTA: APELAÇÃO  CÍVEL - DANOS \r\nMORAIS.\xa0 1.\xa0Um.\n2. Dois. "
+    bruta = (
+        "DECISÃO: ACORDAM, à unanimidade.\r\nEMENTA: APELAÇÃO  CÍVEL - DANOS \r\nMORAIS.\xa0"
+        " 1.\xa0Um.\u202f\n2. Dois. "
+    )
     selecionadas = (
         f'<input name="idsSelecionadosImp" value="222"><div id="ementa222">{bruta}</div>\n'
         '<div style="display: none;" id="ementaRef222">'
@@ -269,7 +275,7 @@ def test_ementa_da_pagina_das_selecionadas_perde_o_dispositivo_e_os_espacos_repe
 
     df = cjsg_parse([completar_pagina(lista, _so_as_selecionadas(selecionadas), "")])
 
-    assert df.loc[1, "ementa"] == "APELAÇÃO CÍVEL - DANOS MORAIS. 1. Um.\n2. Dois."
+    assert df.loc[1, "ementa"] == "APELAÇÃO CÍVEL - DANOS MORAIS. 1. Um.\u202f\n2. Dois."
 
 
 def test_decisao_sem_ementa_sai_ausente():
