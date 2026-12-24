@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from datetime import date
 from typing import Any
 
@@ -46,6 +47,10 @@ _CAMPOS_INTEIRO_TEOR: dict[str, str] = {
     "decisoesmonocraticas": "conteudoDocumento",
     "recursorevista": "textoRecursoRevista",
 }
+
+# Parte dos acórdãos do TST vem com o HTML dentro de ``<![CDATA[...]]>`` (visto em 24/12/2026), que
+# ``html_para_texto`` deixaria no começo e no fim do texto.
+_CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 
 # Campos brutos de texto corrido, que chegam com ``\r\n``. Os de HTML
 # (``textoAcordao``, ``conteudoDecisao``, ``conteudoDocumento``...) ficam como
@@ -128,7 +133,7 @@ def _texto_limpo(html: object) -> str | None:
     """Converte o HTML (ementa, texto inteiro) em texto, um parágrafo por linha; vazio vira ``None``."""
     if not isinstance(html, str):
         return None
-    return html_para_texto(html) or None
+    return html_para_texto(_CDATA.sub(r"\1", html)) or None
 
 
 def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> object:

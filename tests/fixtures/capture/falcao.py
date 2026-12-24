@@ -32,10 +32,14 @@ Cenarios capturados (busca ``"dano moral"``, 5 documentos por pagina):
                               com 10, a 21ª). Gravado como veio.
     {colecao}_inteiro_teor_completo.json — uma decisão de ``acordaos``,
                               ``sentencas``, ``decisoesmonocraticas`` e
-                              ``recursorevista``, do TRT4 em março de 2024,
+                              ``recursorevista`` juntada em março de 2024,
                               com os campos de texto inteiro sem corte (e a
                               imagem em base64 que eles trazem), para os testes
                               de ``inteiro_teor`` (#1331).
+                              ``acordaos_tst_inteiro_teor_completo.json`` traz
+                              dois acórdãos do TST. Só os documentos escolhidos
+                              ficam, ``quantidadeTotal`` é o da busca, e
+                              ``temasTopFive`` sai vazio.
     erro_400_passageiro.json — corpo do HTTP 400 ``Request execution
                               cancelled``, que o backend devolve ao acaso a
                               qualquer busca (ver ``FALHA_PASSAGEIRA``). Não é
@@ -71,6 +75,7 @@ from juscraper.aggregators.falcao.download import (
 )
 from juscraper.aggregators.falcao.schemas import COLECOES, InputListarDecisoesFalcao
 from juscraper.core.exceptions import BuscaRecusadaError
+from tests.fixtures.capture._pseudonimizar import lote_pseudonimizado
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -98,25 +103,51 @@ class Cenario(NamedTuple):
     pagina: int = 1
     filtros: tuple[tuple[str, Any], ...] = ()
     recusa: bool = False  # o cenário é a recusa do backend (``BuscaRecusadaError``), gravada como veio
-    documento: tuple[str, str] | None = None  # (chave, valor) do único documento que fica no sample
+    documentos: tuple[str, frozenset[str]] | None = None  # (chave, ids) dos documentos que ficam no sample
+    partes: tuple[str, ...] = ()  # nomes de pessoas que a pseudonimização não acha sozinha
 
 
-# Uma decisão por coleção, com o texto inteiro sem corte (#1331): a chave do id na coleção, o id, a busca e os
-# campos que não são cortados. Escolhidas à mão em 24/12/2026, entre as mais curtas da página: sem dado de saúde
-# nem outro dado sensível (a monocrática é de ação civil pública do MPT contra empresa). Ao trocar uma, leia o
-# sample inteiro antes de commitar.
-_MARCO_2024_TRT4 = (
-    ("tribunais", "TRT4"), ("ordenacao", "menos_recente"),
-    ("data_juntada_inicio", "2024-03-01"), ("data_juntada_fim", "2024-03-31"),
-)
+class TextoInteiro(NamedTuple):
+    """Documentos de uma busca de março de 2024 cujos campos de texto inteiro vão sem corte (#1331)."""
+
+    colecao: str
+    tribunal: str
+    pesquisa: str
+    chave: str
+    ids: frozenset[str]
+    inteiros: frozenset[str]
+    partes: tuple[str, ...] = ()
+
+
+# Escolhidos à mão em 24/12/2026, entre os mais curtos da página: sem dado de saúde nem outro dado sensível (a
+# monocrática é de ação civil pública do MPT contra empresa). Um layout de HTML por tribunal: o PJe do TRT4, a tabela
+# do TRT3, e o do TST, num acórdão com o HTML do Word e noutro com o HTML dentro de ``<![CDATA[...]]>``. Ao trocar
+# um, leia o sample inteiro antes de commitar.
 _PESQUISA_ACP = "ação civil pública Ministério Público do Trabalho"
-_TEXTOS_INTEIROS: dict[str, tuple[str, str, str, frozenset[str]]] = {
-    "acordaos": ("idDocumentoAcordao", "80490351", _PESQUISA_ACP, frozenset({"textoAcordao", "ementa"})),
-    "sentencas": ("idSentenca", "143541937", _PESQUISA_ACP, frozenset({"textoSentenca"})),
-    "decisoesmonocraticas": (
-        "idDocumento", "104430657", "horas extras", frozenset({"conteudoDocumento", "textoDocumentoAnonim"}),
+_TEXTOS_INTEIROS: dict[str, TextoInteiro] = {
+    "acordaos_inteiro_teor_completo.json": TextoInteiro(
+        "acordaos", "TRT4", _PESQUISA_ACP, "idDocumentoAcordao", frozenset({"80490351"}),
+        frozenset({"textoAcordao", "ementa"}),
     ),
-    "recursorevista": ("idRecursoRevista", "84257574", _PESQUISA_ACP, frozenset({"textoRecursoRevista"})),
+    "acordaos_tst_inteiro_teor_completo.json": TextoInteiro(
+        "acordaos", "TST", "horas extras", "idDocumentoAcordao",
+        frozenset({"5de96d6cce532f3f10ebfebde3b51bbb", "7c42531ec66ca4678ae17cc7b8dee6e1"}),
+        frozenset({"textoAcordao", "ementa"}),
+        # O extrator não acha a parte citada sem dois-pontos ("em que é RECORRIDO FULANO").
+        partes=("LOURENCO DE SOUZA TAVARES", "WANDERLEY DE JESUS PINHEIRO"),
+    ),
+    "sentencas_inteiro_teor_completo.json": TextoInteiro(
+        "sentencas", "TRT4", _PESQUISA_ACP, "idSentenca", frozenset({"143541937"}), frozenset({"textoSentenca"}),
+    ),
+    "decisoesmonocraticas_inteiro_teor_completo.json": TextoInteiro(
+        "decisoesmonocraticas", "TRT4", "horas extras", "idDocumento", frozenset({"104430657"}),
+        frozenset({"conteudoDocumento", "textoDocumentoAnonim"}),
+    ),
+    # O do TRT4 lista os advogados com a OAB sem o rótulo, "FULANO (RS - 12345)", que a pseudonimização não acha.
+    "recursorevista_inteiro_teor_completo.json": TextoInteiro(
+        "recursorevista", "TRT3", "horas extras", "idRecursoRevista", frozenset({"107968386"}),
+        frozenset({"textoRecursoRevista"}),
+    ),
 }
 
 
@@ -169,13 +200,16 @@ def _capture(session: requests.Session, session_id: str, dest: Path, cenario: Ce
         logger.info("[falcao] wrote %s (HTTP %s)", cenario.arquivo, resp.status_code)
         return
     body = resp.json()
-    if cenario.documento:
-        chave, valor = cenario.documento
-        body["documentos"] = [doc for doc in body["documentos"] if doc.get(chave) == valor]
-        if len(body["documentos"]) != 1:
-            raise SystemExit(f"[falcao] {cenario.arquivo}: {len(body['documentos'])} documentos com {chave}={valor}")
+    if cenario.documentos:
+        chave, ids = cenario.documentos
+        body["documentos"] = [doc for doc in body["documentos"] if doc.get(chave) in ids]
+        if len(body["documentos"]) != len(ids):
+            raise SystemExit(f"[falcao] {cenario.arquivo}: {len(body['documentos'])} documentos com {chave} em {ids}")
+        # Os temas da busca não entram na saída, e o extrator lê nomes onde não há ("Horas Extras").
+        body["temasTopFive"] = []
     body = _truncar(body, cenario.inteiros)
-    dump(dest / cenario.arquivo, json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8"))
+    with lote_pseudonimizado(partes=cenario.partes):
+        dump(dest / cenario.arquivo, json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8"))
     total = body["quantidadeTotal"]
     logger.info("[falcao] wrote %s (%s docs, quantidadeTotal=%s)", cenario.arquivo, len(body['documentos']), total)
 
@@ -199,9 +233,14 @@ def main() -> None:
     ))
     cenarios.append(Cenario("acordaos", PESQUISA, "erro_403_alem_de_200_documentos.json", pagina=41, recusa=True))
     cenarios.extend(
-        Cenario(colecao, pesquisa, f"{colecao}_inteiro_teor_completo.json", inteiros, filtros=_MARCO_2024_TRT4,
-                documento=(chave, valor))
-        for colecao, (chave, valor, pesquisa, inteiros) in _TEXTOS_INTEIROS.items()
+        Cenario(
+            texto.colecao, texto.pesquisa, arquivo, texto.inteiros,
+            filtros=(("tribunais", texto.tribunal), ("ordenacao", "menos_recente"),
+                     ("data_juntada_inicio", "2024-03-01"), ("data_juntada_fim", "2024-03-31")),
+            documentos=(texto.chave, texto.ids),
+            partes=texto.partes,
+        )
+        for arquivo, texto in _TEXTOS_INTEIROS.items()
     )
     pedidos = set(sys.argv[1:])
     if desconhecidos := pedidos - {cenario.arquivo for cenario in cenarios}:
