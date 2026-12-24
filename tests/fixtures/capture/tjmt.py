@@ -16,7 +16,11 @@ from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
 
-# O parser lê só ``conteudo`` (a ementa); ``documento`` traz o inteiro teor, ~56 KB por acórdão.
+# ``documento`` traz o acórdão inteiro (``inteiro_teor``), ~56 KB por acórdão, e ``conteudo``, a ementa
+# (``ementa``) ou, nas monocráticas, a decisão inteira. Só as amostras com ``truncar=True`` os cortam; nelas,
+# os 500 caracteres de ``documento`` são só o começo do HTML, e ``inteiro_teor`` sai vazio. O texto inteiro
+# fica nas demais: os acórdãos de ``results_normal_page_01``, ``filtro_classe`` e ``filtro_classe_com_virgula``,
+# e as monocráticas de ``single_page`` e ``class_sigla_unavailable``.
 _TRUNCAR = {"documento": 500, "conteudo": 1500}
 
 

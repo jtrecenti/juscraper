@@ -16,6 +16,7 @@ CJSG_COLUMNS = (
     "id",
     "tipo",
     "ementa",
+    "inteiro_teor",
     "observacao",
     "processo",
     "classe",
@@ -50,11 +51,23 @@ def _extrair_resultados(page_data: dict) -> list[dict]:
     return cast("list[dict]", value["resultados"])
 
 
+def _inteiro_teor(item: dict) -> str | None:
+    """O texto inteiro: ``documento``, que só os acórdãos trazem; nas monocráticas, ``conteudo``, a decisão inteira.
+
+    Nas amostras e nas sondagens de 24/12/2026, nenhuma monocrática trouxe ``documento``.
+    """
+    texto = item.get("documento")
+    if not texto and item.get("tipo") == "DecisaoMonocratica":
+        texto = item.get("conteudo")
+    return html_para_texto(texto, preservar_quebras=True) or None
+
+
 def _mapear_resultado(item: dict) -> dict:
     return {
         "id": item.get("idDocumento"),
         "tipo": item.get("tipo"),
         "ementa": html_para_texto(item.get("conteudo") or "", preservar_quebras=True),
+        "inteiro_teor": _inteiro_teor(item),
         "observacao": item.get("observacao"),
         "processo": item.get("numeroUnicoFormatado"),
         "classe": item.get("nomeClasse"),

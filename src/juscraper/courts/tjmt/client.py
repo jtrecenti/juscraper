@@ -109,7 +109,15 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
             Uma linha por documento, com as datas em ``datetime.date``, vazias
                 quando a API grava 01/01/0001 no lugar da que falta. ``id`` vem
                 ``0`` nas decisões monocráticas antigas (``origem="Proteus"``); para
-                deduplicar, use ``uuid``.
+                deduplicar, use ``uuid``. ``inteiro_teor`` traz o texto inteiro, sem
+                HTML e com um parágrafo por linha: nos acórdãos, com o relatório e o
+                voto; nas decisões monocráticas, a decisão, o mesmo texto de
+                ``ementa``, que nelas também é a decisão inteira. Parte das
+                monocráticas do PJe vem da API sem texto, e o portal não tem outra
+                rota para ele: ``ementa`` sai vazia e ``inteiro_teor``, nulo. Em
+                24/12/2026, eram assim as 3.451 monocráticas com publicação em
+                01/01/0001 e até 980 das 5.802 publicadas em março de 2024 (as que
+                a busca por "decisão" não acha).
 
         Examples: Exemplo
             >>> import juscraper as jus
