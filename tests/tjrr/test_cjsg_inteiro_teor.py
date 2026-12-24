@@ -2,7 +2,9 @@
 
 O acordeão "INTEIRO TEOR" de cada acórdão traz o texto inteiro numa ``div``
 oculta. Os samples guardam a página como o portal a serviu, sem corte: o texto
-vai até a assinatura do relator.
+vai até a assinatura do relator. Nos acórdãos de 2026 dos samples da busca
+"dano moral", o texto vem sem ``<br>``; em ``inteiro_teor_com_quebras.html``,
+de 2018, as linhas vêm separadas por ``<br>``.
 """
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ def _pagina(sample: str) -> str:
         ("step_02_search.html", [True] * 9 + [False] * 11),
         ("single_page.html", [True] * 10 + [False] * 10),
         ("step_03_pagina_02.xml", [False, False, True, True, True, False, False, False, False, True]),
+        ("inteiro_teor_com_quebras.html", [True, True]),
     ],
 )
 def test_inteiro_teor_nos_acordaos_fora_de_segredo(sample, com_texto):
@@ -41,27 +44,43 @@ def test_inteiro_teor_nos_acordaos_fora_de_segredo(sample, com_texto):
     [
         (
             "step_02_search.html", 0,
-            "PODER JUDICIÁRIO DO ESTADO DE RORAIMA CÂMARA CÍVEL - PROJUDI  Praça do Centro Cívico",
-            "Boa Vista/RR, 12 de novembro de 2026  Des. Parte Ficticia 12 Relator",
-            28736,
+            "PODER JUDICIÁRIO DO ESTADO DE RORAIMA CÂMARA CÍVEL - PROJUDI Praça do Centro Cívico",
+            "Boa Vista/RR, 12 de novembro de 2026 Des. Parte Ficticia 12 Relator",
+            28616,
         ),
         (
             "step_02_search.html", 3,
             "PODER JUDICIÁRIO DO ESTADO DE RORAIMA CÂMARA CÍVEL - PROJUDI",
-            "Boa Vista/RR, 12 de novembro de 2026.   Desa. Tânia Vasconcelos Relatora (Assinado Eletronicamente)",
-            37916,
+            "Boa Vista/RR, 12 de novembro de 2026. Desa. Tânia Vasconcelos Relatora (Assinado Eletronicamente)",
+            37800,
         ),
         (
             "step_03_pagina_02.xml", 2,
             "PODER JUDICIÁRIO DO ESTADO DE RORAIMA CÂMARA CRIMINAL - PROJUDI",
             "Relator (Assinado digitalmente – Sistema CNJ – PROJUDI)",
-            21904,
+            21876,
+        ),
+        (
+            "inteiro_teor_com_quebras.html", 0,
+            "CÂMARA CÍVEL - PRIMEIRA TURMA\nEMBARGOS DE DECLARAÇÃO NA APELAÇÃO CÍVEL Nº 0801611-50.2016.8.23.0010",
+            "21 de junho de 2018.\nDes. Almiro Padilha Relator (Assinado eletronicamente - PROJUDI)",
+            10617,
+        ),
+        (
+            "inteiro_teor_com_quebras.html", 1,
+            "CÂMARA CÍVEL - PRIMEIRA TURMA\nAPELAÇÃO CÍVEL Nº 0801611-50.2016.8.23.0090\nORIGEM: 2ª VARA CÍVEL\n",
+            "Boa Vista - RR, 22 de março de 2018.\nDes. Almiro Padilha\nRelator",
+            11038,
         ),
     ],
-    ids=["0849508", "0809167", "pagina_02"],
+    ids=["0849508", "0809167", "pagina_02", "embargos_2018", "apelacao_2018"],
 )
 def test_inteiro_teor_vai_ate_a_assinatura(sample, linha, comeco, fim, tamanho):
-    """O texto sai inteiro, do cabeçalho à assinatura, sem HTML nem espaço não separável."""
+    r"""O texto sai inteiro, do cabeçalho à assinatura, sem HTML nem espaço não separável.
+
+    O ``<br>`` vira quebra de linha, e as palavras dos dois lados dele não se
+    colam ("CÍVEL - PRIMEIRA TURMA\nAPELAÇÃO", e não "TURMAAPELAÇÃO").
+    """
     texto = str(cjsg_parse_manager([_pagina(sample)]).loc[linha, "inteiro_teor"])
 
     assert texto.startswith(comeco)

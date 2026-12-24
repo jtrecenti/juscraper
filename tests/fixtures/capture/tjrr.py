@@ -29,6 +29,11 @@ shape:
   filtrada que vem depois não é gravada: o contrato usa ``no_results.html``,
   e o teste ao vivo confere as linhas. Só este cenário roda com
   ``python -m tests.fixtures.capture.tjrr relator``.
+- ``inteiro_teor_com_quebras.html`` — a busca pelo processo
+  0801611-50.2016.8.23.0010, de 2018, cujo inteiro teor separa as linhas com
+  ``<br>``, como os acórdãos de 2015 a 2025; os de 2026 dos outros samples
+  vêm sem ``<br>``. Só este cenário roda com
+  ``python -m tests.fixtures.capture.tjrr inteiro_teor``.
 
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by ``method`` + ``scenario`` + body content.
@@ -95,17 +100,31 @@ def _classificar_relator(body_text: str) -> str | None:
     return "relator_ajax.xml" if "javax.faces.source=menuinicial%3ArelatorList" in body_text else None
 
 
+def _classificar_inteiro_teor(method: str, body_text: str) -> str | None:
+    """No cenário do inteiro teor, só o POST da busca é gravado; o formulário fica o de ``step_01_consulta.html``."""
+    if method == "POST" and "javax.faces.partial.ajax=true" not in body_text:
+        return "inteiro_teor_com_quebras.html"
+    return None
+
+
 def _corpo_do_pedido(body: bytes | str | None) -> str:
     if isinstance(body, bytes):
         return body.decode("utf-8", errors="replace")
     return str(body or "")
 
 
-def _so_relator() -> bool:
+_CENARIOS_AVULSOS = ("relator", "inteiro_teor")
+
+
+def _cenario_avulso() -> str | None:
+    """O cenário pedido na linha de comando, que roda sozinho, ou ``None`` para a captura comum."""
     argumentos = sys.argv[1:]
-    if argumentos not in ([], ["relator"]):
-        sys.exit(f"uso: python -m tests.fixtures.capture.tjrr [relator], não {' '.join(argumentos)!r}")
-    return argumentos == ["relator"]
+    if argumentos and (len(argumentos) > 1 or argumentos[0] not in _CENARIOS_AVULSOS):
+        sys.exit(
+            f"uso: python -m tests.fixtures.capture.tjrr [{' | '.join(_CENARIOS_AVULSOS)}], "
+            f"não {' '.join(argumentos)!r}"
+        )
+    return argumentos[0] if argumentos else None
 
 
 def _capturar_relator(scraper) -> None:
@@ -119,9 +138,14 @@ def _capturar_relator(scraper) -> None:
     logger.info("[tjrr/relator] relatores: %s", sorted(set(df["relator"])))
 
 
+def _capturar_inteiro_teor(scraper) -> None:
+    df = scraper.cjsg("", paginas=1, numero_processo="0801611-50.2016.8.23.0010")
+    logger.info("[tjrr/inteiro_teor] linhas: %s; com inteiro_teor: %s", len(df), df["inteiro_teor"].notna().sum())
+
+
 def main() -> None:
     """Capture cjsg HTML/XML samples for TJRR."""
-    so_relator = _so_relator()
+    avulso = _cenario_avulso()
     dest = samples_dir_for("tjrr", "cjsg")
     scraper = jus.scraper("tjrr")
 
@@ -137,6 +161,8 @@ def main() -> None:
         body_text = _corpo_do_pedido(resp.request.body)
         if scenario == "relator":
             filename = _classificar_relator(body_text)
+        elif scenario == "inteiro_teor":
+            filename = _classificar_inteiro_teor(method, body_text)
         else:
             filename = _classify(method, body_text, scenario, counters)
         if filename and filename not in seen_files:
@@ -162,9 +188,9 @@ def main() -> None:
 
     _install_hook()
 
-    if so_relator:
-        state["scenario"] = "relator"
-        _capturar_relator(scraper)
+    if avulso:
+        state["scenario"] = avulso
+        {"relator": _capturar_relator, "inteiro_teor": _capturar_inteiro_teor}[avulso](scraper)
         return
 
     # Typical: 2-page pagination (GET + POST initial + 1 AJAX per table).

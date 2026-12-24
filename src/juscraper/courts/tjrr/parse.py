@@ -1,11 +1,12 @@
 """Lê o HTML da pesquisa de jurisprudência do TJRR."""
 import re
 
+import lxml.html
 import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
-from juscraper.common.texto import normalizar_texto
+from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 
@@ -59,15 +60,13 @@ def _coluna_do_titulo(titulo: str) -> str | None:
     return next((coluna for trecho, coluna in _COLUNA_POR_TITULO.items() if trecho in titulo), None)
 
 
-def _texto_corrido(node: HtmlElement) -> str:
-    """O texto de ``node`` como o navegador o mostra, sem HTML.
+def _ementa(text_div: HtmlElement) -> str:
+    """A ementa sem cortar cada pedaço do texto, como faria ``strip=True``.
 
-    Sem cortar cada pedaço, como faria ``strip=True``: o portal marca os termos
-    da busca com ``<mark>``, e ``SIMPLES. <mark>DANO</mark> <mark>MORAL</mark>
-    NÃO`` saía ``SIMPLES.DANOMORALNÃO``. O portal separa os parágrafos só com
-    espaços duplos, que ficam.
+    O portal marca os termos da busca com ``<mark>``, e ``SIMPLES.
+    <mark>DANO</mark> <mark>MORAL</mark> NÃO`` saía ``SIMPLES.DANOMORALNÃO``.
     """
-    return normalizar_texto(element_text(node).strip())
+    return normalizar_texto(element_text(text_div)).strip()
 
 
 # O acordeão "INTEIRO TEOR" do acórdão traz o texto inteiro numa ``div`` oculta,
@@ -78,9 +77,18 @@ _INTEIRO_TEOR_CSS = 'div.ui-accordion-content div[style^="display:none"]'
 
 
 def _inteiro_teor(div: HtmlElement) -> str | None:
-    """O inteiro teor do acórdão, ou ``None`` sem a ``div`` oculta (monocrática, segredo de justiça)."""
+    """O inteiro teor do acórdão, com um parágrafo por linha; ``None`` sem a ``div`` oculta.
+
+    De 2015 a 2025, o texto separa as linhas com ``<br>``, que viram quebras;
+    em parte dos de 2026, e nos mais antigos, só com espaços, e ele sai numa
+    linha só.
+    """
     oculta = css_first(div, _INTEIRO_TEOR_CSS)
-    return (_texto_corrido(oculta) or None) if oculta is not None else None
+    if oculta is None:
+        return None
+    # Serializada inteira, e não por ``inner_html``, que devolve o texto do nó
+    # sem escapar: o ``&lt;`` do portal viraria uma tag para o ``html_para_texto``.
+    return html_para_texto(lxml.html.tostring(oculta, encoding="unicode", with_tail=False)) or None
 
 
 def _parse_result_div(div: HtmlElement) -> dict:
@@ -98,7 +106,7 @@ def _parse_result_div(div: HtmlElement) -> dict:
         coluna = _coluna_do_titulo(title)
         if coluna is None:
             continue
-        result[coluna] = _texto_corrido(text_div) if coluna == "ementa" else element_text(text_div, strip=True)
+        result[coluna] = _ementa(text_div) if coluna == "ementa" else element_text(text_div, strip=True)
 
     if result:
         result["inteiro_teor"] = _inteiro_teor(div)
