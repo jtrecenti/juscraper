@@ -46,6 +46,16 @@ class TestCJSGTJRR(CJSGComum):
         assert "dataTablePesquisa2" in brutos[0]
         assert len(scraper.cjsg_parse(brutos)) == 20
 
+    def test_acordaos_trazem_o_inteiro_teor(self, pagina_1: pd.DataFrame):
+        """Os acórdãos trazem o texto inteiro, sem pedido a mais (#1326).
+
+        O que estiver fora de segredo de justiça e vier sem ele emite o
+        ``UserWarning`` do parser, que nos testes vira erro.
+        """
+        textos = pagina_1.loc[pagina_1["tipo_decisao"] == "acordao", "inteiro_teor"].dropna()
+        assert len(textos) > 0
+        assert (textos.str.len() > 2000).all()
+
     @pytest.mark.usefixtures("pagina_1")
     def test_segunda_busca_na_mesma_instancia_respeita_os_filtros(self, scraper: TJRRScraper):
         """A segunda busca não devolve os resultados da primeira.

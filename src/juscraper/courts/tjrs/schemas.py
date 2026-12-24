@@ -99,7 +99,7 @@ class OutputCJSGTJRS(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 
     classe: str | None = None
     assunto: str | None = None
-    tribunal: str | None = None
+    nome_tribunal: str | None = None
     tipo_processo: str | None = None
     url: str | None = None
     inteiro_teor: str | None = None

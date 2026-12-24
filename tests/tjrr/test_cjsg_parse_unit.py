@@ -63,6 +63,7 @@ def single_page() -> pd.DataFrame:
             "data_julgamento": date(2026, 11, 9),
             "data_publicacao": date(2026, 11, 9),
             "ementa": None,
+            "inteiro_teor": None,
             "tipo_decisao": "monocratica",
         },
         {
@@ -73,6 +74,7 @@ def single_page() -> pd.DataFrame:
             "data_julgamento": date(2026, 10, 6),
             "data_publicacao": date(2026, 10, 6),
             "ementa": None,
+            "inteiro_teor": None,
             "tipo_decisao": "monocratica",
         },
     ],

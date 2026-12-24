@@ -83,4 +83,5 @@ class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     """Colunas de :meth:`TJRRScraper.cjsg`; ``tipo_decisao`` diz de que tabela do portal veio a linha."""
 
     classe: str | None = None
+    inteiro_teor: str | None = None
     tipo_decisao: Literal["acordao", "monocratica"] | None = None
