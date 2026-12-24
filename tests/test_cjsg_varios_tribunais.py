@@ -77,13 +77,23 @@ def test_um_tribunal_por_vez_na_ordem_pedida_com_os_mesmos_parametros(mocker):
         assert mock.call_args.kwargs == {"paginas": 2, "data_julgamento_inicio": "01/01/2025"}
 
 
-def test_tribunal_que_o_raspador_traz_vira_nome_tribunal(mocker):
-    _falsificar(mocker, {"tjrs": _tabela(["1"], tribunal=["Tribunal de Justiça do RS"])})
+def test_sigla_em_texto_e_nome_tribunal_do_tjrs(mocker):
+    _falsificar(mocker, {"tjrs": _tabela(["1"], nome_tribunal=["Tribunal de Justiça do RS"])})
 
     df = jus.cjsg("tjrs", "dano")  # uma sigla só, em texto
 
     assert df["tribunal"].tolist() == ["TJRS"]
     assert df["nome_tribunal"].tolist() == ["Tribunal de Justiça do RS"]
+
+
+def test_tribunal_da_pasta_antiga_do_tjrs_vira_a_sigla(mocker):
+    """A pasta de ``retomada`` gravada antes de ``nome_tribunal`` traz ``tribunal`` com o nome por extenso."""
+    _falsificar(mocker, {"tjrs": _tabela(["1"], tribunal=["Tribunal de Justiça do RS"])})
+
+    df = jus.cjsg("tjrs", "dano")
+
+    assert df["tribunal"].tolist() == ["TJRS"]
+    assert list(df.columns).count("tribunal") == 1
 
 
 def test_busca_vazia_devolve_as_colunas_comuns(mocker):

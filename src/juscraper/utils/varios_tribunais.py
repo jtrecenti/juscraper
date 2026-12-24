@@ -149,8 +149,12 @@ def _conferir_nos_schemas(
 
 
 def _com_tribunal(tabela: pd.DataFrame, sigla: str) -> pd.DataFrame:
-    """A tabela com a coluna ``tribunal`` na frente; a ``tribunal`` que o raspador já traz passa a ``nome_tribunal``."""
-    tabela = tabela.rename(columns={"tribunal": "nome_tribunal"})
+    """A tabela com a coluna ``tribunal`` na frente.
+
+    Nenhum ``cjsg`` traz essa coluna; a pasta de ``retomada`` do TJRS gravada antes de ``nome_tribunal`` a traz, com
+    o nome por extenso, que a sigla substitui.
+    """
+    tabela = tabela.drop(columns="tribunal", errors="ignore")
     tabela.insert(0, "tribunal", sigla)
     return tabela
 
