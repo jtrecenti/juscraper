@@ -1,7 +1,7 @@
 """Harnesses da matriz de falhas: o núcleo (``core/``), o laço de páginas, a retomada e a divisão por data.
 
 Cada entrada de :data:`PONTOS` é ``"<módulo>:<função qualificada>"`` de um
-``except`` que classifica (``tests/test_matriz_de_falhas.py``) e um
+``except`` que classifica (``tests/test_matriz_de_falhas_gates.py``) e um
 :class:`~tests._amostras_de_falha.Ponto`. O harness roda o código real com a
 amostra injetada onde o ponto a captura e só observa; o esperado sai de
 ``tests._amostras_de_falha`` ou de uma função daqui derivada de

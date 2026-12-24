@@ -13,7 +13,8 @@ declara, porque converte o valor antes do pydantic. O tipo de entrada vem do
 proprio campo (``json_schema_input_type``, como a data de :data:`DataConvertida`,
 que aceita ``date``), sem lista de nomes aqui. As demais diferencas sao regras
 por categoria (:data:`REGRAS`). Os filtros em ``**kwargs`` são conferidos em
-``test_docstring_parity``.
+``test_docstring_parity``, e o parâmetro de data canônica sem campo no schema, em
+``test_signature_types_gates``.
 """
 from __future__ import annotations
 
@@ -25,24 +26,13 @@ from datetime import date
 import numpy as np
 import pytest
 from pydantic import BaseModel
-from pydantic.fields import FieldInfo
 
 from juscraper.common.datas import DATE_CANONICAL
 from juscraper.schemas import DataConvertida, PaginasMixin
 from juscraper.schemas.lote import IdsDoLote
 from tests.schemas._filtros_docs import filtros
-from tests.schemas._registro import is_stub, raspadores, schemas_mapeados
-
-
-class Caso(typing.NamedTuple):
-    schema: type[BaseModel]
-    sigla: str
-    metodo_nome: str
-    campo: str
-    metodo: Callable[..., object]
-    info: FieldInfo
-    parametro: inspect.Parameter
-
+from tests.schemas._registro import schemas_mapeados
+from tests.schemas._signature_types import Caso, casos
 
 #: Anotacao canonica de ``paginas`` nas assinaturas. ``normalize_paginas`` roda
 #: antes do pydantic, aceita inteiro do numpy e qualquer ``list``; o pydantic
@@ -120,30 +110,7 @@ def _esperada(caso: Caso) -> tuple[str, object]:
     return "schema", caso.info.annotation
 
 
-def _casos() -> list[Caso]:
-    """Campos do schema que sao parametro explicito do endpoint ou do ``_download``.
-
-    O endpoint e obrigatorio (``test_schema_coverage`` garante que existe e nao
-    e stub); so o ``<endpoint>_download`` pode faltar.
-    """
-    casos: list[Caso] = []
-    for par in schemas_mapeados():
-        schema = par.schema
-        metodos = {par.endpoint: getattr(par.raspador, par.endpoint)}
-        download = getattr(par.raspador, f"{par.endpoint}_download", None)
-        if download is not None and not is_stub(download):
-            metodos[f"{par.endpoint}_download"] = download
-        for nome, metodo in metodos.items():
-            parametros = inspect.signature(metodo).parameters
-            casos.extend(
-                Caso(schema, par.sigla, nome, campo, metodo, info, parametros[campo])
-                for campo, info in schema.model_fields.items()
-                if campo in parametros
-            )
-    return casos
-
-
-CASOS = _casos()
+CASOS = casos()
 
 
 def test_ha_parametros_explicitos_com_campo_no_schema():
@@ -204,24 +171,6 @@ def test_a_regra_reprova_os_dois_desvios_que_a_lista_de_nomes_deixava_passar():
     assert caso.campo not in DATE_CANONICAL  # a regra antiga nao olhava este campo
     assert _esperada(caso) == ("entrada_declarada", str | date | None)
     assert typing.get_type_hints(metodo)["data_distribuicao"] != _esperada(caso)[1]
-
-
-def test_toda_data_canonica_dos_metodos_tem_o_campo_no_schema():
-    """Parametro de ``DATE_CANONICAL`` de qualquer metodo publico e conferido pela regra do schema.
-
-    Sem o campo no schema (metodo fora do registro, ``_download`` sem o campo), a assinatura ficaria
-    sem ninguem que confira o ``date`` que o pipeline aceita.
-    """
-    conferidos = {(c.sigla, c.metodo_nome, c.campo) for c in CASOS}
-    soltos = [
-        f"{sigla}.{nome}({parametro})"
-        for sigla, cls in raspadores().items()
-        for nome, metodo in inspect.getmembers(cls, inspect.isfunction)
-        if not nome.startswith("_")
-        for parametro in DATE_CANONICAL
-        if parametro in inspect.signature(metodo).parameters and (sigla, nome, parametro) not in conferidos
-    ]
-    assert not soltos, f"parametro de data canonica sem campo no schema: {soltos}"
 
 
 def test_regras_em_uso():

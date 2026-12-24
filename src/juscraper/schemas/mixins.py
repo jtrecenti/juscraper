@@ -229,9 +229,9 @@ class DiretorioMixin(BaseModel):
     """Filtro ``diretorio``, a pasta onde o método grava o que baixa (PDFs, peças)."""
 
     # Texto ou :class:`~pathlib.Path`, como ``retomada``. Os schemas com o campo
-    # o herdam daqui, e ``tests/schemas/test_diretorio_aceita_path.py`` confere
-    # que nenhum schema nem método público volta a declarar ``diretorio`` sem
-    # ``Path``.
+    # o herdam daqui, e ``tests/schemas/test_diretorio_aceita_path.py`` (os
+    # schemas) e ``test_diretorio_aceita_path_gates.py`` (os métodos públicos)
+    # conferem que nenhum volta a declarar ``diretorio`` sem ``Path``.
     diretorio: str | Path | None = None
 
 

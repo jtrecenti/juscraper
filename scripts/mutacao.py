@@ -24,9 +24,11 @@ Notas:
 - Para refazer só alguns mutantes, passe o nome ou o padrão ao ``run`` (no zsh, entre aspas). Não rode ``show`` num
   laço (um processo por mutante): leia os ``.meta`` num processo só. No ``.meta``, 0 é sobrevivente; 35, -24 e -11 são
   ``suspicious``, ``timeout`` e ``segfault``.
-- Teste que falha com o código reescrito, antes de qualquer mutante, impede a rodada (``failed to collect stats``) e
-  vai para ``fora`` da área, com o motivo: o que lê o fonte ou lista as funções do pacote (o mutmut acrescenta cópias
-  ``x_<função>__mutmut_<n>``) e o que confere o arquivo apontado por um aviso (``stacklevel``).
+- Teste que falha com o código reescrito, antes de qualquer mutante, impede a rodada (``failed to collect stats``).
+  O gate, que lê o fonte ou lista as funções do pacote (o mutmut acrescenta cópias ``x_<função>__mutmut_<n>``), fica
+  num arquivo ``*_gates.py``, que o script ignora em toda área (``--ignore-glob``); o arquivo que mistura gates e
+  comportamento se divide em dois. O resto, como o que confere o arquivo apontado por um aviso (``stacklevel``), vai
+  para ``fora`` da área, com o motivo.
 - Código que roda na importação não é conferido contra o mutante; para o teste enxergá-lo, crie a classe dentro
   do teste.
 - Antes de confiar no número de uma área nova, aplique à mão um mutante morto e um sobrevivente (``mutmut apply``, que
@@ -50,14 +52,8 @@ VERSAO_MUTMUT = "3.9.0"
 # para texto, sai escapado do `pytest_make_parametrize_id` de tests/conftest.py.
 SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_community_support=true"]
 
-# Testes de `tests/schemas` que leem o fonte ou listam os métodos das classes,
-# onde o mutmut põe os métodos-mutante.
-FORA_SCHEMAS = [
-    "tests/schemas/test_diretorio_aceita_path.py::test_metodo_publico_declara_diretorio_com_path",
-    "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-    "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
-    "tests/schemas/test_signature_types.py::test_toda_data_canonica_dos_metodos_tem_o_campo_no_schema",
-]
+# Os gates (que leem o fonte ou listam as funções do pacote) ficam em `*_gates.py`, fora de toda área.
+SEM_GATES = ["--ignore-glob=*_gates.py"]
 
 # Testes de vários tribunais que exercitam o raspador (e não o fonte), em toda área por tribunal
 # (``_area_de_tribunal``). Um contrato que vale para vários tribunais fica num arquivo da raiz de
@@ -78,31 +74,25 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_filtros_recusados.py",
     "tests/test_filtros_so_nomeados.py",
     "tests/test_http_profiles_migration.py",
+    "tests/test_item_recusado_sem_consulta.py",
+    "tests/test_matriz_de_falhas.py",
     "tests/test_numeros_de_processo_nas_consultas.py",
     "tests/test_processo_no_formato_cnj.py",
     "tests/test_retomada_contract.py",
+    "tests/test_retomada_pasta_completa.py",
+    "tests/test_sleep_time_configuravel.py",
     "tests/test_texto_normalizado.py",
-    # Dos arquivos que misturam gates (que leem o fonte) e contratos, só os contratos.
-    "tests/test_item_recusado_sem_consulta.py::test_item_recusado_sai_sem_pedido_nem_espera_e_o_vazio_no_aviso",
-    "tests/test_item_recusado_sem_consulta.py::test_linha_recusada_do_download_em_lote_sai_sem_pedido_nem_espera",
-    "tests/test_item_recusado_sem_consulta.py::test_tse_codigo_recusado_sai_sem_pedido_nem_espera",
-    "tests/test_matriz_de_falhas.py::test_cada_ponto_segue_a_matriz",
-    "tests/test_retomada_pasta_completa.py::test_pasta_completa_volta_sem_requisicao",
-    "tests/test_sleep_time_configuravel.py::test_cjsg_pausa_o_sleep_time_entre_os_pedidos",
-    "tests/test_sleep_time_configuravel.py::test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos",
-    "tests/test_sleep_time_configuravel.py::test_default_do_sleep_time",
-    "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
 ]
 
 
 def _area_de_tribunal(mutar: list[str], testes: list[str], fora: tuple[str, ...] = ()) -> dict[str, list[str]]:
-    """Área que muta raspadores de tribunal: roda também os testes comuns e deixa de fora os de ``FORA_SCHEMAS``."""
-    return {"mutar": mutar, "testes": [*testes, *TESTES_COMUNS_TRIBUNAIS], "fora": [*FORA_SCHEMAS, *fora]}
+    """Área que muta raspadores de tribunal: roda também os testes comuns."""
+    return {"mutar": mutar, "testes": [*testes, *TESTES_COMUNS_TRIBUNAIS], "fora": list(fora)}
 
 
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
-# testes deixados de fora, que falham com o código reescrito pelo mutmut antes
-# de qualquer mutante (ver o docstring do módulo).
+# testes deixados de fora: os que, sem ser gates, falham com o código reescrito
+# pelo mutmut antes de qualquer mutante (ver o docstring do módulo).
 AREAS: dict[str, dict[str, list[str]]] = {
     "utils-core": {
         "mutar": [
@@ -129,12 +119,6 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_helpers_fim_da_janela.py",
         ],
         "fora": [
-            # Leem o fonte ou listam as funções do pacote.
-            "tests/core/test_leitura_json.py::test_json_cru_so_nos_helpers",
-            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-            "tests/utils/test_params_normalizacao.py::test_all_de_params_lista_todo_nome_publico",
-            "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time_de_quem_chama",
-            "tests/test_sleep_time_configuravel.py::test_time_sleep_sem_literal",
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
             "tests/core/test_avisos.py::test_aviso_emitido_dentro_do_pacote_pula_os_quadros_do_pacote",
@@ -185,10 +169,6 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_esaj_auto_chunk_limite_ano.py",
         ],
         fora=(
-            # Leem o fonte.
-            "tests/_esaj/test_cjpg_um_laco_de_paginas.py::test_um_laco_de_paginas_e_uma_conferencia_no_cjpg",
-            "tests/_esaj/test_um_laco_de_janelas.py::test_um_laco_de_janelas_no_esaj",
-            "tests/_esaj/test_um_laco_de_janelas.py::test_validacao_unica_da_busca_do_esaj",
             # Confere o arquivo apontado pelo aviso (stacklevel).
             "tests/tjsp/test_cobertura_eproc_contract.py::test_aviso_aponta_para_quem_chamou",
         ),
@@ -234,10 +214,6 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tse/*",
         ],
         testes=["tests/stf", "tests/stm", "tests/tse"],
-        fora=(
-            # Confere de que função sai cada pedido, e o mutmut acrescenta as cópias `x_<função>__mutmut_<n>`.
-            "tests/stm/test_area_guardas.py::test_todo_pedido_do_stm_passa_pelas_funcoes_de_pedido",
-        ),
     ),
     "tj-sul-sudeste": _area_de_tribunal(
         mutar=[
@@ -322,6 +298,7 @@ def main() -> None:
     configuracao.pytest_add_cli_args = SEM_ESCAPE_NOS_IDS
     configuracao.pytest_add_cli_args_test_selection = [
         *area["testes"],
+        *SEM_GATES,
         *(f"--deselect={teste}" for teste in area["fora"]),
     ]
 
