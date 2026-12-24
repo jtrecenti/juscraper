@@ -11,7 +11,8 @@ A convenção vale para todo campo dos ``Input*`` de
   diz ``<campo> não aceita item vazio``; antes, o download descartava o item vazio, e
   ``["", ""]`` buscava sem o filtro;
 - ``[]`` devolve ``None`` (salvo ``paginas`` e ``InputBaixarModaisSTM.tipos``,
-  que têm contrato próprio);
+  que têm contrato próprio, e ``InputCJSGTJRO.tipo``, em que o portal sempre
+  filtra pelo tipo, e a lista vazia vale o padrão, a ementa e o acórdão);
 - o campo que aceita também texto solto devolve ``None`` para ``""`` e ``" "``.
 
 O item válido é o primeiro de :data:`_CANDIDATOS` que o campo aceita numa
@@ -78,9 +79,14 @@ def test_item_vazio_na_lista_e_recusado(schema: type[BaseModel], campo: str):
             _valida(schema, campo, {item, " "})
 
 
+# Contratos próprios: ``InputBaixarModaisSTM.tipos`` recusa a lista vazia por desenho; no ``tipo`` do TJRO, a lista
+# vazia vale o padrão, porque o portal não busca sem tipo (``test_cjsg_schema.py`` do TJRO).
+_LISTA_VAZIA_COM_CONTRATO_PROPRIO = {("InputBaixarModaisSTM", "tipos"), ("InputCJSGTJRO", "tipo")}
+
+
 def _lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str) -> bool:
-    """Fora ``paginas`` e ``InputBaixarModaisSTM.tipos``, cujo contrato próprio recusa a lista vazia por desenho."""
-    return campo != "paginas" and (schema.__name__, campo) != ("InputBaixarModaisSTM", "tipos")
+    """Fora ``paginas`` e os campos de :data:`_LISTA_VAZIA_COM_CONTRATO_PROPRIO`."""
+    return campo != "paginas" and (schema.__name__, campo) not in _LISTA_VAZIA_COM_CONTRATO_PROPRIO
 
 
 def _aceita_texto_solto(schema: type[BaseModel], campo: str) -> bool:

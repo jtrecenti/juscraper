@@ -18,6 +18,11 @@ from ...schemas import (
     SemItemVazio,
 )
 
+# O ``tipo`` sem valor: a ementa e o acórdão inteiro de cada julgamento, cada um numa linha. Preenchido no schema,
+# e não só no corpo do pedido, para a identidade da ``retomada`` mudar com ele: a pasta começada com o padrão antigo,
+# só ``EMENTA``, recusa a coleta com o novo, em vez de juntar as duas buscas.
+TIPO_PADRAO = ("EMENTA", "ACÓRDÃO")
+
 
 class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Filtros de :meth:`TJROScraper.cjsg`."""
@@ -26,9 +31,11 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
     tipo: Annotated[list | None, SemItemVazio] = Field(
         default=None,
-        description="Tipos de documento, em maiúsculas e com acento: ``EMENTA`` (sem valor), ``ACÓRDÃO``, "
-        "``DECISÃO``, ``SENTENÇA`` e ``VOTO``. ``ACORDAO`` ou ``ementa`` devolvem zero resultados. Os tipos que "
-        "não são ``EMENTA`` trazem o documento inteiro, na coluna ``inteiro_teor``.",
+        validate_default=True,
+        description="Tipos de documento, em maiúsculas e com acento: ``EMENTA``, ``ACÓRDÃO``, ``DECISÃO``, "
+        "``SENTENÇA`` e ``VOTO``; sem valor, ``[\"EMENTA\", \"ACÓRDÃO\"]``. ``ACORDAO`` ou ``ementa`` devolvem zero "
+        "resultados. Os tipos que não são ``EMENTA`` trazem o documento inteiro, na coluna ``inteiro_teor``; só as "
+        "ementas, ``[\"EMENTA\"]``.",
     )
     numero_processo: str | None = Field(default=None, description="Número CNJ, com ou sem a máscara.")
     relator: str | None = Field(
@@ -51,6 +58,11 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     termo_exato: bool = Field(
         default=False, description="Põe ``pesquisa`` entre aspas; termo que já traz aspas vai como veio."
     )
+
+    @field_validator("tipo")
+    @classmethod
+    def _tipo_padrao(cls, valor: list | None) -> list:
+        return list(TIPO_PADRAO) if valor is None else valor
 
     @field_validator("numero_processo")
     @classmethod

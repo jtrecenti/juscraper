@@ -696,17 +696,22 @@ mudança, elas continuam com `numero_processo`, e só as páginas novas trazem
 
 ### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
 
-O filtro `tipo` do TJRO escolhe os documentos: `EMENTA` (o padrão),
-`ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`. O portal manda o texto de todos no
+O filtro `tipo` do TJRO escolhe os documentos: `EMENTA`, `ACÓRDÃO`,
+`DECISÃO`, `SENTENÇA` e `VOTO`. O portal manda o texto de todos no
 mesmo campo, e o parser o punha sempre na coluna `ementa`. Com
 `tipo=["ACÓRDÃO"]`, `ementa` trazia o acórdão inteiro: o cabeçalho com as
 partes, o relatório, o voto, a ementa e a assinatura do relator.
 
 Agora a ementa sai em `ementa` só nas linhas do tipo `EMENTA`. Nas dos outros
 tipos, o documento inteiro sai na coluna nova `inteiro_teor`, e `ementa` fica
-vazia (`None`). Quem usa o `tipo` padrão não vê diferença. Não há ciclo de
-deprecação: a coluna não tem como avisar quem a lê, e manter o texto nas duas
-colunas duplicaria o dado.
+vazia (`None`). Não há ciclo de deprecação: a coluna não tem como avisar quem
+a lê, e manter o texto nas duas colunas duplicaria o dado.
+
+O padrão de `tipo` também muda, de `["EMENTA"]` para `["EMENTA", "ACÓRDÃO"]`.
+A busca sem `tipo` traz a ementa e o acórdão inteiro de cada julgamento, cada
+um numa linha, e o total é a soma dos dois. Quem quer só as ementas, como
+antes, passa `tipo=["EMENTA"]`; para contar julgamentos, conte as linhas de
+um tipo só.
 
 Três colunas novas, inteiras, ligam os documentos de um processo:
 `id_processo`, o mesmo em todos eles, e `id_processo_documento` e
@@ -718,12 +723,15 @@ pelo sistema e pelo id.
 
 ```python
 tjro = jus.scraper("tjro")
-df = tjro.cjsg("dano moral", paginas=1, tipo=["EMENTA", "ACÓRDÃO"])
 
-# Antes
-df.loc[df["tipo"] == "ACÓRDÃO", "ementa"]  # o acórdão inteiro
+# Antes: só as ementas; o acórdão, com tipo=["ACÓRDÃO"], vinha em ementa
+df = tjro.cjsg("dano moral", paginas=1)
 
-# Depois
+# Depois: só as ementas
+df = tjro.cjsg("dano moral", paginas=1, tipo=["EMENTA"])
+
+# Depois: as ementas e os acórdãos (o padrão), com o acórdão em inteiro_teor
+df = tjro.cjsg("dano moral", paginas=1)
 df.loc[df["tipo"] == "ACÓRDÃO", "inteiro_teor"]
 
 # Para voltar a ter o texto de todos os tipos numa coluna só
@@ -761,6 +769,11 @@ df["ementa"] = df["ementa"].mask(antigas)
 
 As três colunas de id só vêm nas páginas novas: para ligar as ementas aos
 acórdãos das páginas antigas, colete de novo.
+
+A pasta começada sem `tipo`, com o padrão antigo, recusa a coleta com o novo,
+com `PastaRecusadaError` ("parâmetros que diferem: tipo"), em vez de juntar
+páginas só de ementas a páginas de ementas e acórdãos. Para continuá-la,
+repita a chamada com `tipo=["EMENTA"]`.
 
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 

@@ -93,11 +93,22 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
 }
 
 
+#: ``(tribunal, método)`` -> parâmetros cujo valor gravado mudou de sentido, com o par ``(gravado, de hoje)``: a
+#: pasta gravada antes da mudança guarda ``gravado`` para a busca que hoje se escreve ``de hoje``. Um padrão que mudou
+#: entra aqui: a pasta da busca sem o parâmetro passa a ser a do padrão antigo, e a busca com o padrão novo a recusa.
+#: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
+VALORES_REDEFINIDOS: Mapping[tuple[str, str], Mapping[str, tuple[Any, Any]]] = {
+    # O ``tipo`` vazio do TJRO era só a ementa até a #1330; hoje é a ementa e o acórdão.
+    ("TJRO", "cjsg"): {"tipo": (None, ["EMENTA"])},
+}
+
+
 def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
     """A identidade ``gravada`` na pasta com os parâmetros de hoje.
 
-    Saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes, e entram os
-    :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
+    Saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes, entram os
+    :data:`CAMPOS_ACRESCENTADOS` que ela não traz, e os :data:`VALORES_REDEFINIDOS`
+    trocam o valor gravado pelo de hoje.
     """
     busca = gravada.get("busca")
     if not isinstance(busca, dict):
@@ -105,6 +116,9 @@ def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
     chave = (gravada.get("tribunal", ""), gravada.get("metodo", ""))
     retirados = CAMPOS_RETIRADOS.get(chave, {})
     mantidos = {campo: valor for campo, valor in busca.items() if campo not in retirados or valor != retirados[campo]}
+    for campo, (antes, hoje) in VALORES_REDEFINIDOS.get(chave, {}).items():
+        if campo in mantidos and mantidos[campo] == antes:
+            mantidos[campo] = hoje
     return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}
 
 
