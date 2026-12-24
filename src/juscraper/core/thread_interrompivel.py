@@ -111,9 +111,10 @@ class ThreadDedicada:
 
     :meth:`rodar` espera cada função como :func:`rodar_em_thread_interrompivel`,
     sem perder o Ctrl-C. A thread nasce no primeiro :meth:`rodar`; sem ele, nada
-    roda, nem ``ao_fim``. Na saída do ``with``, ``ao_fim`` roda nela por último:
-    na saída normal, quem chama espera ``ao_fim``; na saída por exceção, chama
-    ``ao_interromper`` e deixa ``ao_fim`` na fila, sem esperar.
+    roda, nem ``ao_fim``. :meth:`encerrar` roda ``ao_fim`` nela por último e a
+    encerra; a saída do ``with`` o chama. Na saída normal, quem chama espera
+    ``ao_fim``; na saída por exceção, chama ``ao_interromper`` e deixa
+    ``ao_fim`` na fila, sem esperar.
 
     Args:
         nome: Nome da thread, depois de :data:`PREFIXO_WORKER`.
@@ -138,9 +139,19 @@ class ThreadDedicada:
         self, tipo: type[BaseException] | None, erro: BaseException | None, rastro: TracebackType | None
     ) -> None:
         """Roda ``ao_fim`` na thread (esperando só na saída normal) e a encerra."""
+        self.encerrar(esperar=tipo is None)
+
+    def encerrar(self, *, esperar: bool) -> None:
+        """Roda ``ao_fim`` na thread e a encerra; chamado uma vez, depois do último :meth:`rodar`.
+
+        Args:
+            esperar: Espera ``ao_fim``. Com ``False``, chama ``ao_interromper``
+                e deixa ``ao_fim`` na fila: serve a quem não pode esperar, como
+                a saída por exceção e o encerramento do processo.
+        """
         if self._thread is None:
             return
-        if tipo is None:
+        if esperar:
             self.rodar(self._ao_fim)
         else:
             self._ao_interromper()

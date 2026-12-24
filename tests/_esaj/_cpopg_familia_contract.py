@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from typing import Any
-from unittest.mock import MagicMock
 
 import responses
 from responses.matchers import body_matcher, query_param_matcher
 
-from juscraper.courts._esaj import recaptcha
 from juscraper.courts._esaj.cpopg import EsajCpopgScraper
-from tests._helpers import classe_da_sigla, load_sample_bytes
+from tests._helpers import ChromesFalsos, classe_da_sigla, load_sample_bytes, trocar_o_chrome_dos_tokens
 from tests.fixtures.capture import tjac, tjal, tjam, tjce, tjms
 from tests.fixtures.capture._esaj_cpopg import TOKEN_FICTICIO, UUID_FICTICIO, parametros_da_busca
 
@@ -45,19 +42,9 @@ def rotas_da_busca(sigla: str) -> list[str]:
     return (["captchaControleAcesso.do"] if tem_recaptcha(sigla) else []) + ["search.do"]
 
 
-def trocar_o_recaptcha(mocker: Any, tokens: Callable[[], str] = lambda: TOKEN_FICTICIO) -> MagicMock:
-    """Troca o Chrome do reCAPTCHA por ``tokens``, que devolve um token a cada busca; devolve o gerador falso."""
-
-    @contextmanager
-    def gerador_falso(
-        _captcha: object,
-        *,
-        navegador: str | None = None,  # noqa: ARG001 - aceita a chamada do gerador verdadeiro
-    ) -> Iterator[Callable[[], str]]:
-        yield tokens
-
-    gerador: MagicMock = mocker.patch.object(recaptcha, "gerador_de_token", side_effect=gerador_falso)
-    return gerador
+def trocar_o_recaptcha(mocker: Any, tokens: Callable[[], str] = lambda: TOKEN_FICTICIO) -> ChromesFalsos:
+    """Troca o Chrome do reCAPTCHA por ``tokens``, um por busca (ver ``trocar_o_chrome_dos_tokens``)."""
+    return trocar_o_chrome_dos_tokens(mocker, tokens)
 
 
 def registrar_uuid(sigla: str, uuid: str = UUID_FICTICIO) -> None:

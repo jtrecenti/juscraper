@@ -24,7 +24,6 @@ import requests
 from juscraper.common.datas import iter_date_windows
 from juscraper.core.exceptions import ColetaParcialError, WafChallengeError
 from juscraper.core.failures import Destino, destino_da_falha, notas_do_erro
-from juscraper.core.navegador import SessaoDoNavegador
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenDoCaptchaError, _Chrome
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
@@ -241,7 +240,7 @@ def _token_do_chrome(exc: BaseException, _request: pytest.FixtureRequest, monkey
         fonte="TJXX", captcha="CAPTCHA", uso="a busca", parametro="navegador=...", url="https://portal",
         pronto="() => true", executar="async () => 'token'",
     )
-    chrome = _Chrome(captcha, None, SessaoDoNavegador())
+    chrome = _Chrome(captcha, None)
     monkeypatch.setattr(chrome, "_abrir", levantar(exc))
     traduzidas: list[TokenDoCaptchaError] = []
 

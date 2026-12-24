@@ -2,18 +2,15 @@
 
 As páginas 1 e 2 de ``TERMO`` são buscadas uma vez, na fixture ``brutos`` de
 :class:`~tests._cjsg_integracao.CJSGComum`; a primeira leva o token, a
-segunda vai sem ele, na mesma sessão. Toda a classe usa um Chrome só
-(``_um_chrome``): 14 aberturas em 7 minutos deixaram o IP sem resposta do
-Projudi por uns 15 minutos (23/12/2026).
+segunda vai sem ele, na mesma sessão. Toda a classe usa um raspador e um
+Chrome só (``scraper``): 14 aberturas em 7 minutos deixaram o IP sem
+resposta do Projudi por uns 15 minutos (23/12/2026).
 """
 import os
 import sys
-from contextlib import contextmanager
 
 import pytest
 
-from juscraper.core.token_no_navegador import gerador_de_token
-from juscraper.courts.tjgo import client
 from juscraper.courts.tjgo.client import TJGOScraper
 from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO
 from tests._cjsg_integracao import CJSGComum
@@ -35,20 +32,13 @@ class TestCJSGTJGO(CJSGComum):
     raspador = TJGOScraper
     colunas_minimas = ("processo", "id_arquivo", "serventia", "relator", "data_julgamento", "texto")
 
-    @pytest.fixture(scope="class", autouse=True)
+    @pytest.fixture(scope="class")
     @classmethod
-    def _um_chrome(cls):
-        """Abre o Chrome uma vez para a classe: cada coleta pede os tokens a ele, e não abre o seu."""
-        pytest.importorskip("playwright", reason="o cjsg do TJGO precisa do extra navegador")
-        with gerador_de_token(TURNSTILE_DO_TJGO) as gerar:
-
-            @contextmanager
-            def o_mesmo(_captcha, **_opcoes):
-                yield gerar
-
-            with pytest.MonkeyPatch.context() as monkeypatch:
-                monkeypatch.setattr(client, "gerador_de_token", o_mesmo)
-                yield
+    def scraper(cls):
+        """Um raspador para a classe; o Chrome dos tokens abre aqui, fora dos testes, e fecha no fim da classe."""
+        with cls.raspador() as tjgo:
+            tjgo._gerador_de_token(TURNSTILE_DO_TJGO)()  # noqa: SLF001 - abre o Chrome antes do primeiro teste
+            yield tjgo
 
     def test_paginacao(self, pagina_1, paginas_1_e_2):
         """A página 2, sem token, traz decisões novas: a sessão ficou autorizada pela página 1."""

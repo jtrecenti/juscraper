@@ -18,8 +18,9 @@ from juscraper.aggregators._pdpj_sso.login import obter_credencial_govbr
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls import _importar_curl_cffi
+from juscraper.core.token_no_navegador import ChromeDoCaptcha
 from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
-from juscraper.courts.tse.navegador import gerador_de_token
+from juscraper.courts.tse.client import HCAPTCHA_DO_TSE
 from tests._ast_do_pacote import (
     arvore_do_teste,
     arvores_do_pacote,
@@ -166,8 +167,11 @@ def _pelo_waf() -> None:
 
 def _token_do_tse() -> str:
     """O primeiro token do TSE, que é quando o Chrome abre e o Playwright é importado."""
-    with gerador_de_token() as gerar:
-        return gerar()
+    chrome = ChromeDoCaptcha(HCAPTCHA_DO_TSE)
+    try:
+        return chrome.token()
+    finally:
+        chrome.fechar()
 
 
 #: Cada ponto de import de extra em ``src/``, pela função que contém o ``with importando_extra``:

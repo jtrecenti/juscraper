@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError
 from juscraper.core.http import RequestFn
+from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -21,7 +22,7 @@ from juscraper.utils.pagination.laco import OpcoesDoLaco
 
 from .parse import cjsg_parse, mensagem_do_portal, n_resultados, resultados_da_pagina
 from .schemas import InputCJSGTJGO
-from .turnstile import SEARCH_URL, TOKENS_POR_PAGINA, recusou
+from .turnstile import SEARCH_URL, recusou
 
 # A página do Projudi é ISO-8859-1, e o servidor lê o corpo da busca nessa
 # codificação: "usucapião" em UTF-8 vira a busca por "usucapiÃ£o" (23/12/2026).
@@ -110,7 +111,7 @@ class _BuscaNoProjudi:
         self._autorizada = False
 
     def pagina(self, page: int) -> str:
-        for _ in range(TOKENS_POR_PAGINA):
+        for _ in range(TOKENS_POR_RECUSA):
             token = "" if self._autorizada else self._gerar_token()
             resp = self._request_fn(
                 "POST", SEARCH_URL, data=build_cjsg_payload(self._inp, page, token), perfil="cjsg"
@@ -126,7 +127,7 @@ class _BuscaNoProjudi:
                     raise BuscaRecusadaError(aviso, tribunal="TJGO", etapa="cjsg", pagina=page, url=SEARCH_URL)
                 return html
         raise TurnstileRecusadoError(
-            f"TJGO cjsg: o Projudi recusou o token do Turnstile {TOKENS_POR_PAGINA} vezes na página {page} "
+            f"TJGO cjsg: o Projudi recusou o token do Turnstile {TOKENS_POR_RECUSA} vezes na página {page} "
             '("O sistema de proteção identificou um comportamento incomum"). Espere alguns minutos e tente de novo.'
         )
 
@@ -147,8 +148,7 @@ def cjsg_download(
             do formulário e o tamanho da página (``qtdeItensPagina``), com
             as datas já no formato do backend. Ver :func:`build_cjsg_payload`.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
-        gerar_token: Devolve um token novo do Turnstile a cada chamada
-            (:class:`~juscraper.courts.tjgo.turnstile.TokensDoTurnstile`).
+        gerar_token: Devolve um token novo do Turnstile a cada chamada.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta.

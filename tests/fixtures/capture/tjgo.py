@@ -22,7 +22,7 @@ from urllib.parse import urljoin
 import requests
 
 import juscraper as jus
-from juscraper.core.token_no_navegador import gerador_de_token
+from juscraper.core.token_no_navegador import ChromeDoCaptcha
 from juscraper.courts.tjgo.download import (
     _RESPOSTA_DA_BUSCA,
     CODIFICACAO,
@@ -32,7 +32,7 @@ from juscraper.courts.tjgo.download import (
 )
 from juscraper.courts.tjgo.parse import n_resultados
 from juscraper.courts.tjgo.schemas import InputCJSGTJGO
-from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, TokensDoTurnstile, recusou
+from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, recusou
 from juscraper.utils.pagination import exigir_pagina
 
 from ._util import dump_por_processo, samples_dir_for
@@ -85,12 +85,14 @@ def capturar() -> dict[str, bytes]:
     """Faz as buscas e devolve o conteúdo de cada arquivo, conferido."""
     arquivos: dict[str, bytes] = {}
     session = jus.scraper("tjgo").session
-    with gerador_de_token(TURNSTILE_DO_TJGO) as gerar:
-        token = TokensDoTurnstile(gerar)
+    chrome = ChromeDoCaptcha(TURNSTILE_DO_TJGO)
+    try:
         for filename, pesquisa, pagina, com_token, esperado in BUSCAS:
-            conteudo = _post(session, pesquisa, pagina, token() if com_token else SEM_TOKEN)
+            conteudo = _post(session, pesquisa, pagina, chrome.token() if com_token else SEM_TOKEN)
             _conferir(filename, conteudo.decode(CODIFICACAO), esperado)
             arquivos[filename] = conteudo
+    finally:
+        chrome.fechar()
     recusada = _post(jus.scraper("tjgo").session, "dano moral", 1, SEM_TOKEN)
     _conferir("recusada.html", recusada.decode(CODIFICACAO), "recusada")
     arquivos["recusada.html"] = recusada
