@@ -263,6 +263,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
     "tj-norte-centro-oeste": _area_de_tribunal(
         mutar=[
             "src/juscraper/courts/tjdft/*",
+            "src/juscraper/courts/tjgo/*",
             "src/juscraper/courts/tjmt/*",
             "src/juscraper/courts/tjpa/*",
             "src/juscraper/courts/tjro/*",
@@ -271,6 +272,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
         ],
         testes=[
             "tests/tjdft",
+            "tests/tjgo",
             "tests/tjmt",
             "tests/tjpa",
             "tests/tjro",

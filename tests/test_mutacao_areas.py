@@ -75,3 +75,16 @@ def test_nenhum_fora_aponta_para_um_gate():
         if no.partition("::")[0].endswith("_gates.py")
     ]
     assert em_gates == [], "Tire do fora o teste de um *_gates.py: o script já ignora o arquivo."
+
+
+def test_todo_tribunal_e_mutado_com_os_proprios_testes():
+    """Cada pacote de ``courts/`` está no ``mutar`` de uma área que roda também ``tests/<pacote>``, se existir."""
+    faltas = []
+    for pacote in sorted((RAIZ / "src" / "juscraper" / "courts").glob("*/__init__.py")):
+        nome = pacote.parent.name
+        areas = [area for area in MUTACAO.AREAS.values() if f"src/juscraper/courts/{nome}/*" in area["mutar"]]
+        testes = RAIZ / "tests" / nome
+        if not areas or (testes.is_dir() and not any(f"tests/{nome}" in area["testes"] for area in areas)):
+            faltas.append(nome)
+
+    assert faltas == [], "Ponha o tribunal novo (pacote e tests/<sigla>) numa área de AREAS em scripts/mutacao.py."
