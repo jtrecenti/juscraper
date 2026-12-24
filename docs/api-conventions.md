@@ -1766,7 +1766,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   define onde gravar. No `cjsg` do TJRR, `diretorio` é a pasta dos PDFs das
   decisões monocráticas, baixados durante a busca, e vale com `retomada`:
   a página com um PDF que sumiu ou que teve falha passageira é pedida de
-  novo, e a gravada fica na pasta até a nova chegar.
+  novo, e a gravada fica na pasta até a nova chegar (salvo se o total da
+  busca mudou, como abaixo). Se o portal cair antes disso, o resultado
+  parcial traz a página gravada, ainda com o caminho do PDF que sumiu.
   Nos demais tribunais, `diretorio` levanta `TypeError` com a dica de usar
   `retomada`.
 - **Total que mudou.** A sessão retomada pede de novo a primeira página
@@ -1874,7 +1876,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - com `retomada`, o caminho de cada arquivo (nesses lotes, nas `pecas` dos
     `cpopg` e `cposg` e no `cjsg` do TJRR) sai absoluto, mesmo com
     `diretorio` relativo, e retomar de outra pasta corrente acha os arquivos
-    gravados; se a coleta for levada a outra máquina ou os arquivos mudarem
+    gravados, mas os novos vão para o `diretorio` relativo à pasta corrente
+    de agora; se a coleta for levada a outra máquina ou os arquivos mudarem
     de lugar, eles são baixados de novo. O `cpopg` do eSAJ também grava o
     caminho absoluto, mas recusa (`PastaRecusadaError`) o `diretorio` relativo
     que, na outra pasta corrente, aponta para outro lugar;
