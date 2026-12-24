@@ -22,6 +22,7 @@ Se você está começando, prefira a [página de cada tribunal](../tribunais.md)
 - [TJCE](tjce.md): `TJCEScraper`
 - [TJDFT](tjdft.md): `TJDFTScraper`
 - [TJES](tjes.md): `TJESScraper`
+- [TJGO](tjgo.md): `TJGOScraper`
 - [TJMG](tjmg.md): `TJMGScraper`
 - [TJMS](tjms.md): `TJMSScraper`
 - [TJMT](tjmt.md): `TJMTScraper`
@@ -68,6 +69,7 @@ tjba
 tjce
 tjdft
 tjes
+tjgo
 tjmg
 tjms
 tjmt

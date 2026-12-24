@@ -135,7 +135,7 @@ seção seguinte explica.
 | Fonte       | Onde                               | CAPTCHA                                                              | O que o portal pede                                                              | Situação no juscraper                                                             | Chrome comum (22/12/2026)                                                                   |
 |-------------|------------------------------------|----------------------------------------------------------------------|----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
 | TSE e TREs  | busca de jurisprudência            | hCaptcha invisível, conferido                                        | um token novo a cada busca                                                       | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA | token sem desafio em 0,3 s                                                                  |
-| TJGO        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | raspador retirado                                                                 | token sem clique em uns 2 s                                                                 |
+| TJGO        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | `cjsg` gera o token num Chrome comum, um a cada 3 s                               | token sem clique em uns 2 s                                                                 |
 | TJMA        | busca de jurisprudência            | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca                                                             | raspador retirado                                                                 | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto              |
 | TJMS        | `cpopg`                            | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca                                                            | `cpopg` gera o token num Chrome comum, um a cada 3 s                              | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada                      |
 | TJAP        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
@@ -178,7 +178,8 @@ Quatro CAPTCHAs entregaram o token sem desafio nenhum:
   filtro de um TRE só.
 - **TJGO:** o token chegou em uns 2 s, e um novo, em 2,6 s. Cada termo novo
   pede um token novo, mas as páginas seguintes do mesmo termo vêm sem token.
-  Foram 10 buscas seguidas, todas com resultado.
+  Foram 10 buscas seguidas, todas com resultado. No dia seguinte, 23 de
+  dezembro, 55 de 55 termos seguidos passaram, um token a cada 3 s a 4 s.
 - **TJMS:** o reCAPTCHA v3 da consulta de processos de 1º grau entrega o
   token sozinho. Seis buscas com 8 s entre elas deram certo; dez buscas em
   rajada foram todas recusadas, porque a nota que o reCAPTCHA dá ao navegador
@@ -201,12 +202,12 @@ trouxe resultados. Nos três, cada busca nova pediu outro clique. No TJBA, o
 quebra-cabeça de arrastar também apareceu, e o arrasto de uma pessoa valeu
 para aquela busca só.
 
-Esse caminho abre a possibilidade de voltar a coletar o TSE, os TREs, o TJGO e
-o `cpopg` do TJMS, com o navegador usado só para obter o token que o portal
-entrega sem desafio. Nos portais que pedem um clique ou um arrasto a cada
-busca, ele serviria só para poucas buscas, com uma pessoa ao lado. O `cjsg`
-do TSE e o `cpopg` do TJMS já usam esse caminho (ver [TSE]() e
-[TJMS]()); os demais raspadores ainda não.
+Esse caminho permitiu voltar a coletar o TSE, os TREs, o TJGO e o `cpopg` do
+TJMS, com o navegador usado só para obter o token que o portal entrega sem
+desafio: o `cjsg` do TSE e do TJGO e o `cpopg` do TJMS já o usam (ver
+[TSE](), [TJGO]() e [TJMS]()). Nos portais que pedem um clique
+ou um arrasto a cada busca, ele serviria só para poucas buscas, com uma pessoa
+ao lado.
 Antes de contar com ele, considere que:
 
 - **Precisa de janela.** Como o `auth_govbr()`, só funciona num computador
@@ -245,16 +246,52 @@ Desde 12 de novembro de 2026 (Projudi 3.194.1), a
 [busca de jurisprudência do TJGO](https://projudi.tjgo.jus.br/ConsultaJurisprudencia)
 exige um token do
 [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/),
-conferido pelo servidor, a cada termo buscado; as páginas seguintes do mesmo
-termo vêm sem token novo. Sem o token, o portal responde a toda busca com uma
-página vazia (HTTP 200), idêntica à de uma busca que de fato não encontrou
-nada. Num navegador controlado por programa, o desafio pede o clique de uma
-pessoa, e a Cloudflare recusa esse clique (verificado de novo em 10 de
-dezembro de 2026). Num Chrome comum, o token sai sem clique (ver
-[CAPTCHA num Chrome comum]()), mas o raspador ainda
-não usa esse caminho: `jus.scraper("tjgo")` levanta `ValueError` com esta
-explicação. O
-diagnóstico completo está em
+conferido pelo servidor, a cada termo buscado. O token vale uma busca só e
+autoriza a sessão para as páginas seguintes do mesmo termo, que vêm sem token.
+Sem ele, ou com um token já usado, o portal devolve o formulário sem resultados
+(HTTP 200), com o aviso “O sistema de proteção identificou um comportamento
+incomum”, que a busca vazia de verdade não traz (verificado em 23 de dezembro
+de 2026). Num navegador controlado por programa, o desafio pede o clique de uma
+pessoa, e a Cloudflare recusa esse clique (verificado de novo em 10 de dezembro
+de 2026). Num Chrome comum, o token sai sem clique, e vale também num pedido
+feito fora do navegador (ver [CAPTCHA num Chrome comum]()).
+
+Por isso o `cjsg` do TJGO abre o Chrome da máquina (ou o Chromium, ou o Edge)
+numa janela com perfil temporário, só para gerar os tokens, e a fecha ao
+terminar; as páginas vêm por pedidos HTTP comuns. Ele precisa do extra
+`navegador` e de um computador com tela:
+
+```console
+$ pip install "juscraper[navegador]"
+```
+
+```python
+import juscraper as jus
+
+tjgo = jus.scraper("tjgo")  # ou jus.scraper("tjgo", navegador="/caminho/do/chrome")
+df = tjgo.cjsg("dano moral", paginas=range(1, 3))
+```
+
+O raspador pede um token a cada 3 s no máximo, o ritmo em que 55 de 55 termos
+seguidos passaram (23 de dezembro de 2026). A primeira página de cada termo
+leva o token e as seguintes vão sem ele, uma por segundo (o `sleep_time`
+padrão). Se o portal recusa o token, o raspador tenta com outro, até 3 por
+página; se recusa os 3, a coleta para com `TurnstileRecusadoError`. Se o
+Chrome não entrega o token (o Turnstile mostrou a caixa de clique, a janela foi
+fechada ou a página não carregou), a coleta para com `TokenDoCaptchaError`, um
+`BotChallengeBlockedError`. Nos dois casos, as páginas já baixadas vêm no
+`ColetaParcialError`; espere alguns minutos e peça de novo as que faltaram.
+Com `retomada=`, as páginas já gravadas não são pedidas de novo, e a pasta
+completa não abre o Chrome.
+
+Abrir o Chrome muitas vezes seguidas também bloqueia: 14 aberturas em 7
+minutos, cada uma baixando a página do formulário, deixaram o endereço IP sem
+resposta do Projudi por uns 15 minutos (23 de dezembro de 2026). Cada chamada
+do `cjsg` abre o Chrome uma vez, então prefira poucas chamadas com várias
+páginas a muitas chamadas de uma página. Sem termo nem número de processo, o
+portal recusa a busca (“É necessário informar algum filtro da pesquisa.”), e o
+`cjsg` levanta `ValidationError` antes de abrir o Chrome. O diagnóstico
+completo está em
 [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md);
 veja também a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 

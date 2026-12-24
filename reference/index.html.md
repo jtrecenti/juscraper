@@ -50,6 +50,8 @@ Se você está começando, prefira a [página de cada tribunal](../tribunais.htm
 
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjrj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJRJScraper](tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper)
 
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjgo'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJGOScraper](tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper)
+
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjmg'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJMGScraper](tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper)
 
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf1'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF1Scraper](trf1.html.md#juscraper.courts.trf1.client.TRF1Scraper)
@@ -91,7 +93,7 @@ Devolve o raspador do tribunal ou agregador indicado pela sigla.
   : [`TJSPScraper`](tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper) para `"tjsp"`.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a sigla não corresponde a nenhum raspador. Para
-        tribunal sem raspador por captcha do portal (TJGO, TJMA, TJSE, TRF2, TRF4), a
+        tribunal sem raspador por captcha do portal (TJAP, TJMA, TJSE, TRF2, TRF4), a
         mensagem diz o motivo.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando o construtor do raspador não aceita um dos
         argumentos repassados.
@@ -116,6 +118,7 @@ Devolve o raspador do tribunal ou agregador indicado pela sigla.
 - [TJCE](tjce.html.md): `TJCEScraper`
 - [TJDFT](tjdft.html.md): `TJDFTScraper`
 - [TJES](tjes.html.md): `TJESScraper`
+- [TJGO](tjgo.html.md): `TJGOScraper`
 - [TJMG](tjmg.html.md): `TJMGScraper`
 - [TJMS](tjms.html.md): `TJMSScraper`
 - [TJMT](tjmt.html.md): `TJMTScraper`

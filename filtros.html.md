@@ -213,6 +213,20 @@ Filtros de `InputCJSGTJES`, passados por `**kwargs`.
 * `jurisdicao` (`str | None`, padrão `None`).
 * `ordenacao` (`Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc", "data_julgamento desc", "data_julgamento asc", "data_publicacao desc", "data_publicacao asc", "numero_processo_legado asc", "numero_processo_legado desc", "num_processo asc", "num_processo desc"] | None`, padrão `None`). Sem valor, por relevância. Por core, em `asc` ou `desc`: `dt_juntada` e `nr_processo` no `pje2g` e no `pje2g_mono`; `data_julgamento`, `data_publicacao` e `numero_processo_legado` no `legado`; `data_julgamento` e `num_processo` no `turma_recursal_legado`.
 
+<a id="inputcjsgtjgo"></a>
+
+### TJGO: `cjsg`
+
+Filtros de `InputCJSGTJGO`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `id_instancia` (`Literal[0, 15, 151, "0", "15", "151"]`, padrão `0`). Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
+* `id_area` (`Literal[0, 1, 2, "0", "1", "2"]`, padrão `0`). `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
+* `id_serventia_subtipo` (`Literal["0", "1", "2", "3", "6", "7", "8", "9", "10", "11", "12", "14", "20", "21", "22", "26", "27", "34", "35", "36", "37", "39", "41", "42", "43", "44", "45", "46", "47", "49", "58", "60", "61", "63", "64", "66", "67", "68", "69", "70", "71", "72", "81", "82", "83"]`, padrão `'0'`). Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais); `0`, todos. Só os que o formulário oferece para a instância e a área.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
+* `tamanho_pagina` (`int`, padrão `10`, mínimo 1). Itens por página (`qtdeItensPagina`).
+
 <a id="inputcjsgtjmg"></a>
 
 ### TJMG: `cjsg`
