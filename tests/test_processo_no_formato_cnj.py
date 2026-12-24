@@ -73,6 +73,13 @@ _TJPR = (
     ),
 )
 
+_TURMAS_DO_TJSC = (
+    Excecao(
+        r"\d{4}\.\d{2}\.\d{2}\.\d{6}-\d",
+        f"número das Turmas de Recursos anterior ao CNJ (2012.70.08.910001-0); {_SEM_CNJ}",
+    ),
+)
+
 #: (tribunal, endpoint) -> as formas fora do CNJ que o endpoint entrega como a fonte as manda.
 EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ("stm", "cjsg"): (
@@ -109,12 +116,8 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ("tjrn", "cjsg"): (
         Excecao(r"\d{11}", f"número do SAJ, anterior ao CNJ (20120028287, sistema SAJ); {_SEM_CNJ}"),
     ),
-    ("tjsc", "cjsg"): (
-        Excecao(
-            r"\d{4}\.\d{2}\.\d{2}\.\d{6}-\d",
-            f"número das Turmas de Recursos anterior ao CNJ (2012.70.08.910001-0); {_SEM_CNJ}",
-        ),
-    ),
+    ("tjsc", "cjsg"): _TURMAS_DO_TJSC,
+    ("tjsc", "baixar_acordaos"): _TURMAS_DO_TJSC,
 }
 
 
