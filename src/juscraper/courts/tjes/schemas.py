@@ -9,6 +9,7 @@ from pydantic import Field, field_validator, model_validator
 
 from ...schemas import (
     DataJulgamentoMixin,
+    OutputCJPGBase,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -214,7 +215,8 @@ class InputCJPGTJES(_InputFiltrosTJES):
     ordenacao: OrdenacaoCJPG | None = Field(default=None, description="Sem valor, por relevância.")
 
 
-class OutputCJPGTJES(_OutputCJSGTJESBase):
+class OutputCJPGTJES(OutputCJPGBase, _OutputCJSGTJESBase):
     """Colunas de :meth:`TJESScraper.cjpg`: as do ``cjsg`` mais ``comarca`` e o código dela, ``id_comarca``."""
 
+    # O core ``pje1g`` não traz a data da sentença: ``data_julgamento`` sai vazia, e a data é a da juntada.
     comarca: str | None = None

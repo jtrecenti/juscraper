@@ -181,7 +181,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             Uma linha por decisão, com as colunas de :class:`OutputCJPGEsaj`
                 (``processo``, ``cd_processo``, ``classe``, ``assunto``,
                 ``relator``, o magistrado, ``comarca``, ``foro``, ``orgao_julgador``, a vara,
-                ``data_disponibilizacao``, ``decisao``); ``int`` com o total
+                ``data_disponibilizacao``, ``inteiro_teor``, a sentença inteira); ``int`` com o total
                 de resultados quando ``count_only=True``. ``data_disponibilizacao``
                 vem em ``date`` e sai vazia (``NaT``) quando falta a data ou o
                 eSAJ grava 30/12/1899, a data que ele põe no lugar da que falta.

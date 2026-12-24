@@ -10,12 +10,12 @@ criterio = "O retorno `Any` do overload `scraper(sigla: str)` é deliberado: `Ba
 [[aceito]]
 arquivo = "src/juscraper/__init__.py"
 codigo = "PLR0913"
-criterio = "`jus.cjsg`, função pública: os filtros comuns nomeados são a assinatura da API, e o filtro que não é comum sai em `TypeError`."
+criterio = "`jus.cjsg` e `jus.cjpg`, funções públicas: os filtros comuns nomeados são a assinatura da API, e o filtro que não é comum sai em `TypeError`."
 
 [[aceito]]
 arquivo = "src/juscraper/utils/varios_tribunais.py"
 codigo = "BLE001"
-criterio = "`jus.cjsg`: a falha de um tribunal, qualquer que seja, não descarta os outros; todas sobem juntas no `ColetaParcialError` do fim."
+criterio = "`jus.cjsg` e `jus.cjpg`: a falha de um tribunal, qualquer que seja, não descarta os outros; todas sobem juntas no `ColetaParcialError` do fim."
 
 [[aceito]]
 arquivo = "src/juscraper/aggregators/_pdpj_sso/login.py"

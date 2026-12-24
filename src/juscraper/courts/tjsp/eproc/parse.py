@@ -224,6 +224,9 @@ def ler_pagina(conteudo: str | bytes, *, pagina: int | None = None, url: str | N
 
 
 _SEM_USO_NO_CJPG = ["ementa", "relator_para_acordao"]
+# No 1º grau, "DECISÃO" traz a sentença inteira, do cabeçalho à assinatura (100 sentenças conferidas ao vivo
+# em 24/12/2026, #1373): sai em ``inteiro_teor``, como no eSAJ e nos demais ``cjpg``.
+_TEXTO_NO_CJPG = {"decisao": "inteiro_teor"}
 
 
 def ler_tabela(linhas: list[dict]) -> pd.DataFrame:
@@ -240,9 +243,9 @@ def tabela_do_eproc(endpoint: Endpoint, linhas: pd.DataFrame) -> pd.DataFrame:
     """As linhas lidas do eproc com as colunas do endpoint, sem a decisão repetida e com ``fonte``.
 
     ``data_julgamento`` e ``data_publicacao`` saem em ``date`` (``NaT`` a que falta). No ``cjpg``,
-    a ementa e o relator para o acórdão, que o 1º grau não tem, saem.
+    a ementa e o relator para o acórdão, que o 1º grau não tem, saem, e a decisão vai para ``inteiro_teor``.
     """
     linhas = coerce_br_date_columns(sem_repetidos(linhas, "id_jurisprudencia"), ["data_julgamento", "data_publicacao"])
     if endpoint == "cjpg":
-        linhas = linhas.drop(columns=_SEM_USO_NO_CJPG, errors="ignore")
+        linhas = linhas.drop(columns=_SEM_USO_NO_CJPG, errors="ignore").rename(columns=_TEXTO_NO_CJPG)
     return com_fonte(linhas, "eproc")

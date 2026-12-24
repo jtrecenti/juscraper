@@ -1,4 +1,4 @@
-"""Interface pública do juscraper: ``jus.scraper(<sigla>, **kwargs)`` e ``jus.cjsg(<siglas>, <pesquisa>)``.
+"""Interface pública do juscraper: ``jus.scraper(<sigla>, **kwargs)``, ``jus.cjsg`` e ``jus.cjpg``.
 
 A implementação de cada raspador fica em:
 
@@ -366,7 +366,7 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     tabelas com ``pd.concat``.
 
     O TJGO e o TSE abrem o Chrome da máquina; ``jus.cjsg`` o fecha ao fim da
-    vez de cada um.
+    vez de cada um. Com ``"todos"``, os dois entram, na ordem de :func:`scraper`.
 
     Antes do primeiro pedido, a chamada é conferida em todos os tribunais pelo
     schema de cada um: o filtro que algum tribunal não tem, o termo que o
@@ -378,8 +378,11 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
 
     Args:
         tribunais: Siglas de :func:`scraper` dos raspadores com ``cjsg``, como
-            ``"tjsp"`` ou ``["tjsp", "tjrj"]``. O STF e o Falcão buscam
-            jurisprudência por ``listar_decisoes`` e ficam de fora.
+            ``"tjsp"`` ou ``["tjsp", "tjrj"]``, ou ``"todos"``, todos os
+            raspadores com ``cjsg``. O STF e o Falcão buscam jurisprudência
+            por ``listar_decisoes`` e ficam de fora. Com ``"todos"``, o
+            tribunal sem um dos filtros informados sai da busca, e um
+            ``UserWarning`` diz quais e por quê.
         pesquisa: Termo de busca, enviado a cada portal como ele o recebe.
         paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
             página tem tamanho diferente em cada portal.
@@ -416,18 +419,109 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     Examples: Exemplo
         >>> import juscraper as jus
         >>> df = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", paginas=1)
+        >>> df = jus.cjsg("todos", "dano moral", paginas=1)
     """
+    return _em_varios(
+        "cjsg",
+        tribunais,
+        pesquisa,
+        retomada,
+        paginas=paginas,
+        data_julgamento_inicio=data_julgamento_inicio,
+        data_julgamento_fim=data_julgamento_fim,
+        data_publicacao_inicio=data_publicacao_inicio,
+        data_publicacao_fim=data_publicacao_fim,
+    )
+
+
+def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são a assinatura da API
+    tribunais: str | Iterable[str],
+    pesquisa: str,
+    *,
+    paginas: int | np.integer | list | range | None = None,
+    data_julgamento_inicio: str | date | None = None,
+    data_julgamento_fim: str | date | None = None,
+    retomada: str | Path | None = None,
+) -> pd.DataFrame:
+    """Busca sentenças de primeiro grau em vários tribunais e junta os resultados numa tabela.
+
+    Faz com o ``cjpg`` o que :func:`cjsg` faz com o ``cjsg``: chama o de cada
+    tribunal, um por vez, na ordem pedida, com os mesmos parâmetros, e junta
+    as tabelas, com a coluna ``tribunal``. Cada portal mantém o próprio escopo
+    e a própria sintaxe de ``pesquisa``: veja a página
+    [Buscar em vários tribunais](../varios-tribunais.md).
+
+    Só os parâmetros que todo ``cjpg`` aceita estão aqui. Para os filtros
+    próprios de cada tribunal (``classe``, ``vara``, ``comarca``, a fonte
+    ``"eproc"`` do TJSP), chame o ``cjpg`` dele e junte as tabelas com
+    ``pd.concat``. A chamada é conferida em todos os tribunais antes do
+    primeiro pedido, como em :func:`cjsg`.
+
+    Args:
+        tribunais: Siglas de :func:`scraper` dos raspadores com ``cjpg``
+            (TJSP, TJMS, TJES e TJTO), como ``["tjsp", "tjes"]``, ou
+            ``"todos"``.
+        pesquisa: Termo de busca, enviado a cada portal como ele o recebe.
+            O eSAJ (TJSP e TJMS) recusa a busca sem termo e sem data.
+        paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
+            página tem tamanho diferente em cada portal.
+        data_julgamento_inicio: Início do período. Cada portal o aplica à
+            data que tem: a da sentença no TJTO e no eproc do TJSP, a da
+            juntada no TJES e a do campo "Data" da busca no eSAJ.
+        data_julgamento_fim: Fim do período.
+        retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
+            com a sigla dele (``<retomada>/tjsp``).
+
+    Returns:
+        Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
+            ordem, ``tribunal``, ``processo``, ``data_julgamento``, ``classe``,
+            ``assunto``, ``orgao_julgador`` (a vara), ``relator`` (o
+            magistrado), ``comarca`` e ``inteiro_teor`` (a sentença inteira),
+            presentes mesmo quando nenhum tribunal as traz; seguem as demais
+            colunas de cada tribunal, vazias nas linhas dos outros. O eSAJ não
+            dá a data da sentença, só ``data_disponibilizacao``, e o TJES, só
+            ``dt_juntada``: nos dois, ``data_julgamento`` fica vazia.
+
+    Raises:
+        ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
+            ``cjpg`` ou chamada que o schema de algum tribunal recusa.
+        TypeError: ``tribunais`` vazio ou com item que não é texto.
+        ColetaParcialError: Algum tribunal falhou, como em :func:`cjsg`.
+
+    Examples: Exemplo
+        >>> import juscraper as jus
+        >>> df = jus.cjpg(["tjsp", "tjes", "tjto"], "dano moral",
+        ...               data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/01/2025")
+        >>> df = jus.cjpg("todos", "dano moral", paginas=1)
+    """
+    return _em_varios(
+        "cjpg",
+        tribunais,
+        pesquisa,
+        retomada,
+        paginas=paginas,
+        data_julgamento_inicio=data_julgamento_inicio,
+        data_julgamento_fim=data_julgamento_fim,
+    )
+
+
+def _em_varios(
+    metodo: Literal["cjsg", "cjpg"],
+    tribunais: str | Iterable[str],
+    pesquisa: str,
+    retomada: str | Path | None,
+    **filtros: object,
+) -> pd.DataFrame:
+    """O ``metodo`` em vários tribunais, com os filtros informados (os ``None`` ficam de fora)."""
     # Importado só aqui: o ``import juscraper`` não leva o pandas.
-    cjsg_em_varios = import_module("juscraper.utils.varios_tribunais").cjsg_em_varios
-    filtros = {
-        "paginas": paginas,
-        "data_julgamento_inicio": data_julgamento_inicio,
-        "data_julgamento_fim": data_julgamento_fim,
-        "data_publicacao_inicio": data_publicacao_inicio,
-        "data_publicacao_fim": data_publicacao_fim,
-    }
-    tabela: pd.DataFrame = cjsg_em_varios(
-        scraper, tribunais, pesquisa, retomada, **{nome: valor for nome, valor in filtros.items() if valor is not None}
+    varios = import_module("juscraper.utils.varios_tribunais")
+    tabela: pd.DataFrame = varios.buscar_em_varios(
+        metodo,
+        varios.Registro(scraper, tuple(_SCRAPERS)),
+        tribunais,
+        pesquisa,
+        retomada,
+        **{nome: valor for nome, valor in filtros.items() if valor is not None},
     )
     return tabela
 
@@ -453,4 +547,4 @@ def __dir__() -> list[str]:
     return sorted({*globals(), "__version__", "version"})
 
 
-__all__ = ["cjsg", "scraper"]
+__all__ = ["cjpg", "cjsg", "scraper"]

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ...schemas import (
     DataJulgamentoMixin,
     DiretorioMixin,
+    OutputCJPGBase,
     OutputCJSGBase,
     OutputRelatoriaMixin,
     RetomadaMixin,
@@ -57,7 +58,7 @@ class InputCJPGTJTO(_InputFiltrosTJTO):
     """Filtros de :meth:`TJTOScraper.cjpg`, os mesmos do ``cjsg``."""
 
 
-class OutputCJPGTJTO(_OutputCJSGTJTOBase):
+class OutputCJPGTJTO(OutputCJPGBase, _OutputCJSGTJTOBase):
     """Colunas de :meth:`TJTOScraper.cjpg`, as do ``cjsg``; ``relator`` traz o juiz, que o portal rotula "Juiz"."""
 
 

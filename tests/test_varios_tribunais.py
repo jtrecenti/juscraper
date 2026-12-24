@@ -1,8 +1,10 @@
-"""Contrato de ``jus.cjsg``: a busca em vários tribunais numa chamada só.
+"""Contrato de ``jus.cjsg`` e ``jus.cjpg``: a busca em vários tribunais numa chamada só.
 
-O ``cjsg`` de cada raspador é trocado por um falso: aqui se confere a junção, a
-recusa antes de qualquer pedido, a falha parcial e a retomada. A junção das tabelas
-reais, lidas dos samples, fica em ``tests/test_cjsg_juncao_dos_samples.py``.
+O ``cjsg`` ou o ``cjpg`` de cada raspador é trocado por um falso: aqui se confere a junção, a
+recusa antes de qualquer pedido, a falha parcial, a retomada e ``"todos"``. A orquestração é a
+mesma nos dois métodos; o grosso dos testes vai pelo ``cjsg``, e os do ``cjpg`` conferem o que
+muda (as colunas comuns, o schema e as mensagens). A junção das tabelas reais, lidas dos samples,
+fica em ``tests/test_juncao_dos_samples.py``.
 """
 from __future__ import annotations
 
@@ -15,18 +17,27 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper import _SCRAPERS
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.utils.varios_tribunais import COLUNAS_COMUNS
 from tests._helpers import classe_da_sigla
 
+COLUNAS_CJSG = COLUNAS_COMUNS["cjsg"]
+COLUNAS_CJPG = COLUNAS_COMUNS["cjpg"]
 
-def _falsificar(mocker, respostas: dict[str, object]) -> dict[str, MagicMock]:
-    """Troca o ``cjsg`` de cada sigla pela resposta (tabela ou exceção) e devolve os mocks, pela sigla."""
+
+def _falsificar(mocker, respostas: dict[str, object], metodo: str = "cjsg") -> dict[str, MagicMock]:
+    """Troca o ``metodo`` de cada sigla pela resposta (tabela ou exceção) e devolve os mocks, pela sigla."""
     mocks = {}
     for sigla, resposta in respostas.items():
         efeito = {"side_effect": resposta} if isinstance(resposta, Exception) else {"return_value": resposta}
-        mocks[sigla] = mocker.patch.object(classe_da_sigla(sigla), "cjsg", autospec=True, **efeito)
+        mocks[sigla] = mocker.patch.object(classe_da_sigla(sigla), metodo, autospec=True, **efeito)
     return mocks
+
+
+def _com_o_metodo(metodo: str) -> list[str]:
+    """As siglas de ``jus.scraper`` cujo raspador tem o ``metodo``, na ordem do registro."""
+    return [sigla for sigla in _SCRAPERS if callable(getattr(classe_da_sigla(sigla), metodo, None))]
 
 
 def _tabela(processos: list[str], **colunas: list[object]) -> pd.DataFrame:
@@ -44,7 +55,7 @@ def test_coluna_tribunal_e_comuns_na_frente(mocker):
 
     df = jus.cjsg(["tjsp", "tjrj"], "dano moral")
 
-    assert list(df.columns) == [*COLUNAS_COMUNS, "cd_acordao"]
+    assert list(df.columns) == [*COLUNAS_CJSG, "cd_acordao"]
     assert df["tribunal"].tolist() == ["TJSP", "TJRJ", "TJRJ"]
     assert df["processo"].tolist() == ["1", "2", "3"]
     # O ausente sai como na saída de cada raspador: ``None`` no texto, ``NaT`` na data.
@@ -99,7 +110,7 @@ def test_busca_vazia_devolve_as_colunas_comuns(mocker):
     df = jus.cjsg(["tjsp", "tjpr"], "termo que nao existe")
 
     assert df.empty
-    assert list(df.columns) == list(COLUNAS_COMUNS)
+    assert list(df.columns) == list(COLUNAS_CJSG)
 
 
 def test_busca_vazia_num_tribunal_nao_muda_as_linhas_dos_outros(mocker):
@@ -193,7 +204,7 @@ def test_falha_de_um_tribunal_nao_descarta_os_outros(mocker):
     assert "completos: TJSP, TJSC e o parcial de TJPR" in str(erro)
     assert erro.resultado["tribunal"].tolist() == ["TJSP", "TJPR", "TJSC"]
     assert erro.resultado["processo"].tolist() == ["1", "p", "2"]
-    assert list(erro.resultado.columns) == list(COLUNAS_COMUNS)
+    assert list(erro.resultado.columns) == list(COLUNAS_CJSG)
 
 
 def test_falha_de_todos_traz_resultado_vazio(mocker):
@@ -203,7 +214,7 @@ def test_falha_de_todos_traz_resultado_vazio(mocker):
         jus.cjsg(["tjsp", "tjpr"], "dano")
 
     assert info.value.resultado.empty
-    assert list(info.value.resultado.columns) == list(COLUNAS_COMUNS)
+    assert list(info.value.resultado.columns) == list(COLUNAS_CJSG)
 
 
 def test_retomada_em_subpasta_por_tribunal(mocker, tmp_path):
@@ -255,3 +266,106 @@ def test_fecha_o_raspador_que_guarda_o_chrome_ao_fim_da_vez_dele(mocker):
         jus.cjsg(["tjgo", "tse"], "dano")
 
     assert all(fechar.call_count == 1 for fechar in fechados)
+
+
+# --- jus.cjpg ----------------------------------------------------------------------------------------
+
+
+def test_cjpg_junta_com_as_colunas_comuns_das_sentencas(mocker):
+    mocks = _falsificar(
+        mocker,
+        {
+            "tjsp": _tabela(["1"], inteiro_teor=["SENTENÇA ..."], data_disponibilizacao=[datetime.date(2026, 4, 21)]),
+            "tjes": _tabela(["2"], inteiro_teor=["SENTENÇA ..."], dt_juntada=[datetime.date(2024, 10, 15)]),
+        },
+        metodo="cjpg",
+    )
+
+    df = jus.cjpg(["tjsp", "tjes"], "dano moral", paginas=1, data_julgamento_inicio="01/01/2025")
+
+    assert list(df.columns) == [*COLUNAS_CJPG, "data_disponibilizacao", "dt_juntada"]
+    assert df["tribunal"].tolist() == ["TJSP", "TJES"]
+    assert df["inteiro_teor"].tolist() == ["SENTENÇA ..."] * 2
+    assert df["data_julgamento"].tolist() == [pd.NaT] * 2
+    for mock in mocks.values():
+        assert mock.call_args.kwargs == {"paginas": 1, "data_julgamento_inicio": "01/01/2025"}
+
+
+@pytest.mark.parametrize(
+    ("tribunais", "mensagem"),
+    [
+        (["tjrj"], r"^jus\.cjpg\(\): TJRJ não tem cjpg\.$"),
+        (["stf"], r"^jus\.cjpg\(\): STF não tem cjpg\.$"),
+    ],
+)
+def test_cjpg_recusa_o_tribunal_sem_cjpg(tribunais, mensagem):
+    with responses.RequestsMock() as rsps, pytest.raises(ValueError, match=mensagem):
+        jus.cjpg(tribunais, "dano")
+
+    assert not rsps.calls
+
+
+def test_cjpg_confere_a_chamada_no_schema_do_cjpg(mocker):
+    """O eSAJ recusa a busca de sentenças sem termo e sem data; o TJES, primeiro da lista, não é chamado."""
+    mocks = _falsificar(mocker, {"tjes": _tabela([]), "tjsp": _tabela([])}, metodo="cjpg")
+
+    with pytest.raises(ValueError, match=r"^jus\.cjpg\(\): a chamada foi recusada antes de qualquer pedido") as erro:
+        jus.cjpg(["tjes", "tjsp"], "")
+
+    assert "- TJSP:" in str(erro.value)
+    assert not mocks["tjes"].called
+
+
+def test_cjpg_falha_parcial_diz_o_metodo(mocker):
+    falha = RuntimeError("portal fora do ar")
+    _falsificar(mocker, {"tjto": _tabela(["1"]), "tjms": falha}, metodo="cjpg")
+
+    with pytest.raises(ColetaParcialError, match=r"^jus\.cjpg\(\): falhou TJMS") as info:
+        jus.cjpg(["tjto", "tjms"], "dano")
+
+    assert "jus.cjpg(): falha no TJMS." in falha.__notes__
+    assert list(info.value.resultado.columns) == list(COLUNAS_CJPG)
+
+
+def test_filtro_que_o_cjpg_nao_tem_e_recusado():
+    with pytest.raises(TypeError, match=r"data_publicacao_inicio"):
+        jus.cjpg(["tjsp"], "dano", data_publicacao_inicio="01/01/2025")  # type: ignore[call-arg]  # o teste é a recusa
+
+
+# --- "todos" -----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("metodo", ["cjsg", "cjpg"])
+def test_todos_busca_em_todo_raspador_com_o_metodo_na_ordem_do_registro(mocker, metodo):
+    siglas = _com_o_metodo(metodo)
+    mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in siglas}, metodo=metodo)
+
+    df = getattr(jus, metodo)(" Todos ", "dano")
+
+    assert df["tribunal"].tolist() == [sigla.upper() for sigla in siglas]
+    assert all(mock.call_count == 1 for mock in mocks.values())
+
+
+def test_todos_do_cjpg_sao_os_tribunais_com_sentencas():
+    assert _com_o_metodo("cjpg") == ["tjms", "tjsp", "tjes", "tjto"]
+
+
+def test_todos_deixa_de_fora_com_aviso_o_tribunal_sem_o_filtro(mocker):
+    siglas = _com_o_metodo("cjsg")
+    mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in siglas})
+    sem_o_filtro = ["tjba", "tjmt", "tjrj", "tjgo"]
+
+    aviso = (
+        r"jus\.cjsg\('todos'\): ficam de fora os tribunais sem o filtro: "
+        r"data_julgamento_inicio \(TJBA, TJMT, TJRJ, TJGO\)\.$"
+    )
+    with pytest.warns(UserWarning, match=aviso):
+        df = jus.cjsg("todos", "dano", data_julgamento_inicio="01/01/2025")
+
+    assert df["tribunal"].tolist() == [sigla.upper() for sigla in siglas if sigla not in sem_o_filtro]
+    assert not any(mocks[sigla].called for sigla in sem_o_filtro)
+
+
+def test_todos_dentro_da_lista_e_recusado():
+    with pytest.raises(ValueError, match=r"'todos' vale sozinho, em texto"):
+        jus.cjsg(["tjsp", "todos"], "dano")
