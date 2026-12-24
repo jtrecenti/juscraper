@@ -43,6 +43,7 @@ from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
 from juscraper.common.datas import FUSO_DE_BRASILIA
+from juscraper.core import token_no_navegador
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.tabelas import _coluna_da_hora
 from juscraper.core.tls import tls_navegador_disponivel
@@ -355,30 +356,46 @@ def corpo_form_enviado(request: PreparedRequest, *, encoding: str = "utf-8") -> 
     return dict(parse_qsl(corpo_enviado(request), keep_blank_values=True, encoding=encoding))
 
 
-def trocar_o_gerador_de_tokens(mocker: Any, modulo: Any) -> list[str | None]:
-    """Troca o ``gerador_de_token`` de ``modulo`` por um de tokens numerados, sem Chrome.
+class ChromesFalsos(list[str | None]):
+    """O ``navegador`` de cada Chrome falso que deu o primeiro token; em ``criados``, ``(captcha, navegador)``."""
 
-    O gerador falso devolve ``token-1``, ``token-2``... a cada coleta. Como o
-    Chrome de verdade, que só abre no primeiro token, a coleta que não pede
-    token não aparece na lista devolvida, que traz o ``navegador`` de cada
-    coleta que pediu token.
+    def __init__(self) -> None:
+        super().__init__()
+        self.criados: list[tuple[Any, str | None]] = []
+
+
+def trocar_o_chrome_dos_tokens(mocker: Any, tokens: Callable[[], str] | None = None) -> ChromesFalsos:
+    """Troca a página do CAPTCHA no Chrome (``token_no_navegador._Chrome``) por uma falsa, sem Chrome.
+
+    O resto é o de verdade: o :class:`~juscraper.core.token_no_navegador.ChromeDoCaptcha`
+    que o raspador guarda, a thread dedicada e o intervalo entre tokens. Cada
+    Chrome falso devolve ``token-1``, ``token-2``... ou, com ``tokens``, o que
+    ela devolve. Como o de verdade, que só abre no primeiro token, o Chrome que
+    não deu token não aparece na lista devolvida; o raspador guarda o seu entre
+    uma chamada e outra, e a numeração segue na chamada seguinte.
     """
-    chamadas: list[str | None] = []
+    chromes = ChromesFalsos()
 
-    @contextlib.contextmanager
-    def falso(*_captcha: Any, navegador: str | None = None) -> Generator[Callable[[], str], None, None]:
-        numeros = itertools.count(1)
+    class ChromeFalso:
+        def __init__(self, captcha: Any, navegador: str | None) -> None:
+            chromes.criados.append((captcha, navegador))
+            self._navegador = navegador
+            self._numeros = itertools.count(1)
 
-        def gerar() -> str:
-            numero = next(numeros)
+        def token(self) -> str:
+            numero = next(self._numeros)
             if numero == 1:
-                chamadas.append(navegador)
-            return f"token-{numero}"
+                chromes.append(self._navegador)
+            return tokens() if tokens is not None else f"token-{numero}"
 
-        yield gerar
+        def interromper(self) -> None:
+            pass
 
-    mocker.patch.object(modulo, "gerador_de_token", side_effect=falso)
-    return chamadas
+        def fechar(self) -> None:
+            pass
+
+    mocker.patch.object(token_no_navegador, "_Chrome", ChromeFalso)
+    return chromes
 
 
 def params_enviados(request: PreparedRequest) -> dict[str, str | list[str]]:

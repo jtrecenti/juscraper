@@ -9,22 +9,23 @@ import pandas as pd
 import requests
 
 from juscraper.core.http import RequestPolicy
-from juscraper.core.token_no_navegador import gerador_de_token
+from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import cjsg_download
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJGO
-from .turnstile import TURNSTILE_DO_TJGO, TokensDoTurnstile
+from .turnstile import TURNSTILE_DO_TJGO
 
 
-class TJGOScraper(CjsgScraper[InputCJSGTJGO]):
+class TJGOScraper(TokenNoNavegadorMixin, CjsgScraper[InputCJSGTJGO]):
     """Raspador do Tribunal de Justiça de Goiás.
 
     Cobre a busca de jurisprudência do Projudi (:meth:`cjsg`), que confere o
     token do Cloudflare Turnstile a cada termo buscado. O raspador abre o
-    Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens.
+    Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens, e o
+    deixa aberto até :meth:`close` (ou a saída de ``with jus.scraper("tjgo") as tjgo:``).
 
     Args:
         sleep_time: Pausa, em segundos, antes de cada página depois da
@@ -59,21 +60,19 @@ class TJGOScraper(CjsgScraper[InputCJSGTJGO]):
         navegador: str | None = None,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__("TJGO", sleep_time=sleep_time, politica=politica)
-        self.navegador = navegador
+        super().__init__("TJGO", sleep_time=sleep_time, politica=politica, navegador=navegador)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT
 
     def _baixar_cjsg(self, inp: InputCJSGTJGO, retomada: Retomada | None) -> list:
-        with gerador_de_token(TURNSTILE_DO_TJGO, navegador=self.navegador) as gerar:
-            return cjsg_download(
-                inp,
-                request_fn=self._request_with_retry,
-                gerar_token=TokensDoTurnstile(gerar),
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            )
+        return cjsg_download(
+            inp,
+            request_fn=self._request_with_retry,
+            gerar_token=self._gerador_de_token(TURNSTILE_DO_TJGO),
+            sleep_time=self.sleep_time,
+            retomada=retomada,
+        )
 
     def cjsg(
         self,
@@ -86,8 +85,9 @@ class TJGOScraper(CjsgScraper[InputCJSGTJGO]):
         A busca exige um token do Cloudflare Turnstile a cada termo; as
         páginas seguintes do mesmo termo vêm sem token. O raspador abre o
         Chrome da máquina numa janela com perfil temporário, só para gerar
-        os tokens, e a fecha ao terminar; as páginas vêm por pedidos HTTP
-        comuns. Precisa do extra ``juscraper[navegador]`` e de um computador
+        os tokens; a janela fica aberta para as chamadas seguintes e fecha
+        com :meth:`close`, na saída do ``with`` ou no fim do processo. As
+        páginas vêm por pedidos HTTP comuns. Precisa do extra ``juscraper[navegador]`` e de um computador
         com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
         a caixa "Confirme que é humano" na janela, a coleta para.
 
