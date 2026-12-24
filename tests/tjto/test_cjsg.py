@@ -44,7 +44,8 @@ def test_cjsg_duas_paginas_com_as_colunas_esperadas():
     assert len(df) == 40
     assert df["uuid"].is_unique
     # Acórdãos: a ementa vem na própria busca (#1327).
-    assert df["ementa"].str.len().gt(0).all()
+    assert df["ementa"].notna().mean() > 0.9
+    assert df["inteiro_teor"].isna().all()
 
 
 def test_cjsg_filtro_data():

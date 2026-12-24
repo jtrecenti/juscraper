@@ -9,6 +9,7 @@ from juscraper.core.html import (
     HtmlElement,
     css_first,
     css_select,
+    element_classes,
     element_text,
     inner_html,
     parse_html,
@@ -54,27 +55,36 @@ def _extract_table_fields(container: HtmlElement) -> dict:
     return fields
 
 
-def _extract_texto(container: HtmlElement) -> str | None:
-    """O texto de ``div.content_ementa``, sem o rodapé de citação.
+def _texto_e_rodape(container: HtmlElement) -> tuple[str | None, bool]:
+    """O texto de ``div.content_ementa``, sem o rodapé de citação, e se ele tinha o rodapé.
 
     Nos acórdãos, o portal fecha a ementa com um "1" solto e o rodapé
     ``<b>(TJTO , Classe, processo, Rel. ..., julgado em ...)</b>``, que o
     ``ementa.php`` devolve à parte, em ``rodape_ementa``. Sem os dois, o texto é
     o ``ementa`` do ``ementa.php`` (conferido nas amostras de 22/12/2026). Nas
-    decisões monocráticas e nas sentenças, o ``<b>`` vem vazio e o texto é a
+    decisões monocráticas e nas sentenças, não há rodapé, e o texto é a
     decisão inteira, até a assinatura.
     """
     conteudo = css_first(container, ".content_ementa")
     if conteudo is None:
-        return None
-    rodape = conteudo[-1] if len(conteudo) and conteudo[-1].tag == "b" else None
-    com_rodape = rodape is not None and bool(element_text(rodape, strip=True))
+        return None, False
+    rodape = next(
+        (b for b in reversed(conteudo.findall("b")) if element_text(b, strip=True).startswith("(TJTO")), None
+    )
     if rodape is not None:
+        # O "1" solto fica no texto logo antes do rodapé, colado à ementa, e veio em
+        # todos os 99 acórdãos das amostras: se o portal deixar de mandá-lo, a
+        # ementa que termina no dígito 1 o perde.
+        anterior = rodape.getprevious()
+        antes = (conteudo.text if anterior is None else anterior.tail) or ""
+        if antes.rstrip().endswith("1"):
+            antes = antes.rstrip()[:-1]
+            if anterior is None:
+                conteudo.text = antes
+            else:
+                anterior.tail = antes
         remover_elemento(rodape)
-    texto = html_para_texto(inner_html(conteudo))
-    if com_rodape and texto and texto.endswith("1"):
-        texto = texto[:-1].rstrip()
-    return texto or None
+    return html_para_texto(inner_html(conteudo)) or None, rodape is not None
 
 
 def _documentos(doc: HtmlElement) -> list[HtmlElement] | None:
@@ -120,16 +130,15 @@ _ROTULOS = {
 }
 
 
-def _aba_de_acordaos(doc: HtmlElement) -> bool:
-    """Diz se a página é a aba de acórdãos (``type_minuta="1"``), cujo texto é a ementa.
+def _aba_ativa(doc: HtmlElement) -> str | None:
+    """O ``type_minuta`` da aba ativa: ``"1"`` acórdãos, ``"2"`` decisões monocráticas, ``"3"`` sentenças.
 
-    Nas abas de decisões monocráticas (``"2"``) e de sentenças (``"3"``), o
-    texto é a decisão inteira. Sem a aba ativa, vale acórdãos, o padrão da busca.
+    ``None`` sem aba ativa, com a classe ``active`` no ``<li>`` ou num elemento dele.
     """
     for aba in css_select(doc, "li[type_minuta]"):
-        if css_first(aba, "a.active") is not None:
-            return aba.get("type_minuta") == "1"
-    return True
+        if "active" in element_classes(aba) or css_first(aba, ".active") is not None:
+            return aba.get("type_minuta")
+    return None
 
 
 def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
@@ -139,7 +148,7 @@ def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
     cujo valor não vai para nenhuma coluna.
     """
     doc = parse_html(html)
-    acordaos = _aba_de_acordaos(doc)
+    aba = _aba_ativa(doc)
     containers = _documentos(doc) or []
     results = []
     for container in containers:
@@ -155,8 +164,11 @@ def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
             uuid=_extract_uuid(container),
             processo_link=_extract_processo_link(container),
         )
-        texto = _extract_texto(container)
-        resultado.update(ementa=texto if acordaos else None, inteiro_teor=None if acordaos else texto)
+        # Nos acórdãos, o texto é a ementa; nas outras abas, a decisão inteira.
+        # Sem a aba ativa, o rodapé de citação, que só os acórdãos têm, decide.
+        texto, com_rodape = _texto_e_rodape(container)
+        acordao = aba == "1" if aba is not None else com_rodape
+        resultado.update(ementa=texto if acordao else None, inteiro_teor=None if acordao else texto)
         results.append(resultado)
     return results
 

@@ -110,9 +110,9 @@ class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
             Uma linha por decisão, com o texto que a busca já traz, sem pedido
                 a mais. Com ``tipo_documento="acordaos"``, a ementa, em
                 ``ementa``, igual à de :meth:`cjsg_ementa`, sem o rodapé de
-                citação; com ``"decisoes"`` (monocráticas), a decisão inteira,
-                até a assinatura, em ``inteiro_teor``, com um parágrafo por
-                linha. A outra coluna fica ``None``.
+                citação; com ``"decisoes"`` (monocráticas) ou ``"sentencas"``,
+                a decisão inteira, até a assinatura, em ``inteiro_teor``, com um
+                parágrafo por linha. A outra coluna fica ``None``.
 
         Examples: Exemplo
             >>> import juscraper as jus
