@@ -578,7 +578,8 @@ diretório temporário.</p></li>
 quando o portal grava 01/01/1900 no lugar da que falta.
 <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> traz o tipo como o portal o escreve, e
 <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, o código que <a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos" title="juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>
-recebe. Nos acórdãos, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o parágrafo do
+recebe. <code class="docutils literal notranslate"><span class="pre">relator</span></code> traz, nos documentos do primeiro grau, o
+magistrado que os assina. Nos acórdãos, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o parágrafo do
 resultado, e o texto inteiro vem por <a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos" title="juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>;
 nas monocráticas, nas sentenças e nos despachos, é o texto da
 decisão.</p>
@@ -826,7 +827,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f36cf1f2b60&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f306e1feb60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

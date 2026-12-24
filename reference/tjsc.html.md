@@ -82,7 +82,8 @@ Busca jurisprudência no TJSC.
     quando o portal grava 01/01/1900 no lugar da que falta.
     `tipo_documento` traz o tipo como o portal o escreve, e
     `id_jurisprudencia`, o código que [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos)
-    recebe. Nos acórdãos, `decisao` é só o parágrafo do
+    recebe. `relator` traz, nos documentos do primeiro grau, o
+    magistrado que os assina. Nos acórdãos, `decisao` é só o parágrafo do
     resultado, e o texto inteiro vem por [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos);
     nas monocráticas, nas sentenças e nos despachos, é o texto da
     decisão.
@@ -274,7 +275,7 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fd7decf9080>
+  - **func** = <function \_sem_item_vazio at 0x7fcd4f0d5080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
