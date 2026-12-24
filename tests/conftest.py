@@ -125,9 +125,29 @@ def _so_bloqueio(erro: BaseException) -> bool:
     return isinstance(erro, _BLOQUEIOS)
 
 
+def _laco_que_abre_subprocessos(item: pytest.Item) -> None:
+    """No Windows, devolve ao asyncio do teste o laço padrão, o que abre o driver do Playwright.
+
+    O plugin ``nbmake``, ao se registrar, troca para o processo inteiro o laço
+    do Windows pelo ``WindowsSelectorEventLoop``, que não abre subprocessos:
+    todo teste que abre o Playwright levantava ``NotImplementedError``. Fora do
+    pytest, o padrão é o ``ProactorEventLoop``, que abre. A cada teste, e não
+    uma vez na sessão: a sessão ``pytester`` roda no processo e registra o
+    ``nbmake`` de novo. O notebook do ``--nbmake`` não é ``pytest.Function`` e
+    fica com a troca do plugin, feita para o kernel dele.
+    """
+    # ``if`` aninhado: com ``and``, o mypy acusaria o operando da direita como inalcançável fora do Windows.
+    if sys.platform == "win32":
+        if isinstance(item, pytest.Function):
+            with warnings.catch_warnings():
+                # A troca de política do asyncio é obsoleta no Python 3.14, mas é a do nbmake.
+                warnings.simplefilter("ignore", DeprecationWarning)
+                asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item):
-    """Decide se o TLS de navegador monta (ver ``tls_real``) e pula o resto do escopo ``anti_bot`` bloqueado.
+    """Monta o laço do asyncio, decide se o TLS de navegador monta (ver ``tls_real``) e pula o ``anti_bot`` bloqueado.
 
     Com xfail, o resto da classe ou do módulo ``anti_bot`` depois do primeiro bloqueio.
 
@@ -135,7 +155,9 @@ def pytest_runtest_setup(item):
     seguintes do mesmo backend bloqueado não façam novos pedidos HTTP que
     estendam o bloqueio do WAF.
     """
-    # Aqui, e não num fixture do teste: os fixtures de módulo e de classe também montam a sessão do raspador.
+    # Aqui, e não num fixture do teste: os fixtures de módulo e de classe também montam a sessão do raspador
+    # e abrem o Playwright.
+    _laco_que_abre_subprocessos(item)
     _GUARDAS.tls_permitido = item.get_closest_marker("integration") is not None or "tls_real" in item.fixturenames
     escopo = _escopo_anti_bot(item)
     if escopo is not None and escopo in item.config.stash.get(_ESCOPOS_BLOQUEADOS, set()):
@@ -199,27 +221,8 @@ def _apontar_tmp(tmp: pytest.MonkeyPatch, pasta: Path | str) -> None:
     tmp.setattr(tempfile, "tempdir", str(pasta))
 
 
-def _laco_que_abre_subprocessos(config: pytest.Config) -> None:
-    """No Windows, devolve ao asyncio o laço padrão, que abre o driver do Playwright, fora da rodada de notebooks.
-
-    O plugin ``nbmake``, ao carregar, troca para o pytest inteiro o laço do
-    Windows pelo ``WindowsSelectorEventLoop``, que não abre subprocessos: todo
-    teste que abre o Playwright levantava ``NotImplementedError``. Fora do
-    pytest, o padrão é o ``ProactorEventLoop``, que abre. Com ``--nbmake``, fica
-    a troca do plugin, feita para o kernel dos notebooks.
-    """
-    # ``if`` aninhado: com ``and``, o mypy acusaria o operando da direita como inalcançável fora do Windows.
-    if sys.platform == "win32":
-        if not config.getoption("nbmake", default=False):
-            with warnings.catch_warnings():
-                # A troca de política do asyncio é obsoleta no Python 3.14, mas é a do nbmake.
-                warnings.simplefilter("ignore", DeprecationWarning)
-                asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-
-
 @pytest.hookimpl(trylast=True)  # depois do plugin tmpdir, que cria a ``_tmp_path_factory``
 def pytest_configure(config: pytest.Config) -> None:
-    _laco_que_abre_subprocessos(config)
     if hasattr(config, "workerinput"):
         return  # o worker do xdist herda o TMP do controlador
     base = config._tmp_path_factory.getbasetemp()  # type: ignore[attr-defined]  # noqa: SLF001 - como o xdist a lê
