@@ -92,7 +92,8 @@ class TJSCScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJSC]):
                 quando o portal grava 01/01/1900 no lugar da que falta.
                 ``tipo_documento`` traz o tipo como o portal o escreve, e
                 ``id_jurisprudencia``, o código que :meth:`baixar_acordaos`
-                recebe. Nos acórdãos, ``decisao`` é só o parágrafo do
+                recebe. ``relator`` traz, nos documentos do primeiro grau, o
+                magistrado que os assina. Nos acórdãos, ``decisao`` é só o parágrafo do
                 resultado, e o texto inteiro vem por :meth:`baixar_acordaos`;
                 nas monocráticas, nas sentenças e nos despachos, é o texto da
                 decisão.
