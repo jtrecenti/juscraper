@@ -708,7 +708,8 @@ df["tribunal"]  # "Tribunal de Justiça do RS"
 # Depois
 df["nome_tribunal"]  # "Tribunal de Justiça do RS"
 
-# DataFrames gravados antes da mudança
+# DataFrames do cjsg do TJRS gravados antes da mudança (não a tabela de jus.cjsg,
+# em que tribunal é a sigla e já vem certa)
 if "nome_tribunal" in df:  # retomada com páginas de antes e de depois da mudança
     df["nome_tribunal"] = df["nome_tribunal"].fillna(df.pop("tribunal"))
 else:
@@ -718,7 +719,8 @@ else:
 A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com `tribunal`, e só as páginas novas trazem
 `nome_tribunal`: colete numa pasta nova ou junte as duas colunas como acima. Em
-`jus.cjsg`, a `tribunal` dessas páginas é trocada pela sigla.
+`jus.cjsg`, o nome dessas páginas passa a `nome_tribunal` sozinho, e `tribunal`
+traz a sigla.
 
 ### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
 

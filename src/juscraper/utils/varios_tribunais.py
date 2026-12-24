@@ -152,9 +152,12 @@ def _com_tribunal(tabela: pd.DataFrame, sigla: str) -> pd.DataFrame:
     """A tabela com a coluna ``tribunal`` na frente.
 
     Nenhum ``cjsg`` traz essa coluna; a pasta de ``retomada`` do TJRS gravada antes de ``nome_tribunal`` a traz, com
-    o nome por extenso, que a sigla substitui.
+    o nome por extenso, que passa a ``nome_tribunal``.
     """
-    tabela = tabela.drop(columns="tribunal", errors="ignore")
+    tabela = tabela.copy()
+    if "tribunal" in tabela:
+        antigo = tabela.pop("tribunal")
+        tabela["nome_tribunal"] = tabela["nome_tribunal"].fillna(antigo) if "nome_tribunal" in tabela else antigo
     tabela.insert(0, "tribunal", sigla)
     return tabela
 
