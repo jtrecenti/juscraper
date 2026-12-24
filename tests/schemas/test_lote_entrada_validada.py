@@ -23,6 +23,7 @@ import juscraper as jus
 from juscraper.courts._esaj.schemas import InputBaixarAcordaosEsaj, InputBaixarSentencasEsaj
 from juscraper.courts.stm.schemas import InputBaixarInteirosTeoresSTM
 from juscraper.courts.tjrj.schemas import InputBaixarAcordaosTJRJ
+from juscraper.courts.tjsc.schemas import InputBaixarAcordaosTJSC
 from juscraper.courts.tjto.schemas import InputBaixarAcordaosTJTO
 from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
 
@@ -41,9 +42,12 @@ SCHEMAS = pytest.mark.parametrize(
         (InputBaixarSentencasEsaj, "cjpg"),
         (InputBaixarInteirosTeoresSTM, "cjsg"),
         (InputBaixarAcordaosTJRJ, "cjsg"),
+        (InputBaixarAcordaosTJSC, "cjsg"),
         (InputBaixarAcordaosTJTO, "cjsg"),
     ],
-    ids=["esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjrj-acordaos", "tjto-acordaos"],
+    ids=[
+        "esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjrj-acordaos", "tjsc-acordaos", "tjto-acordaos",
+    ],
 )
 
 
@@ -55,6 +59,7 @@ def test_schemas_cobrem_os_casos():
             InputBaixarSentencasEsaj,
             InputBaixarInteirosTeoresSTM,
             InputBaixarAcordaosTJRJ,
+            InputBaixarAcordaosTJSC,
             InputBaixarAcordaosTJTO,
         )
     }

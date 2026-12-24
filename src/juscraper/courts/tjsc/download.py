@@ -12,7 +12,7 @@ from juscraper.utils.pagination import (
 
 from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJSC
+from .schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
 
 # Host novo; o antigo, eproc1g.tjsc.jus.br/eproc, redireciona para cá (#495).
 CONTROLADOR_URL = "https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php"
@@ -26,14 +26,14 @@ RDO_CAMPO = {"ementa": "E", "inteiro_teor": "I"}
 
 
 def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
-    """Monta o corpo do formulário da busca; o filtro ausente vai vazio.
+    """Monta o corpo do formulário da busca; o filtro ausente vai vazio, e ``tipo_documento`` não vai.
 
     Args:
         inp: Entrada validada, com as datas já em ``DD/MM/AAAA``. A data de
             julgamento vai nos campos ``dtDecisao*``.
         page: Página pedida (``hdnPaginaAtual``), 1-based.
     """
-    return {
+    corpo: dict[str, str | list[str]] = {
         "txtPesquisa": inp.pesquisa,
         "rdoCampo": RDO_CAMPO[inp.buscar_em],
         "txtProcesso": inp.processo or "",
@@ -44,6 +44,9 @@ def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
         "hdnPaginaAtual": str(page),
         "numResultadosPorPagina": str(RESULTS_PER_PAGE),
     }
+    if inp.tipo_documento:
+        corpo["selTipoDocumento[]"] = [TIPOS_DOCUMENTO[tipo] for tipo in inp.tipo_documento]
+    return corpo
 
 
 def cjsg_url_for_page(page: int) -> str:
