@@ -15,7 +15,6 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError
-from juscraper.courts.tse import client
 from juscraper.courts.tse.download import (
     CAMPO_INTEIRO_TEOR,
     CAMPOS_DA_BUSCA,
@@ -25,7 +24,7 @@ from juscraper.courts.tse.download import (
 )
 from juscraper.courts.tse.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tse.schemas import TIPOS_DECISAO_DO_PORTAL, OutputCJSGTSE
-from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample, trocar_o_gerador_de_tokens
+from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample, trocar_o_chrome_dos_tokens
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -54,8 +53,8 @@ AMOSTRAS = (
 
 @pytest.fixture
 def tokens(mocker):
-    """Troca o Chrome por um gerador de tokens numerados (:func:`~tests._helpers.trocar_o_gerador_de_tokens`)."""
-    return trocar_o_gerador_de_tokens(mocker, client)
+    """Troca o Chrome por um de tokens numerados (:func:`~tests._helpers.trocar_o_chrome_dos_tokens`)."""
+    return trocar_o_chrome_dos_tokens(mocker)
 
 
 def _registros(sample: str) -> list[dict]:
