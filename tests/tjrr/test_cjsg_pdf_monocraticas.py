@@ -18,6 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.download import ErroDeGravacaoError
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjrr.download import _com_os_pdfs
 from juscraper.courts.tjrr.download import _monocraticas as monocraticas_da_pagina
 from juscraper.courts.tjrr.parse import cjsg_parse_manager
@@ -223,6 +224,28 @@ def test_retomada_refaz_a_pagina_com_pdf_que_falhou(tmp_path):
     assert len(pdfs) == 17
     assert _monocraticas(segunda)["motivo_falha"].isna().all()
     assert _monocraticas(segunda)["caminho_inteiro_teor"].notna().sum() == 17
+
+
+@responses.activate
+def test_portal_que_cai_ao_refazer_a_pagina_deixa_a_gravada(tmp_path):
+    """A página com um PDF apagado só sai da pasta quando a nova é gravada.
+
+    Antes, ela saía antes do pedido, e o portal que caía a tirava do resultado parcial.
+    """
+    registrar_portal_com_pdfs()
+    pasta = tmp_path / "pasta"
+    gravada = _cjsg(tmp_path, retomada=pasta)
+    caminho = _monocraticas(gravada)["caminho_inteiro_teor"].dropna().iloc[-1]
+    Path(caminho).unlink()
+    responses.reset()  # sem rota registrada, todo pedido falha por conexão
+
+    with pytest.raises(ColetaParcialError) as erro:
+        _cjsg(tmp_path, retomada=pasta)
+
+    assert len(erro.value.resultado) == len(gravada)
+    registrar_portal_com_pdfs()
+    pd.testing.assert_frame_equal(_cjsg(tmp_path, retomada=pasta), gravada)
+    assert Path(caminho).exists()
 
 
 def test_parser_le_o_caminho_e_o_motivo_pelo_indice_da_linha():

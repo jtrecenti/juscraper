@@ -713,18 +713,16 @@ def _download_page(
     return html if pdfs is None else _com_os_pdfs(html, baixados)
 
 
-def _refazer_paginas_sem_os_pdfs(retomada: Retomada) -> None:
-    """Tira da pasta a página gravada com PDF que sumiu ou com falha passageira, para que a coleta a peça de novo.
+def _pagina_sem_os_pdfs(retomada: Retomada, numero: int) -> bool:
+    """O ``refazer`` do laço: a página gravada com um PDF que sumiu ou com uma falha passageira.
 
     O token do PDF só sai na página da busca em que a linha está, e por isso
     a página inteira é refeita. A falha que se repete fica fora, como no laço
     de itens (:data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS`).
     """
-    for numero in retomada.gravadas():
-        motivos = retomada.valores_gravados(numero, COLUNA_MOTIVO_FALHA)
-        passageira = any(motivo and motivo not in MOTIVOS_DEFINITIVOS for motivo in motivos)
-        if passageira or arquivo_sumiu(COLUNA_CAMINHO_INTEIRO_TEOR, retomada, numero):
-            retomada.descartar_unidade(numero)
+    motivos = retomada.valores_gravados(numero, COLUNA_MOTIVO_FALHA)
+    passageira = any(motivo and motivo not in MOTIVOS_DEFINITIVOS for motivo in motivos)
+    return passageira or arquivo_sumiu(COLUNA_CAMINHO_INTEIRO_TEOR, retomada, numero)
 
 
 def _form_da_paginacao(doc: HtmlElement, n_pags: int, pdfs: _BaixarPdfs | None) -> dict:
@@ -756,9 +754,8 @@ def cjsg_download_manager(
         PaginaInesperadaError: Os casos listados no ``cjsg`` do raspador.
     """
     paginas = inp.paginas_normalizadas
-    if retomada is not None and inp.diretorio is not None:
-        _refazer_paginas_sem_os_pdfs(retomada)
-    if coleta_completa(retomada, paginas, None, tribunal="TJRR"):
+    refazer = None if inp.diretorio is None else _pagina_sem_os_pdfs
+    if coleta_completa(retomada, paginas, None, refazer=refazer):
         return []
     form_fields = _get_form_fields(request_fn)
     first_html = _search(request_fn, form_fields, inp)
@@ -816,6 +813,7 @@ def cjsg_download_manager(
             pagina_1=first_html,
             itens_da_pagina=_resultados,
             retomada=retomada,
+            refazer=refazer,
         ),
     )
     if pdfs is not None:

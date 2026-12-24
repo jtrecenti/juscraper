@@ -140,20 +140,33 @@ def _passadas_extras(
     return repasse.passadas if repasse is not None and paginas is None and itens_da_pagina is not None else 0
 
 
+def _que_valem(retomada: Retomada, refazer: Callable[[Retomada, int], bool] | None) -> dict[int, PaginaGravada]:
+    """As páginas gravadas, menos as que ``refazer`` manda pedir de novo, que seguem na pasta até a troca."""
+    gravadas = retomada.gravadas()
+    if refazer is None:
+        return gravadas
+    return {numero: gravada for numero, gravada in gravadas.items() if not refazer(retomada, numero)}
+
+
 def coleta_completa(
-    retomada: Retomada | None, paginas: Paginas | None, teto: int | None, *, tribunal: str, repassadas: int = 0
+    retomada: Retomada | None,
+    paginas: Paginas | None,
+    teto: int | None,
+    *,
+    repassadas: int = 0,
+    refazer: Callable[[Retomada, int], bool] | None = None,
 ) -> bool:
     """``True`` se os totais gravados na ``retomada`` indicam que nenhuma das ``paginas`` falta.
 
     O download que abre a busca antes do laço a confere antes de abri-la: com a pasta completa, volta sem pedir
     nada, como o laço comum faz sozinho (``pagina_1 is None``). Sem ``retomada``, ``False``. Com ``repassadas``,
     a busca inteira (``paginas=None``) só está completa depois das passadas de :func:`baixar_paginas_pedidas`
-    (``repasse``).
+    (``repasse``). ``refazer`` é o das :class:`OpcoesDoLaco`: a página que ele manda refazer conta como falta.
     """
     if retomada is None:
         return False
-    previstas = _previstas(retomada, paginas, teto, tribunal=tribunal, avisar_fora=False)
-    return _completa(previstas, retomada.gravadas(), repassadas if paginas is None else 0)
+    previstas = _previstas(retomada, paginas, teto, tribunal=retomada.tribunal, avisar_fora=False)
+    return _completa(previstas, _que_valem(retomada, refazer), repassadas if paginas is None else 0)
 
 
 def _avisar_da_completa(retomada: Retomada, lida: Contagem) -> None:
@@ -254,6 +267,10 @@ class OpcoesDoLaco(Generic[_Pagina]):
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
         intervalo: O :class:`IntervaloEntrePedidos` de quem já pediu antes do laço; ``None`` abre um novo.
         repasse: O repasse do portal sem ordem estável (ver :func:`baixar_paginas_pedidas`).
+        refazer: Com ``retomada``, diz se a página já gravada é pedida de novo (o arquivo que sumiu, a falha
+            passageira), como o de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`. A gravada só sai da
+            pasta quando a nova é gravada: se o pedido falha, ela fica. Quem confere :func:`coleta_completa` antes
+            passa o mesmo às duas. Não vale com ``repasse``, que tira itens de uma página pelos das outras.
     """
 
     tribunal: str
@@ -267,6 +284,7 @@ class OpcoesDoLaco(Generic[_Pagina]):
     retomada: Retomada | None = None
     intervalo: IntervaloEntrePedidos | None = None
     repasse: Repasse | None = None
+    refazer: Callable[[Retomada, int], bool] | None = None
 
 
 def baixar_paginas_pedidas(
@@ -294,7 +312,7 @@ def baixar_paginas_pedidas(
     _recusar_argumentos(paginas, contagem, pagina_1, teto, tribunal=tribunal)
     pedir = _espacado(buscar, _preparar_intervalo(opcoes.intervalo, pagina_1), opcoes.sleep_time)
 
-    gravadas: dict[int, PaginaGravada] = {} if retomada is None else retomada.gravadas()
+    gravadas: dict[int, PaginaGravada] = {} if retomada is None else _que_valem(retomada, opcoes.refazer)
     previstas = None if retomada is None else _previstas(retomada, paginas, teto, tribunal=tribunal)
     repassadas = _passadas_extras(repasse, paginas, itens_da_pagina)
     completa = _completa(previstas, gravadas, repassadas)
@@ -310,7 +328,7 @@ def baixar_paginas_pedidas(
 
     if retomada is not None:
         _observar(retomada, lida)
-        gravadas = retomada.gravadas()
+        gravadas = _que_valem(retomada, opcoes.refazer)
 
     n_pags = _limitar_ao_teto(paginas, lida.n_pags, teto, tribunal=tribunal)
     validas = _paginas_validas(paginas, n_pags, previstas, tribunal=tribunal, retomada=retomada)
