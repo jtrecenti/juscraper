@@ -27,7 +27,14 @@ from __future__ import annotations
 import ast
 from collections import Counter
 
-from tests._ast_do_pacote import arvore_do_teste, arvores_do_pacote, nome_chamado, nos_da_arvore, textos_dos_testes
+from tests._ast_do_pacote import (
+    arvore_do_teste,
+    arvores_do_pacote,
+    nome_chamado,
+    nome_de,
+    nos_da_arvore,
+    textos_dos_testes,
+)
 
 INTERVALO = "core/intervalo.py"
 
@@ -103,8 +110,9 @@ INTERVALOS_GUARDADOS: dict[tuple[str, str], str] = {
     ("core/http.py", "_intervalo"): "o da instância: todos os pedidos do raspador",
     ("courts/stf/_coleta.py", "_entre_buscas"): "o da coleta integral do STF, de uma chamada",
     ("courts/_pje_api/base.py", "_intervalo_pecas"): "o das peças, separado dos pedidos da busca",
-    ("courts/_esaj/recaptcha.py", "_intervalo_entre_tokens"): "na classe: a nota do reCAPTCHA é do navegador e do IP",
-    ("courts/tjgo/turnstile.py", "_intervalo_entre_tokens"): "na classe: o Turnstile do TJGO bloqueia o IP",
+    ("core/token_no_navegador.py", "_intervalos_entre_tokens"): (
+        "na classe, um por fonte e CAPTCHA: a nota do CAPTCHA e o bloqueio são do navegador e do IP"
+    ),
     ("courts/stm/client.py", "_intervalo_inteiro_teor"): "o do inteiro teor, outro servidor (www2 e eproc)",
     ("courts/tse/client.py", "_intervalo_inteiro_teor"): "na classe: o serviço limita todas as instâncias juntas",
 }
@@ -138,8 +146,12 @@ def test_intervalo_da_instancia_so_no_httpscraper():
 
 
 def _cria_intervalo(valor: ast.expr | None) -> bool:
-    """``valor`` chama ``IntervaloEntrePedidos()`` (também dentro de ``x if y else z`` ou como ``m.Intervalo...()``)."""
-    return valor is not None and any(nome_chamado(no) == "IntervaloEntrePedidos" for no in ast.walk(valor))
+    """``valor`` cria ``IntervaloEntrePedidos`` (também em ``x if y else z``, ``m.Classe()`` e ``defaultdict(...)``)."""
+    return valor is not None and any(
+        nome_chamado(no) == "IntervaloEntrePedidos"
+        or (isinstance(no, ast.Call) and any(nome_de(arg) == "IntervaloEntrePedidos" for arg in no.args))
+        for no in ast.walk(valor)
+    )
 
 
 def _alvos(no: ast.Assign | ast.AnnAssign) -> list[ast.expr]:

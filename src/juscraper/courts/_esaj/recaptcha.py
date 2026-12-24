@@ -24,9 +24,7 @@ ou mais do anterior, e a recusa é tentada de novo com outro token e outro
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from typing import ClassVar
+from collections.abc import Callable
 from urllib.parse import urljoin
 from weakref import WeakKeyDictionary
 
@@ -35,8 +33,7 @@ import requests
 from ...core.corpo_json import corpo_json_objeto
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, css_first
-from ...core.intervalo import IntervaloEntrePedidos
-from ...core.token_no_navegador import CaptchaNaPagina, gerador_de_token
+from ...core.token_no_navegador import CaptchaNaPagina
 from .processo import mensagem_do_esaj
 from .tentativas import TIMEOUT
 
@@ -45,9 +42,6 @@ INTERVALO_ENTRE_TOKENS = 3.0
 
 _ROTA_DO_UUID = "captchaControleAcesso.do"
 _MENSAGEM_DA_RECUSA = "protegida por reCAPTCHA"
-
-# Tokens tentados numa busca antes de desistir. A recusa passou no token seguinte.
-TOKENS_POR_BUSCA = 3
 
 # A página chama ``loadCaptcha()`` ao abrir e a cada 90 s, e grava o token em
 # ``#id_recaptcha_response_token``. O ``grecaptcha.execute`` pedido enquanto o
@@ -82,21 +76,17 @@ def recaptcha_do_cpopg(url_cpopg: str, tribunal: str) -> CaptchaNaPagina:
         executar=_EXECUTAR,
         preparar=_PREPARAR,
         espera_pela_pagina=90.0,
+        intervalo_entre_tokens=INTERVALO_ENTRE_TOKENS,
     )
 
 
 class RecaptchaDoCpopg:
     """Os campos do reCAPTCHA que a busca do ``cpopg`` leva, e o reconhecimento da recusa.
 
-    O intervalo entre os tokens fica na classe: a nota é do navegador e do
-    endereço IP, e as instâncias do processo somam buscas.
-
     Args:
         gerar_token: Devolve um token novo do reCAPTCHA a cada chamada.
         captcha: O reCAPTCHA da página do formulário (:func:`recaptcha_do_cpopg`).
     """
-
-    _intervalo_entre_tokens: ClassVar[IntervaloEntrePedidos] = IntervaloEntrePedidos()
 
     def __init__(self, gerar_token: Callable[[], str], captcha: CaptchaNaPagina) -> None:
         """Guarda o gerador; o ``uuidCaptcha`` é pedido na primeira busca de cada sessão."""
@@ -120,9 +110,7 @@ class RecaptchaDoCpopg:
         # O uuid antes do token: o pedido dele cabe na espera, e o token vai direto do Chrome para a busca.
         if renovar or sessao not in self._uuids:
             self._uuids[sessao] = self._pedir_uuid(sessao)
-        with self._intervalo_entre_tokens.pedido(INTERVALO_ENTRE_TOKENS):
-            token = self._gerar_token()
-        return {"recaptcha_response_token": token, "uuidCaptcha": self._uuids[sessao]}
+        return {"recaptcha_response_token": self._gerar_token(), "uuidCaptcha": self._uuids[sessao]}
 
     def _pedir_uuid(self, sessao: requests.Session) -> str:
         tribunal = self._captcha.fonte
@@ -149,21 +137,3 @@ class RecaptchaDoCpopg:
             return False
         mensagem = mensagem_do_esaj(soup)
         return not mensagem or _MENSAGEM_DA_RECUSA in mensagem
-
-
-@contextmanager
-def recaptcha_da_busca(url_cpopg: str, tribunal: str, navegador: str | None) -> Iterator[RecaptchaDoCpopg]:
-    """O :class:`RecaptchaDoCpopg` do ``cpopg`` em ``url_cpopg``, com os tokens do Chrome da máquina.
-
-    O Chrome abre no primeiro token, e não na entrada do ``with``: o lote que
-    a retomada já completou, ou de processos já baixados, não precisa dele.
-    Fecha na saída.
-
-    Args:
-        url_cpopg: Raiz do eSAJ mais a rota do ``cpopg`` (``https://esaj.tjms.jus.br/cpopg5/``).
-        tribunal: Sigla do tribunal.
-        navegador: Executável do Chrome, Chromium ou Edge; ``None`` procura um instalado.
-    """
-    captcha = recaptcha_do_cpopg(url_cpopg, tribunal)
-    with gerador_de_token(captcha, navegador=navegador) as gerar:
-        yield RecaptchaDoCpopg(gerar, captcha)
