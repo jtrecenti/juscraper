@@ -7,15 +7,18 @@ o motivo da falha fica no índice dela.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+import pandas as pd
 import pytest
 import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
+from juscraper.courts._esaj.falhas_processo import com_linhas_de_falha
+from juscraper.courts.tjsp import client as cliente_tjsp
 from juscraper.utils.pagination import _tabelas
-from tests.tjsp._cposg_contract import (
-    CNJ_SEM_INFORMACOES,
-)
+from tests.tjsp._cposg_contract import CNJ, CNJ_SEM_INFORMACOES
 from tests.tjsp._cposg_retomada_contract import INVALIDO, _registrar
 
 
@@ -52,3 +55,35 @@ def test_download_avisa_pelo_indice_sem_ler_a_tabela(tjsp, tmp_path, mocker):
         pasta = tjsp.cposg_download([CNJ_SEM_INFORMACOES, INVALIDO], retomada=tmp_path / "retomada")
     assert juntar.call_count == 0
     assert tjsp.cposg_parse(pasta)["motivo_falha"].tolist() == ["nao_encontrado", "entrada_invalida"]
+
+
+@responses.activate
+def test_consulta_refeita_mantem_o_processo_lido_em_parte(tjsp, tmp_path, mocker):
+    """O processo gravado com as linhas e um arquivo recusado, refeito sem conexão, mantém as linhas gravadas.
+
+    O arquivo recusado (o recurso que o parse não lê) deixa ``resposta_inesperada``, motivo passageiro, no índice, e
+    a retomada pede o processo de novo. Antes, a consulta refeita que falhava trocava as linhas pela linha de falha.
+    """
+    _registrar(CNJ)
+    ler = cliente_tjsp.linhas_do_processo
+
+    def com_um_arquivo_recusado(arquivos: list[Path], sem_arquivo: dict[str, str]) -> pd.DataFrame:
+        linhas = ler(arquivos, sem_arquivo)
+        recusado = {"processo": CNJ, "motivo_falha": "resposta_inesperada"}
+        return com_linhas_de_falha(linhas, [recusado]) if arquivos else linhas
+
+    mocker.patch.object(cliente_tjsp, "linhas_do_processo", com_um_arquivo_recusado)
+    pasta = tmp_path / "retomada"
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        primeira = tjsp.cposg([CNJ], retomada=pasta)
+    assert primeira["classe"].notna().any()
+    responses.reset()
+
+    with (
+        pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"),
+        pytest.warns(UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ}: conexao"),
+    ):
+        mantida = tjsp.cposg([CNJ], retomada=pasta)
+
+    assert len(responses.calls) > 0
+    pd.testing.assert_frame_equal(mantida, primeira)

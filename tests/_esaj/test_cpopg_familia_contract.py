@@ -13,79 +13,31 @@ reCAPTCHA tem estão em ``tests/tjms/test_cpopg_contract.py``.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 import responses
-from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single
-from juscraper.courts._esaj.pasta import documentos_vinculados, parse_parametros_pasta
 from tests._esaj._cpopg_familia_contract import (
-    _HTML,
     CNJS,
-    base_url,
+    ROTA_DOCUMENTO,
+    publicos,
     registrar_busca,
+    registrar_documento,
     rotas_da_busca,
     trocar_o_recaptcha,
-    url_cpopg,
 )
-from tests._helpers import (
-    PDF_FALSO,
-    caminho_do_sample,
-    chamadas_para,
-    load_sample,
-    load_sample_bytes,
-    params_enviados,
-    rotas_enviadas,
-)
+from tests._helpers import PDF_FALSO, caminho_do_sample, chamadas_para, params_enviados, rotas_enviadas
 from tests.fixtures.capture._esaj_cpopg import cnj_ficticio
 
 TRIBUNAIS = pytest.mark.parametrize("sigla", sorted(CNJS))
-ROTA_DOCUMENTO = "abrirDocumentoVinculadoMovimentacao.do"
 
 
 @pytest.fixture(autouse=True)
 def _recaptcha_falso(mocker):
     trocar_o_recaptcha(mocker)
-
-
-def publicos(sigla: str) -> list[str]:
-    """Os ``cdDocumento`` públicos da página do processo, na ordem dela."""
-    return [doc.cd_documento for doc in documentos_vinculados(load_sample(sigla, "cpopg/search.html")) if doc.publico]
-
-
-def registrar_documento(sigla: str, cd_documento: str) -> None:
-    """302 do eSAJ para a pasta gravada, a pasta e o ``getPDF.do`` dela."""
-    redirecionamentos = json.loads(load_sample(sigla, "documentos/redirecionamentos.json"))
-    destino = redirecionamentos[f"movimentacao_{cd_documento}"]
-    responses.add(
-        responses.GET,
-        f"{url_cpopg(sigla)}{ROTA_DOCUMENTO}",
-        status=302,
-        headers={"Location": destino},
-        match=[query_param_matcher({"cdDocumento": cd_documento}, strict_match=False)],
-    )
-    pasta = load_sample_bytes(sigla, f"documentos/pasta_{cd_documento}.html")
-    responses.add(
-        responses.GET,
-        destino.split("?")[0],
-        body=pasta,
-        content_type=_HTML,
-        match=[query_param_matcher(dict(parse_qsl(urlsplit(destino).query, keep_blank_values=True)))],
-    )
-    parametros = parse_parametros_pasta(pasta.decode("utf-8"))
-    assert parametros is not None
-    responses.add(
-        responses.GET,
-        f"{base_url(sigla)}pastadigital/getPDF.do",
-        body=PDF_FALSO,
-        content_type="application/pdf",
-        match=[query_param_matcher(dict(parse_qsl(parametros, keep_blank_values=True)))],
-    )
 
 
 @TRIBUNAIS

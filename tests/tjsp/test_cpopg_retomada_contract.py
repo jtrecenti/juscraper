@@ -24,7 +24,9 @@ from juscraper.common.cnj import clean_cnj
 from juscraper.common.identidade import impressao_dos_itens
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.failures import notas_do_erro
+from juscraper.courts._esaj import cpopg as cpopg_esaj
 from juscraper.courts._esaj import cpopg_parse
+from juscraper.courts._esaj.falhas_processo import com_linhas_de_falha
 from juscraper.utils.pagination import pasta as modulo_da_pasta
 from tests._esaj._cpopg import TABELAS
 from tests._helpers import (
@@ -39,6 +41,7 @@ from tests.tjsp._cpopg_contract import (
     CNJ_INCIDENTE,
     CNJ_INEXISTENTE,
     ESAJ,
+    registrar_sem_informacoes,
 )
 from tests.tjsp._cpopg_documentos_contract import (
     PUBLICOS,
@@ -203,6 +206,107 @@ def test_pdf_que_falhou_por_motivo_passageiro_pede_o_processo_de_novo_e_so_o_pdf
     responses.reset()
     tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
     assert not responses.calls
+
+
+@pytest.mark.parametrize("falha", ["sem_o_processo", "sem_conexao"])
+@responses.activate
+def test_consulta_refeita_pela_peca_que_falhou_sem_o_processo_mantem_as_tabelas(tjsp, tmp_path, falha):
+    """O processo gravado com a peça de motivo passageiro, refeito sem o processo, mantém as oito tabelas gravadas.
+
+    Antes, a consulta refeita que falhava ou não achava o processo (``nao_encontrado``, definitivo) gravava só a linha
+    de falha em ``basicos``: as tabelas do processo se perdiam, e o PDF que faltava não era mais pedido.
+    """
+    _registrar_processo()
+    _registrar_documento(PUBLICOS[0])
+    responses.add(
+        responses.GET, f"{ESAJ}/cpopg/{ROTA_DOCUMENTO}", status=500,
+        match=[query_param_matcher({"cdDocumento": PUBLICOS[1]}, strict_match=False)],
+    )
+    diretorio, pasta = tmp_path / "pdfs", tmp_path / "retomada"
+    with pytest.warns(UserWarning, match=f"{PUBLICOS[1]}: http_500"):
+        primeira = tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
+
+    responses.reset()
+    if falha == "sem_o_processo":
+        registrar_sem_informacoes(CNJ_INCIDENTE)
+    with pytest.warns(UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ_INCIDENTE}"):
+        mantida = tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
+    for nome, tabela in primeira.items():
+        pd.testing.assert_frame_equal(mantida[nome], tabela)
+    assert _motivos_do_banco(pasta) == ["http_500"]
+
+    responses.reset()
+    _registrar_processo()
+    _registrar_documento(PUBLICOS[1])
+    retomado = tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
+    assert sorted(Path(c).stem for c in retomado["movimentacoes"]["caminho_documento"].dropna().unique()) == sorted(
+        PUBLICOS
+    )
+    assert _motivos_do_banco(pasta) == [None]
+
+
+@responses.activate
+def test_consulta_refeita_sem_pecas_mantem_o_processo_lido_em_parte(tjsp, tmp_path, mocker):
+    """Sem ``download_pecas``, o processo gravado com os dados e um arquivo recusado, refeito sem conexão, fica.
+
+    O arquivo recusado (o incidente que o parse não lê) deixa ``resposta_inesperada``, motivo passageiro, no índice, e
+    a retomada pede o processo de novo. Antes, a consulta refeita que falhava trocava as tabelas pela linha de falha.
+    """
+    _registrar(CNJ)
+    ler = cpopg_esaj.tabelas_do_processo
+
+    def com_um_arquivo_recusado(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
+        tabelas = ler(arquivos, sem_arquivo)
+        recusado = {"id_processo": CNJ, "motivo_falha": "resposta_inesperada"}
+        return {**tabelas, "basicos": com_linhas_de_falha(tabelas["basicos"], [recusado])} if arquivos else tabelas
+
+    mocker.patch.object(cpopg_esaj, "tabelas_do_processo", com_um_arquivo_recusado)
+    pasta = tmp_path / "retomada"
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        primeira = tjsp.cpopg([CNJ], retomada=pasta)
+    assert _motivos_do_banco(pasta) == ["resposta_inesperada"]
+    responses.reset()
+
+    with (
+        pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"),
+        pytest.warns(UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ}: conexao"),
+    ):
+        mantida = tjsp.cpopg([CNJ], retomada=pasta)
+
+    assert len(responses.calls) > 0
+    for nome, tabela in primeira.items():
+        pd.testing.assert_frame_equal(mantida[nome], tabela)
+    assert _motivos_do_banco(pasta) == ["resposta_inesperada"]
+
+
+@responses.activate
+def test_caminho_documento_vai_resolvido_para_a_pasta(tmp_path, monkeypatch, mocker):
+    """O ``diretorio`` relativo grava o caminho absoluto: retomar de outra pasta corrente acha os PDFs gravados.
+
+    Antes, ``caminho_documento`` guardava o caminho como veio, relativo à pasta corrente da coleta.
+    """
+    mocker.patch("time.sleep")
+    _registrar_processo()
+    for cd in PUBLICOS:
+        _registrar_documento(cd)
+    monkeypatch.chdir(tmp_path)
+    retomada = tmp_path / "retomada"
+    gravada = jus.scraper("tjsp", sleep_time=0).cpopg(
+        CNJ_INCIDENTE, download_pecas=True, diretorio="pdfs", retomada=retomada,
+    )
+    caminhos = gravada["movimentacoes"]["caminho_documento"].dropna()
+    assert len(caminhos) == len(PUBLICOS)
+    assert all(Path(c).is_relative_to((tmp_path / "pdfs").resolve()) for c in caminhos)
+    responses.reset()
+
+    outra = tmp_path / "outra"
+    outra.mkdir()
+    monkeypatch.chdir(outra)
+    retomado = jus.scraper("tjsp", sleep_time=0).cpopg(
+        CNJ_INCIDENTE, download_pecas=True, diretorio=tmp_path / "pdfs", retomada=retomada,
+    )
+    assert not responses.calls
+    pd.testing.assert_frame_equal(retomado["movimentacoes"], gravada["movimentacoes"])
 
 
 @responses.activate
