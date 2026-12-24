@@ -66,6 +66,9 @@ Em geral, nada foi pedido à fonte; sai também quando é ela que recusa o forma
 do valor (o 400 do JusBR ao id de documento).
 """
 
+MOTIVO_SEM_CONSULTA = "sem_consulta"
+"""O tribunal do número não tem a consulta no juscraper (``jus.cpopg`` e ``jus.cposg``); nada foi pedido."""
+
 MOTIVO_BLOQUEIO_ANTI_BOT = "bloqueio_anti_bot"
 """Um bot manager desafiou ou bloqueou (:class:`BotChallengeBlockedError`).
 
@@ -113,6 +116,7 @@ MOTIVOS_FALHA: tuple[str, ...] = (
     MOTIVO_NAO_PDF,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVO_ENTRADA_INVALIDA,
+    MOTIVO_SEM_CONSULTA,
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_CAPTCHA_ESGOTADO,
     MOTIVO_LIMITE_DE_REQUISICOES,

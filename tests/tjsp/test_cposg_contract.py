@@ -338,11 +338,11 @@ def test_cposg_processo_que_falha_fica_no_dataframe_com_motivo_falha(tmp_path, m
     with pytest.warns(UserWarning, match=aviso):
         df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg([CNJ, sem_conexao])
 
-    assert df[["processo", "motivo_falha"]].to_dict("records") == [
-        {"processo": CNJ, "motivo_falha": None},
-        {"processo": sem_conexao, "motivo_falha": "conexao"},
+    assert df[["id_cnj", "processo", "motivo_falha"]].to_dict("records") == [
+        {"id_cnj": CNJ, "processo": CNJ, "motivo_falha": None},
+        {"id_cnj": sem_conexao, "processo": sem_conexao, "motivo_falha": "conexao"},
     ]
-    assert df.iloc[1].drop(["processo", "motivo_falha"]).isna().all()
+    assert df.iloc[1].drop(["id_cnj", "processo", "motivo_falha"]).isna().all()
     assert list(df.columns) == CPOSG_COLUNAS_ORDENADAS
 
 

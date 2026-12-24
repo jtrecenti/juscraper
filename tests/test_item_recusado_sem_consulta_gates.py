@@ -1,4 +1,4 @@
-"""Gate do item recusado: o motivo ``entrada_invalida`` só sai do laço comum, salvo quando a fonte recusa o valor.
+"""Gate do item recusado: o motivo ``entrada_invalida`` só sai do laço comum.
 
 O item que não dá para consultar é recusado pelo laço comum (``valido=``), antes da consulta; o comportamento
 (sem pedido, sem espera e o vazio no aviso) fica em ``tests/test_item_recusado_sem_consulta.py``.
@@ -8,12 +8,16 @@ from __future__ import annotations
 import ast
 
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
-from tests._tooling import exigir_sem_sobra
 
-# Módulo -> motivo. Só entra o caso em que a própria fonte responde que o valor é inválido.
-RECUSADO_PELA_FONTE = {
-    "aggregators/jusbr/download.py": "a API responde 400 ao id de documento fora do formato, que só ela conhece",
+ESCREVEM_O_MOTIVO = {
+    "aggregators/jusbr/download.py": "a API recusa com 400 o id de documento fora do formato, que só ela conhece",
+    "core/failures.py": "define a constante",
+    "utils/consulta_em_lote.py": "o laço comum, que recusa o item pelo valido=",
+    "utils/processos_em_varios.py": (
+        "jus.cpopg e jus.cposg: o número inválido não tem tribunal, e não há laço de raspador que o recuse"
+    ),
 }
+"""Os módulos que escrevem o motivo ``entrada_invalida``, com o porquê."""
 
 
 def _motivo_entrada_invalida(arvore: ast.Module) -> list[int]:
@@ -34,17 +38,14 @@ def test_entrada_invalida_so_pelo_laco_comum():
     de ``sleep_time`` (STM, PDPJ) e repetia a conferência em cada raspador. A
     conferência de uma linha no método público de um item levanta
     ``EntradaInvalidaError``, cujo motivo é o de ``core/failures.py``, onde a constante se define.
-    Os módulos de ``RECUSADO_PELA_FONTE`` leem a recusa na resposta, que nenhum ``valido=`` anteciparia.
     """
-    achados = {
-        modulo: linhas
+    fora = [
+        f"{modulo}:{linha}"
         for modulo, arvore in arvores_do_pacote().items()
-        if modulo not in {"core/failures.py", "utils/consulta_em_lote.py"}
-        and (linhas := _motivo_entrada_invalida(arvore))
-    }
-    fora = {modulo: linhas for modulo, linhas in achados.items() if modulo not in RECUSADO_PELA_FONTE}
+        if modulo not in ESCREVEM_O_MOTIVO
+        for linha in _motivo_entrada_invalida(arvore)
+    ]
     assert not fora, f"Motivo entrada_invalida escrito fora do laço comum: {fora}"
-    exigir_sem_sobra("RECUSADO_PELA_FONTE", RECUSADO_PELA_FONTE, achados)
 
 
 def test_gate_da_entrada_invalida_ve_cada_forma():

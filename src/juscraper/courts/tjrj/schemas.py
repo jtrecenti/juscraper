@@ -1,7 +1,7 @@
 """Schemas do ``cjsg`` do TJRJ."""
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import pandas as pd
 from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
@@ -128,6 +128,9 @@ class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     tipo_documento: str | None = None
     arq_ged: str | None = None
     segredo_justica: bool | None = None
+    # Cada decisão traz ``cod_documento``, ``tipo_documento``, ``data_julgamento``, ``data_publicacao``, ``ementa``
+    # e ``arq_ged``.
+    decisoes: list[dict[str, Any]] | None = None
 
 
 class InputBaixarAcordaosTJRJ(DiretorioMixin, RetomadaMixin):
