@@ -15,6 +15,7 @@ from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
+from ...utils.consulta_padrao import Padronizar, padronizar_pje
 from .._trf.schemas import InputCpopgTRF
 from .consulta_publica import TJPEConsultaPublicaScraper
 from .download import BASE_URL as _CJSG_URL
@@ -33,6 +34,8 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
     BASE_URL = _CJSG_URL
     #: Schema do ``cpopg``, o mesmo da família PJe ConsultaPública dos TRFs.
     INPUT_CPOPG = InputCpopgTRF
+    #: Leva a saída do ``cpopg`` ao formato comum de ``jus.cpopg`` (:mod:`juscraper.utils.consulta_padrao`).
+    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_pje}
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30, expect_json=True),

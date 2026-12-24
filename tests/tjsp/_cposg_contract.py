@@ -13,6 +13,7 @@ CNJ = "1000149-71.2024.8.26.0346"
 # Ordem pública das colunas do cposg HTML. A lista é literal de propósito: se o
 # teste importasse a constante do módulo testado, uma reordenação dela passaria.
 CPOSG_COLUNAS_ORDENADAS = [
+    "id_cnj",
     "id_original",
     "processo",
     "status",

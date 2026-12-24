@@ -79,10 +79,14 @@ def main() -> None:
     scraper = TJPAScraper()
 
     # Em ``ignorar``, palavras de falsos nomes ("Tema Repetitivo") usadas em outro sentido e os magistrados citados;
-    # em ``partes``, as partes que só o texto livre cita (22/12/2026).
+    # em ``partes_hash``, as partes que só o texto livre cita (22/12/2026), pelo hash do nome.
     with lote_pseudonimizado(
         ignorar=("Direitos", "EXTENSÃO", "NESSA", "PARÁ", "PORTAL", "Tema", "Mauro"),
-        partes=("Luiz Fernando Freire Ferreira", "LILIANE MARIA SILVA DE CARVALHO", "MAURO TAVARES DA SILVA"),
+        partes_hash=(
+            "6dd7a644534b9c8589e742edbf9a362b67947135f2e77b64542789f613ebf96a",
+            "cb2513ca35e5982bc4f87e6d3a2344a89945b74d23d96905915012374cd5ca1d",
+            "ad03a816798082582d02c5b8d9a2e5ff05ff7ecfe81640792db685ceb4b14c08",
+        ),
     ):
         _capture(scraper, dest, "dano moral", 1, "results_normal_page_01.json")
     # "Código de Processo Penal Brasileiro" e "Conselho de Sentença".
@@ -123,8 +127,11 @@ def capturar_divisao(scraper: TJPAScraper, dest) -> None:
     # são da secretaria e do dispositivo; o paciente e o advogado réu só aparecem no texto livre.
     with lote_pseudonimizado(
         ignorar=("AUGUSTO", "JULGAR", "LOBATO", "PREJUDICADO", "SEAP"),
-        partes=("ARTHUR BARRAL DE FARIAS", "AUGUSTO DA COSTA MARINHO"),
-        representantes=("FABIO AUGUSTO QUEIROZ DAS NEVES",),
+        partes_hash=(
+            "6b5560b2993984fab092bec94efd1b6461a6f5f036333269662d8d3f0a64248c",
+            "87f113c3f66096bef262d6fc6fcbc4c71bca44dc8f006a65586b9989bdc338bc",
+        ),
+        representantes_hash=("dcbdbe85138384f867046496cf08bd665e29d5a07515d6c7baba65567bc8cf28",),
     ):
         _capture(scraper, dest, "", 1, "janela_abaixo_do_teto.json", **tres_dias)
     ano: dict[str, Any] = {

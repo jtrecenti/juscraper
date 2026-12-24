@@ -24,13 +24,14 @@ from __future__ import annotations
 import errno
 import functools
 import shutil
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
+from ...utils.consulta_padrao import Padronizar
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import (
     OpcoesDaPasta,
@@ -46,6 +47,7 @@ from .cpopg_download import baixar_cpopg, caminho_do_documento
 from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
 from .download import pasta_da_chamada
 from .falhas_processo import NaRetomada, avisar_falhas_da_pasta, avisar_falhas_de_processo
+from .padrao import padronizar_cpopg
 from .schemas import ConsultaPorCnjEsaj, InputCPOPGDownloadEsaj, InputCPOPGEsaj
 
 if TYPE_CHECKING:
@@ -158,6 +160,8 @@ class EsajCpopgScraper(EsajSearchScraper):
     """
 
     CPOPG_PATH: ClassVar[str] = "cpopg/"
+    #: Leva a saída do ``cpopg`` ao formato comum de ``jus.cpopg`` (:mod:`juscraper.utils.consulta_padrao`).
+    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_cpopg}
 
     @property
     def url_cpopg(self) -> str:
