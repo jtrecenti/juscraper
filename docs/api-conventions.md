@@ -1029,6 +1029,40 @@ df = df.rename(columns={
 })
 ```
 
+### TJDFT `cjsg`: o texto inteiro em `inteiro_teor` (depois da 0.7.0)
+
+O texto inteiro das decisões sai na coluna `inteiro_teor`: o dos acórdãos, um
+parágrafo por linha, e o das monocráticas, numa linha só, como a API o manda.
+Nos acórdãos, ele é novo: a busca passa a pedir o texto à API, que antes
+mandava só a ementa e, em `decisao`, a linha do resultado. Nas monocráticas, o
+texto já vinha numa coluna `inteiroTeor`, com o nome da API, que sai da tabela.
+`ementa` e `decisao` não mudam. Não há ciclo de deprecação: a coluna não tem
+como avisar quem a lê, e mantê-la duplicaria um texto longo em cada linha.
+
+```python
+# Antes (só nas monocráticas; nos acórdãos, o texto não vinha)
+df["inteiroTeor"]
+
+# Depois (acórdãos e monocráticas)
+df["inteiro_teor"]
+
+# DataFrames gravados antes da mudança
+df = df.rename(columns={"inteiroTeor": "inteiro_teor"})
+```
+
+Nas tabelas gravadas antes, `inteiro_teor` fica com as quebras de linha e os
+espaços da API, e vazio nos acórdãos: o texto deles só vem numa coleta nova.
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com `inteiroTeor` e com os acórdãos sem o texto, e só
+as páginas novas trazem `inteiro_teor`. Para ter o texto de todos os acórdãos,
+colete numa pasta nova. Para só juntar as duas colunas:
+
+```python
+if "inteiroTeor" in df and "inteiro_teor" in df:  # páginas de antes e de depois
+    df["inteiro_teor"] = df["inteiro_teor"].fillna(df.pop("inteiroTeor"))
+```
+
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
 
 Em dezembro de 2026, o TJPE passou a sua busca de jurisprudência para o

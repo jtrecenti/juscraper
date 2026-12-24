@@ -46,3 +46,4 @@ class OutputCJSGTJDFT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacao
     """Colunas de :meth:`TJDFTScraper.cjsg`; as chaves da API sem nome canônico saem como vêm (``extra="allow"``)."""
 
     data_hora_publicacao: datetime | None = None
+    inteiro_teor: str | None = None

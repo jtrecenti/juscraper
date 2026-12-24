@@ -82,6 +82,13 @@ def decisoesmonocraticas_horas_extras(scraper: FalcaoScraper) -> pd.DataFrame:
     return scraper.listar_decisoes("horas extras", paginas=1, colecao="decisoesmonocraticas")
 
 
+def _confere_inteiro_teor(df: pd.DataFrame) -> None:
+    """``inteiro_teor`` em todas as linhas, sem tag, sem imagem em base64 e sem o ``<![CDATA[`` do TST (#1331)."""
+    textos = df["inteiro_teor"]
+    assert textos.notna().all()
+    assert not textos.str.contains(r"<\w+[^>]*>|base64|CDATA|\]\]>", regex=True).any()
+
+
 class TestFalcaoIntegration:
     @pytest.fixture(autouse=True)
     def setup(self, scraper: FalcaoScraper):
@@ -94,6 +101,9 @@ class TestFalcaoIntegration:
         assert {"processo", "colecao", "tribunal", "classe_sigla"}.issubset(df.columns)
         assert (df["colecao"] == "acordaos").all()
         assert not [c for c in df.columns if c.startswith("highlight")]
+
+    def test_inteiro_teor_em_texto_em_acordaos(self, acordaos_dano_moral):
+        _confere_inteiro_teor(acordaos_dano_moral)
 
     def test_ementa_presente_e_sem_html_em_acordaos(self, acordaos_dano_moral):
         df = acordaos_dano_moral
@@ -112,6 +122,8 @@ class TestFalcaoIntegration:
         assert (df["colecao"] == colecao).all()
         assert df["processo"].notna().all()
         assert df["processo"].is_unique
+        if colecao != "precedentes":
+            _confere_inteiro_teor(df)
 
     @pytest.mark.parametrize("colecao", ["sentencas", "decisoesmonocraticas"])
     def test_relator_preenchido_em_juiz_singular(self, request, colecao):

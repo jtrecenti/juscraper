@@ -16,8 +16,8 @@ from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
 from tests.tjdft._cjsg_contract import BASE, CJSG_MIN_COLUMNS, _add_page, _payload
 
-# Nomes crus da API que o parser renomeia para os canônicos (refs #12).
-COLUNAS_CRUAS_RENOMEADAS = {"nomeRelator", "descricaoOrgaoJulgador", "dataJulgamento", "dataPublicacao"}
+# Nomes crus da API que o parser renomeia para os canônicos (refs #12); ``inteiroTeor`` sai em ``inteiro_teor`` (#1329).
+COLUNAS_CRUAS_RENOMEADAS = {"nomeRelator", "descricaoOrgaoJulgador", "dataJulgamento", "dataPublicacao", "inteiroTeor"}
 
 
 @pytest.mark.parametrize(
@@ -29,12 +29,16 @@ COLUNAS_CRUAS_RENOMEADAS = {"nomeRelator", "descricaoOrgaoJulgador", "dataJulgam
         "todas_paginas_page_01.json",
         "todas_paginas_page_02.json",
         "com_decisoes_monocraticas.json",
+        "inteiro_teor_completo_acordao.json",
+        "inteiro_teor_completo_monocratica.json",
     ],
 )
 def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
     """Relator, órgão julgador e datas saem com os nomes dos demais tribunais.
 
     Decisões monocráticas (``base="decisoes"``) não trazem ``dataJulgamento``.
+    ``inteiro_teor`` fica vazio no registro sem ``inteiroTeor`` (o acórdão com
+    ``possuiInteiroTeor=False`` e os das amostras gravadas antes de #1329).
     O ``cjsg_parse`` de ``parse.py`` devolve os registros com as datas ainda
     no texto da API, o que permite comparar cada chave com o bruto.
     """
@@ -50,6 +54,7 @@ def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
         assert linha["data_publicacao"] == bruto["dataPublicacao"]
         assert all(linha[col] for col in ("relator", "orgao_julgador", "data_publicacao")), linha["processo"]
         assert ("data_julgamento" in linha) == (bruto["base"] == "acordaos")
+        assert (linha["inteiro_teor"] is None) == (not bruto.get("inteiroTeor"))
     # As datas saem em ``date`` só na tabela (``cjsg_tabela``); é ela que segue o schema.
     tabela = cjsg_tabela(registros)
     for linha in linhas_com_none(tabela):
@@ -233,6 +238,8 @@ def test_cjsg_linha_inteira_com_a_ementa_normalizada():
         "codigoClasseCnj": 460,
         "codigoSistjOrgaoJulgador": 15,
         "possuiInteiroTeor": True,
+        # A amostra foi gravada antes de o pedido trazer o texto dos acórdãos (#1329).
+        "inteiro_teor": None,
     }
 
 
