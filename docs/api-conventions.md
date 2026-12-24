@@ -718,9 +718,7 @@ else:
 
 A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com `tribunal`, e só as páginas novas trazem
-`nome_tribunal`: colete numa pasta nova ou junte as duas colunas como acima. Em
-`jus.cjsg`, o nome dessas páginas passa a `nome_tribunal` sozinho, e `tribunal`
-traz a sigla.
+`nome_tribunal`: colete numa pasta nova ou junte as duas colunas como acima.
 
 ### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
 

@@ -84,7 +84,7 @@ def test_samples_de_todos_os_cjsg_se_juntam(mocker):
     }
     assert sorted(fora_do_tipo) == []
 
-    assert sorted(sigla for sigla, tabela in tabelas.items() if "tribunal" in tabela.columns) == []
+    assert [sigla for sigla, tabela in tabelas.items() if "tribunal" in tabela.columns] == []
 
     tipos_por_tribunal: dict[str, dict[str, set[str]]] = defaultdict(dict)
     for sigla, tabela in tabelas.items():

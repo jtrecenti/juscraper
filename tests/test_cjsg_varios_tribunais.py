@@ -86,23 +86,11 @@ def test_sigla_em_texto_e_nome_tribunal_do_tjrs(mocker):
     assert df["nome_tribunal"].tolist() == ["Tribunal de Justiça do RS"]
 
 
-@pytest.mark.parametrize(
-    ("colunas", "nomes"),
-    [
-        ({"tribunal": ["RS antigo", "RS antigo"]}, ["RS antigo", "RS antigo"]),
-        ({"tribunal": ["RS antigo", None], "nome_tribunal": [None, "RS novo"]}, ["RS antigo", "RS novo"]),
-    ],
-    ids=["so_paginas_antigas", "paginas_antigas_e_novas"],
-)
-def test_tribunal_da_pasta_antiga_do_tjrs_passa_a_nome_tribunal(mocker, colunas, nomes):
-    """A pasta de ``retomada`` gravada antes de ``nome_tribunal`` traz ``tribunal`` com o nome por extenso."""
-    _falsificar(mocker, {"tjrs": _tabela(["1", "2"], **colunas)})
+def test_coluna_tribunal_da_tabela_da_lugar_a_sigla(mocker):
+    """A pasta de ``retomada`` do TJRS gravada antes de ``nome_tribunal`` ainda traz ``tribunal``."""
+    _falsificar(mocker, {"tjrs": _tabela(["1"], tribunal=["Tribunal de Justiça do RS"])})
 
-    df = jus.cjsg("tjrs", "dano")
-
-    assert df["tribunal"].tolist() == ["TJRS", "TJRS"]
-    assert list(df.columns).count("tribunal") == 1
-    assert df["nome_tribunal"].tolist() == nomes
+    assert jus.cjsg("tjrs", "dano")["tribunal"].tolist() == ["TJRS"]
 
 
 def test_busca_vazia_devolve_as_colunas_comuns(mocker):
