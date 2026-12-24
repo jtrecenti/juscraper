@@ -304,6 +304,7 @@ def cjsg_parse(
     *,
     buscar_ementa: BuscarEmenta | None = None,
     incluir_corte_idh: bool = False,
+    incluir_inteiro_teor: bool = False,
 ) -> pd.DataFrame:
     """O DataFrame do ``cjsg``, uma linha por decisão das páginas HTML.
 
@@ -311,7 +312,8 @@ def cjsg_parse(
     mais.."; sem ele, a ementa fica truncada, o que serve ao parse offline.
     A ementa que o portal não liberou (:data:`EMENTA_PENDENTE`) sai ``None``,
     contada num :class:`~juscraper.courts.tjpr.exceptions.EmentaPendenteWarning`.
-    Das páginas baixadas com ``incluir_inteiro_teor``, sai também ``inteiro_teor``.
+    Das páginas baixadas com ``incluir_inteiro_teor``, sai também ``inteiro_teor``;
+    a opção aqui garante a coluna quando não há página nenhuma.
 
     Raises:
         PaginaInesperadaError: Um HTML não é página de resultados
@@ -340,7 +342,7 @@ def cjsg_parse(
             EmentaPendenteWarning,
         )
     _avisar_sem_texto(textos_das_paginas)
-    com_inteiro_teor = bool(textos_das_paginas)
+    com_inteiro_teor = incluir_inteiro_teor or bool(textos_das_paginas)
     colunas = _colunas(com_inteiro_teor=com_inteiro_teor, incluir_corte_idh=incluir_corte_idh)
     df = pd.DataFrame(resultados, columns=colunas)
     coerce_br_date_columns(df, ["data_julgamento"])

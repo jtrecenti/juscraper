@@ -49,6 +49,7 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 import juscraper as jus
+from juscraper.core.http import requisitar_pelo_raspador
 from juscraper.courts.tjpr.inteiro_teor import buscar_textos, conferir_bloqueio, url_da_decisao
 
 from ._util import dump, samples_dir_for
@@ -67,13 +68,10 @@ DECISOES_DO_INTEIRO_TEOR = {
 def capturar_inteiro_teor() -> None:
     """Capture o texto das decisões de ``DECISOES_DO_INTEIRO_TEOR`` e a página de duas delas."""
     dest = samples_dir_for("tjpr", "cjsg")
-    session = jus.scraper("tjpr").session
+    pedir_pelo_raspador = requisitar_pelo_raspador(jus.scraper("tjpr"))
 
     def pedir(nome: str, method: str, url: str, **kwargs):
-        kwargs = {chave: valor for chave, valor in kwargs.items() if chave not in {"perfil", "on_response"}}
-        resp = session.request(method, url, timeout=60, **kwargs)
-        conferir_bloqueio(resp)
-        resp.raise_for_status()
+        resp = pedir_pelo_raspador(method, url, **kwargs)
         dump(dest / nome, resp.content)
         logger.info("[tjpr/inteiro_teor] -> %s", nome)
         return resp
@@ -85,7 +83,8 @@ def capturar_inteiro_teor() -> None:
     )
     for nome, caso in (("decisao_com_arquivo.html", "monocratica"), ("decisao_em_segredo.html", "em_segredo")):
         time.sleep(3)  # o CloudFront do portal limita os pedidos por IP
-        pedir(nome, "GET", url_da_decisao(DECISOES_DO_INTEIRO_TEOR[caso]))
+        url = url_da_decisao(DECISOES_DO_INTEIRO_TEOR[caso])
+        pedir(nome, "GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
 
 
 def _classify(url: str, kind: str, scenario: str, page_counter: dict[str, int]) -> str | None:

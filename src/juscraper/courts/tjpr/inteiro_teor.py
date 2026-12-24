@@ -45,10 +45,15 @@ SELECIONADAS_URL = "https://portal.tjpr.jus.br/jurisprudencia/publico/visualizar
 _CAMPOS_DAS_SELECIONADAS = [("pageSize", "50"), ("pageNumber", "1"), ("page", "1"), ("criterioPesquisa", "")]
 
 _DECISAO_RE = re.compile(r'name="idsSelecionadosImp"[^>]*value="(\d+)"')
-_TEXTO_RE = re.compile(r'<div id="texto(\d+)">(.*?)</div>', re.DOTALL)
+# O ``</div>`` do modelo da página fecha também a célula. Sem a célula na expressão, um ``</div>`` dentro do texto,
+# que o portal não escapa, o cortaria ali, sem aviso.
+_TEXTO_RE = re.compile(r'<div id="texto(\d+)">(.*?)</div>\s*</td>', re.DOTALL)
 _SEGREDO_RE = re.compile(r"Segredo de Justiça:</b>\s*Sim\b")
-# O portal não escapa o texto: "<http://...>" e o lixo binário de 1998 viram tag. Só o ``<br>`` é marcação.
-_MENOR_SOLTO_RE = re.compile(r"<(?!br\s*/?>)", re.IGNORECASE)
+# O portal não escapa o texto: "<http://...>" e o lixo binário de 1998 viram tag. Só o ``<br>`` é marcação (a única
+# tag nos 328 textos vistos em 24/12/2026, sem nenhuma entidade completa).
+_MENOR_SOLTO_RE = re.compile(r"<(?!/?br\b[^<>]*>)", re.IGNORECASE)
+# O HTML lê ``&sect`` e ``&copy`` como entidade também sem o ``;``, e estragaria a URL citada na decisão.
+_E_COMERCIAL_SOLTO_RE = re.compile(r"&(?!#?\w+;)")
 _CONTROLES_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 # O link do arquivo da decisão ("PDF assinado" ou "Carregar documento"). Os documentos vinculados, como o voto
 # vencido, têm o endereço direto no ``href`` e já vêm no ZIP.
@@ -78,7 +83,7 @@ def url_da_decisao(id_documento: str) -> str:
 
 def _texto_da_decisao(bruto: str) -> str:
     sem_controles = _CONTROLES_RE.sub("", bruto)
-    return html_para_texto(_MENOR_SOLTO_RE.sub("&lt;", sem_controles)) or ""
+    return html_para_texto(_MENOR_SOLTO_RE.sub("&lt;", _E_COMERCIAL_SOLTO_RE.sub("&amp;", sem_controles))) or ""
 
 
 def ler_textos(html: str) -> dict[str, str | None]:
@@ -143,8 +148,7 @@ class IdDocumentoInvalidoError(EntradaInvalidaError):
 class ArquivoIndisponivelError(_RecriaSemInit, ErroComMotivo):
     """O portal não oferece o arquivo da decisão; no lote, ``nao_encontrado``.
 
-    São as decisões em segredo de justiça, as antigas (as de 2008 para trás,
-    nas sondas de 24/12/2026) e o id que o portal não conhece.
+    São as decisões em segredo de justiça, as antigas e o id que o portal não conhece.
     """
 
     motivo = MOTIVO_NAO_ENCONTRADO
@@ -184,19 +188,22 @@ def url_do_arquivo(resp: requests.Response, id_documento: str) -> str:
 
     Raises:
         ArquivoIndisponivelError: A página não traz o link.
-        PaginaInesperadaError: A resposta não é a página de decisões do portal.
+        PaginaInesperadaError: A resposta não é a página de decisões do
+            portal, ou é a de outra decisão, cujo arquivo ficaria gravado com
+            o id pedido.
     """
-    link = _ARQUIVO_RE.search(resp.text)
-    if link is not None:
-        return urljoin(DECISAO_URL, html_lib.unescape(link.group(1)))
-    if "registro(s) encontrado(s)" not in resp.text:
+    html = resp.text
+    if set(_DECISAO_RE.findall(html)) - {id_documento} or "registro(s) encontrado(s)" not in html:
         raise PaginaInesperadaError(
             f"TJPR: o portal respondeu ao id_documento {id_documento} com outra página, que não é a da decisão.",
             tribunal="TJPR",
             etapa="baixar_acordao",
             url=resp.url,
         )
-    raise ArquivoIndisponivelError(id_documento)
+    link = _ARQUIVO_RE.search(html)
+    if link is None:
+        raise ArquivoIndisponivelError(id_documento)
+    return urljoin(DECISAO_URL, html_lib.unescape(link.group(1)))
 
 
 def extensao_do_arquivo(resp: requests.Response) -> str:

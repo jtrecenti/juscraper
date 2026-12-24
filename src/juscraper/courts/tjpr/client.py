@@ -105,10 +105,13 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         buscar_ementa = None if retomada is None else buscador_de_ementa(self._request_with_retry)
         return cjsg_download(
             inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
+            scraper=self,
             ler_parcial=lambda paginas: cjsg_parse(
-                paginas, inp.pesquisa, buscar_ementa=buscar_ementa, incluir_corte_idh=inp.incluir_corte_idh
+                paginas,
+                inp.pesquisa,
+                buscar_ementa=buscar_ementa,
+                incluir_corte_idh=inp.incluir_corte_idh,
+                incluir_inteiro_teor=inp.incluir_inteiro_teor,
             ),
             retomada=retomada,
         )
@@ -141,6 +144,16 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
                 coletada sem a Corte IDH.
         """
         exigir_bool_incluir_corte_idh(incluir_corte_idh)
+        return self._ler_paginas(resultados_brutos, criterio, incluir_corte_idh=incluir_corte_idh)
+
+    def _ler_paginas(
+        self,
+        resultados_brutos: list | PastaDeRetomada,
+        criterio: str | None,
+        *,
+        incluir_corte_idh: bool,
+        incluir_inteiro_teor: bool = False,
+    ) -> pd.DataFrame:
         tabela = tabela_da_retomada(
             resultados_brutos,
             lambda paginas: cjsg_parse(
@@ -148,6 +161,7 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
                 criterio,
                 buscar_ementa=buscador_de_ementa(self._request_with_retry),
                 incluir_corte_idh=incluir_corte_idh,
+                incluir_inteiro_teor=incluir_inteiro_teor,
             ),
             tribunal="TJPR",
             metodo="cjsg",
@@ -181,7 +195,8 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         linha, com um pedido a mais por página de resultados (cerca de 1 MB),
         também nas monocráticas, que o portal publica sem ementa. É a
         transcrição que o portal mostra, sem as imagens e sem o voto vencido;
-        o documento original é o de :meth:`baixar_acordaos`.
+        o documento original é o de :meth:`baixar_acordaos`. Na busca de
+        muitas páginas, use ``retomada``, que não guarda as páginas na memória.
 
         Raises:
             TypeError: Filtro desconhecido, ou ``incluir_corte_idh`` que não é ``bool``.
@@ -229,7 +244,12 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         """
         pesquisa = normalize_pesquisa(pesquisa)
         brutos = super().cjsg_download(pesquisa, paginas, **kwargs)
-        return self.cjsg_parse(brutos, pesquisa, incluir_corte_idh=kwargs.get("incluir_corte_idh", False))
+        return self._ler_paginas(
+            brutos,
+            pesquisa,
+            incluir_corte_idh=kwargs.get("incluir_corte_idh", False),
+            incluir_inteiro_teor=kwargs.get("incluir_inteiro_teor", False),
+        )
 
     def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
         """Baixa o arquivo de uma decisão da busca, acórdão ou monocrática, como o portal o serve.

@@ -65,6 +65,13 @@ def test_texto_do_portal_com_menor_solto_e_controle_nao_se_perde():
     assert ler_textos(html) == {"1": "Fonte: <http://a.br/x>.\na<b"}
 
 
+def test_texto_com_fim_de_div_e_e_comercial_sai_inteiro():
+    """O texto não escapado: o ``</div>`` citado não corta a decisão, nem ``&sect`` vira "§" na URL."""
+    html = pagina_das_selecionadas(["1", "2"], texto='<div id="texto{id}">Antes </div> depois: a.br?x=1&sect=2</div>')
+
+    assert ler_textos(html) == dict.fromkeys(["1", "2"], "Antes </div> depois: a.br?x=1&sect=2")
+
+
 @pytest.mark.parametrize(("sample", "tipos"), [
     (PAGINA_1, {"Acórdão": 18, "Decisão monocrática": 22}),
     ("cjsg/results_sem_termo.html", None),
@@ -109,7 +116,7 @@ def test_cjsg_com_inteiro_teor_faz_um_pedido_por_pagina(pausas):
     assert (tj["inteiro_teor"] == "Voto de " + tj["id_documento"] + ".\nÉ como voto.").all()
     # As da Corte IDH têm outra numeração, e não vão no pedido.
     assert df.loc[df["fonte"] == "Corte IDH", ["inteiro_teor", "id_documento", "url_documento"]].isna().all().all()
-    pedidos = [ids_pedidos(call) for call in _pedidos_do_texto()]
+    pedidos = [ids_pedidos(call.request) for call in _pedidos_do_texto()]
     assert pedidos == [list(tj["id_documento"][:40]), list(tj["id_documento"][40:])]
     # Entre a busca e o texto, e entre o texto e a página seguinte.
     assert pausas == [2, 2, 2]
@@ -150,6 +157,18 @@ def test_busca_sem_resultado_traz_a_coluna_sem_pedir_o_texto():
     assert df.empty
     assert "inteiro_teor" in df.columns
     assert _pedidos_do_texto() == []
+
+
+@responses.activate
+def test_pagina_alem_do_total_traz_a_coluna():
+    add_home()
+    add_search_page("quilombola", 9, "cjsg/single_page.html")
+    add_selecionadas()
+
+    df = jus.scraper("tjpr").cjsg("quilombola", paginas=[9], incluir_inteiro_teor=True)
+
+    assert df.empty
+    assert "inteiro_teor" in df.columns
 
 
 def test_decisao_publicada_sem_texto_sai_none_sem_aviso():
@@ -220,7 +239,8 @@ def test_retomada_completa_a_pagina_que_ficou_sem_o_texto(tmp_path):
 
     pd.testing.assert_frame_equal(df, completa)
     # A sessão retomada pede de novo a primeira página, para ler o total, e a que faltava.
-    assert [ids_pedidos(call)[0] for call in _pedidos_do_texto()] == [df["id_documento"][0], df["id_documento"][40]]
+    primeiros = [ids_pedidos(call.request)[0] for call in _pedidos_do_texto()]
+    assert primeiros == [df["id_documento"][0], df["id_documento"][40]]
 
 
 @responses.activate

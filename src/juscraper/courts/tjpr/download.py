@@ -9,8 +9,7 @@ import pandas as pd
 
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, fragmentos_html, parse_html
-from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.core.http import HTTPScraper, RequestFn, requisitar_pelo_raspador
 from juscraper.utils.pagination import (
     Contagem,
     Retomada,
@@ -263,9 +262,8 @@ def _contagem(html: str, pagina: int = 1) -> Contagem:
 def cjsg_download(
     inp: InputCJSGTJPR,
     *,
-    request_fn: RequestFn,
+    scraper: HTTPScraper,
     ler_parcial: Callable[[list[str]], pd.DataFrame],
-    sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
     """Baixa o HTML da busca, um por página, depois de abrir a sessão (:func:`populate_session`).
@@ -276,9 +274,9 @@ def cjsg_download(
 
     Args:
         inp: Busca validada, repassada a :func:`build_cjsg_form_body`.
-        request_fn: Função HTTP com retry e ``raise_for_status``.
+        scraper: O raspador, de que saem os pedidos, o ``sleep_time`` e o intervalo entre os pedidos de página e do
+            inteiro teor, que vale também de uma chamada para a seguinte.
         ler_parcial: Lê as páginas já baixadas quando uma falha depois delas.
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: Pasta da coleta retomável, aberta pelo client; com ela, cada
             página vai para a pasta como ``ler_parcial`` a lê, e o retorno é vazio.
 
@@ -287,6 +285,8 @@ def cjsg_download(
             ``resultado`` é ``ler_parcial`` das baixadas
             (:func:`juscraper.utils.pagination.baixar_paginas_pedidas`).
     """
+    request_fn = requisitar_pelo_raspador(scraper)
+    intervalo, sleep_time = scraper.intervalo_entre_pedidos, scraper.sleep_time
     url = f"{SEARCH_URL}?actionType=pesquisar"
     headers = {
         'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6',
@@ -302,17 +302,14 @@ def cjsg_download(
     def abrir_a_sessao() -> None:
         populate_session(request_fn, BASE_URL)
 
-    intervalo = IntervaloEntrePedidos()
-
     def _fetch_page(pagina_atual: int) -> str:
-        html = _pagina_de_resultados(pagina_atual)
+        with intervalo.pedido(sleep_time):  # dentro do pedido do laço, não espera de novo
+            html = _pagina_de_resultados(pagina_atual)
         if not inp.incluir_inteiro_teor:
             return html
         ids = [id_registro for fonte, id_registro in _linhas(html)[1] if fonte == "idsSelecionados"]
         if not ids:
             return com_os_textos(html, {})
-        # O laço já contou a busca como um pedido em curso: o próximo espera a partir do fim dela.
-        intervalo.marcar_pedido()
         with intervalo.pedido(sleep_time):
             return com_os_textos(html, buscar_textos(request_fn, ids))
 

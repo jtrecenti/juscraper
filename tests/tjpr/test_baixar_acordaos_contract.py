@@ -85,6 +85,18 @@ def test_decisao_sem_arquivo_levanta(tmp_path, resposta, erro):
 
 
 @responses.activate
+def test_pagina_de_outra_decisao_levanta_e_nao_grava(tmp_path):
+    """O portal guarda decisões na sessão: o arquivo de outra ficaria na pasta com o id pedido, e valeria por ele."""
+    add_decisao(ACORDAO, body=load_sample("tjpr", "cjsg/decisao_com_arquivo.html"))
+
+    with pytest.raises(PaginaInesperadaError, match=ACORDAO):
+        jus.scraper("tjpr").baixar_acordao(ACORDAO, diretorio=tmp_path)
+
+    assert len(responses.calls) == 1
+    assert not (tmp_path / "acordaos").exists()
+
+
+@responses.activate
 def test_resposta_que_nao_e_pdf_nem_zip_levanta_e_nao_grava(tmp_path):
     add_decisao()
     add_arquivo(b"<html><title>Erro</title></html>")
