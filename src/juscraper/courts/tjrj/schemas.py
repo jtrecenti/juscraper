@@ -3,10 +3,18 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, Field, field_validator, model_validator
+import pandas as pd
+from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
-from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, RetomadaMixin, SearchBase
+from ...schemas import (
+    DiretorioMixin,
+    OutputCJSGBase,
+    OutputDataPublicacaoMixin,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+)
 from ...schemas.cjsg import exigir_algum_criterio
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
@@ -118,3 +126,20 @@ class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     numero_antigo: str | None = None
     classe: str | None = None
     tipo_documento: str | None = None
+    arq_ged: str | None = None
+    segredo_justica: bool | None = None
+
+
+class InputBaixarAcordaosTJRJ(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJRJScraper.baixar_acordaos`."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosTJRJ(OutputCJSGTJRJ):
+    """Colunas de :meth:`TJRJScraper.baixar_acordaos`: as do :class:`OutputCJSGTJRJ`, o PDF e o motivo."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None
