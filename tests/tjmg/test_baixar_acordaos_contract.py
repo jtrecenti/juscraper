@@ -155,6 +155,7 @@ def test_lote_uma_linha_por_acordao_com_o_motivo_e_a_pausa(pausas, tmp_path):
     assert Path(df.loc[2, "caminho_acordao"]).read_bytes() == PDF + b"\n"
     assert df.loc[[1, 3], "caminho_acordao"].isna().all()
     assert "Acórdão não encontrado" in str(avisos[0].message)
+    assert f"{ID_ACORDAO}: {MOTIVO_NAO_ENCONTRADO}" in str(avisos[0].message)
     assert pausas == [2.0, 2.0]
 
 

@@ -95,6 +95,7 @@ LOTE_ACORDAOS = DownloadEmLote(
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de inteiro teor",
     logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "processo_interno", "id_acordao"),
+    # O id antes do processo, que é o mesmo nos acórdãos de um recurso.
+    rotulo=lambda linha: rotulo_da_linha(linha, "id_acordao", "processo"),
     sinal_nao_encontrado=_SEM_ACORDAO,
 )
