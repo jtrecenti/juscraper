@@ -79,7 +79,8 @@ _LINHAS_STEP_02 = [
 ]
 
 _COLUNAS = [
-    "processo", "classe", "relator", "orgao_julgador", "data_julgamento", "data_publicacao", "ementa", "tipo_decisao",
+    "processo", "classe", "relator", "orgao_julgador", "data_julgamento", "data_publicacao", "ementa", "inteiro_teor",
+    "tipo_decisao",
 ]
 
 
@@ -119,6 +120,7 @@ def test_linha_inteira_com_ementa_e_segredo_de_justica():
             "MEDIDAS ESTRUTURANTES DE PROTEÇÃO À MENOR. NULIDADE CITRA PETITA RECONHECIDA. RECURSO CONHECIDO EM "
             "PARTE E PARCIALMENTE PROVIDO."
         ),
+        "inteiro_teor": None,
         "tipo_decisao": "acordao",
     }
 
@@ -137,7 +139,7 @@ def test_data_de_publicacao_diferente_da_de_julgamento():
     """Documento 5 de single_page.html: julgado em 30/10 e publicado em 03/11/2026."""
     df = cjsg_parse_manager([load_sample("tjrr", "cjsg/single_page.html")])
 
-    linha = _sem_nulos(df.iloc[4].drop("ementa"))
+    linha = _sem_nulos(df.iloc[4].drop(["ementa", "inteiro_teor"]))
     assert linha == {
         "processo": "0849049-57.2025.8.23.0010",
         "classe": "AC - Apelação Cível",

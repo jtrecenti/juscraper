@@ -36,6 +36,8 @@ LINHA_JANELA = {
         "fático-probatório e a dupla finalidade da condenação. .\n"
         "4. Sentença mantida. Recurso conhecido e desprovido."
     ),
+    # A captura corta ``documento`` em 500 caracteres, que são a imagem do brasão, sem texto.
+    "inteiro_teor": None,
     "observacao": (
         "(TJ-MT, RECURSO INOMINADO 1040038-17.2024.8.11.0001, Relator(a) EDSON DIAS REIS, SEGUNDA TURMA "
         "RECURSAL, Julgado em 10/03/2025, Publicado em 14/03/2025)"
@@ -64,6 +66,7 @@ LINHA_MONOCRATICA = {
     "id": 84541950,
     "tipo": "DecisaoMonocratica",
     "ementa": "",
+    "inteiro_teor": None,
     "observacao": (
         "(TJ-MT, RECURSO INOMINADO 1014877-78.2019.8.11.0001, Relator(a) JORGE ALEXANDRE MARTINS FERREIRA, "
         "Turma Recursal Única, Julgado em 26/04/2021, Publicado em 01/01/0001)"

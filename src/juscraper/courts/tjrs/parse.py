@@ -87,7 +87,7 @@ def _inteiro_teor(documento: object) -> str | None:
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     'processo', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
-    'classe', 'assunto', 'tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
+    'classe', 'assunto', 'nome_tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
     'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
     'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
     'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg', 'cod_redator',
@@ -127,7 +127,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 'data_publicacao': clean_value(doc.get('data_publicacao')),
                 'classe': clean_value(doc.get('nome_classe_cnj')),
                 'assunto': clean_value(doc.get('nome_assunto_cnj')),
-                'tribunal': clean_value(doc.get('nome_tribunal')),
+                'nome_tribunal': clean_value(doc.get('nome_tribunal')),
                 'tipo_processo': clean_value(doc.get('tipo_processo')),
                 'url': url,
                 'ementa': clean_value(doc.get('ementa_completa')),

@@ -149,8 +149,8 @@ def _conferir_nos_schemas(
 
 
 def _com_tribunal(tabela: pd.DataFrame, sigla: str) -> pd.DataFrame:
-    """A tabela com a coluna ``tribunal`` na frente; a ``tribunal`` que o raspador já traz passa a ``nome_tribunal``."""
-    tabela = tabela.rename(columns={"tribunal": "nome_tribunal"})
+    """A tabela com a coluna ``tribunal``, reservada à sigla, na frente, no lugar da que a tabela traga."""
+    tabela = tabela.drop(columns="tribunal", errors="ignore")
     tabela.insert(0, "tribunal", sigla)
     return tabela
 
