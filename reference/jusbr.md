@@ -161,6 +161,12 @@ Um download que falha não interrompe o lote: o conteúdo sai `None` e a
 coluna `motivo_falha` traz o motivo, o do texto quando o texto falha,
 senão o do binário. O `UserWarning` agregado cita as duas falhas.
 
+O documento que a API diz não existir (404 com “Não foram encontrados
+registros”) sai `nao_encontrado`, que a `retomada` não pede de novo;
+qualquer outro 404 sai `http_404`. Se só um dos dois conteúdos sai
+`nao_encontrado` e o outro falha por motivo passageiro, a coluna traz
+o passageiro, para a `retomada` pedir o processo de novo.
+
 A peça sem `arquivo` no metadado não tem conteúdo no data lake, e a
 API responde 404 ao pedido de texto dela. Ela sai com os metadados,
 `texto` e respostas brutas `None` e `motivo_falha` `None`, sem
