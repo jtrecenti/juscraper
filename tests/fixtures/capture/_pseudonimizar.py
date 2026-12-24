@@ -91,7 +91,6 @@ import html
 import json
 import logging
 import re
-import unicodedata
 from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -101,6 +100,7 @@ from html.entities import codepoint2name
 from pathlib import Path
 from typing import Any
 
+from juscraper.common.texto import sem_acento
 from juscraper.core.html import css_select, element_text, parse_html
 from juscraper.courts._esaj.cpopg_parse import _party_rows, _split_party_cell
 from juscraper.courts._pje_api.parse import _parse_partes as partes_pje_api
@@ -719,7 +719,8 @@ _PAPEL_NA_PROSA = re.compile(
     r"(?:\s+(?:o|a|os|as))?(?=\s+[^\W\d_])"
 )
 # A frase do papel na prosa: do "em que" ao ponto que fecha a frase, até 400 letras.
-_EM_QUE = re.compile(r"\bem que\b")
+# Sem o "\b" do começo, que impediria a busca de pular até o literal; o vizinho de antes se confere à parte.
+_EM_QUE = re.compile(r"em que\b")
 _FRASE_DO_EM_QUE = 400
 # Fim de frase: o ponto e a palavra que começa a seguinte ("FULANA. ACORDAM", "FULANA. Os"), e não o ponto da
 # abreviação seguido da conjunção ("EMPRESA S.A. e BELTRANO", "LTDA. E SICRANO") nem o da inicial do nome ("FULANA M.
@@ -734,8 +735,8 @@ class _Rotulo:
     inicio: int
     fim: int
     representante: bool = False
-    # O papel na prosa, cujo trecho acaba também com a frase.
-    prosa: bool = False
+    # Onde acaba a frase do papel na prosa, e com ela o trecho dele.
+    limite: int | None = None
 
 
 def _rotulos(legivel: str) -> list[_Rotulo]:
@@ -765,11 +766,14 @@ def _papeis_na_prosa(legivel: str, minusculo: str) -> list[_Rotulo]:
     papeis: list[_Rotulo] = []
     visto = 0
     for em_que in _EM_QUE.finditer(minusculo):
+        antes = minusculo[em_que.start() - 1 : em_que.start()]
+        if antes.isalnum() or antes == "_":
+            continue
         fim_da_frase = _FIM_DE_FRASE.search(legivel, em_que.end(), em_que.end() + _FRASE_DO_EM_QUE)
         limite = fim_da_frase.start() if fim_da_frase else em_que.end() + _FRASE_DO_EM_QUE
         # O papel que começa antes do fim da frase, com folga para o fim dele e o começo do nome depois.
         papeis.extend(
-            _Rotulo(papel.start(), papel.end(), prosa=True)
+            _Rotulo(papel.start(), papel.end(), limite=limite)
             for papel in _PAPEL_NA_PROSA.finditer(minusculo, max(em_que.end(), visto), limite + 40)
             if papel.start() < limite
         )
@@ -790,10 +794,8 @@ _FIM_DO_TRECHO = re.compile(
     r"|ac[óo]rd[ãa]o|decis[ãa]o|vistos|senten[çc]a|processo|origem|comarca|[óo]rg[ãa]o|assunto|classe)\b"
     r"|\bdesa?\.(?!\w))"
 )
-_FIM_DO_TRECHO_NA_PROSA = re.compile(f"{_FIM_DO_TRECHO.pattern}|{_FIM_DE_FRASE.pattern}")
 # Separa os nomes de uma lista: "FULANA, BELTRANA E SICRANO", "FULANA - SP123456", "FULANA (OAB 1/SP)".
 _ENTRE_NOMES = re.compile(r"([,;(]|\s[–—-]\s|\s+[eE]\s+|\s{3,})")
-_E_ENTRE_NOMES = re.compile(r"\s+[eE]\s+")
 _PREFIXO_DO_NOME = re.compile(
     r"^(?:(?:dr|dra|sr|sra|des|exm[oa]|ilm[oa])\.?\s+|(?:esp[óo]lio|herdeiros?|sucessores?|massa falida)\s+d[aeo]s?\s+"
     r"|(?:representad[oa]s?|assistid[oa]s?)(?:\s+legalmente)?(?:\s+neste ato)?\s+por\s+)+",
@@ -912,14 +914,15 @@ _TAG_EM_LINHA = re.compile(r"</?(?:b|i|u|em|strong|span|font|a|mark|small|sup|su
 
 
 @lru_cache(maxsize=4)  # o extrator da família e o de nomes antes do registro leem o mesmo texto
-def _texto_legivel(texto: str) -> str:
+def _texto_legivel(texto: str, *, todas: bool = False) -> str:
     """O texto de ``texto`` sem JSON, entidades e tags: os valores do JSON e o texto de HTML ou XML.
 
-    Tag de bloco vira quebra de linha, e a quebra encerra o trecho de um rótulo.
+    Tag de bloco vira quebra de linha, e a quebra encerra o trecho de um rótulo. ``todas`` é passado a
+    :func:`_textos_do_json`.
     """
     dado = _json(texto)
     if dado is not None:
-        texto = "\n".join(_textos_do_json(dado))
+        texto = "\n".join(_textos_do_json(dado, todas=todas))
     for _ in range(2):  # o XML do TJPE e do TJRR traz o HTML da ementa escapado
         texto = html.unescape(texto)
     texto = _TAG_EM_LINHA.sub("", descolar_rotulos(texto))
@@ -931,22 +934,26 @@ def _texto_legivel(texto: str) -> str:
 _CHAVE_DE_METADADO = re.compile(r"temasTopFive|agrega[cç][oõ]es|aggregations|facet", re.I)
 
 
-def _textos_do_json(dado: Any) -> Iterator[str]:
+def _textos_do_json(dado: Any, *, todas: bool = False) -> Iterator[str]:
     """Os valores em string das chaves de ``dado``, fora os do metadado da busca (:data:`_CHAVE_DE_METADADO`).
 
-    Como em :func:`_andar`, a string solta numa lista (``"ementa": ["..."]``) não entra.
+    Como em :func:`_andar`, a string solta numa lista (``"ementa": ["..."]``) não entra. Com ``todas``, entram as
+    duas, que :func:`nomes_pelo_hash` também lê.
     """
     if isinstance(dado, dict):
         for chave, valor in dado.items():
-            if _CHAVE_DE_METADADO.match(chave):
+            if not todas and _CHAVE_DE_METADADO.match(chave):
                 continue
             if isinstance(valor, str):
                 yield valor
             else:
-                yield from _textos_do_json(valor)
+                yield from _textos_do_json(valor, todas=todas)
     elif isinstance(dado, list):
         for item in dado:
-            yield from _textos_do_json(item)
+            if not isinstance(item, str):
+                yield from _textos_do_json(item, todas=todas)
+            elif todas:
+                yield item
 
 
 def _parece_nome(nome: str) -> bool:
@@ -973,8 +980,8 @@ def _fora_do_nome(palavra: str, *, inicio: bool) -> bool:
     return len(palavra) == 1 and inicio
 
 
-def _pedacos_da_lista(trecho: str) -> list[str]:
-    """Os itens da lista de nomes ``trecho`` ("FULANA, BELTRANA E SICRANO"), sem partir o nome no " E ".
+def _nomes_da_lista(trecho: str) -> list[str]:
+    """Os nomes da lista ``trecho`` ("FULANA, BELTRANA E SICRANO"), um por item, sem partir o nome no " E ".
 
     O pedaço de uma palavra só depois do " E " é do nome de antes, se o de antes é nome e os dois juntos também: o
     sobrenome ("FULANA DE TAL E SILVA") e o da firma individual ("FULANA E SILVA ME"). Com outra palavra, como a marca
@@ -986,16 +993,12 @@ def _pedacos_da_lista(trecho: str) -> list[str]:
     for separador, pedaco in zip(itens[1::2], itens[2::2], strict=True):
         palavras = [p for p in pedaco.split() if p.upper().strip(".") not in _MARCA_DE_FIRMA]
         junto = pedacos[-1] + separador + pedaco
-        if (
-            _E_ENTRE_NOMES.fullmatch(separador)
-            and len(palavras) == 1
-            and _nome_do_pedaco(pedacos[-1])
-            and _nome_do_pedaco(junto)
-        ):
+        e_de_um_nome = len(palavras) == 1 and _nome_do_pedaco(pedacos[-1]) and _nome_do_pedaco(junto)
+        if separador.strip() in ("e", "E") and e_de_um_nome:
             pedacos[-1] = junto
         else:
             pedacos.append(pedaco)
-    return pedacos
+    return [nome for pedaco in pedacos if (nome := _nome_do_pedaco(pedaco))]
 
 
 def _nome_do_pedaco(pedaco: str) -> str | None:
@@ -1039,20 +1042,21 @@ def nomes_por_rotulo(texto: str) -> Nomes:
     representantes: list[str] = []
     for indice, rotulo in enumerate(rotulos):
         fim = rotulos[indice + 1].inicio if indice + 1 < len(rotulos) else len(legivel)
-        trecho = _linhas_de_nomes(legivel[rotulo.fim : min(fim, rotulo.fim + 400)].lstrip(" \t\n\r["))
-        corte = (_FIM_DO_TRECHO_NA_PROSA if rotulo.prosa else _FIM_DO_TRECHO).search(trecho)
+        fim = min(fim, rotulo.fim + 400, rotulo.limite or fim)
+        trecho = _linhas_de_nomes(legivel[rotulo.fim : fim].lstrip(" \t\n\r["))
+        corte = _FIM_DO_TRECHO.search(trecho)
         trecho = trecho[: corte.start()] if corte else trecho
         destino = representantes if rotulo.representante else partes
-        destino.extend(nome for pedaco in _pedacos_da_lista(trecho) if (nome := _nome_do_pedaco(pedaco)))
+        destino.extend(_nomes_da_lista(trecho))
     for verbo in _VERBO_DA_PARTE.finditer(legivel):
         # Só a frase antes do verbo, até 200 letras: "Vistos. FULANA e BELTRANO ajuizaram" dá "FULANA e BELTRANO".
         trecho = re.split(r"[\n.;:]", legivel[max(0, verbo.start() - 200) : verbo.start()])[-1]
-        partes.extend(nome for pedaco in _pedacos_da_lista(trecho) if (nome := _nome_do_pedaco(pedaco)))
+        partes.extend(_nomes_da_lista(trecho))
     return partes, representantes
 
 
 # O número do item de uma lista: "1. FULANA", "2 .   BELTRANO" (o PJe da Justiça do Trabalho).
-_ITEM_DE_LISTA = re.compile(r"[ \t]*\d{1,2}[ \t]*[.)][ \t]+")
+_ITEM_DE_LISTA = re.compile(r"^[ \t]*\d{1,2}[ \t]*[.)][ \t]+")
 
 
 def _linhas_de_nomes(trecho: str) -> str:
@@ -1062,17 +1066,15 @@ def _linhas_de_nomes(trecho: str) -> str:
     lista; fora dela, encerra.
     """
     linhas = trecho.split("\n")
-    item = _ITEM_DE_LISTA.match(linhas[0])
-    fica = [linhas[0][item.end() :] if item else linhas[0]]
+    fica = [_ITEM_DE_LISTA.sub("", linhas[0], count=1)]
     em_branco = False
     for linha in linhas[1:]:
         if not linha.strip():
             em_branco = True
             continue
-        item = _ITEM_DE_LISTA.match(linha)
-        if em_branco and item is None:
+        nomes = _ITEM_DE_LISTA.sub("", linha, count=1)
+        if em_branco and nomes == linha:
             break
-        nomes = linha[item.end() :] if item else linha
         if _nome_do_pedaco(_ENTRE_NOMES.split(nomes.strip())[0]) is None:
             break
         fica.append(nomes)
@@ -1662,8 +1664,7 @@ def hash_do_nome(nome: str) -> str:
     É como o script de captura cita o nome que o extrator não acha (``partes_hash=``), sem pôr o nome no repositório:
     ``python -m tests.fixtures.capture._pseudonimizar --hash "NOME"`` o imprime.
     """
-    sem_acento = "".join(letra for letra in unicodedata.normalize("NFKD", nome) if not unicodedata.combining(letra))
-    return hashlib.sha256(" ".join(sem_acento.casefold().split()).encode()).hexdigest()
+    return hashlib.sha256(" ".join(sem_acento(nome).casefold().split()).encode()).hexdigest()
 
 
 # Uma palavra de nome e uma sequência delas, só com espaço entre as palavras.
@@ -1671,14 +1672,6 @@ _PALAVRA = r"[^\W\d_]+(?:['’-][^\W\d_]+)*"
 _SEQUENCIA_DE_PALAVRAS = re.compile(rf"{_PALAVRA}(?:\s+{_PALAVRA})*")
 # Palavras do nome mais longo que se procura pelo hash.
 _PALAVRAS_DO_HASH = 10
-
-
-def _todas_as_strings(dado: Any) -> Iterator[str]:
-    if isinstance(dado, str):
-        yield dado
-    elif isinstance(dado, dict | list):
-        for valor in dado.values() if isinstance(dado, dict) else dado:
-            yield from _todas_as_strings(valor)
 
 
 def nomes_pelo_hash(hashes: Iterable[str], textos: Iterable[str]) -> list[str]:
@@ -1692,11 +1685,7 @@ def nomes_pelo_hash(hashes: Iterable[str], textos: Iterable[str]) -> list[str]:
         return []
     achados: dict[str, None] = {}
     for texto in textos:
-        dado = _json(texto)
-        legivel = "\n".join(_todas_as_strings(dado)) if dado is not None else texto
-        for _ in range(2):
-            legivel = html.unescape(legivel)
-        for sequencia in _SEQUENCIA_DE_PALAVRAS.finditer(re.sub(r"<[^>]*>", "\n", legivel)):
+        for sequencia in _SEQUENCIA_DE_PALAVRAS.finditer(_texto_legivel(texto, todas=True)):
             palavras = sequencia.group(0).split()
             for inicio in range(len(palavras)):
                 for fim in range(inicio + 1, min(inicio + _PALAVRAS_DO_HASH, len(palavras)) + 1):
@@ -2021,6 +2010,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("passe os arquivos a pseudonimizar ou --hash NOME")
     for nome in args.hash:
         print(hash_do_nome(nome))  # noqa: T201 - a saída do comando
+    if not args.arquivos:
+        return
     lote = {caminho: caminho.read_bytes() for caminho in args.arquivos}
     for caminho, conteudo in pseudonimizar_lote(lote, args.ignorar, args.parte, args.representante).items():
         if conteudo != lote[caminho]:

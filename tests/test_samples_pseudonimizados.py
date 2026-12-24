@@ -841,8 +841,17 @@ def test_scripts_de_captura_nao_guardam_nomes() -> None:
     assert com_nome == []
 
 
-def test_gate_dos_scripts_ve_a_tupla_em_varias_linhas() -> None:
-    assert NOME_NO_SCRIPT.search('lote(\n    partes=(\n        "JOANA EXEMPLAR TEIXEIRA",\n    ),\n)')
+@pytest.mark.parametrize(
+    "codigo",
+    ['lote(\n    partes=(\n        "JOANA EXEMPLAR TEIXEIRA",\n    ),\n)', 'representantes = ["RUI PRETO MOREIRA"]'],
+)
+def test_gate_dos_scripts_acha_o_nome(codigo: str) -> None:
+    assert NOME_NO_SCRIPT.search(codigo)
+
+
+@pytest.mark.parametrize("codigo", ['partes_hash=("6dd7a644",)', "partes=partes"])
+def test_gate_dos_scripts_deixa_o_hash_e_a_variavel(codigo: str) -> None:
+    assert NOME_NO_SCRIPT.search(codigo) is None
 
 
 def test_nome_antes_do_cpf_ignora_o_que_nao_e_nome() -> None:
