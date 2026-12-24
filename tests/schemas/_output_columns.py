@@ -345,6 +345,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "form_acordao.html": "formulário de busca, não chega ao parser",
             "captcha.png": "imagem do captcha, resolvida no download",
             "dwr_validate.txt": "resposta DWR da validação do captcha, lida no download",
+            "espelho_acordao.html": "página de um acórdão, com o botão que leva ao PDF de baixar_acordao",
+            "acordao_nao_encontrado.html": "resposta de baixar_acordao à chave que o portal não conhece",
         },
     ),
     ("tjmg", "cposg"): Leitura(

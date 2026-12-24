@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
@@ -10,30 +11,42 @@ import requests
 from pydantic import ValidationError
 
 from juscraper.common.cnj import cnj_da_entrada
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.download import baixar_pdf
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import raise_on_extra_kwargs
 
 from ...utils.pagination.retomada import OpcoesDaPasta
+from .acordao import (
+    INTEIRO_TEOR_URL,
+    LOTE_ACORDAOS,
+    PERFIL_ACORDAO,
+    conteudo_do_pdf,
+    id_da_linha,
+    parametros_do_pdf,
+)
 from .cposg_download import PERFIL_CPOSG, avisar_falhas_do_lote, baixar_numeros, falhas_da_tabela
 from .cposg_download import cposg_download as _cposg_download
 from .cposg_parse import cposg_parse as _cposg_parse
 from .download import PERFIL_CJSG
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
-from .schemas import DIGITOS_TJMG, InputCJSGTJMG, InputCPOSGTJMG
+from .schemas import DIGITOS_TJMG, InputBaixarAcordaosTJMG, InputCJSGTJMG, InputCPOSGTJMG
 
 
-class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
+class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
     """Raspador do Tribunal de Justiça de Minas Gerais.
 
     A busca de jurisprudência pede um captcha de 5 dígitos, que o raspador
     resolve com o `txtcaptcha <https://github.com/jtrecenti/txtcaptcha>`_
     uma vez por sessão; o ``cposg`` pede o mesmo captcha em parte do dia.
     Quando a validação expira (HTTP 401), o raspador resolve de novo e repete
-    o pedido. Os perfis HTTP ``"cjsg"`` e ``"cposg"`` repetem a requisição em
+    o pedido. O ``baixar_acordaos`` não pede captcha. Os perfis HTTP
+    ``"cjsg"``, ``"cposg"`` e ``"acordao"`` repetem a requisição em
     timeout, conexão derrubada e status 403, 429 e 5xx, que os portais dão de
     forma intermitente (#440); ajuste-os com ``politica=``.
     """
@@ -60,24 +73,33 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
             retry_on_timeout=True,
             retry_on_connection_error=True,
         ),
+        PERFIL_ACORDAO: RequestPolicy(
+            timeout=(10, 60),
+            retry_on_timeout=True,
+            retry_on_connection_error=True,
+        ),
     }
 
     def __init__(
         self,
         sleep_time: float = 1.0,
         *,
+        download_path: str | None = None,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         """Cria o raspador.
 
         Args:
-            sleep_time: Pausa, em segundos, entre páginas do ``cjsg`` e entre
-                requisições do ``cposg``.
-            politica: Ajustes por campo dos perfis HTTP ``"cjsg"`` e ``"cposg"``
+            sleep_time: Pausa, em segundos, entre páginas do ``cjsg``, entre
+                requisições do ``cposg`` e entre dois inteiros teores.
+            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
+                diretório temporário.
+            politica: Ajustes por campo dos perfis HTTP ``"cjsg"``, ``"cposg"`` e ``"acordao"``
                 (:class:`~juscraper.core.http.RequestPolicy`), como
                 ``{"cjsg": {"timeout": 180, "max_retries": 5}}``.
         """
         super().__init__("TJMG", sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         """O portal recusa pedidos sem o User-Agent do Chrome."""
@@ -159,7 +181,9 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         Returns:
             Uma linha por acórdão. O portal não traz o órgão julgador nem o assunto;
                 ``processo_interno``, ``proc_ano`` e ``proc_numero`` são números do
-                sistema interno do TJMG.
+                sistema interno do TJMG. ``id_acordao`` é a chave do acórdão, que
+                :meth:`baixar_acordaos` recebe para baixar o inteiro teor: a busca só
+                traz a ``ementa``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -168,6 +192,96 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
             ...                data_julgamento_inicio="2024-01-01")
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
+
+    def baixar_acordao(self, id_acordao: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o PDF do inteiro teor de um acórdão da busca.
+
+        É o arquivo do botão "Inteiro Teor PDF" da página do acórdão, com a
+        ementa, o relatório, os votos e a súmula, num pedido só e sem captcha. O
+        PDF que já está no destino volta sem pedido.
+
+        Args:
+            id_acordao: Coluna ``id_acordao`` do :meth:`cjsg`. O número do
+                processo não serve: um recurso pode ter mais de um acórdão.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/acordaos/<id_acordao>.pdf``.
+
+        Raises:
+            EntradaInvalidaError: ``id_acordao`` vazio ou fora da forma da
+                coluna; antes do pedido. Subclasse de ``ValueError``.
+            InteiroTeorIndisponivelError: O portal respondeu sem PDF; nada é
+                gravado. ``AcordaoNaoEncontradoError``, a subclasse, quando ele
+                responde "Acórdão não encontrado.".
+
+        Returns:
+            Caminho do PDF gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjmg = jus.scraper("tjmg")
+            >>> df = tjmg.cjsg("dano moral", paginas=1, data_julgamento_inicio="2025-01-01",
+            ...                data_julgamento_fim="2025-01-31")
+            >>> caminho = tjmg.baixar_acordao(df["id_acordao"].iloc[0])
+        """
+        chave = id_da_linha(id_acordao)
+        destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{chave}.pdf"
+
+        def pedir() -> bytes:
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                resposta = self._request_with_retry(
+                    "GET", INTEIRO_TEOR_URL, params=parametros_do_pdf(chave), perfil=PERFIL_ACORDAO
+                )
+            return conteudo_do_pdf(resposta, chave)
+
+        return baixar_pdf(destino, pedir)
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o PDF do inteiro teor de cada linha da busca; ver :meth:`baixar_acordao`.
+
+        Um pedido por linha, a ``sleep_time`` segundos ou mais do anterior. A
+        falha de uma linha não interrompe o lote. A pasta de ``retomada`` do
+        :meth:`cjsg` começada antes de a coluna ``id_acordao`` existir não a
+        traz nas páginas já gravadas: refaça a busca numa pasta nova.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_acordao``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: cada linha vai para ela assim
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo arquivo não está mais no
+                caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida`` (sem pedido),
+                ``nao_encontrado``, ``nao_pdf`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
+                ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
+                ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
+                com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjmg = jus.scraper("tjmg")
+            >>> df = tjmg.cjsg("dano moral", paginas=1, data_julgamento_inicio="2025-01-01",
+            ...                data_julgamento_fim="2025-01-31")
+            >>> df = tjmg.baixar_acordaos(df, diretorio="tjmg", retomada="tjmg_acordaos")
+        """
+        inp = InputBaixarAcordaosTJMG(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_em_lote(
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.id_acordao, inp.diretorio),
+            LOTE_ACORDAOS,
+            Chamada("TJMG", "TJMGScraper.baixar_acordaos"),
+            inp=inp,
+        )
 
     def _download_cposg(self, id_cnj: str | Iterable[str], kwargs: dict[str, Any], metodo: str) -> list[dict] | str:
         """Corpo comum de :meth:`cposg_download` e :meth:`cposg`; com ``retomada``, devolve a pasta.
