@@ -466,6 +466,7 @@ Filtros de `InputCJSGTJSC`, passados por `**kwargs`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` inclui a ementa; `None` usa o padrão.
 * `processo` (`str | None`, padrão `None`).
+* `tipo_documento` (`str | list[str] | None`, padrão `None`). Tipos de documento, [pelo nome da opção](api-conventions.md#id1): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 <a id="inputcjpgtjsp"></a>
 

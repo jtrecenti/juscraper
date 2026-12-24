@@ -4,7 +4,7 @@ Referência completa do raspador do TJSC. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjsc.client.TJSCScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)]
+Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)]
 
 Raspador do Tribunal de Justiça de Santa Catarina (TJSC).
 
@@ -38,19 +38,21 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)
 
-#### perfis_http *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[[Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=True, expect_json=False)}*
+#### perfis_http *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[[Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=True, expect_json=False)}*
 
 O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o `HTTPScraper` não
 repete sozinho nessa queda (#440); o perfil liga a nova tentativa.
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Configura o raspador.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes do perfil HTTP `cjsg`.
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `cjsg` e `acordao`.
 * **Tipo de retorno:**
   None
 
@@ -78,6 +80,12 @@ Busca jurisprudência no TJSC.
   : `ementa`, e `classe` sai sem o código do portal (`ApCiv -
     Apelação` vira `Apelação`). `data_julgamento` sai vazia
     quando o portal grava 01/01/1900 no lugar da que falta.
+    `tipo_documento` traz o tipo como o portal o escreve, e
+    `id_jurisprudencia`, o código que [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos)
+    recebe. Nos acórdãos, `decisao` é só o parágrafo do
+    resultado, e o texto inteiro vem por [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos);
+    nas monocráticas, nas sentenças e nos despachos, é o texto da
+    decisão.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -88,6 +96,91 @@ Busca jurisprudência no TJSC.
 >>> tjsc = jus.scraper("tjsc")
 >>> df = tjsc.cjsg("dano moral", paginas=1,
 ...                data_publicacao_inicio="2024-01-01")
+```
+
+#### baixar_acordao(id_jurisprudencia, diretorio=None)
+
+Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.
+
+O botão “Exibir inteiro teor do documento” leva a uma página HTML
+(ISO-8859-1), e não a um PDF. No acórdão do eproc, ela traz o
+relatório, o voto, a ementa com o acórdão e o extrato da ata. O arquivo
+é gravado como veio; o texto sai, por exemplo, com
+`juscraper.common.texto.html_para_texto`. Serve a todos os tipos de
+documento, também às monocráticas e às sentenças.
+
+Um pedido por documento, a `sleep_time` segundos ou mais do anterior.
+O arquivo que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **id_jurisprudencia** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_jurisprudencia` do [`cjsg()`](#juscraper.courts.tjsc.client.TJSCScraper.cjsg), em
+    texto: são até 30 dígitos, que um número arredonda.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjsc.client.TJSCScraper.download_path). O
+    HTML vai para `<diretorio>/acordaos/<id_jurisprudencia>.html`.
+* **Levanta:**
+  * **EntradaInvalidaError** – `id_jurisprudencia` vazio ou fora da forma
+        do portal; antes do pedido. Subclasse de `ValueError`.
+  * **DocumentoIndisponivelError** – O portal respondeu que o conteúdo não
+        está disponível para visualização; nada é gravado.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu com outra página, como a
+        de erro, que ele dá também ao id que não conhece.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O portal pediu a verificação de segurança
+        (CAPTCHA).
+* **Retorna:**
+  Caminho do HTML gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsc = jus.scraper("tjsc")
+>>> df = tjsc.cjsg("dano moral", paginas=1)
+>>> caminho = tjsc.baixar_acordao(df["id_jurisprudencia"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao).
+
+Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
+em `diretorio` não faz pedido, e a falha de uma linha não interrompe
+o lote.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjsc.client.TJSCScraper.cjsg), ou tabela com a coluna
+    `id_jurisprudencia`. Ao ler a tabela de um CSV, use
+    `dtype={"id_jurisprudencia": str}`: como número, o id perde
+    dígitos.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjsc.client.TJSCScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida`, `nao_encontrado` (o
+    portal diz que o conteúdo não está disponível),
+    `resposta_inesperada` ou um motivo de rede de
+    `MOTIVOS_FALHA`, num
+    `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
+    `erro_de_gravacao` encerra o lote, e as linhas seguintes saem
+    com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsc = jus.scraper("tjsc")
+>>> df = tjsc.cjsg("dano moral", paginas=1)
+>>> df = tjsc.baixar_acordaos(df, diretorio="tjsc", retomada="tjsc_acordaos")
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -129,12 +222,34 @@ Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjsc.client.TJSC
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -153,6 +268,34 @@ Filtros de `TJSCScraper.cjsg()`.
 `inteiro_teor` inclui a ementa; `None` usa o padrão.
 
 #### *field* processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* tipo_documento *: NomeOuLista* *= None*
+
+Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fb5bd9cca40>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjsc.schemas.InputBaixarAcordaosTJSC
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJSCScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 

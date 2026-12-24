@@ -1,6 +1,6 @@
 # TJSC: Tribunal de Justiça de Santa Catarina
 
-O que o juscraper coleta do TJSC: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,9 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](../reference/tjsc.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg) | Busca jurisprudência no TJSC. |
+| Método                                                                                                                    | O que faz                                                                      |
+|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjsc.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg)                       | Busca jurisprudência no TJSC.                                                  |
+| [`baixar_acordao`](../reference/tjsc.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve. |
+| [`baixar_acordaos`](../reference/tjsc.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
 
 ## O site que o juscraper consulta
 

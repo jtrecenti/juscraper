@@ -691,7 +691,7 @@
 <li><p><strong>TSE.</strong> A busca sem a verificação anti-robô (um token do hCaptcha, de uso único), ou com um token já usado, volta com sinal de sucesso, contagem zero, lista vazia e a mensagem “Falha na verificação antirrobô.” num campo que a tela não mostra como erro (22/12/2026). O juscraper gera um token novo por página num Chrome comum e, se a recusa se repete, interrompe a coleta com erro (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/378">#378</a>). Como o token é de uso único, o pedido que volta com erro do servidor (HTTP 429 ou 5xx) não é reenviado igual: o servidor pode ter gasto o token antes de falhar, e o mesmo pedido voltaria recusado pelo antirrobô. O juscraper repete a página com um token novo e, se o erro persiste, interrompe a coleta com um erro que diz que a falha foi do servidor.</p></li>
 <li><p><strong>TJMS.</strong> A consulta de processos de 1º grau sem a verificação anti-robô (um token do reCAPTCHA v3, de uso único, e um código que o portal dá à sessão) devolve o formulário da busca, sem o processo, às vezes com o aviso “ocorreu um problema de validação” e às vezes sem aviso nenhum. O código pedido numa sessão não vale em outra. A verificação dá uma nota ao navegador e a nota cai com a pressa: em 23/12/2026, num Chrome comum, 40 de 40 buscas com 4 s entre elas deram certo, e 1 de 10 em rajada. O juscraper gera um token por busca num Chrome comum, no máximo um a cada 3 s, tenta outro quando o portal recusa e, se a recusa se repete, interrompe a coleta com o motivo <code class="docutils literal notranslate"><span class="pre">captcha_esgotado</span></code>.</p></li>
 <li><p><strong>TJTO.</strong> Depois de cerca de 7 buscas seguidas, o firewall (o filtro de acesso que protege o site) responde com uma página vazia. O inteiro teor das decisões conta junto com as buscas: em 24/12/2026, com 2 minutos entre os pedidos, o 6º pedido de inteiro teor do mesmo IP já recebeu a página vazia. O inteiro teor que o portal não conhece também volta como página vazia, mas com sinal de sucesso.</p></li>
-<li><p><strong>STM e TJSC.</strong> Servem a página de bloqueio (“Request Rejected” no STM; “Verificação de segurança”, com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador.</p></li>
+<li><p><strong>STM e TJSC.</strong> Servem a página de bloqueio (“Request Rejected” no STM; “Verificação de segurança”, com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador. No inteiro teor, o TJSC também responde com sinal de sucesso quando não entrega o documento: “Conteúdo Indisponível”, para decisões que a própria busca lista, e “Falha no processamento da solicitação”, para o código que não conhece (24/12/2026).</p></li>
 <li><p><strong>TJRS e TJMG.</strong> O erro do motor de busca vem dentro de uma resposta de sucesso. No TJMG, toda busca sem data respondia “ORA-20000: Oracle Text error”, em 8 de 8 tentativas (novembro de 2026).</p></li>
 <li><p><strong>TJRO.</strong> Desde 30/11/2026, o firewall responde com a página “STIC - Página Bloqueada” (“Seu acesso a esta página foi bloqueado por suspeita de robotização”), também com sinal de sucesso, a todo programa que não se apresenta como navegador. O programa que se apresenta como navegador passa, mas depois de cerca de 30 consultas em um minuto a conexão inteira fica bloqueada por 4 a 5 minutos, inclusive para quem usa o site no navegador. Depois do primeiro bloqueio, 6 consultas espaçadas bastaram para bloquear de novo, mesmo após 15 minutos de pausa. O limite continuava baixo 4 horas depois: a 6ª consulta, com 3 segundos entre elas, foi bloqueada (18/12/2026). Em 16/12/2026, quem se apresentava como navegador sem os demais dados que a página do tribunal envia recebeu, também com sinal de sucesso, uma página que só um navegador consegue resolver (um desafio em JavaScript), no lugar dos resultados; dois dias depois, o mesmo pedido recebia os resultados.</p></li>
 <li><p><strong>TJPI.</strong> A busca sem termo volta com sinal de sucesso e só a moldura da página: sem resultados e sem o aviso de “nenhum resultado”.</p></li>
@@ -997,6 +997,69 @@
 <p>Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1301">#1301</a> (medição de 23/12/2026) e <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1325">#1325</a> (o texto das decisões do eproc, 24/12/2026). O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRS procura na ementa, como o site, e no inteiro teor com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p>
 </section>
+<section id="decisoes-que-a-busca-na-ementa-nao-mostra">
+<h3>Decisões que a busca na ementa não mostra<a class="headerlink" href="#decisoes-que-a-busca-na-ementa-nao-mostra" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> O formulário de jurisprudência do TJSC deixa escolher entre procurar na ementa e procurar no inteiro teor, e tem um filtro com 11 tipos de documento, de acórdãos a sentenças. As decisões monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa. Na busca pela ementa, eles não aparecem, mesmo quando o tipo é escolhido no filtro.</p>
+<p><strong>Por que passa despercebido.</strong> O filtro aceita o tipo e responde com sucesso, com poucas decisões ou com “0 documentos encontrados”, igual à busca que de fato não achou nada.</p>
+<p><strong>O efeito na pesquisa.</strong> Quem procura monocráticas na ementa conclui que há poucas, quase todas antigas. Decisões com a palavra “direito”, medidas em 24/12/2026:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tipo de documento</p></th>
+<th class="head text-right"><p>Busca na ementa</p></th>
+<th class="head text-right"><p>Busca no inteiro teor</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Acórdãos do Tribunal de Justiça</p></td>
+<td class="text-right"><p>707.645</p></td>
+<td class="text-right"><p>2.239.149</p></td>
+</tr>
+<tr class="row-odd"><td><p>Decisões Monocráticas do Tribunal de Justiça</p></td>
+<td class="text-right"><p>13.344</p></td>
+<td class="text-right"><p>981.883</p></td>
+</tr>
+<tr class="row-even"><td><p>Despachos/Decisões da Vice-Presidência</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>186.293</p></td>
+</tr>
+<tr class="row-odd"><td><p>Acórdãos das Turmas Recursais</p></td>
+<td class="text-right"><p>94.614</p></td>
+<td class="text-right"><p>273.117</p></td>
+</tr>
+<tr class="row-even"><td><p>Decisões Monocráticas das Turmas Recursais</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>48.777</p></td>
+</tr>
+<tr class="row-odd"><td><p>Acórdãos das Turmas de Uniformização</p></td>
+<td class="text-right"><p>397</p></td>
+<td class="text-right"><p>1.028</p></td>
+</tr>
+<tr class="row-even"><td><p>Decisões Monocráticas das Turmas de Uniformização</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>397</p></td>
+</tr>
+<tr class="row-odd"><td><p>Acórdãos do Conselho da Magistratura</p></td>
+<td class="text-right"><p>495</p></td>
+<td class="text-right"><p>1.782</p></td>
+</tr>
+<tr class="row-even"><td><p>Sentenças</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>77.583</p></td>
+</tr>
+<tr class="row-odd"><td><p>Despachos/Decisões do Primeiro Grau</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>152.308</p></td>
+</tr>
+<tr class="row-even"><td><p>Termos de Audiência do Primeiro Grau</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>3.825</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1332">#1332</a>. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSC procura na ementa, e no inteiro teor com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>; o filtro <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> recebe os nomes da tabela.</p>
+</section>
 <section id="resposta-que-pesa-mais-que-o-conteudo">
 <h3>Resposta que pesa mais que o conteúdo<a class="headerlink" href="#resposta-que-pesa-mais-que-o-conteudo" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que os sistemas fazem.</strong> O TJRS manda o inteiro teor de cada decisão duas vezes na mesma resposta, em dois campos, além de 1,7 MB de contagens auxiliares por página. Uma página de 10 decisões chega a 13,9 MB. No TJSC, uma página de 10 decisões tem cerca de 2,2 MB, e o portal ignora o pedido de páginas maiores (sondagem de 30/11/2026).</p>
@@ -1155,6 +1218,7 @@
 <li><a class="reference internal" href="#registros-que-nao-sao-do-tribunal">Registros que não são do tribunal</a></li>
 <li><a class="reference internal" href="#tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-so-uma-parte-das-decisoes">Tribunal que troca de sistema: a busca antiga continua no ar, com só uma parte das decisões</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-nao-le-as-decisoes-do-sistema-novo">Busca no inteiro teor que não lê as decisões do sistema novo</a></li>
+<li><a class="reference internal" href="#decisoes-que-a-busca-na-ementa-nao-mostra">Decisões que a busca na ementa não mostra</a></li>
 <li><a class="reference internal" href="#resposta-que-pesa-mais-que-o-conteudo">Resposta que pesa mais que o conteúdo</a></li>
 <li><a class="reference internal" href="#identificador-que-nao-identifica">Identificador que não identifica</a></li>
 <li><a class="reference internal" href="#o-que-e-publico-no-processo-nao-e-aleatorio">O que é público no processo não é aleatório</a></li>
