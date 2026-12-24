@@ -573,10 +573,39 @@ baixa as 1.000 primeiras páginas, com aviso.</p>
     mensagem, o intervalo ou as páginas que faltam.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Retorna<span class="colon">:</span></dt>
-<dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por documento; <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> é a chave dele no portal.</dt><dd><p>O portal indexa algumas decisões duas vezes, com conteúdo igual:
-as linhas só diferem em <code class="docutils literal notranslate"><span class="pre">id_documento</span></code>, e nenhuma é removida.
+<dt class="field-even">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>)</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p>O filtro <code class="docutils literal notranslate"><span class="pre">tipo</span></code> escolhe os documentos: o padrão, <code class="docutils literal notranslate"><span class="pre">[&quot;EMENTA&quot;]</span></code>,
+traz só as ementas. O documento inteiro vem com <code class="docutils literal notranslate"><span class="pre">ACÓRDÃO</span></code>,
+<code class="docutils literal notranslate"><span class="pre">DECISÃO</span></code> (monocrática), <code class="docutils literal notranslate"><span class="pre">SENTENÇA</span></code> ou <code class="docutils literal notranslate"><span class="pre">VOTO</span></code>, cada documento
+numa linha, como <code class="docutils literal notranslate"><span class="pre">tipo=[&quot;EMENTA&quot;,</span> <span class="pre">&quot;ACÓRDÃO&quot;]</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>Uma linha por documento; <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> é a chave dele no portal.</dt><dd><p>A ementa sai em <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, só nas linhas do tipo <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code>;
+o documento inteiro dos outros tipos, do cabeçalho à
+assinatura, sai em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto puro.
+Os ids são numerados à parte em cada <code class="docutils literal notranslate"><span class="pre">sistema_origem</span></code>.
+<code class="docutils literal notranslate"><span class="pre">id_processo</span></code> é o mesmo em todos os documentos do processo
+no sistema, e o <code class="docutils literal notranslate"><span class="pre">id_documento_principal</span></code> da ementa e do voto
+é o <code class="docutils literal notranslate"><span class="pre">id_processo_documento</span></code> do acórdão a que eles pertencem:
+<code class="docutils literal notranslate"><span class="pre">ementas.merge(acordaos,</span> <span class="pre">left_on=[&quot;sistema_origem&quot;,</span>
+<span class="pre">&quot;id_documento_principal&quot;],</span> <span class="pre">right_on=[&quot;sistema_origem&quot;,</span>
+<span class="pre">&quot;id_processo_documento&quot;])</span></code> põe cada ementa ao lado do seu
+acórdão. Os três ids são inteiros, e <code class="docutils literal notranslate"><span class="pre">id_documento_principal</span></code>
+vem vazio (<code class="docutils literal notranslate"><span class="pre">&lt;NA&gt;</span></code>) nos demais tipos.
+O portal indexa algumas decisões duas vezes, com conteúdo igual:
+as linhas só diferem em <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> e
+<code class="docutils literal notranslate"><span class="pre">id_processo_documento</span></code>, e nenhuma é removida.
 <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> só vem nos documentos do sistema antigo
 (<code class="docutils literal notranslate"><span class="pre">sistema_origem</span></code> <code class="docutils literal notranslate"><span class="pre">SDSG_ACORDAO</span></code> e <code class="docutils literal notranslate"><span class="pre">SDSG_DECISAO</span></code>): nos do
 PJe, o que inclui toda ementa, o tipo padrão, o portal não a
@@ -585,15 +614,15 @@ informa, e ela sai vazia (<code class="docutils literal notranslate"><span class
 </dl>
 </p>
 </dd>
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
+<dt class="field-even">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
 <li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>)</p></li>
 </ul>
 </dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
 </dd>
 </dl>
 <p class="rubric">Exemplo</p>
@@ -601,6 +630,8 @@ informa, e ela sai vazia (<code class="docutils literal notranslate"><span class
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tjro</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjro"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2024-01-01"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">acordaos</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="p">[</span><span class="s2">"ACÓRDÃO"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">acordaos</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -687,11 +718,11 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjro.schemas.InputCJSGTJRO.tipo">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjro.schemas.InputCJSGTJRO.tipo" title="Link para esta definição">¶</a></dt>
-<dd><p>Tipos de documento, em maiúsculas e com acento: <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code> (sem valor), <code class="docutils literal notranslate"><span class="pre">ACÓRDÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">DECISÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">SENTENÇA</span></code> e <code class="docutils literal notranslate"><span class="pre">VOTO</span></code>. <code class="docutils literal notranslate"><span class="pre">ACORDAO</span></code> ou <code class="docutils literal notranslate"><span class="pre">ementa</span></code> devolvem zero resultados.</p>
+<dd><p>Tipos de documento, em maiúsculas e com acento: <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code> (sem valor), <code class="docutils literal notranslate"><span class="pre">ACÓRDÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">DECISÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">SENTENÇA</span></code> e <code class="docutils literal notranslate"><span class="pre">VOTO</span></code>. <code class="docutils literal notranslate"><span class="pre">ACORDAO</span></code> ou <code class="docutils literal notranslate"><span class="pre">ementa</span></code> devolvem zero resultados. Os tipos que não são <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code> trazem o documento inteiro, na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fbef1bf6160&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac3160a160&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -735,7 +766,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fbef1bf6160&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac3160a160&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

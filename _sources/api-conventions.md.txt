@@ -638,6 +638,74 @@ A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes d
 mudança, elas continuam com `numero_processo`, e só as páginas novas trazem
 `processo`: colete numa pasta nova ou junte as duas colunas como acima.
 
+### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
+
+O filtro `tipo` do TJRO escolhe os documentos: `EMENTA` (o padrão),
+`ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`. O portal manda o texto de todos no
+mesmo campo, e o parser o punha sempre na coluna `ementa`. Com
+`tipo=["ACÓRDÃO"]`, `ementa` trazia o acórdão inteiro: o cabeçalho com as
+partes, o relatório, o voto, a ementa e a assinatura do relator.
+
+Agora a ementa sai em `ementa` só nas linhas do tipo `EMENTA`. Nas dos outros
+tipos, o documento inteiro sai na coluna nova `inteiro_teor`, e `ementa` fica
+vazia (`None`). Quem usa o `tipo` padrão não vê diferença. Não há ciclo de
+deprecação: a coluna não tem como avisar quem a lê, e manter o texto nas duas
+colunas duplicaria o dado.
+
+Três colunas novas, inteiras, ligam os documentos de um processo:
+`id_processo`, o mesmo em todos eles, e `id_processo_documento` e
+`id_documento_principal`. O `id_documento_principal` da ementa e do voto é o
+`id_processo_documento` do acórdão. Cada sistema do tribunal
+(`sistema_origem`: o PJe, `PJESG`, e o antigo, `SDSG_ACORDAO`...) numera os
+seus documentos e processos, e o mesmo número pode aparecer nos dois: junte
+pelo sistema e pelo id.
+
+```python
+tjro = jus.scraper("tjro")
+df = tjro.cjsg("dano moral", paginas=1, tipo=["EMENTA", "ACÓRDÃO"])
+
+# Antes
+df.loc[df["tipo"] == "ACÓRDÃO", "ementa"]  # o acórdão inteiro
+
+# Depois
+df.loc[df["tipo"] == "ACÓRDÃO", "inteiro_teor"]
+
+# Para voltar a ter o texto de todos os tipos numa coluna só
+df["texto"] = df["ementa"].fillna(df["inteiro_teor"])
+
+# Cada ementa ao lado do seu acórdão
+ementas = df[df["tipo"] == "EMENTA"]
+acordaos = df[df["tipo"] == "ACÓRDÃO"]
+pares = ementas.merge(
+    acordaos[["sistema_origem", "id_processo_documento", "inteiro_teor"]],
+    left_on=["sistema_origem", "id_documento_principal"],
+    right_on=["sistema_origem", "id_processo_documento"],
+    suffixes=("", "_acordao"),
+)
+```
+
+A ementa e o acórdão de um mesmo processo podem cair em páginas diferentes da
+busca, ou só um deles casar com o termo. Para ter os dois, busque pelo número
+do processo (`numero_processo=`) com os dois tipos.
+
+A pasta de `retomada` guarda as páginas já lidas, como tabelas. Numa pasta
+começada antes da mudança, elas continuam com o texto em `ementa`, sem
+`inteiro_teor` e sem as três colunas de id, e as colunas que só as páginas
+novas trazem vão para o fim da tabela. Colete numa pasta nova ou mova o texto
+dessas linhas:
+
+```python
+df = tjro.cjsg_parse("pasta")
+# As colunas de agora, na ordem de agora; as que faltam entram vazias.
+df = df.reindex(columns=tjro.cjsg_parse([]).columns)
+antigas = df["tipo"].ne("EMENTA") & df["inteiro_teor"].isna()
+df["inteiro_teor"] = df["inteiro_teor"].astype(object).mask(antigas, df["ementa"])
+df["ementa"] = df["ementa"].mask(antigas)
+```
+
+As três colunas de id só vêm nas páginas novas: para ligar as ementas aos
+acórdãos das páginas antigas, colete de novo.
+
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
 Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só

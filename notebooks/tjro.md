@@ -21,11 +21,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(10, 13)
-```
-
-```myst-ansi
-Baixando páginas TJRO: 100%|██████████| 1/1 [00:00<00:00, 21290.88it/s]
+(10, 17)
 ```
 
 ## Baixar e ler em etapas separadas
@@ -41,11 +37,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 13)
-```
-
-```myst-ansi
-Baixando páginas TJRO: 100%|██████████| 1/1 [00:00<00:00, 16384.00it/s]
+(10, 17)
 ```
 
 ## Ver uma ementa
@@ -58,6 +50,36 @@ print(df['ementa'].iloc[0][:300])
 Ementa:
 DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇÃO INDEVIDA EM ÓRGÃO DE PROTEÇÃO AO CRÉDITO. EXISTÊNCIA DE APONTAMENTO PRÉVIO LEGÍTIMO. INCIDÊNCIA DA SÚMULA 385 DO STJ. SENTENÇA MANTIDA. RECURSO NÃO PROVIDO.
 1. Recurso Inominado interposto pelo autor em face da s
+```
+
+## O documento inteiro
+
+O filtro `tipo` escolhe os documentos: `EMENTA` (o padrão), `ACÓRDÃO`, `DECISÃO` (monocrática), `SENTENÇA` e `VOTO`, sempre em maiúsculas e com acento. Cada documento vem numa linha. A ementa sai na coluna `ementa`; o documento inteiro dos outros tipos, do cabeçalho à assinatura, sai em `inteiro_teor`.
+
+Para ter a ementa e o acórdão de um processo, busque pelo número com os dois tipos. O `id_documento_principal` da ementa é o `id_processo_documento` do acórdão. Cada sistema do tribunal (`sistema_origem`) numera os seus documentos, e por isso as duas linhas se juntam pelo sistema e pelo id.
+
+```ipython3
+docs = tjro.cjsg('', numero_processo='7003741-17.2026.8.22.0005', tipo=['EMENTA', 'ACÓRDÃO'])
+ementas = docs[docs['tipo'] == 'EMENTA']
+acordaos = docs[docs['tipo'] == 'ACÓRDÃO']
+pares = ementas.merge(
+    acordaos[['sistema_origem', 'id_processo_documento', 'inteiro_teor']],
+    left_on=['sistema_origem', 'id_documento_principal'],
+    right_on=['sistema_origem', 'id_processo_documento'],
+    suffixes=('', '_acordao'),
+)
+
+print(len(pares['ementa'].iloc[0]), 'caracteres na ementa e', len(pares['inteiro_teor_acordao'].iloc[0]), 'no acórdão')
+print(pares['inteiro_teor_acordao'].iloc[0][-250:])
+```
+
+```myst-ansi
+3438 caracteres na ementa e 16925 no acórdão
+ julgamentos, em, PRELIMINAR REJEITADA. NO MÉRITO, RECURSO NÃO PROVIDO, COM ADEQUAÇÃO DE OFÍCIOS DOS CONSECTÁRIOS LEGAIS, NOS TERMOS DO VOTO DO RELATOR, POR UNANIMIDADE.
+Porto Velho, 09 de novembro de 2026
+Juiz Convocado HARUO MIZUSAKI
+Relator
+Rodapé
 ```
 
 ## Filtros
@@ -79,15 +101,11 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 13)
-```
-
-```myst-ansi
-Baixando páginas TJRO: 100%|██████████| 1/1 [00:00<00:00, 23831.27it/s]
+(10, 17)
 ```
 
 ## Linhas repetidas
 
 Às vezes o portal indexa a mesma decisão duas vezes, como dois documentos com identificadores diferentes (`_id` e `id_processo_documento` na resposta bruta) e conteúdo idêntico. Os dois voltam na busca, um ao lado do outro; por isso, `cjsg` pode devolver linhas iguais em todas as colunas. Quando o par cai na divisa entre duas páginas, a linha repetida aparece em duas páginas seguidas. Medição de 16/11/2026: 4 pares assim nos primeiros 400 resultados de `'dano moral'`, sem nenhum `_id` repetido.
 
-O raspador devolve o que o portal devolve. A coluna `id_documento` traz o `_id` de cada documento, e assim as duas linhas de um par só diferem nela: um `id_documento` repetido seria o mesmo documento baixado duas vezes, e linhas iguais com identificadores diferentes são duplicatas do próprio portal. Se você precisa de uma linha por decisão, tire as duplicatas com `df.drop_duplicates(subset=df.columns.drop('id_documento'))`.
+O raspador devolve o que o portal devolve. A coluna `id_documento` traz o `_id` de cada documento, e `id_processo_documento`, o número do documento; as duas linhas de um par só diferem nessas duas colunas. Um `id_documento` repetido seria o mesmo documento baixado duas vezes, e linhas iguais com identificadores diferentes são duplicatas do próprio portal. Se você precisa de uma linha por decisão, tire as duplicatas com `df.drop_duplicates(subset=df.columns.drop(['id_documento', 'id_processo_documento']))`.

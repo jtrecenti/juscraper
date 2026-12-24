@@ -497,10 +497,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 13)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRO: 100%|██████████| 1/1 [00:00&lt;00:00, 21290.88it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 17)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -531,8 +528,12 @@
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>ementa</th>
+      <th>inteiro_teor</th>
       <th>grau_jurisdicao</th>
       <th>sistema_origem</th>
+      <th>id_processo</th>
+      <th>id_processo_documento</th>
+      <th>id_documento_principal</th>
       <th>id_documento</th>
     </tr>
   </thead>
@@ -549,8 +550,12 @@
       <td>2025-04-15</td>
       <td>NaT</td>
       <td>Ementa:\nDIREITO DO CONSUMIDOR. RECURSO INOMIN...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>443522</td>
+      <td>27718444</td>
+      <td>27718440</td>
       <td>27718444-PJESG</td>
     </tr>
     <tr>
@@ -565,8 +570,12 @@
       <td>2025-03-27</td>
       <td>NaT</td>
       <td>EMENTA\nDIREITO DO CONSUMIDOR. RECURSO DE APEL...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>437856</td>
+      <td>27477641</td>
+      <td>27477593</td>
       <td>27477641-PJESG</td>
     </tr>
     <tr>
@@ -581,8 +590,12 @@
       <td>2026-05-15</td>
       <td>NaT</td>
       <td>EMENTA\nTURMA RECURSAL. RECURSO INOMINADO. DIR...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>524994</td>
+      <td>31782710</td>
+      <td>31782665</td>
       <td>31782710-PJESG</td>
     </tr>
   </tbody>
@@ -604,10 +617,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 13)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRO: 100%|██████████| 1/1 [00:00&lt;00:00, 16384.00it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 17)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -638,8 +648,12 @@
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>ementa</th>
+      <th>inteiro_teor</th>
       <th>grau_jurisdicao</th>
       <th>sistema_origem</th>
+      <th>id_processo</th>
+      <th>id_processo_documento</th>
+      <th>id_documento_principal</th>
       <th>id_documento</th>
     </tr>
   </thead>
@@ -656,8 +670,12 @@
       <td>2025-04-15</td>
       <td>NaT</td>
       <td>Ementa:\nDIREITO DO CONSUMIDOR. RECURSO INOMIN...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>443522</td>
+      <td>27718444</td>
+      <td>27718440</td>
       <td>27718444-PJESG</td>
     </tr>
     <tr>
@@ -672,8 +690,12 @@
       <td>2025-03-27</td>
       <td>NaT</td>
       <td>EMENTA\nDIREITO DO CONSUMIDOR. RECURSO DE APEL...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>437856</td>
+      <td>27477641</td>
+      <td>27477593</td>
       <td>27477641-PJESG</td>
     </tr>
     <tr>
@@ -688,8 +710,12 @@
       <td>2026-05-15</td>
       <td>NaT</td>
       <td>EMENTA\nTURMA RECURSAL. RECURSO INOMINADO. DIR...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>524994</td>
+      <td>31782710</td>
+      <td>31782665</td>
       <td>31782710-PJESG</td>
     </tr>
   </tbody>
@@ -714,6 +740,39 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
 </div>
 </div>
 </section>
+<section id="o-documento-inteiro">
+<h2>O documento inteiro<a class="headerlink" href="#o-documento-inteiro" title="Link para este cabeçalho">¶</a></h2>
+<p>O filtro <code class="docutils literal notranslate"><span class="pre">tipo</span></code> escolhe os documentos: <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code> (o padrão), <code class="docutils literal notranslate"><span class="pre">ACÓRDÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">DECISÃO</span></code> (monocrática), <code class="docutils literal notranslate"><span class="pre">SENTENÇA</span></code> e <code class="docutils literal notranslate"><span class="pre">VOTO</span></code>, sempre em maiúsculas e com acento. Cada documento vem numa linha. A ementa sai na coluna <code class="docutils literal notranslate"><span class="pre">ementa</span></code>; o documento inteiro dos outros tipos, do cabeçalho à assinatura, sai em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p>
+<p>Para ter a ementa e o acórdão de um processo, busque pelo número com os dois tipos. O <code class="docutils literal notranslate"><span class="pre">id_documento_principal</span></code> da ementa é o <code class="docutils literal notranslate"><span class="pre">id_processo_documento</span></code> do acórdão. Cada sistema do tribunal (<code class="docutils literal notranslate"><span class="pre">sistema_origem</span></code>) numera os seus documentos, e por isso as duas linhas se juntam pelo sistema e pelo id.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">docs</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s1">''</span><span class="p">,</span> <span class="n">numero_processo</span><span class="o">=</span><span class="s1">'7003741-17.2026.8.22.0005'</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="p">[</span><span class="s1">'EMENTA'</span><span class="p">,</span> <span class="s1">'ACÓRDÃO'</span><span class="p">])</span>
+<span class="n">ementas</span> <span class="o">=</span> <span class="n">docs</span><span class="p">[</span><span class="n">docs</span><span class="p">[</span><span class="s1">'tipo'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'EMENTA'</span><span class="p">]</span>
+<span class="n">acordaos</span> <span class="o">=</span> <span class="n">docs</span><span class="p">[</span><span class="n">docs</span><span class="p">[</span><span class="s1">'tipo'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'ACÓRDÃO'</span><span class="p">]</span>
+<span class="n">pares</span> <span class="o">=</span> <span class="n">ementas</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span>
+    <span class="n">acordaos</span><span class="p">[[</span><span class="s1">'sistema_origem'</span><span class="p">,</span> <span class="s1">'id_processo_documento'</span><span class="p">,</span> <span class="s1">'inteiro_teor'</span><span class="p">]],</span>
+    <span class="n">left_on</span><span class="o">=</span><span class="p">[</span><span class="s1">'sistema_origem'</span><span class="p">,</span> <span class="s1">'id_documento_principal'</span><span class="p">],</span>
+    <span class="n">right_on</span><span class="o">=</span><span class="p">[</span><span class="s1">'sistema_origem'</span><span class="p">,</span> <span class="s1">'id_processo_documento'</span><span class="p">],</span>
+    <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s1">''</span><span class="p">,</span> <span class="s1">'_acordao'</span><span class="p">),</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">pares</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="s1">'caracteres na ementa e'</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">pares</span><span class="p">[</span><span class="s1">'inteiro_teor_acordao'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="s1">'no acórdão'</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">pares</span><span class="p">[</span><span class="s1">'inteiro_teor_acordao'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="o">-</span><span class="mi">250</span><span class="p">:])</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>3438 caracteres na ementa e 16925 no acórdão
+ julgamentos, em, PRELIMINAR REJEITADA. NO MÉRITO, RECURSO NÃO PROVIDO, COM ADEQUAÇÃO DE OFÍCIOS DOS CONSECTÁRIOS LEGAIS, NOS TERMOS DO VOTO DO RELATOR, POR UNANIMIDADE.
+Porto Velho, 09 de novembro de 2026
+Juiz Convocado HARUO MIZUSAKI
+Relator
+Rodapé
+</pre></div>
+</div>
+</div>
+</div>
+</section>
 <section id="filtros">
 <h2>Filtros<a class="headerlink" href="#filtros" title="Link para este cabeçalho">¶</a></h2>
 <p>Filtros disponíveis: <code class="docutils literal notranslate"><span class="pre">tipo</span></code> (lista), <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador_colegiado</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">instancia</span></code>, <code class="docutils literal notranslate"><span class="pre">termo_exato</span></code> (bool, isto é, <code class="docutils literal notranslate"><span class="pre">True</span></code> ou <code class="docutils literal notranslate"><span class="pre">False</span></code>) e o intervalo de datas <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> / <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>.</p>
@@ -733,10 +792,7 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 13)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRO: 100%|██████████| 1/1 [00:00&lt;00:00, 23831.27it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 17)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -767,8 +823,12 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>ementa</th>
+      <th>inteiro_teor</th>
       <th>grau_jurisdicao</th>
       <th>sistema_origem</th>
+      <th>id_processo</th>
+      <th>id_processo_documento</th>
+      <th>id_documento_principal</th>
       <th>id_documento</th>
     </tr>
   </thead>
@@ -785,8 +845,12 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
       <td>2024-05-31</td>
       <td>NaT</td>
       <td>EMENTA\nPRELIMINAR DE INÉPCIA DA INICIAL. PREL...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>401952</td>
+      <td>24144524</td>
+      <td>24144557</td>
       <td>24144524-PJESG</td>
     </tr>
     <tr>
@@ -801,8 +865,12 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
       <td>2024-06-30</td>
       <td>NaT</td>
       <td>EMENTA\nRECURSO INOMINADO. OFENSA. DANOS MORAI...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>412851</td>
+      <td>24511296</td>
+      <td>24511294</td>
       <td>24511296-PJESG</td>
     </tr>
     <tr>
@@ -817,8 +885,12 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
       <td>2024-06-17</td>
       <td>NaT</td>
       <td>EMENTA\nTURMA RECURSAL. RECURSO INOMINADO. CON...</td>
+      <td>None</td>
       <td>2</td>
       <td>PJESG</td>
+      <td>365108</td>
+      <td>24356554</td>
+      <td>24356523</td>
       <td>24356554-PJESG</td>
     </tr>
   </tbody>
@@ -829,7 +901,7 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
 <section id="linhas-repetidas">
 <h2>Linhas repetidas<a class="headerlink" href="#linhas-repetidas" title="Link para este cabeçalho">¶</a></h2>
 <p>Às vezes o portal indexa a mesma decisão duas vezes, como dois documentos com identificadores diferentes (<code class="docutils literal notranslate"><span class="pre">_id</span></code> e <code class="docutils literal notranslate"><span class="pre">id_processo_documento</span></code> na resposta bruta) e conteúdo idêntico. Os dois voltam na busca, um ao lado do outro; por isso, <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> pode devolver linhas iguais em todas as colunas. Quando o par cai na divisa entre duas páginas, a linha repetida aparece em duas páginas seguidas. Medição de 16/11/2026: 4 pares assim nos primeiros 400 resultados de <code class="docutils literal notranslate"><span class="pre">'dano</span> <span class="pre">moral'</span></code>, sem nenhum <code class="docutils literal notranslate"><span class="pre">_id</span></code> repetido.</p>
-<p>O raspador devolve o que o portal devolve. A coluna <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> traz o <code class="docutils literal notranslate"><span class="pre">_id</span></code> de cada documento, e assim as duas linhas de um par só diferem nela: um <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> repetido seria o mesmo documento baixado duas vezes, e linhas iguais com identificadores diferentes são duplicatas do próprio portal. Se você precisa de uma linha por decisão, tire as duplicatas com <code class="docutils literal notranslate"><span class="pre">df.drop_duplicates(subset=df.columns.drop('id_documento'))</span></code>.</p>
+<p>O raspador devolve o que o portal devolve. A coluna <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> traz o <code class="docutils literal notranslate"><span class="pre">_id</span></code> de cada documento, e <code class="docutils literal notranslate"><span class="pre">id_processo_documento</span></code>, o número do documento; as duas linhas de um par só diferem nessas duas colunas. Um <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> repetido seria o mesmo documento baixado duas vezes, e linhas iguais com identificadores diferentes são duplicatas do próprio portal. Se você precisa de uma linha por decisão, tire as duplicatas com <code class="docutils literal notranslate"><span class="pre">df.drop_duplicates(subset=df.columns.drop(['id_documento',</span> <span class="pre">'id_processo_documento']))</span></code>.</p>
 </section>
 </section>
 
@@ -895,6 +967,7 @@ DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANO MORAL. INSCRIÇ
 <li><a class="reference internal" href="#busca-basica">Busca básica</a></li>
 <li><a class="reference internal" href="#baixar-e-ler-em-etapas-separadas">Baixar e ler em etapas separadas</a></li>
 <li><a class="reference internal" href="#ver-uma-ementa">Ver uma ementa</a></li>
+<li><a class="reference internal" href="#o-documento-inteiro">O documento inteiro</a></li>
 <li><a class="reference internal" href="#filtros">Filtros</a></li>
 <li><a class="reference internal" href="#linhas-repetidas">Linhas repetidas</a></li>
 </ul>

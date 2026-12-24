@@ -1300,6 +1300,67 @@ em que a API repete o número formatado, não mudam.</p>
 mudança, elas continuam com <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, e só as páginas novas trazem
 <code class="docutils literal notranslate"><span class="pre">processo</span></code>: colete numa pasta nova ou junte as duas colunas como acima.</p>
 </section>
+<section id="tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">
+<h3>TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>O filtro <code class="docutils literal notranslate"><span class="pre">tipo</span></code> do TJRO escolhe os documentos: <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code> (o padrão),
+<code class="docutils literal notranslate"><span class="pre">ACÓRDÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">DECISÃO</span></code>, <code class="docutils literal notranslate"><span class="pre">SENTENÇA</span></code> e <code class="docutils literal notranslate"><span class="pre">VOTO</span></code>. O portal manda o texto de todos no
+mesmo campo, e o parser o punha sempre na coluna <code class="docutils literal notranslate"><span class="pre">ementa</span></code>. Com
+<code class="docutils literal notranslate"><span class="pre">tipo=[&quot;ACÓRDÃO&quot;]</span></code>, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> trazia o acórdão inteiro: o cabeçalho com as
+partes, o relatório, o voto, a ementa e a assinatura do relator.</p>
+<p>Agora a ementa sai em <code class="docutils literal notranslate"><span class="pre">ementa</span></code> só nas linhas do tipo <code class="docutils literal notranslate"><span class="pre">EMENTA</span></code>. Nas dos outros
+tipos, o documento inteiro sai na coluna nova <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, e <code class="docutils literal notranslate"><span class="pre">ementa</span></code> fica
+vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>). Quem usa o <code class="docutils literal notranslate"><span class="pre">tipo</span></code> padrão não vê diferença. Não há ciclo de
+deprecação: a coluna não tem como avisar quem a lê, e manter o texto nas duas
+colunas duplicaria o dado.</p>
+<p>Três colunas novas, inteiras, ligam os documentos de um processo:
+<code class="docutils literal notranslate"><span class="pre">id_processo</span></code>, o mesmo em todos eles, e <code class="docutils literal notranslate"><span class="pre">id_processo_documento</span></code> e
+<code class="docutils literal notranslate"><span class="pre">id_documento_principal</span></code>. O <code class="docutils literal notranslate"><span class="pre">id_documento_principal</span></code> da ementa e do voto é o
+<code class="docutils literal notranslate"><span class="pre">id_processo_documento</span></code> do acórdão. Cada sistema do tribunal
+(<code class="docutils literal notranslate"><span class="pre">sistema_origem</span></code>: o PJe, <code class="docutils literal notranslate"><span class="pre">PJESG</span></code>, e o antigo, <code class="docutils literal notranslate"><span class="pre">SDSG_ACORDAO</span></code>…) numera os
+seus documentos e processos, e o mesmo número pode aparecer nos dois: junte
+pelo sistema e pelo id.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tjro</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjro"</span><span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="p">[</span><span class="s2">"EMENTA"</span><span class="p">,</span> <span class="s2">"ACÓRDÃO"</span><span class="p">])</span>
+
+<span class="c1"># Antes</span>
+<span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ACÓRDÃO"</span><span class="p">,</span> <span class="s2">"ementa"</span><span class="p">]</span>  <span class="c1"># o acórdão inteiro</span>
+
+<span class="c1"># Depois</span>
+<span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ACÓRDÃO"</span><span class="p">,</span> <span class="s2">"inteiro_teor"</span><span class="p">]</span>
+
+<span class="c1"># Para voltar a ter o texto de todos os tipos numa coluna só</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"texto"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"ementa"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">])</span>
+
+<span class="c1"># Cada ementa ao lado do seu acórdão</span>
+<span class="n">ementas</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"EMENTA"</span><span class="p">]</span>
+<span class="n">acordaos</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ACÓRDÃO"</span><span class="p">]</span>
+<span class="n">pares</span> <span class="o">=</span> <span class="n">ementas</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span>
+    <span class="n">acordaos</span><span class="p">[[</span><span class="s2">"sistema_origem"</span><span class="p">,</span> <span class="s2">"id_processo_documento"</span><span class="p">,</span> <span class="s2">"inteiro_teor"</span><span class="p">]],</span>
+    <span class="n">left_on</span><span class="o">=</span><span class="p">[</span><span class="s2">"sistema_origem"</span><span class="p">,</span> <span class="s2">"id_documento_principal"</span><span class="p">],</span>
+    <span class="n">right_on</span><span class="o">=</span><span class="p">[</span><span class="s2">"sistema_origem"</span><span class="p">,</span> <span class="s2">"id_processo_documento"</span><span class="p">],</span>
+    <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"_acordao"</span><span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>A ementa e o acórdão de um mesmo processo podem cair em páginas diferentes da
+busca, ou só um deles casar com o termo. Para ter os dois, busque pelo número
+do processo (<code class="docutils literal notranslate"><span class="pre">numero_processo=</span></code>) com os dois tipos.</p>
+<p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> guarda as páginas já lidas, como tabelas. Numa pasta
+começada antes da mudança, elas continuam com o texto em <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, sem
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> e sem as três colunas de id, e as colunas que só as páginas
+novas trazem vão para o fim da tabela. Colete numa pasta nova ou mova o texto
+dessas linhas:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjro</span><span class="o">.</span><span class="n">cjsg_parse</span><span class="p">(</span><span class="s2">"pasta"</span><span class="p">)</span>
+<span class="c1"># As colunas de agora, na ordem de agora; as que faltam entram vazias.</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">reindex</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="n">tjro</span><span class="o">.</span><span class="n">cjsg_parse</span><span class="p">([])</span><span class="o">.</span><span class="n">columns</span><span class="p">)</span>
+<span class="n">antigas</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"tipo"</span><span class="p">]</span><span class="o">.</span><span class="n">ne</span><span class="p">(</span><span class="s2">"EMENTA"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">object</span><span class="p">)</span><span class="o">.</span><span class="n">mask</span><span class="p">(</span><span class="n">antigas</span><span class="p">,</span> <span class="n">df</span><span class="p">[</span><span class="s2">"ementa"</span><span class="p">])</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"ementa"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"ementa"</span><span class="p">]</span><span class="o">.</span><span class="n">mask</span><span class="p">(</span><span class="n">antigas</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>As três colunas de id só vêm nas páginas novas: para ligar as ementas aos
+acórdãos das páginas antigas, colete de novo.</p>
+</section>
 <section id="modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">
 <h3>Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)<a class="headerlink" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p>Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
@@ -3360,6 +3421,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#hora-com-fuso-o-dia-e-a-hora-de-brasilia-depois-da-0-7-0">Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#construtores-verbose-e-download-path-sem-efeito-removidos">Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos</a></li>
 <li><a class="reference internal" href="#botchallengeblockederror-pede-bot-manager-depois-da-0-7-0"><code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code> pede <code class="docutils literal notranslate"><span class="pre">bot_manager</span></code> (depois da 0.7.0)</a></li>

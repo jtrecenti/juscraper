@@ -82,10 +82,35 @@ baixa as 1.000 primeiras páginas, com aviso.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, também na
         divisão por data; `.resultado` traz o que foi baixado, e a
         mensagem, o intervalo ou as páginas que faltam.
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+O filtro `tipo` escolhe os documentos: o padrão, `["EMENTA"]`,
+traz só as ementas. O documento inteiro vem com `ACÓRDÃO`,
+`DECISÃO` (monocrática), `SENTENÇA` ou `VOTO`, cada documento
+numa linha, como `tipo=["EMENTA", "ACÓRDÃO"]`.
+
 * **Retorna:**
   Uma linha por documento; `id_documento` é a chave dele no portal.
-  : O portal indexa algumas decisões duas vezes, com conteúdo igual:
-    as linhas só diferem em `id_documento`, e nenhuma é removida.
+  : A ementa sai em `ementa`, só nas linhas do tipo `EMENTA`;
+    o documento inteiro dos outros tipos, do cabeçalho à
+    assinatura, sai em `inteiro_teor`, em texto puro.
+    Os ids são numerados à parte em cada `sistema_origem`.
+    `id_processo` é o mesmo em todos os documentos do processo
+    no sistema, e o `id_documento_principal` da ementa e do voto
+    é o `id_processo_documento` do acórdão a que eles pertencem:
+    `ementas.merge(acordaos, left_on=["sistema_origem",
+    "id_documento_principal"], right_on=["sistema_origem",
+    "id_processo_documento"])` põe cada ementa ao lado do seu
+    acórdão. Os três ids são inteiros, e `id_documento_principal`
+    vem vazio (`<NA>`) nos demais tipos.
+    O portal indexa algumas decisões duas vezes, com conteúdo igual:
+    as linhas só diferem em `id_documento` e
+    `id_processo_documento`, e nenhuma é removida.
     `data_publicacao` só vem nos documentos do sistema antigo
     (`sistema_origem` `SDSG_ACORDAO` e `SDSG_DECISAO`): nos do
     PJe, o que inclui toda ementa, o tipo padrão, o portal não a
@@ -104,6 +129,8 @@ baixa as 1.000 primeiras páginas, com aviso.
 >>> tjro = jus.scraper("tjro")
 >>> df = tjro.cjsg("dano moral", paginas=1,
 ...                data_julgamento_inicio="2024-01-01")
+>>> acordaos = tjro.cjsg("dano moral", paginas=1, tipo=["ACÓRDÃO"])
+>>> acordaos["inteiro_teor"]
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -166,10 +193,10 @@ Filtros de `TJROScraper.cjsg()`.
 
 #### *field* tipo *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
 
-Tipos de documento, em maiúsculas e com acento: `EMENTA` (sem valor), `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`. `ACORDAO` ou `ementa` devolvem zero resultados.
+Tipos de documento, em maiúsculas e com acento: `EMENTA` (sem valor), `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`. `ACORDAO` ou `ementa` devolvem zero resultados. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f6829dc87c0>
+  - **func** = <function \_sem_item_vazio at 0x7f59f0aec7c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -197,7 +224,7 @@ Nome inteiro e com acento, como na coluna `classe`, como `APELAÇÃO CÍVEL`; ca
 Como `[2]` ou `[1, 2]`. Com o `tipo` padrão, só de 2º grau, `[1]` devolve zero resultados sem `SENTENÇA`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f6829dc87c0>
+  - **func** = <function \_sem_item_vazio at 0x7f59f0aec7c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* termo_exato *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
