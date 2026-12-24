@@ -9,7 +9,6 @@ import tempfile
 import warnings
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
-from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -538,11 +537,12 @@ def _parser(tribunal: str, endpoint: str, leitura: Leitura) -> Callable[..., Any
     return leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
 
 
-@cache
 def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     """Arquivo de sample -> o que o parser do endpoint devolve para ele.
 
-    Também lido por ``tests/test_contrato_colunas_busca_vazia.py``.
+    Também lido pelos contratos de saída da raiz de ``tests/``. Sem cache: o
+    mutmut liga ao parser só o teste que o chamou na coleta, e o teste que lesse
+    o resultado guardado por outro não rodaria contra os mutantes do parser.
     """
     leitura = LEITURAS[(tribunal, endpoint)]
     parser = _parser(tribunal, endpoint, leitura)
