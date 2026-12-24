@@ -51,23 +51,24 @@ def _extrair_resultados(page_data: dict) -> list[dict]:
     return cast("list[dict]", value["resultados"])
 
 
-def _inteiro_teor(item: dict) -> str | None:
-    """O texto inteiro: ``documento``, que só os acórdãos trazem; nas monocráticas, ``conteudo``, a decisão inteira.
+def _inteiro_teor(item: dict, ementa: str | None) -> str | None:
+    """O texto inteiro: ``documento``, que só os acórdãos trazem; nas monocráticas, a ``ementa``, a decisão inteira.
 
     Nas amostras e nas sondagens de 24/12/2026, nenhuma monocrática trouxe ``documento``.
     """
     texto = html_para_texto(item.get("documento"), preservar_quebras=True)
     if not texto and item.get("tipo") == "DecisaoMonocratica":
-        texto = html_para_texto(item.get("conteudo"), preservar_quebras=True)
+        texto = ementa
     return texto or None
 
 
 def _mapear_resultado(item: dict) -> dict:
+    ementa = html_para_texto(item.get("conteudo") or "", preservar_quebras=True)
     return {
         "id": item.get("idDocumento"),
         "tipo": item.get("tipo"),
-        "ementa": html_para_texto(item.get("conteudo") or "", preservar_quebras=True),
-        "inteiro_teor": _inteiro_teor(item),
+        "ementa": ementa,
+        "inteiro_teor": _inteiro_teor(item, ementa),
         "observacao": item.get("observacao"),
         "processo": item.get("numeroUnicoFormatado"),
         "classe": item.get("nomeClasse"),

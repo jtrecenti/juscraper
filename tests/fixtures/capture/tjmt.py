@@ -18,9 +18,8 @@ logger = logging.getLogger(__name__)
 
 # ``documento`` traz o acórdão inteiro (``inteiro_teor``), ~56 KB por acórdão, e ``conteudo``, a ementa
 # (``ementa``) ou, nas monocráticas, a decisão inteira. Só as amostras com ``truncar=True`` os cortam; nelas,
-# os 500 caracteres de ``documento`` são só o começo do HTML, e ``inteiro_teor`` sai vazio. O texto inteiro
-# fica nas demais: os acórdãos de ``results_normal_page_01``, ``filtro_classe`` e ``filtro_classe_com_virgula``,
-# e as monocráticas de ``single_page`` e ``class_sigla_unavailable``.
+# os 500 caracteres de ``documento`` são a imagem do brasão, em base64, e ``inteiro_teor`` sai vazio. O texto
+# inteiro fica nas demais (``_TJMT_TEXTOS_INTEIROS`` em ``tests/test_ementa_paragrafos.py``).
 _TRUNCAR = {"documento": 500, "conteudo": 1500}
 
 

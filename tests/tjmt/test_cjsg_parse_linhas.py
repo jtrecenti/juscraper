@@ -36,7 +36,7 @@ LINHA_JANELA = {
         "fático-probatório e a dupla finalidade da condenação. .\n"
         "4. Sentença mantida. Recurso conhecido e desprovido."
     ),
-    # A captura corta ``documento`` em 500 caracteres, que são só o começo do HTML, sem texto.
+    # A captura corta ``documento`` em 500 caracteres, que são a imagem do brasão, sem texto.
     "inteiro_teor": None,
     "observacao": (
         "(TJ-MT, RECURSO INOMINADO 1040038-17.2024.8.11.0001, Relator(a) EDSON DIAS REIS, SEGUNDA TURMA "
