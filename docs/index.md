@@ -147,6 +147,7 @@ tribunais
 :caption: Guias
 
 varios-tribunais
+processos-varios-tribunais
 filtros
 api-conventions
 condutas-dos-sistemas
