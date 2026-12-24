@@ -133,6 +133,7 @@ class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 
     id: int | str | None = None  # o ``idDocumento`` da API
     tipo: str | None = None
+    inteiro_teor: str | None = None
     observacao: str | None = None
     classe: str | None = None
     assunto: str | None = None

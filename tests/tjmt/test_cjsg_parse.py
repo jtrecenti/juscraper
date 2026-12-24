@@ -59,6 +59,32 @@ def test_parser_mapeia_acordao_e_decisao_para_as_colunas():
     assert registros[1]["tipo"] == "DecisaoMonocratica"
 
 
+@pytest.mark.parametrize(
+    ("tipo", "campos", "inteiro_teor"),
+    [
+        # O acórdão sem ``documento`` não recebe a ementa de ``conteudo`` como texto inteiro.
+        ("Acordao", {}, None),
+        ("Acordao", {"documento": ""}, None),
+        ("Acordao", {"documento": "<p>Acórdão.</p><p>É como voto.</p>"}, "Acórdão.\nÉ como voto."),
+        ("DecisaoMonocratica", {}, "Ementa com destaque."),
+        # Se a monocrática trouxer ``documento``, é ele o texto inteiro.
+        ("DecisaoMonocratica", {"documento": "<p>Decisão.</p>"}, "Decisão."),
+        ("DecisaoMonocratica", {"conteudo": None}, None),
+    ],
+    ids=[
+        "acordao-sem-documento",
+        "acordao-documento-vazio",
+        "acordao-com-documento",
+        "monocratica-com-conteudo",
+        "monocratica-com-documento",
+        "monocratica-sem-texto",
+    ],
+)
+def test_de_onde_vem_o_inteiro_teor(tipo, campos, inteiro_teor):
+    """``documento`` nos acórdãos; nas monocráticas, ``conteudo``, que é a decisão inteira (#1328)."""
+    assert cjsg_parse([_pagina(_resultado(tipo) | campos)])[0]["inteiro_teor"] == inteiro_teor
+
+
 def test_cjsg_preserva_colunas_converte_datas_e_nulos(mocker):
     scraper = TJMTScraper()
     mocker.patch.object(
