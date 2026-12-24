@@ -24,7 +24,8 @@ from juscraper.utils.pagination import (
     contagem_pelos_resultados,
 )
 
-from .download import baixar_pagina, total_de_documentos
+from ...utils.pagination.laco import OpcoesDoLaco
+from .download import baixar_pagina, total_de_documentos, valor_do_filtro
 from .listar_processos_parse import chave, paineis, processos_parse_manager
 
 # O portal corta em 200 processos por página, mesmo pedindo mais.
@@ -62,7 +63,7 @@ def build_processos_params(pesquisa: str, pagina: int = 1, **filtros: str | None
     }
     for nome, valor in filtros.items():
         if valor:
-            params[FILTROS[nome]] = valor
+            params[FILTROS[nome]] = valor_do_filtro(valor)
     return params
 
 
@@ -115,10 +116,12 @@ def processos_download_manager(
         paginas,
         lambda pagina: baixar_pagina(request_fn, build_processos_params(pesquisa, pagina, **filtros), "processos"),
         processos_contagem,
-        tribunal="STM",
-        ler_parcial=processos_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=processos_da_pagina,
-        itens="processos",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="STM",
+            ler_parcial=processos_parse_manager,
+            sleep_time=sleep_time,
+            itens_da_pagina=processos_da_pagina,
+            itens="processos",
+            retomada=retomada,
+        ),
     )

@@ -32,11 +32,12 @@ from juscraper.courts._trf.download import DETAIL_PATH, DOCUMENTOS, LISTVIEW_PAT
 from juscraper.courts.trf5.client import TRF5Scraper
 
 from ._util import (
+    PROCESSOS_DO_CPOPG_PJE,
     capturar_busca_sem_resultado,
     capturar_paginado,
     capturar_paginas_de_erro,
     capturar_pecas,
-    dump,
+    dump_por_processo,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -100,9 +101,7 @@ def main() -> None:
     # Antes das páginas de erro: o ``ca`` das peças vale na sessão que pediu o detalhe.
     arquivos |= capturar_pecas(scraper, detail_paginated)
     arquivos |= capturar_paginas_de_erro(scraper, busca, detail_paginated, paginador)
-    for nome, conteudo in arquivos.items():
-        dump(dest / nome, conteudo)
-        logger.info("[trf5] cpopg/%s (%d bytes)", nome, len(conteudo))
+    dump_por_processo(dest, arquivos, PROCESSOS_DO_CPOPG_PJE)
 
 
 if __name__ == "__main__":

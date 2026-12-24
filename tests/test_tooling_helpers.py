@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from tests._tooling import carregar_script, git_saida
+from tests._tooling import carregar_script, exigir_sem_sobra, git_saida
 
 
 def test_carregar_script_isola_nome_sem_executar_main(tmp_path):
@@ -34,3 +34,11 @@ def test_git_saida_sucesso_e_falha_em_repositorio_temporario(tmp_path):
 
     with pytest.raises(subprocess.CalledProcessError):
         git_saida(tmp_path, "rev-parse", "--verify", "refs/heads/inexistente")
+
+
+def test_exigir_sem_sobra_reprova_a_entrada_que_o_gate_nao_usa():
+    excecoes = {"a.py": "motivo", ("b.py", "f"): "motivo"}
+    exigir_sem_sobra("LISTA", excecoes, ["a.py", ("b.py", "f"), "c.py"])
+
+    with pytest.raises(AssertionError, match=r"^LISTA: .*\['a.py'\]$"):
+        exigir_sem_sobra("LISTA", excecoes, [("b.py", "f")])

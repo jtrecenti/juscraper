@@ -1,17 +1,17 @@
 """Reprova docstrings que o parser Google do griffe lê diferente do pretendido.
 
-O quartodoc usa esse parser, e o ``quartodoc build`` passa mesmo quando ele lê
-errado; o defeito só aparece na referência publicada. O teste reprova aviso de
+A referência do site lê as docstrings no mesmo estilo Google (pelo napoleon, do
+Sphinx), e o build passa mesmo quando a leitura sai errada; o defeito só aparece
+na referência publicada. O teste reprova aviso de
 falha do par ``nome: descrição`` (lista de exceções ou de nomes partida em duas
 linhas), entrada de ``Raises:`` com várias exceções, ``Returns:`` que o griffe
 lê com itens a mais, sem tipo, com o tipo repetido ou com tipo diferente da
 assinatura, entrada de ``Args:`` com tipo escrito em parâmetro anotado (o
-tipo da docstring se sobrepõe à anotação), a seção ``Warns:``, que derruba
-o build, seção no estilo numpy (título sublinhado por ``---``), que o parser
+tipo da docstring se sobrepõe à anotação), a seção ``Warns:`` (o projeto
+escreve ``Avisos:``), seção no estilo numpy (título sublinhado por ``---``), que o parser
 Google publica como texto, sem a tabela de parâmetros, título ``Nome:`` que o
 griffe deixa de abrir como seção e lista colada a uma linha de texto, que o
-Pandoc junta ao parágrafo. Os casos e as formas
-certas estão no CONTRIBUTING, em "Docstrings de métodos públicos com kwargs".
+Pandoc junta ao parágrafo. Cada mensagem diz a forma certa.
 
 Cada módulo é lido com ``griffe.visit``, sem importar o pacote, para que a
 anotação de retorno da assinatura esteja disponível e módulos fora da
@@ -25,7 +25,8 @@ from pathlib import Path
 import griffe
 import pytest
 
-from tests._ast_do_pacote import RAIZ_PACOTE
+from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
+from tests._docstring_griffe import _motivo_dos_exemplos
 
 _FALHA_DE_PAR = "Failed to get '"
 # Um tipo (``pd.DataFrame``, ``dict[str, Any]``, ``str | None``) seguido de dois-pontos.
@@ -106,7 +107,7 @@ def _motivo_da_secao(objeto: griffe.Object, secao: griffe.DocstringSection) -> s
         texto = secao.value if isinstance(secao, griffe.DocstringSectionText) else secao.value.contents
         return _motivo_da_lista_colada(texto)
     if isinstance(secao, griffe.DocstringSectionWarns):
-        return "seção 'Warns:', que derruba o quartodoc build; usar 'Avisos:'"
+        return "seção 'Warns:', fora da convenção das docstrings; usar 'Avisos:'"
     if isinstance(secao, griffe.DocstringSectionRaises):
         grupos = [str(excecao.annotation) for excecao in secao.value if "," in str(excecao.annotation)]
         if grupos:
@@ -197,10 +198,12 @@ def problemas_do_codigo(codigo: str, modulo: str = "modulo", caminho: Path | Non
         for objeto in _objetos(raiz):
             if objeto.docstring is None:
                 continue
-            motivo = _motivo_do_estilo_numpy(objeto.docstring.value)
+            secoes = objeto.docstring.parse("google")
+            texto = objeto.docstring.value
+            motivo = _motivo_do_estilo_numpy(texto) or _motivo_dos_exemplos(texto, secoes)
             if motivo:
                 problemas.append(f"{caminho}:{objeto.docstring.lineno}: {objeto.name}: {motivo}")
-            for secao in objeto.docstring.parse("google"):
+            for secao in secoes:
                 motivo = _motivo_da_secao(objeto, secao)
                 if motivo:
                     problemas.append(f"{caminho}:{objeto.docstring.lineno}: {objeto.name}: {motivo}")
@@ -216,7 +219,7 @@ def problemas_do_codigo(codigo: str, modulo: str = "modulo", caminho: Path | Non
 def _problemas_do_pacote() -> list[str]:
     raiz_src = RAIZ_PACOTE.parent
     problemas = []
-    for arquivo in sorted(RAIZ_PACOTE.rglob("*.py")):
+    for arquivo, _ in arquivos_do_pacote():
         modulo = ".".join(arquivo.relative_to(raiz_src).with_suffix("").parts)
         caminho = arquivo.relative_to(RAIZ_PACOTE.parents[1])
         problemas.extend(problemas_do_codigo(arquivo.read_text(encoding="utf-8"), modulo, caminho))
@@ -230,145 +233,145 @@ def test_docstrings_do_pacote_sao_lidas_como_pretendido():
 @pytest.mark.parametrize(
     "codigo",
     [
-        'def f() -> int:\n'
+        ('def f() -> int:\n'
         '    """Resumo.\n\n'
         '    Raises:\n'
         '        ValueError, TypeError,\n'
         '            KeyError: Quando falha.\n'
-        '    """\n',
-        'def f(a=None, b=None, c=None):\n'
+        '    """\n'),
+        ('def f(a=None, b=None, c=None):\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        a, b,\n'
         '        c (str | None): Datas.\n'
-        '    """\n',
-        'def f() -> "pd.DataFrame":\n'
+        '    """\n'),
+        ('def f() -> "pd.DataFrame":\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        pd.DataFrame: Uma linha por processo, com\n'
         '        as colunas do schema.\n'
-        '    """\n',
-        'class A:\n'
+        '    """\n'),
+        ('class A:\n'
         '    def f(self):\n'
         '        """Resumo.\n\n'
         '        Returns:\n'
         '            DataFrame com uma linha por processo.\n'
         '            Vazio quando nada casa.\n'
-        '        """\n',
-        'def f():\n'
+        '        """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Warns:\n'
         '        UserWarning: Quando a busca volta vazia.\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Raises:\n'
         '        ValueError, TypeError: Quando falha.\n'
-        '    """\n',
-        'def f() -> "pd.DataFrame":\n'
+        '    """\n'),
+        ('def f() -> "pd.DataFrame":\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        pd.DataFrame: Uma linha por processo.\n'
-        '    """\n',
-        'def f() -> str:\n'
+        '    """\n'),
+        ('def f() -> str:\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        str: Caminho do diretório.\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        dict[str, str]: Motivo de cada falha.\n'
-        '    """\n',
-        'def f() -> tuple[int, str]:\n'
+        '    """\n'),
+        ('def f() -> tuple[int, str]:\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        Primeiro.\n'
         '        Segundo, com\n'
         '        continuação sem recuo.\n'
-        '    """\n',
-        'def f() -> tuple[int, str]:\n'
+        '    """\n'),
+        ('def f() -> tuple[int, str]:\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        int: Primeiro.\n'
         '        str: Segundo.\n'
-        '    """\n',
-        'def f() -> "pd.DataFrame":\n'
+        '    """\n'),
+        ('def f() -> "pd.DataFrame":\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        DataFrame: Uma linha por processo.\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        str: Caminho do diretório.\n'
-        '    """\n',
-        'def f() -> "pd.DataFrame":\n'
+        '    """\n'),
+        ('def f() -> "pd.DataFrame":\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        (pd.DataFrame | int): Uma linha por processo.\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        DataFrame com uma linha por processo.\n'
-        '    """\n',
-        'def f(a: int | None = None):\n'
+        '    """\n'),
+        ('def f(a: int | None = None):\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        a (int | None): Número.\n'
-        '    """\n',
-        'class A:\n'
+        '    """\n'),
+        ('class A:\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        a (str): Texto.\n'
         '    """\n\n'
         '    def __init__(self, a: str):\n'
-        '        self.a = a\n',
-        'def f(a: int, b: int):\n'
+        '        self.a = a\n'),
+        ('def f(a: int, b: int):\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        a, b: Limites.\n'
-        '    """\n',
-        'def f(**kwargs: int):\n'
+        '    """\n'),
+        ('def f(**kwargs: int):\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        **kwargs (int): Filtros.\n'
-        '    """\n',
-        'def f(a: int):\n'
+        '    """\n'),
+        ('def f(a: int):\n'
         '    """Resumo.\n\n'
         '    Parameters\n'
         '    ----------\n'
         '    a : int\n'
         '        Número.\n'
-        '    """\n',
-        'def f() -> int:\n'
+        '    """\n'),
+        ('def f() -> int:\n'
         '    """Resumo.\n\n'
         '    Returns\n'
         '    -------\n'
         '    int\n'
         '        Número.\n'
-        '    """\n',
-        '"""Módulo.\n\n'
+        '    """\n'),
+        ('"""Módulo.\n\n'
         'Notes\n'
         '-----\n'
         'Texto.\n'
-        '"""\n',
-        'def f():\n'
+        '"""\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Aliases deprecados (popados antes do pydantic):\n'
         '        * ``query`` -> ``pesquisa``\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    A implementação fica em:\n'
         '    - ``juscraper.courts``\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Aliases deprecados:\n\n'
         '        * ``query`` -> ``pesquisa``\n'
-        '    """\n',
+        '    """\n'),
     ],
     ids=[
         "raises-com-virgula",
@@ -465,7 +468,7 @@ def test_forma_correta_e_tupla_passam():
 
 
 def test_griffe_parte_retorno_e_perde_excecoes():
-    """Amarra a premissa do teste ao parser real que o quartodoc usa."""
+    """Amarra a premissa do teste ao parser Google real do griffe."""
     secoes = griffe.Docstring("Resumo.\n\nReturns:\n    int: Uma\n    descrição.\n", parser="google").parsed
     retornos = next(s for s in secoes if isinstance(s, griffe.DocstringSectionReturns))
     assert len(retornos.value) == 2

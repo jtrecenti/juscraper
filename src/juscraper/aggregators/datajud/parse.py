@@ -1,15 +1,22 @@
-"""Functions for parsing DATAJUD API responses."""
+"""Leitura das respostas da API do DataJud."""
 import logging
-from typing import Any
+from typing import Any, NamedTuple
 
 import pandas as pd
+
+from ...common.cnj import cnj_formatado
 
 logger = logging.getLogger(__name__)
 
 #: Colunas da busca sem resultado. Com resultados, o ``_source`` de cada
-#: processo vira a linha como vem; sem resultado, não há ``_source`` de onde
+#: processo vira a linha (:func:`parse_datajud_api_response`); sem resultado, não há ``_source`` de onde
 #: ler as chaves, e sai só a coluna garantida do ``OutputListarProcessosDataJud``.
-COLUNAS_BUSCA_VAZIA = ["numeroProcesso"]
+COLUNAS_BUSCA_VAZIA = ["processo"]
+
+
+def tabela_vazia() -> pd.DataFrame:
+    """A tabela da busca sem resultado, com :data:`COLUNAS_BUSCA_VAZIA`."""
+    return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
 
 
 def _envelope_hits(api_response: object) -> dict[str, Any] | None:
@@ -24,16 +31,19 @@ def _envelope_hits(api_response: object) -> dict[str, Any] | None:
     return hits if isinstance(hits, dict) else None
 
 
-def contagem_da_resposta(api_response: object) -> tuple[int, str]:
-    """``count`` e ``relation`` de ``hits.total`` na resposta de ``contar_processos``.
+class TotalDaConsulta(NamedTuple):
+    """``hits.total`` validado por :func:`contagem_da_resposta`; quem o recebe não confere de novo."""
 
-    A página 1 de ``listar_processos`` passa pela mesma regra.
+    value: int
+    relation: str
+
+
+def contagem_da_resposta(api_response: object) -> TotalDaConsulta:
+    """``hits.total`` da contagem e da página 1 de ``listar_processos``.
 
     Raises:
-        TypeError: JSON na forma errada: resposta que não é objeto, sem o
-            objeto ``hits.total``, com ``value`` que não é inteiro ou
-            ``relation`` fora de ``"eq"``/``"gte"``. A contagem a converte em
-            linha ``json_invalido``, em vez de levantar ou inventar ``count=0``.
+        TypeError: Sem o objeto ``hits.total``, com ``value`` que não é
+            inteiro ou ``relation`` fora de ``"eq"``/``"gte"``.
     """
     hits = _envelope_hits(api_response)
     total = hits.get("total") if hits is not None else None
@@ -43,7 +53,7 @@ def contagem_da_resposta(api_response: object) -> tuple[int, str]:
     # ``bool`` herda de ``int``: ``True`` não é contagem.
     if not isinstance(value, int) or isinstance(value, bool) or relation not in ("eq", "gte"):
         raise TypeError(f"Campo 'hits.total' da resposta DataJud fora do formato: {total!r}.")
-    return value, relation
+    return TotalDaConsulta(value, relation)
 
 
 def _lista_de_hits(api_response: object) -> list[Any]:
@@ -68,53 +78,70 @@ def _source_do_hit(hit: object) -> dict[str, Any]:
     return processo_data
 
 
+#: Os dicionários do ``_source`` que saem abertos, uma coluna por chave (#12): o ``nome`` em texto, na
+#: coluna das buscas dos tribunais, e o código ao lado. A chave fora da lista sai em ``<coluna>_<chave>``.
+_DICIONARIOS: dict[str, dict[str, str]] = {
+    "classe": {"nome": "classe", "codigo": "classe_codigo"},
+    "orgaoJulgador": {
+        "nome": "orgao_julgador",
+        "codigo": "orgao_julgador_codigo",
+        "codigoMunicipioIBGE": "orgao_julgador_codigo_municipio_ibge",
+    },
+}
+
+
+def _campo(valor: object, chave: str) -> object:
+    """A ``chave`` do dicionário; o valor que não é dicionário conta como o ``nome``."""
+    if isinstance(valor, dict):
+        return valor.get(chave)
+    return valor if chave == "nome" else None
+
+
+def _abrir_dicionario(tabela: pd.DataFrame, chave_api: str, colunas: dict[str, str]) -> None:
+    """Troca a coluna de dicionários ``chave_api`` por uma coluna por chave (``colunas``), no mesmo lugar."""
+    if chave_api not in tabela.columns:
+        return
+    posicao = list(tabela.columns).index(chave_api)
+    valores = tabela.pop(chave_api)
+    nome = colunas["nome"]
+    chaves = dict.fromkeys([*colunas, *(c for v in valores if isinstance(v, dict) for c in v)])
+    for deslocamento, chave in enumerate(chaves):
+        tabela.insert(
+            posicao + deslocamento,
+            colunas.get(chave, f"{nome}_{chave}"),
+            # ``object``: o código que falta numa linha não faz os das outras virarem ``float``.
+            pd.Series([_campo(v, chave) for v in valores], index=tabela.index, dtype=object),
+        )
+
+
 def parse_datajud_api_response(
     api_response_json: dict[str, Any] | None,
     *,
     mostrar_movs: bool = True,
 ) -> pd.DataFrame:
-    """Converte a resposta JSON do DataJud em um DataFrame.
+    """Um processo por hit, do ``_source``, com o número em ``processo``; sem hits, só a coluna ``processo``.
 
-    Respostas malformadas geram exceção de parsing, em vez de serem tratadas
-    como buscas sem resultados.
-
-    Args:
-        api_response_json: Resposta JSON da API,
-            obtida por ``call_datajud_api``.
-        mostrar_movs: Inclui movimentações no DataFrame quando verdadeiro.
-
-    Returns:
-        Processos encontrados. Retorna um DataFrame vazio, só com a coluna
-            ``numeroProcesso``, quando a resposta é ``None`` ou ``hits.hits``
-            é uma lista vazia.
-
-    Raises:
-        TypeError: Quando a resposta não for objeto, ``hits.hits`` não for uma
-            lista, ou um elemento dela ou o seu ``_source`` não for objeto.
-        ValueError: Quando um hit não contiver ``_source``.
+    A resposta fora do formato levanta ``TypeError`` (o hit sem ``_source``,
+    ``ValueError``), em vez de passar por busca sem resultado.
     """
     if api_response_json is None:
         logger.warning("Received None for API response, cannot parse.")
-        return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
+        return tabela_vazia()
 
     hits = _lista_de_hits(api_response_json)
     if not hits:
         logger.info("No 'hits' found in API response.")
-        return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
+        return tabela_vazia()
 
-    processos = []
-    for hit in hits:
-        processo_data = _source_do_hit(hit)
-
-        # Handle 'movimentacoes' based on mostrar_movs flag
-        if not mostrar_movs:
-            # Create a new dict excluding movimentacoes to avoid modifying original
-            processo_data_filtered = {
-                key: value for key, value in processo_data.items()
-                if key not in ["movimentacoes", "movimentos"]  # Check for both common keys
-            }
-            processos.append(processo_data_filtered)
-        else:
-            processos.append(processo_data)  # Include all fields
-
-    return pd.DataFrame(processos)
+    fontes = (_source_do_hit(hit) for hit in hits)
+    if not mostrar_movs:
+        fontes = ({k: v for k, v in fonte.items() if k not in ("movimentacoes", "movimentos")} for fonte in fontes)
+    # O número, a classe e o órgão julgador no nome e no formato das buscas dos tribunais, para a
+    # junção (#12); o número sem 20 dígitos sai como a API o manda. As demais colunas mantêm o nome
+    # da API, em camelCase, e ``assuntos`` segue a lista de dicionários: a API não diz qual é o principal.
+    tabela = pd.DataFrame(list(fontes)).rename(columns={"numeroProcesso": "processo"})
+    if "processo" in tabela.columns:
+        tabela["processo"] = tabela["processo"].map(cnj_formatado)
+    for chave_api, colunas in _DICIONARIOS.items():
+        _abrir_dicionario(tabela, chave_api, colunas)
+    return tabela

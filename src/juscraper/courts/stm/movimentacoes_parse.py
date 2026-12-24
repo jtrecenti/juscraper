@@ -18,9 +18,10 @@ from typing import Any, NamedTuple
 
 import pandas as pd
 
+from ...common.datas import ler_data_hora_br
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import COLUNA_MOTIVO_FALHA
-from ...core.parse_utils import ler_data_hora_br
+from ...core.tabelas import coerce_br_date_and_datetime_columns
 from .parse import desfazer_windows_1252
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.movimentacoes`, na ordem.
@@ -28,6 +29,7 @@ COLUNAS = [
     "id_processo",
     "ordem",
     "data",
+    "data_hora",
     "descricao",
     "complemento",
     "url_documento",
@@ -122,8 +124,9 @@ def movimentacoes_parse_manager(consultas: Iterable[ConsultaDeMovimentacoes | tu
 
     O processo sem movimentação, ou cuja resposta continuou vazia depois da
     segunda rodada, sai numa linha com ``vazio`` ``True``; o que falhou, numa
-    linha com o ``motivo_falha``. ``data`` sai ``datetime`` (``NaT`` nessas
-    linhas) e ``ordem`` conta de 1 a partir da movimentação mais recente.
+    linha com o ``motivo_falha``. ``data`` sai ``date`` e ``data_hora``,
+    ``datetime`` (``NaT`` nessas linhas), e ``ordem`` conta de 1 a partir da
+    movimentação mais recente.
 
     Raises:
         PaginaInesperadaError: Um fragmento fora da forma das movimentações
@@ -131,7 +134,7 @@ def movimentacoes_parse_manager(consultas: Iterable[ConsultaDeMovimentacoes | tu
     """
     linhas = [linha for consulta in consultas for linha in _linhas(ConsultaDeMovimentacoes(*consulta))]
     tabela = pd.DataFrame(linhas, columns=COLUNAS)
-    tabela["data"] = pd.to_datetime(tabela["data"].map(ler_data_hora_br))
+    coerce_br_date_and_datetime_columns(tabela, ["data"])
     tabela["ordem"] = tabela["ordem"].astype("Int64")
     tabela["vazio"] = tabela["vazio"].astype(bool)
     for coluna in ("descricao", "complemento", "url_documento", COLUNA_MOTIVO_FALHA):

@@ -1,7 +1,6 @@
 """Gate de comportamento da conferência de páginas: a resposta sem contagem levanta.
 
-Regra (CONTRIBUTING > Contagem de páginas e resultados em HTML > Conferência
-de cada resposta): toda resposta é conferida como a página esperada antes de
+Regra: toda resposta é conferida como a página esperada antes de
 se ler algo dela; contagem ausente levanta; página pedida dentro do total traz
 ao menos um item e não repete outra. O gate de AST
 (``test_conferencia_de_paginas_gates.py``) pega as formas escritas mais
@@ -26,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from tests._conferencia import CasoDeConferencia
+from tests._tooling import exigir_sem_sobra
 
 RAIZ_TESTES = Path(__file__).resolve().parent
 RAIZ_PACOTE = RAIZ_TESTES.parent / "src" / "juscraper"
@@ -51,11 +51,14 @@ _PAGINA_CHEIA = "o portal mudou o tamanho da página"
 
 _SEM_DIVISAO = "não divide a contagem por um tamanho de página"
 
-# Sigla -> motivo de não ter caso ``pagina_cheia`` (CONTRIBUTING > Seleção de páginas > Limites conhecidos).
+# Sigla -> motivo de não ter caso ``pagina_cheia``.
 EXCECOES_PAGINA_CHEIA = {
     **EXCECOES,
+    "tjgo": (
+        "o Projudi entrega páginas com menos itens que o tamanho pedido (\"divórcio\", 697 resultados: 8, 10 e 7 "
+        "nas primeiras, 23/12/2026); o total de páginas é o da divisão, mas a página 1 não vem cheia"
+    ),
     "stf": "laço próprio que confere cada página pelo número exato de itens (min(size, total - from)), mais forte",
-    "tjap": f"{_SEM_DIVISAO}: o portal não informa o total, e a seleção é percorrida até a maior página pedida",
     "tjrr": f"{_SEM_DIVISAO}: o paginador de cada tabela publica o total de páginas, \"(1 of N)\"",
 }
 
@@ -111,17 +114,21 @@ def test_todo_raspador_tem_casos_ou_excecao():
 
 
 def test_todo_raspador_que_divide_a_contagem_confere_a_pagina_cheia():
-    """Regra em CONTRIBUTING > Seleção de páginas > Definição de pronto da paginação, item 10 (Página cheia)."""
+    """Página cheia: quem divide a contagem por um tamanho de página confere que a página 1 traz esse número de itens.
+
+    Com outro tamanho, a conta pede páginas vazias ou perde resultados, sem erro (o TJAM serve 10 acórdãos por
+    página e o TJMS 100, e o eSAJ dividia os dois por 20).
+    """
     com_caso = {sigla for sigla, casos in registro().items() if any(caso.pagina_cheia for caso in casos)}
-    sem_caso = set(raspadores()) - com_caso - set(EXCECOES_PAGINA_CHEIA)
+    sem_caso_proprio = set(raspadores()) - com_caso
+    sem_caso = sem_caso_proprio - set(EXCECOES_PAGINA_CHEIA)
     assert not sem_caso, (
         f"Raspadores sem caso pagina_cheia nem entrada em EXCECOES_PAGINA_CHEIA: {sorted(sem_caso)}. Declare em "
         "tests/<sigla>/_conferencia.py o caso da página 1 real de uma busca de várias páginas com um item a menos "
         "(um_item_a_menos, trocar_o_ultimo), com pagina_cheia=True."
     )
-    assert not com_caso & set(EXCECOES_PAGINA_CHEIA), (
-        f"Com caso pagina_cheia e em EXCECOES_PAGINA_CHEIA: {sorted(com_caso & set(EXCECOES_PAGINA_CHEIA))}."
-    )
+    # A exceção de quem já tem o caso, ou de pasta que não é raspador, sai da lista.
+    exigir_sem_sobra("EXCECOES_PAGINA_CHEIA", EXCECOES_PAGINA_CHEIA, sem_caso_proprio)
 
 
 @pytest.mark.parametrize("caso", _casos())

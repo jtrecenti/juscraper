@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import re
 import warnings
+from datetime import date, datetime
 
 import pandas as pd
 import pytest
@@ -16,18 +17,13 @@ import requests
 import responses
 from pydantic import ValidationError
 
-import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import notas_do_erro
-from tests._helpers import load_sample, urls_enviadas
+from tests._helpers import load_sample, load_sample_bytes, urls_enviadas
+from tests.pdpj._raspador import PROC, _mk_scraper
 
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-PROC = "10029886420194014100"
 COERCED_DOCUMENT_COLUMNS = [
     "processo",
     "numero_processo",
@@ -36,6 +32,7 @@ COERCED_DOCUMENT_COLUMNS = [
     "id_origem",
     "sequencia",
     "data_juntada",
+    "data_hora_juntada",
     "nome",
     "nivel_sigilo",
     "tipo_codigo",
@@ -47,12 +44,6 @@ COERCED_DOCUMENT_COLUMNS = [
     "arquivo_paginas",
     "_raw",
 ]
-
-
-def _mk_scraper():
-    s = jus.scraper("pdpj", sleep_time=0)
-    s.auth(FAKE_TOKEN)
-    return s
 
 
 def _mock_documentos_endpoint() -> None:
@@ -129,6 +120,29 @@ def test_download_documents_a_partir_de_documentos_df():
     assert {"processo", "id_documento", "texto"} <= set(out.columns)
     assert len(out) == len(docs_df)
     assert all(out["texto"].str.startswith("texto do doc"))
+
+
+@responses.activate
+def test_download_documents_le_o_texto_da_api_em_utf8():
+    """O ``/texto`` do primeiro documento da lista (o termo de vista) sai decodificado em UTF-8 e limpo."""
+    _mock_documentos_endpoint()
+    s = _mk_scraper()
+    docs_df = s.documentos(PROC).head(1)
+    bruto = load_sample_bytes("pdpj", "documentos/texto_normal.txt")
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{PROC}/documentos/{docs_df.iloc[0]['id_documento']}/texto",
+        body=bruto,
+        status=200,
+        content_type="text/plain",
+    )
+
+    linha = s.download_documents(docs_df, with_text=True).iloc[0]
+
+    assert linha["_raw_texto"] == bruto.decode("utf-8")
+    assert linha["texto"].startswith("PODER JUDICIÁRIO")
+    assert "Autos n. 1002988-64.2019.4.01.4100" in linha["texto"]
+    assert pd.isna(linha["motivo_falha"])
 
 
 @responses.activate
@@ -412,7 +426,8 @@ def test_download_documents_preserva_precedencia_ordem_duplicatas_e_shape():
         "id_codex": "codex-top",
         "id_origem": "origem-top",
         "sequencia": 1,
-        "data_juntada": "2026-01-02T03:04:05",
+        "data_juntada": date(2026, 1, 2),
+        "data_hora_juntada": datetime.fromisoformat("2026-01-02T03:04:05"),
         "nome": "Documento do topo",
         "nivel_sigilo": 0,
         "tipo_codigo": 10,

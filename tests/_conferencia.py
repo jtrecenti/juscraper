@@ -23,10 +23,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
+import requests
+
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import RespostaJson
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import load_sample, load_sample_bytes, resposta_falsa, trocar_todas
 
 
 @dataclass(frozen=True)
@@ -59,42 +61,25 @@ class CasoDeConferencia:
     pagina_cheia: bool = False
 
 
-class RespostaFalsa:
-    """O que os downloads leem de ``requests.Response``: corpo, codificação e a detectada, ``json()``, cookies, 200."""
-
-    status_code = 200
-    apparent_encoding = "utf-8"
-
-    def __init__(self, corpo: str | bytes | dict | list) -> None:
-        if isinstance(corpo, dict | list):
-            corpo = json.dumps(corpo, ensure_ascii=False)
-        self.content = corpo.encode("utf-8") if isinstance(corpo, str) else corpo
-        self.encoding: str | None = "utf-8"
-        self.headers: dict[str, str] = {}
-        self.cookies = {"XSRF-TOKEN": "token-falso"}
-        self.url = "https://portal.invalid/busca"
-
-    @property
-    def text(self) -> str:
-        """O corpo decodificado na ``encoding`` atual, como em ``requests``."""
-        return self.content.decode(self.encoding or "utf-8")
-
-    def json(self) -> Any:
-        """O corpo como JSON."""
-        return json.loads(self.content)
-
-    def raise_for_status(self) -> None:
-        """Sempre 200."""
+def resposta_do_portal(corpo: str | bytes | dict | list, headers: dict[str, str] | None = None) -> requests.Response:
+    """A :func:`~tests._helpers.resposta_falsa` de 200 em UTF-8, com o cookie ``XSRF-TOKEN`` que o TJPB lê."""
+    resposta = resposta_falsa(corpo, headers=headers, url="https://portal.invalid/busca", encoding="utf-8")
+    resposta.cookies.set("XSRF-TOKEN", "token-falso")
+    return resposta
 
 
-def responder(*corpos: str | bytes | dict | list) -> RequestFn:
-    """Um ``request_fn`` que devolve ``corpos`` em ordem, um por pedido; pedido a mais é erro do caso."""
+def responder(*corpos: str | bytes | dict | list | requests.Response) -> RequestFn:
+    """Um ``request_fn`` que devolve ``corpos`` em ordem, um por pedido; pedido a mais é erro do caso.
+
+    A resposta já montada (com cabeçalhos, como a contagem do TJPE) vai como está.
+    """
     fila = list(corpos)
 
-    def request_fn(_metodo: str, _url: str, **_kwargs: Any) -> RespostaFalsa:
+    def request_fn(_metodo: str, _url: str, **_kwargs: Any) -> requests.Response:
         if not fila:
             raise AssertionError("o download fez mais pedidos que as respostas do caso")
-        return RespostaFalsa(fila.pop(0))
+        corpo = fila.pop(0)
+        return corpo if isinstance(corpo, requests.Response) else resposta_do_portal(corpo)
 
     return cast("RequestFn", request_fn)
 
@@ -186,11 +171,16 @@ def casos_json(
     )
 
 
-def trocar(antes: str | bytes, depois: str | bytes) -> Callable[[Any], Any]:
-    """Mutação que troca um trecho do HTML (o rótulo da contagem, a marca de cada item)."""
+def mutacao_que_troca(antes: str | bytes, depois: str | bytes) -> Callable[[Any], Any]:
+    """Mutação que troca um trecho do HTML (o rótulo da contagem, a marca de cada item).
+
+    Devolve a função que o caso aplica ao sample, e não o texto trocado como
+    :func:`tests._helpers.trocar`; a troca é a de :func:`tests._helpers.trocar_todas`,
+    que reprova se o trecho sumir do sample.
+    """
 
     def mutar(html: Any) -> Any:
-        return html.replace(antes, depois)
+        return trocar_todas(html, antes, depois)
 
     return mutar
 

@@ -6,8 +6,8 @@ uma parte dela (:meth:`~juscraper.utils.pagination.Retomada.parte`): a busca
 inteira é a raiz, a janela partida ao meio é ``AAAA-MM-DD_AAAA-MM-DD`` e o
 residual sem data é ``sem_data``. De cada janela a pasta guarda:
 
-- o total contado ao abri-la (``registrar_janela``), que decide se ela se parte;
-- as janelas filhas, quando ela se parte (``registrar_listas``, com as chaves
+- o total contado ao abri-la (``atualizar_total``), que decide se ela se parte;
+- as janelas filhas, quando ela se parte (``registrar_filhas``, com as chaves
   delas): a retomada refaz a mesma árvore sem contar de novo, também a que a
   agregação de limites descobriu, que muda com o tempo;
 - as páginas (a tabela de :func:`~.parse.parse_decisoes`, com os IDs como
@@ -28,28 +28,26 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.datas import IntervaloDeDatas, partir_ao_meio
 from ...core.exceptions import PastaRecusadaError
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.parse_utils import coerce_date_columns, tabela
-from ...utils.janelas_de_data import partir_ao_meio
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.chaves import chave_canonica, chave_da_janela
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores
-from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
+from .parse import parse_decisoes, tabela_de_decisoes
 
 if TYPE_CHECKING:
     import pandas as pd
 
     from ...utils.pagination import Retomada
-    from ._input import LimitesDatas
     from .schemas import InputListarDecisoesSTF
 
 SEM_DATA = "sem_data"
 """A chave do residual sem data na pasta."""
 
-COLUNAS_DE_DATA = ["data_julgamento", "data_publicacao"]
-"""As colunas convertidas em ``date``: na página gravada, e assim no resultado parcial, como no resultado inteiro."""
+# Limites ``(inicio, fim)`` de cada eixo de data (``"julgamento"``, ``"publicacao"``), como ``date``.
+LimitesDatas = dict[str, IntervaloDeDatas]
 
 
 class _JanelaQueNaoFecha(ValueError):
@@ -176,7 +174,7 @@ class Coleta:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
         brutos = baixar_com_retomada(self.inp, tribunal="STF", metodo="listar_decisoes", baixar=self._baixar)
         return tabela_da_retomada(
-            brutos, lambda linhas: tabela(linhas, COLUNAS_BUSCA_VAZIA), tribunal="STF", metodo="listar_decisoes",
+            brutos, tabela_de_decisoes, tribunal="STF", metodo="listar_decisoes",
         )
 
     def _baixar(self, retomada: Retomada | None) -> list[dict]:
@@ -199,7 +197,7 @@ class Coleta:
         return self.retomada.parte(janela.chave)
 
     def _total_gravado(self, janela: Janela, parte: Retomada) -> int:
-        total = parte.total_da_janela("")
+        total = parte.total()
         if total is None:
             raise PastaRecusadaError(
                 f"STF: a pasta de retomada {parte.pasta} está corrompida: a janela {janela.chave or 'raiz'} "
@@ -208,11 +206,11 @@ class Coleta:
         return total
 
     def _ids_concluidos(self, janela: Janela) -> list[Hashable]:
-        """Os IDs das janelas concluídas sob ``janela``, lidos do índice da pasta, na ordem da coleta."""
+        """Os IDs das janelas concluídas sob ``janela``, lidos do banco da pasta, na ordem da coleta."""
         parte = self._parte(janela)
         if parte is None:
             return []
-        filhas = parte.listas("")
+        filhas = parte.filhas()
         if filhas is not None:
             return [doc for chave in filhas if chave for doc in self._ids_concluidos(Janela.da_chave(chave))]
         if not parte.concluida:
@@ -265,7 +263,7 @@ class Coleta:
         parte = self._parte(janela)
         if parte is not None and parte.concluida:
             return self._total_gravado(janela, parte), self._ids_concluidos(janela)
-        filhas = None if parte is None else parte.listas("")
+        filhas = None if parte is None else parte.filhas()
         if parte is not None and filhas is not None:
             antes = self._total_gravado(janela, parte)
             filhas_gravadas = [Janela.da_chave(chave) for chave in filhas if chave]
@@ -274,7 +272,7 @@ class Coleta:
         if self.selecao is None and total > MAX_REGISTROS:
             novas = self.split(janela, total)
             if parte is not None:
-                parte.registrar_listas("", [filha.chave for filha in novas])
+                parte.registrar_filhas([filha.chave for filha in novas])
             return self._coletar_filhas(janela, parte, total, novas, contada_agora=True)
         return self._coletar_paginas(janela, parte, total)
 
@@ -283,7 +281,7 @@ class Coleta:
         total = self.count(janela)
         if parte is None:
             return total
-        anterior, n_paginas = parte.trocar_total("", total)
+        anterior, n_paginas = parte.atualizar_total(total)
         if n_paginas:
             avisar(
                 f"STF: o total {janela.rotulo} mudou de {anterior} para {total} desde a sessão anterior. As "
@@ -320,7 +318,7 @@ class Coleta:
                 "omitir itens em relação ao que vem agora; para a busca de agora inteira, use outra pasta."
             )
         if parte is not None:
-            parte.registrar_janela("", depois)
+            parte.registrar_totais(None, depois)
             parte.concluir()
         return depois, ids
 
@@ -427,6 +425,7 @@ class Coleta:
         if parte is None:
             self.linhas += rows
         else:
-            tabela_da_pagina = coerce_date_columns(tabela(rows, COLUNAS_BUSCA_VAZIA), COLUNAS_DE_DATA)
+            # As datas já em ``date`` na página gravada, e assim no resultado parcial, como no inteiro.
+            tabela_da_pagina = tabela_de_decisoes(rows)
             parte.gravar(pagina, tabela_da_pagina, (len(rows), ids))
         return ids

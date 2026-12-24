@@ -6,9 +6,10 @@ bruto: ``<br>`` e as tags de bloco separam as linhas, o resto do texto fica
 como o ``get_text`` o devolve (as tags inline somem sem deixar espaço, e
 comentários, ``<style>`` e ``<script>`` saem). O teste também confere quantas
 ementas do caso têm ``\n`` e exige que nenhuma tenha tag, ``\r`` ou ``\xa0``.
+Os casos ``*-inteiro-teor`` conferem do mesmo jeito o texto completo.
 
-Os testes unitários de :func:`juscraper.core.parse_utils.html_para_texto`
-ficam em ``tests/core/test_parse_utils.py``.
+Os testes unitários de :func:`juscraper.common.texto.html_para_texto`
+ficam em ``tests/core/test_texto_e_tabelas.py``.
 """
 from __future__ import annotations
 
@@ -22,9 +23,8 @@ import pytest
 from bs4 import BeautifulSoup
 
 from juscraper.aggregators.falcao import parse as falcao_parse
-from juscraper.core.parse_utils import normalizar_texto
-from juscraper.courts.tjap import parse as tjap_parse
-from juscraper.courts.tjgo import parse as tjgo_parse
+from juscraper.common.texto import normalizar_texto
+from juscraper.courts.tjdft import parse as tjdft_parse
 from juscraper.courts.tjmg import parse as tjmg_parse
 from juscraper.courts.tjmt import parse as tjmt_parse
 from juscraper.courts.tjrj import parse as tjrj_parse
@@ -91,6 +91,20 @@ class Caso:
 
 _JSON_CJSG = ("cjsg/results_normal_page_01.json", "cjsg/results_normal_page_02.json", "cjsg/single_page.json")
 
+_TJRN_TEXTOS_INTEIROS = tuple(
+    f"cjsg/inteiro_teor_completo_{tipo}.json" for tipo in ("acordao_pje", "acordao_saj", "decisao", "sentenca")
+)
+
+_TJMT_TEXTOS_INTEIROS = (
+    "results_normal_page_01", "filtro_classe", "filtro_classe_com_virgula", "single_page", "class_sigla_unavailable",
+)
+
+_TJDFT_TEXTOS_INTEIROS = tuple(f"cjsg/inteiro_teor_completo_{tipo}.json" for tipo in ("acordao", "monocratica"))
+
+
+def _tjdft() -> list[Any]:
+    return [registro for pagina in _jsons("tjdft", *_TJDFT_TEXTOS_INTEIROS) for registro in pagina["registros"]]
+
 
 def _tjro() -> list[Any]:
     # O script de captura corta ``ds_modelo_documento`` em 500 caracteres e
@@ -112,16 +126,13 @@ _TJSC_EMENTA = "div.resultadoItem div.resValue.completo[id$='-EMENTA']"
 
 
 def _brutos(paginas: list[str], seletor: str) -> list[str]:
-    """HTML interno dos elementos de ``seletor`` nas páginas."""
+    """HTML interno dos elementos de ``seletor`` nas páginas.
+
+    Com o ``html.parser``: no Windows, o ``lxml`` decodifica de novo a página do TJSC, e o
+    oráculo sai com o UTF-8 lido como Latin-1 ("ÇÃO" vira mojibake; CI da ``main`` de 23/12/2026).
+    """
     soup = BeautifulSoup("".join(paginas), "html.parser")
     return [valor.decode_contents() for valor in soup.select(seletor)]
-
-
-def _tjgo() -> list[str]:
-    return _htmls(
-        "tjgo", "cjsg/results_normal_page_01.html", "cjsg/results_normal_page_02.html",
-        "cjsg/results_julgado_em_page_01.html", "cjsg/single_page.html",
-    )
 
 
 def _tjrj() -> list[Any]:
@@ -151,17 +162,25 @@ CASOS = {
         lambda paginas: [oraculo(e) for e in _hits(paginas, "ementa")],
         com_paragrafos=30,
     ),
+    # O mesmo contrato no texto completo: a comparação com o oráculo pega perda no meio do texto.
+    "tjrn-cjsg-inteiro-teor": Caso(
+        lambda: _jsons("tjrn", *_TJRN_TEXTOS_INTEIROS),
+        lambda paginas: list(tjrn_parse.cjsg_parse_manager(paginas)["inteiro_teor"]),
+        lambda paginas: [oraculo(e) for e in _hits(paginas, "inteiro_teor")],
+        com_paragrafos=4,
+    ),
+    # Texto puro, sem HTML, com os parágrafos em ``\n`` e linhas só de espaço, que saem; a monocrática, numa linha.
+    "tjdft-cjsg-inteiro-teor": Caso(
+        _tjdft,
+        lambda registros: [linha["inteiro_teor"] for linha in tjdft_parse.cjsg_parse(registros)],
+        lambda registros: [oraculo(r["inteiroTeor"], preservar_quebras=True) for r in registros],
+        com_paragrafos=1,
+    ),
     "tjro-cjsg": Caso(
         _tjro,
         lambda paginas: list(tjro_parse.cjsg_parse_manager(paginas)["ementa"]),
         lambda paginas: [oraculo(e) for e in _hits(paginas, "ds_modelo_documento")],
         com_paragrafos=5,
-    ),
-    "tjap-cjsg": Caso(
-        lambda: _jsons("tjap", *_JSON_CJSG),
-        lambda paginas: list(tjap_parse.cjsg_parse_manager(paginas)["ementa"]),
-        lambda paginas: [oraculo(i["ementa"]) for p in paginas for i in p["dados"]],
-        com_paragrafos=40,
     ),
     "tjmg-cjsg": Caso(
         lambda: _htmls(
@@ -180,6 +199,17 @@ CASOS = {
         ],
         com_paragrafos=4,
     ),
+    # O texto inteiro: ``documento`` nos acórdãos e ``conteudo`` nas monocráticas, nos samples sem corte.
+    "tjmt-cjsg-inteiro-teor": Caso(
+        lambda: _jsons("tjmt", *(f"cjsg/{nome}.json" for nome in _TJMT_TEXTOS_INTEIROS)),
+        lambda paginas: [r["inteiro_teor"] for r in tjmt_parse.cjsg_parse(paginas)],
+        lambda paginas: [
+            oraculo(i["documento"] if i["tipo"] == "Acordao" else i["conteudo"], preservar_quebras=True)
+            for p in paginas
+            for i in p["value"]["resultados"]
+        ],
+        com_paragrafos=9,
+    ),
     "tjsc-cjsg": Caso(
         _tjsc,
         lambda paginas: list(tjsc_parse.cjsg_parse_manager(paginas)["ementa"]),
@@ -196,13 +226,6 @@ CASOS = {
             for d in p["DocumentosConsulta"]
         ],
         com_paragrafos=19,
-    ),
-    # Coluna ``texto``: o TJGO não tem ``ementa``. O portal manda o texto numa linha só.
-    "tjgo-cjsg": Caso(
-        _tjgo,
-        lambda paginas: list(tjgo_parse.cjsg_parse(paginas)["texto"]),
-        lambda paginas: [oraculo(t) for t in _brutos(paginas, "div.search-result p.conteudoTexto")],
-        com_paragrafos=0,
     ),
     "falcao-listar_decisoes": Caso(
         lambda: [_falcao()],

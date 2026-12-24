@@ -3,6 +3,7 @@
 A busca é um GET em ``consulta.php?search_filter_option=feitos``. Os samples
 saem de ``tests/fixtures/capture/stm.py`` (ver ``samples/processos/README.md``).
 """
+from datetime import date
 from typing import Any
 
 import pandas as pd
@@ -16,31 +17,16 @@ from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialErr
 from juscraper.courts.stm.download import BASE_URL
 from juscraper.courts.stm.listar_processos_download import build_processos_params
 from juscraper.courts.stm.listar_processos_parse import COLUNAS, processos_parse_manager
-from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo
-
-AER_FISICO: dict[str, Any] = {"orgao": "1ª AUDITORIA(AER) DA 1ª CJM", "meio": "FÍSICO"}
-
-
-def _add(sample: str, pesquisa: str = "", pagina: int = 1, *, body: str | None = None, **filtros) -> None:
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("stm", f"processos/{sample}") if body is None else body,
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_processos_params(pesquisa, pagina, **filtros))],
-    )
-
-
-def _add_aer(pagina: int, *, body: str | None = None) -> None:
-    _add(f"results_normal_page_{pagina:02d}.html", "", pagina, body=body, **AER_FISICO)
+from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo, trocar
+from tests.stm._processos_contract import AER_FISICO, _add, add_aer
 
 
 @responses.activate
 def test_paginas_none_baixa_todas_conferindo_o_total(mocker):
     """O contador "1 - 200 de 214" dá duas páginas, de 200 processos, com ``start`` 0 e 200."""
     pausas = relogio_do_intervalo(mocker)
-    _add_aer(1)
-    _add_aer(2)
+    add_aer(1)
+    add_aer(2)
 
     df = jus.scraper("stm", sleep_time=2).listar_processos(**AER_FISICO)
 
@@ -105,6 +91,18 @@ def test_filtros_vao_nos_parametros_da_coluna_filtrar_por(mocker):
 
 
 @responses.activate
+def test_aspas_do_valor_vao_escapadas(mocker):
+    """As aspas do valor, como a faceta as mostra, vão escapadas; cruas, a busca voltava vazia."""
+    mocker.patch("time.sleep")
+    assunto = '"LAVAGEM" OU OCULTAÇÃO DE BENS'
+    _add("single_page.html", assunto=assunto)
+
+    jus.scraper("stm").listar_processos(assunto=assunto)
+
+    assert params_enviados(responses.calls[0].request)["fq_assunto_pesquisa"] == '\\"LAVAGEM\\" OU OCULTAÇÃO DE BENS'
+
+
+@responses.activate
 def test_eletronicos_trazem_assuntos_representantes_e_o_link_do_eproc(mocker):
     mocker.patch("time.sleep")
     orgao = "CARTÓRIO DO JUÍZO DAS GARANTIAS NA AUDITORIA DA 4ª CJM"
@@ -123,16 +121,17 @@ def test_eletronicos_trazem_assuntos_representantes_e_o_link_do_eproc(mocker):
         "DIREITO PENAL MILITAR, CRIMES CONTRA A PESSOA, CRIMES CONTRA A HONRA, ART. 215, CPM - DIFAMAÇÃO",
         "DIREITO PENAL MILITAR, CRIMES CONTRA A PESSOA, CRIMES CONTRA A HONRA, ART. 214, CPM - CALÚNIA",
     ]
-    assert isinstance(df["data_autuacao"].iloc[0], pd.Timestamp)
+    assert isinstance(df["data_hora_autuacao"].iloc[0], pd.Timestamp)
     primeiro = df.iloc[0]
     assert primeiro["processo"] == "7000068-04.2026.7.04.0004"
-    assert primeiro["data_autuacao"] == pd.Timestamp("2026-06-23 16:48:38")
-    investigado = {"tipo": "Investigado(a)", "nome": "OSWALDO BORGES DA COSTA NETTO", "qualificacao": None}
+    assert primeiro["data_autuacao"] == date(2026, 6, 23)
+    assert primeiro["data_hora_autuacao"] == pd.Timestamp("2026-06-23 16:48:38")
+    investigado = {"tipo": "Investigado(a)", "nome": "Parte Ficticia 2", "qualificacao": None}
     assert investigado in primeiro["partes"]
     assert {
         "tipo": "Advogado",
-        "nome": "BERNARDO ARGES RIEGERT",
-        "partes": ["OSWALDO BORGES DA COSTA NETTO"],
+        "nome": "Advogado Ficticio 1",
+        "partes": ["Parte Ficticia 2"],
     } in primeiro["representantes"]
 
 
@@ -184,9 +183,10 @@ def test_processo_do_stm_com_relator(mocker):
 
     assert linha["orgao"] == "SUPERIOR TRIBUNAL MILITAR"
     assert linha["relator"] == "JOSÉ COÊLHO FERREIRA"
-    assert linha["data_autuacao"] == pd.Timestamp("2020-06-08 15:09:43")
+    assert linha["data_autuacao"] == date(2020, 6, 8)
+    assert linha["data_hora_autuacao"] == pd.Timestamp("2020-06-08 15:09:43")
     assert linha["url_processo"].startswith("https://eproc2g.stm.jus.br/")
-    assert {"tipo": "Paciente", "nome": "JOÃO LUCAS MACIEL MAYO DUARTE", "qualificacao": "SOLDADO / EXÉRCITO"} in (
+    assert {"tipo": "Paciente", "nome": "Parte Ficticia 1", "qualificacao": "SOLDADO / EXÉRCITO"} in (
         linha["partes"]
     )
 
@@ -213,11 +213,11 @@ def test_rotulo_novo_da_capa_vai_para_outros_campos(mocker):
     """
     mocker.patch("time.sleep")
     numero = "7000374-06.2020.7.00.0000"
-    html = load_sample("stm", "processos/stm_relator.html").replace(
+    html = trocar(
+        load_sample("stm", "processos/stm_relator.html"),
         "<dt>Classe:</dt>",
         "<dt>Campo Novo:</dt>\n<dd>VALOR NOVO</dd>\n<dt>Outro:</dt>\n<dd>UM</dd>\n<dt>Outro:</dt>\n<dd>DOIS</dd>\n"
         "<dt>Classe:</dt>",
-        1,
     )
     _add("stm_relator.html", numero, body=html)
 
@@ -238,9 +238,9 @@ def test_processo_sem_rotulo_novo_tem_outros_campos_vazio():
 def test_pagina_2_que_repete_a_1_levanta(mocker):
     """O portal que devolve a mesma página para outro ``start`` não vira 214 linhas com repetidas."""
     mocker.patch("time.sleep")
-    _add_aer(1)
+    add_aer(1)
     pagina_1 = load_sample("stm", "processos/results_normal_page_01.html")
-    _add_aer(2, body=pagina_1)
+    add_aer(2, body=pagina_1)
 
     with pytest.raises(ColetaParcialError) as erro:
         jus.scraper("stm").listar_processos(**AER_FISICO)
@@ -276,12 +276,12 @@ def test_kwarg_desconhecido_e_meio_invalido_levantam_antes_do_pedido():
 def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
     """A falha na página 2 guarda a 1; a retomada pede a 1 (total) e a 2, e o resultado é o da coleta inteira."""
     mocker.patch("time.sleep")
-    _add_aer(1)
-    _add_aer(2)
+    add_aer(1)
+    add_aer(2)
     sem_retomada = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO)
     responses.reset()
 
-    _add_aer(1)
+    add_aer(1)
     responses.add(responses.GET, BASE_URL, status=404, match=[
         query_param_matcher(build_processos_params("", 2, **AER_FISICO))
     ])
@@ -291,22 +291,28 @@ def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
     assert len(erro.value.resultado) == 200
     responses.reset()
 
-    _add_aer(1)
-    _add_aer(2)
+    add_aer(1)
+    add_aer(2)
     df = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO, retomada=pasta)
 
     assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "200"]
     assert len(df) == 214
     pd.testing.assert_frame_equal(
-        df.drop(columns=["data_autuacao"]), sem_retomada.drop(columns=["data_autuacao"]), check_dtype=False
+        df.drop(columns=["data_autuacao", "data_hora_autuacao"]),
+        sem_retomada.drop(columns=["data_autuacao", "data_hora_autuacao"]),
+        check_dtype=False,
     )
 
 
-def test_data_de_autuacao_fora_do_formato_vira_nat():
-    html = load_sample("stm", "processos/stm_relator.html").replace("08/06/2020 15:09:43", "08/06/2020")
-    df = processos_parse_manager([html])
+def test_data_de_autuacao_sem_hora_e_fora_do_formato():
+    """Sem a hora, a data fica e ``data_hora_autuacao`` sai ``NaT``; fora do formato, as duas saem ``NaT``."""
+    sample = load_sample("stm", "processos/stm_relator.html")
+    df = processos_parse_manager([trocar(sample, "08/06/2020 15:09:43", "08/06/2020")])
+    assert df["data_autuacao"].tolist() == [date(2020, 6, 8)]
+    assert df["data_hora_autuacao"].isna().all()
 
-    assert df["data_autuacao"].isna().all()
+    df = processos_parse_manager([trocar(sample, "08/06/2020 15:09:43", "8/6/2020 15:09")])
+    assert df[["data_autuacao", "data_hora_autuacao"]].isna().all().all()
 
 
 @responses.activate
@@ -324,9 +330,9 @@ def test_mojibake_das_partes_e_desfeito(mocker):
         for parte in partes
     ]
 
-    assert "1º SGT. ROBSON ROGéRIO DA SILVA" in nomes
-    assert "CAP. FLáVIA CORREIA LIMA HUBER COSTA" in nomes
-    assert "MATHEUS GALVÃO DOS SANTOS" in nomes
+    assert "1º SGT. FULANO ROGéRIO DE TAL" in nomes
+    assert "CAP. FULANA FLáVIA DE TAL" in nomes
+    assert "BELTRANO GALVÃO DE TAL" in nomes
     assert not any("Ã©" in nome or "Âº" in nome or "Ã\x83" in nome for nome in nomes)
 
 

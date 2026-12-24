@@ -3,19 +3,19 @@ from __future__ import annotations
 
 from juscraper.courts.tjpi.download import _contagem, cjsg_download_manager
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
-from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
+from tests._conferencia import CasoDeConferencia, mutacao_que_troca, responder, texto_do_sample, trocar_o_ultimo
 
 CASOS = (
     CasoDeConferencia(
         "sem a contagem \"Exibindo ... jurisprudência(s)\"",
         texto_do_sample("tjpi", "cjsg/results_normal_page_01.html"),
-        trocar("Exibindo", "Mostrando"),
+        mutacao_que_troca("Exibindo", "Mostrando"),
         _contagem,
     ),
     CasoDeConferencia(
         "página 2 sem jurisprudências",
         texto_do_sample("tjpi", "cjsg/results_normal_page_02.html"),
-        trocar('data-controller="clipboard reveal"', 'data-controller="outro"'),
+        mutacao_que_troca('data-controller="clipboard reveal"', 'data-controller="outro"'),
         lambda pagina_2: cjsg_download_manager(
             InputCJSGTJPI(pesquisa="dano moral", paginas=[1, 2]),
             request_fn=responder(texto_do_sample("tjpi", "cjsg/results_normal_page_01.html")(), pagina_2),
@@ -26,7 +26,7 @@ CASOS = (
     CasoDeConferencia(
         "página única com \"Exibindo 5 jurisprudência(s)\" e sem jurisprudências",
         texto_do_sample("tjpi", "cjsg/single_page.html"),
-        trocar('data-controller="clipboard reveal"', 'data-controller="outro"'),
+        mutacao_que_troca('data-controller="clipboard reveal"', 'data-controller="outro"'),
         lambda html: cjsg_download_manager(
             InputCJSGTJPI(pesquisa="dano moral"), request_fn=responder(html), sleep_time=0
         ),

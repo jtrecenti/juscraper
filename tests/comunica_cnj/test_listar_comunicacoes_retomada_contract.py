@@ -7,9 +7,7 @@ import responses
 
 import juscraper as jus
 from tests._helpers import pasta_da_retomada
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_janela, _add_page
-
-pytestmark = [pytest.mark.filterwarnings("ignore::UserWarning")]
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_janela, _add_page
 
 
 @responses.activate
@@ -35,6 +33,10 @@ def test_paginas_pedidas_com_retomada_dao_a_mesma_tabela(mocker, tmp_path):
     assert len(responses.calls) == pedidos
 
 
+# Os avisos da divisão e da soma das janelas abaixo da contagem têm teste próprio em
+# tests/comunica_cnj/test_listar_comunicacoes_contract.py; aqui são esperados.
+@pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
+@pytest.mark.filterwarnings("ignore:.*A diferença não foi baixada:UserWarning")
 @responses.activate
 def test_divisao_por_data_com_retomada_da_a_mesma_tabela(mocker, tmp_path):
     mocker.patch("time.sleep")
@@ -76,7 +78,6 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(mocker,
     cnj.listar_comunicacoes(pesquisa="resolucao", retomada=tmp_path / "com")
 
     assert [chamada.request.url for chamada in responses.calls] == sem_auto_chunk
-    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
-    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    unidades, divisao = pasta_da_retomada(tmp_path / "com")
+    assert (unidades, divisao) == pasta_da_retomada(tmp_path / "sem")
     assert divisao is None
-    assert caminhos == {"": "laco"}

@@ -11,13 +11,12 @@ import html
 import re
 from collections.abc import Iterable, Mapping
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 import pandas as pd
-from requests.utils import requote_uri
 
+from ...common.datas import ler_data_br, ler_data_hora_br
 from ...core.exceptions import PaginaInesperadaError
-from ...core.parse_utils import ler_data_br, ler_data_hora_br
 
 EPROC_URL = "https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php"
 
@@ -91,7 +90,7 @@ def url_do_link(valor: object) -> str | None:
     achado = _LINK.search(valor)
     if achado is None:
         return None
-    return requote_uri(urljoin(EPROC_URL, html.unescape(achado.group(1))))
+    return quote(urljoin(EPROC_URL, html.unescape(achado.group(1))), safe="!#$%&'()*+,/:;=?@[]~")
 
 
 def registros_da_pagina(pagina: object, *, etapa: str) -> tuple[int, list[dict[str, Any]]]:

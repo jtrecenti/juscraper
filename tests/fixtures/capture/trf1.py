@@ -29,15 +29,14 @@ from __future__ import annotations
 
 import logging
 import sys
-from pathlib import Path
 
 import juscraper as jus
 from juscraper.courts.trf1.client import APLICACAO_1G, APLICACAO_2G
 from tests.fixtures.capture._pje_api import capturar_endpoint, capturar_peca
+from tests.fixtures.capture._pseudonimizar import REPO_ROOT
 
 logger = logging.getLogger("juscraper.capture.trf1")
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
 SAMPLES = REPO_ROOT / "tests" / "trf1" / "samples"
 
 # Cenários de cada endpoint: (nome do cenário, CNJ formatado).

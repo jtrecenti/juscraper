@@ -1,20 +1,19 @@
 r"""Texto corrido sai dos parsers sem ``\r``, ``\xa0`` e caracteres invisíveis.
 
 Cada caso roda o parser sobre um sample real, lido como em
-``tests/schemas/test_output_columns.py::LEITURAS``, duas vezes: com
+``tests/schemas/_output_columns.py::LEITURAS``, duas vezes: com
 ``normalizar_texto`` (ou ``normalizar_colunas_texto``) trocada pela identidade,
 para provar que a coluna trazia o problema, e do jeito normal. A saída normal
 tem de ser exatamente a bruta passada por ``normalizar_texto``: nada além
 desses caracteres muda, e as quebras de linha ficam.
 
 O cjsg do eSAJ tem os testes em ``tests/_esaj/test_parse_granular.py``. A
-ementa que passa por :func:`~juscraper.core.parse_utils.html_para_texto`
+ementa que passa por :func:`~juscraper.common.texto.html_para_texto`
 (TJRJ e os demais de ``tests/test_ementa_paragrafos.py``) é conferida lá, sem
 ``\r`` e ``\xa0``.
 """
 from __future__ import annotations
 
-import warnings
 from dataclasses import dataclass
 from types import ModuleType
 from typing import Any
@@ -25,7 +24,7 @@ import pytest
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj import parse as comunica_parse
 from juscraper.aggregators.falcao import parse as falcao_parse
-from juscraper.core.parse_utils import normalizar_texto
+from juscraper.common.texto import normalizar_texto
 from juscraper.courts._esaj import cjpg_parse as esaj_cjpg_parse
 from juscraper.courts.stf import parse as stf_parse
 from juscraper.courts.tjba import parse as tjba_parse
@@ -35,7 +34,7 @@ from juscraper.courts.tjpb import parse as tjpb_parse
 from juscraper.courts.tjpi import parse as tjpi_parse
 from juscraper.courts.tjrr import parse as tjrr_parse
 from juscraper.courts.tjrs import parse as tjrs_parse
-from tests.schemas.test_output_columns import LEITURAS, TESTS
+from tests.schemas._output_columns import LEITURAS, TESTS
 
 
 @dataclass(frozen=True)
@@ -53,9 +52,7 @@ class Caso:
         leitura = LEITURAS[(self.tribunal, self.endpoint)]
         parser = leitura.parser or getattr(jus.scraper(self.tribunal), f"{self.endpoint}_parse")
         caminho = TESTS / self.tribunal / "samples" / (leitura.pasta or self.endpoint) / self.arquivo
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            resultado = parser(*leitura.entrada(caminho))
+        resultado = parser(*leitura.entrada(caminho))
         return resultado if isinstance(resultado, pd.DataFrame) else pd.DataFrame(resultado)
 
 

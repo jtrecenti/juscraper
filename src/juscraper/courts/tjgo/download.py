@@ -1,34 +1,34 @@
-"""HTTP-level helpers for the TJGO jurisprudence search."""
+"""Pedidos da busca de jurisprudência do TJGO (Projudi), com o token do Turnstile."""
 from __future__ import annotations
 
-import functools
 import re
+from collections.abc import Callable
+from dataclasses import replace
 
-from juscraper.core.avisos import avisar
+from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError
 from juscraper.core.http import RequestFn
+from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
     Retomada,
     baixar_paginas_pedidas,
+    coleta_completa,
     contagem_pelos_resultados,
     exigir_pagina,
     extract_count_with_cascade,
 )
+from juscraper.utils.pagination.laco import OpcoesDoLaco
 
-from .parse import cjsg_parse, n_resultados, resultados_da_pagina
+from .parse import cjsg_parse, mensagem_do_portal, n_resultados, resultados_da_pagina
 from .schemas import InputCJSGTJGO
+from .turnstile import SEARCH_URL, recusou
 
-SEARCH_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
+# A página do Projudi é ISO-8859-1, e o servidor lê o corpo da busca nessa
+# codificação: "usucapião" em UTF-8 vira a busca por "usucapiÃ£o" (23/12/2026).
+CODIFICACAO = "iso-8859-1"
 
-AVISO_TURNSTILE = (
-    "TJGO: a busca voltou sem resultados. Desde 12/11/2026 (Projudi 3.194.1) o "
-    "portal exige o token Cloudflare Turnstile, que o juscraper não envia, e sem "
-    "ele toda busca volta vazia, sem mensagem de erro. Se a busca deveria trazer "
-    "resultados, o cjsg do TJGO está bloqueado por esse token."
-)
-
-_PAGINA_DA_BUSCA = PaginaEsperada(
+_RESPOSTA_DA_BUSCA = PaginaEsperada(
     "TJGO",
     "cjsg",
     lambda html: n_resultados(html) is not None,
@@ -37,35 +37,38 @@ _PAGINA_DA_BUSCA = PaginaEsperada(
 )
 
 _PAGINATION_CSS_SELECTORS: tuple[str, ...] = ("legend.formLocalizarLegenda",)
-_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (
-    re.compile(r"(\d[\d\.]*)\s*resultados?\s+encontrados?", re.IGNORECASE),
-    re.compile(r"(\d[\d\.]*)\s*resultados?", re.IGNORECASE),
-)
+# O ``legend`` diz "N resultados encontrados para o filtro da pesquisa".
+_PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (re.compile(r"(\d[\d\.]*)\s*resultados?", re.IGNORECASE),)
 
 
-def build_cjsg_payload(inp: InputCJSGTJGO, page: int = 1) -> dict:
-    """Monta o corpo do formulario da busca do Projudi (TJGO).
+class TurnstileRecusadoError(CaptchaEsgotadoError):
+    """O Projudi recusou o token do Turnstile em todas as tentativas de uma página."""
 
-    ``page`` e 1-based; o backend usa o deslocamento 0-based
-    ``PosicaoPaginaAtual``, calculado aqui. ``cf-turnstile-response`` e
-    ``g-recaptcha-response`` vao vazios: desde o Projudi 3.194.1 (12/11/2026) o
-    servidor valida o token Cloudflare Turnstile em ``g-recaptcha-response`` e,
-    sem ele, devolve o formulario sem resultados e sem erro (ver
-    :data:`AVISO_TURNSTILE`).
+
+def build_cjsg_payload(inp: InputCJSGTJGO, page: int, token: str) -> dict[str, bytes]:
+    """Monta o corpo do formulário da busca do Projudi, já em ISO-8859-1.
+
+    ``page`` é 1-based; o backend usa o deslocamento 0-based
+    ``PosicaoPaginaAtual``, calculado aqui. O ``token`` do Turnstile vai em
+    ``g-recaptcha-response``, o campo que o servidor confere, e em
+    ``cf-turnstile-response``, como o formulário o manda; vazio, nas páginas
+    seguintes da busca que a sessão já abriu. O caractere fora do ISO-8859-1
+    vai como referência numérica (``&#8212;``), como o navegador o manda.
 
     Args:
-        inp: Entrada validada de ``cjsg``, com as datas ja no formato do
+        inp: Entrada validada de ``cjsg``, com as datas já no formato do
             backend (``DD/MM/AAAA``). Filtro ausente vai vazio.
-        page: Pagina 1-based.
+        page: Página 1-based.
+        token: Token do Turnstile; vazio na página seguinte da mesma busca.
     """
-    return {
+    campos = {
         "PaginaAtual": "2",
         "PosicaoPaginaAtual": str(page - 1),
         "Viewstate": "",
         "Texto": inp.pesquisa or "",
-        "Id_Instancia": str(inp.id_instancia),
-        "Id_Area": str(inp.id_area),
-        "Id_ServentiaSubTipo": str(inp.id_serventia_subtipo),
+        "Id_Instancia": inp.id_instancia,
+        "Id_Area": inp.id_area,
+        "Id_ServentiaSubTipo": inp.id_serventia_subtipo,
         "Serventia": "",
         "Id_Serventia": "",
         "Usuario": "",
@@ -75,15 +78,16 @@ def build_cjsg_payload(inp: InputCJSGTJGO, page: int = 1) -> dict:
         "ProcessoNumero": inp.numero_processo or "",
         "DataInicial": inp.data_publicacao_inicio or "",
         "DataFinal": inp.data_publicacao_fim or "",
-        "cf-turnstile-response": "",
-        "g-recaptcha-response": "",
+        "cf-turnstile-response": token,
+        "g-recaptcha-response": token,
         "Localizar": "Consultar",
         "qtdeItensPagina": str(inp.tamanho_pagina),
     }
+    return {campo: valor.encode(CODIFICACAO, errors="xmlcharrefreplace") for campo, valor in campos.items()}
 
 
 def _extract_total(html: str) -> int | None:
-    """Lê o total do ``legend``; ``None`` sem ele, como na busca vazia ou bloqueada."""
+    """Lê o total do ``legend``; ``None`` sem ele, como na busca vazia."""
     return extract_count_with_cascade(
         html,
         css_selectors=_PAGINATION_CSS_SELECTORS,
@@ -91,65 +95,106 @@ def _extract_total(html: str) -> int | None:
     )
 
 
-def _fetch_page(request_fn: RequestFn, inp: InputCJSGTJGO, page: int) -> str:
-    payload = build_cjsg_payload(inp, page)
-    resp = request_fn("POST", SEARCH_URL, data=payload, perfil="cjsg")
-    resp.encoding = "iso-8859-1"
-    return exigir_pagina(resp.text, _PAGINA_DA_BUSCA, pagina=page, url=SEARCH_URL)
+class _BuscaNoProjudi:
+    """As páginas de uma busca, na sessão HTTP do raspador.
+
+    A página pedida com um token autoriza a sessão para as seguintes da mesma
+    busca, que vão sem token. A recusa desautoriza a sessão, e a página é
+    pedida de novo com um token novo; a página ``n`` com token também abre a
+    busca, de modo que a retomada que começa no meio não precisa da página 1.
+    """
+
+    def __init__(self, inp: InputCJSGTJGO, request_fn: RequestFn, gerar_token: Callable[[], str]) -> None:
+        self._inp = inp
+        self._request_fn = request_fn
+        self._gerar_token = gerar_token
+        self._autorizada = False
+
+    def pagina(self, page: int) -> str:
+        for _ in range(TOKENS_POR_RECUSA):
+            token = "" if self._autorizada else self._gerar_token()
+            resp = self._request_fn(
+                "POST", SEARCH_URL, data=build_cjsg_payload(self._inp, page, token), perfil="cjsg"
+            )
+            resp.encoding = CODIFICACAO
+            self._autorizada = not recusou(resp.text)
+            if self._autorizada:
+                html = exigir_pagina(resp.text, _RESPOSTA_DA_BUSCA, pagina=page, url=SEARCH_URL)
+                aviso = mensagem_do_portal(html)
+                if aviso:
+                    # Sem o aviso, a busca que o Projudi não fez ("É necessário informar algum filtro da
+                    # pesquisa.") voltava como a busca sem resultados.
+                    raise BuscaRecusadaError(aviso, tribunal="TJGO", etapa="cjsg", pagina=page, url=SEARCH_URL)
+                return html
+        raise TurnstileRecusadoError(
+            f"TJGO cjsg: o Projudi recusou o token do Turnstile {TOKENS_POR_RECUSA} vezes na página {page} "
+            '("O sistema de proteção identificou um comportamento incomum"). Espere alguns minutos e tente de novo.'
+        )
 
 
 def cjsg_download(
-    inp: InputCJSGTJGO, *, request_fn: RequestFn, sleep_time: float, retomada: Retomada | None = None
+    inp: InputCJSGTJGO,
+    *,
+    request_fn: RequestFn,
+    gerar_token: Callable[[], str],
+    sleep_time: float,
+    retomada: Retomada | None = None,
 ) -> list:
     """Faz a busca no TJGO e devolve o HTML bruto de cada página.
 
     Args:
-        inp: Entrada validada de ``cjsg``: a pesquisa, as paginas
+        inp: Entrada validada de ``cjsg``: a pesquisa, as páginas
             (``inp.paginas_normalizadas``; ``None`` busca todas), os filtros
-            do formulario e o tamanho da pagina (``qtdeItensPagina``), com
-            as datas ja no formato do backend. Ver :func:`build_cjsg_payload`.
+            do formulário e o tamanho da página (``qtdeItensPagina``), com
+            as datas já no formato do backend. Ver :func:`build_cjsg_payload`.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
-            Em uso normal e ``TJGOScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``).
-        sleep_time: Pausa, em segundos, antes de cada pagina depois da
-            primeira.
+        gerar_token: Devolve um token novo do Turnstile a cada chamada.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta.
 
     Raises:
+        TurnstileRecusadoError: O Projudi recusou o token em todas as
+            tentativas de uma página.
         PaginaInesperadaError: Uma resposta não é a página da busca; a página
             1 traz resultados sem o total (markup novo) ou mais resultados que
-            ele; ou uma página dentro do total vem sem resultados (o bloqueio
-            do Turnstile no meio da paginação) ou repete outra. Herda de
-            ``ValueError``, o erro levantado antes dela.
+            ele; ou uma página dentro do total vem sem resultados ou repete outra.
+            Com o aviso do portal (``mensagemErro``) no lugar da busca, sai a
+            subclasse ``BuscaRecusadaError``.
     """
-    # Prime the session (cookies) with a GET on the form.
-    request_fn("GET", SEARCH_URL, perfil="formulario")
-    buscar_pagina = functools.partial(_fetch_page, request_fn, inp)
+    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJGO"):
+        # Com a pasta completa, nem o Chrome abre: o token só é gerado no primeiro pedido.
+        return []
+    busca = _BuscaNoProjudi(inp, request_fn, gerar_token)
     # A busca abre na página 1, que traz o total; ela vai ao laço comum em
-    # ``pagina_1``, e as demais saem de ``buscar``.
-    first = buscar_pagina(page=1)
+    # ``pagina_1``, e as demais saem de ``busca.pagina``.
+    first = busca.pagina(1)
     total = _extract_total(first)
     n_linhas = n_resultados(first)
     if not total and not n_linhas:
-        # Com o token valido, uma busca sem resultados devolve o mesmo HTML da
-        # busca bloqueada; por isso o aviso sai em toda busca vazia. Esse HTML
-        # nao traz marcador proprio: a falta de resultados e o unico sinal.
-        avisar(AVISO_TURNSTILE)
-        contagem: Contagem = Contagem(n_pags=1, n_resultados=total)
+        # A busca sem resultado não traz o total: a recusa do token já ficou para trás em ``busca.pagina``.
+        contagem: Contagem = Contagem(n_pags=1, n_resultados=0)
     else:
-        contagem = contagem_pelos_resultados(
-            total, resultados_por_pagina=inp.tamanho_pagina, tribunal="TJGO", n_linhas=n_linhas
+        # O total de páginas é o da divisão, mas as páginas vêm com menos itens que o tamanho pedido: "divórcio"
+        # (697 resultados, 70 páginas de 10) trouxe 8, 10 e 7 nas primeiras e 6 na 70ª, e a 71ª veio vazia
+        # (23/12/2026). Por isso a página 1 não precisa vir cheia.
+        contagem = replace(
+            contagem_pelos_resultados(
+                total, resultados_por_pagina=inp.tamanho_pagina, tribunal="TJGO", n_linhas=n_linhas
+            ),
+            resultados_por_pagina=None,
         )
 
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,
-        lambda pagina: buscar_pagina(page=pagina),
+        busca.pagina,
         contagem,
-        tribunal="TJGO",
-        ler_parcial=cjsg_parse,
-        sleep_time=sleep_time,
-        pagina_1=first,
-        itens_da_pagina=resultados_da_pagina,
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJGO",
+            ler_parcial=cjsg_parse,
+            sleep_time=sleep_time,
+            pagina_1=first,
+            itens_da_pagina=resultados_da_pagina,
+            retomada=retomada,
+        ),
     )

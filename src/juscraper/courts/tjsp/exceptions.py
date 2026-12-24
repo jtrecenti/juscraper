@@ -5,6 +5,14 @@ class QueryTooLongError(ValueError):
     """Raised when a search query exceeds the TJSP backend maximum length (120 chars)."""
 
 
+class DecisoesNoEprocWarning(UserWarning):
+    """A busca do ``cjpg`` ou do ``cjsg`` chega ao período em que parte do TJSP decide no eproc, que o eSAJ não traz.
+
+    Subclasse de ``UserWarning``, para quem já sabe disso silenciar só este aviso:
+    ``warnings.filterwarnings("ignore", category=DecisoesNoEprocWarning)``.
+    """
+
+
 _TJSP_PESQUISA_MAX_CHARS = 120
 
 

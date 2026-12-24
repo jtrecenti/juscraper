@@ -8,6 +8,8 @@ Run from repo root::
 Writes ``docs/notebooks/trf3.ipynb`` and ``docs/notebooks/trf5.ipynb`` with
 real outputs from live lookups (``cpopg``/``cposg`` and, in TRF3, ``cjsg``). Re-run whenever the scrapers change
 their output shape so the docs stay in sync.
+The written notebooks go through ``limpar_notebooks.processar``, which strips
+the execution noise that ``tests/test_limpar_notebooks.py`` rejects.
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ from pathlib import Path
 from typing import cast
 
 import nbformat
+from limpar_notebooks import processar
 from nbconvert.preprocessors import ExecutePreprocessor
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -425,6 +428,7 @@ def execute_and_save(nb: nbformat.NotebookNode, path: Path) -> None:
     ep = ExecutePreprocessor(timeout=180, kernel_name="python3")
     ep.preprocess(nb, {"metadata": {"path": str(path.parent)}})
     nbformat.write(nb, str(path))
+    processar(path, check=False)
     print(f"  wrote {path}")
 
 

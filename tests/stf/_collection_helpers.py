@@ -1,13 +1,17 @@
 """Respostas offline do contrato de coleta, com transporte HTTP interceptado."""
 
+import contextlib
 import copy
+import functools
 import json
-from datetime import date, datetime, timezone
+import sqlite3
+from datetime import date, datetime, timedelta, timezone
 
 import responses
 
 from juscraper.courts.stf.download import BASE_URL, build_payload
 from juscraper.courts.stf.schemas import InputContarDecisoesSTF
+from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import load_sample
 
 
@@ -48,23 +52,63 @@ def assert_filtros_no_corpo(corpo, pesquisa, classes):
     ]
 
 
-def sample_rows():
-    return json.loads(load_sample("stf", "listar_decisoes/single_page.json"))["result"]["hits"]["hits"]
+#: Os filtros que :func:`assert_filtros_no_corpo` confere, como quem chama o raspador os passa.
+TODOS_OS_FILTROS = {
+    "base": "acordaos",
+    "classe": ["Rcl", "ARE"],
+    "buscar_em": "inteiro_teor",
+    "data_julgamento_inicio": "01/01/2024",
+    "data_julgamento_fim": "31/12/2024",
+    "data_publicacao_inicio": "01/02/2024",
+    "data_publicacao_fim": "30/11/2024",
+}
+#: As datas de ``TODOS_OS_FILTROS`` como chegam a ``build_payload``, em ``ddMMyyyy``.
+DATAS_NO_PAYLOAD = {
+    "data_julgamento_inicio": "01012024",
+    "data_julgamento_fim": "31122024",
+    "data_publicacao_inicio": "01022024",
+    "data_publicacao_fim": "30112024",
+}
 
 
-def make_rows(count, start="1988-01-01", days=2):
-    from datetime import timedelta
+@functools.cache
+def _sample_row_source():
+    return json.loads(load_sample("stf", "listar_decisoes/single_page.json"))["result"]["hits"]["hits"][0]["_source"]
 
-    source = sample_rows()[0]["_source"]
+
+@functools.cache
+def _sample_row_compacto():
+    """Mesmas chaves de ``_sample_row_source`` com textos curtos, para os lotes de 10.000 linhas."""
+    base = _sample_row_source()
+    return {
+        chave: (valor[:32] if isinstance(valor, str) and len(valor) > 40 and not valor.startswith("http") else valor)
+        for chave, valor in base.items()
+    }
+
+
+@functools.cache
+def _limites_template():
+    return json.loads(load_sample("stf", "collection/limites.json"))
+
+
+def make_rows(count, start="1988-01-01", days=2, *, compacto=False):
+    """``count`` linhas do sample, de ``id`` próprio; ``compacto`` encurta os textos (lotes de 10.000 linhas)."""
+    source = _sample_row_compacto() if compacto else _sample_row_source()
+    datas = [(date.fromisoformat(start) + timedelta(days=i)).isoformat() for i in range(days)]
     return [
         dict(
             source,
             id=f"doc-{i}",
-            julgamento_data=(date.fromisoformat(start) + timedelta(days=i % days)).isoformat(),
-            publicacao_data=(date.fromisoformat(start) + timedelta(days=i % days)).isoformat(),
+            julgamento_data=datas[i % days],
+            publicacao_data=datas[i % days],
         )
         for i in range(count)
     ]
+
+
+def _data_iso(ddmmyyyy):
+    """A data ``ddMMyyyy`` do payload em ISO; o fuso não muda a data, só evita o ``datetime`` ingênuo."""
+    return datetime.strptime(ddmmyyyy, "%d%m%Y").replace(tzinfo=timezone.utc).date().isoformat()
 
 
 class Source:
@@ -83,7 +127,7 @@ class Source:
         if self.before:
             self.before(body)
         rows = self.select(body)
-        response = json.loads(load_sample("stf", "collection/limites.json"))
+        response = copy.deepcopy(_limites_template())
         result = response["result"]
         result["hits"]["total"]["value"] = len(rows)
         start = body["from"]
@@ -113,8 +157,8 @@ class Source:
         for clause in query["filter"]:
             if "range" in clause:
                 field, interval = next(iter(clause["range"].items()))
-                lower = datetime.strptime(interval["from"], "%d%m%Y").date().isoformat() if "from" in interval else None
-                upper = datetime.strptime(interval["lte"], "%d%m%Y").date().isoformat() if "lte" in interval else None
+                lower = _data_iso(interval["from"]) if "from" in interval else None
+                upper = _data_iso(interval["lte"]) if "lte" in interval else None
                 rows = [
                     row
                     for row in rows
@@ -132,17 +176,13 @@ def data_payloads(source):
     return [body for body in source.payloads if body["size"]]
 
 
-def manifest(directory):
-    """O ``manifest.json`` da pasta de retomada."""
-    return json.loads((directory / "manifest.json").read_text())
+def ler_meta(directory):
+    """Os metadados da tabela ``meta`` do ``retomada.sqlite``."""
+    with contextlib.closing(sqlite3.connect(directory / BANCO)) as con:
+        return {chave: json.loads(valor) for chave, valor in con.execute("SELECT chave, valor FROM meta")}
 
 
-def write_manifest(directory, value):
-    """Regrava o ``manifest.json`` da pasta de retomada."""
-    (directory / "manifest.json").write_text(json.dumps(value))
-
-
-def add_sample(sample, integral=False, **kwargs):
+def add_sample(sample, *, integral=False, **kwargs):
     """Registra a resposta para o payload esperado; ``integral`` é a coleta com ``paginas=None``."""
     response = json.loads(load_sample("stf", f"listar_decisoes/{sample}"))
     if kwargs.get("classe"):
@@ -170,21 +210,3 @@ def add_sample(sample, integral=False, **kwargs):
     responses.add(responses.POST, BASE_URL, json=response, match=[match])
     if kwargs.get("pagina", 1) == 1:
         responses.add(responses.POST, BASE_URL, json=response, match=[count_match])
-
-
-def coletar_no_formato_antigo(stf, pesquisa=None, **kwargs):
-    """Coleta pela pasta antiga do STF (``version`` 1), como a 0.6.0 gravava, sem passar pelo ``listar_decisoes``.
-
-    A coleta nova grava no formato comum; os contratos da pasta antiga, lida e
-    retomada até a 0.8.0, precisam dela gravada como antes.
-    """
-    from juscraper.courts.stf._collection import Collection
-    from juscraper.courts.stf._input import search_input
-    from juscraper.courts.stf.schemas import InputListarDecisoesSTF
-    from juscraper.utils.params import normalize_paginas
-
-    kwargs["paginas"] = normalize_paginas(kwargs.get("paginas"))
-    inp, limites = search_input(
-        InputListarDecisoesSTF, "STFScraper.listar_decisoes()", "*" if pesquisa is None else pesquisa, kwargs
-    )
-    return Collection(stf._buscar, stf.sleep_time, inp, limites).run()  # noqa: SLF001 - a busca do raspador, como o client a passa

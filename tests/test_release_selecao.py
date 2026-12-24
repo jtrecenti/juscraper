@@ -4,9 +4,6 @@ Coleta offline (``--collect-only``): nenhum teste de release roda aqui. Antes,
 ``-k stm`` selecionava a matriz inteira, porque "stm" casa com o atributo
 ``pytestmark`` que ``@pytest.mark.parametrize`` grava na função de teste.
 """
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -16,25 +13,25 @@ ARQUIVO = "tests/test_release_date_filter.py"
 TESTES = ("test_filtro_data_unica", "test_paginacao_com_data_unica", "test_fim_da_janela_sem_dia_seguinte")
 
 
-def _coletados(*selecao: str) -> list[str]:
-    """Casos coletados, como ``teste[tribunal]``, num pytest à parte e sem o ``addopts`` do repositório."""
-    ambiente = {nome: valor for nome, valor in os.environ.items() if nome != "PYTEST_ADDOPTS"}
-    comando = [sys.executable, "-m", "pytest", ARQUIVO, "-o", "addopts=", "-m", "release", *selecao,
-               "--collect-only", "-q", "-p", "no:cacheprovider"]
-    resultado = subprocess.run(
-        comando, cwd=RAIZ, env=ambiente, capture_output=True, text=True, check=False,
+def _coletados(pytester, monkeypatch, *selecao: str) -> list[str]:
+    """Coleta a matriz com o filtro real do pytest, sem iniciar outro interpretador."""
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    resultado = pytester.runpytest_inprocess(
+        str(RAIZ / ARQUIVO), "-o", "addopts=", "-m", "release", *selecao,
+        "--collect-only", "-q", "-p", "no:asyncio", "-p", "no:cacheprovider",
     )
-    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
-    return [linha.split("::")[-1] for linha in resultado.stdout.splitlines() if "::" in linha]
+    assert resultado.ret == 0
+    return [linha.split("::")[-1] for linha in resultado.outlines if "::" in linha]
 
 
 @pytest.mark.parametrize("tribunal", ["stm", "tjsp", "tjrs"])
-def test_k_seleciona_so_os_casos_do_tribunal(tribunal):
-    assert sorted(_coletados("-k", tribunal)) == sorted(f"{teste}[{tribunal}]" for teste in TESTES)
+def test_k_seleciona_so_os_casos_do_tribunal(pytester, monkeypatch, tribunal):
+    casos = _coletados(pytester, monkeypatch, "-k", tribunal)
+    assert sorted(casos) == sorted(f"{teste}[{tribunal}]" for teste in TESTES)
 
 
-def test_sem_k_a_matriz_inteira_continua_coletada():
-    casos = _coletados()
+def test_sem_k_a_matriz_inteira_continua_coletada(pytester, monkeypatch):
+    casos = _coletados(pytester, monkeypatch)
     tribunais = {caso.split("[")[1].rstrip("]") for caso in casos}
 
     assert {"stm", "tjsp", "tjrs"} < tribunais

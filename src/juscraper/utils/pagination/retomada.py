@@ -1,410 +1,137 @@
-"""Coleta retomável: cada unidade lida vai para uma pasta, e a mesma chamada continua de onde parou.
+"""Coleta retomável: cada unidade lida vai para a pasta, e a mesma chamada continua de onde parou.
 
-É o motor único da retomada (``retomada="pasta"``), para todo método público
-que faz mais de uma requisição. A unidade de progresso (:data:`UNIDADES`) é a
-página de uma busca, o item de uma lista (processo ou documento) ou a página
-de uma busca por cursor; o resto (pasta, trava, manifesto, índice, coleta
-parcial e leitura) é o mesmo. A pasta de ``retomada=`` guarda:
-
-- ``manifest.json``: o formato, a identidade da busca (tribunal, método e os
-  parâmetros validados), a unidade, os ``*_fim`` que o pipeline preencheu com
-  hoje na primeira sessão, a versão do juscraper que a criou, os totais lidos
-  na última sessão, a ordem das páginas pedidas, na busca dividida por data
-  o fim fixado das janelas e a regra de corte delas e as partes que
-  chegaram ao fim (a busca por cursor, a janela conferida);
-- ``indice.jsonl`` (:mod:`._indice`): uma linha por unidade concluída (com
-  quantos itens e as chaves dela, para a conferência de repetição, o motivo
-  do item que falhou, o cursor da página seguinte e o tamanho e o sha256 do
-  arquivo da tabela, que a abertura da pasta confere); na busca dividida, uma
-  por janela visitada (com o total dela) e, no portal que responde com um
-  índice de listas, uma com as listas da janela e uma com o total de cada
-  lista; na tentativa que recomeça, uma que descarta as unidades gravadas da
-  parte. O arquivo só recebe linhas no fim, e a última linha de uma unidade vale;
-- ``paginas/`` e ``partes/``: a tabela de cada unidade, já lida pelo parse
-  do raspador, em Parquet (:mod:`._parquet`); ``partes/`` guarda as das
-  janelas, das listas e das partes (:meth:`Retomada.parte`). A unidade que
-  dá várias tabelas (as quatro do ``cpopg`` do TJSP) grava cada uma no seu
-  arquivo (:func:`arquivo_da_tabela`);
-- ``.lock``: a trava contra duas execuções na mesma pasta (:func:`travar_pasta`).
-
-A unidade só conta como concluída com a tabela gravada (por troca atômica) e a
-linha do índice depois dela: a queda entre os dois passos faz a retomada pedir
-a unidade de novo. O laço comum (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`),
-a divisão por data (:func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`)
-e o laço de itens (:func:`~juscraper.core.failures.consultar_em_lote`)
-recebem a :class:`Retomada` que :func:`baixar_com_retomada` abre no ``*_download``
-do raspador, que devolve então a pasta; o ``*_parse`` a lê por
-:func:`tabela_da_retomada`.
+Motor único da retomada (``retomada="pasta"``) para todos os métodos públicos com mais de uma requisição.
+:class:`Retomada` grava e lê as unidades e o estado de cada parte da pasta aberta; :func:`abrir_retomada` e
+:func:`baixar_com_retomada` abrem a pasta do ``*_download``. O esquema do banco, a trava, a abertura conferida da
+pasta e a leitura da pasta fechada ficam em :mod:`.pasta`.
 """
 from __future__ import annotations
 
 import copy
-import functools
 import json
-import os
-import sys
-from collections.abc import Callable, Iterable, Iterator, Mapping
+import sqlite3
+from collections.abc import Callable, Generator, Hashable, Mapping
 from contextlib import contextmanager
-from dataclasses import dataclass, field
-from importlib import metadata
+from dataclasses import dataclass
 from pathlib import Path
-from types import ModuleType
-from typing import TYPE_CHECKING, Any, TextIO, TypeVar
+from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
-from ...core.avisos import avisar, listar_com_resto
-from ...core.download import gravar_arquivo, temporario
-from ...core.exceptions import ColetaParcialError, PastaRecusadaError
+import pandas as pd
+
+from ...common.identidade import identidade_da_busca
+from ...core.download import ErroDeGravacaoError
+from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro, repetir_resolve
-from ._identidade import campos_de_caminho, diferencas_da_busca, identidade_da_busca
-from ._indice import INDICE, Indice, PaginaGravada, conferencia_do_arquivo
-from .chaves import chave_da_parte, chaves_canonicas
+from . import _tabelas
+from .chaves import chave_canonica, chave_da_parte, chaves_canonicas
+from .pasta import UNIDADES, abrir_pasta, juntar_do_banco
 
 if TYPE_CHECKING:
-    import pandas as pd
     from pydantic import BaseModel
 
     from .conferencia import ItensDaPagina
 
-MANIFESTO = "manifest.json"
-TRAVA = ".lock"
-FORMATO = 4
-"""Versão do formato da pasta; a 2 separa as partes (``partes/``, ``ordem`` e ``totais`` por parte), e a 4
-grava o tamanho e o sha256 de cada arquivo de tabela no índice."""
-
-PastaDeRetomada = str | os.PathLike[str]
-# A regra de corte da busca dividida, gravada em ``divisao`` no manifesto (:func:`corte_proporcional_gravado`).
-CORTE_PROPORCIONAL = "proporcional"
 _Brutos = TypeVar("_Brutos")
 
 
-def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
-    """Os ``*_fim`` que a primeira sessão da pasta preencheu com hoje; vazio sem pasta ou manifesto.
+class Chamada(NamedTuple):
+    """O método público que roda o lote, para o aviso e a pasta da retomada, e o tribunal dele.
 
-    O pipeline de parâmetros os põe no lugar de hoje, para a retomada em
-    outro dia repetir a mesma busca. O manifesto ilegível dá vazio aqui e
-    levanta ao abrir a pasta (:class:`Retomada`).
+    Attributes:
+        tribunal: Sigla, para a pasta e as mensagens da retomada.
+        metodo: Nome qualificado do método público (``"Raspador.baixar"``),
+            ou só o endpoint (``"baixar"``).
     """
-    if pasta is None:
-        return {}
-    try:
-        manifesto = json.loads((Path(pasta) / MANIFESTO).read_text(encoding="utf-8"))
-        fins = manifesto.get("fins_abertos") or {}
-    except (OSError, ValueError, AttributeError):
-        return {}
-    return {str(chave): str(valor) for chave, valor in fins.items()} if isinstance(fins, dict) else {}
 
-
-UNIDADES: dict[str, tuple[str, str, str]] = {
-    "pagina": ("página", "páginas", "as"),
-    "item": ("item", "itens", "os"),
-    "cursor": ("busca", "buscas", "as"),
-}
-"""A unidade de progresso da coleta (o que cada linha do índice grava) e como as mensagens a chamam.
-
-- ``pagina``: a página numerada de uma busca (o laço comum e a divisão por data);
-- ``item``: um processo ou documento de uma lista (:func:`~juscraper.core.failures.consultar_em_lote`);
-- ``cursor``: uma requisição de uma busca por cursor, gravada com o cursor da seguinte (no DataJud,
-  depois do fallback de 504, uma página vem em várias).
-"""
-
-
-@functools.cache
-def _versao() -> str:
-    try:
-        return metadata.version("juscraper")
-    except metadata.PackageNotFoundError:  # pragma: no cover - instalação sem metadados
-        return "desconhecida"
-
-
-def _parquet() -> ModuleType:
-    """O módulo da gravação e leitura em Parquet; o pyarrow só carrega com a pasta.
-
-    Raises:
-        ImportError: O pyarrow não carrega, com uma nota sobre o ``pyarrow<26``.
-    """
-    try:
-        from . import _parquet as modulo  # noqa: PLC0415 - o pyarrow só carrega com a pasta, não no import
-    except ImportError as exc:
-        exc.add_note("retomada= grava em Parquet com o pyarrow; com o numpy 1, instale pyarrow<26.")
-        raise
-    return modulo
-
-
-def arquivos_alheios(pasta: Path) -> list[str]:
-    """Os nomes que impedem começar uma coleta na ``pasta`` sem manifesto; vazio na pasta livre.
-
-    A pasta livre não existe, está vazia ou só tem o que uma coleta que caiu
-    antes de gravar o primeiro manifesto deixou: a trava e o temporário do
-    manifesto (:func:`~juscraper.core.download.temporario`). Qualquer outro
-    arquivo é de outra coisa, e a pasta não é usada.
-    """
-    if not pasta.is_dir():
-        return []
-    sobras = {TRAVA, temporario(pasta / MANIFESTO).name}
-    return sorted(item.name for item in pasta.iterdir() if item.name not in sobras)
-
-
-def _travar(arquivo: TextIO) -> None:
-    """Trava exclusiva e sem espera; a do sistema termina também quando o processo morre."""
-    if sys.platform == "win32":  # pragma: no cover - Windows
-        import msvcrt  # noqa: PLC0415 - só no Windows
-
-        msvcrt.locking(arquivo.fileno(), msvcrt.LK_NBLCK, 1)
-    else:
-        import fcntl  # noqa: PLC0415 - só em Unix; no topo, quebraria o import no Windows
-
-        fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
-
-
-def travar_pasta(pasta: Path) -> TextIO:
-    """Trava a ``pasta`` (pelo arquivo :data:`TRAVA`) contra outra execução; feche o arquivo devolvido para liberar.
-
-    Raises:
-        PastaRecusadaError: Outra execução já trava a pasta.
-    """
-    trava = (pasta / TRAVA).open("a", encoding="utf-8")
-    try:
-        _travar(trava)
-    except OSError as exc:
-        trava.close()
-        raise PastaRecusadaError(f"A pasta de retomada {pasta} já está em uso por outra execução.") from exc
-    return trava
-
-
-def arquivo_da_tabela(arquivo: str, nome: str) -> str:
-    """O arquivo da tabela ``nome`` da unidade gravada em ``arquivo``: ``0000001.<nome>.parquet``."""
-    return f"{arquivo.removesuffix('.parquet')}.{chave_da_parte(nome)}.parquet"
-
-
-@dataclass
-class _Pasta:
-    """O estado de uma pasta aberta, que a pasta e todas as partes dela (:meth:`Retomada.parte`) compartilham."""
-
-    caminho: Path
-    identidade: dict[str, Any]
-    unidade: str
-    manifesto: dict[str, Any]
-    indice: Indice
-    trava: TextIO | None
-    _arquivo_do_indice: TextIO | None = field(default=None, init=False)
+    tribunal: str
+    metodo: str
 
     @property
-    def tribunal(self) -> str:
-        return str(self.identidade["tribunal"])
-
-    def gravar_manifesto(self) -> None:
-        conteudo = json.dumps(self.manifesto, ensure_ascii=False, indent=2).encode("utf-8")
-        gravar_arquivo(conteudo, self.caminho / MANIFESTO)
-
-    def acrescentar(self, registro: dict[str, Any]) -> None:
-        """Acrescenta a linha ao ``indice.jsonl`` e ao índice em memória.
-
-        O ``indice.jsonl`` abre na primeira linha e fica aberto até :meth:`fechar`.
-        Cada linha sai do processo na hora (``flush``), como o arquivo da
-        tabela, gravado antes dela: a coleta que morre (interrupção, erro,
-        processo derrubado) não perde nenhuma das duas. O ``fsync`` fica para
-        o fechamento, também o da coleta parcial; a queda do sistema no meio
-        da sessão pode levar linhas (a retomada pede as unidades delas de
-        novo) ou arquivos já indexados, e a conferência da abertura
-        (:func:`_conferir_arquivos`) recusa a pasta com esses arquivos.
-        """
-        if self._arquivo_do_indice is None:
-            self._arquivo_do_indice = (self.caminho / INDICE).open("a", encoding="utf-8")
-        indice = self._arquivo_do_indice
-        if self.indice.linha_cortada:  # a linha cortada por uma queda fica sozinha
-            indice.write("\n")
-            self.indice.linha_cortada = False
-        indice.write(json.dumps(registro, ensure_ascii=False) + "\n")
-        indice.flush()
-        self.indice.aplicar(registro)
-
-    def fechar(self) -> None:
-        """Leva o ``indice.jsonl`` ao disco (``fsync``), fecha-o e libera a trava; sem apagar nada."""
-        indice, self._arquivo_do_indice = self._arquivo_do_indice, None
-        trava, self.trava = self.trava, None
-        try:
-            if indice is not None:
-                with indice:
-                    indice.flush()
-                    os.fsync(indice.fileno())
-        finally:
-            if trava is not None:
-                trava.close()
+    def endpoint(self) -> str:
+        """O nome do método sem a classe: ``"Raspador.baixar"`` vira ``"baixar"``."""
+        return self.metodo.rsplit(".", 1)[-1]
 
 
-def _abrir_pasta(
-    pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str, str], unidade: str, caminhos: Iterable[str]
-) -> _Pasta:
-    """Confere a pasta, trava-a e lê o manifesto e o índice, antes de qualquer requisição.
+SEM_CHAMADA = Chamada("", "")
+"""A :class:`Chamada` da coleta sem pasta de retomada, que não precisa dizer tribunal nem método."""
 
-    Raises:
-        PastaRecusadaError: Ver :class:`Retomada`.
+
+@dataclass(frozen=True)
+class PaginaGravada:
+    """Resumo de uma unidade concluída (sem carregar os bytes da tabela)."""
+
+    n_itens: int | None
+    chaves: tuple[Hashable, ...]
+    motivo: str | None = None
+    cursor: object = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExtrasDaUnidade:
+    """O que :meth:`Retomada.gravar` aceita além da unidade, da tabela e das chaves lidas.
+
+    Attributes:
+        janela: A janela da unidade (a parte da pasta); ``None`` grava na parte da própria ``Retomada``.
+        motivo: O motivo da falha, quando a unidade guarda a tabela de uma falha.
+        cursor: O cursor da unidade seguinte, para a coleta por cursor.
     """
-    if unidade not in UNIDADES:
-        raise ValueError(f"unidade={unidade!r}: use uma de {sorted(UNIDADES)}.")
-    _parquet()  # antes de qualquer requisição: o pyarrow instalado pode não carregar
-    if pasta.exists() and not pasta.is_dir():
-        raise PastaRecusadaError(f"retomada={str(pasta)!r} é um arquivo, não uma pasta.")
-    if not (pasta / MANIFESTO).exists() and (alheios := arquivos_alheios(pasta)):
-        raise PastaRecusadaError(
-            f"A pasta {pasta} não é de uma retomada: tem {listar_com_resto(alheios[:5], len(alheios))}. "
-            "Use uma pasta vazia ou nova."
-        )
-    pasta.mkdir(parents=True, exist_ok=True)
-    trava = travar_pasta(pasta)
-    try:
-        estado = _Pasta(pasta, identidade, unidade, {}, Indice(pasta), trava)
-        estado.manifesto = _manifesto_da_pasta(estado, fins_abertos, caminhos)
-        _conferir_arquivos(estado)
-    except BaseException:
-        trava.close()
-        raise
-    anterior = estado.manifesto.get("juscraper")
-    if estado.indice.n_paginas and anterior != _versao():
-        avisar(
-            f"{estado.tribunal}: a pasta {pasta} foi gravada pelo juscraper {anterior}, e esta sessão usa a "
-            f"versão {_versao()}. As colunas das tabelas de cada versão podem diferir; confira o resultado."
-        )
-        estado.manifesto["juscraper"] = _versao()
-        estado.gravar_manifesto()
-    return estado
+
+    janela: str | None = None
+    motivo: str | None = None
+    cursor: object = None
 
 
-def _conferir_arquivos(estado: _Pasta) -> None:
-    """Levanta se o arquivo de alguma unidade que vale não confere com o tamanho e o sha256 da linha dela.
+class _Parte(NamedTuple):
+    """A linha de uma parte na tabela ``partes``; a parte ainda não registrada tem tudo vazio."""
 
-    Lê cada arquivo de tamanho certo uma vez (:meth:`~._indice.Indice.danificados`). A mensagem
-    diz os arquivos e o que fazer: apagá-los faz a retomada pedir de novo as
-    unidades deles, salvo na busca por cursor e na parte concluída
-    (:meth:`Retomada.concluir`), que não voltam a ser pedidas; aí, a saída é
-    restaurar o arquivo ou usar outra pasta.
+    n_pags: int | None = None
+    n_resultados: int | None = None
+    filhas: list[str | None] | None = None
+    concluida: bool = False
 
-    Raises:
-        PastaRecusadaError: Algum arquivo não confere; nada é apagado.
-    """
-    danificados = estado.indice.danificados(estado.caminho)
-    if not danificados:
-        return
-    concluidas = estado.manifesto.get("concluidas", [])
-    nao_volta = estado.unidade == "cursor" or any(
-        concluida == parte or not concluida or parte.startswith(f"{concluida}/")
-        for parte, _ in danificados.values()
-        for concluida in concluidas
-    )
-    if nao_volta:
-        saida = (
-            "Restaure esses arquivos de uma cópia, ou use outra pasta: a parte deles já foi concluída (ou é uma "
-            "busca por cursor), e a retomada não pediria de novo a unidade do arquivo apagado."
-        )
+
+#: O ``COUNT`` e o ``DELETE`` das unidades de cada descarte: só a parte, a parte e as subpartes, a pasta inteira.
+#: O prefixo das subpartes se compara literal (``substr``): no ``LIKE``, o ``_`` e o ``%`` do nome casariam qualquer
+#: caractere, e a caixa das letras ASCII não contaria, alcançando as subpartes de outra parte.
+_DESCARTES = {
+    "parte": (
+        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND parte = ?",
+        "DELETE FROM unidades WHERE parte = ?",
+    ),
+    "subpartes": (
+        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND (parte = ? OR substr(parte, 1, ?) = ?)",
+        "DELETE FROM unidades WHERE parte = ? OR substr(parte, 1, ?) = ?",
+    ),
+    "pasta": ("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0", "DELETE FROM unidades"),
+}
+
+
+def _descartar_na_transacao(conn: sqlite3.Connection, chave: str, *, incluir_subpartes: bool) -> int:
+    parametros: tuple[str | int, ...]
+    if not incluir_subpartes:
+        caso, parametros = "parte", (chave,)
+    elif chave:
+        caso, parametros = "subpartes", (chave, len(chave) + 1, f"{chave}/")
     else:
-        saida = (
-            "Apague esses arquivos e repita a mesma chamada: a retomada pede de novo as unidades deles (a parte "
-            "de cada um pode ser contada de novo e, se o total dela mudou, baixada inteira)."
-        )
-    descritos = [f"{arquivo} ({defeito})" for arquivo, (_, defeito) in sorted(danificados.items())]
-    raise PastaRecusadaError(
-        f"A pasta de retomada {estado.caminho} tem arquivo danificado, que não confere com o que a coleta gravou: "
-        f"{listar_com_resto(descritos[:5], len(descritos))}. Nada foi apagado nem requisitado. {saida}"
-    )
-
-
-def corte_proporcional_gravado(divisao: object, pasta: Path) -> bool:
-    """Se a divisão gravada no manifesto da ``pasta`` corta as janelas na proporção do total.
-
-    É a regra de corte da pasta de retomada comum e da pasta antiga do Falcao,
-    gravada em ``divisao`` (``"corte"``) na sessão que divide a busca. A pasta
-    ainda não dividida vai gravar a regra proporcional; a dividida antes dela
-    não tem a chave e parte ao meio, para refazer as mesmas janelas e não
-    pedir de novo o que já está gravado.
-
-    Raises:
-        PastaRecusadaError: A pasta grava uma regra de corte que esta versão não conhece.
-    """
-    if not isinstance(divisao, dict):
-        return True
-    corte = divisao.get("corte")
-    if corte not in (None, CORTE_PROPORCIONAL):
-        raise PastaRecusadaError(
-            f"A pasta de retomada {pasta} divide a busca pela regra de corte {corte!r}, que esta versão do "
-            "juscraper não conhece; retome com a versão que a criou, ou use outra pasta."
-        )
-    return corte is not None
-
-
-def _conferir_mesma_busca(estado: _Pasta, manifesto: dict[str, Any]) -> None:
-    """Levanta se a pasta da mesma busca grava outra unidade ou uma regra de corte desconhecida."""
-    if manifesto["unidade"] != estado.unidade:
-        raise PastaRecusadaError(
-            f"A pasta de retomada {estado.caminho} guarda {UNIDADES[manifesto['unidade']][1]}, e esta "
-            f"coleta grava {UNIDADES[estado.unidade][1]}; use outra pasta."
-        )
-    corte_proporcional_gravado(manifesto.get("divisao"), estado.caminho)
-
-
-def _ler_manifesto(arquivo: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    """O manifesto em ``arquivo`` e a identidade, que o de outro formato pode não ter; o ilegível é recusado."""
-    try:
-        manifesto: dict[str, Any] = json.loads(arquivo.read_text(encoding="utf-8"))
-        formato = manifesto["formato"]
-        identidade = dict(manifesto["identidade"]) if formato == FORMATO else {}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise PastaRecusadaError(f"Manifesto de retomada corrompido em {arquivo}: {descrever_erro(exc)}") from exc
-    if formato != FORMATO:
-        raise PastaRecusadaError(f"A pasta {arquivo.parent} é de outro formato de retomada ({formato}).")
-    return manifesto, identidade
-
-
-def _manifesto_da_pasta(estado: _Pasta, fins_abertos: dict[str, str], caminhos: Iterable[str]) -> dict[str, Any]:
-    """O manifesto da pasta, conferido contra a busca de agora; o novo, gravado, na pasta sem unidade gravada."""
-    arquivo = estado.caminho / MANIFESTO
-    if arquivo.exists():
-        manifesto, anterior = _ler_manifesto(arquivo)
-        diferencas = diferencas_da_busca(anterior, estado.identidade, caminhos)
-        if diferencas is None:
-            _conferir_mesma_busca(estado, manifesto)
-            return manifesto
-        if estado.indice.n_paginas or estado.indice.janelas:
-            raise PastaRecusadaError(
-                f"A pasta de retomada {estado.caminho} guarda outra busca "
-                f"({diferencas}). Repita os mesmos parâmetros, inclusive paginas, "
-                "ou use outra pasta."
-            )
-        # nada gravado: a chamada anterior parou antes, e esta recomeça
-    estado.manifesto = {
-        "formato": FORMATO,
-        "identidade": estado.identidade,
-        "unidade": estado.unidade,
-        "fins_abertos": fins_abertos,
-        "juscraper": _versao(),
-        "totais": {},
-        "ordem": {},
-        "divisao": None,
-        "caminhos": {},
-        "concluidas": [],
-    }
-    estado.gravar_manifesto()
-    return estado.manifesto
+        caso, parametros = "pasta", ()
+    contar, apagar = _DESCARTES[caso]
+    n = int(conn.execute(contar, parametros).fetchone()[0])
+    if n:
+        conn.execute(apagar, parametros)
+    if caso == "subpartes":
+        conn.execute("DELETE FROM partes WHERE substr(chave, 1, ?) = ?", parametros[1:])
+        conn.execute("UPDATE partes SET filhas = NULL, concluida = 0 WHERE chave = ?", (chave,))
+    elif caso == "pasta":
+        conn.execute("DELETE FROM partes WHERE chave != ''")
+        conn.execute("UPDATE partes SET n_pags = NULL, n_resultados = NULL, filhas = NULL, concluida = 0")
+    return n
 
 
 class Retomada:
-    """A pasta de uma coleta retomável, aberta e travada, ou uma parte dela (:meth:`parte`); feche com :meth:`fechar`.
+    """Pasta de uma coleta retomável, aberta e travada, ou uma parte dela (:meth:`parte`).
 
-    Args:
-        pasta: A pasta. Ausente, vazia ou só com o que uma coleta derrubada
-            antes do primeiro manifesto deixou (:func:`arquivos_alheios`),
-            começa uma coleta; com o manifesto da mesma busca, continua; com
-            outra busca, levanta.
-        identidade: A busca (:func:`identidade_da_busca`).
-        fins_abertos: Os ``*_fim`` que o pipeline preencheu com hoje.
-        unidade: A unidade de progresso (:data:`UNIDADES`).
-        campos_de_caminho: Os campos de caminho da busca, normalizados também na gravada (:func:`diferencas_da_busca`).
-
-    Raises:
-        PastaRecusadaError: A pasta é um arquivo, guarda outra busca, tem
-            arquivos que não são de uma retomada, o manifesto está corrompido
-            ou é de outro formato, o arquivo de alguma unidade gravada não
-            confere com o tamanho e o sha256 do índice, ou outra execução a
-            usa. Subclasse de ``ValueError``; nada na pasta é apagado.
+    As partes dividem a mesma :class:`~juscraper.utils.pagination.pasta.PastaAberta`; cada uma lê e grava só as
+    unidades e o estado da própria chave (``janela`` a estende, sem criar outra parte).
     """
 
     def __init__(
@@ -414,10 +141,9 @@ class Retomada:
         fins_abertos: dict[str, str] | None = None,
         *,
         unidade: str = "pagina",
-        campos_de_caminho: Iterable[str] = (),
     ) -> None:
-        """Abre a pasta, trava-a e confere o manifesto, antes de qualquer requisição."""
-        self._estado = _abrir_pasta(pasta, identidade, dict(fins_abertos or {}), unidade, campos_de_caminho)
+        """Abre ou cria o banco SQLite em ``pasta``, trava-a e confere a identidade da busca."""
+        self._estado = abrir_pasta(pasta, identidade, dict(fins_abertos or {}), unidade)
         self.prefixo: tuple[str, ...] = ()
 
     @property
@@ -427,277 +153,167 @@ class Retomada:
 
     @property
     def tribunal(self) -> str:
-        """A sigla da busca, para as mensagens."""
+        """Sigla da busca, para as mensagens."""
         return self._estado.tribunal
 
-    @property
-    def manifesto(self) -> dict[str, Any]:
-        """O manifesto da pasta, compartilhado pelas partes."""
-        return self._estado.manifesto
-
     def fechar(self) -> None:
-        """Leva o índice ao disco e libera a trava, sem apagar nada; numa :meth:`parte`, não faz nada."""
+        """Consolida o banco SQLite e libera a trava; numa :meth:`parte`, não faz nada."""
         if not self.prefixo:
             self._estado.fechar()
 
     def parte(self, nome: str) -> Retomada:
-        """A mesma pasta, com as unidades, os totais e as janelas gravados na parte ``nome``, separados dos demais.
-
-        Para a coleta feita de várias buscas, cada uma com o seu laço ou a sua
-        divisão: as listas do índice (``listas_da_janela``), os meios de
-        tramitação do TJPE, os aliases do DataJud. A parte de uma parte soma
-        os nomes. O estado (manifesto, índice, trava) é um só, o da pasta
-        aberta; a leitura (:func:`tabela_da_retomada`, :meth:`coleta_parcial`)
-        pega a pasta inteira, as partes na ordem em que apareceram, e
-        :meth:`fechar` só vale na pasta aberta.
-        """
-        vista = copy.copy(self)  # rasa: o estado é o mesmo objeto
+        """Vista da mesma pasta com prefixo ``nome``, separando unidades e metadados das demais partes."""
+        vista = copy.copy(self)
         vista.prefixo = (*self.prefixo, chave_da_parte(nome))
         return vista
 
     def _chave(self, janela: str | None = None) -> str:
-        """A chave da ``janela`` nesta parte; ``""`` é a raiz (o laço comum da pasta aberta)."""
         return "/".join((*self.prefixo, janela) if janela else self.prefixo)
-
-    @property
-    def _indice(self) -> Indice:
-        return self._estado.indice
 
     # ------------------------------------------------------------------ unidades
 
     def gravadas(self, janela: str | None = None) -> dict[int, PaginaGravada]:
-        """As unidades concluídas desta parte, sem janela (laço comum) ou da ``janela`` dada."""
-        return dict(self._indice.paginas.get(self._chave(janela), {}))
+        """Unidades concluídas desta parte (ou ``janela``), sem carregar os bytes das tabelas."""
+        linhas = self._estado.db().execute(
+            "SELECT numero, n_itens, chaves, motivo, cursor FROM unidades WHERE parte = ? AND ordem_tabela = 0",
+            (self._chave(janela),),
+        ).fetchall()
+        return {
+            int(numero): PaginaGravada(
+                n_itens=n_itens,
+                chaves=tuple(chave_canonica(c) for c in json.loads(chaves)),
+                motivo=motivo,
+                cursor=None if cursor is None else json.loads(cursor),
+            )
+            for numero, n_itens, chaves, motivo, cursor in linhas
+        }
 
-    def _com_as_partes(self) -> list[str]:
-        """As chaves com unidade gravada desta parte e das partes dela."""
-        prefixo = self._chave()
-        dentro = f"{prefixo}/"
-        return [chave for chave in self._indice.paginas if not prefixo or chave == prefixo or chave.startswith(dentro)]
+    def valores_gravados(self, numero: int, coluna: str, tabela: str | None = None) -> list[Any]:
+        """Os valores de ``coluna`` em todas as linhas da tabela ``tabela`` (sem ela, a primeira) da unidade ``numero``.
 
-    def tem_itens(self) -> bool:
-        """Se alguma página gravada nesta parte, ou nas partes dela, traz item."""
-        paginas = self._indice.paginas
-        return any(gravada.n_itens for chave in self._com_as_partes() for gravada in paginas[chave].values())
+        Vazio se a unidade não foi gravada, ou se a tabela não existe ou não tem a coluna. Lê só o JSON
+        da tabela, sem montar o DataFrame.
+        """
+        linha = self._estado.db().execute(
+            "SELECT dados FROM unidades WHERE parte = ? AND numero = ? "
+            "AND (tabela = ? OR (? IS NULL AND ordem_tabela = 0))",
+            (self._chave(), numero, tabela, tabela),
+        ).fetchone()
+        return [] if linha is None else _tabelas.valores_da_coluna(bytes(linha[0]), coluna)
 
-    def gravar(  # noqa: PLR0913 - a unidade, a tabela, as chaves e os campos de cada unidade
+    def tabela_gravada(self, numero: int) -> pd.DataFrame | None:
+        """A primeira tabela da unidade ``numero`` desta parte; ``None`` se a unidade não foi gravada."""
+        linha = self._estado.db().execute(
+            "SELECT dados FROM unidades WHERE parte = ? AND numero = ? AND ordem_tabela = 0",
+            (self._chave(), numero),
+        ).fetchone()
+        return None if linha is None else _tabelas.tabela_de_bytes(bytes(linha[0]))
+
+    def gravar(
         self,
         pagina: int,
         tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
         lidos: ItensDaPagina | None,
-        *,
-        janela: str | None = None,
-        motivo: str | None = None,
-        cursor: object = None,
+        extras: ExtrasDaUnidade | None = None,
     ) -> None:
-        """Grava a tabela da unidade e, depois dela, a linha do índice.
+        """Grava atomicamente a(s) tabela(s) da unidade e seus metadados no banco.
 
-        Args:
-            pagina: O número da unidade: a página, a posição do item na lista
-                (1-based) ou a página da busca por cursor.
-            tabela: A tabela que o parse do raspador dá para a unidade, ou as
-                tabelas dela por nome, quando o método público devolve várias
-                (o ``cpopg`` do TJSP), cada uma no seu arquivo; a primeira é a
-                principal, a que a coleta parcial lê.
-            lidos: ``(n_itens, chaves)`` canônicas, para a conferência de repetição.
-            janela: A janela da divisão por data, ou ``None`` no laço comum.
-            motivo: Do item que falhou (:data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`).
-            cursor: O cursor da página seguinte, na busca por cursor (JSON).
-
-        A linha grava o tamanho e o sha256 dos bytes da tabela, tirados antes
-        da gravação, sem reler o arquivo: a abertura da pasta os confere
-        (:func:`_conferir_arquivos`). A unidade que já vale (o item que falhou
-        e é pedido de novo) sai antes do índice, numa linha ``descartar`` só
-        dela: o arquivo novo grava por cima do dela, e a queda antes da linha
-        nova faz a retomada pedi-la de novo, e não recusar a pasta pelo
-        arquivo que não confere com a linha antiga.
-
-        Raises:
-            ErroDeGravacaoError: O ``OSError`` da gravação da tabela.
+        Os ``extras`` são os de :class:`ExtrasDaUnidade`: a ``janela`` da unidade, o ``motivo`` da falha e o
+        ``cursor`` da unidade seguinte.
         """
-        chave = self._chave(janela)
-        if chave:
-            arquivo = f"partes/{chave}/{pagina:05d}.parquet"
-        else:
-            arquivo = f"paginas/{pagina // 1000:04d}/{pagina:07d}.parquet"
-        if pagina in self._indice.paginas.get(chave, {}):
-            self._estado.acrescentar({"janela": chave, "descartar": True, "pagina": pagina})
-        if isinstance(tabela, Mapping):
-            tabelas = {nome: self._gravar_tabela(uma, arquivo_da_tabela(arquivo, nome)) for nome, uma in tabela.items()}
-            conferencia: dict[str, Any] = {"tabelas": tabelas}
-        else:
-            conferencia = self._gravar_tabela(tabela, arquivo)
-        # Chegam canônicas; de novo aqui, para a chave longa nunca ir ao índice (só confere o tamanho da canônica).
+        extras = extras or ExtrasDaUnidade()
+        chave = self._chave(extras.janela)
         n_itens, chaves = chaves_canonicas(lidos) or (None, [])
-        registro: dict[str, Any] = {
-            "pagina": pagina, "janela": chave, "itens": n_itens, "chaves": list(chaves), "arquivo": arquivo,
-            **conferencia,
-        }
-        if motivo is not None:
-            registro["motivo"] = motivo
-        if cursor is not None:
-            registro["cursor"] = cursor
-        self._estado.acrescentar(registro)
+        chaves_json = json.dumps(list(chaves), ensure_ascii=False)
+        cursor_json = None if extras.cursor is None else json.dumps(extras.cursor, ensure_ascii=False)
+        pares = list(tabela.items()) if isinstance(tabela, Mapping) else [("", tabela)]
+        registros = [
+            (chave, pagina, nome, idx, n_itens, chaves_json, extras.motivo, cursor_json, _tabelas.em_bytes(df))
+            for idx, (nome, df) in enumerate(pares)
+        ]
+        conn = self._estado.db()
+        try:
+            with conn:
+                self._estado.garantir_parte(chave)
+                conn.execute("DELETE FROM unidades WHERE parte = ? AND numero = ?", (chave, pagina))
+                conn.executemany(
+                    "INSERT INTO unidades "
+                    "(parte, numero, tabela, ordem_tabela, n_itens, chaves, motivo, cursor, dados) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    registros,
+                )
+        except sqlite3.OperationalError as exc:
+            raise ErroDeGravacaoError(f"Erro ao gravar na pasta de retomada {self.pasta}: {exc}") from exc
 
-    def _gravar_tabela(self, tabela: pd.DataFrame, arquivo: str) -> dict[str, Any]:
-        """Grava ``tabela`` em ``arquivo`` (relativo à pasta) e devolve o que vai para a linha do índice."""
-        conteudo = _parquet().em_parquet(tabela)
-        gravar_arquivo(conteudo, self.pasta / arquivo)
-        return {"arquivo": arquivo, **conferencia_do_arquivo(conteudo)}
+    def gravar_falha(self, pagina: int, tabela: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> None:
+        """Grava a unidade de um item sem chaves lidas, com o ``motivo`` da falha (o laço de itens)."""
+        self.gravar(pagina, tabela, None, ExtrasDaUnidade(motivo=motivo))
 
-    def descartar(self, janela: str | None = None) -> int:
-        """Tira do índice e da leitura as unidades gravadas desta parte (ou da ``janela``), sem apagar arquivos.
+    def descartar(self, janela: str | None = None, *, incluir_subpartes: bool = False) -> int:
+        """Remove as unidades desta parte (ou ``janela``); com ``incluir_subpartes``, limpa também filhas."""
+        conn = self._estado.db()
+        with conn:
+            return _descartar_na_transacao(conn, self._chave(janela), incluir_subpartes=incluir_subpartes)
 
-        Para a coleta cuja tentativa recomeça: a parte incompleta cujo total
-        mudou entre as sessões é baixada de novo desde a primeira unidade, e as
-        unidades da tentativa anterior não entram na tabela, na coleta parcial
-        nem em :meth:`gravadas`. Vai para o ``indice.jsonl`` uma linha, que
-        vale no ponto em que está: as unidades gravadas depois dela são as da
-        nova tentativa. Os arquivos ficam na pasta, e a nova tentativa grava
-        por cima dos de mesmo número; a queda entre o arquivo novo e a linha
-        dele faz a retomada pedir a unidade de novo, como em :meth:`gravar`. O
-        total, as listas e a conclusão da parte não mudam. Sem unidade
-        gravada, não grava nada.
-
-        Returns:
-            Quantas unidades saíram.
-        """
-        return self._descartar_chave(self._chave(janela))
-
-    def _descartar_chave(self, chave: str) -> int:
-        """:meth:`descartar` pela chave inteira (com o prefixo da parte); sem unidade, não grava nada."""
-        n_unidades = len(self._indice.paginas.get(chave, {}))
-        if n_unidades:
-            self._estado.acrescentar({"janela": chave, "descartar": True})
-        return n_unidades
-
-    def ultima(self) -> tuple[int, PaginaGravada] | None:
-        """A maior unidade gravada nesta parte e o registro dela (com o ``cursor``); ``None`` sem nenhuma."""
-        gravadas = self._indice.paginas.get(self._chave(), {})
-        if not gravadas:
-            return None
-        pagina = max(gravadas)
-        return pagina, gravadas[pagina]
+    def descartar_unidade(self, numero: int) -> None:
+        """Remove a unidade ``numero`` desta parte, para que a coleta a peça de novo."""
+        conn = self._estado.db()
+        with conn:
+            conn.execute("DELETE FROM unidades WHERE parte = ? AND numero = ?", (self._chave(), numero))
 
     def retomar_cursor(self) -> tuple[int, object] | None:
-        """Onde a busca por cursor desta parte continua: ``(unidade seguinte, cursor da última gravada)``.
-
-        ``(1, None)`` na parte sem unidade gravada; ``None`` na concluída
-        (:meth:`concluir`), que não se pede de novo, e na que gravou a última
-        unidade sem cursor da seguinte (a sessão caiu entre a gravação e
-        :meth:`concluir`), que esta chamada conclui.
-        """
+        """``(unidade_seguinte, cursor)`` de onde a busca por cursor continua; ``None`` se concluída."""
         if self.concluida:
             return None
-        ultima = self.ultima()
+        ultima = self._estado.db().execute(
+            "SELECT numero, cursor FROM unidades WHERE parte = ? AND ordem_tabela = 0 ORDER BY numero DESC LIMIT 1",
+            (self._chave(),),
+        ).fetchone()
         if ultima is None:
             return 1, None
-        if ultima[1].cursor is None:
+        numero, cursor = ultima
+        if cursor is None:
             self.concluir()
             return None
-        return ultima[0] + 1, ultima[1].cursor
+        return int(numero) + 1, json.loads(cursor)
 
-    @property
-    def concluida(self) -> bool:
-        """Se a coleta desta parte chegou ao fim numa sessão anterior (:meth:`concluir`)."""
-        return self._chave() in self.manifesto["concluidas"]
+    # ------------------------------------------------------------------ estado da parte
 
-    def concluir(self) -> None:
-        """Registra que a coleta desta parte chegou ao fim: a retomada não a pede de novo.
+    def _ler_parte(self, janela: str | None = None) -> _Parte:
+        linha = self._estado.db().execute(
+            "SELECT n_pags, n_resultados, filhas, concluida FROM partes WHERE chave = ?", (self._chave(janela),)
+        ).fetchone()
+        if linha is None:
+            return _Parte()
+        n_pags, n_resultados, filhas, concluida = linha
+        return _Parte(n_pags, n_resultados, None if filhas is None else json.loads(filhas), bool(concluida))
 
-        A busca por cursor a conclui na última página; a coleta que confere
-        cada parte no fim (a contagem de novo, as chaves), depois da conferência.
-        """
-        if not self.concluida:
-            self.manifesto["concluidas"].append(self._chave())
-            self._estado.gravar_manifesto()
-
-    def total_da_janela(self, janela: str) -> int | None:
-        """O total que a janela (ou a lista dela) informou na sessão que a visitou; ``None`` se não foi visitada."""
-        return self._indice.janelas.get(self._chave(janela))
-
-    def registrar_janela(self, janela: str, total: int | None) -> None:
-        """Registra o total da janela visitada, que decide se ela se parte, antes de gravar as páginas dela.
-
-        Vale também para a lista de uma janela (``janela/lista``), com o total
-        que a lista informou. A janela completa ou partida não volta a ser
-        contada (a divisão usa o total gravado); a incompleta, sim, e o total
-        novo substitui o gravado: é ele que decide as páginas baixadas e,
-        depois, se ela está completa. ``None`` esquece o total gravado: a
-        parte é contada de novo (:meth:`trocar_total`).
-        """
+    def _atualizar_parte(self, janela: str | None, sql: str, *valores: object) -> None:
+        """Roda o ``UPDATE partes ... WHERE chave = ?`` desta parte (ou ``janela``), criando a linha se for nova."""
         chave = self._chave(janela)
-        if self._indice.janelas.get(chave) != total:
-            self._estado.acrescentar({"janela": chave, "total": total})
-
-    def trocar_total(self, janela: str, total: int, partes: Iterable[str] = ()) -> tuple[int | None, int]:
-        """Registra o ``total`` da janela contada de novo; se ele mudou desde a sessão anterior, ela recomeça.
-
-        Saem da leitura as unidades gravadas da janela e das ``partes`` dela
-        (as listas do índice; :meth:`descartar`, sem apagar arquivos), e o
-        total gravado de cada parte é esquecido, para que ela seja contada de
-        novo, também a que estava completa com total 0. O total novo da janela
-        vai por último: a queda no meio faz a sessão seguinte recomeçá-la de novo.
-
-        Returns:
-            O total anterior (``None`` na janela não contada antes) e quantas unidades saíram.
-        """
-        anterior, n_unidades = self.total_da_janela(janela), 0
-        if anterior is not None and anterior != total:
-            n_unidades = self.descartar(janela)
-            for parte in partes:
-                n_unidades += self.descartar(parte)
-                self.registrar_janela(parte, None)
-        self.registrar_janela(janela, total)
-        return anterior, n_unidades
-
-    def listas(self, janela: str) -> list[str | None] | None:
-        """As chaves das listas que o índice da janela ofereceu; ``None`` se ele não foi lido.
-
-        ``[None]`` é a janela cuja página já era a lista, e ``[]``, o índice sem lista a pedir.
-        """
-        return self._indice.listas.get(self._chave(janela))
-
-    def registrar_listas(self, janela: str, listas: list[str | None]) -> None:
-        """Registra as listas do índice da janela (:meth:`listas`), para a retomada pular a janela completa.
-
-        O índice relido com outras listas (uma que o portal criou depois)
-        substitui o gravado, para que a janela só passe por completa com todas
-        as listas de agora.
-        """
-        chave = self._chave(janela)
-        if self._indice.listas.get(chave) != listas:
-            self._estado.acrescentar({"janela": chave, "listas": listas})
+        conn = self._estado.db()
+        with conn:
+            self._estado.garantir_parte(chave)
+            conn.execute(sql, (*valores, chave))
 
     @property
     def totais(self) -> tuple[int, int | None] | None:
-        """``(n_pags, n_resultados)`` da última sessão desta parte; ``None`` na primeira."""
-        totais = self.manifesto["totais"].get(self._chave())
-        return None if totais is None else (totais["n_pags"], totais["n_resultados"])
+        """``(n_pags, n_resultados)`` da última sessão desta parte; ``None`` se não registrado."""
+        parte = self._ler_parte()
+        return None if parte.n_pags is None else (int(parte.n_pags), parte.n_resultados)
 
-    def observar(self, n_pags: int, n_resultados: int | None) -> None:
-        """Registra os totais desta sessão; se mudaram desde a sessão anterior, a parte recomeça (:meth:`trocar_total`).
+    def total(self, janela: str | None = None) -> int | None:
+        """Total de resultados gravado para esta parte (ou ``janela``); ``None`` se não visitada."""
+        return self._ler_parte(janela).n_resultados
 
-        As unidades gravadas dela saem (:meth:`descartar`), com ``UserWarning``,
-        e quem chamou baixa de novo as pedidas. O descarte vai antes dos totais
-        novos: a queda no meio faz a sessão seguinte recomeçar de novo.
-        """
-        texto = self.mudanca_de_total(n_pags, n_resultados)
-        if texto is not None and (n_unidades := self.descartar()):
-            avisar(
-                f"{texto} As {n_unidades} página(s) gravadas em {self.pasta} saem do resultado (os arquivos "
-                "ficam), e a busca é baixada de novo desde a primeira página pedida."
-            )
-        self.registrar_totais(n_pags, n_resultados)
-
-    def registrar_totais(self, n_pags: int, n_resultados: int | None) -> None:
-        """Grava os totais desta sessão no manifesto, sem recomeçar; os mesmos não gravam nada."""
-        if self.totais != (n_pags, n_resultados):
-            self.manifesto["totais"][self._chave()] = {"n_pags": n_pags, "n_resultados": n_resultados}
-            self._estado.gravar_manifesto()
+    def registrar_totais(self, n_pags: int | None, n_resultados: int | None, *, janela: str | None = None) -> None:
+        """Grava ``n_pags`` e ``n_resultados`` desta parte sem descartar unidades."""
+        self._atualizar_parte(
+            janela, "UPDATE partes SET n_pags = ?, n_resultados = ? WHERE chave = ?", n_pags, n_resultados
+        )
 
     def mudanca_de_total(self, n_pags: int, n_resultados: int | None) -> str | None:
-        """O aviso de que os totais desta parte mudaram desde a sessão anterior; ``None`` se não, ou na primeira."""
+        """Mensagem descrevendo mudança nos totais desta parte; ``None`` se iguais ou na primeira sessão."""
         anterior = self.totais
         if anterior is None or anterior == (n_pags, n_resultados):
             return None
@@ -705,163 +321,144 @@ class Retomada:
         agora = n_resultados if n_resultados is not None else f"{n_pags} páginas"
         return f"{self.tribunal}: o total da busca mudou de {antes} para {agora} desde a sessão anterior."
 
+    def atualizar_total(
+        self,
+        n_resultados: int | None,
+        *,
+        n_pags: int | None = None,
+        janela: str | None = None,
+        limpar_subpartes: bool = False,
+    ) -> tuple[int | None, int]:
+        """Atualiza o total da parte/janela atomicamente; se mudou, descarta as unidades gravadas dela.
+
+        Returns:
+            ``(total_anterior, n_unidades_descartadas)``.
+        """
+        chave = self._chave(janela)
+        conn = self._estado.db()
+        with conn:
+            self._estado.garantir_parte(chave)
+            ant_pags, ant_res, *_ = self._ler_parte(janela)
+            mudou = (
+                (ant_pags is not None and n_pags is not None and (ant_pags, ant_res) != (n_pags, n_resultados))
+                or (ant_res is not None and n_resultados is not None and ant_res != n_resultados)
+            )
+            descartadas = _descartar_na_transacao(conn, chave, incluir_subpartes=limpar_subpartes) if mudou else 0
+            conn.execute(
+                "UPDATE partes SET n_pags = COALESCE(?, n_pags), n_resultados = ? WHERE chave = ?",
+                (n_pags, n_resultados, chave),
+            )
+        return ant_res, descartadas
+
     def ordenar(self, ordem: list[int]) -> None:
-        """Registra a ordem das páginas pedidas, a da leitura da pasta; a crescente não precisa."""
-        ordens, parte = self.manifesto["ordem"], self._chave()
-        valor = None if ordem == sorted(ordem) else ordem
-        if ordens.get(parte) == valor:
-            return
-        if valor is None:
-            del ordens[parte]
-        else:
-            ordens[parte] = valor
-        self._estado.gravar_manifesto()
+        """Registra a ordem das páginas pedidas quando não é crescente."""
+        valor = None if ordem == sorted(ordem) else json.dumps(ordem)
+        self._atualizar_parte(None, "UPDATE partes SET ordem = ? WHERE chave = ?", valor)
+
+    def filhas(self, janela: str | None = None) -> list[str | None] | None:
+        """Listas ou janelas filhas gravadas nesta parte (ou ``janela``); ``None`` se não registradas."""
+        return self._ler_parte(janela).filhas
+
+    def registrar_filhas(self, filhas: list[str | None], *, janela: str | None = None) -> None:
+        """Registra as listas do índice ou janelas filhas desta parte (ou ``janela``)."""
+        self._atualizar_parte(
+            janela, "UPDATE partes SET filhas = ? WHERE chave = ?", json.dumps(filhas, ensure_ascii=False)
+        )
+
+    @property
+    def concluida(self) -> bool:
+        """``True`` se :meth:`concluir` marcou esta parte como terminada."""
+        return self._ler_parte().concluida
+
+    def concluir(self) -> None:
+        """Marca esta parte como concluída: a retomada não a pede de novo."""
+        self._atualizar_parte(None, "UPDATE partes SET concluida = 1 WHERE chave = ?")
+
+    # ------------------------------------------------------------------ metadados da pasta
+
+    def anotar(self, valor: object, *, janela: str | None = None) -> None:
+        """Grava ``valor`` (JSON) como a anotação desta parte (ou ``janela``), lida por :meth:`anotacao`."""
+        self._estado.gravar_meta(**{f"anotacao:{self._chave(janela)}": valor})
+
+    def anotacao(self, janela: str | None = None) -> object:
+        """A anotação gravada por :meth:`anotar` nesta parte (ou ``janela``); ``None`` sem ela."""
+        return self._estado.ler_meta(f"anotacao:{self._chave(janela)}")
+
+    @property
+    def tem_divisao(self) -> bool:
+        """``True`` se esta pasta já iniciou uma busca dividida por data."""
+        return self._estado.ler_meta("fim_divisao") is not None
 
     def fixar_fim(self, fim: str) -> str:
-        """O fim das janelas da busca dividida: o da primeira sessão, gravado no manifesto, ou ``fim``.
-
-        A retomada em outro dia refaz as mesmas janelas; o que entrar no
-        portal depois desse fim fica de fora.
-        """
-        divisao = self.manifesto.get("divisao")
-        if divisao is None:
-            self.manifesto["divisao"] = {"fim": fim, "corte": CORTE_PROPORCIONAL}
-            self._estado.gravar_manifesto()
+        """Retorna o fim fixado das janelas da divisão, gravando ``fim`` na primeira sessão."""
+        gravado = self._estado.ler_meta("fim_divisao")
+        if gravado is None:
+            self._estado.gravar_meta(fim_divisao=fim)
             return fim
-        return str(divisao["fim"])
+        return str(gravado)
 
-    @property
-    def corte_proporcional(self) -> bool:
-        """Se a busca dividida desta pasta corta as janelas na proporção do total (:func:`corte_proporcional_gravado`).
-
-        A regra é a da sessão que fixou o fim (:meth:`fixar_fim`); a regra
-        desconhecida já recusou a pasta ao abri-la.
-        """
-        return corte_proporcional_gravado(self.manifesto.get("divisao"), self.pasta)
-
-    @property
-    def caminho(self) -> str | None:
-        """O caminho da coleta desta parte, gravado na sessão que a começou: ``"divisao"``, ``"laco"`` ou ``None``.
-
-        A raiz sem caminho gravado e com o fim da divisão fixado (:meth:`fixar_fim`) é a pasta da busca que cabia
-        no teto, gravada pela divisão antes de a página 1 decidir (até 12/2026): o caminho dela é a divisão. Só a
-        raiz: o fim é um só na pasta, e a parte de outra busca (o meio do TJPE) sem caminho ainda não começou.
-        """
-        anterior: str | None = self.manifesto["caminhos"].get(self._chave())
-        if anterior is None and not self.prefixo and self.manifesto.get("divisao") is not None:
-            return "divisao"
-        return anterior
-
-    def manter_divisao(self, *, dividir: bool) -> bool:
-        """Se a coleta desta parte é dividida por data: o caminho da sessão que começou a pasta, ou ``dividir``.
-
-        A dividida segue dividida, também quando a busca agora cabe no teto: a
-        busca original tem o total gravado e se parte nas mesmas janelas. A
-        baixada sem divisão que agora passa do teto mudou de total e recomeça
-        (:meth:`observar`), dividida, também a completa: as unidades gravadas
-        da parte e das partes dela (as listas do índice) saem da leitura, sem apagar
-        arquivos, com ``UserWarning``; sem isso, a divisão as baixaria de
-        novo, em outras partes, e a pasta juntaria as duas. O caminho é o de
-        :attr:`caminho`.
-        """
-        caminhos, parte, anterior = self.manifesto["caminhos"], self._chave(), self.caminho
-        if anterior == "divisao":
-            return True
-        # A tentativa que recomeça: as páginas do laço saem antes do caminho novo, que a queda no meio refaz.
-        if anterior == "laco" and dividir and (n_paginas := sum(map(self._descartar_chave, self._com_as_partes()))):
-            avisar(
-                f"{self.tribunal}: a busca passou do teto desde a sessão que começou a pasta {self.pasta}, que a "
-                f"baixava sem divisão. As {n_paginas} página(s) gravadas saem do resultado (os arquivos ficam), e "
-                "a busca é baixada de novo, dividida por data."
-            )
-        if anterior != (caminho := "divisao" if dividir else "laco"):
-            caminhos[parte] = caminho
-            self._estado.gravar_manifesto()
-        return dividir
-
-    # ------------------------------------------------------------------ leitura
+    # ------------------------------------------------------------------ coleta parcial
 
     def coleta_parcial(
         self, exc: Exception, vazia: Callable[[], pd.DataFrame] | None = None, mensagem: str | None = None
     ) -> ColetaParcialError | None:
-        """O ``ColetaParcialError`` da falha ``exc``, com tudo o que está na pasta; ``None`` sem unidade gravada.
-
-        As tabelas são lidas no primeiro acesso a ``.resultado``, e não aqui:
-        numa coleta de dezenas de milhares de unidades, ler a pasta inteira
-        atrasaria o erro também para quem não usa o parcial. A lista dos
-        arquivos é a de agora, e eles têm de continuar na pasta até o acesso;
-        a falha da leitura sobe no acesso, com uma nota, e a da unidade
-        continua no erro (``__cause__`` e ``falhas``). A recusa da pasta
-        (``PastaRecusadaError``), o ``ImportError``, o 401 e as demais falhas
-        que :func:`~juscraper.core.failures.repetir_resolve` recusa não viram
-        coleta parcial: repetir a chamada não as resolve.
-        """
-        if not self._indice.n_paginas or not repetir_resolve(exc):
+        """``ColetaParcialError`` com tudo que está gravado (leitura lazy no acesso a ``.resultado``)."""
+        n_unidades = self._estado.n_unidades()
+        if not n_unidades or not repetir_resolve(exc):
             return None
         singular, plural, artigo = UNIDADES[self._estado.unidade]
         texto = (
             f"{self.tribunal}: a coleta parou ({descrever_erro(exc)}). O que está gravado em {self.pasta} "
-            f"({self._indice.n_paginas} {singular if self._indice.n_paginas == 1 else plural}) vai para o atributo "
+            f"({n_unidades} {singular if n_unidades == 1 else plural}) vai para o atributo "
             ".resultado do erro, lido da pasta no primeiro acesso; repita a mesma chamada, com a mesma retomada=, "
             f"para baixar só {artigo} que faltam."
         )
         if mensagem:
             texto = f"{texto} {mensagem}"
-        # Os nomes, já no índice: a lista guardada no erro custa só as referências.
-        # Absoluta: o acesso pode vir depois de um ``os.chdir``.
-        pasta, arquivos = self.pasta.absolute(), self._indice.arquivos(self.manifesto["ordem"])
-        vazia = vazia or _tabela_vazia
+        pasta = self.pasta.absolute()
 
         def ler() -> pd.DataFrame:
             try:
-                tabela: pd.DataFrame = _parquet().juntar(pasta, arquivos, vazia)
+                return juntar_do_banco(pasta, vazia or pd.DataFrame)
             except Exception as erro_de_leitura:
                 erro_de_leitura.add_note(
                     f"O que está gravado em {pasta} não pôde ser lido; repita a mesma chamada, "
                     "com a mesma retomada=, para baixar só o que falta."
                 )
                 raise
-            return tabela
 
         return ColetaParcialError(texto, resultado=ler, falhas=[(None, None, exc)])
 
     def levantar_parcial(
         self, exc: Exception, vazia: Callable[[], pd.DataFrame] | None = None, mensagem: str | None = None
     ) -> None:
-        """Levanta o :meth:`coleta_parcial` da falha ``exc``; volta sem levantar quando não há o que guardar.
-
-        As falhas que :func:`~juscraper.core.failures.repetir_resolve` recusa
-        voltam também: quem chamou relança ``exc``.
-
-        Raises:
-            ColetaParcialError: Com o que está na pasta.
-        """
+        """Levanta :meth:`coleta_parcial` se houver unidades gravadas e ``repetir_resolve(exc)``."""
         erro = self.coleta_parcial(exc, vazia, mensagem)
         if erro is not None:
             raise erro from exc
 
 
-def _tabela_vazia() -> pd.DataFrame:
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação não carrega o pandas no import
+# ---------------------------------------------------------------------- fachada
 
-    return pd.DataFrame()
+
+@dataclass(frozen=True, kw_only=True)
+class OpcoesDaPasta:
+    """A ``unidade`` de progresso e a ``identidade`` extra da coleta, de :func:`abrir_retomada`.
+
+    Attributes:
+        unidade: O que a pasta conta como unidade de progresso (``"pagina"``, ``"item"``, ``"cursor"``).
+        identidade: Campos a mais na identidade da busca, para a pasta recusar a coleta que mudou.
+    """
+
+    unidade: str = "pagina"
+    identidade: dict[str, Any] | None = None
 
 
 @contextmanager
 def abrir_retomada(
     inp: BaseModel, *, tribunal: str, metodo: str, unidade: str = "pagina", identidade: dict[str, Any] | None = None
-) -> Iterator[Retomada | None]:
-    """Abre a pasta ``inp.retomada`` para o ``*_download``; ``None`` sem ela.
-
-    A identidade da busca sai de ``inp`` (:func:`identidade_da_busca`, com
-    ``identidade`` como ``extra``). A falha que sai da coleta com alguma
-    unidade gravada vira ``ColetaParcialError`` com o que está na pasta
-    (:meth:`Retomada.levantar_parcial`), também a que o laço não converteu
-    (a abertura da busca, o login); a interrupção manual e a falha sem
-    unidade gravada ganham uma nota com a pasta. No fim, o índice vai ao
-    disco e a trava é liberada; com um erro já subindo, a falha de disco
-    desse fechamento entra nele como nota, em vez de tomar o lugar dele.
-    """
+) -> Generator[Retomada | None, None, None]:
+    """Abre a pasta ``inp.retomada`` para o ``*_download``; devolve ``None`` sem ela."""
     pasta = getattr(inp, "retomada", None)
     if pasta is None:
         yield None
@@ -871,7 +468,6 @@ def abrir_retomada(
         identidade_da_busca(inp, tribunal=tribunal, metodo=metodo, extra=identidade),
         getattr(inp, "fins_abertos", None),
         unidade=unidade,
-        campos_de_caminho=campos_de_caminho(type(inp)),
     )
     try:
         try:
@@ -880,7 +476,7 @@ def abrir_retomada(
             retomada.levantar_parcial(erro)
             _anotar_pasta(erro, retomada)
             raise
-        except BaseException as erro:  # a interrupção manual: sobe como veio, com a pasta
+        except BaseException as erro:
             _anotar_pasta(erro, retomada)
             raise
     except BaseException as erro:
@@ -890,11 +486,10 @@ def abrir_retomada(
 
 
 def _fechar_sem_esconder(retomada: Retomada, erro: BaseException) -> None:
-    """Fecha a pasta com ``erro`` já subindo; o erro de disco do fechamento vai numa nota dele, sem trocá-lo."""
     try:
         retomada.fechar()
-    except OSError as exc:
-        erro.add_note(f"O índice de {retomada.pasta} não foi levado ao disco ao fechar a pasta: {descrever_erro(exc)}.")
+    except (OSError, sqlite3.Error) as exc:
+        erro.add_note(f"O banco de {retomada.pasta} não pôde ser fechado ao encerrar a pasta: {descrever_erro(exc)}.")
 
 
 def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
@@ -905,82 +500,32 @@ def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
         )
 
 
-def baixar_com_retomada(  # noqa: PLR0913 - a busca, o laço e os ganchos da pasta
+def recusar_diretorio_com_retomada(diretorio: str | Path | None, retomada: str | Path | None) -> None:
+    """Levanta ``ValueError`` quando ``diretorio`` vem com ``retomada``, que já define onde gravar.
+
+    Vale nos ``*_download`` em que ``diretorio`` é só a pasta da chamada (os HTMLs ou o JSON bruto): com
+    ``retomada``, o resultado vai para a pasta dela, e o ``diretorio`` ficaria sem nada. ``diretorio=""`` conta
+    como ausente, como no ``diretorio or download_path`` desses métodos.
+    """
+    if diretorio and retomada is not None:
+        raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
+
+
+def baixar_com_retomada(
     inp: BaseModel,
     *,
     tribunal: str,
     metodo: str,
     baixar: Callable[[Retomada | None], _Brutos],
-    unidade: str = "pagina",
-    identidade: dict[str, Any] | None = None,
+    opcoes: OpcoesDaPasta | None = None,
 ) -> _Brutos | str:
-    """O retorno do ``*_download``: ``baixar(None)`` sem ``inp.retomada``; com ela, ``baixar(retomada)`` e a pasta.
+    """Executa ``baixar(retomada)``; devolve o retorno de ``baixar`` sem pasta, ou o caminho da pasta com ela.
 
-    Abre a pasta por :func:`abrir_retomada` (que confere a busca, trava a
-    pasta e converte a falha em coleta parcial) e passa a :class:`Retomada` a
-    ``baixar``, que a repassa ao laço (``retomada=``). O que muda entre
-    raspadores fica em ``baixar``, que recebe ``None`` sem a pasta (por
-    exemplo, um ``ler_parcial`` que depende dela), e ``metodo`` pode vir da
-    chamada. ``unidade`` é a de :data:`UNIDADES`; ``identidade`` acrescenta à
-    busca o que não está no schema.
+    As ``opcoes`` são as de :class:`OpcoesDaPasta` (``unidade`` e ``identidade``), repassadas a :func:`abrir_retomada`.
     """
-    with abrir_retomada(inp, tribunal=tribunal, metodo=metodo, unidade=unidade, identidade=identidade) as retomada:
+    opcoes = opcoes or OpcoesDaPasta()
+    with abrir_retomada(
+        inp, tribunal=tribunal, metodo=metodo, unidade=opcoes.unidade, identidade=opcoes.identidade
+    ) as retomada:
         brutos = baixar(retomada)
     return brutos if retomada is None else str(retomada.pasta)
-
-
-def tabela_da_retomada(
-    brutos: list[Any] | PastaDeRetomada, ler: Callable[[list[Any]], pd.DataFrame], *, tribunal: str, metodo: str
-) -> pd.DataFrame:
-    """O que o ``*_parse`` devolve: ``ler(brutos)`` das unidades brutas, ou as tabelas da pasta de ``retomada``.
-
-    Com a pasta (o retorno do ``*_download`` com ``retomada``), junta as
-    tabelas gravadas, na ordem da coleta; sem unidade gravada (busca vazia),
-    devolve ``ler([])``. Na pasta de várias tabelas por unidade, a principal
-    (as outras: :func:`tabelas_da_retomada`). ``tribunal`` e ``metodo`` são os
-    que o ``*_download`` passou a :func:`baixar_com_retomada`.
-
-    Raises:
-        ValueError: O caminho não é de uma pasta de retomada.
-        PastaRecusadaError: Ver :func:`_pasta_para_ler`.
-    """
-    if not isinstance(brutos, (str, os.PathLike)):
-        return ler(brutos)
-    pasta, manifesto = _pasta_para_ler(brutos, tribunal=tribunal, metodo=metodo)
-    lida: pd.DataFrame = _parquet().juntar(pasta, Indice(pasta).arquivos(manifesto["ordem"]), lambda: ler([]))
-    return lida
-
-
-def tabelas_da_retomada(
-    caminho: PastaDeRetomada, vazias: Mapping[str, Callable[[], pd.DataFrame]], *, tribunal: str, metodo: str
-) -> dict[str, pd.DataFrame]:
-    """Cada tabela por nome (``vazias``: a tabela sem unidade gravada) da pasta de várias, com o índice lido uma vez.
-
-    A conferência e as exceções são as de :func:`tabela_da_retomada`.
-    """
-    pasta, manifesto = _pasta_para_ler(caminho, tribunal=tribunal, metodo=metodo)
-    indice, juntar = Indice(pasta), _parquet().juntar
-    return {nome: juntar(pasta, indice.arquivos(manifesto["ordem"], nome), vazia) for nome, vazia in vazias.items()}
-
-
-def _pasta_para_ler(caminho: PastaDeRetomada, *, tribunal: str, metodo: str) -> tuple[Path, dict[str, Any]]:
-    """A pasta de ``caminho`` e o manifesto dela, conferidos antes da leitura; nada é apagado nem gravado.
-
-    Sem a conferência, a pasta de outra coleta (a do ``cposg`` no ``cpopg_parse``) voltaria vazia.
-
-    Raises:
-        ValueError: Falta o manifesto: não é uma pasta de retomada.
-        PastaRecusadaError: O manifesto é ilegível, de outro formato ou de outra coleta.
-    """
-    pasta = Path(caminho)
-    arquivo = pasta / MANIFESTO
-    if not arquivo.exists():
-        raise ValueError(f"{pasta} não é uma pasta de retomada: falta o {MANIFESTO}.")
-    manifesto, identidade = _ler_manifesto(arquivo)
-    gravada = (identidade.get("tribunal"), identidade.get("metodo"))
-    if gravada != (tribunal, metodo):
-        raise PastaRecusadaError(
-            f"A pasta de retomada {pasta} guarda a coleta de {gravada[0]}.{gravada[1]}, e esta leitura é a de "
-            f"{tribunal}.{metodo}; leia-a pelo método que a gravou. Nada foi apagado."
-        )
-    return pasta, manifesto

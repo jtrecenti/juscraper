@@ -3,10 +3,41 @@
 O mutmut só lê a configuração do ``[tool.mutmut]`` do pyproject.toml, uma para
 o repositório inteiro. Este script troca, na configuração carregada, os módulos
 mutados e os testes pelos da área pedida e repassa o resto da linha de comando
-ao mutmut. Como rodar e como ler: CONTRIBUTING.md > Teste de mutação.
+ao mutmut. A mutação não roda no CI: é rotina manual, por área (``AREAS``), quando uma área ganha muitos testes
+novos ou antes de uma refatoração; para uma área nova, acrescente uma entrada em ``AREAS``.
+
+Uso, da raiz, em segundo plano e com o log em arquivo (``--max-children 2`` em máquina compartilhada, uma área por
+vez, ``ps -Ao command | grep mutacao.py``; numa VM só da rodada, o número de vCPUs, com ``uv sync --extra dev``
+antes)::
+
+    uv run --with mutmut==3.9.0 python -u scripts/mutacao.py utils-core run --max-children 2 > mutacao.log 2>&1
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core results --all true
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core sobreviventes > sobreviventes.txt
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core show <nome do mutante>
+
+Notas:
+
+- Mutante morto = algum teste falhou; sobrevivente = nenhum teste reparou. Para cada sobrevivente: escrever o teste que
+  o mata (contra sample, e não contra detalhe de implementação), anotar no PR se for equivalente (texto de log) ou
+  remover o código morto. Só remover teste com evidência de que nenhum mutante depende dele; os testes de regra do
+  repositório (paridade docstring/schema, lint, complexidade, contratos) ficam.
+- Para refazer só alguns mutantes, passe o nome ou o padrão ao ``run`` (no zsh, entre aspas). Não rode ``show`` num
+  laço (um processo por mutante): leia os ``.meta`` num processo só. No ``.meta``, 0 é sobrevivente; 35, -24 e -11 são
+  ``suspicious``, ``timeout`` e ``segfault``.
+- Teste que falha com o código reescrito, antes de qualquer mutante, impede a rodada (``failed to collect stats``).
+  O gate, que lê o fonte ou lista as funções do pacote (o mutmut acrescenta cópias ``x_<função>__mutmut_<n>``), fica
+  num arquivo ``*_gates.py``, que o script ignora em toda área (``--ignore-glob``); o arquivo que mistura gates e
+  comportamento se divide em dois. O resto, como o que confere o arquivo apontado por um aviso (``stacklevel``), vai
+  para ``fora`` da área, com o motivo.
+- Código que roda na importação não é conferido contra o mutante; para o teste enxergá-lo, crie a classe dentro
+  do teste.
+- Antes de confiar no número de uma área nova, aplique à mão um mutante morto e um sobrevivente (``mutmut apply``, que
+  não serve em função com ``@overload``) e rode o ``pytest`` da área: se tudo sobrevive ou tudo morre, os testes estão
+  importando o código original. Mudar ``pytest_add_cli_args`` zera todos os resultados.
 """
 
 import importlib
+import shutil
 import sys
 import threading
 from pathlib import Path
@@ -17,15 +48,58 @@ VERSAO_MUTMUT = "3.9.0"
 # segunda coleta no mesmo processo, escapa de novo (`p\\xe1gina`). O mutmut
 # coleta mais de uma vez no mesmo processo e devolve ao pytest o id da primeira
 # coleta, que ele não acha mais: o mutante vira "suspicious". Sem o escape, o id
-# não muda entre coletas.
+# não muda entre coletas; o id de `bytes`, que o pytest devolveria sem converter
+# para texto, sai escapado do `pytest_make_parametrize_id` de tests/conftest.py.
 SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_community_support=true"]
 
+# Os gates (que leem o fonte ou listam as funções do pacote) ficam em `*_gates.py`, fora de toda área.
+SEM_GATES = ["--ignore-glob=*_gates.py"]
+
+# Testes de vários tribunais que exercitam o raspador (e não o fonte), em toda área por tribunal
+# (``_area_de_tribunal``). Um contrato que vale para vários tribunais fica num arquivo da raiz de
+# tests/, parametrizado por tribunal, e entra aqui, em vez de uma cópia em cada tests/<sigla>/.
+TESTES_COMUNS_TRIBUNAIS = [
+    "tests/schemas",
+    "tests/test_auto_chunk_contract.py",
+    "tests/test_busca_sem_criterio.py",
+    "tests/test_campo_de_texto_cru.py",
+    "tests/test_cjsg_juncao_dos_samples.py",
+    "tests/test_cjsg_raspador_base.py",
+    "tests/test_cjsg_samples_contract.py",
+    "tests/test_conferencia_de_paginas_comportamento.py",
+    "tests/test_contrato_colunas_busca_vazia.py",
+    "tests/test_contrato_compressao_nao_suportada.py",
+    "tests/test_contrato_corpo_nao_json.py",
+    "tests/test_contrato_paginas_explicitas.py",
+    "tests/test_data_ausente_na_saida.py",
+    "tests/test_ementa_paragrafos.py",
+    "tests/test_filtros_recusados.py",
+    "tests/test_filtros_so_nomeados.py",
+    "tests/test_http_profiles_migration.py",
+    "tests/test_item_recusado_sem_consulta.py",
+    "tests/test_matriz_de_falhas.py",
+    "tests/test_numeros_de_processo_nas_consultas.py",
+    "tests/test_processo_no_formato_cnj.py",
+    "tests/test_retomada_contract.py",
+    "tests/test_retomada_pasta_completa.py",
+    "tests/test_sleep_time_configuravel.py",
+    "tests/test_texto_normalizado.py",
+    "tests/test_tipo_unico_por_coluna.py",
+]
+
+
+def _area_de_tribunal(mutar: list[str], testes: list[str], fora: tuple[str, ...] = ()) -> dict[str, list[str]]:
+    """Área que muta raspadores de tribunal: roda também os testes comuns."""
+    return {"mutar": mutar, "testes": [*testes, *TESTES_COMUNS_TRIBUNAIS], "fora": list(fora)}
+
+
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
-# testes deixados de fora, que falham com o código reescrito pelo mutmut antes
-# de qualquer mutante (CONTRIBUTING.md > Teste de mutação).
+# testes deixados de fora: os que, sem ser gates, falham com o código reescrito
+# pelo mutmut antes de qualquer mutante (ver o docstring do módulo).
 AREAS: dict[str, dict[str, list[str]]] = {
     "utils-core": {
         "mutar": [
+            "src/juscraper/common/*",
             "src/juscraper/utils/*",
             "src/juscraper/core/*",
             "src/juscraper/schemas/*",
@@ -35,7 +109,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/utils",
             "tests/propriedades",
             "tests/schemas",
-            "tests/test_deprecacao.py",
+            "tests/test_filtros_so_nomeados.py",
             "tests/test_texto_normalizado.py",
             "tests/test_ementa_paragrafos.py",
             "tests/test_sleep_time_configuravel.py",
@@ -46,19 +120,12 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_conferencia_de_paginas_comportamento.py",
             "tests/test_esaj_auto_chunk_limite_ano.py",
             "tests/test_helpers_fim_da_janela.py",
+            "tests/test_cjsg_varios_tribunais.py",
         ],
         "fora": [
-            # Leem o fonte ou listam as funções do pacote.
-            "tests/core/test_leitura_json.py::test_json_cru_so_nos_helpers",
-            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-            "tests/utils/test_params_normalizacao.py::test_all_de_params_lista_todo_nome_publico",
-            "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time",
-            "tests/test_sleep_time_configuravel.py::test_time_sleep_sem_literal",
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
             "tests/core/test_avisos.py::test_aviso_emitido_dentro_do_pacote_pula_os_quadros_do_pacote",
-            "tests/test_deprecacao.py::TestResolveDeprecatedValue::test_aviso_do_valor_deprecado_aponta_para_quem_chamou",
-            "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_aviso_da_posicao_deprecada_aponta_para_quem_chamou",
         ],
     },
     "agregadores": {
@@ -84,9 +151,9 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/jusbr/test_failure_contract.py::test_aviso_agregado_aponta_para_quem_chamou",
         ],
     },
-    "esaj": {
+    "esaj": _area_de_tribunal(
         # TJAC, TJAL, TJAM, TJCE e TJMS herdam do `_esaj`; o TJSP tem cpopg e cposg próprios.
-        "mutar": [
+        mutar=[
             "src/juscraper/courts/_esaj/*",
             "src/juscraper/courts/tjsp/*",
             "src/juscraper/courts/tjac/*",
@@ -95,7 +162,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tjce/*",
             "src/juscraper/courts/tjms/*",
         ],
-        "testes": [
+        testes=[
             "tests/_esaj",
             "tests/tjsp",
             "tests/tjac",
@@ -103,56 +170,120 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjam",
             "tests/tjce",
             "tests/tjms",
-            "tests/schemas",
             "tests/test_esaj_auto_chunk_limite_ano.py",
-            "tests/test_conferencia_de_paginas_comportamento.py",
-            "tests/test_contrato_colunas_busca_vazia.py",
-            # Dos arquivos de vários tribunais, só os testes com casos do eSAJ.
-            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
-            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
         ],
-        "fora": [
-            # Lê o fonte do pacote.
-            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-            # Lista os métodos das classes, e o mutmut põe nelas os métodos-mutante.
-            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
-        ],
-    },
-    "trf": {
+        fora=(
+            # Confere o arquivo apontado pelo aviso (stacklevel).
+            "tests/tjsp/test_cobertura_eproc_contract.py::test_aviso_aponta_para_quem_chamou",
+        ),
+    ),
+    "trf": _area_de_tribunal(
         # TRF1, TRF5 e o cpopg do TJPE herdam do `_trf` (PJe JSF); TRF3 (API JSON e cjsg) e TRF6 (eproc) são próprios.
-        "mutar": [
+        mutar=[
             "src/juscraper/courts/_trf/*",
             "src/juscraper/courts/trf1/*",
             "src/juscraper/courts/trf3/*",
             "src/juscraper/courts/trf5/*",
             "src/juscraper/courts/trf6/*",
         ],
-        "testes": [
+        testes=[
             "tests/_trf",
             "tests/trf1",
             "tests/trf3",
             "tests/trf5",
             "tests/trf6",
             "tests/tjpe/test_cpopg_contract.py",
-            "tests/schemas",
-            "tests/test_conferencia_de_paginas_comportamento.py",
-            "tests/test_contrato_colunas_busca_vazia.py",
-            # Dos arquivos de vários tribunais, só os testes com casos do TRF.
-            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
-            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
-            "tests/test_deprecacao.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
+            "tests/tjpe/test_cpopg_repasses_contract.py",
         ],
-        "fora": [
-            # Leem o fonte ou listam as funções do pacote.
-            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
+        fora=(
             # Conferem o arquivo apontado pelo aviso (stacklevel).
-            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
             "tests/trf5/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+        ),
+    ),
+    "pje-api": _area_de_tribunal(
+        # A API REST do PJe (`_pje_api`) serve o TRF1 e o TRF3; os tribunais ficam na área `trf`.
+        mutar=["src/juscraper/courts/_pje_api/*"],
+        testes=["tests/trf1", "tests/trf3"],
+        fora=(
+            # Confere o arquivo apontado pelo aviso (stacklevel).
+            "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
+        ),
+    ),
+    "superiores": _area_de_tribunal(
+        mutar=[
+            "src/juscraper/courts/stf/*",
+            "src/juscraper/courts/stm/*",
+            "src/juscraper/courts/tse/*",
         ],
-    },
+        testes=["tests/stf", "tests/stm", "tests/tse"],
+    ),
+    "tj-sul-sudeste": _area_de_tribunal(
+        mutar=[
+            "src/juscraper/courts/tjes/*",
+            "src/juscraper/courts/tjmg/*",
+            "src/juscraper/courts/tjpr/*",
+            "src/juscraper/courts/tjrj/*",
+            "src/juscraper/courts/tjrs/*",
+            "src/juscraper/courts/tjsc/*",
+        ],
+        testes=[
+            "tests/tjes",
+            "tests/tjmg",
+            "tests/tjpr",
+            "tests/tjrj",
+            "tests/tjrs",
+            "tests/tjsc",
+        ],
+        fora=(
+            # Confere o arquivo apontado pelo aviso (stacklevel).
+            "tests/tjmg/test_cposg_contract.py::test_cposg_aviso_de_falha_aponta_para_quem_chamou",
+        ),
+    ),
+    "tj-nordeste": _area_de_tribunal(
+        # O `_cjsg.py` (comum ao cjsg de todos os tribunais) fica nesta área, com o `test_cjsg_comum.py`.
+        mutar=[
+            "src/juscraper/courts/_cjsg.py",
+            "src/juscraper/courts/tjba/*",
+            "src/juscraper/courts/tjpb/*",
+            "src/juscraper/courts/tjpe/*",
+            "src/juscraper/courts/tjpi/*",
+            "src/juscraper/courts/tjrn/*",
+        ],
+        testes=[
+            "tests/tjba",
+            "tests/tjpb",
+            "tests/tjpe",
+            "tests/tjpi",
+            "tests/tjrn",
+            "tests/test_cjsg_comum.py",
+        ],
+        fora=(
+            # Confere o arquivo apontado pelo aviso (stacklevel).
+            "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+        ),
+    ),
+    "tj-norte-centro-oeste": _area_de_tribunal(
+        mutar=[
+            "src/juscraper/courts/tjdft/*",
+            "src/juscraper/courts/tjgo/*",
+            "src/juscraper/courts/tjmt/*",
+            "src/juscraper/courts/tjpa/*",
+            "src/juscraper/courts/tjro/*",
+            "src/juscraper/courts/tjrr/*",
+            "src/juscraper/courts/tjto/*",
+        ],
+        testes=[
+            "tests/tjdft",
+            "tests/tjgo",
+            "tests/tjmt",
+            "tests/tjpa",
+            "tests/tjro",
+            "tests/tjrr",
+            "tests/tjto",
+        ],
+    ),
 }
 
 
@@ -167,11 +298,13 @@ def main() -> None:
 
     configuracao = importlib.import_module("mutmut.configuration").config()
     configuracao.only_mutate = area["mutar"]
-    # Há testes que leem docs/ (notebooks, _quarto.yml); o mutmut só copia tests/ e os arquivos de projeto.
-    configuracao.also_copy.append(Path("docs"))
+    # Há testes que leem docs/ (notebooks, _gerar.py) ou carregam scripts/ (tabela de cobertura); o mutmut só
+    # copia tests/ e os arquivos de projeto.
+    configuracao.also_copy += [Path("docs"), Path("scripts")]
     configuracao.pytest_add_cli_args = SEM_ESCAPE_NOS_IDS
     configuracao.pytest_add_cli_args_test_selection = [
         *area["testes"],
+        *SEM_GATES,
         *(f"--deselect={teste}" for teste in area["fora"]),
     ]
 
@@ -182,6 +315,12 @@ def main() -> None:
     tqdm = importlib.import_module("tqdm").tqdm
     tqdm.monitor_interval = 0
     tqdm.set_lock(threading.RLock())
+
+    # O `.pyc` que o pytest grava em tests/ guarda o caminho da raiz; copiado para mutants/ com a data do fonte,
+    # o Python o reaproveita, e o teste que confere o arquivo apontado por um aviso falha antes de qualquer mutante.
+    if sys.argv[2] == "run":
+        for cache in [*Path("tests").rglob("__pycache__"), *Path("mutants/tests").rglob("__pycache__")]:
+            shutil.rmtree(cache)
 
     if sys.argv[2] == "sobreviventes":
         listar_sobreviventes()

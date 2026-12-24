@@ -16,9 +16,8 @@ from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, timeout_enviado
-from tests.falcao._pasta_antiga import na_pasta_antiga
-from tests.falcao.test_falcao_contract import _ENVELOPE_DE_ERRO, _register, _sample
-from tests.falcao.test_falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
+from tests.falcao._falcao_contract import _ENVELOPE_DE_ERRO, _register, _sample
+from tests.falcao._falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
 
 _MENOS_RECENTE = {"ordenacao": "menos_recente"}
 
@@ -31,15 +30,37 @@ def _responder_com(corpo: dict) -> None:
 
 
 @responses.activate
-def test_verbose_registra_o_total_no_log(caplog):
+@pytest.mark.parametrize("verbose", [0, 1])
+def test_total_vai_para_o_log_com_qualquer_verbose(caplog, verbose):
     _register("acordaos")
 
     with caplog.at_level(logging.INFO, logger="juscraper.aggregators.falcao.client"):
-        jus.scraper("falcao", sleep_time=0).listar_decisoes("dano moral", paginas=1)
-        assert "Falcao/acordaos: 5 resultados (entrega até 200) em 1 paginas de 10." in caplog.messages
-        caplog.clear()
-        jus.scraper("falcao", verbose=0, sleep_time=0).listar_decisoes("dano moral", paginas=1)
-        assert not any("resultados (entrega" in mensagem for mensagem in caplog.messages)
+        jus.scraper("falcao", verbose=verbose, sleep_time=0).listar_decisoes("dano moral", paginas=1)
+
+    assert "Falcao/acordaos: 5 resultados (entrega até 200) em 1 paginas de 10." in caplog.messages
+
+
+@responses.activate
+@pytest.mark.parametrize(("verbose", "com_barra"), [(1, True), (0, False)])
+def test_verbose_liga_a_barra_de_progresso_das_paginas(capsys, verbose, com_barra):
+    _register("acordaos", total=20)
+
+    jus.scraper("falcao", verbose=verbose, sleep_time=0).listar_decisoes(
+        "dano moral", paginas=[1, 2], **_MENOS_RECENTE
+    )
+
+    assert ("Falcao/acordaos" in capsys.readouterr().err) is com_barra
+
+
+@responses.activate
+def test_set_verbose_desliga_a_barra_de_progresso(capsys):
+    _register("acordaos", total=20)
+    falcao = jus.scraper("falcao", sleep_time=0)
+
+    falcao.set_verbose(0)
+    falcao.listar_decisoes("dano moral", paginas=[1, 2], **_MENOS_RECENTE)
+
+    assert "Falcao/acordaos" not in capsys.readouterr().err
 
 
 @responses.activate
@@ -101,31 +122,6 @@ def test_pagina_vazia_dentro_do_total_levanta_com_o_nome_do_agregador(falcao):
     assert erro.value.tribunal == "Falcao"
 
 
-_AVISO_DE_ALCANCE = (
-    "Falcao: a busca tem pelo menos 20 resultados, e o backend só entrega os 10 primeiros ao usuário não "
-    "autenticado; a coleta para na página 1, e os demais não foram baixados. A pasta de retomada tem páginas de "
-    "uma coleta sem divisão por data, que segue sem dividir; para baixar a busca inteira, dividida por data de "
-    "juntada (auto_chunk=True), use outra pasta."
-)
-
-
-@na_pasta_antiga
-@responses.activate
-def test_aviso_de_alcance_cita_o_agregador_e_a_divisao(falcao, monkeypatch, tmp_path):
-    """O mesmo aviso na coleta e na retomada do checkpoint completo, que lê o total do manifesto."""
-    reduzir_tetos(monkeypatch)
-    checkpoint = tmp_path / "coleta"
-    _register("acordaos", total=20)
-
-    with pytest.warns(UserWarning, match=f"^{re.escape(_AVISO_DE_ALCANCE)}$"):
-        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False)
-    responses.reset()
-    with pytest.warns(UserWarning, match=f"^{re.escape(_AVISO_DE_ALCANCE)}$"):
-        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, auto_chunk=False)
-
-    assert len(responses.calls) == 0
-
-
 @responses.activate
 def test_aviso_da_divisao_cita_o_agregador(falcao, monkeypatch):
     reduzir_tetos(monkeypatch)
@@ -155,51 +151,19 @@ def test_data_juntada_fim_antes_do_piso_explica_o_inicio_enviado(falcao):
         falcao.listar_decisoes("dano moral", data_juntada_fim="1899-12-31")
 
 
-@na_pasta_antiga
 @responses.activate
-def test_checkpoint_dividido_so_retoma_com_a_mesma_divisao(falcao, monkeypatch, tmp_path):
-    reduzir_tetos(monkeypatch)
-    checkpoint = tmp_path / "coleta"
-    _registrar(_metades())
-    with pytest.warns(UserWarning, match="dividida por data_juntada"):
-        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, **_JANELA)
-    mensagem = (
-        f"A pasta de retomada {checkpoint} guarda uma busca dividida por data de juntada; "
-        "retome com paginas=None e auto_chunk=True."
-    )
-
-    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
-        falcao.listar_decisoes_download("dano moral", retomada=checkpoint, paginas=1, **_JANELA)
-
-
-@na_pasta_antiga
-@responses.activate
-def test_falha_com_checkpoint_anota_como_retomar(falcao, tmp_path):
-    checkpoint = tmp_path / "coleta"
-    _responder_com(_ENVELOPE_DE_ERRO)
-
-    with pytest.raises(PaginaInesperadaError) as erro:
-        falcao.listar_decisoes_download("dano moral", retomada=checkpoint)
-
-    assert erro.value.__notes__ == [
-        f"Páginas da coleta gravadas em {checkpoint}. "
-        "Repita a chamada com a mesma retomada= para requisitar só as páginas que faltam."
-    ]
-
-
-@responses.activate
-def test_falha_sem_checkpoint_preserva_as_paginas_em_pasta_do_falcao(falcao, temporarios):
+def test_falha_sem_checkpoint_preserva_as_paginas_em_pasta_do_falcao(falcao, raiz_temporaria):
     _register("acordaos", total=20, pagina=1)
     _responder_com(_ENVELOPE_DE_ERRO)
 
     with pytest.raises(PaginaInesperadaError) as erro:
         falcao.listar_decisoes("dano moral", paginas=[1, 2], **_MENOS_RECENTE)
 
-    pasta, = temporarios.iterdir()
+    pasta, = raiz_temporaria.iterdir()
     assert pasta.name.startswith("falcao_")
     assert erro.value.__notes__ == [
-        f"Páginas recebidas preservadas em {pasta}. "
-        "Use listar_decisoes_parse nesse diretório para recuperar o resultado parcial."
+        (f"Páginas recebidas preservadas em {pasta}. "
+        "Use listar_decisoes_parse nesse diretório para recuperar o resultado parcial.")
     ]
 
 

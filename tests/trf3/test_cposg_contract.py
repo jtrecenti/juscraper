@@ -5,6 +5,8 @@ vêm de ``tests/fixtures/capture/trf3.py``.
 """
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 import pytest
 import responses
@@ -12,19 +14,16 @@ import responses
 import juscraper as jus
 from juscraper.courts._pje_api.download import busca_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCposgTRF3
 from tests._helpers import urls_enviadas
 from tests.trf3._api import carregar, registrar_busca, registrar_processo
 
+pytestmark = pytest.mark.usefixtures("pausas")
+
 CNJ_APELACAO = "50211226520184036100"
 CNJ_AGRAVO = "50262427520264030000"
 CNJ_SO_NO_1G = "50035362120254036342"
-
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    mocker.patch("time.sleep")
 
 
 @responses.activate
@@ -40,7 +39,7 @@ def test_cposg_traz_recurso_de_2o_grau_com_turma() -> None:
     assert row["classe"] == "APELAÇÃO CÍVEL (198)"
     assert row["orgao_julgador_colegiado"] == "4ª Turma"
     assert row["orgao_julgador"] == "Gab. 13 - DES. FED. MONICA NOBRE"
-    assert row["data_distribuicao"] == "01/12/2020"
+    assert row["data_distribuicao"] == date(2020, 12, 1)
     assert row["polo_ativo"][0]["tipo"] == "APELANTE"
     total = carregar("cposg", "normal_movimentacoes_page_0.json")["pageInfo"]["count"]
     assert len(row["movimentacoes"]) == total > 15
@@ -112,4 +111,18 @@ def test_cposg_dois_processos_com_o_mesmo_numero_consulta_o_primeiro_e_avisa(cap
 
     assert df.iloc[0]["classe"] == "APELAÇÃO CÍVEL (198)"
     assert not any("tokenDoSegundoProcesso" in url for url in urls_enviadas())
-    assert "devolveu 2 processos com esse número" in caplog.text
+    assert [r.getMessage() for r in caplog.records if r.name == "juscraper.trf3"] == [
+        "TRF3: a busca de 5021122-65.2018.4.03.6100 devolveu 2 processos com esse número; só o primeiro é consultado"
+    ]
+
+
+@responses.activate
+def test_cposg_busca_com_um_processo_do_numero_nao_avisa(caplog) -> None:
+    """O aviso do descarte só sai com dois processos do mesmo número; com um, o log fica quieto."""
+    registrar_processo(BASE_URL_2G, "cposg", "normal")
+
+    with caplog.at_level("WARNING", logger="juscraper.trf3"):
+        df = jus.scraper("trf3", sleep_time=0).cposg(CNJ_APELACAO)
+
+    assert df.iloc[0]["classe"] == "APELAÇÃO CÍVEL (198)"
+    assert not [r for r in caplog.records if r.name == "juscraper.trf3"]

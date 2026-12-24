@@ -7,7 +7,7 @@ contrato vale igual nos tres caminhos de execucao:
 * janela curta (download direto);
 * janela longa (> 366 dias), em que o auto-chunk divide a busca em
   janelas. Antes da correcao, o erro nascia dentro do download de cada
-  janela, ``run_chunked_search`` o engolia como falha de janela e o
+  janela, a divisão em janelas o engolia como falha de janela e o
   usuario recebia um DataFrame vazio com ``UserWarning``;
 * ``count_only=True``, que desvia para o probe de contagem.
 
@@ -25,6 +25,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
 from tests._helpers import corpo_enviado, load_sample_bytes, url_enviada
 
@@ -36,7 +37,7 @@ JANELAS = {
 }
 
 
-def _chamar(scraper, endpoint: str, termo_busca: str, janela: str, count_only: bool):
+def _chamar(scraper, endpoint: str, termo_busca: str, janela: str, *, count_only: bool):
     """Chama ``cjsg``/``cjpg`` com ``pesquisa`` e a janela pedida."""
     kwargs: dict[str, str | bool] = dict(JANELAS[janela])
     if count_only:
@@ -52,7 +53,7 @@ def test_pesquisa_acima_do_limite_levanta_sem_requisicao(tmp_path, endpoint, jan
 
     with responses.RequestsMock(assert_all_requests_are_fired=False) as mock_http:
         with pytest.raises(QueryTooLongError, match=rf"do {endpoint.upper()} do TJSP.*recebido: 121 caracteres"):
-            _chamar(scraper, endpoint, "a" * 121, janela, count_only)
+            _chamar(scraper, endpoint, "a" * 121, janela, count_only=count_only)
         assert len(mock_http.calls) == 0
 
 
@@ -111,9 +112,11 @@ def test_pesquisa_no_limite_chega_ao_backend(tmp_path, mocker, endpoint, janela,
             # vazio; como erro, a falha aparece no teste em vez de se
             # esconder atras do DataFrame vazio.
             warnings.filterwarnings("error", message="auto_chunk")
-            resultado = _chamar(scraper, endpoint, termo_busca, janela, count_only)
+            resultado = _chamar(scraper, endpoint, termo_busca, janela, count_only=count_only)
 
-        assert _termos_enviados(mock_http) == [termo_busca] * n_janelas
+        # No cjpg, a busca vazia é repetida (#1089).
+        consultas = TENTATIVAS_NO_ZERO if endpoint == "cjpg" else 1
+        assert _termos_enviados(mock_http) == [termo_busca] * n_janelas * consultas
 
     if count_only:
         assert resultado == 0

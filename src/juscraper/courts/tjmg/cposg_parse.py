@@ -14,12 +14,12 @@ from __future__ import annotations
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup
-from bs4.element import Tag
 
+from juscraper.common.cnj import CNJ_FORMATADO
+from juscraper.common.texto import clean_html
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA
-from juscraper.core.parse_utils import clean_html, coerce_br_date_columns
-from juscraper.utils.cnj import CNJ_FORMATADO
+from juscraper.core.html import HtmlElement, css_select, element_text, parse_html, remover_elemento
+from juscraper.core.tabelas import coerce_br_date_columns
 
 _BLOCK_SEP = re.compile(r'<table width="100%" class="tabela_formulario">')
 _CNJ_RE = re.compile(rf"NUMERA\S*O \S*NICA:\s*({CNJ_FORMATADO})")
@@ -110,40 +110,50 @@ def parse_resultado(html: str) -> list[dict]:
     return rows
 
 
-def _parse_advogados(content_td: Tag) -> list[dict]:
+def _parse_advogados(content_td: HtmlElement) -> list[dict]:
     advogados = []
-    for tr in content_td.find_all("tr"):
-        tds = tr.find_all("td", recursive=False)
+    for tr in content_td.iter("tr"):
+        tds = [c for c in tr if c.tag == "td"]
         # Linha-folha de duas celulas: o <b> e a subtabela excluem a linha do
         # rotulo "Advogado(s):", que envolve a tabela interna. Usa a estrutura,
         # nao o rotulo, para aceitar variacoes de rotulo; uma tabela alheia de
         # duas celulas sem <b>/subtabela pode entrar como advogado, mas nenhum
         # sample capturado tem esse caso.
         # A OAB nao e validada para preservar inscricoes fora do padrao.
-        if len(tds) != 2 or tds[0].find("b") or tds[1].find("table"):
+        if (
+            len(tds) != 2
+            or next(tds[0].iter("b"), None) is not None
+            or next(tds[1].iter("table"), None) is not None
+        ):
             continue
-        oab = tds[0].get_text(strip=True) or None
-        nome = re.sub(r"^-\s*", "", tds[1].get_text(" ", strip=True).replace("\xa0", " ")).strip()
+        oab = element_text(tds[0], strip=True) or None
+        nome = re.sub(r"^-\s*", "", element_text(tds[1], " ", strip=True).replace("\xa0", " ")).strip()
         if oab is not None or nome:
             advogados.append({"oab": oab, "nome": nome})
     return advogados
 
 
-def _parse_parte(label_td: Tag, content_td: Tag) -> dict:
-    tipo = label_td.get_text(" ", strip=True).replace("\xa0", " ").strip().rstrip(":").strip()
+def _parse_parte(label_td: HtmlElement, content_td: HtmlElement) -> dict:
+    tipo = element_text(label_td, " ", strip=True).replace("\xa0", " ").strip().rstrip(":").strip()
     tipo = re.sub(r"\s*\(.*?\)", "", tipo).strip()
     advogados = _parse_advogados(content_td)
-    for table in content_td.find_all("table"):
-        table.extract()
+    for table in list(content_td.iter("table")):
+        remover_elemento(table)
 
     baixa = None
-    baixa_b = content_td.find("b", string=re.compile(r"Baixa"))
+    baixa_b = next(
+        (b for b in content_td.iter("b") if b.text and "Baixa" in b.text and len(b) == 0),
+        None,
+    )
     if baixa_b is not None:
-        irmao = baixa_b.next_sibling
-        texto = irmao.get_text() if irmao is not None else ""
+        if baixa_b.tail:
+            texto = baixa_b.tail
+        else:
+            irmao = baixa_b.getnext()
+            texto = element_text(irmao) if irmao is not None else ""
         baixa = texto.strip() or None
-        baixa_b.extract()
-    nome = content_td.get_text(" ", strip=True)
+        remover_elemento(baixa_b)
+    nome = element_text(content_td, " ", strip=True)
     if baixa:
         nome = nome.replace(baixa, "").strip()
     return {"tipo": tipo, "nome": nome, "baixa": baixa, "advogados": advogados}
@@ -151,13 +161,10 @@ def _parse_parte(label_td: Tag, content_td: Tag) -> dict:
 
 def parse_partes(html: str) -> list[dict]:
     """Extrai partes e advogados da pagina ``proc_partes_advogados2.jsp``."""
-    soup = BeautifulSoup(html, "html.parser")
-    partes = []
-    for label_td in soup.find_all("td", attrs={"width": "10%", "valign": "top"}):
-        content_td = label_td.find_next_sibling("td")
-        if content_td is not None:
-            partes.append(_parse_parte(label_td, content_td))
-    return partes
+    # Cada parte é a célula do rótulo e a ``td`` seguinte, com o nome e os advogados (o comentário no meio não conta).
+    rotulos = css_select(parse_html(html), 'td[width="10%"][valign="top"]')
+    pares = ((label_td, next(label_td.itersiblings("td"), None)) for label_td in rotulos)
+    return [_parse_parte(label_td, content_td) for label_td, content_td in pares if content_td is not None]
 
 
 def _linhas_do_item(item: dict) -> list[dict]:

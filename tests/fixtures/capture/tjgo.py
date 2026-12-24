@@ -1,155 +1,121 @@
 """Capture cjsg samples for TJGO.
 
-Run from repo root::
+Run from repo root, on a machine with a screen and the ``navegador`` extra::
 
-    python -m tests.fixtures.capture.tjgo            # amostras com resultado
-    python -m tests.fixtures.capture.tjgo turnstile  # resposta bloqueada
-    TJGO_JSESSIONID=... python -m tests.fixtures.capture.tjgo atual
+    python -m tests.fixtures.capture.tjgo
 
-Saves raw HTML responses (Projudi) under ``tests/tjgo/samples/cjsg/``.
-The Projudi search endpoint requires a GET on the form URL first to
-prime session cookies; the POST returns ``iso-8859-1`` encoded HTML.
-
-Desde 12/11/2026 (Projudi 3.194.1) o portal exige o token Cloudflare
-Turnstile, e toda busca sem ele volta vazia: ``main`` confere cada página e,
-se a busca com resultado voltar vazia, para sem gravar nada. ``turnstile``
-grava só ``blocked_turnstile.html``, a resposta a "dano moral" sem o token;
-se ela trouxer resultados, avisa e mantém o sample gravado, e se não for a
-página da busca, para sem gravar.
-
-``atual`` grava ``results_julgado_em_page_01.html`` (HTML atual do portal)
-numa sessão que já passou pelo Turnstile. Faça uma busca no navegador,
-resolva o widget e copie o cookie ``JSESSIONID`` de projudi.tjgo.jus.br para
-``TJGO_JSESSIONID``: uma sessão autorizada aceita buscas sem token. O
-balanceador do Projudi escolhe o servidor pelo cookie ``WIDPROP``, e sem ele
-a requisição cai noutro servidor, que abre outra sessão; o script deriva o
-``WIDPROP`` do sufixo ``:server-<id>`` do ``JSESSIONID``. Se a resposta
-vier sem resultados, o script para sem gravar.
+Saves raw HTML responses (Projudi) under ``tests/tjgo/samples/cjsg/``. The
+search checks a Cloudflare Turnstile token, minted in the local Chrome by the
+scraper's own generator: the first page of each search goes with a fresh
+token, the next page of the same search without one, in the same session.
+``recusada.html`` is "dano moral" without the token, in a new session: the
+refusal. Each page is checked as the scraper checks it, and nothing is written
+before all of them pass. The token is not echoed in the response; the script
+checks that, and the names of private persons go through the usual
+pseudonymization of ``dump``. ``consulta_jurisprudencia.js`` is the form's
+script, whose ``tipos`` list is the source of the ``id_serventia_subtipo`` values.
 """
 import logging
-import os
 import re
-import sys
+from urllib.parse import urljoin
 
 import requests
 
-from juscraper.courts.tjgo.client import TJGOScraper
-from juscraper.courts.tjgo.download import _PAGINA_DA_BUSCA, SEARCH_URL, build_cjsg_payload
+import juscraper as jus
+from juscraper.core.token_no_navegador import ChromeDoCaptcha
+from juscraper.courts.tjgo.download import (
+    _RESPOSTA_DA_BUSCA,
+    CODIFICACAO,
+    SEARCH_URL,
+    _extract_total,
+    build_cjsg_payload,
+)
 from juscraper.courts.tjgo.parse import n_resultados
 from juscraper.courts.tjgo.schemas import InputCJSGTJGO
+from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, recusou
 from juscraper.utils.pagination import exigir_pagina
 
-from ._util import dump, samples_dir_for
+from ._util import dump_por_processo, samples_dir_for
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("tests.fixtures.capture.tjgo")
 
-USER_AGENT = TJGOScraper.USER_AGENT
-COOKIE_DOMAIN = "projudi.tjgo.jus.br"
-# ``JSESSIONID=<id>.cp09:server-cp09-1`` vem com ``WIDPROP=.cp09-1``.
-_SERVIDOR_RE = re.compile(r":server-([\w-]+)$")
+SEM_TOKEN = ""
+# Um resultado em 23/12/2026; o termo tem acento e aspas, que vão em ISO-8859-1.
+PESQUISA_DE_UM_RESULTADO = '"usucapião extraordinária" "imóvel rural" familiar herdeiros'
 
-# (arquivo, pesquisa, página, se a busca traz resultados) de ``main``.
+# (arquivo, pesquisa, página, se leva token, o que a página tem de ser). A página 2 vai na sessão da 1, sem token.
 BUSCAS = (
-    ("results_normal_page_01.html", "dano moral", 1, True),
-    ("results_normal_page_02.html", "dano moral", 2, True),
-    ("single_page.html", "usucapiao extraordinario predio rural familia", 1, True),
-    ("no_results.html", "juscraper_probe_zero_hits_xyzqwe", 1, False),
+    ("results_normal_page_01.html", "dano moral", 1, True, "com resultados"),
+    ("results_normal_page_02.html", "dano moral", 2, False, "com resultados"),
+    # O Projudi entrega páginas com menos itens que o tamanho pedido (8 de 10 em 23/12/2026).
+    ("pagina_incompleta.html", "divórcio", 1, True, "incompleta"),
+    ("single_page.html", PESQUISA_DE_UM_RESULTADO, 1, True, "um resultado"),
+    ("no_results.html", "juscraper_probe_zero_hits_xyzqwe", 1, True, "vazia"),
 )
 
 
-def _post(session: requests.Session, pesquisa: str, page: int) -> bytes:
-    body = build_cjsg_payload(InputCJSGTJGO(pesquisa=pesquisa), page)
-    response = session.post(SEARCH_URL, data=body, timeout=90)
-    response.raise_for_status()
-    return response.content
-
-
-def _n_itens(content: bytes) -> int:
-    """Resultados da página da busca, conferida como no raspador (``PaginaInesperadaError`` se for outra)."""
-    return n_resultados(exigir_pagina(content.decode("iso-8859-1"), _PAGINA_DA_BUSCA, url=SEARCH_URL)) or 0
-
-
-def _gravar(filename: str, content: bytes) -> None:
-    dump(samples_dir_for("tjgo", "cjsg") / filename, content)
-    logger.info("[tjgo] wrote %s (bytes=%s)", filename, len(content))
-
-
-def _session(jsessionid: str | None = None) -> requests.Session:
-    session = requests.Session()
-    session.headers.update({"User-Agent": USER_AGENT})
-    if jsessionid:
-        servidor = _SERVIDOR_RE.search(jsessionid)
-        if servidor is None:
-            raise SystemExit(
-                "[tjgo] TJGO_JSESSIONID sem o sufixo ':server-<id>'; copie o valor inteiro do cookie."
-            )
-        session.cookies.set("JSESSIONID", jsessionid, domain=COOKIE_DOMAIN, path="/")
-        session.cookies.set("WIDPROP", f".{servidor.group(1)}", domain=COOKIE_DOMAIN, path="/")
-    # Prime cookies — Projudi requires the GET before the POST.
-    session.get(SEARCH_URL, timeout=60)
-    return session
-
-
-def capture_turnstile() -> None:
-    """Grava ``blocked_turnstile.html``, a busca por "dano moral" sem o token Turnstile, que volta vazia.
-
-    "dano moral" sempre tem resultados, então a página da busca sem nenhum é o
-    bloqueio. Se vierem resultados, o portal deixou de exigir o token: avisa e
-    o sample gravado fica como está.
-
-    Raises:
-        requests.HTTPError: Status de erro (4xx ou 5xx).
-        PaginaInesperadaError: A resposta não é a página da busca (manutenção,
-            erro); nada é gravado.
-    """
-    content = _post(_session(), "dano moral", 1)
-    n_itens = _n_itens(content)
-    if n_itens:
-        logger.warning(
-            "[tjgo] a busca sem o token Turnstile trouxe %d resultado(s): o portal deixou de exigir o token; "
-            "blocked_turnstile.html fica como está",
-            n_itens,
-        )
-        return
-    _gravar("blocked_turnstile.html", content)
-
-
-def capture_atual() -> None:
-    """Capture the current portal HTML using a session already past Turnstile."""
-    jsessionid = os.environ.get("TJGO_JSESSIONID", "").strip().strip("\"'")
-    if not jsessionid:
-        raise SystemExit("[tjgo] defina TJGO_JSESSIONID com o cookie de uma sessão autorizada.")
-    session = _session(jsessionid)
-    # Uma sessão expirada volta com outro JSESSIONID no Set-Cookie do GET.
-    if any(c.name == "JSESSIONID" and c.value != jsessionid for c in session.cookies):
-        raise SystemExit("[tjgo] o portal abriu outra sessão: a de TJGO_JSESSIONID expirou.")
-    content = _post(session, "dano moral", 1)
-    if not _n_itens(content):
+def _conferir(filename: str, html: str, esperado: str) -> None:
+    """Levanta ``SystemExit`` se a página não é a esperada; ``PaginaInesperadaError`` se não é a da busca."""
+    n_itens = n_resultados(exigir_pagina(html, _RESPOSTA_DA_BUSCA, url=SEARCH_URL)) or 0
+    total = _extract_total(html)
+    ok = {
+        "com resultados": n_itens == 10,
+        "incompleta": 0 < n_itens < 10 and (total or 0) > 10,
+        "um resultado": n_itens == 1 and total == 1,
+        "vazia": n_itens == 0 and not recusou(html),
+        "recusada": n_itens == 0 and recusou(html),
+    }[esperado]
+    if not ok:
         raise SystemExit(
-            "[tjgo] a busca voltou sem resultados: a sessão não passou pelo Turnstile. Nada foi gravado."
+            f"[tjgo] {filename}: esperada a página {esperado}, veio com {n_itens} resultado(s), total {total}, "
+            f"recusa={recusou(html)}. Nada foi gravado."
         )
-    _gravar("results_julgado_em_page_01.html", content)
+
+
+def _post(session: requests.Session, pesquisa: str, pagina: int, token: str) -> bytes:
+    corpo = build_cjsg_payload(InputCJSGTJGO(pesquisa=pesquisa), pagina, token)
+    resp = session.post(SEARCH_URL, data=corpo, timeout=90)
+    resp.raise_for_status()
+    if token and token.encode() in resp.content:
+        raise SystemExit(f"[tjgo] a resposta a {pesquisa!r} repete o token do Turnstile. Nada foi gravado.")
+    return resp.content
+
+
+def capturar() -> dict[str, bytes]:
+    """Faz as buscas e devolve o conteúdo de cada arquivo, conferido."""
+    arquivos: dict[str, bytes] = {}
+    session = jus.scraper("tjgo").session
+    with ChromeDoCaptcha(TURNSTILE_DO_TJGO) as chrome:
+        for filename, pesquisa, pagina, com_token, esperado in BUSCAS:
+            conteudo = _post(session, pesquisa, pagina, chrome.token() if com_token else SEM_TOKEN)
+            _conferir(filename, conteudo.decode(CODIFICACAO), esperado)
+            arquivos[filename] = conteudo
+    recusada = _post(jus.scraper("tjgo").session, "dano moral", 1, SEM_TOKEN)
+    _conferir("recusada.html", recusada.decode(CODIFICACAO), "recusada")
+    arquivos["recusada.html"] = recusada
+    arquivos["consulta_jurisprudencia.js"] = _script_do_formulario(session, recusada.decode(CODIFICACAO))
+    return arquivos
+
+
+def _script_do_formulario(session: requests.Session, html: str) -> bytes:
+    """O script do formulário que a página da busca carrega (``js/ConsultaJurisprudencia.js?v=...``)."""
+    src = re.search(r'src="([^"]*js/ConsultaJurisprudencia\.js[^"]*)"', html)
+    if src is None:
+        raise SystemExit("[tjgo] a página da busca não carrega js/ConsultaJurisprudencia.js. Nada foi gravado.")
+    resp = session.get(urljoin(SEARCH_URL, src.group(1)), timeout=60)
+    resp.raise_for_status()
+    if b"const tipos" not in resp.content:
+        raise SystemExit("[tjgo] consulta_jurisprudencia.js veio sem a lista tipos. Nada foi gravado.")
+    return resp.content
 
 
 def main() -> None:
-    """Capture cjsg HTML samples for TJGO; nada é gravado antes de todas as páginas serem conferidas."""
-    session = _session()
-    arquivos = {}
-    for filename, pesquisa, page, com_resultados in BUSCAS:
-        content = _post(session, pesquisa, page)
-        if bool(_n_itens(content)) != com_resultados:
-            veio = "voltou sem resultados (o portal exige o token Turnstile)" if com_resultados else "trouxe resultados"
-            raise SystemExit(f"[tjgo] {filename}: a busca {veio}. Nada foi gravado.")
-        arquivos[filename] = content
-    for filename, content in arquivos.items():
-        _gravar(filename, content)
+    """Capture the cjsg HTML samples for TJGO."""
+    logging.basicConfig(level=logging.INFO, format="[tjgo] %(message)s")
+    arquivos = capturar()
+    # Cada página cita as partes de decisões diferentes: um lote por arquivo.
+    dump_por_processo(samples_dir_for("tjgo", "cjsg"), arquivos, [])
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
-    if sys.argv[1:] == ["turnstile"]:
-        capture_turnstile()
-    elif sys.argv[1:] == ["atual"]:
-        capture_atual()
-    else:
-        main()
+    main()

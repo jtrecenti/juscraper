@@ -10,7 +10,8 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjms.client import TJMSScraper
-from tests.tjsp.test_arvore_integration import ARVORE_COLUNAS
+from tests._cjsg_integracao import FiltrosDoCjpgEsaj, conferir_relator_do_cjpg
+from tests.tjsp._arvore_integration import ARVORE_COLUNAS
 
 
 @pytest.fixture(scope="module")
@@ -29,7 +30,7 @@ def test_cjpg_pagina_e_conta(scraper: TJMSScraper, cjpg_dano_moral):
     df = cjpg_dano_moral
     n = scraper.cjpg("dano moral", count_only=True)
     assert len(df) > 10
-    assert set(df.columns) >= {"id_processo", "decisao", "nm_alias"}
+    assert set(df.columns) >= {"processo", "decisao", "nm_alias"}
     assert df[["cd_processo", "cd_foro", "cd_documento"]].notna().all().all()
     assert n >= len(df)
 
@@ -65,3 +66,24 @@ def test_arvores_de_primeiro_grau():
         assert arvore["selecionavel"].sum() > 0
     assert len(classes) > 50
     assert varas["caminho"].str.contains("Campo Grande").any()
+
+
+@pytest.mark.integration
+def test_relator_do_cjpg(scraper: TJMSScraper):
+    """O magistrado (``relator``, de ``listar_relatores(grau="1")``) filtra o cjpg; ids conferidos em 17/12/2026."""
+    conferir_relator_do_cjpg(
+        scraper,
+        (("17376", "Felipe Brigido Lage"), ("13486", "Francisco Soliman")),
+        "01/03/2025",
+        "15/03/2025",
+    )
+
+
+@pytest.mark.integration
+class TestFiltrosDoCjpgTJMS(FiltrosDoCjpgEsaj):
+    """Ids conferidos em 22/12/2026, nas sentenças de 10/03/2025."""
+
+    dia = "10/03/2025"
+    classes = (("8475", "Procedimento Comum Cível"), ("8631", "Ação Penal - Procedimento Ordinário"))
+    assuntos = (("4703", "Defeito, nulidade ou anulação"), ("3572", "Desobediência"))
+    varas = (("15-2", "2ª Vara"), ("110-4", "4ª Vara do Juizado Especial -  Fazenda Pública"))

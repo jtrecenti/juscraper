@@ -1,18 +1,9 @@
-"""Funcoes de download para o agregador PDPJ.
+"""Consultas autenticadas do PDPJ via ``Authorization: Bearer <token>``.
 
-A API ``api-processo-integracao.data-lake.pdpj.jus.br/processo-api/api/v1``
-e um conjunto de endpoints REST GET autenticados via JWT
-(``Authorization: Bearer <token>``). Cada chamada devolve JSON estruturado
-ou, no caso de ``/documentos/{id}/texto``, ``text/plain`` em UTF-8.
-
-Os ``fetch_*`` recebem ``request_fn``, o ``HTTPScraper._request_with_retry``
-ligado do :class:`~juscraper.aggregators.pdpj.client.PdpjScraper`, e escolhem
-o perfil da chamada (``"listagem"`` ou ``"documento"``); timeout, tentativas e
-status retentáveis vêm do perfil, e por isso nenhuma chamada passa
-``timeout=``, que venceria o perfil. Nenhum ``fetch_*`` devolve ``None`` por
-falha: o erro sobe para o cliente, que decide entre linha de falha e erro.
-Resposta 200 cujo corpo não tem a forma esperada levanta
-:class:`~juscraper.core.exceptions.InvalidJSONResponseError`.
+Os perfis ``listagem`` e ``documento`` de :class:`~juscraper.aggregators.pdpj.client.PdpjScraper`
+definem prazos e tentativas. Os métodos propagam falhas para o cliente decidir
+se interrompe o lote ou devolve uma linha com o motivo. Uma resposta 200
+malformada levanta :class:`~juscraper.core.exceptions.InvalidJSONResponseError`.
 """
 from __future__ import annotations
 
@@ -25,18 +16,18 @@ from typing import TYPE_CHECKING, Any, cast
 import pandas as pd
 import requests
 
+from ...core.corpo_json import corpo_json_objeto, exigir_json
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import (
+    capturar_falha_do_item,
     descrever_erro,
     e_status,
-    falha_propaga,
     falha_vira_linha,
-    motivo_falha_ou_inesperada,
     repetir_resolve,
 )
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.parse_utils import corpo_json_objeto, exigir_json, tabela
+from ...core.tabelas import tabela
 from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
 from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
 
@@ -61,17 +52,65 @@ STATUS_SEM_REGISTRO = 404
 ``pesquisa`` sem resultado ("Não foram encontrados registros")."""
 
 
+# Querystring dos filtros de busca: os nomes canônicos dos schemas viram os nomes
+# camelCase que a API recebe em ``GET /api/v1/processos`` e ``/processos:contar``.
+# ``contar`` usa um subconjunto destas chaves (ver ``InputContarPdpj``).
+_QUERY_PARAM_MAP: dict[str, str] = {
+    "numero_processo": "numeroProcesso",
+    "numero_processo_sintetico": "numeroProcessoSintetico",
+    "id": "id",
+    "id_fonte_dados_codex": "idFonteDadosCodex",
+    "cpf_cnpj_parte": "cpfCnpjParte",
+    "nome_parte": "nomeParte",
+    "outro_nome_parte": "outroNomeParte",
+    "polo_parte": "poloParte",
+    "situacao_parte": "situacaoParte",
+    "nome_representante": "nomeRepresentante",
+    "oab_representante": "oabRepresentante",
+    "cpf_representante": "cpfRepresentante",
+    "href": "href",
+    "id_assunto_judicial": "idAssuntoJudicial",
+    "id_classe": "idClasse",
+    "id_orgao_julgador": "idOrgaoJulgador",
+    "instancia": "instancia",
+    "fase": "fase",
+    "situacao_atual": "situacaoAtual",
+    "segmento_justica": "segmentoJustica",
+    "tribunal": "tribunal",
+    "tipo_operacao": "tipoOperacao",
+    "numero_historico": "numeroHistorico",
+    "data_atualizacao_inicio": "dataHoraAtualizacaoInicio",
+    "data_atualizacao_fim": "dataHoraAtualizacaoFim",
+    "data_primeiro_ajuizamento_inicio": "dataHoraPrimeiroAjuizamentoInicio",
+    "data_primeiro_ajuizamento_fim": "dataHoraPrimeiroAjuizamentoFim",
+    "campo_ordenacao": "campoOrdenacao",
+}
+
+
+def _to_query_params(model_data: dict[str, Any]) -> dict[str, Any]:
+    """Converte um dict com nomes canonicos para querystring camelCase.
+
+    Valores ``None`` sao ignorados; listas viram strings com itens
+    separados por virgula (formato esperado pela API).
+    """
+    out: dict[str, Any] = {}
+    for key, value in model_data.items():
+        if value is None:
+            continue
+        api_key = _QUERY_PARAM_MAP.get(key, key)
+        if isinstance(value, list):
+            out[api_key] = ",".join(str(v) for v in value)
+        else:
+            out[api_key] = value
+    return out
+
+
 _MENSAGEM_SEM_REGISTRO = "encontrados registros"
 """Trecho da ``message`` do 404 da ``pesquisa``, "Não foram encontrados registros"."""
 
 
 def _e_sem_registro(exc: requests.HTTPError) -> bool:
-    """Diz se o erro é o 404 da ``pesquisa`` com o corpo medido, ``{code, message}``.
-
-    O corpo decide, e não só o status: um 404 de roteamento (URL base errada,
-    gateway, página HTML) viraria busca vazia na ``pesquisa`` e processo
-    ausente na confirmação do 500.
-    """
+    """Exige a mensagem de ausência para não confundir um 404 de roteamento com busca vazia."""
     # ``exc.response is None`` já sai ``False`` em ``e_status``; o teste repetido só estreita o tipo para o mypy.
     if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
         return False
@@ -85,12 +124,7 @@ def fetch_processo_existe(
     *,
     base_url: str = BASE_URL,
 ) -> bool:
-    """Indica se o processo existe na base do Data Lake (endpoint ``/existe``).
-
-    Raises:
-        InvalidJSONResponseError: Quando o corpo não é JSON, ou é JSON que não
-            é ``true`` nem ``false``.
-    """
+    """Consulta ``/existe``. Uma resposta fora dos booleanos JSON levanta ``InvalidJSONResponseError``."""
     url = f"{base_url}/processos/{numero_processo}/existe"
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
     return exigir_json(response, bool)
@@ -102,12 +136,7 @@ def fetch_processo_detalhes(
     *,
     base_url: str = BASE_URL,
 ) -> list[dict[str, Any]]:
-    """Recupera os detalhes do processo. A API responde com **lista** de tramitacoes.
-
-    Lista vazia é o processo que a API não encontrou. Um objeto no lugar da
-    lista, ou item da lista que não é objeto, é forma errada, e não um
-    processo único: aceitá-lo escondia uma mudança de contrato da API.
-    """
+    """Exige uma lista de tramitações. Lista vazia indica processo ausente."""
     url = f"{base_url}/processos/{numero_processo}"
     response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
     detalhes: list[dict[str, Any]] = exigir_json(response, list)
@@ -185,16 +214,9 @@ def fetch_documento_binario(
 
 
 def levantar_parcial_da_pesquisa(rows: list[dict[str, Any]], pagina: int, exc: Exception) -> None:
-    """Levanta o ``ColetaParcialError`` da falha da ``pagina`` da ``pesquisa``, se já há linhas lidas.
+    """Guarda as linhas lidas em ``ColetaParcialError.resultado`` se repetir a consulta puder resolver.
 
-    Sem linhas, ou com a falha que repetir não resolve
-    (:func:`~juscraper.core.failures.repetir_resolve`: o 401, a falha do SSO,
-    ``ImportError``), volta sem levantar, e quem chamou relança ``exc``. O cursor não
-    conhece o total, e a página que falhou pode ser de passagem: a mensagem diz
-    só de onde faltam as pedidas.
-
-    Raises:
-        ColetaParcialError: Com ``rows``, que vão no ``resultado``.
+    Nos demais casos, o chamador relança a exceção original. O cursor não informa quantas páginas faltam.
     """
     if rows and repetir_resolve(exc):
         raise ColetaParcialError(
@@ -212,22 +234,11 @@ def fetch_pesquisa(
     *,
     base_url: str = BASE_URL,
 ) -> dict[str, Any] | None:
-    """Pesquisa profunda em ``/processos`` (paginacao via ``searchAfter``).
+    """Busca uma página de ``/processos``. Só o 404 com mensagem de ausência devolve ``None``.
 
-    Devolve ``None`` quando a API responde :data:`STATUS_SEM_REGISTRO` com a
-    mensagem "Não foram encontrados registros", a forma que ela usa para a
-    página seguinte à última com dados e para a busca sem resultado; outro
-    erro sobe, inclusive o 404 sem essa mensagem. A página vazia em 200, descrita
-    abaixo, continua aceita.
-
-    O objeto precisa trazer ``content`` como lista: sem ela, o laço da
-    ``pesquisa`` leria uma página vazia e encerraria a coleta em silêncio.
-    A exceção é ``content: null`` com ``numberOfElements`` inteiro igual a 0 (não ``false`` nem ``0.0``), que vira
-    lista vazia. A API manda ``searchAfter`` preenchido até na última página,
-    então toda coleta sem limite pede uma página terminal vazia, e o mesmo
-    endpoint serializa outras listas vazias como ``null``. Exigir o zero
-    explícito mantém a proteção: uma página com ``null`` que não se declara
-    vazia continua sendo forma errada.
+    O cursor pode vir preenchido até na última página. Para distinguir o fim
+    da coleta de uma resposta inválida, exige ``content`` como lista e aceita
+    ``null`` só com ``numberOfElements`` inteiro igual a zero.
     """
     try:
         response = request_fn("GET", f"{base_url}/processos", params=params, perfil=PERFIL_LISTAGEM)
@@ -282,34 +293,17 @@ def paginar_pesquisa(
     *,
     sleep_time: float = 0.0,
 ) -> list[dict[str, Any]]:
-    """Segue o cursor ``searchAfter`` até a página vazia, o fim do cursor ou a maior página pedida.
+    """Segue ``searchAfter`` até o fim dos dados, do cursor ou das páginas pedidas.
 
-    ``ler_pagina(search_after, pagina)`` é :func:`ler_pagina_da_pesquisa` com a
-    requisição, os filtros e a URL do raspador.
+    Lê também as páginas intermediárias, mas só guarda linhas das pedidas.
+    :func:`ler_pagina_da_pesquisa` reconhece o 404 sem registros e rejeita
+    cursor repetido em página com dados. Para falhas parciais, veja
+    :func:`levantar_parcial_da_pesquisa`.
 
-    A API devolve em cada página o cursor da seguinte; as linhas de uma
-    página entram só quando ela está em ``permitidas`` (``None`` = todas).
-    A página seguinte à última com dados vem como 404 com ``{code, message}``
-    ("Não foram encontrados registros"), e a página 1 da busca sem resultado
-    também: os dois encerram a coleta com o que já foi lido. Outro status
-    de erro levanta.
-
-    A página que devolve o mesmo ``searchAfter`` que recebeu levanta
-    ``PaginaInesperadaError`` (:func:`~juscraper.utils.pagination.exigir_avanco_do_cursor`):
-    é o cursor que não avançou, e sem ``paginas`` a coleta repetiria a
-    mesma página sem fim.
-
-    Com ``retomada`` (unidade ``cursor``), cada página vai para a pasta
-    com o cursor da seguinte (a não pedida, sem linhas, só pelo cursor), e
-    a coleta começa depois da última gravada (:meth:`Retomada.retomar_cursor`);
-    o fim do cursor conclui a pasta, que não é pedida de novo. O total da
-    primeira resposta de cada sessão vai para :meth:`Retomada.observar`,
-    que avisa quando mudou. As linhas ficam na pasta, e o retorno, vazio.
-
-    Raises:
-        ColetaParcialError: Quando uma página falha depois de linhas lidas
-            (ver :meth:`PdpjScraper.pesquisa`).
-        Exception: A falha da página antes de linhas lidas sobe como veio.
+    Com ``retomada``, grava o cursor mesmo nas páginas intermediárias e
+    continua da última página salva. Uma coleta concluída dispensa novos
+    pedidos. O primeiro total de cada sessão permite avisar se ele mudou.
+    As linhas ficam na pasta e a lista devolvida fica vazia.
     """
     coleta: ColetaPorCursor[list[dict[str, Any]]] = ColetaPorCursor(
         retomada, lambda linhas: tabela(linhas or [], COLUNAS_PESQUISA),
@@ -354,7 +348,7 @@ def pesquisa_sem_registro(request_fn: RequestFn, numero_processo: str, *, base_u
     Uma tentativa porque a pesquisa serve só de sinal: se ela falhar por outro
     motivo, o processo segue as tentativas do próprio perfil, e retentar a
     pesquisa atrasaria esse caminho. A falha que não vira linha na matriz de
-    falhas (o 401, o bloqueio, ``ImportError``) sobe, para o lote do processo.
+    falhas (``destino_da_falha``) sobe, para o lote do processo.
     """
     uma_tentativa = partial(request_fn, max_retries=1)
     try:
@@ -433,14 +427,10 @@ def buscar_conteudo(
 ) -> tuple[Any, str | None]:
     """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
 
-    O destino da falha sai da matriz de falhas (``destino_da_falha``): o
-    401, a falha do SSO e o ``ImportError`` propagam; o resto vira o motivo
-    (``motivo_falha_ou_inesperada``), e o do bloqueio encerra o lote. Uma
-    resposta 200 com corpo vazio chega como ``""`` ou ``b""`` e não é falha.
+    A falha sai com o motivo de ``motivo_do_item``, e o destino dela é o de
+    ``destino_da_falha`` (``juscraper.core.failures``). Uma resposta 200 com
+    corpo vazio chega como ``""`` ou ``b""`` e não é falha.
     """
-    try:
+    with capturar_falha_do_item() as falha:
         return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
-    except Exception as exc:
-        if falha_propaga(exc):
-            raise
-        return None, motivo_falha_ou_inesperada(exc)
+    return None, falha.motivo

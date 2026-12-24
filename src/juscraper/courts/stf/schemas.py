@@ -1,72 +1,65 @@
-"""Pydantic schemas for STF scraper endpoints.
-
-Wired em :mod:`juscraper.courts.stf.client`: :meth:`STFScraper.listar_decisoes` e
-:meth:`STFScraper.contar_decisoes` validam kwargs com ``extra="forbid"``. So a
-listagem tem ``paginas`` (:class:`PaginasMixin`); a contagem e uma requisicao so.
-"""
+"""Schemas da busca de decisões e das peças do STF."""
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
+import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
+    NoneUsaOPadrao,
     OutputCJSGBase,
     PaginasMixin,
     RetomadaMixin,
+    SemItemVazio,
     TamanhoPagina,
 )
+from ...schemas.lote import IdsDoLote, Recusa
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
-from .download import MAX_TAMANHO_PAGINA
+
+MAX_TAMANHO_PAGINA = 250
+"""Acima disso a API responde 403 "Excedido o limite de 250 documentos por consulta"."""
 
 
 class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
-    """Filtros comuns a ``listar_decisoes`` e ``contar_decisoes``, sem ``paginas``.
+    """Filtros comuns a :meth:`STFScraper.listar_decisoes` e :meth:`STFScraper.contar_decisoes`."""
 
-    Datas saem para o backend em ``ddMMyyyy``, formato dos filtros ``range`` do portal.
-    """
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%d%m%Y"  # as datas vão à API em ``ddMMyyyy``
 
-    BACKEND_DATE_FORMAT: ClassVar[str] = "%d%m%Y"
-
-    pesquisa: str
-    base: Literal["decisoes", "acordaos"] = "decisoes"
-    classe: str | list[str] | None = None
-    buscar_em: BuscarEm = "ementa"
+    # Sem termo, a busca vai com ``"*"``, que traz tudo o que os filtros selecionam.
+    pesquisa: NoneUsaOPadrao[str] = "*"
+    base: Literal["decisoes", "acordaos"] = Field(default="decisoes", description="``decisoes`` são as monocráticas.")
+    classe: Annotated[str | list[str] | None, SemItemVazio] = Field(
+        default=None, description="Sigla da classe, como ``Rcl``."
+    )
+    buscar_em: BuscarEm = Field(
+        default="ementa",
+        description="``ementa`` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), "
+        "sem o inteiro teor; ``inteiro_teor`` soma o inteiro teor.",
+    )
 
     model_config = ConfigDict(extra="forbid")
 
 
 class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
-    """Accepted input for :meth:`STFScraper.listar_decisoes`.
+    """Filtros de :meth:`STFScraper.listar_decisoes`."""
 
-    Filtros de :class:`_InputFiltrosSTF`, mais o tamanho da pagina e a pasta
-    de ``retomada``. Os nomes antigos ``checkpoint_dir`` e ``resume`` sao
-    resolvidos no client, antes do schema. O client passa ``pesquisa="*"`` quando o usuario nao informa
-    termo, e a busca devolve tudo o que os filtros selecionam.
-    """
-
-    tamanho_pagina: TamanhoPagina = Field(default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA)
+    tamanho_pagina: TamanhoPagina = Field(
+        default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA, description="O máximo é o limite da API."
+    )
 
 
 class InputContarDecisoesSTF(_InputFiltrosSTF):
-    """Accepted input for :meth:`STFScraper.contar_decisoes`.
-
-    Filtros de :class:`_InputFiltrosSTF`, os mesmos de
-    :class:`InputListarDecisoesSTF`, sem ``paginas``, ``tamanho_pagina`` nem
-    checkpoint: a contagem e uma requisicao so.
-    """
+    """Filtros de :meth:`STFScraper.contar_decisoes`: os da listagem, sem paginação nem ``retomada``."""
 
 
 class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`STFScraper.listar_decisoes`.
-
-    O parser renomeia as chaves canonicas e repassa o resto do ``_source`` da API
-    via ``extra="allow"``. ``ementa`` so vem preenchida em acordaos; o texto das
-    monocraticas vem em ``decisao_texto``.
-    """
+    """Colunas de :meth:`STFScraper.listar_decisoes`, mais o resto do ``_source`` da API (``extra="allow"``)."""
 
     classe: str | None = None
     base: str | None = None
@@ -75,14 +68,64 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
 
 
 class OutputContarDecisoesSTF(BaseModel):
-    """Uma linha do DataFrame de :meth:`STFScraper.contar_decisoes`.
-
-    ``faceta="total"`` traz o total da busca com ``valor=None``; as demais linhas sao
-    buckets das agregacoes do portal.
-    """
+    """Colunas de :meth:`STFScraper.contar_decisoes`."""
 
     faceta: str
     valor: str | None = None
     n: int
 
     model_config = ConfigDict(extra="allow")
+
+
+def _dica_do_incidente_solto(valor: object) -> str:
+    """A saída para o incidente passado como número, sem lista."""
+    return f'; passe como texto ("{valor}") ou numa lista' if isinstance(valor, int) else ""
+
+
+class InputListarPecasSTF(RetomadaMixin):
+    """Filtros de :meth:`STFScraper.listar_pecas`."""
+
+    # Os itens não são conferidos aqui: o que não é processo vira linha ``entrada_invalida``, sem pedido.
+    processos: Annotated[
+        list[Any],
+        IdsDoLote(
+            str | int | None,
+            recusa=Recusa(
+                "processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles",
+                coluna="processo",
+                dica=_dica_do_incidente_solto,
+            ),
+        ),
+        ImpressaoNaIdentidade(),
+    ]
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class OutputListarPecasSTF(BaseModel):
+    """Colunas de :meth:`STFScraper.listar_pecas`."""
+
+    processo: str | None = None
+    incidente: str | None = None
+    grupo: str | None = None
+    titulo: str | None = None
+    situacao: Literal["disponivel", "excluida", "indisponivel"] | None = None
+    id_peca: str | None = None
+    url_peca: str | None = None
+    motivo_falha: str | None = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class InputBaixarPecasSTF(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`STFScraper.baixar_pecas`."""
+
+    pecas: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarPecasSTF(OutputListarPecasSTF):
+    """Colunas de :meth:`STFScraper.baixar_pecas`: as do :class:`OutputListarPecasSTF` e o PDF."""
+
+    caminho_peca: str | None = None

@@ -1,32 +1,28 @@
 """Deteccao do desafio do AWS WAF, renovacao do cookie e mensagens do helper compartilhado.
 
 A obtencao do cookie com um Playwright falso e exercitada em
-``tests/stf/test_waf.py``, pelo invólucro do STF. A renovacao no fluxo de cada
+``tests/stf/test_waf.py``, pela renovacao do STF. A renovacao no fluxo de cada
 portal fica em ``tests/stf/`` e ``tests/tjpe/``.
 """
 from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import ClassVar
 
 import pytest
 import requests
 import responses
 
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
-from juscraper.core.http import HTTPScraper
-from juscraper.core.waf import WAF_COOKIE, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
+from juscraper.core.http import HTTPScraper, RequestPolicy, requisitar_pelo_raspador
+from juscraper.core.waf import WAF_COOKIE, WafDoPortal, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
+from tests._helpers import resposta_falsa
 
 URL = "https://example.test/api"
 # A marca depois de um ``<head>`` de 5 KB: fora do recorte de 4096 bytes da versao anterior.
 DESAFIO_LONGO = (
     b"<html><head>" + b"<meta name='x' content='y'>" * 200 + b"</head><script>window.gokuProps = {}</script>"
 )
-
-
-def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> requests.Response:
-    resp = requests.Response()
-    resp.status_code = status
-    resp._content = corpo  # pylint: disable=protected-access
-    resp.headers.update(headers or {})
-    return resp
 
 
 @pytest.mark.parametrize(
@@ -55,7 +51,7 @@ def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> r
     ],
 )
 def test_eh_desafio_waf(status, corpo, headers, esperado):
-    assert eh_desafio_waf(_resposta(status, corpo, headers)) is esperado
+    assert eh_desafio_waf(resposta_falsa(corpo, status, headers=headers)) is esperado
 
 
 def test_sem_playwright_cita_o_tribunal_e_o_extra(extra_ausente):
@@ -64,10 +60,10 @@ def test_sem_playwright_cita_o_tribunal_e_o_extra(extra_ausente):
     with pytest.raises(ExtraAusenteError) as caught:
         obter_waf_token("https://exemplo.invalid/", tribunal="TJPE")
 
-    assert (caught.value.pacote, caught.value.extra, caught.value.tribunal) == ("playwright", "waf", "TJPE")
+    assert (caught.value.pacote, caught.value.extra, caught.value.tribunal) == ("playwright", "navegador", "TJPE")
     assert str(caught.value) == (
         f"TJPE: a obtenção do cookie {WAF_COOKIE} precisa do pacote opcional `playwright`. "
-        "Instale o extra que o traz: `pip install 'juscraper[waf]'`. Depois, rode `playwright install chromium`."
+        "Instale o extra que o traz: `pip install 'juscraper[navegador]'`. Depois, rode `playwright install chromium`."
     )
 
 
@@ -80,6 +76,8 @@ def test_alternativa_entra_na_mensagem(extra_ausente):
 
 class _Probe(HTTPScraper):
     """Raspador minimo; ``renovar`` grava o cookie como STF e TJPE."""
+
+    perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {"api": RequestPolicy(expect_json=True)}
 
     def __init__(self) -> None:
         super().__init__("TJX")
@@ -97,16 +95,15 @@ def probe(mocker):
 
 
 def _buscar(probe: _Probe, on_response=None, renovar=None) -> requests.Response:
-    # ``expect_json=True`` prova que o desafio sai antes da conferencia do corpo,
+    # O perfil com ``expect_json=True`` prova que o desafio sai antes da conferencia do corpo,
     # que repetiria o 202 de HTML sem cookie novo.
     return requisitar_com_renovacao(
-        probe._request_with_retry,
+        requisitar_pelo_raspador(probe),
         "GET",
         URL,
-        renovar=renovar or probe.renovar,
-        tribunal="TJX",
+        WafDoPortal(renovar or probe.renovar, "TJX"),
         on_response=on_response,
-        expect_json=True,
+        perfil="api",
     )
 
 
@@ -171,7 +168,7 @@ def test_falha_ao_obter_o_cookie_levanta_waf_challenge_error_com_o_motivo(probe)
 @responses.activate
 def test_sem_playwright_o_extra_ausente_sobe_como_esta(probe):
     responses.add(responses.GET, URL, status=202, headers={"x-amzn-waf-action": "challenge"})
-    erro = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie", tribunal="TJX")
+    erro = ExtraAusenteError("playwright", "navegador", uso="a obtenção do cookie", tribunal="TJX")
 
     def renovar():
         raise erro

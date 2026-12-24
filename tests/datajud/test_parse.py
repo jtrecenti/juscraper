@@ -1,9 +1,11 @@
 """``parse_datajud_api_response``: a resposta do Elasticsearch vira o DataFrame de ``listar_processos``."""
+import copy
 import json
 
 import pytest
 
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
+from juscraper.common.cnj import format_cnj
 from tests._helpers import load_sample
 
 
@@ -23,7 +25,7 @@ def test_sem_resultado_vira_tabela_vazia_com_a_coluna_garantida(resposta):
     df = parse_datajud_api_response(resposta)
 
     assert df.empty
-    assert df.columns.tolist() == ["numeroProcesso"]
+    assert df.columns.tolist() == ["processo"]
 
 
 @pytest.mark.parametrize(
@@ -60,45 +62,94 @@ def test_hit_sem_source_objeto_levanta_com_o_id(hit, erro, mensagem):
         parse_datajud_api_response(resposta)
 
 
-def test_cada_hit_vira_uma_linha_com_o_source_como_veio():
-    resposta = _single_page()
-
-    df = parse_datajud_api_response(resposta)
-
-    assert df.to_dict("records") == [hit["_source"] for hit in resposta["hits"]["hits"]]
-
-
-# Formato do item de ``movimentos`` da API pública do DataJud (código e nome TPU, data e complementos).
-MOVIMENTO = {
-    "codigo": 26,
-    "nome": "Distribuição",
-    "dataHora": "2017-03-02T10:52:26.000Z",
-    "complementosTabelados": [{"codigo": 2, "valor": 1, "nome": "sorteio", "descricao": "tipo_de_distribuicao"}],
+#: As colunas dos dicionários abertos, por chave (#12).
+_ABERTOS = {
+    "classe": {"nome": "classe", "codigo": "classe_codigo"},
+    "orgaoJulgador": {
+        "nome": "orgao_julgador",
+        "codigo": "orgao_julgador_codigo",
+        "codigoMunicipioIBGE": "orgao_julgador_codigo_municipio_ibge",
+    },
 }
 
 
-def _com_movimentos() -> dict:
-    """``single_page.json`` real com as duas chaves de movimentação que o ``_source`` pode trazer."""
+def _linha(source: dict) -> dict:
+    """O ``_source`` como linha: o número em ``processo``, no formato CNJ, e ``classe`` e ``orgaoJulgador`` abertos."""
+    linha: dict = {}
+    for chave, valor in source.items():
+        if chave == "numeroProcesso":
+            linha["processo"] = format_cnj(valor)
+        elif chave in _ABERTOS:
+            linha.update({coluna: valor.get(campo) for campo, coluna in _ABERTOS[chave].items()})
+        else:
+            linha[chave] = valor
+    return linha
+
+
+def test_cada_hit_vira_uma_linha_com_o_numero_a_classe_e_o_orgao_nos_nomes_dos_tribunais():
+    """Os nomes e o formato dos tribunais, para a junção (#12); o resto do ``_source`` como veio.
+
+    O número sai com a máscara, e a classe e o órgão, em texto, com o código ao lado.
+    """
     resposta = _single_page()
+    sources = [hit["_source"] for hit in resposta["hits"]["hits"]]
+
+    df = parse_datajud_api_response(resposta)
+
+    assert df.columns.tolist() == list(_linha(sources[0]))
+    assert df.to_dict("records") == [_linha(source) for source in sources]
+
+
+def test_classe_que_nao_e_dicionario_sai_na_coluna_do_nome():
+    resposta = _single_page()
+    resposta["hits"]["hits"][0]["_source"]["classe"] = "Procedimento Comum Cível"
+
+    df = parse_datajud_api_response(resposta)
+
+    assert df[["classe", "classe_codigo"]].iloc[0].tolist() == ["Procedimento Comum Cível", None]
+
+
+@pytest.mark.parametrize("numero", ["123", "", None])
+def test_numero_sem_20_digitos_sai_como_veio(numero):
+    resposta = _single_page()
+    resposta["hits"]["hits"][0]["_source"]["numeroProcesso"] = numero
+
+    df = parse_datajud_api_response(resposta)
+
+    assert df["processo"].iloc[0] == numero
+
+
+def _com_movs() -> dict:
+    """``single_page_com_movs.json``: o processo do ``single_page.json`` capturado com ``mostrar_movs=True``.
+
+    A API pública atual só devolve ``movimentos``; ``movimentacoes`` é o nome
+    antigo, que o parser trata igual. Ele recebe a primeira movimentação real,
+    uma lista diferente, para cada chave ser conferida por si.
+    """
+    resposta: dict = json.loads(load_sample("datajud", "listar_processos/single_page_com_movs.json"))
     for hit in resposta["hits"]["hits"]:
-        hit["_source"]["movimentos"] = [MOVIMENTO]
-        hit["_source"]["movimentacoes"] = [MOVIMENTO]
+        hit["_source"]["movimentacoes"] = hit["_source"]["movimentos"][:1]
     return resposta
 
 
 @pytest.mark.parametrize("kwargs", [pytest.param({}, id="default"), pytest.param({"mostrar_movs": True}, id="true")])
 def test_mostrar_movs_mantem_as_movimentacoes(kwargs):
-    df = parse_datajud_api_response(_com_movimentos(), **kwargs)
+    resposta = _com_movs()
+    sources = [hit["_source"] for hit in resposta["hits"]["hits"]]
 
-    assert df["movimentos"].tolist() == [[MOVIMENTO]]
-    assert df["movimentacoes"].tolist() == [[MOVIMENTO]]
+    df = parse_datajud_api_response(resposta, **kwargs)
+
+    assert all(source["movimentos"] for source in sources)
+    assert df["movimentos"].tolist() == [source["movimentos"] for source in sources]
+    assert df["movimentacoes"].tolist() == [source["movimentacoes"] for source in sources]
 
 
 def test_sem_mostrar_movs_tira_as_duas_chaves_de_movimentacao():
-    resposta = _com_movimentos()
+    resposta = _com_movs()
+    original = copy.deepcopy(resposta)
 
     df = parse_datajud_api_response(resposta, mostrar_movs=False)
 
     source = resposta["hits"]["hits"][0]["_source"]
-    assert df.columns.tolist() == [c for c in source if c not in {"movimentos", "movimentacoes"}]
-    assert source["movimentos"] == [MOVIMENTO]  # o original fica intacto
+    assert df.columns.tolist() == [c for c in _linha(source) if c not in {"movimentos", "movimentacoes"}]
+    assert resposta == original

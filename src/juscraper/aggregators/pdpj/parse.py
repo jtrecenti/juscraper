@@ -1,29 +1,26 @@
-"""Funcoes de parse para o agregador PDPJ.
-
-A API responde com JSON ja estruturado — o trabalho deste modulo e
-adicionar a coluna pivot ``processo`` com o CNJ pesquisado e achatar os
-campos aninhados. A limpeza do texto de documento fica em
-:func:`juscraper.core.parse_utils.clean_document_text`.
-"""
+"""Converte respostas do PDPJ em linhas e conserva o CNJ consultado na coluna ``processo``."""
 from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
 from typing import Any
 
+from ...common.cnj import cnj_formatado
+from ...common.datas import ler_data_e_hora_iso
+
 logger = logging.getLogger(__name__)
+
+
+# As datas da API vêm em ISO com hora e sem fuso (``2019-07-10T17:26:36.247``): cada uma sai em
+# ``data_*`` (``date``) e em ``data_hora_*`` (``datetime``), com a hora como a API a grava.
 
 
 def build_processo_row(
     detalhe: dict[str, Any],
     cnj_pesquisado: str,
 ) -> dict[str, Any]:
-    """Constroi uma linha do DataFrame de :meth:`PdpjScraper.cpopg`.
-
-    Mantem o JSON completo em ``detalhes`` para os campos auxiliares e
-    extrai o que e mais usado (``numeroProcesso``, ``siglaTribunal``,
-    ``segmentoJustica``, ``dataHoraAtualizacao``) para colunas top-level.
-    """
+    """Extrai as colunas de :meth:`PdpjScraper.cpopg` e preserva o JSON completo em ``detalhes``."""
+    atualizacao, hora_da_atualizacao = ler_data_e_hora_iso(detalhe.get("dataHoraAtualizacao"))
     return {
         "processo": cnj_pesquisado,
         "numero_processo": detalhe.get("numeroProcesso"),
@@ -31,7 +28,8 @@ def build_processo_row(
         "sigla_tribunal": detalhe.get("siglaTribunal"),
         "segmento_justica": detalhe.get("segmentoJustica"),
         "nivel_sigilo": detalhe.get("nivelSigilo"),
-        "data_atualizacao": detalhe.get("dataHoraAtualizacao"),
+        "data_atualizacao": atualizacao,
+        "data_hora_atualizacao": hora_da_atualizacao,
         "detalhes": detalhe,
     }
 
@@ -40,13 +38,7 @@ def build_documento_rows(
     json_data: dict[str, Any] | None,
     cnj_pesquisado: str,
 ) -> list[dict[str, Any]]:
-    """Cada documento da resposta vira uma linha do DataFrame.
-
-    A API embute a lista em ``documentos``; o restante do JSON descreve
-    o processo. O achatamento de cada documento fica em
-    :func:`_document_to_row`, o mesmo do caminho do ``cpopg`` em
-    :meth:`PdpjScraper.download_documents`.
-    """
+    """Converte cada item de ``documentos`` com :func:`_document_to_row`."""
     if not json_data:
         return []
     numero_processo = json_data.get("numeroProcesso")
@@ -72,11 +64,13 @@ def build_movimento_rows(
             continue
         tipo = mov.get("tipo") or {}
         classe = mov.get("classe") or {}
+        data, data_hora = ler_data_e_hora_iso(mov.get("dataHora"))
         rows.append({
             "processo": cnj_pesquisado,
             "numero_processo": numero_processo,
             "sequencia": mov.get("sequencia"),
-            "data_hora": mov.get("dataHora"),
+            "data": data,
+            "data_hora": data_hora,
             "id_codex": mov.get("idCodex"),
             "id_origem": mov.get("idOrigem"),
             "descricao": mov.get("descricao"),
@@ -122,12 +116,7 @@ def build_parte_rows(
 def parse_pesquisa_response(
     json_data: dict[str, Any] | None,
 ) -> tuple[list[dict[str, Any]], list[Any] | None, int | None]:
-    """Extrai (linhas, ``searchAfter``, total) do JSON de ``/processos``.
-
-    Cada elemento de ``content`` vira uma linha bruta — o caller decide
-    o shape final do DataFrame (varios cnj's na mesma chamada).
-    ``fetch_pesquisa`` garante ``content`` como lista.
-    """
+    """Devolve uma linha por objeto de ``content``, o cursor ``searchAfter`` e o total informado."""
     if not json_data:
         return [], None, None
     content = json_data.get("content") or []
@@ -135,14 +124,22 @@ def parse_pesquisa_response(
     for item in content:
         if not isinstance(item, dict):
             continue
+        atualizacao, hora_da_atualizacao = ler_data_e_hora_iso(item.get("dataHoraAtualizacao"))
+        ultimo_movimento, hora_do_ultimo_movimento = ler_data_e_hora_iso(item.get("dataHoraUltimoMovimento"))
+        primeiro_ajuizamento, hora_do_primeiro_ajuizamento = ler_data_e_hora_iso(
+            item.get("dataHoraPrimeiroAjuizamento")
+        )
         rows.append({
-            "numero_processo": item.get("numeroProcesso"),
+            "processo": cnj_formatado(item.get("numeroProcesso")),
             "id": item.get("id"),
             "sigla_tribunal": item.get("siglaTribunal"),
             "segmento_justica": item.get("segmentoJustica"),
-            "data_atualizacao": item.get("dataHoraAtualizacao"),
-            "data_ultimo_movimento": item.get("dataHoraUltimoMovimento"),
-            "data_primeiro_ajuizamento": item.get("dataHoraPrimeiroAjuizamento"),
+            "data_atualizacao": atualizacao,
+            "data_hora_atualizacao": hora_da_atualizacao,
+            "data_ultimo_movimento": ultimo_movimento,
+            "data_hora_ultimo_movimento": hora_do_ultimo_movimento,
+            "data_primeiro_ajuizamento": primeiro_ajuizamento,
+            "data_hora_primeiro_ajuizamento": hora_do_primeiro_ajuizamento,
             "_raw": item,
         })
     search_after = json_data.get("searchAfter")
@@ -170,17 +167,12 @@ def _document_to_row(
     process: object,
     process_number: object,
 ) -> dict[str, Any] | None:
-    """Achata um documento PDPJ bem-formado numa linha de DataFrame.
-
-    Fonte unica das colunas de documento: serve a :meth:`PdpjScraper.documentos`
-    (via :func:`build_documento_rows`) e a :meth:`PdpjScraper.download_documents`
-    quando ``base_df`` vem de :meth:`PdpjScraper.cpopg`. Item que nao e objeto
-    devolve ``None`` e o caller o pula.
-    """
+    """Converte um documento de ``documentos`` ou ``cpopg`` na mesma linha. Ignora itens que não são objetos."""
     if not isinstance(document, dict):
         return None
     file_data = document.get("arquivo") or {}
     document_type = document.get("tipo") or {}
+    juntada, hora_da_juntada = ler_data_e_hora_iso(document.get("dataHoraJuntada"))
     return {
         "processo": process,
         "numero_processo": process_number,
@@ -188,7 +180,8 @@ def _document_to_row(
         "id_codex": document.get("idCodex"),
         "id_origem": document.get("idOrigem"),
         "sequencia": document.get("sequencia"),
-        "data_juntada": document.get("dataHoraJuntada"),
+        "data_juntada": juntada,
+        "data_hora_juntada": hora_da_juntada,
         "nome": document.get("nome"),
         "nivel_sigilo": document.get("nivelSigilo"),
         "tipo_codigo": document_type.get("codigo"),

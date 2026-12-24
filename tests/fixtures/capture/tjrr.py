@@ -24,6 +24,23 @@ shape:
 - ``single_page.html`` — POST whose hits fit on one page (no AJAX
   follow-up).
 - ``no_results.html`` — POST that yields zero hits.
+- ``relator_ajax.xml`` — com ``relator``, a resposta ao AJAX do ``change``
+  de ``menuinicial:relatorList``, que guarda a seleção no servidor. A busca
+  filtrada que vem depois não é gravada: o contrato usa ``no_results.html``,
+  e o teste ao vivo confere as linhas. Só este cenário roda com
+  ``python -m tests.fixtures.capture.tjrr relator``.
+- ``inteiro_teor_com_quebras.html`` — a busca pelo processo
+  0801611-50.2016.8.23.0010, de 2018, cujo inteiro teor separa as linhas com
+  ``<br>``, como os acórdãos de 2015 a 2025; os de 2026 dos outros samples
+  vêm sem ``<br>``. O inteiro teor fica sem corte, e
+  ``tests/tjrr/test_cjsg_inteiro_teor.py`` confere que ele vai até a
+  assinatura do relator (#1326). Só este cenário roda com
+  ``python -m tests.fixtures.capture.tjrr inteiro_teor``.
+- ``pdf_monocratica_tabchange.xml`` — com ``diretorio``, a resposta ao AJAX
+  ``tabChange`` do acordeão "INTEIRO TEOR" de uma monocrática, com a URL do
+  PDF nos ``args`` do PrimeFaces. O PDF, com os nomes das partes, não é
+  gravado; os testes usam um PDF falso. Só este cenário roda com
+  ``python -m tests.fixtures.capture.tjrr pdf_monocratica``.
 
 The capture installs a response hook on the scraper's ``Session`` and
 classifies each response by ``method`` + ``scenario`` + body content.
@@ -33,11 +50,13 @@ from __future__ import annotations
 
 import logging
 import re
+import sys
+import tempfile
 
 import juscraper as jus
 from juscraper.courts.tjrr.download import RESULTS_PER_PAGE
 
-from ._util import samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -76,8 +95,75 @@ def _classify(
     return f"{scenario}.html"
 
 
+def _classificar_relator(_method: str, body_text: str) -> str | None:
+    """No cenário do relator, só o AJAX da seleção é gravado.
+
+    O formulário fica o de ``step_01_consulta.html``, e a busca filtrada, que
+    o contrato troca por ``no_results.html``, não é gravada.
+    """
+    return "relator_ajax.xml" if "javax.faces.source=menuinicial%3ArelatorList" in body_text else None
+
+
+def _classificar_inteiro_teor(method: str, body_text: str) -> str | None:
+    """No cenário do inteiro teor, só o POST da busca é gravado; o formulário fica o de ``step_01_consulta.html``."""
+    if method == "POST" and "javax.faces.partial.ajax=true" not in body_text:
+        return "inteiro_teor_com_quebras.html"
+    return None
+
+
+def _classificar_pdf_monocratica(_method: str, body_text: str) -> str | None:
+    """No cenário do PDF da monocrática, só a resposta ao ``tabChange`` do acordeão é gravada."""
+    return "pdf_monocratica_tabchange.xml" if "javax.faces.behavior.event=tabChange" in body_text else None
+
+
+def _corpo_do_pedido(body: bytes | str | None) -> str:
+    if isinstance(body, bytes):
+        return body.decode("utf-8", errors="replace")
+    return str(body or "")
+
+
+def _cenario_avulso() -> str | None:
+    """O cenário de :data:`_AVULSOS` pedido na linha de comando, que roda sozinho, ou ``None`` para a captura comum."""
+    argumentos = sys.argv[1:]
+    if argumentos and (len(argumentos) > 1 or argumentos[0] not in _AVULSOS):
+        sys.exit(f"uso: python -m tests.fixtures.capture.tjrr [{' | '.join(_AVULSOS)}], não {' '.join(argumentos)!r}")
+    return argumentos[0] if argumentos else None
+
+
+def _capturar_relator(scraper) -> None:
+    df = scraper.cjsg(
+        "dano moral",
+        paginas=1,
+        relator=["ALMIRO PADILHA"],
+        data_julgamento_inicio="01/01/2025",
+        data_julgamento_fim="30/06/2025",
+    )
+    logger.info("[tjrr/relator] relatores: %s", sorted(set(df["relator"])))
+
+
+def _capturar_inteiro_teor(scraper) -> None:
+    df = scraper.cjsg("", paginas=1, numero_processo="0801611-50.2016.8.23.0010")
+    logger.info("[tjrr/inteiro_teor] linhas: %s; com inteiro_teor: %s", len(df), df["inteiro_teor"].notna().sum())
+
+
+def _capturar_pdf_monocratica(scraper) -> None:
+    with tempfile.TemporaryDirectory() as pasta:
+        df = scraper.cjsg("", paginas=1, numero_processo="0841925-57.2024.8.23.0010", diretorio=pasta)
+        logger.info("[tjrr/pdf_monocratica] PDFs: %s", df["caminho_inteiro_teor"].notna().sum())
+
+
+# Os cenários que rodam sozinhos, pelo nome na linha de comando: o classificador
+# das respostas e a busca de cada um.
+_AVULSOS = {
+    "relator": (_classificar_relator, _capturar_relator),
+    "inteiro_teor": (_classificar_inteiro_teor, _capturar_inteiro_teor),
+    "pdf_monocratica": (_classificar_pdf_monocratica, _capturar_pdf_monocratica),
+}
+
+
 def main() -> None:
     """Capture cjsg HTML/XML samples for TJRR."""
+    avulso = _cenario_avulso()
     dest = samples_dir_for("tjrr", "cjsg")
     scraper = jus.scraper("tjrr")
 
@@ -85,22 +171,18 @@ def main() -> None:
     seen_files: set[str] = set()
     counters: dict[str, int] = {}
 
-    def hook(resp, *args, **kwargs):
+    def hook(resp, *_args, **_kwargs):
         scenario = state.get("scenario")
         if scenario is None:
             return resp
         method = (resp.request.method or "GET").upper()
-        body = resp.request.body or b""
-        if isinstance(body, bytes):
-            try:
-                body_text = body.decode("utf-8", errors="replace")
-            except Exception:  # noqa: BLE001 - best-effort decode
-                body_text = ""
+        body_text = _corpo_do_pedido(resp.request.body)
+        if scenario in _AVULSOS:
+            filename = _AVULSOS[scenario][0](method, body_text)
         else:
-            body_text = str(body)
-        filename = _classify(method, body_text, scenario, counters)
+            filename = _classify(method, body_text, scenario, counters)
         if filename and filename not in seen_files:
-            (dest / filename).write_bytes(resp.content)
+            dump(dest / filename, resp.content)
             logger.info("[tjrr/%s] -> %s", scenario, filename)
             seen_files.add(filename)
         return resp
@@ -117,14 +199,15 @@ def main() -> None:
         notably, the date filter for ``no_results`` was being silently
         ignored after a ``single_page`` search ran first.
         """
-        import requests
-        scraper.session = requests.Session()
-        scraper.session.headers.update({
-            "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-        })
+        scraper.session = sessao_de_captura()
         _install_hook()
 
     _install_hook()
+
+    if avulso:
+        state["scenario"] = avulso
+        _AVULSOS[avulso][1](scraper)
+        return
 
     # Typical: 2-page pagination (GET + POST initial + 1 AJAX per table).
     state["scenario"] = "typical"

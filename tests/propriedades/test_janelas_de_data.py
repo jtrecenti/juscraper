@@ -10,14 +10,15 @@ import pytest
 from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
-from juscraper.utils.divisao_por_data import (
-    BuscaComTeto,
-    _sem_repetidos,
-    fechar_janela,
-    hoje,
+from juscraper.common.datas import (
+    OpcoesDoIntervalo,
+    iter_date_windows,
+    partir_ao_meio,
+    partir_em,
+    validate_intervalo_datas,
 )
-from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
-from juscraper.utils.params import iter_date_windows, validate_intervalo_datas
+from juscraper.utils.divisao.coleta import fechar_janela, hoje
+from juscraper.utils.pagination.chaves import ChavesDaDivisao
 
 _DATAS = st.dates(min_value=date(1990, 1, 1), max_value=date(2035, 12, 31))
 _FORMATOS = st.sampled_from(["%d/%m/%Y", "%Y-%m-%d"])
@@ -27,14 +28,13 @@ _UM_DIA = timedelta(days=1)
 @given(
     _DATAS,
     st.integers(min_value=0, max_value=3000),
-    st.integers(min_value=0, max_value=400),
-    st.one_of(st.none(), st.integers(min_value=1, max_value=3)),
+    st.integers(min_value=1, max_value=3),
     _FORMATOS,
 )
-@example(date(2024, 2, 29), 800, 366, 1, "%d/%m/%Y")
-@example(date(2023, 3, 1), 366, 366, 1, "%d/%m/%Y")
+@example(date(2024, 2, 29), 800, 1, "%d/%m/%Y")
+@example(date(2023, 3, 1), 366, 1, "%d/%m/%Y")
 def test_janelas_cobrem_o_intervalo_sem_buraco_e_cabem_no_limite(
-    inicio: date, dias: int, max_dias: int, max_anos: int | None, formato: str
+    inicio: date, dias: int, max_anos: int, formato: str
 ) -> None:
     """As janelas cobrem o pedido do início ao fim, sem buraco nem dia repetido, e cada uma cabe no limite.
 
@@ -45,9 +45,7 @@ def test_janelas_cobrem_o_intervalo_sem_buraco_e_cabem_no_limite(
     """
     fim = inicio + timedelta(days=dias)
     janelas = list(
-        iter_date_windows(
-            inicio.strftime(formato), fim.strftime(formato), max_dias=max_dias, max_anos=max_anos, formato=formato
-        )
+        iter_date_windows(inicio.strftime(formato), fim.strftime(formato), max_anos=max_anos, formato=formato)
     )
     lidas = [(_ler(a, formato), _ler(b, formato)) for a, b in janelas]
     assert lidas[0][0] == inicio
@@ -55,7 +53,7 @@ def test_janelas_cobrem_o_intervalo_sem_buraco_e_cabem_no_limite(
     for (_, fim_anterior), (comeco, _) in pairwise(lidas):
         assert comeco == fim_anterior + _UM_DIA
     for a, b in janelas:
-        validate_intervalo_datas(a, b, max_dias=max_dias, max_anos=max_anos, formato=formato)
+        validate_intervalo_datas(a, b, OpcoesDoIntervalo(max_anos=max_anos, formato=formato))
 
 
 def _ler(texto: str | None, formato: str) -> date:
@@ -68,7 +66,7 @@ def test_limite_aberto_volta_numa_janela_so(inicio: date | None, fim: date | Non
     """Com um limite aberto, a busca vai inteira, como pedida: quem decide o alcance é o servidor."""
     assume(inicio is None or fim is None)
     texto = (inicio.isoformat() if inicio else None, fim.isoformat() if fim else None)
-    assert list(iter_date_windows(*texto, formato="%Y-%m-%d")) == [texto]
+    assert list(iter_date_windows(*texto, max_anos=1, formato="%Y-%m-%d")) == [texto]
 
 
 @given(_DATAS, st.integers(min_value=1, max_value=20000))
@@ -134,25 +132,6 @@ _CHAVES = st.one_of(st.none(), st.just(""), st.integers(min_value=0, max_value=6
 _JANELAS = st.lists(st.lists(st.lists(_CHAVES, max_size=4), max_size=3), max_size=4)
 
 
-def _busca() -> BuscaComTeto[list[dict[str, Any]]]:
-    def _nao_chamar(*_: object) -> Any:
-        raise AssertionError("_sem_repetidos não faz requisição")
-
-    return BuscaComTeto(
-        tribunal="TESTE",
-        rotulo="data_julgamento",
-        teto=100,
-        por_pagina=10,
-        piso=date(1990, 1, 1),
-        buscar=_nao_chamar,
-        contar_resultados=_nao_chamar,
-        itens=lambda pagina: pagina,
-        chave=lambda item: item["chave"],
-        parse=_nao_chamar,
-        sleep_time=0,
-    )
-
-
 @given(_JANELAS)
 def test_sem_repetidos_so_tira_o_que_ja_veio_em_janela_anterior(chaves_por_janela: list[list[list[Any]]]) -> None:
     """Sai só o item cuja chave já veio em outra janela; item sem chave e repetição na mesma janela ficam.
@@ -171,5 +150,9 @@ def test_sem_repetidos_so_tira_o_que_ja_veio_em_janela_anterior(chaves_por_janel
         itens = [item for pagina in janela for item in pagina]
         esperado += [item["id"] for item in itens if item["chave"] not in vistas]
         vistas |= {item["chave"] for item in itens} - {None, ""}
-    paginas = _sem_repetidos(_busca(), janelas)
-    assert [item["id"] for pagina in paginas for item in pagina] == esperado
+    chaves = ChavesDaDivisao()
+    for janela in janelas:
+        for pagina in janela:
+            chaves.filtrar(pagina, [item["chave"] for item in pagina])
+        chaves.fechar_janela()
+    assert [item["id"] for janela in janelas for pagina in janela for item in pagina] == esperado

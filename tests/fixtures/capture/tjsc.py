@@ -16,7 +16,7 @@ import requests
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -39,10 +39,7 @@ def _capture(
 def main() -> None:
     """Capture cjsg HTML samples for TJSC."""
     dest = samples_dir_for("tjsc", "cjsg")
-    session = requests.Session()
-    session.headers.update({
-        "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-    })
+    session = sessao_de_captura()
 
     _capture(session, dest, "dano moral", 1, "results_normal_page_01.html")
     _capture(session, dest, "dano moral", 2, "results_normal_page_02.html")
@@ -69,6 +66,19 @@ def main() -> None:
     _capture(
         session, dest, "habeas corpus", 1, "processo_sufixo_sc.html",
         data_julgamento_inicio="12/12/2006", data_julgamento_fim="19/12/2006",
+    )
+    capturar_dia_sem_julgamento(session, dest)
+
+
+def capturar_dia_sem_julgamento(session: requests.Session, dest) -> None:
+    """Grava ``dia_1900_sem_julgamento.html``: a página 1 do julgamento em 01/01/1900, sem termo.
+
+    É como o portal grava o julgamento que falta (29 decisões de turmas
+    recursais em 20/12/2026, de processos de 2009 a 2013).
+    """
+    _capture(
+        session, dest, "", 1, "dia_1900_sem_julgamento.html",
+        data_julgamento_inicio="01/01/1900", data_julgamento_fim="01/01/1900",
     )
 
 

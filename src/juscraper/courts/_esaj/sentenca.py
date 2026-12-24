@@ -17,8 +17,9 @@ from urllib.parse import urlencode
 import pandas as pd
 
 from ...core.download import baixar_pdf
-from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
-from .acordao import codigo_da_linha
+from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...utils.pagination import Chamada
+from .acordao import codigo_da_linha, so_do_esaj
 from .base import EsajSearchScraper
 from .pasta import pdf_pela_pasta
 from .schemas import InputBaixarSentencasEsaj
@@ -139,11 +140,12 @@ class EsajSentencaScraper(EsajSearchScraper):
             diretorio: Pasta de destino. Default :attr:`download_path`.
             retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
                 pasta assim que baixada, e repetir a chamada com a mesma tabela e
-                a mesma pasta baixa só as que faltam ou que falharam por motivo
-                passageiro (a de falha definitiva, como ``nao_pdf``, fica); a
+                a mesma pasta baixa só as que faltam, que falharam por motivo
+                passageiro (a de falha definitiva, como ``nao_pdf``, fica) ou
+                cujo PDF não está mais no caminho gravado; a
                 tabela devolvida é a da pasta, com índice novo. A pasta com
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
-                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+                pedido. Ver ``docs/api-conventions.md`` > "Coleta retomável".
 
         Raises:
             pydantic.ValidationError: ``cjpg`` que não é ``DataFrame``, ou
@@ -158,7 +160,9 @@ class EsajSentencaScraper(EsajSearchScraper):
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
-                gravado (disco cheio, pasta sem permissão).
+                gravado (disco cheio, pasta sem permissão). No TJSP, a linha
+                que veio do eproc (``fonte="eproc"``) sai com
+                ``entrada_invalida``, sem pedido.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -168,12 +172,14 @@ class EsajSentencaScraper(EsajSearchScraper):
         """
         inp = InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            inp.cjpg,
-            lambda linha: self.baixar_sentenca(
-                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
+            self._tabela_do_lote(inp.cjpg, _LOTE_SENTENCA.colunas),
+            so_do_esaj(
+                lambda linha: self.baixar_sentenca(
+                    linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
+                ),
+                self.FONTES_FORA_DO_ESAJ,
             ),
             _LOTE_SENTENCA,
-            f"{type(self).__name__}.baixar_sentencas",
+            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_sentencas"),
             inp=inp,
-            tribunal=self.tribunal_name,
         )

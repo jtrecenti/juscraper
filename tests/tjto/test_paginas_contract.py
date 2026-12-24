@@ -12,7 +12,7 @@ import responses
 
 import juscraper as jus
 from tests._helpers import corpo_form_enviado, load_sample
-from tests.tjto.test_cjsg_contract import _add_post
+from tests.tjto._cjsg_contract import _add_post
 
 
 @pytest.fixture

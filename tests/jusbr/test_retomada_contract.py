@@ -7,137 +7,108 @@ No ``cpopg`` cada CNJ vai para a pasta como as suas linhas; no
 from __future__ import annotations
 
 import json
-from urllib.parse import parse_qs, urlparse
 
-import jwt
 import pandas as pd
 import pytest
 import responses
 from responses.matchers import query_param_matcher
 
-import juscraper as jus
+from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import PastaRecusadaError
+from tests._amostras_de_falha import levantar
 from tests._helpers import load_sample
+from tests.jusbr._retomada_contract import (
+    CNJ_1,
+    CNJ_2,
+    LIST_URL,
+    TEXT_URL,
+    raspador_jusbr,
+    registrar_texto,
+    tabela_base,
+)
 
-LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
-TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
-HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
-CNJ_1 = "00000000000000000000"
-CNJ_2 = "11111111111111111111"
-AMOSTRAS = {CNJ_1: "cpopg/list_two_first", CNJ_2: "cpopg/list_two_second"}
-
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    mocker.patch("time.sleep")
-
-
-def _jusbr():
-    scraper = jus.scraper("jusbr", sleep_time=0)
-    scraper.auth(jwt.encode({"sub": "tester", "exp": 9999999999}, HMAC_KEY, algorithm="HS256"))
-    return scraper
-
-
-def _registrar_processo(cnj: str) -> None:
-    """A lista e os detalhes do CNJ, dos samples capturados."""
-    lista = load_sample("jusbr", f"{AMOSTRAS[cnj]}.json")
-    numero = json.loads(lista)["content"][0]["numeroProcesso"]
-    responses.add(responses.GET, LIST_URL, body=lista, content_type="application/json",
-                  match=[query_param_matcher({"numeroProcesso": cnj})])
-    responses.add(responses.GET, f"{LIST_URL}{numero}", content_type="application/json",
-                  body=load_sample("jusbr", f"{AMOSTRAS[cnj]}_details.json"))
-
-
-def _interromper(_request):
-    raise KeyboardInterrupt
-
-
-@responses.activate
-def test_cpopg_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_path) -> None:
-    jusbr = _jusbr()
-    _registrar_processo(CNJ_1)
-    responses.add_callback(responses.GET, LIST_URL, callback=_interromper,
-                           match=[query_param_matcher({"numeroProcesso": CNJ_2})])
-    pasta = tmp_path / "retomada"
-    with pytest.raises(KeyboardInterrupt):
-        jusbr.cpopg([CNJ_1, CNJ_2], retomada=pasta)
-
-    responses.reset()
-    _registrar_processo(CNJ_2)
-    resultado = jusbr.cpopg([CNJ_1, CNJ_2], retomada=pasta)
-    buscados = [parse_qs(urlparse(str(chamada.request.url)).query).get("numeroProcesso") for chamada in responses.calls]
-    assert buscados == [[CNJ_2], None]
-
-    _registrar_processo(CNJ_1)
-    sem_pasta = jusbr.cpopg([CNJ_1, CNJ_2])
-    pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
-
-
-@responses.activate
-def test_cpopg_outra_lista_e_recusada_antes_de_pedir(tmp_path) -> None:
-    jusbr = _jusbr()
-    _registrar_processo(CNJ_1)
-    _registrar_processo(CNJ_2)
-    pasta = tmp_path / "retomada"
-    jusbr.cpopg([CNJ_1, CNJ_2], retomada=pasta)
-    responses.reset()
-
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        jusbr.cpopg([CNJ_2, CNJ_1], retomada=pasta)
-    assert not responses.calls
-
-
-def _base() -> pd.DataFrame:
-    """Dois processos, cada um com um documento só de texto."""
-    def linha(cnj: str, uuid: str) -> dict:
-        documento = {"idDocumento": uuid, "sequencia": 1, "descricao": "Peticao", "tipo": "PETICAO",
-                     "arquivo": {"id": "a"}, "hrefTexto": f"/processos/{cnj}/documentos/{uuid}/texto"}
-        return {"processo_pesquisado": cnj, "numeroProcesso": cnj, "processo": cnj, "idCodexTribunal": "TRIB",
-                "detalhes": {"dadosBasicos": {"documentos": [documento]}}}
-
-    return pd.DataFrame([linha(CNJ_1, "uuid-1"), linha(CNJ_2, "uuid-2")])
-
-
-def _registrar_texto(cnj: str, uuid: str, *, callback=None) -> None:
-    url = f"{TEXT_URL}/{cnj}/documentos/{uuid}/texto"
-    if callback is not None:
-        responses.add_callback(responses.GET, url, callback=callback)
-    else:
-        responses.add(responses.GET, url, body=load_sample("jusbr", "documents/text_typical.txt"))
+pytestmark = pytest.mark.usefixtures("pausas")
 
 
 @responses.activate
 def test_documentos_interrompidos_retomam_pelo_processo(tmp_path) -> None:
     """A interrupção no 2º processo deixa o 1º na pasta; a retomada pede só o documento do 2º."""
-    jusbr = _jusbr()
-    _registrar_texto(CNJ_1, "uuid-1")
-    _registrar_texto(CNJ_2, "uuid-2", callback=_interromper)
+    jusbr = raspador_jusbr()
+    registrar_texto(CNJ_1, "uuid-1")
+    registrar_texto(CNJ_2, "uuid-2", callback=levantar(KeyboardInterrupt()))
     pasta = tmp_path / "docs"
     with pytest.raises(KeyboardInterrupt):
-        jusbr.download_documents(_base(), retomada=pasta)
+        jusbr.download_documents(tabela_base(), retomada=pasta)
 
     responses.reset()
-    _registrar_texto(CNJ_2, "uuid-2")
-    resultado = jusbr.download_documents(_base(), retomada=pasta)
+    registrar_texto(CNJ_2, "uuid-2")
+    resultado = jusbr.download_documents(tabela_base(), retomada=pasta)
     assert [str(chamada.request.url).split("?")[0] for chamada in responses.calls] == [
         f"{TEXT_URL}/{CNJ_2}/documentos/uuid-2/texto"
     ]
 
-    _registrar_texto(CNJ_1, "uuid-1")
-    sem_pasta = jusbr.download_documents(_base())
+    registrar_texto(CNJ_1, "uuid-1")
+    sem_pasta = jusbr.download_documents(tabela_base())
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
-    assert resultado["numero_processo"].tolist() == [CNJ_1, CNJ_2]
+    assert resultado["processo"].tolist() == [format_cnj(CNJ_1), format_cnj(CNJ_2)]
 
 
 @responses.activate
 def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
-    jusbr = _jusbr()
-    _registrar_texto(CNJ_1, "uuid-1")
-    _registrar_texto(CNJ_2, "uuid-2")
+    jusbr = raspador_jusbr()
+    registrar_texto(CNJ_1, "uuid-1")
+    registrar_texto(CNJ_2, "uuid-2")
     pasta = tmp_path / "docs"
-    jusbr.download_documents(_base(), retomada=pasta)
+    jusbr.download_documents(tabela_base(), retomada=pasta)
     responses.reset()
 
     with pytest.raises(PastaRecusadaError):
-        jusbr.download_documents(_base().iloc[::-1], retomada=pasta)
+        jusbr.download_documents(tabela_base().iloc[::-1], retomada=pasta)
     assert not responses.calls
+
+
+def _registrar_listagem(conteudo: list[dict]) -> None:
+    responses.add(
+        responses.GET,
+        LIST_URL,
+        json={"total": len(conteudo), "numberOfElements": len(conteudo), "maxElementsSize": 1, "content": conteudo},
+        match=[query_param_matcher({"numeroProcesso": CNJ_1})],
+    )
+
+
+@responses.activate
+def test_cpopg_refeito_sem_o_processo_mantem_os_detalhes_gravados(tmp_path) -> None:
+    """O CNJ com um detalhe gravado e outro de falha passageira, refeito sem o processo na listagem, fica como estava.
+
+    Antes, a linha "Nao encontrado na lista inicial" substituía os detalhes gravados, e o CNJ não era mais pedido.
+    """
+    jusbr = raspador_jusbr()
+    lista = json.loads(load_sample("jusbr", "cpopg/list_two_first.json"))["content"]
+    numero = lista[0]["numeroProcesso"]
+    outro = {**lista[0], "numeroProcesso": "99999999999999999999"}
+    detalhes = load_sample("jusbr", "cpopg/list_two_first_details.json")
+    _registrar_listagem([lista[0], outro])
+    responses.add(responses.GET, f"{LIST_URL}{numero}", body=detalhes, content_type="application/json")
+    responses.add(responses.GET, f"{LIST_URL}{outro['numeroProcesso']}", status=503)
+    pasta = tmp_path / "cpopg"
+    with pytest.warns(UserWarning, match="503"):
+        gravada = jusbr.cpopg([CNJ_1], retomada=pasta)
+    assert gravada["motivo_falha"].notna().tolist() == [False, True]
+
+    responses.reset()
+    _registrar_listagem([])
+    # O aviso da linha gravada com falha passageira sai de novo, com o da consulta refeita.
+    with pytest.warns(UserWarning, match="retry_esgotado_503"), pytest.warns(
+        UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ_1}: não achado"
+    ):
+        mantida = jusbr.cpopg([CNJ_1], retomada=pasta)
+    assert len(responses.calls) == 1
+    pd.testing.assert_frame_equal(mantida, gravada)
+
+    responses.reset()
+    _registrar_listagem([lista[0], outro])
+    responses.add(responses.GET, f"{LIST_URL}{numero}", body=detalhes, content_type="application/json")
+    responses.add(responses.GET, f"{LIST_URL}{outro['numeroProcesso']}", body=detalhes, content_type="application/json")
+    recuperada = jusbr.cpopg([CNJ_1], retomada=pasta)
+    assert recuperada["motivo_falha"].isna().all()
+    assert len(recuperada) == 2

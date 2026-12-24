@@ -1,72 +1,70 @@
-"""Parse raw HTML results from the TJPI jurisprudence search."""
+"""Lê o HTML da pesquisa de jurisprudência do TJPI."""
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup, Tag
 
-from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
-
-
-def _extract_field(text: str, field: str) -> str | None:
-    """Extract a named field from the full-text decision block."""
-    pattern = rf"{field}\s*[:\s]*\s*(.+?)(?=\n[A-Z\(\[]|$)"
-    match = re.search(pattern, text, re.IGNORECASE)
-    if match:
-        return match.group(1).strip()
-    return None
+from juscraper.common.cnj import CNJ_FORMATADO_RE
+from juscraper.common.texto import normalizar_texto
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from juscraper.core.tabelas import coerce_br_date_columns
 
 
-def _parse_item(item_div: Tag) -> dict:
-    """Parse a single result item from the TJPI search page."""
+def _extrair_campos_inteiro_teor(full_text: str) -> dict:
+    campos: dict = {"inteiro_teor": full_text}
+    if classe := re.search(r"CLASSE:\s*(.+?)(?:\s*\(\d+\))", full_text, re.IGNORECASE):
+        campos["classe"] = classe.group(1).strip()
+    if assunto := re.search(r"ASSUNTO\(?S?\)?\s*:\s*\[(.+?)\]", full_text, re.IGNORECASE):
+        campos["assunto"] = assunto.group(1).strip()
+    if ementa_match := re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL):
+        campos["ementa"] = ementa_match.group(1).strip()
+    return campos
+
+
+# As reticências que a página põe, numa linha própria, depois do trecho cortado.
+_RETICENCIAS_DO_TRECHO = re.compile(r"\s*\n\s*\.\.\.$")
+
+
+def _texto_visivel(div: HtmlElement) -> str:
+    """O resumo que a página mostra: o texto do bloco, com os termos destacados, até o ``div`` do inteiro teor.
+
+    As reticências do corte ficam, na mesma linha, para que o trecho não pareça completo.
+    """
+    partes = [div.text or ""]
+    for filho in div:
+        if filho.tag == "div":
+            break
+        partes += (element_text(filho), filho.tail or "")
+    return normalizar_texto(_RETICENCIAS_DO_TRECHO.sub(" ...", "".join(partes).strip()))
+
+
+def _parse_item(item_div: HtmlElement) -> dict:
+    """Os campos de um resultado da página de busca."""
     result = {}
 
-    # Get badge (type of decision)
-    badge = item_div.find("span", class_=lambda c: c and "badge" in c)
-    if badge:
-        result["tipo"] = badge.get_text(strip=True)
+    badge = next((s for s in item_div.iter("span") if "badge" in (s.get("class") or "")), None)
+    if badge is not None:
+        result["tipo"] = element_text(badge, strip=True)
 
-    # Get publication date from h6
-    h6 = item_div.find("h6")
-    if h6:
-        text = h6.get_text(strip=True)
-        date_match = re.search(r"(\d{2}/\d{2}/\d{4})", text)
-        if date_match:
-            result["data_publicacao"] = date_match.group(1)
+    h6 = next(item_div.iter("h6"), None)
+    if h6 is not None and (date_match := re.search(r"(\d{2}/\d{2}/\d{4})", element_text(h6, strip=True))):
+        result["data_publicacao"] = date_match.group(1)
 
-    # Get visible summary
-    summary_div = item_div.find("div", class_="text-justify")
-    if summary_div:
-        # Get only the direct text, not hidden children
-        visible_text = summary_div.find(string=True, recursive=False)
-        if visible_text:
-            result["resumo"] = normalizar_texto(visible_text.strip())
+    summary_div = css_first(item_div, "div.text-justify")
+    if summary_div is not None and (resumo := _texto_visivel(summary_div)):
+        result["resumo"] = resumo
 
-    # Get hidden full text (contains the complete decision)
-    hidden_div = item_div.select_one("div.d-none")
-    if hidden_div:
-        full_text = normalizar_texto(hidden_div.get_text(strip=True))
-        result["inteiro_teor"] = full_text
+    hidden_div = css_first(item_div, "div.d-none")
+    if hidden_div is not None:
+        full_text = normalizar_texto(element_text(hidden_div, strip=True))
+        result.update(_extrair_campos_inteiro_teor(full_text))
+        if "ementa" not in result and "resumo" in result:  # sem "Ementa:" no inteiro teor, o trecho visível
+            result["ementa"] = result["resumo"]
 
-        # Extract structured fields from full text
-        processo = re.search(r"PROCESSO\s*(?:N[oº°]?\s*:?\s*)?(\d[\d.-]+)", full_text, re.IGNORECASE)
-        if processo:
-            result["processo"] = processo.group(1).strip()
-
-        classe = re.search(r"CLASSE:\s*(.+?)(?:\s*\(\d+\))", full_text, re.IGNORECASE)
-        if classe:
-            result["classe"] = classe.group(1).strip()
-
-        assunto = re.search(r"ASSUNTO\(?S?\)?\s*:\s*\[(.+?)\]", full_text, re.IGNORECASE)
-        if assunto:
-            result["assunto"] = assunto.group(1).strip()
-
-        # Extract ementa
-        ementa_match = re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL)
-        if ementa_match:
-            result["ementa"] = ementa_match.group(1).strip()
-        elif summary_div:
-            # Fallback: use visible summary as ementa
-            result["ementa"] = normalizar_texto(summary_div.get_text(strip=True)[:2000])
+    # O título traz o assunto e o CNJ; o texto da decisão nem sempre traz "Processo nº", e o
+    # número que segue o rótulo pode ser outro (o de origem citado na decisão).
+    h5 = next(item_div.iter("h5"), None)
+    if h5 is not None and (cnj := CNJ_FORMATADO_RE.search(element_text(h5))):
+        result["processo"] = cnj.group()
 
     return result
 
@@ -80,17 +78,15 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJPI HTML responses.
-
-    Returns a DataFrame with the decisions.
+    """O DataFrame do ``cjsg``, uma linha por decisão das páginas HTML.
 
     Args:
-        resultados_brutos: List of raw HTML strings from the TJPI search.
+        resultados_brutos: O HTML de cada página da busca.
     """
     registros = []
     for html in resultados_brutos:
-        soup = BeautifulSoup(html, "html.parser")
-        items = soup.find_all("div", attrs={"data-controller": "clipboard reveal"})
+        doc = parse_html(html)
+        items = css_select(doc, 'div[data-controller="clipboard reveal"]')
         for item in items:
             registro = _parse_item(item)
             if registro:

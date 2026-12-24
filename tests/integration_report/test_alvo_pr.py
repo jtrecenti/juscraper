@@ -6,15 +6,28 @@ from pathlib import Path
 
 import pytest
 
+from tests._tooling import carregar_script, executar_main
+
 RAIZ = Path(__file__).resolve().parents[2]
 SCRIPT = RAIZ / "scripts" / "integration_report.py"
+MODULO = carregar_script("integration_report_alvo", SCRIPT)
 
 
 def executar_alvo(raiz, *argumentos):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "alvo-pr", *argumentos, "--raiz", str(raiz)],
-        check=False, capture_output=True, text=True,
+    if raiz != RAIZ:
+        MODULO.importadores.cache_clear()
+    return executar_main(MODULO.main, SCRIPT, "alvo-pr", *argumentos, "--raiz", str(raiz))
+
+
+def test_cli_alvo_pr_executa_em_subprocesso(arvore):
+    """Prova de entrada CLI: o script ainda executa ``alvo-pr`` em processo separado."""
+    lista = arvore / "arquivos.txt"
+    lista.write_text("src/juscraper/courts/tjmt/client.py\n", encoding="utf-8")
+    resultado = subprocess.run(
+        [sys.executable, str(SCRIPT), "alvo-pr", "--arquivos", str(lista), "--raiz", str(arvore)],
+        check=False, capture_output=True, encoding="utf-8",
     )
+    assert ler_saida(resultado) == ["tjmt"]
 
 
 def ler_saida(resultado):
@@ -118,7 +131,7 @@ def test_alvo_e_o_tribunal_cujo_diretorio_o_pr_tocou(arvore, arquivos, esperado)
         ["src/juscraper/core/novo.py"],
         ["src/juscraper/courts/__init__.py"],
         ["tests/core/test_x.py", "tests/utils/test_x.py"],
-        ["tests/test_release_date_filter.py", "tests/helpers.py"],
+        ["tests/test_release_date_filter.py", "tests/_helpers.py"],
         ["docs/notebooks/README.md", "CHANGELOG.md"],
         # Diretório novo sem teste não é tribunal que se saiba rodar.
         ["src/juscraper/courts/tjzz/client.py"],

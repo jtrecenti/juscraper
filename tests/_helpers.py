@@ -4,34 +4,54 @@ Centralizes fixture loading and ``responses`` matchers. Used by parser tests
 (direct call), contract tests (via ``responses.add(body=load_sample(...))``)
 and granular tests.
 
-Examples
---------
->>> from tests._helpers import load_sample
->>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
+Examples:
+    >>> from tests._helpers import load_sample
+    >>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
 """
+import contextlib
+import functools
+import gc
+import io
+import itertools
 import json
 import re
+import socket
+import sqlite3
+import ssl
+import struct
+import sys
+import threading
+import time
 import warnings
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Hashable, Iterable, Mapping, Sequence
 from datetime import date
 from http.client import RemoteDisconnected
 from importlib import import_module
 from pathlib import Path
-from typing import Any, Literal, TypeVar, cast
+from typing import Any, Literal, NamedTuple, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
+import jwt
+import lxml.html
+import pandas as pd
 import pytest
 import requests
 import responses
-import yaml
 from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
-from juscraper.core.tls_navegador import tls_navegador_disponivel
+from juscraper.common.cnj import cnj_da_entrada
+from juscraper.common.datas import FUSO_DE_BRASILIA
+from juscraper.core import token_no_navegador
+from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.tabelas import _coluna_da_hora
+from juscraper.core.tls import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
-from tests.schemas._registro import modulos
+from juscraper.schemas import UmaDataSoMixin
+from juscraper.utils.pagination.pasta import BANCO
+from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent
 
@@ -39,7 +59,7 @@ _SAMPLES_ROOT = Path(__file__).parent
 def _tls_navegador_carrega() -> bool:
     """``tls_navegador_disponivel`` sem o aviso da instalação quebrada, que na coleta viraria erro."""
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+        warnings.simplefilter("ignore")  # o aviso da instalação quebrada, que na coleta viraria erro
         return tls_navegador_disponivel()
 
 
@@ -52,39 +72,31 @@ requer_tls_navegador = pytest.mark.skipif(
 )
 
 
-def _opcoes_suportadas(opcoes: dict[str, Any]) -> dict[str, Any]:
-    """Recusa opção do quartodoc que mudaria os membros publicados e que os testes não reproduzem.
+@functools.cache
+def gerador_docs() -> Any:
+    """``docs/_gerar.py``, que gera a referência do site a cada build do Sphinx."""
+    from tests._tooling import carregar_script  # noqa: PLC0415 - evita import circular com tests._tooling
 
-    Os testes leem a referência pelo griffe e reproduzem só ``include_inherited``;
-    com ``members``, ``exclude`` ou ``include_private``, por exemplo, passariam a
-    conferir um conjunto de métodos diferente do que as páginas mostram.
-    """
-    outras = set(opcoes) - {"include_inherited"}
-    assert not outras, f"docs/_quarto.yml usa {sorted(outras)}, que tests/_helpers.py não reproduz"
-    return opcoes
+    return carregar_script("_gerar", _SAMPLES_ROOT.parent / "docs" / "_gerar.py")
 
 
 def entradas_publicadas() -> list[tuple[str, bool]]:
-    """``(caminho, herdados)`` de cada entrada de ``quartodoc.sections`` em ``docs/_quarto.yml``.
+    """``(caminho, herdados)`` de cada objeto que a referência do site publica.
 
-    O caminho é o completo (``juscraper.courts.tjsp.client.TJSPScraper``).
-    ``include_inherited`` vale como no quartodoc: o da entrada, senão o das
-    ``options`` da seção, senão o das ``options`` globais.
+    São as funções :func:`juscraper.scraper` e :func:`juscraper.cjsg` e a classe de cada raspador registrado,
+    com os métodos herdados (``:inherited-members:`` na página que
+    ``docs/_gerar.py`` gera). O caminho é o completo
+    (``juscraper.courts.tjsp.client.TJSPScraper``).
     """
-    config = yaml.safe_load((_SAMPLES_ROOT.parent / "docs" / "_quarto.yml").read_text(encoding="utf-8"))["quartodoc"]
-    padrao = _opcoes_suportadas(config.get("options", {})).get("include_inherited", False)
-    entradas = []
-    for secao in config["sections"]:
-        da_secao = _opcoes_suportadas(secao.get("options", {})).get("include_inherited", padrao)
-        for alvo in secao["contents"]:
-            entrada = alvo if isinstance(alvo, dict) else {"name": alvo}
-            _opcoes_suportadas({chave: valor for chave, valor in entrada.items() if chave != "name"})
-            entradas.append((f"juscraper.{entrada['name']}", bool(entrada.get("include_inherited", da_secao))))
-    return entradas
+    return [
+        ("juscraper.scraper", False),
+        ("juscraper.cjsg", False),
+        *((r.caminho, True) for r in gerador_docs().raspadores()),
+    ]
 
 
 def classes_publicadas() -> dict[type, bool]:
-    """Classes que ``docs/_quarto.yml`` manda o quartodoc documentar -> se a página traz os herdados."""
+    """Classes que a referência do site documenta -> se a página traz os herdados."""
     classes = {}
     for caminho, herdados in entradas_publicadas():
         modulo, _, nome = caminho.rpartition(".")
@@ -96,6 +108,7 @@ def classes_publicadas() -> dict[type, bool]:
 
 _T = TypeVar("_T")
 _Erro = TypeVar("_Erro", bound=BaseException)
+_Texto = TypeVar("_Texto", str, bytes)
 
 
 def subclasses(classe: type[_T]) -> list[type[_T]]:
@@ -116,32 +129,58 @@ def classe_da_sigla(sigla: str) -> type:
     return classe
 
 
+def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
+    """Caminho de ``tests/<tribunal>/samples/<relative_path>``, sem conferir se existe."""
+    return _SAMPLES_ROOT / tribunal / "samples" / relative_path
+
+
+def ler_html(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
+    r"""O sample decodificado dos bytes, sem a troca de ``\r\n`` por ``\n`` que :func:`load_sample` faz.
+
+    Para o teste que precisa do sample como o portal o serviu (``\r\n``) ou em
+    outra codificação, como o ``latin-1`` do eSAJ.
+    """
+    return load_sample_bytes(tribunal, relative_path).decode(encoding)
+
+
 def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
     """Load a sample fixture as string.
 
-    Parameters
-    ----------
-    tribunal : str
-        Court directory under ``tests/`` (e.g., ``"tjsp"``, ``"tjac"``).
-    relative_path : str
-        Path inside ``tests/<tribunal>/samples/`` (e.g., ``"cjsg/results_normal_page_01.html"``).
-    encoding : str
-        File encoding. Defaults to ``"utf-8"``.
+    Args:
+        tribunal: Court directory under ``tests/`` (e.g., ``"tjsp"``, ``"tjac"``).
+        relative_path: Path inside ``tests/<tribunal>/samples/`` (e.g., ``"cjsg/results_normal_page_01.html"``).
+        encoding: File encoding. Defaults to ``"utf-8"``.
 
-    Returns
-    -------
-    str
-        File contents.
+    Returns:
+        str: File contents.
 
-    Raises
-    ------
-    FileNotFoundError
-        If the sample file does not exist.
+    Raises:
+        FileNotFoundError: If the sample file does not exist.
     """
-    path = _SAMPLES_ROOT / tribunal / "samples" / relative_path
+    path = caminho_do_sample(tribunal, relative_path)
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_text(encoding=encoding)
+
+
+def leituras_do_corpo(mocker: Any, corpo: bytes, encoding: str) -> list[str | bytes]:
+    """Guarda cada ``document_fromstring`` chamado com ``corpo`` (bytes ou texto em ``encoding``).
+
+    Para conferir quantas vezes o raspador lê a mesma página. Vale para todo
+    módulo que passa por :func:`juscraper.core.html.parse_html`.
+    """
+    original = lxml.html.document_fromstring
+    texto = corpo.decode(encoding)
+    alvo_utf8 = texto.replace("\x00", "").encode("utf-8")
+    leituras: list[str | bytes] = []
+
+    def contar(markup: Any, *args: Any, **kwargs: Any) -> Any:
+        if isinstance(markup, (str, bytes)) and markup in (corpo, texto, alvo_utf8):
+            leituras.append(markup)
+        return original(markup, *args, **kwargs)
+
+    mocker.patch.object(lxml.html, "document_fromstring", contar)
+    return leituras
 
 
 def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
@@ -150,16 +189,80 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     Use when the parser needs to handle encoding itself (eSAJ HTML
     is served as latin-1, for example).
     """
-    path = _SAMPLES_ROOT / tribunal / "samples" / relative_path
+    path = caminho_do_sample(tribunal, relative_path)
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_bytes()
 
 
+def linhas_com_none(tabela: pd.DataFrame) -> list[dict[Hashable, Any]]:
+    """As linhas de ``tabela`` como dicionários, com ``None`` no lugar do vazio (``NaN``, ``NaT``)."""
+    return tabela.astype(object).where(tabela.notna(), None).to_dict("records")
+
+
+def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int = 1) -> _Texto:
+    """``texto`` com ``antes`` trocado por ``depois``, conferindo que ``antes`` aparece exatamente ``vezes`` vezes.
+
+    A troca num sample real exercita uma variação que o sample não traz. Se o
+    trecho sumir do sample (numa regravação), um ``replace`` puro devolveria o
+    sample intacto, e o teste passaria sem exercitar a variação.
+    """
+    achadas = texto.count(antes)
+    assert achadas == vezes, f"{antes!r} aparece {achadas} vez(es) no texto; esperado: {vezes}"
+    return texto.replace(antes, depois)
+
+
+def trocar_todas(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
+    """Como :func:`trocar`, para o trecho que se repete na página: de uma ocorrência em diante, todas trocadas."""
+    assert antes in texto, f"{antes!r} não aparece no texto"
+    return texto.replace(antes, depois)
+
+
+def trocar_a_primeira(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
+    """Como :func:`trocar_todas`, mas só a primeira ocorrência: para o item da lista que o teste muda uma vez."""
+    assert antes in texto, f"{antes!r} não aparece no texto"
+    return texto.replace(antes, depois, 1)
+
+
+def _campo_oculto(html: str, nome: str) -> re.Match[str]:
+    achados = list(re.finditer(rf'<input type="hidden" name="{re.escape(nome)}"[^>]*?value="([^"]*)"[^>]*>', html))
+    assert len(achados) == 1, f"{len(achados)} campo(s) oculto(s) {nome!r} na página; esperado: 1"
+    return achados[0]
+
+
+def valor_oculto(html: str, nome: str) -> str:
+    """Valor do único ``<input type="hidden">`` ``nome`` da página, como o navegador o manda de volta.
+
+    Lido por expressão dos testes, sem o extrator do pacote: o teste que compara o
+    corpo enviado não confere a biblioteca com ela mesma.
+    """
+    return _campo_oculto(html, nome).group(1)
+
+
+def sem_campo_oculto(html: str, nome: str) -> str:
+    """``html`` sem o único ``<input type="hidden">`` ``nome``: a página que deixou de trazer o campo."""
+    return trocar(html, _campo_oculto(html, nome).group(0), "")
+
+
+# Chave HMAC de 32+ bytes: abaixo disso o PyJWT emite InsecureKeyLengthWarning,
+# que o ``filterwarnings = ["error"]`` transforma em falha. O ``auth()`` do
+# JusBR e do PDPJ não confere a assinatura (``core/auth.py::validar_jwt``).
+_CHAVE_JWT = "0123456789abcdef0123456789abcdef-test"
+
+
+def jwt_de_teste(**claims: Any) -> str:
+    """JWT HS256 com uma chave de teste: ``sub="tester"`` e ``exp`` em 2286, que ``claims`` trocam.
+
+    ``exp=None`` (ou qualquer claim ``None``) tira o claim do token.
+    """
+    todos = {"sub": "tester", "exp": 9999999999, **claims}
+    return jwt.encode({chave: valor for chave, valor in todos.items() if valor is not None}, _CHAVE_JWT, "HS256")
+
+
 # Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do
-# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA) e, nos HTML, o trecho antes do
-# id de cada documento (TJSC, TJPI e STM).
-_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash"})
+# TJDFT, ``cod_ementa`` do TJRS, ``hash`` do TJBA, ``chave`` do TJPE) e, nos HTML,
+# o trecho antes do id de cada documento (TJSC, TJPI e STM).
+_CAMPOS_DE_ID = frozenset({"_id", "id", "uuid", "cod_ementa", "hash", "chave"})
 _ID_NO_HTML = re.compile(r'(id="resultado|href="/jurisprudences/|<span data-id="id"[^>]*>)([0-9a-f]+)')
 
 
@@ -243,14 +346,57 @@ def corpo_json_enviado(request: PreparedRequest) -> Any:
     return json.loads(corpo_enviado(request))
 
 
-def corpo_form_enviado(request: PreparedRequest) -> dict[str, str]:
+def corpo_form_enviado(request: PreparedRequest, *, encoding: str = "utf-8") -> dict[str, str]:
     """Corpo ``application/x-www-form-urlencoded`` de uma requisição já enviada.
 
     Para contratos que conferem os nomes de campo do backend contra um
     dicionário literal, sem depender do builder que o raspador usa (#514).
-    Campos vazios ficam no resultado.
+    Campos vazios ficam no resultado; ``encoding`` é a dos valores
+    percent-encoded (``"iso-8859-1"`` no Projudi do TJGO).
     """
-    return dict(parse_qsl(corpo_enviado(request), keep_blank_values=True))
+    return dict(parse_qsl(corpo_enviado(request), keep_blank_values=True, encoding=encoding))
+
+
+class ChromesFalsos(list[str | None]):
+    """O ``navegador`` de cada Chrome falso que deu o primeiro token; em ``criados``, ``(captcha, navegador)``."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.criados: list[tuple[Any, str | None]] = []
+
+
+def trocar_o_chrome_dos_tokens(mocker: Any, tokens: Callable[[], str] | None = None) -> ChromesFalsos:
+    """Troca a página do CAPTCHA no Chrome (``token_no_navegador._Chrome``) por uma falsa, sem Chrome.
+
+    O resto é o de verdade: o :class:`~juscraper.core.token_no_navegador.ChromeDoCaptcha`
+    que o raspador guarda, a thread dedicada e o intervalo entre tokens. Cada
+    Chrome falso devolve ``token-1``, ``token-2``... ou, com ``tokens``, o que
+    ela devolve. Como o de verdade, que só abre no primeiro token, o Chrome que
+    não deu token não aparece na lista devolvida; o raspador guarda o seu entre
+    uma chamada e outra, e a numeração segue na chamada seguinte.
+    """
+    chromes = ChromesFalsos()
+
+    class ChromeFalso:
+        def __init__(self, captcha: Any, navegador: str | None) -> None:
+            chromes.criados.append((captcha, navegador))
+            self._navegador = navegador
+            self._numeros = itertools.count(1)
+
+        def token(self) -> str:
+            numero = next(self._numeros)
+            if numero == 1:
+                chromes.append(self._navegador)
+            return tokens() if tokens is not None else f"token-{numero}"
+
+        def interromper(self) -> None:
+            pass
+
+        def fechar(self) -> None:
+            pass
+
+    mocker.patch.object(token_no_navegador, "_Chrome", ChromeFalso)
+    return chromes
 
 
 def params_enviados(request: PreparedRequest) -> dict[str, str | list[str]]:
@@ -466,16 +612,19 @@ PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a grava
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 
 
-def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: str) -> None:
+def registrar_rota_acordao(
+    tribunal: str, cenario: str, base_url: str, cposg: str, *, samples: Path = _SAMPLES_ROOT
+) -> None:
     """Registra no ``responses`` as páginas gravadas por ``capture_acordao_samples``.
 
     Cada arquivo de ``tests/<tribunal>/samples/acordao/<cenario>/`` vira a
     resposta da URL que o gerou, com os parâmetros conferidos. Página ``n`` de
     movimentações casa com o cursor gravado na página ``n - 1``. A resposta
     do ``verificarAcessoMovimentacao.do`` com a janela de senha sai com o 403
-    que o eSAJ manda. ``getPDF.do`` devolve :data:`PDF_FALSO`.
+    que o eSAJ manda. ``getPDF.do`` devolve :data:`PDF_FALSO`. ``samples`` troca a pasta ``tests/`` de onde
+    as páginas saem (o teste que as altera antes).
     """
-    pasta = _SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario
+    pasta = samples / tribunal / "samples" / "acordao" / cenario
     raiz = f"{base_url}{cposg}"
     # O cposg e a pasta digital declaram UTF-8; sem o charset, o requests leria latin-1.
     html = "text/html;charset=UTF-8"
@@ -516,6 +665,27 @@ def registrar_rota_acordao(tribunal: str, cenario: str, base_url: str, cposg: st
     responses.add(responses.GET, f"{base_url}pastadigital/getPDF.do", body=PDF_FALSO)
 
 
+def registrar_rotas_acordao_por_numero(tribunal: str, base_url: str, cposg: str, cenarios: dict[str, str]) -> None:
+    """Registra vários cenários de :func:`registrar_rota_acordao`, com a busca escolhida pelo número.
+
+    ``cenarios`` leva cada número CNJ ao seu cenário. Cada cenário registra o
+    próprio ``search.do``; aqui eles dão lugar a um por número, que devolve o
+    ``search.html`` do cenário daquele número.
+    """
+    for cenario in cenarios.values():
+        registrar_rota_acordao(tribunal, cenario, base_url, cposg)
+    busca = f"{base_url}{cposg}search.do"
+    for resposta in [r for r in responses.mock.registered() if r.url == busca]:
+        responses.mock.remove(resposta)
+    for cnj, cenario in cenarios.items():
+        responses.add(
+            responses.GET, busca,
+            body=(_SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario / "search.html").read_bytes(),
+            content_type="text/html;charset=UTF-8",
+            match=[matchers.query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
+        )
+
+
 class PortalComTeto:
     """O estado do portal de mentira dos contratos de ``auto_chunk``: os pedidos recebidos e a falha programada.
 
@@ -528,7 +698,7 @@ class PortalComTeto:
     def __init__(self, mocker, modulo: object, teto: int, hoje: str) -> None:
         mocker.patch("time.sleep")
         mocker.patch.object(modulo, "MAX_RESULTS", teto)
-        mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=date.fromisoformat(hoje))
+        mocker.patch("juscraper.utils.divisao.coleta.hoje", return_value=date.fromisoformat(hoje))
         self.pedidos: list = []
         self.falhar: Callable[[Any], bool] | None = None
 
@@ -539,15 +709,93 @@ class PortalComTeto:
         self.pedidos.append(pedido)
 
 
-def pasta_da_retomada(pasta: Path) -> tuple[list[str], Any, dict]:
-    """Os arquivos de página da pasta de ``retomada``, o fim da divisão e os caminhos gravados no manifesto.
+class CasoAutoChunk(NamedTuple):
+    """Um portal de mentira com teto, para os contratos de ``tests/test_auto_chunk_contract.py``.
+
+    ``portal(mocker)`` é o gerador do portal (o corpo da fixture ``portal`` do
+    tribunal), que entrega o ``PortalComTeto`` com os pedidos recebidos.
+    ``campo`` é a data da divisão (``data_julgamento`` ou ``data_publicacao``)
+    e ``datas(pedido)`` lê do pedido o início e o fim da janela, como ``date``.
+    ``janela`` são os filtros da busca limitada por quem chama e as linhas que
+    ela dá; ``teto``, os filtros da busca com ``auto_chunk=False``, o aviso, as
+    linhas e os pedidos dela; ``falha``, o predicado do pedido que cai, os
+    filtros da busca dividida em que ele cai e as linhas da busca sem queda.
+    """
+
+    sigla: str
+    portal: Callable[[Any], Generator[PortalComTeto, None, None]]
+    campo: str
+    datas: Callable[[Any], tuple[date, date]]
+    janela: tuple[dict[str, Any], int] | None
+    teto: tuple[dict[str, Any], str, int, int] | None
+    falha: tuple[Callable[[Any], bool], dict[str, Any], int]
+
+
+def meta_da_retomada(pasta: Path, chave: str) -> Any:
+    """O valor de ``chave`` na tabela ``meta`` do banco da pasta de ``retomada``; ``None`` sem ela."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
+        linha = con.execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
+    return None if linha is None else json.loads(linha[0])
+
+
+def gravar_meta_da_retomada(pasta: Path, chave: str, valor: Any) -> None:
+    """Grava ``valor`` em ``chave`` na tabela ``meta`` do banco da pasta, como uma versão anterior gravaria."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
+        con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
+
+
+def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
+    """As unidades gravadas na pasta de ``retomada`` e o fim da divisão fixado no banco.
 
     A busca que cabe no teto grava a mesma pasta com e sem ``auto_chunk``: a do
-    laço comum, sem o fim da divisão (``divisao``) que a divisão fixa.
+    laço comum, sem o fim da divisão (``fim_divisao``) que a divisão fixa.
     """
-    manifesto = json.loads((pasta / "manifest.json").read_text(encoding="utf-8"))
-    arquivos = sorted(str(arquivo.relative_to(pasta)) for arquivo in pasta.rglob("*.parquet"))
-    return arquivos, manifesto["divisao"], manifesto["caminhos"]
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
+        unidades = con.execute(
+            "SELECT parte, numero FROM unidades WHERE ordem_tabela = 0 ORDER BY parte, numero"
+        ).fetchall()
+    return [(str(parte), int(numero)) for parte, numero in unidades], meta_da_retomada(pasta, "fim_divisao")
+
+
+def _identidade(valor: Any) -> Any:
+    return valor
+
+
+def processo_sem_mascara(saida: pd.DataFrame) -> pd.DataFrame:
+    """A saída com ``processo`` só com os dígitos, como os itens do lote; a saída o põe no formato CNJ (#12)."""
+    return saida.assign(processo=saida["processo"].map(cnj_da_entrada))
+
+
+class LoteRetomavel(NamedTuple):
+    """Uma consulta por item com ``retomada=``, para os contratos de ``tests/test_retomada_contract.py``.
+
+    ``registrar(item, erro)`` registra as respostas do item; com ``erro``, o
+    pedido dele levanta ``erro``. ``pedidos()`` devolve os itens pedidos, na
+    ordem. ``consultar(itens, retomada)`` chama o método composto; ``baixar`` e
+    ``ler`` são o par de download e parse (no método sem par, o próprio
+    ``consultar`` e a identidade). ``aviso`` é o que toda chamada avisa (a falha
+    definitiva entre os ``itens``), ``recusa`` o parâmetro que a pasta recusa
+    com os itens em outra ordem, ``normalizar`` o que tira da saída antes de
+    compará-la à da coleta sem pasta, e ``conferir`` olha o que a pasta grava.
+    ``interrupcao`` é a falha que derruba o lote no último item (o Ctrl-C, ou
+    outra que propaga, como a instalação quebrada). ``chave`` é a coluna da
+    saída com o item, onde se lê o ``motivo_falha`` dele, na tabela que
+    ``tabela(saida)`` tira da saída (a própria, quando é um ``DataFrame``).
+    """
+
+    itens: list[Any]
+    registrar: Callable[..., None]
+    pedidos: Callable[[], list[Any]]
+    consultar: Callable[[list[Any], Path | None], Any]
+    baixar: Callable[[list[Any], Path], Any] | None = None
+    ler: Callable[[Any], Any] = _identidade
+    aviso: str | None = None
+    recusa: str = "id_cnj"
+    normalizar: Callable[[Any], Any] = _identidade
+    conferir: Callable[[Any], None] = _identidade
+    interrupcao: BaseException | None = None
+    chave: str = "id_cnj"
+    tabela: Callable[[Any], Any] = _identidade
 
 
 def com_nota(erro: _Erro, nota: str | None) -> _Erro:
@@ -630,3 +878,453 @@ def relogio_do_intervalo(mocker: Any, *instantes: float, relogio: Iterable[float
     else:
         mocker.patch("juscraper.core.intervalo.monotonic", side_effect=lambda: dormido[0])
     return pausas
+
+
+class ConexaoLocal:
+    """Uma conexão aceita por :func:`servidor_local`; cada pedido lido por ``receber`` fica em ``pedidos``.
+
+    O fim da conexão (``recv`` vazio) não entra em ``pedidos``: a contagem é a
+    dos pedidos que chegaram.
+    """
+
+    def __init__(self, sock: socket.socket, pedidos: list[bytes]) -> None:
+        self._sock = sock
+        self._pedidos = pedidos
+        self.pedido = b""
+
+    def receber(self) -> bytes:
+        """Lê o pedido seguinte, que fica também em ``pedido``; ``b""`` quando o cliente fechou."""
+        self.pedido = self._sock.recv(65536)
+        if self.pedido:
+            self._pedidos.append(self.pedido)
+        return self.pedido
+
+    def enviar(self, dados: bytes) -> None:
+        self._sock.sendall(dados)
+
+    def fechar(self) -> None:
+        """Fecha com FIN; o cliente que espera resposta vê a conexão fechada sem ela."""
+        self._sock.close()
+
+    def resetar(self) -> None:
+        """Fecha com RST, e não com FIN (``SO_LINGER`` ligado com prazo zero)."""
+        # A ``struct linger`` é de dois ``int`` no POSIX e de dois ``u_short`` no Windows.
+        linger = struct.pack("HH" if sys.platform == "win32" else "ii", 1, 0)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, linger)
+        self._sock.close()
+
+    def fechar_o_tls(self) -> None:
+        """Manda o ``close_notify`` do TLS (só na conexão de ``servidor_local(tls=...)``)."""
+        # O ``unwrap`` manda o ``close_notify`` e espera o do cliente; o dado que o cliente
+        # ainda manda (o ACK do HTTP/2) o faz levantar, com o ``close_notify`` já enviado.
+        with contextlib.suppress(ssl.SSLError):
+            cast(ssl.SSLSocket, self._sock).unwrap()
+
+    def esperar_o_cliente_fechar(self) -> None:
+        """Lê até o cliente fechar: fechar com dados por ler mandaria RST no lugar de FIN.
+
+        O cliente que fecha com RST, ou que não fecha no prazo de leitura, também encerra a espera.
+        """
+        with contextlib.suppress(OSError):
+            while self._sock.recv(65536):
+                pass
+
+
+class ServidorLocal(NamedTuple):
+    url: str
+    pedidos: list[bytes]
+
+
+SEM_TZSET = pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset só existe em Unix")
+
+
+@contextlib.contextmanager
+def fuso_local(monkeypatch: pytest.MonkeyPatch, fuso: str) -> Generator[None, None, None]:
+    """A máquina no ``fuso`` (``TZ``) dentro do bloco; ao sair, o fuso de antes. Só em Unix (:data:`SEM_TZSET`)."""
+    try:
+        with monkeypatch.context() as contexto:
+            contexto.setenv("TZ", fuso)
+            time.tzset()
+            yield
+    finally:
+        time.tzset()
+
+
+@contextlib.contextmanager
+def servidor_local(
+    *atendimentos: Callable[[ConexaoLocal], None], tls: ssl.SSLContext | None = None
+) -> Generator[ServidorLocal, None, None]:
+    """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
+
+    É o servidor de socket local da suíte (``socket.create_server`` ou laço de
+    ``.accept()`` fora dele reprova em ``tests/test_servidor_local.py``; com ``tls=``
+    fala HTTPS). Cada conexão aceita tem o primeiro pedido
+    lido (e guardado em ``pedidos``) antes do atendimento, que responde e pode
+    ler mais pedidos da mesma conexão keep-alive com ``conexao.receber()``; a
+    conexão se fecha quando o atendimento volta. O ``accept`` e cada leitura
+    esperam no máximo 5 s, para a thread não ficar presa quando o cliente não
+    vem. Depois do último atendimento o servidor deixa de aceitar, e a conexão
+    a mais que uma regressão abrir é recusada na hora. Erro de socket dentro do
+    atendimento sobe na thread e reprova o teste (``filterwarnings = ["error"]``).
+    Com ``tls``, a conexão aceita passa pelo handshake desse contexto antes da
+    leitura, e a URL é ``https``.
+    """
+    servidor = socket.create_server(("127.0.0.1", 0))
+    servidor.settimeout(5)
+    pedidos: list[bytes] = []
+
+    def atender() -> None:
+        with servidor:
+            for atendimento in atendimentos:
+                try:
+                    sock, _ = servidor.accept()
+                except OSError:  # o cliente não veio ou o bloco já saiu
+                    return
+                sock.settimeout(5)
+                if tls is not None:
+                    sock = tls.wrap_socket(sock, server_side=True)
+                with sock:
+                    conexao = ConexaoLocal(sock, pedidos)
+                    conexao.receber()
+                    atendimento(conexao)
+
+    threading.Thread(target=atender, daemon=True).start()
+    try:
+        esquema = "http" if tls is None else "https"
+        yield ServidorLocal(f"{esquema}://127.0.0.1:{servidor.getsockname()[1]}/", pedidos)
+    finally:
+        servidor.close()
+
+
+def responder_com(resposta: bytes) -> Callable[[ConexaoLocal], None]:
+    """Atendimento de :func:`servidor_local` que manda ``resposta`` (status, cabeçalhos e corpo) e fecha."""
+    return lambda conexao: conexao.enviar(resposta)
+
+
+#: Responde ``200`` com o JSON ``{}`` e ``Connection: close``.
+responder_ok = responder_com(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+
+
+def resposta_falsa(
+    corpo: str | bytes | dict | list = b"",
+    status: int = 200,
+    *,
+    headers: Mapping[str, str] | None = None,
+    url: str | None = None,
+    encoding: str | None = None,
+) -> requests.Response:
+    """``requests.Response`` sem rede, com o corpo pronto, para o código que recebe a resposta já pedida.
+
+    ``dict`` e ``list`` vão como JSON. Sem ``encoding``, ele sai do ``Content-Type``, como o adapter do
+    ``requests`` faz (``ISO-8859-1`` em ``text/*`` sem charset); sem os dois, o corpo ``str`` (gravado em
+    UTF-8) sai em UTF-8, e o de ``bytes`` adivinha pelo próprio corpo.
+    """
+    if isinstance(corpo, dict | list):
+        corpo = json.dumps(corpo, ensure_ascii=False)
+    resposta = requests.Response()
+    resposta.status_code = status
+    # O corpo sai de ``raw``, como o ``requests`` o lê do transporte.
+    resposta.raw = io.BytesIO(corpo.encode() if isinstance(corpo, str) else corpo)
+    resposta.headers.update(headers or {})
+    if url is not None:
+        resposta.url = url
+    resposta.encoding = (
+        encoding
+        or requests.utils.get_encoding_from_headers(resposta.headers)
+        or ("utf-8" if isinstance(corpo, str) else None)
+    )
+    return resposta
+
+
+def erro_http(status: int) -> requests.HTTPError:
+    """``HTTPError`` com a resposta de status ``status``, como o ``raise_for_status`` a levanta."""
+    return requests.HTTPError(
+        f"{status} Error", response=resposta_falsa(status=status, url="https://portal.exemplo/consulta")
+    )
+
+
+@contextlib.contextmanager
+def sem_gc() -> Generator[None, None, None]:
+    """O bloco sem a coleta automática do GC, que para todas as threads.
+
+    Para medida de tempo e prazo de relógio: num worker da suíte inteira, a
+    coleta da geração 2 chega a 1 s.
+    """
+    ligado = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if ligado:
+            gc.enable()
+
+
+def perfis_efetivos(scraper: HTTPScraper) -> Mapping[str, RequestPolicy]:
+    """Os perfis HTTP do raspador depois do ajuste de ``politica=``, campo a campo.
+
+    O resultado da mescla não tem acessor público; o timeout dele se confere pela
+    requisição (:func:`timeout_enviado`), mas as tentativas e o backoff só daqui.
+    """
+    return scraper._perfis_http  # noqa: SLF001 - ver acima
+
+
+def cortar_o_corpo(conexao: ConexaoLocal) -> None:
+    """Manda os cabeçalhos e 10 dos 1000 bytes anunciados do corpo, e fecha com RST."""
+    conexao.enviar(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n0123456789")
+    time.sleep(0.1)
+    conexao.resetar()
+
+
+# Janela dos testes de release (test_release_date_filter.py).
+DATA_ALVO_BR = "10/03/2025"
+DATA_ALVO_FIM_BR = "13/03/2025"
+
+_ALVO_START = date(2025, 3, 10)
+_ALVO_END = date(2025, 3, 13)
+
+DATA_PUB_FIM_BR = "29/04/2025"
+_PUB_END = date(2025, 4, 29)
+
+
+_JULGAMENTO_NEEDLES = ("data_julgamento", "dt_julgamento", "julgamento")
+_PUBLICACAO_NEEDLES = ("data_publicacao", "dt_publicacao", "publicacao")
+
+
+def _find_date_column(df: pd.DataFrame, *, publicacao_primeiro: bool = False) -> str | None:
+    """Prefere julgamento, salvo quando a consulta só filtrou por publicação."""
+    if publicacao_primeiro:
+        needles = (*_PUBLICACAO_NEEDLES, *_JULGAMENTO_NEEDLES, "data")
+    else:
+        needles = (*_JULGAMENTO_NEEDLES, *_PUBLICACAO_NEEDLES, "data")
+    for needle in needles:
+        for col in df.columns:
+            if needle in col.lower():
+                return str(col)
+    return None
+
+
+def _parse_row_date(raw: str) -> date | None:
+    """Parse a row's date cell into a ``date``. Tolerant of BR, ISO, and ISO+time."""
+    raw = raw.strip()
+    if not raw or raw.lower() in {"nan", "nat", "none"}:
+        return None
+    # ISO first (YYYY-MM-DD, possibly with time)
+    if len(raw) >= 10 and raw[4] == "-" and raw[7] == "-":
+        try:
+            return date.fromisoformat(raw[:10])
+        except ValueError:
+            pass
+    # Brazilian DD/MM/YYYY
+    if len(raw) >= 10 and raw[2] == "/" and raw[5] == "/":
+        try:
+            d, m, y = raw[:10].split("/")
+            return date(int(y), int(m), int(d))
+        except ValueError:
+            pass
+    return None
+
+
+# Os tribunais cuja API filtra pelo dia em UTC do instante que guarda, enquanto a tabela traz o dia de
+# Brasília: a linha das 21:00 às 23:59 de Brasília vem na janela do dia seguinte (conferido ao vivo em
+# 23/12/2026). A janela se confere no referencial da API, pelo dia em UTC da hora ao lado (``data_hora*``).
+_FILTRO_NO_DIA_EM_UTC = frozenset({"tjdft", "tjes", "tjrn"})
+
+
+def _sigla(scraper) -> str | None:
+    """A sigla do raspador no registro; ``None`` no objeto que não é um raspador do registro (os falsos)."""
+    return next((sigla for sigla, classe in raspadores().items() if type(scraper) is classe), None)
+
+
+def _dias_como_a_api_filtra(df: pd.DataFrame, col: str, *, em_utc: bool) -> list[date | None]:
+    """O dia de cada linha de ``col``; com ``em_utc``, o dia em UTC da hora de Brasília ao lado, onde ela há."""
+    dias = [_parse_row_date(str(valor)) for valor in df[col]]
+    coluna_da_hora = col if col.startswith("data_hora") else _coluna_da_hora(col)
+    if not em_utc or coluna_da_hora not in df.columns:
+        return dias
+    # A hora repetida no fim do horário de verão sai NaT, e fica o dia da coluna.
+    horas = pd.to_datetime(df[coluna_da_hora]).dt.tz_localize(FUSO_DE_BRASILIA, ambiguous="NaT")
+    return [dia if pd.isna(hora) else hora.tz_convert("UTC").date() for dia, hora in zip(dias, horas, strict=True)]
+
+
+def _assert_date_matches(df: pd.DataFrame, *, publicacao_primeiro: bool, em_utc: bool = False) -> None:
+    """Confere a janela da coluna disponível. Sem data, o teste só exige resultados."""
+    col = _find_date_column(df, publicacao_primeiro=publicacao_primeiro)
+    if col is None:
+        return
+    is_pub = "public" in col.lower()
+    end = _PUB_END if is_pub else _ALVO_END
+    fim_br = DATA_PUB_FIM_BR if is_pub else DATA_ALVO_FIM_BR
+    raw = df[col].astype(str).str.strip()
+    parsed = _dias_como_a_api_filtra(df, col, em_utc=em_utc)
+    bad = [
+        (r, p) for r, p in zip(raw, parsed, strict=False)
+        if p is None or not (_ALVO_START <= p <= end)
+    ]
+    assert not bad, (
+        f"Coluna {col!r} possui datas fora do intervalo "
+        f"{DATA_ALVO_BR}–{fim_br}: "
+        f"{[b[0] for b in bad[:5]]}"
+    )
+
+
+_JULGAMENTO_DATES = {
+    "data_julgamento_inicio": DATA_ALVO_BR,
+    "data_julgamento_fim": DATA_ALVO_FIM_BR,
+}
+_PUBLICACAO_DATES = {
+    "data_publicacao_inicio": DATA_ALVO_BR,
+    "data_publicacao_fim": DATA_PUB_FIM_BR,
+}
+_DATE_FILTER_SETS = ({**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DATES, _PUBLICACAO_DATES)
+
+
+def _conjuntos_de_datas(scraper) -> tuple[dict[str, str], ...]:
+    """Os conjuntos de datas do ``cjsg`` de ``scraper``: sem as duas juntas quando o portal tem um intervalo só.
+
+    Lê a regra no schema: o que herda :class:`~juscraper.schemas.UmaDataSoMixin`
+    (TJRR, TRF3) recusa as duas datas juntas, e o teste não as pede. O objeto
+    que não é um raspador do registro (o falso dos testes do helper) recebe todos.
+    """
+    sigla = _sigla(scraper)
+    if sigla is None:
+        return _DATE_FILTER_SETS
+    schema = resolve(*INPUT_SCHEMAS[(sigla, "cjsg")])
+    return _DATE_FILTER_SETS[1:] if issubclass(schema, UmaDataSoMixin) else _DATE_FILTER_SETS
+
+
+def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], list[pd.DataFrame]]:
+    """Tenta as duas datas, só julgamento e só publicação, até a primeira página trazer linhas.
+
+    Se todas as buscas aceitas vierem vazias, devolve a última. O tribunal que
+    recusa um conjunto pelo nome (``TypeError``) passa ao seguinte; o que tem
+    um intervalo de datas só não recebe as duas juntas (:func:`_conjuntos_de_datas`),
+    e o ``ValidationError`` de qualquer conjunto é regressão. Se recusar todos,
+    propaga o último erro para o xfail do release.
+    """
+    resultado = None
+    for filtros in _conjuntos_de_datas(scraper):
+        try:
+            tabelas = [_call_cjsg_with_fallback(scraper, {**filtros, "paginas": p}) for p in paginas]
+        except TypeError as exc:
+            erro = exc
+            continue
+        resultado = filtros, tabelas
+        if tabelas[0] is not None and len(tabelas[0]) > 0:
+            break
+    if resultado is None:
+        raise erro
+    return resultado
+
+
+def run_filtro_data_unica(scraper) -> None:
+    filtros, (df,) = _consultar_janela(scraper, 1)
+    assert isinstance(df, pd.DataFrame), "cjsg deve retornar DataFrame"
+    assert len(df) > 0, f"Nenhum resultado para {filtros}"
+    _assert_date_matches(
+        df, publicacao_primeiro=filtros is _PUBLICACAO_DATES, em_utc=_sigla(scraper) in _FILTRO_NO_DIA_EM_UTC
+    )
+
+
+def run_paginacao_data_unica(scraper) -> tuple[pd.DataFrame, pd.DataFrame]:
+    _, (primeira, duas) = _consultar_janela(scraper, 1, range(1, 3))
+    return primeira, duas
+
+
+def _call_cjsg_with_fallback(scraper, kwargs: dict) -> pd.DataFrame:
+    """Tenta "direito" se pesquisa vazia for recusada ou não trouxer resultados."""
+    df: pd.DataFrame | None
+    try:
+        df = scraper.cjsg("", **kwargs)
+    except ValueError:
+        df = None
+    if df is None or len(df) == 0:
+        df = scraper.cjsg("direito", **kwargs)
+    return df
+
+
+# Teste do fim da janela: a busca cobre só o último dia de cada janela, e o dia
+# seguinte é útil (ver test_release_date_filter.py). Cada entrada traz o trecho que
+# identifica a coluna de data no DataFrame, os filtros e o dia esperado.
+_FILTROS_FIM_DA_JANELA = (
+    (
+        "julgamento",
+        {"data_julgamento_inicio": DATA_ALVO_FIM_BR, "data_julgamento_fim": DATA_ALVO_FIM_BR},
+        _ALVO_END,
+    ),
+    (
+        "publica",
+        {"data_publicacao_inicio": DATA_PUB_FIM_BR, "data_publicacao_fim": DATA_PUB_FIM_BR},
+        _PUB_END,
+    ),
+)
+
+
+def run_fim_da_janela(scraper, paginas: range = range(1, 4)) -> dict[str, int]:
+    """Confere que a busca de um dia só não traz linha do dia seguinte.
+
+    O teste de janela larga olha só a primeira página, e numa janela de
+    semanas o dia vazado é uma fração pequena dos resultados: num backend que
+    ordena por relevância ele pode não aparecer. Aqui a janela é o último dia
+    de cada uma das duas, sozinho, e o dia seguinte é útil. Quando o raspador
+    inclui o dia seguinte, as linhas dele viram parte grande do resultado, e
+    três páginas bastam para que apareçam.
+
+    Os dois filtros rodam, cada um por conta própria, e cada um confere só a
+    coluna do seu tipo: o de julgamento, a coluna com "julgamento" no nome; o
+    de publicação, a coluna com "publica". Filtro que o schema recusa com
+    ``TypeError`` fica de fora; se os dois forem recusados, o ``TypeError``
+    sobe, como em :func:`run_filtro_data_unica`. Linha sem data legível não
+    conta, porque o teste de janela larga já a acusa. Nos tribunais de
+    :data:`_FILTRO_NO_DIA_EM_UTC`, o dia é o que a API filtra
+    (:func:`_dias_como_a_api_filtra`).
+
+    Retorna, para cada coluna conferida, quantas linhas vieram. Dicionário
+    vazio quer dizer que nenhum filtro trouxe linha com a coluna do seu tipo.
+    """
+    conferidas: dict[str, int] = {}
+    vazamentos: list[str] = []
+    aceitou = False
+    em_utc = _sigla(scraper) in _FILTRO_NO_DIA_EM_UTC
+    ultimo_type_error: TypeError | None = None
+    for trecho, filtros, dia in _FILTROS_FIM_DA_JANELA:
+        try:
+            df = _call_cjsg_with_fallback(scraper, {**filtros, "paginas": paginas})
+        except TypeError as exc:  # schema recusa este filtro
+            ultimo_type_error = exc
+            continue
+        aceitou = True
+        coluna = next((str(c) for c in df.columns if trecho in str(c).lower()), None)
+        if coluna is None or len(df) == 0:
+            continue
+        datas = _dias_como_a_api_filtra(df, coluna, em_utc=em_utc)
+        fora = sorted({str(d) for d in datas if d is not None and d != dia})
+        if fora:
+            n_fora = sum(d is not None and d != dia for d in datas)
+            vazamentos.append(
+                f"{coluna!r} pedida só em {dia.strftime('%d/%m/%Y')}: "
+                f"{n_fora} de {len(df)} linhas com outra data ({', '.join(fora[:5])})"
+            )
+        conferidas[coluna] = len(df)
+
+    if not aceitou and ultimo_type_error is not None:
+        raise ultimo_type_error
+    assert not vazamentos, "Busca de um dia só trouxe outras datas: " + "; ".join(vazamentos)
+    return conferidas
+
+
+class ProcessoDoNavegadorFalso:
+    """O ``Popen`` do navegador aberto por ``core.navegador.abrir_navegador``, sem processo de verdade."""
+
+    returncode = 0
+
+    def __init__(self) -> None:
+        self.encerrado = False
+
+    def poll(self) -> int | None:
+        return 0 if self.encerrado else None
+
+    def terminate(self) -> None:
+        self.encerrado = True
+
+    def wait(self, **_kwargs: object) -> int:
+        return 0

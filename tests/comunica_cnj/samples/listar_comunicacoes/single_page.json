@@ -10,7 +10,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Cacoal - 3ª Vara Cível",
       "idOrgao": 882,
-      "texto": "Cacoal - 3ª Vara Cível Avenida Cuiabá, nº 2025, Bairro Centro, CEP 76963-731, Cacoal, - de 1727 a 2065 Endereço eletrônico: cwl3civel@tjro.jus.br Número do processo: 7011534-06.2023.8.22.0007 AUTOR: NILZA OLIVEIRA DOS SANTOS, CPF nº 41106890230, LINHA 05, LOTE 52, GLEBA 05 S/N ZONA RURAL - 76919-000 - MINISTRO ANDREAZZA - RONDÔNIA ADVOGADOS DO AUTOR: JULIANO ROSS, OAB nº MT4743 CARLOS ALBERTO VIEI...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70115340620238220007",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053107564600000000102232887",
@@ -29,7 +29,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87016305,
-          "nome": "NILZA OLIVEIRA DOS SANTOS",
+          "nome": "Parte Ficticia 1",
           "polo": "A"
         }
       ],
@@ -42,8 +42,8 @@
           "updated_at": "2024-05-31T08:56:49",
           "advogado": {
             "id": 253288,
-            "nome": "CARLOS ALBERTO VIEIRA DA ROCHA",
-            "numero_oab": "11101",
+            "nome": "Advogado Ficticio 1",
+            "numero_oab": "00000",
             "uf_oab": "MT"
           }
         },
@@ -55,8 +55,8 @@
           "updated_at": "2024-05-31T08:56:49",
           "advogado": {
             "id": 1054747,
-            "nome": "JULIANO ROSS",
-            "numero_oab": "4743A",
+            "nome": "Advogado Ficticio 2",
+            "numero_oab": "0000A",
             "uf_oab": "RO"
           }
         }
@@ -69,7 +69,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Vara de Juizado Especial Cível e Criminal de Altamira",
       "idOrgao": 44594,
-      "texto": "PODER JUDICIÁRIO TRIBUNAL DE JUSTIÇA DO ESTADO DO PARÁ VARA DE JUIZADO ESPECIAL CÍVEL E CRIMINAL DE ALTAMIRA WhatsApp Institucional da Vara: 91 8251-2486 PJeº 0804563-90.2021.8.14.0005 PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436) PROMOVENTE: AUTOR: ANGRA DOS SANTOS MORAIS REQUERIDO: Nome: BANCO BRADESCO S.A Endereço: Banco Bradesco S.A., Cidade de Deus, s/n, - Prédio Prata, - 4 andar, Vila Yara, O...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "08045639020218140005",
       "meio": "D",
       "link": "https://pje.tjpa.jus.br:443/pje/Processo/ConsultaDocumento/listView.seam?x=24053116060232900000108589611",
@@ -88,7 +88,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87056578,
-          "nome": "ANGRA DOS SANTOS MORAIS",
+          "nome": "Parte Ficticia 3",
           "polo": "A"
         },
         {
@@ -106,8 +106,8 @@
           "updated_at": "2024-05-31T16:06:07",
           "advogado": {
             "id": 170199,
-            "nome": "GABRIEL TERENCIO MARTINS SANTANA",
-            "numero_oab": "28882",
+            "nome": "Advogado Ficticio 3",
+            "numero_oab": "00000",
             "uf_oab": "PA"
           }
         },
@@ -119,8 +119,8 @@
           "updated_at": "2024-05-31T16:06:07",
           "advogado": {
             "id": 9723,
-            "nome": "GUILHERME DA COSTA FERREIRA PIGNANELI",
-            "numero_oab": "5546",
+            "nome": "Advogado Ficticio 4",
+            "numero_oab": "0000",
             "uf_oab": "RO"
           }
         }
@@ -133,7 +133,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Cacoal - 3ª Vara Cível",
       "idOrgao": 882,
-      "texto": "Cacoal - 3ª Vara Cível Avenida Cuiabá, nº 2025, Bairro Centro, CEP 76963-731, Cacoal, - de 1727 a 2065 Endereço eletrônico: cwl3civel@tjro.jus.br Número do processo: 7012488-52.2023.8.22.0007 AUTOR: TEREZA OLIVIA TAVEIRA DA SILVA, CPF nº 03102626742, AVENIDA PAPA JOÃO PAULO I 687, GALPÃO 1 JARDIM DAS NAÇÕES - 07183-495 - GUARULHOS - SÃO PAULO ADVOGADOS DO AUTOR: JEFFERSON WILLIAN DALLA COSTA, OAB ...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70124885220238220007",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053110474800000000102235764",
@@ -152,7 +152,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87028022,
-          "nome": "TEREZA OLIVIA TAVEIRA DA SILVA",
+          "nome": "Parte Ficticia 2",
           "polo": "A"
         }
       ],
@@ -165,8 +165,8 @@
           "updated_at": "2024-05-31T11:47:51",
           "advogado": {
             "id": 9945,
-            "nome": "JEFFERSON WILLIAN DALLA COSTA",
-            "numero_oab": "6074",
+            "nome": "Advogado Ficticio 5",
+            "numero_oab": "0000",
             "uf_oab": "RO"
           }
         },
@@ -178,8 +178,8 @@
           "updated_at": "2024-05-31T11:47:51",
           "advogado": {
             "id": 234739,
-            "nome": "JOAQUIM JOSE DA SILVA FILHO",
-            "numero_oab": "139081",
+            "nome": "Advogado Ficticio 6",
+            "numero_oab": "000000",
             "uf_oab": "SP"
           }
         }
@@ -192,7 +192,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "1ª Vara Cível da Comarca de Natal",
       "idOrgao": 31767,
-      "texto": "PODER JUDICIÁRIO DO ESTADO DO RIO GRANDE DO NORTE 1ª Vara Cível da Comarca de Natal Rua Doutor Lauro Pinto, 315, 4º andar, Candelária, NATAL - RN - CEP: 59064-250 Processo: 0800859-80.2023.8.20.5001 Ação: PROCEDIMENTO COMUM CÍVEL (7) AUTOR: MARIA DE LOURDES PEREIRA REU: UP BRASIL ADMINISTRACAO E SERVICOS LTDA. SENTENÇA I – RELATÓRIO Trata de ação declaratória de inexistência de cláusula expressa e...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "08008598020238205001",
       "meio": "D",
       "link": "https://pje1g.tjrn.jus.br:443/pje/Processo/ConsultaDocumento/listView.seam?x=24052713225096100000114408172",
@@ -211,12 +211,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87262875,
-          "nome": "JOAO CARLOS RIBEIRO AREOSA",
+          "nome": "Parte Ficticia 4",
           "polo": "P"
         },
         {
           "comunicacao_id": 87262875,
-          "nome": "THIAGO MARQUES CALAZANS DUARTE",
+          "nome": "Parte Ficticia 5",
           "polo": "A"
         }
       ],
@@ -229,8 +229,8 @@
           "updated_at": "2024-06-02T16:05:00",
           "advogado": {
             "id": 839760,
-            "nome": "THIAGO MARQUES CALAZANS DUARTE",
-            "numero_oab": "8204",
+            "nome": "Parte Ficticia 5",
+            "numero_oab": "0000",
             "uf_oab": "RN"
           }
         },
@@ -242,8 +242,8 @@
           "updated_at": "2024-06-02T16:05:00",
           "advogado": {
             "id": 214423,
-            "nome": "JOAO CARLOS RIBEIRO AREOSA",
-            "numero_oab": "152026",
+            "nome": "Parte Ficticia 4",
+            "numero_oab": "000000",
             "uf_oab": "RJ"
           }
         }
@@ -256,7 +256,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "1ª Vara Cível da Comarca de Natal",
       "idOrgao": 31767,
-      "texto": "PODER JUDICIÁRIO DO ESTADO DO RIO GRANDE DO NORTE 1ª Vara Cível da Comarca de Natal Rua Doutor Lauro Pinto, 315, 4º andar, Candelária, NATAL - RN - CEP: 59064-250 Processo: 0857400-36.2023.8.20.5001 Ação: PROCEDIMENTO COMUM CÍVEL (7) AUTOR: JOSE BELARMINO DE OLIVEIRA REU: UP BRASIL ADMINISTRACAO E SERVICOS LTDA. SENTENÇA I – RELATÓRIO Trata de ação declaratória de inexistência de cláusula expressa...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "08574003620238205001",
       "meio": "D",
       "link": "https://pje1g.tjrn.jus.br:443/pje/Processo/ConsultaDocumento/listView.seam?x=24052810320345900000114479232",
@@ -275,12 +275,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87262881,
-          "nome": "JOAO CARLOS RIBEIRO AREOSA",
+          "nome": "Parte Ficticia 4",
           "polo": "P"
         },
         {
           "comunicacao_id": 87262881,
-          "nome": "THIAGO MARQUES CALAZANS DUARTE",
+          "nome": "Parte Ficticia 5",
           "polo": "A"
         }
       ],
@@ -293,8 +293,8 @@
           "updated_at": "2024-06-02T16:06:35",
           "advogado": {
             "id": 839760,
-            "nome": "THIAGO MARQUES CALAZANS DUARTE",
-            "numero_oab": "8204",
+            "nome": "Parte Ficticia 5",
+            "numero_oab": "0000",
             "uf_oab": "RN"
           }
         },
@@ -306,8 +306,8 @@
           "updated_at": "2024-06-02T16:06:35",
           "advogado": {
             "id": 214423,
-            "nome": "JOAO CARLOS RIBEIRO AREOSA",
-            "numero_oab": "152026",
+            "nome": "Parte Ficticia 4",
+            "numero_oab": "000000",
             "uf_oab": "RJ"
           }
         }
@@ -320,7 +320,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "1ª Vara Cível da Comarca de Natal",
       "idOrgao": 31767,
-      "texto": "PODER JUDICIÁRIO DO ESTADO DO RIO GRANDE DO NORTE 1ª Vara Cível da Comarca de Natal Rua Doutor Lauro Pinto, 315, 4º andar, Candelária, NATAL - RN - CEP: 59064-250 Processo: 0910089-91.2022.8.20.5001 Ação: PROCEDIMENTO COMUM CÍVEL (7) AUTOR: WILDA FONSECA DA NOBREGA REU: UP BRASIL ADMINISTRACAO E SERVICOS LTDA. SENTENÇA I – RELATÓRIO Trata de ação declaratória de inexistência de cláusula expressa e...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "09100899120228205001",
       "meio": "D",
       "link": "https://pje1g.tjrn.jus.br:443/pje/Processo/ConsultaDocumento/listView.seam?x=24052711224796500000113984059",
@@ -339,12 +339,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87263465,
-          "nome": "JOAO CARLOS RIBEIRO AREOSA",
+          "nome": "Parte Ficticia 4",
           "polo": "P"
         },
         {
           "comunicacao_id": 87263465,
-          "nome": "THIAGO MARQUES CALAZANS DUARTE",
+          "nome": "Parte Ficticia 5",
           "polo": "A"
         }
       ],
@@ -357,8 +357,8 @@
           "updated_at": "2024-06-02T16:14:02",
           "advogado": {
             "id": 214423,
-            "nome": "JOAO CARLOS RIBEIRO AREOSA",
-            "numero_oab": "152026",
+            "nome": "Parte Ficticia 4",
+            "numero_oab": "000000",
             "uf_oab": "RJ"
           }
         },
@@ -370,8 +370,8 @@
           "updated_at": "2024-06-02T16:14:02",
           "advogado": {
             "id": 839760,
-            "nome": "THIAGO MARQUES CALAZANS DUARTE",
-            "numero_oab": "8204",
+            "nome": "Parte Ficticia 5",
+            "numero_oab": "0000",
             "uf_oab": "RN"
           }
         }
@@ -384,7 +384,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "1ª Vara Cível da Comarca de Natal",
       "idOrgao": 31767,
-      "texto": "PODER JUDICIÁRIO DO ESTADO DO RIO GRANDE DO NORTE 1ª Vara Cível da Comarca de Natal Rua Doutor Lauro Pinto, 315, 4º andar, Candelária, NATAL - RN - CEP: 59064-250 Processo: 0838639-54.2023.8.20.5001 Ação: PROCEDIMENTO COMUM CÍVEL (7) AUTOR: FRANKLASE DIAS NOBRE REU: UP BRASIL ADMINISTRACAO E SERVICOS LTDA. SENTENÇA I – RELATÓRIO Trata de ação declaratória de inexistência de cláusula expressa e rev...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "08386395420238205001",
       "meio": "D",
       "link": "https://pje1g.tjrn.jus.br:443/pje/Processo/ConsultaDocumento/listView.seam?x=24052810320486400000114487414",
@@ -403,12 +403,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87263887,
-          "nome": "JOAO CARLOS RIBEIRO AREOSA",
+          "nome": "Parte Ficticia 4",
           "polo": "P"
         },
         {
           "comunicacao_id": 87263887,
-          "nome": "THIAGO MARQUES CALAZANS DUARTE",
+          "nome": "Parte Ficticia 5",
           "polo": "A"
         }
       ],
@@ -421,8 +421,8 @@
           "updated_at": "2024-06-02T16:24:40",
           "advogado": {
             "id": 839760,
-            "nome": "THIAGO MARQUES CALAZANS DUARTE",
-            "numero_oab": "8204",
+            "nome": "Parte Ficticia 5",
+            "numero_oab": "0000",
             "uf_oab": "RN"
           }
         },
@@ -434,8 +434,8 @@
           "updated_at": "2024-06-02T16:24:40",
           "advogado": {
             "id": 214423,
-            "nome": "JOAO CARLOS RIBEIRO AREOSA",
-            "numero_oab": "152026",
+            "nome": "Parte Ficticia 4",
+            "numero_oab": "000000",
             "uf_oab": "RJ"
           }
         }
@@ -448,7 +448,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7002324-05.2021.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70023240520218220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116451200000000102240550",
@@ -467,12 +467,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87107768,
-          "nome": "EDIONE DA SILVA SOUZA",
+          "nome": "Parte Ficticia 6",
           "polo": "P"
         },
         {
           "comunicacao_id": 87107768,
-          "nome": "WILSON DE DEUS XAVIER",
+          "nome": "Parte Ficticia 7",
           "polo": "P"
         },
         {
@@ -490,7 +490,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 0010924-47.2015.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "00109244720158220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116463100000000102239800",
@@ -509,7 +509,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87108344,
-          "nome": "ALEX PRUDENTE DE OLIVEIRA - ME",
+          "nome": "Parte Ficticia 8",
           "polo": "P"
         }
       ],
@@ -522,8 +522,8 @@
           "updated_at": "2024-05-31T17:46:34",
           "advogado": {
             "id": 19120,
-            "nome": "ADILSON PRUDENTE DE OLIVEIRA",
-            "numero_oab": "5314",
+            "nome": "Advogado Ficticio 7",
+            "numero_oab": "0000",
             "uf_oab": "RO"
           }
         },
@@ -535,8 +535,8 @@
           "updated_at": "2024-05-31T17:46:34",
           "advogado": {
             "id": 12782,
-            "nome": "GENECI ALVES APOLINARIO",
-            "numero_oab": "1007",
+            "nome": "Advogado Ficticio 8",
+            "numero_oab": "0000",
             "uf_oab": "RO"
           }
         }
@@ -549,7 +549,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7011825-17.2020.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70118251720208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116472500000000102239801",
@@ -568,12 +568,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87108649,
-          "nome": "JOSIEL SILVA OLIVEIRA EIRELI",
+          "nome": "Parte Ficticia 9",
           "polo": "P"
         },
         {
           "comunicacao_id": 87108649,
-          "nome": "MARCO ANTONIO MENEZES",
+          "nome": "Parte Ficticia 10",
           "polo": "P"
         }
       ],
@@ -586,7 +586,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7002444-48.2021.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70024444820218220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116490000000000102245536",
@@ -605,7 +605,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87109172,
-          "nome": "REINALDO VIEIRA DE MIRANDA",
+          "nome": "Parte Ficticia 11",
           "polo": "P"
         }
       ],
@@ -618,7 +618,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7009890-10.2018.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70098901020188220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116494800000000102239762",
@@ -637,7 +637,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87109608,
-          "nome": "ORGANIZACAO DE APOIO A SISTEMAS INTEGRADOS DESENVOLVIMENTO SUSTENTAVEL - OASIS",
+          "nome": "Parte Ficticia 12",
           "polo": "P"
         }
       ],
@@ -650,7 +650,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7004523-97.2021.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70045239720218220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116503500000000102239763",
@@ -669,7 +669,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87109933,
-          "nome": "HERICKSON BRITO MALINI",
+          "nome": "Parte Ficticia 13",
           "polo": "P"
         }
       ],
@@ -682,7 +682,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7005005-45.2021.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70050054520218220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116511800000000102239802",
@@ -701,7 +701,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87110149,
-          "nome": "ADRIANA DE SOUZA",
+          "nome": "Parte Ficticia 14",
           "polo": "P"
         }
       ],
@@ -714,7 +714,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7011944-46.2018.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70119444620188220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116515900000000102240552",
@@ -738,7 +738,7 @@
         },
         {
           "comunicacao_id": 87110352,
-          "nome": "JOSE AMORIM DE OLIVEIRA",
+          "nome": "Parte Ficticia 15",
           "polo": "P"
         }
       ],
@@ -751,7 +751,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7001028-16.2019.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70010281620198220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116525100000000102245539",
@@ -770,12 +770,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87110618,
-          "nome": "JOELSON EUCLIDES PEREIRA",
+          "nome": "Parte Ficticia 16",
           "polo": "P"
         },
         {
           "comunicacao_id": 87110618,
-          "nome": "SONIA LEMOS DA ROSA",
+          "nome": "Parte Ficticia 17",
           "polo": "P"
         },
         {
@@ -793,7 +793,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 0008659-09.2014.8.22.0005 Classe: Execução Fiscal Assunto: Ausência de Cobrança Administrativa Prévia Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCU...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "00086590920148220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116552200000000102242893",
@@ -825,7 +825,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 0011518-61.2015.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "00115186120158220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116565100000000102239805",
@@ -857,8 +857,8 @@
           "updated_at": "2024-05-31T17:56:54",
           "advogado": {
             "id": 250843,
-            "nome": "MARIA LUIZA DE ALMEIDA",
-            "numero_oab": "200",
+            "nome": "Advogado Ficticio 9",
+            "numero_oab": "000",
             "uf_oab": "RO"
           }
         }
@@ -871,7 +871,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7012020-36.2019.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70120203620198220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116581200000000102242894",
@@ -890,12 +890,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87112434,
-          "nome": "PITERSON B. INACIO REPRESENTACOES - ME",
+          "nome": "Parte Ficticia 18",
           "polo": "P"
         },
         {
           "comunicacao_id": 87112434,
-          "nome": "PITERSON BASILIO INACIO",
+          "nome": "Parte Ficticia 19",
           "polo": "P"
         }
       ],
@@ -908,7 +908,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7012287-08.2019.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70122870820198220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053116591800000000102240556",
@@ -940,7 +940,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7012431-79.2019.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70124317920198220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117001800000000102245541",
@@ -959,7 +959,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87113357,
-          "nome": "PAULO ROBERTO SANDES SIQUEIRA",
+          "nome": "Parte Ficticia 20",
           "polo": "P"
         }
       ],
@@ -972,7 +972,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7000937-86.2020.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70009378620208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117011500000000102242895",
@@ -991,12 +991,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87113770,
-          "nome": "JL RADIADORES EIRELI - ME",
+          "nome": "Parte Ficticia 21",
           "polo": "P"
         },
         {
           "comunicacao_id": 87113770,
-          "nome": "LUIZ GONCALVES DA SILVA",
+          "nome": "Parte Ficticia 22",
           "polo": "P"
         }
       ],
@@ -1009,7 +1009,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7002070-66.2020.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70020706620208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117020200000000102240557",
@@ -1041,7 +1041,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7009994-31.2020.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70099943120208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117035600000000102240558",
@@ -1060,17 +1060,17 @@
       "destinatarios": [
         {
           "comunicacao_id": 87115173,
-          "nome": "EVANILDE AQUINO PIMENTEL REGISTRADO(A) CIVILMENTE COMO EVANILDE AQUINO PIMENTEL",
+          "nome": "Parte Ficticia 23",
           "polo": "A"
         },
         {
           "comunicacao_id": 87115173,
-          "nome": "M. P. MIRA - ME",
+          "nome": "Parte Ficticia 24",
           "polo": "P"
         },
         {
           "comunicacao_id": 87115173,
-          "nome": "MARCOS PACIFICO MIRA",
+          "nome": "Parte Ficticia 25",
           "polo": "P"
         }
       ],
@@ -1083,7 +1083,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7011152-24.2020.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70111522420208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117050800000000102242897",
@@ -1107,7 +1107,7 @@
         },
         {
           "comunicacao_id": 87115580,
-          "nome": "RAQUEL DE QUEIROZ LOPES APOLINARIO",
+          "nome": "Parte Ficticia 26",
           "polo": "P"
         }
       ],
@@ -1120,7 +1120,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7011161-83.2020.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70111618320208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117274500000000102239810",
@@ -1149,7 +1149,7 @@
         },
         {
           "comunicacao_id": 87120179,
-          "nome": "CLAUDIA DE AQUINO RIBEIRO",
+          "nome": "Parte Ficticia 27",
           "polo": "P"
         }
       ],
@@ -1162,7 +1162,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7011306-47.2017.8.22.0005 Classe: Execução Fiscal Assunto: Ausência de Cobrança Administrativa Prévia Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCU...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70113064720178220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117285200000000102240560",
@@ -1181,12 +1181,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87120199,
-          "nome": "J NASCIMENTO COSTA EIRELI - EPP",
+          "nome": "Parte Ficticia 28",
           "polo": "P"
         },
         {
           "comunicacao_id": 87120199,
-          "nome": "JESSICA NASCIMENTO COSTA",
+          "nome": "Parte Ficticia 29",
           "polo": "P"
         }
       ],
@@ -1199,7 +1199,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7002798-78.2018.8.22.0005 Classe: Execução Fiscal Assunto: Ausência de Cobrança Administrativa Prévia Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCU...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70027987820188220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117294200000000102242899",
@@ -1231,7 +1231,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7011175-67.2020.8.22.0005 Classe: Execução Fiscal Assunto: Ausência de Cobrança Administrativa Prévia Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCU...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70111756720208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117304600000000102239772",
@@ -1250,12 +1250,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87120235,
-          "nome": "LAUDICEIA RODRIGUES PAIVA",
+          "nome": "Parte Ficticia 30",
           "polo": "P"
         },
         {
           "comunicacao_id": 87120235,
-          "nome": "LAUDICEIA RODRIGUES PAIVA - ME",
+          "nome": "Parte Ficticia 31",
           "polo": "P"
         }
       ],
@@ -1268,7 +1268,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7011180-89.2020.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70111808920208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117322900000000102239773",
@@ -1287,7 +1287,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87120286,
-          "nome": "CHARLES CASIMIRO DE SA",
+          "nome": "Parte Ficticia 32",
           "polo": "P"
         }
       ],
@@ -1300,7 +1300,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7011203-35.2020.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70112033520208220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117331200000000102239811",
@@ -1324,7 +1324,7 @@
         },
         {
           "comunicacao_id": 87120295,
-          "nome": "JOSE DIAS NUNES",
+          "nome": "Parte Ficticia 33",
           "polo": "P"
         }
       ],
@@ -1337,7 +1337,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7012021-55.2018.8.22.0005 Classe: Execução Fiscal Assunto: Ausência de Cobrança Administrativa Prévia Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCU...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70120215520188220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117335400000000102240561",
@@ -1356,7 +1356,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87120309,
-          "nome": "CLAUDINEIA CAETANO DE ANDRADE",
+          "nome": "Parte Ficticia 34",
           "polo": "P"
         }
       ],
@@ -1369,7 +1369,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7012033-69.2018.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70120336920188220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117344100000000102245544",
@@ -1388,12 +1388,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87120507,
-          "nome": "DAVID DA SILVA SOUZA",
+          "nome": "Parte Ficticia 35",
           "polo": "P"
         },
         {
           "comunicacao_id": 87120507,
-          "nome": "DAVID DA SILVA SOUZA - ME",
+          "nome": "Parte Ficticia 36",
           "polo": "P"
         }
       ],
@@ -1406,7 +1406,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7012079-58.2018.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70120795820188220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117353400000000102239774",
@@ -1425,12 +1425,12 @@
       "destinatarios": [
         {
           "comunicacao_id": 87120614,
-          "nome": "F. P. DA SILVA - ME",
+          "nome": "Parte Ficticia 37",
           "polo": "P"
         },
         {
           "comunicacao_id": 87120614,
-          "nome": "FABIANO PEREIRA DA SILVA",
+          "nome": "Parte Ficticia 38",
           "polo": "P"
         }
       ],
@@ -1443,7 +1443,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7000975-35.2019.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70009753520198220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117361500000000102242901",
@@ -1462,7 +1462,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87120625,
-          "nome": "MARCILIO MATIAS DE SOUZA",
+          "nome": "Parte Ficticia 39",
           "polo": "P"
         },
         {
@@ -1480,7 +1480,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Ji-Paraná - 3ª Vara Cível",
       "idOrgao": 817,
-      "texto": "  PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  Tribunal de Justiça de Rondônia Ji-Paraná - 3ª Vara Cível Av. Brasil, 595, Bairro Nova Brasília - Ji-Paraná/RO  Contato: gabjip3civel@tjro.jus.br / 69 3411-2903  Número do processo: 7012158-37.2018.8.22.0005 Classe: Execução Fiscal Assunto: Dívida Ativa (Execução Fiscal) Polo Ativo: EXEQUENTE: MUNICIPIO DE JI-PARANA ADVOGADO DO EXEQUENTE: PROCURADORIA GERA...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70121583720188220005",
       "meio": "D",
       "link": "https://pjepg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24053117370900000000102245545",
@@ -1499,7 +1499,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87120657,
-          "nome": "IRACI ANALIA DA SILVA",
+          "nome": "Parte Ficticia 40",
           "polo": "P"
         }
       ],
@@ -1512,7 +1512,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Vara Criminal de Abaetetuba",
       "idOrgao": 1132,
-      "texto": "Processo nº 0003934-22.2019.8.14.0070. Autor: Ministério Público. Acusados: Paulo Cezar Trindade dos Santos, Cleberson Nascimento da Silva, Misael Vilhena de Oliveira, Franklin José Maciel Feio e Joana Vasconcelos de Alcântara. Cap. Penal – art. 288, §º único, do Código Penal Brasileiro e art. 33, caput, da Lei 11.343/06. SENTENÇA Vistos, etc. O Ministério Público do Estado do Pará ajuizou a prese...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "00039342220198140070",
       "meio": "D",
       "link": "https://pje.tjpa.jus.br:443/pje/Processo/ConsultaDocumento/listView.seam?x=24052414515887600000108321810",
@@ -1531,7 +1531,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87244061,
-          "nome": "DENILZA DE SOUZA TEIXEIRA",
+          "nome": "Parte Ficticia 41",
           "polo": "P"
         }
       ],
@@ -1544,8 +1544,8 @@
           "updated_at": "2024-06-02T10:01:58",
           "advogado": {
             "id": 150258,
-            "nome": "FORTUNATO GONCALVES DE CARVALHO",
-            "numero_oab": "27030",
+            "nome": "Parte Ficticia 42",
+            "numero_oab": "00000",
             "uf_oab": "PA"
           }
         },
@@ -1557,8 +1557,8 @@
           "updated_at": "2024-06-02T10:01:58",
           "advogado": {
             "id": 12725,
-            "nome": "DENILZA DE SOUZA TEIXEIRA",
-            "numero_oab": "8020",
+            "nome": "Parte Ficticia 41",
+            "numero_oab": "0000",
             "uf_oab": "PA"
           }
         }
@@ -1571,7 +1571,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "Vara Criminal de Abaetetuba",
       "idOrgao": 1132,
-      "texto": "Processo nº 0003934-22.2019.8.14.0070. Autor: Ministério Público. Acusados: Paulo Cezar Trindade dos Santos, Cleberson Nascimento da Silva, Misael Vilhena de Oliveira, Franklin José Maciel Feio e Joana Vasconcelos de Alcântara. Cap. Penal – art. 288, §º único, do Código Penal Brasileiro e art. 33, caput, da Lei 11.343/06. SENTENÇA Vistos, etc. O Ministério Público do Estado do Pará ajuizou a prese...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "00039342220198140070",
       "meio": "D",
       "link": "https://pje.tjpa.jus.br:443/pje/Processo/ConsultaDocumento/listView.seam?x=24052414515887600000108321810",
@@ -1590,7 +1590,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87244065,
-          "nome": "FORTUNATO GONCALVES DE CARVALHO",
+          "nome": "Parte Ficticia 42",
           "polo": "P"
         }
       ],
@@ -1603,8 +1603,8 @@
           "updated_at": "2024-06-02T10:01:58",
           "advogado": {
             "id": 12725,
-            "nome": "DENILZA DE SOUZA TEIXEIRA",
-            "numero_oab": "8020",
+            "nome": "Parte Ficticia 41",
+            "numero_oab": "0000",
             "uf_oab": "PA"
           }
         },
@@ -1616,8 +1616,8 @@
           "updated_at": "2024-06-02T10:01:58",
           "advogado": {
             "id": 150258,
-            "nome": "FORTUNATO GONCALVES DE CARVALHO",
-            "numero_oab": "27030",
+            "nome": "Parte Ficticia 42",
+            "numero_oab": "00000",
             "uf_oab": "PA"
           }
         }
@@ -1630,7 +1630,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "2ª Turma Recursal - Gabinete 02",
       "idOrgao": 42469,
-      "texto": "PODER JUDICIÁRIO DO ESTADO DE RONDÔNIA  2ª TURMA RECURSAL GABINETE 2 PROCESSO: 7004429-30.2022.8.22.0001 CLASSE: Recurso Inominado Cível REPRESENTANTES PROCESSUAIS: P. G. D. E. D. R., E. D. R., F. E. D. A. S. -. F. ADVOGADOS DOS REPRESENTANTES PROCESSUAIS: PROCURADORIA GERAL DO ESTADO DE RONDÔNIA, PROCURADORIA GERAL DO ESTADO DE RONDÔNIA RECORRIDO: M. N. D. S. A. ADVOGADOS DO RECORRIDO: MOISES NON...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "70044293020228220001",
       "meio": "D",
       "link": "https://pjesg.tjro.jus.br/Processo/ConsultaDocumento/listView.seam?x=24060119222400000000023982579",
@@ -1649,7 +1649,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87205275,
-          "nome": "MAYCON NIKSON DA SILVA ALMEIDA",
+          "nome": "Parte Ficticia 43",
           "polo": "P"
         }
       ],
@@ -1662,8 +1662,8 @@
           "updated_at": "2024-06-01T20:22:27",
           "advogado": {
             "id": 20483,
-            "nome": "THAIS SHEILA ALVES SANTIAGO",
-            "numero_oab": "4035",
+            "nome": "Advogado Ficticio 10",
+            "numero_oab": "0000",
             "uf_oab": "RO"
           }
         },
@@ -1675,8 +1675,8 @@
           "updated_at": "2024-06-01T20:22:27",
           "advogado": {
             "id": 10259,
-            "nome": "GILMARINHO LOBATO MUNIZ",
-            "numero_oab": "3823",
+            "nome": "Advogado Ficticio 11",
+            "numero_oab": "0000",
             "uf_oab": "RO"
           }
         },
@@ -1688,8 +1688,8 @@
           "updated_at": "2024-06-01T20:22:27",
           "advogado": {
             "id": 10258,
-            "nome": "MOISES NONATO DE SOUZA",
-            "numero_oab": "4337",
+            "nome": "Advogado Ficticio 12",
+            "numero_oab": "0000",
             "uf_oab": "RO"
           }
         }
@@ -1702,7 +1702,7 @@
       "tipoComunicacao": "Intimação",
       "nomeOrgao": "TJMG - 7ª CÂMARA CÍVEL",
       "idOrgao": 28264,
-      "texto": "TRIBUNAL DE JUSTIÇA DE MINAS GERAIS<br />7ª CÂMARA CÍVEL<br />EMBARGOS INFRINGENTES<br />DATA DE EXPEDIENTE: 24/05/2024<br /><br />Embargante(s) - ADILSON DE OLIVEIRA; Embargado(a)(s) - ESTADO    DE    MINAS    GERAIS; <br />Relator - Des(a). Peixoto Henriques<br />A íntegra do despacho/decisão poderá ser consultada no portal do TJMG - em Consultas\\Andamento Processual\\Todos Andamentos. ATENÇÃO: p...[truncado]",
+      "texto": "[texto omitido no sample: cita pessoas]\r\n",
       "numero_processo": "00126140920148130002",
       "meio": "D",
       "link": "https://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?tipoPesquisa2=1&txtProcesso=00126140920148130002&comrCodigo=0024&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&numero=20&select=1&tipoConsulta=1&natureza=0&ativoBaixado=X&listaProcessos=00126140920148130002",
@@ -1721,7 +1721,7 @@
       "destinatarios": [
         {
           "comunicacao_id": 87032507,
-          "nome": "ADILSON DE OLIVEIRA",
+          "nome": "Parte Ficticia 44",
           "polo": "A"
         },
         {
@@ -1739,8 +1739,8 @@
           "updated_at": "2024-05-31T12:09:24",
           "advogado": {
             "id": 690109,
-            "nome": "RAQUEL OLIVEIRA AMARAL",
-            "numero_oab": "99422",
+            "nome": "Advogado Ficticio 13",
+            "numero_oab": "00000",
             "uf_oab": "MG"
           }
         },
@@ -1752,8 +1752,8 @@
           "updated_at": "2024-05-31T12:09:24",
           "advogado": {
             "id": 717813,
-            "nome": "LUIZ MENDES DA COSTA",
-            "numero_oab": "145578",
+            "nome": "Advogado Ficticio 14",
+            "numero_oab": "000000",
             "uf_oab": "MG"
           }
         },
@@ -1765,8 +1765,8 @@
           "updated_at": "2024-05-31T12:09:24",
           "advogado": {
             "id": 679807,
-            "nome": "ALINE GUIMARAES FURLAN",
-            "numero_oab": "86522",
+            "nome": "Advogado Ficticio 15",
+            "numero_oab": "00000",
             "uf_oab": "MG"
           }
         }

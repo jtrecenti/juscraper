@@ -9,7 +9,14 @@ from typing import get_args
 import pytest
 from pydantic import ValidationError
 
-from juscraper.courts.tjes.schemas import ORDENACOES_POR_CORE, InputCJSGTJES, OrdenacaoCJPG, OrdenacaoCJSG
+from juscraper.courts.tjes.schemas import (
+    CAMPOS_POR_CORE,
+    ORDENACOES_POR_CORE,
+    InputCJPGTJES,
+    InputCJSGTJES,
+    OrdenacaoCJPG,
+    OrdenacaoCJSG,
+)
 
 
 @pytest.mark.parametrize("core", sorted(ORDENACOES_POR_CORE.keys() - {"pje1g"}))
@@ -39,3 +46,29 @@ def test_tjes_cjsg_core_fora_do_segundo_grau_aponta_o_cjpg(core):
 @pytest.mark.parametrize("core", sorted(ORDENACOES_POR_CORE.keys() - {"pje1g"}))
 def test_tjes_cjsg_core_de_segundo_grau_passa(core):
     assert InputCJSGTJES(pesquisa="x", core=core).core == core
+
+
+@pytest.mark.parametrize("core", sorted(CAMPOS_POR_CORE.keys() - {"pje1g"}))
+@pytest.mark.parametrize("filtro", ["relator", "orgao_julgador", "classe", "assunto", "jurisdicao"])
+def test_tjes_cjsg_aceita_so_os_filtros_do_core(core, filtro):
+    """O filtro que o core não tem viraria busca no texto no Solr; o schema o recusa."""
+    if filtro in CAMPOS_POR_CORE[core]:
+        assert getattr(InputCJSGTJES.model_validate({"pesquisa": "x", "core": core, filtro: "v"}), filtro) == "v"
+    else:
+        with pytest.raises(ValidationError, match=rf"{filtro} nao existe\(m\) no core '{core}'"):
+            InputCJSGTJES.model_validate({"pesquisa": "x", "core": core, filtro: "v"})
+
+
+def test_tjes_campos_por_core_sao_campos_do_schema():
+    """Toda chave de ``CAMPOS_POR_CORE`` é campo do schema que consulta o core."""
+    for core, campos in CAMPOS_POR_CORE.items():
+        schema = InputCJPGTJES if core == "pje1g" else InputCJSGTJES
+        assert set(campos) <= set(schema.model_fields), core
+
+
+def test_tjes_cjsg_nome_aparado_e_em_branco_sem_filtro():
+    """O nome sai aparado, e o em branco é sem filtro, também no core que não tem o campo."""
+    assert InputCJSGTJES(pesquisa="x", core="legado", classe="  ").classe is None
+    assert InputCJSGTJES(pesquisa="x", core="legado", orgao_julgador="TERCEIRA CÂMARA CÍVEL ").orgao_julgador == (
+        "TERCEIRA CÂMARA CÍVEL"
+    )

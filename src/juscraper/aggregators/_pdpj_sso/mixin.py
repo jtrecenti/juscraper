@@ -1,4 +1,4 @@
-"""Metodos de autenticacao que JusBR e PDPJ compartilham."""
+"""Métodos de autenticação que JusBR e PDPJ compartilham."""
 from __future__ import annotations
 
 import logging
@@ -18,11 +18,10 @@ logger = logging.getLogger(__name__)
 
 
 class PdpjSsoMixin:
-    """Login gov.br, cache e renovacao do token do SSO do PJe.
+    """Login gov.br, cache e renovação do token do SSO do PJe.
 
-    A classe concreta fornece ``session``, ``token``, ``auth(token)`` e
-    ``INPUT_AUTH_GOVBR``, e define em ``NOMES_ENV_TOKEN`` as variaveis de
-    ambiente que le, em ordem de precedencia.
+    A classe concreta fornece ``session``, ``token``, ``auth(token)`` e ``INPUT_AUTH_GOVBR``,
+    e lista em ``NOMES_ENV_TOKEN`` as variáveis de ambiente que lê, em ordem de precedência.
     """
 
     NOMES_ENV_TOKEN: ClassVar[tuple[str, ...]] = ("PDPJ_JWT",)
@@ -31,16 +30,19 @@ class PdpjSsoMixin:
     token: str | None
 
     def auth(self, token: str) -> bool:  # pragma: no cover - sobrescrito pelas classes concretas
-        """Valida ``token`` e o instala na sessao; cada scraper tem a sua validacao."""
+        """Valida ``token`` e o instala na sessão; cada raspador tem a sua validação."""
         raise NotImplementedError
 
-    def _instalar_credencial(self, credencial: CredencialPdpj, *, salvar_renovacao: bool) -> AuthPdpj:
-        """Poe a credencial na sessao, com renovacao quando ha refresh token.
+    def _check_auth(self) -> None:
+        """Exige uma credencial instalada antes das consultas."""
+        if not self.token:
+            raise RuntimeError(
+                "Autenticacao necessaria. Chame auth_govbr() para entrar pelo gov.br, auth(token) "
+                "com um JWT ja obtido, ou defina a variavel de ambiente PDPJ_JWT."
+            )
 
-        O cabecalho fixo da sessao continua sendo gravado para quem le
-        ``session.headers`` diretamente; quem manda na requisicao e o
-        :class:`AuthPdpj` em ``session.auth``.
-        """
+    def _instalar_credencial(self, credencial: CredencialPdpj, *, salvar_renovacao: bool) -> AuthPdpj:
+        """Põe a credencial na sessão (``session.auth`` e ``session.headers``), com renovação se há refresh."""
 
         def ao_renovar(nova: CredencialPdpj) -> None:
             self.token = nova.access_token
@@ -62,7 +64,7 @@ class PdpjSsoMixin:
         return auth
 
     def _carregar_credencial_padrao(self) -> None:
-        """Autentica com a primeira credencial valida do ambiente ou do cache."""
+        """Autentica com a primeira credencial válida do ambiente ou do cache."""
         encontrada = carregar_credencial_padrao(self.NOMES_ENV_TOKEN)
         if encontrada is None:
             return
@@ -103,7 +105,7 @@ class PdpjSsoMixin:
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            ExtraAusenteError: Quando falta o extra ``juscraper[govbr]``.
+            ExtraAusenteError: Quando falta o extra ``juscraper[navegador]``.
             RuntimeError: Quando não há navegador, a janela é fechada ou o
                 prazo acaba sem token.
             ValueError: Quando o token capturado é inválido ou já expirou.
@@ -139,15 +141,15 @@ class PdpjSsoMixin:
 
 
 def _salvar_sem_derrubar(credencial: CredencialPdpj) -> bool:
-    """Grava o cache; uma falha vira aviso, porque a credencial ja esta em uso.
-
-    Sem isso, um diretorio sem permissao de escrita derrubaria um login que deu
-    certo, ou a requisicao que disparou a renovacao.
-    """
+    """Grava o cache e diz se deu certo; a falha vira aviso, porque a credencial já está em uso."""
     try:
         caminho = salvar_credencial(credencial)
     except OSError as exc:
-        logger.warning("Nao foi possivel gravar o cache do token do PDPJ: %s", exc)
+        # Loga o erro de disco, nunca o token.
+        logger.warning(  # nosemgrep: python-logger-credential-disclosure
+            "Nao foi possivel gravar o cache do token do PDPJ: %s", exc,
+        )
         return False
-    logger.info("Token do PDPJ gravado em %s.", caminho)
+    # Loga o caminho do cache, nunca o token.
+    logger.info("Token do PDPJ gravado em %s.", caminho)  # nosemgrep: python-logger-credential-disclosure
     return True

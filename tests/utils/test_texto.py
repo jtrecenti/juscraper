@@ -1,8 +1,8 @@
-"""Testes de :mod:`juscraper.utils.texto`.
+"""Testes de :mod:`juscraper.common.texto`.
 
-:func:`~juscraper.utils.texto.para_ascii` substitui o ``unidecode``;
-:func:`~juscraper.utils.texto.sem_acento` é a fonte única da remoção de
-acentos, e :func:`~juscraper.utils.texto.chave_de_comparacao` a da chave
+:func:`~juscraper.common.texto.para_ascii` substitui o ``unidecode``;
+:func:`~juscraper.common.texto.sem_acento` é a fonte única da remoção de
+acentos, e :func:`~juscraper.common.texto.chave_de_comparacao` a da chave
 que compara o texto digitado com os nomes do portal; os dois gates no fim
 deste arquivo conferem isso.
 """
@@ -13,8 +13,9 @@ from collections.abc import Callable
 from typing import TypeGuard
 
 import pytest
+from unidecode import unidecode  # só no extra dev, como referência; o pacote não depende dele
 
-from juscraper.utils.texto import chave_de_comparacao, para_ascii, sem_acento
+from juscraper.common.texto import chave_de_comparacao, para_ascii, sem_acento
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
 
 #: Blocos em que ``para_ascii`` promete o mesmo resultado do ``unidecode``:
@@ -28,8 +29,6 @@ _COBERTOS = [
 
 
 def test_para_ascii_igual_ao_unidecode_nos_blocos_cobertos() -> None:
-    # O unidecode fica só no extra dev, como referência; o pacote não depende dele.
-    unidecode = pytest.importorskip("unidecode").unidecode
     diferentes = {ch: (para_ascii(ch), unidecode(ch)) for ch in _COBERTOS if para_ascii(ch) != unidecode(ch)}
     assert diferentes == {}
 
@@ -114,11 +113,11 @@ def test_chave_de_comparacao(texto: str, esperado: str) -> None:
 
 
 def _fora_de_utils_texto(predicado: Callable[[ast.AST], TypeGuard[ast.expr | ast.stmt]]) -> list[str]:
-    """``modulo:linha`` de cada nó do pacote, fora de ``utils/texto.py``, em que ``predicado`` vale."""
+    """``modulo:linha`` de cada nó do pacote, fora de ``common/texto.py``, em que ``predicado`` vale."""
     return [
         f"{modulo}:{no.lineno}"
         for modulo, arvore in arvores_do_pacote().items()
-        if modulo != "utils/texto.py"
+        if modulo != "common/texto.py"
         for no in nos_da_arvore(arvore)
         if predicado(no)
     ]
@@ -163,7 +162,7 @@ def _tira_acento_a_mao(no: ast.AST) -> TypeGuard[ast.Call | ast.Attribute | ast.
 
 
 def test_decomposicao_unicode_so_em_utils_texto() -> None:
-    """A remoção de acento (NFD, NFKD, ``combining``, tabela de letras) só aparece em ``utils/texto.py``.
+    """A remoção de acento (NFD, NFKD, ``combining``, tabela de letras) só aparece em ``common/texto.py``.
 
     Remover acento é :func:`sem_acento` (NFD, mantém "ª" e "º"); levar a ASCII
     é :func:`para_ascii` (NFKD). A mesma remoção já esteve escrita à mão no
@@ -184,7 +183,7 @@ def _chave_de_comparacao_a_mao(no: ast.AST) -> TypeGuard[ast.Call]:
 def test_chave_de_comparacao_so_em_utils_texto() -> None:
     """Comparar texto sem caixa nem acento é :func:`chave_de_comparacao`, não ``casefold``/``lower`` à mão.
 
-    Todo ``casefold`` fora de ``utils/texto.py`` é reprovado; o ``lower``, só
+    Todo ``casefold`` fora de ``common/texto.py`` é reprovado; o ``lower``, só
     quando ``para_ascii`` ou ``sem_acento`` está na mesma expressão
     (``para_ascii(x).strip().lower()``, ``" ".join(sem_acento(x).split()).lower()``).
     O gate pega as formas óbvias: um ``lower`` em outra linha, ou sem tirar

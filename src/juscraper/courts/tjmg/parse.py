@@ -4,13 +4,15 @@ from __future__ import annotations
 import re
 from datetime import date
 from html import unescape
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
+from juscraper.common.cnj import CNJ_FORMATADO_RE
+from juscraper.common.datas import ler_data_br
+from juscraper.common.texto import clean_html, html_para_texto
 from juscraper.core.exceptions import BuscaRecusadaError, HTTPSemanticError
-from juscraper.core.parse_utils import clean_html, coerce_br_date_columns, html_para_texto, ler_data_br
-from juscraper.utils.cnj import CNJ_FORMATADO_RE
+from juscraper.core.tabelas import coerce_br_date_columns
 
 _INTERNAL_RE = re.compile(r"(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})")
 _TIPO_RE = re.compile(r"\d+\s*-\s*Processo:\s*([^<\n]+?)(?:<br|</)", re.IGNORECASE)
@@ -41,8 +43,9 @@ _CATEGORIA_RE = re.compile(
     r"<td>([^<]+?):</td>\s*<td><a ([^>]*)>(\d+) documento\(s\) encontrado\(s\)</a>",
     re.IGNORECASE,
 )
-# A busca comum com resultados demais: "Sua pesquisa encontrou muitos resultados (11.170) e não pode ser exibida".
-MUITOS_RESULTADOS_RE = re.compile(r"muitos resultados\s*\(([\d.,]+)\)", re.IGNORECASE)
+# A busca comum com resultados demais, no aviso da página no lugar da lista: "Sua pesquisa encontrou muitos
+# resultados (11.170) e não pode ser exibida". Só no aviso: a ementa que cite a expressão não é a recusa.
+MUITOS_RESULTADOS_RE = re.compile(r'<p class="aviso">[^<]*?muitos resultados\s*\(([\d.,]+)\)', re.IGNORECASE)
 _HREF_RE = re.compile(r"""href=["']([^"']*)["']""", re.IGNORECASE)
 _PROC_ID_RE = re.compile(
     r"procAno=(\d+)&procCodigo=(\d+)&procCodigoOrigem=(\d+)"
@@ -65,12 +68,14 @@ class TJMGBuscaSemListaError(HTTPSemanticError):
     """
 
 
-def listas_da_busca_categorizada(html: str) -> list[tuple[str, dict[str, str]]]:
+def listas_da_busca_categorizada(html: str) -> list[tuple[str, dict[str, list[str]]]]:
     """``(categoria, parâmetros do link)`` de cada lista da busca categorizada.
 
     Vazia quando ``html`` não é a busca categorizada. Os parâmetros são os da
-    query do link, como ``{"excluirRepetitivos": "true", ...}`` para os
-    acórdãos e ``{"listaClasse": "600", ...}`` para os de repetitivos.
+    query do link, cada um com todos os valores, na ordem: como
+    ``{"excluirRepetitivos": ["true"], ...}`` para os acórdãos e
+    ``{"listaClasse": ["600"], ...}`` para os de repetitivos. O link repete os
+    filtros de lista da busca (``listaClasse=8&listaClasse=600``, 18/12/2026).
     """
     if not _CATEGORIZADA_RE.search(html):
         return []
@@ -78,7 +83,7 @@ def listas_da_busca_categorizada(html: str) -> list[tuple[str, dict[str, str]]]:
     for nome, atributos, _ in _CATEGORIA_RE.findall(html):
         href = _HREF_RE.search(atributos)
         link = href.group(1) if href else ""
-        listas.append((clean_html(nome) or nome, dict(parse_qsl(urlsplit(unescape(link)).query))))
+        listas.append((clean_html(nome) or nome, parse_qs(urlsplit(unescape(link)).query)))
     return listas
 
 
@@ -107,7 +112,7 @@ def _busca_sem_lista(html: str) -> str | None:
 def total_de_muitos_resultados(html: str) -> int | None:
     """O total da busca comum que o portal recusa por ter resultados demais ("muitos resultados (N)").
 
-    ``None`` quando ``html`` não é essa página. O ``N`` é o total real:
+    ``None`` quando ``html`` não traz esse aviso (``p.aviso``) no lugar da lista. O ``N`` é o total real:
     medido em 30/11/2026, os 11.170 de "dano moral" de 01/01 a 31/03/2025 são a
     soma das buscas de cada mês (1.905, 5.124 e 4.141).
     """
@@ -130,12 +135,11 @@ def levantar_se_muitos_resultados(html: str) -> None:
     ``cjsg`` com ``paginas=None`` e ``auto_chunk=True`` não chega aqui: divide a
     busca por data de julgamento.
     """
-    if "muitos resultados" not in html:
-        return
     total = total_de_muitos_resultados(html)
-    tem = f"tem {total} resultados" if total is not None else "tem resultados demais"
+    if total is None:
+        return
     raise ValueError(
-        f"TJMG: a busca {tem}, mais do que o portal lista (\"muitos resultados\"). Com paginas=None e "
+        f"TJMG: a busca tem {total} resultados, mais do que o portal lista (\"muitos resultados\"). Com paginas=None e "
         "auto_chunk=True (o padrão), o cjsg divide a busca por data de julgamento e a baixa inteira; ou "
         "restrinja a busca por data_julgamento_inicio/data_julgamento_fim ou pelos termos."
     )

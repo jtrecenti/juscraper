@@ -1,5 +1,5 @@
-"""
-Integration tests for TJSP CJSG functionality.
+"""Integration tests for TJSP CJSG functionality.
+
 These tests actually hit the TJSP website and may be slow.
 
 A página 1 de ``'direito'`` com os defaults (``baixar_sg=True``,
@@ -8,11 +8,21 @@ módulo, nas fixtures ``direito_pagina_1`` e ``direito_tres_paginas``; cada
 teste com outro termo ou filtro faz a sua busca.
 """
 import re
+from functools import partial
 
 import pandas as pd
 import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
+from tests._cjsg_integracao import (
+    FiltrosDoCjsgEsaj,
+    conferir_colegio_recursal,
+    conferir_filtro_de_lista,
+    conferir_lista_de_comarcas,
+)
+
+COMARCAS = ((94, 'Brodowski'), (1, 'Adamantina'))
+"""As comarcas de :meth:`TestCJSGIntegration.test_cjsg_comarca_filtra`: (id de ``listar_comarcas()``, nome)."""
 
 NUMERO_RECURSO = '1507541-25.2025.8.26.0425'
 
@@ -45,17 +55,6 @@ class TestCJSGIntegration:
         assert isinstance(results, pd.DataFrame)
         assert len(results) >= 0  # May have 0 or more results
 
-    def test_cjsg_with_filters(self):
-        """Test CJSG search with various filters."""
-        # Test with ementa filter
-        results = self.scraper.cjsg(
-            pesquisa='contrato',
-            ementa='consumidor',
-            paginas=range(1, 2)
-        )
-
-        assert isinstance(results, pd.DataFrame)
-
     @pytest.mark.parametrize('numero', [NUMERO_RECURSO, re.sub(r'\D', '', NUMERO_RECURSO)])
     def test_cjsg_numero_recurso(self, numero):
         """``numero_recurso`` (``dados.nuProcOrigem``) traz só o recurso pedido, com ou sem máscara."""
@@ -84,27 +83,12 @@ class TestCJSGIntegration:
         if len(results) > 0:
             assert 'ementa' in results.columns or len(results.columns) > 0
 
-    def test_cjsg_tipo_decisao(self, direito_pagina_1):
-        """Test CJSG with different decision types."""
-        # Test acordao (o default, na fixture)
-        assert isinstance(direito_pagina_1, pd.DataFrame)
-
-        # Test monocratica
-        results_monocratica = self.scraper.cjsg(
-            'direito',
-            tipo_decisao='monocratica',
-            paginas=range(1, 2)
+    def test_cjsg_baixar_sg(self, direito_pagina_1):
+        """``baixar_sg=False`` traz só o colégio recursal, e ``True`` (o default, na fixture), nenhum órgão dele."""
+        conferir_colegio_recursal(
+            self.scraper.cjsg('direito', baixar_sg=False, paginas=1)['orgao_julgador'],
+            direito_pagina_1['orgao_julgador'],
         )
-        assert isinstance(results_monocratica, pd.DataFrame)
-
-    def test_cjsg_baixar_sg_option(self, direito_pagina_1):
-        """Test CJSG with baixar_sg option."""
-        # Test with baixar_sg=True (default, na fixture)
-        assert isinstance(direito_pagina_1, pd.DataFrame)
-
-        # Test with baixar_sg=False
-        results_no_sg = self.scraper.cjsg('direito', baixar_sg=False, paginas=range(1, 2))
-        assert isinstance(results_no_sg, pd.DataFrame)
 
     def test_cjsg_date_filters(self):
         """Test CJSG with date filters."""
@@ -117,16 +101,20 @@ class TestCJSGIntegration:
         )
         assert isinstance(results, pd.DataFrame)
 
-    @pytest.mark.skip(reason="May fail if no results found - test structure validation")
-    def test_cjsg_no_results_handling(self):
-        """Test CJSG behavior when no results are found."""
-        # Use a very specific search that likely returns no results
-        results = self.scraper.cjsg(
-            'xyzabc123nonexistentsearchterm456',
-            paginas=range(1, 2)
+    def test_cjsg_comarca_filtra(self):
+        """Brodowski (94) traz só Brodowski (#1098: ia o estado inteiro, ~38 mil acórdãos); com Adamantina (1), soma."""
+        conferir_filtro_de_lista(
+            partial(
+                self.scraper.cjsg, '', assunto=3608,
+                data_julgamento_inicio='01/01/2025', data_julgamento_fim='31/12/2025',
+            ),
+            'comarca',
+            COMARCAS,
         )
-        # Should return empty DataFrame, not raise exception
-        assert isinstance(results, pd.DataFrame)
+
+    def test_listar_comarcas(self):
+        """Os ids de :meth:`test_cjsg_comarca_filtra` saem de ``listar_comarcas()``, com o nome."""
+        conferir_lista_de_comarcas(self.scraper, COMARCAS)
 
     def test_cjsg_result_structure(self, direito_pagina_1):
         """Test that CJSG results have expected structure."""
@@ -138,3 +126,23 @@ class TestCJSGIntegration:
             # Check that expected columns exist
             # Note: columns may vary, but 'ementa' should be present
             assert 'ementa' in results.columns or len(results.columns) > 0
+
+
+@pytest.mark.integration
+class TestFiltrosDoCJSGTJSP(FiltrosDoCjsgEsaj):
+    """Ids conferidos em 22/12/2026; os dois assuntos têm o mesmo nome em ramos diferentes da árvore.
+
+    O total do TJSP muda entre duas consultas iguais: em 22/12/2026, na janela
+    destes testes, a Apelação Cível deu 7.966 e, um minuto depois, 7.967, e a
+    lista das duas classes, 9.616 e 9.621. A janela é de 15 dias, e não os
+    seis meses dos outros eSAJ, em que os totais passam de 100 mil.
+    """
+
+    janela = ("01/06/2025", "15/06/2025")
+    folga_da_soma = 0.01
+    assuntos = (("10433", "Indenização por Dano Moral"), ("7779", "Indenização por Dano Moral"))
+    orgaos = (("0-3", "2ª Câmara de Direito Privado"), ("0-1149", "1ª Câmara Reservada de Direito Empresarial"))
+
+    @pytest.fixture
+    def scraper(self, tjsp: TJSPScraper) -> TJSPScraper:
+        return tjsp

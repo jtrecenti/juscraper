@@ -10,14 +10,13 @@ of date ranges.
 """
 
 import pandas as pd
-import pytest
 import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -34,16 +33,21 @@ def _add_post_no_results(expected_payload: dict) -> None:
 
 @responses.activate
 def test_cjsg_all_filters_land_in_body(mocker):
-    """Every TJPB public filter must reach the JSON body."""
+    """Todo filtro público chega ao corpo JSON, no campo que o portal filtra.
+
+    Valores reais do portal (17/12/2026): classe 50 (Apelação Cível), órgão 6
+    (1ª Câmara Cível), relator 18. O número do processo vai em ``nr_processo``;
+    com ``nr_rocesso``, como ia até então, o servidor devolvia a busca sem o filtro.
+    """
     mocker.patch("time.sleep")
     add_get_classes()
     _add_post_no_results(build_cjsg_payload(
         InputCJSGTJPB(
             pesquisa="dano moral",
-            numero_processo="0000000-00.0000.0.00.0000",
-            id_classe="C123",
-            id_orgao_julgador="O456",
-            id_relator="R789",
+            numero_processo="0815435-18.2022.8.15.0001",
+            id_classe="50",
+            id_orgao_julgador="6",
+            id_relator="18",
             id_origem="2",
             data_julgamento_inicio="2024-01-01",
             data_julgamento_fim="2024-03-31",
@@ -55,10 +59,10 @@ def test_cjsg_all_filters_land_in_body(mocker):
     df = jus.scraper("tjpb").cjsg(
         "dano moral",
         paginas=1,
-        numero_processo="0000000-00.0000.0.00.0000",
-        id_classe="C123",
-        id_orgao_julgador="O456",
-        id_relator="R789",
+        numero_processo="0815435-18.2022.8.15.0001",
+        id_classe="50",
+        id_orgao_julgador="6",
+        id_relator="18",
         id_origem="2",
         decisoes=True,
         data_julgamento_inicio="2024-01-01",
@@ -72,10 +76,10 @@ def test_cjsg_all_filters_land_in_body(mocker):
         "jurisprudencia": {
             "ementa": "dano moral",
             "teor": "",
-            "nr_rocesso": "0000000-00.0000.0.00.0000",
-            "id_classe_judicial": "C123",
-            "id_orgao_julgador": "O456",
-            "id_relator": "R789",
+            "nr_processo": "0815435-18.2022.8.15.0001",
+            "id_classe_judicial": "50",
+            "id_orgao_julgador": "6",
+            "id_relator": "18",
             "dt_inicio": "01/01/2024",
             "dt_fim": "31/03/2024",
             "id_origem": "2",
@@ -83,32 +87,3 @@ def test_cjsg_all_filters_land_in_body(mocker):
         },
         "page": 1,
     }
-
-
-def test_cjsg_data_publicacao_kwarg_raises():
-    """TJPB backend nao expoe filtro de data de publicacao;
-    :class:`InputCJSGTJPB` so herda :class:`DataJulgamentoMixin`, entao
-    ``data_publicacao_*`` deve cair como ``extra_forbidden`` -> ``TypeError``
-    em vez de silently drop (refs #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpb").cjsg,
-        "data_publicacao_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
-
-    No ``cjsg``, o alias de data também não alimenta mais o pós-filtro local de
-    ``data_julgamento``: chega ao schema e é recusado.
-    """
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjpb"), metodo),
-        [*ALIASES_REMOVIDOS, "nr_processo", "id_classe_judicial"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJPBScraper.{metodo}()",
-    )

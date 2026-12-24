@@ -10,31 +10,18 @@ import pandas as pd
 import pytest
 import responses
 from pydantic import ValidationError
-from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, PastaRecusadaError
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, build_modal_params
 from juscraper.courts.stm.modais import COLUNAS_MODAIS, MODAL_URL, TIPOS_MODAL
 from juscraper.courts.stm.parse import cjsg_parse_manager
-from tests._helpers import avisos_de_falha, load_sample, load_sample_bytes, params_enviados
+from tests._helpers import avisos_de_falha, load_sample, params_enviados
+from tests.stm._cjsg import add_page
+from tests.stm._modais_contract import ID, registrar_modal
 
-ID = "fde435a51e657229ddd7f670b2a704e3"  # o acórdão de cjsg/single_page.html
 ID_VAZIO = "00a29c68e4e2bb49470a658c15b12c02"
 ID_SEM_NOTAS = "0005e6ecf99453537a4916ce814ccadd"
 ID_C1 = "0194b2f138c49034dbff62434598e666"
-
-
-def _modal(id_documento: str, tipo: str, sample: str | None = None, **kwargs) -> None:
-    if sample is not None:
-        kwargs["body"] = load_sample_bytes("stm", f"modais/{sample}")
-    responses.add(
-        responses.GET,
-        MODAL_URL,
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_modal_params("jurisprudencia", id_documento, tipo))],
-        **kwargs,
-    )
 
 
 def _pedidos() -> list[tuple[str, str]]:
@@ -86,15 +73,9 @@ def test_cjsg_sem_resultados_tem_a_coluna_modais():
 @responses.activate
 def test_baixar_modais_do_cjsg(stm):
     """Do DataFrame do cjsg: um pedido por botão do painel, com o texto limpo e o HTML bruto."""
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("stm", "cjsg/single_page.html"),
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_cjsg_params("0000088-44.2014.7.07.0007", 1, "numero"))],
-    )
+    add_page("0000088-44.2014.7.07.0007", buscar_em="numero")
     for tipo in TIPOS_MODAL:
-        _modal(ID, tipo, f"{tipo}.html")
+        registrar_modal(ID, tipo, f"{tipo}.html")
     acordaos = stm.cjsg("0000088-44.2014.7.07.0007", buscar_em="numero")
 
     df = stm.baixar_modais(acordaos)
@@ -118,7 +99,7 @@ def test_so_pede_os_modais_que_o_painel_oferece(stm):
     """Com a coluna ``modais``, o acórdão só com indexação gera um pedido, e não três."""
     acordaos = _cjsg("modais_so_indexacao.html")
     id_documento = acordaos["id_documento"].iloc[0]
-    _modal(id_documento, "thesaurus", "thesaurus.html")
+    registrar_modal(id_documento, "thesaurus", "thesaurus.html")
 
     df = stm.baixar_modais(acordaos)
 
@@ -128,7 +109,7 @@ def test_so_pede_os_modais_que_o_painel_oferece(stm):
 
 @responses.activate
 def test_tipos_escolhe_os_modais(stm):
-    _modal(ID, "notas", "notas.html")
+    registrar_modal(ID, "notas", "notas.html")
 
     df = stm.baixar_modais(_cjsg("single_page.html"), tipos=["notas"])
 
@@ -142,7 +123,7 @@ def test_modal_vazio_e_pedido_de_novo_e_sai_vazio(stm):
 
     O aviso dos vazios sai à parte, como nas movimentações, e não o das falhas.
     """
-    _modal(ID_VAZIO, "notas", "notas_vazio.html")
+    registrar_modal(ID_VAZIO, "notas", "notas_vazio.html")
 
     with pytest.warns(UserWarning, match=r"sem texto a 1 modal\(is\) \(notas de 00a29c68") as avisos:
         df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
@@ -159,8 +140,8 @@ def test_modal_vazio_e_pedido_de_novo_e_sai_vazio(stm):
 @responses.activate
 def test_modal_vazio_que_volta_com_texto_na_segunda_vez(stm):
     """A resposta vazia pode ser erro passageiro: a segunda tentativa vale."""
-    _modal(ID, "notas", "notas_vazio.html")
-    _modal(ID, "notas", "notas.html")
+    registrar_modal(ID, "notas", "notas_vazio.html")
+    registrar_modal(ID, "notas", "notas.html")
 
     df = stm.baixar_modais([ID], tipos=["notas"])
 
@@ -172,7 +153,7 @@ def test_modal_vazio_que_volta_com_texto_na_segunda_vez(stm):
 @responses.activate
 def test_modal_so_com_tags_tambem_e_pedido_de_novo(stm):
     """``<br/>`` sem texto é modal vazio como o só de tabulações: pedido mais uma vez, sai ``vazio``."""
-    _modal(ID_VAZIO, "notas", body="<br/>\t\t")
+    registrar_modal(ID_VAZIO, "notas", body="<br/>\t\t")
 
     with pytest.warns(UserWarning, match="sem texto"):
         df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
@@ -185,8 +166,8 @@ def test_modal_so_com_tags_tambem_e_pedido_de_novo(stm):
 @responses.activate
 def test_modal_vazio_que_volta_sem_corpo_continua_vazio(stm):
     """O modal veio só com espaços e, na segunda rodada, sem corpo: ele existe, e a linha sai ``vazio``."""
-    _modal(ID_VAZIO, "notas", "notas_vazio.html")
-    _modal(ID_VAZIO, "notas", "notas_ausente.html")
+    registrar_modal(ID_VAZIO, "notas", "notas_vazio.html")
+    registrar_modal(ID_VAZIO, "notas", "notas_ausente.html")
 
     with pytest.warns(UserWarning, match="sem texto a 1 modal") as avisos:
         df = stm.baixar_modais([ID_VAZIO], tipos=["notas"])
@@ -204,10 +185,10 @@ def test_falha_passageira_e_uma_resposta_sem_corpo_nao_viram_nao_encontrado(stm)
 
     ``nao_encontrado`` é definitivo, e a retomada não pediria mais o modal.
     """
-    _modal(ID_SEM_NOTAS, "notas", status=503)
-    _modal(ID_SEM_NOTAS, "notas", status=503)
-    _modal(ID_SEM_NOTAS, "notas", status=503)
-    _modal(ID_SEM_NOTAS, "notas", "notas_ausente.html")
+    registrar_modal(ID_SEM_NOTAS, "notas", status=503)
+    registrar_modal(ID_SEM_NOTAS, "notas", status=503)
+    registrar_modal(ID_SEM_NOTAS, "notas", status=503)
+    registrar_modal(ID_SEM_NOTAS, "notas", "notas_ausente.html")
 
     with pytest.warns(UserWarning, match="sem texto a 1 modal") as avisos:
         df = stm.baixar_modais([ID_SEM_NOTAS], tipos=["notas"])
@@ -220,7 +201,7 @@ def test_falha_passageira_e_uma_resposta_sem_corpo_nao_viram_nao_encontrado(stm)
 @responses.activate
 def test_aspas_do_windows_1252_saem_como_caracteres_no_texto(stm):
     """O modal traz os controles C1 U+0093 e U+0094 no lugar de “l”; ``texto`` sai com as aspas, ``html`` como veio."""
-    _modal(ID_C1, "referencia_legislativa", "referencia_legislativa_c1.html")
+    registrar_modal(ID_C1, "referencia_legislativa", "referencia_legislativa_c1.html")
 
     linha = stm.baixar_modais([ID_C1], tipos=["referencia_legislativa"]).iloc[0]
 
@@ -232,7 +213,7 @@ def test_aspas_do_windows_1252_saem_como_caracteres_no_texto(stm):
 @responses.activate
 def test_modal_sem_corpo_sai_nao_encontrado_com_aviso(stm):
     """O acórdão sem o modal: o portal responde sem corpo, nas duas vezes; a linha sai ``nao_encontrado``."""
-    _modal(ID_SEM_NOTAS, "notas", "notas_ausente.html")
+    registrar_modal(ID_SEM_NOTAS, "notas", "notas_ausente.html")
 
     with pytest.warns(UserWarning, match=r"nao_encontrado: o portal respondeu sem corpo"):
         df = stm.baixar_modais(ID_SEM_NOTAS, tipos=["notas"])
@@ -246,9 +227,9 @@ def test_modal_sem_corpo_sai_nao_encontrado_com_aviso(stm):
 
 @responses.activate
 def test_falha_de_um_modal_nao_derruba_o_lote(stm):
-    _modal(ID, "referencia_legislativa", status=404)
-    _modal(ID, "notas", "notas.html")
-    _modal(ID, "thesaurus", "thesaurus.html")
+    registrar_modal(ID, "referencia_legislativa", status=404)
+    registrar_modal(ID, "notas", "notas.html")
+    registrar_modal(ID, "thesaurus", "thesaurus.html")
 
     with pytest.warns(UserWarning, match=r"1 consulta\(s\) de modal falharam.*referencia_legislativa de fde435"):
         df = stm.baixar_modais([ID])
@@ -260,7 +241,7 @@ def test_falha_de_um_modal_nao_derruba_o_lote(stm):
 
 @responses.activate
 def test_pagina_inteira_no_lugar_do_modal_e_resposta_inesperada(stm):
-    _modal(ID, "notas", body="<!DOCTYPE html><html><body>Erro</body></html>")
+    registrar_modal(ID, "notas", body="<!DOCTYPE html><html><body>Erro</body></html>")
 
     with pytest.warns(UserWarning, match="resposta_inesperada"):
         df = stm.baixar_modais([ID], tipos=["notas"])
@@ -271,7 +252,7 @@ def test_pagina_inteira_no_lugar_do_modal_e_resposta_inesperada(stm):
 @responses.activate
 def test_bloqueio_do_waf_encerra_o_lote(stm):
     """A página do WAF no modal encerra o lote: os modais seguintes saem ``bloqueio_anti_bot`` sem pedido."""
-    _modal(ID, "referencia_legislativa", body=load_sample("stm", "cjsg/waf_rejected.html"))
+    registrar_modal(ID, "referencia_legislativa", body=load_sample("stm", "cjsg/waf_rejected.html"))
 
     with pytest.warns(BloqueioAntiBotWarning):
         df = stm.baixar_modais([ID, ID_VAZIO])
@@ -285,15 +266,15 @@ def test_bloqueio_do_waf_encerra_o_lote(stm):
 def test_retomada_pede_so_o_que_falta(stm, tmp_path):
     """A falha passageira fica na pasta; a segunda chamada pede só esse modal, e a tabela junta os três."""
     pasta = tmp_path / "modais"
-    _modal(ID, "referencia_legislativa", "referencia_legislativa.html")
-    _modal(ID, "notas", status=404)
-    _modal(ID, "thesaurus", "thesaurus.html")
+    registrar_modal(ID, "referencia_legislativa", "referencia_legislativa.html")
+    registrar_modal(ID, "notas", status=404)
+    registrar_modal(ID, "thesaurus", "thesaurus.html")
     with pytest.warns(UserWarning, match="http_404"):
         primeira = stm.baixar_modais([ID], retomada=pasta)
     assert primeira["motivo_falha"].tolist() == [None, "http_404", None]
     responses.reset()
 
-    _modal(ID, "notas", "notas.html")
+    registrar_modal(ID, "notas", "notas.html")
     df = stm.baixar_modais([ID], retomada=pasta)
 
     assert _pedidos() == [(ID, "notas")]
@@ -304,7 +285,7 @@ def test_retomada_pede_so_o_que_falta(stm, tmp_path):
 
 @responses.activate
 def test_retomada_com_outra_entrada_e_recusada(stm, tmp_path):
-    _modal(ID, "notas", "notas.html")
+    registrar_modal(ID, "notas", "notas.html")
     stm.baixar_modais([ID], tipos=["notas"], retomada=tmp_path)
 
     with pytest.raises(PastaRecusadaError):
@@ -315,9 +296,9 @@ def test_retomada_com_outra_entrada_e_recusada(stm, tmp_path):
 @responses.activate
 def test_retomada_aceita_os_mesmos_tipos_em_outra_ordem(stm, tmp_path):
     """``tipos`` em outra ordem, repetido ou com os três é a mesma coleta: a pasta é aceita, sem pedido novo."""
-    _modal(ID, "referencia_legislativa", "referencia_legislativa.html")
-    _modal(ID, "notas", "notas.html")
-    _modal(ID, "thesaurus", "thesaurus.html")
+    registrar_modal(ID, "referencia_legislativa", "referencia_legislativa.html")
+    registrar_modal(ID, "notas", "notas.html")
+    registrar_modal(ID, "thesaurus", "thesaurus.html")
     stm.baixar_modais([ID], retomada=tmp_path)
 
     df = stm.baixar_modais([ID], tipos=["thesaurus", "notas", "notas", "referencia_legislativa"], retomada=tmp_path)

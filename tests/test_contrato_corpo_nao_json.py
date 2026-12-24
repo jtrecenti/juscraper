@@ -21,8 +21,7 @@ from juscraper.courts.tjrn.download import BASE_URL as TJRN_URL
 from juscraper.courts.tjro.download import BASE_URL as TJRO_URL
 from juscraper.courts.tjto.download import EMENTA_URL as TJTO_EMENTA_URL
 from tests._helpers import chamadas_para
-from tests.tjmt.test_cjsg_contract import API_URL as TJMT_URL
-from tests.tjmt.test_cjsg_contract import _add_config as add_config_tjmt
+from tests.tjmt._cjsg_contract import API_URL as TJMT_URL
 from tests.tjpb._helpers import add_get_classes
 
 HTML = "<html><body>Sistema indisponivel</body></html>"
@@ -49,11 +48,6 @@ def _contar_stf(scraper):
     return scraper.contar_decisoes("dano moral")
 
 
-def _cjsg_tjmt(scraper):
-    add_config_tjmt()  # a URL da API e o token vêm dos scripts do portal
-    return _cjsg(scraper)
-
-
 def _ementa(scraper):
     return scraper.cjsg_ementa("uuid-de-teste")
 
@@ -65,7 +59,7 @@ def _ementa(scraper):
         ("stf", responses.POST, STF_URL, _contar_stf),
         ("tjba", responses.POST, TJBA_URL, _cjsg),
         ("tjdft", responses.POST, TJDFT_URL, _cjsg),
-        ("tjmt", responses.GET, TJMT_URL, _cjsg_tjmt),
+        ("tjmt", responses.GET, TJMT_URL, _cjsg),
         ("tjpa", responses.POST, TJPA_URL, _cjsg),
         ("tjpb", responses.POST, TJPB_URL, _cjsg_tjpb),
         ("tjrn", responses.POST, TJRN_URL, _cjsg),
@@ -92,7 +86,7 @@ _SEM_EXPECT_JSON = [
     ("tjba", responses.POST, TJBA_URL, _cjsg),
     ("tjdft", responses.POST, TJDFT_URL, _cjsg),
     ("tjes", responses.GET, TJES_URL, _cjsg),
-    ("tjmt", responses.GET, TJMT_URL, _cjsg_tjmt),
+    ("tjmt", responses.GET, TJMT_URL, _cjsg),
     ("tjpa", responses.POST, TJPA_URL, _cjsg),
     ("tjpb", responses.POST, TJPB_URL, _cjsg_tjpb),
     ("tjrn", responses.POST, TJRN_URL, _cjsg),

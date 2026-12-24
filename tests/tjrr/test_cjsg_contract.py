@@ -8,7 +8,7 @@ distinguishes requests by HTTP method and body shape:
    the form body.
 2. ``POST /index.xhtml`` form-urlencoded — initial search (page 1
    inline). Body carries every form default plus ``pesquisa``,
-   ``ViewState``, dates, ``orgao_julgador``/``especie`` lists.
+   ``ViewState``, dates, ``orgao_julgador`` list.
 3. ``POST /index.xhtml`` partial-response — pagination via
    ``javax.faces.partial.ajax=true``. Response is XML with the result
    HTML wrapped inside a ``<![CDATA[...]]>`` block of the table's
@@ -20,8 +20,6 @@ request in sequence.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 import pytest
 import responses
@@ -31,36 +29,13 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjrr.download import _extract_cdata
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
+from tests.tjrr._cjsg_contract import add_post_initial
 from tests.tjrr._helpers import INDEX_URL, add_get_initial, add_page_2_ajax, get_datatable_id, get_pesquisa_field_name
 
 CJSG_MIN_COLUMNS = {
     "processo", "classe", "relator", "orgao_julgador",
     "data_julgamento", "data_publicacao", "ementa",
 }
-
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "step_01_consulta.html").exists(),
-    reason=(
-        "TJRR samples ainda não capturados — rode "
-        "`python -m tests.fixtures.capture.tjrr` para popular "
-        "tests/tjrr/samples/cjsg/."
-    ),
-)
-
-
-def _add_post_initial(sample_path: str):
-    """Initial form POST that returns the first page inline as HTML."""
-    responses.add(
-        responses.POST,
-        INDEX_URL,
-        body=load_sample("tjrr", sample_path),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[urlencoded_body_subset_matcher({
-            "menuinicial": "menuinicial",
-        })],
-    )
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -76,9 +51,9 @@ def test_cjsg_typical_com_paginacao(mocker):
     # df_p1: GET + POST inicial. df_p2: GET + POST inicial + POST AJAX de
     # cada tabela.
     add_get_initial()
-    _add_post_initial("cjsg/step_02_search.html")
+    add_post_initial("cjsg/step_02_search.html")
     add_get_initial()
-    _add_post_initial("cjsg/step_02_search.html")
+    add_post_initial("cjsg/step_02_search.html")
     add_page_2_ajax()
 
     df_p1 = jus.scraper("tjrr").cjsg("dano moral", paginas=1)
@@ -116,7 +91,7 @@ def test_cjsg_single_page(mocker):
     """Single page scenario: GET + POST inicial only (no AJAX)."""
     mocker.patch("time.sleep")
     add_get_initial()
-    _add_post_initial("cjsg/single_page.html")
+    add_post_initial("cjsg/single_page.html")
 
     df = jus.scraper("tjrr").cjsg("usucapiao", paginas=1)
 
@@ -141,7 +116,7 @@ def test_cjsg_no_results(mocker):
     """
     mocker.patch("time.sleep")
     add_get_initial()
-    _add_post_initial("cjsg/no_results.html")
+    add_post_initial("cjsg/no_results.html")
 
     df = jus.scraper("tjrr").cjsg(
         "juscraperprobeztzeroxyz",
@@ -220,7 +195,7 @@ def test_cjsg_pagina_repetida_sai_uma_vez(mocker):
     """A página 2 pedida duas vezes sai num par de pedidos AJAX só (um por tabela)."""
     mocker.patch("time.sleep")
     add_get_initial()
-    _add_post_initial("cjsg/step_02_search.html")
+    add_post_initial("cjsg/step_02_search.html")
     add_page_2_ajax()
 
     brutos = jus.scraper("tjrr").cjsg_download("dano moral", paginas=[1, 2, 2])
@@ -238,7 +213,7 @@ def test_cjsg_pagina_2_com_o_formulario_no_lugar_da_resposta_parcial_levanta(moc
     """
     mocker.patch("time.sleep")
     add_get_initial()
-    _add_post_initial("cjsg/step_02_search.html")
+    add_post_initial("cjsg/step_02_search.html")
     responses.add(
         responses.POST,
         INDEX_URL,

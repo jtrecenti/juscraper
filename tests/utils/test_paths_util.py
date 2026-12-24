@@ -1,13 +1,13 @@
-"""Testes dos utils de path: ``safe_path_component`` (refs #269) e ``sanitize_filename``, deprecada."""
+"""Testes dos utils de path: ``safe_path_component`` (refs #269)."""
 from __future__ import annotations
 
 import pytest
 
-from juscraper.utils import safe_path_component, sanitize_filename
+from juscraper.common.caminhos import safe_path_component
 
 
 @pytest.mark.parametrize(
-    "value, expected",
+    ("value", "expected"),
     [
         ("12345", "12345"),
         ("1H0ABC0000", "1H0ABC0000"),
@@ -37,26 +37,10 @@ def test_aceita_identificadores_validos(value, expected):
     ],
 )
 def test_rejeita_traversal_e_separadores(value):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="inválido para uso em path"):
         safe_path_component(value)
 
 
 def test_mensagem_inclui_field():
     with pytest.raises(ValueError, match="cdProcesso"):
         safe_path_component("../x", field="cdProcesso")
-
-
-@pytest.mark.parametrize(
-    "nome, esperado",
-    [
-        ("acordao 1.pdf", "acordao 1.pdf"),
-        ("a/b\\c:d", "a_b_c_d"),
-        ("__a**b__", "a_b"),
-        ("ação", "a_o"),
-        ("///", "default_filename"),
-    ],
-)
-def test_sanitize_filename_deprecada_avisa_e_mantem_o_resultado(nome, esperado):
-    with pytest.warns(DeprecationWarning, match=r"sanitize_filename está deprecada.*sem substituto") as avisos:
-        assert sanitize_filename(nome) == esperado
-    assert avisos[0].filename == __file__

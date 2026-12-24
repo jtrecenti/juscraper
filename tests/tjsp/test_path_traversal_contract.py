@@ -15,9 +15,10 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts.tjsp.cpopg_download import cpopg_download_html, cpopg_download_html_single
-from juscraper.courts.tjsp.cposg_download import _cposg_download_html_single
-from tests._helpers import relogio_do_intervalo, urls_enviadas
+from juscraper.courts._esaj.cpopg_download import DownloadDoCpopg, baixar_cpopg, baixar_um_cpopg
+from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
+from juscraper.courts.tjsp.cposg_download import _baixar_um_cposg
+from tests._helpers import relogio_do_intervalo, trocar, urls_enviadas
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -27,6 +28,18 @@ EVIL = "../../evil"
 
 
 # ---------- cpopg (HTML) -----------------------------------------------
+
+def _raspador(sessao: Mock):
+    """O raspador do TJSP, sem pausa, com a sessão trocada pelo ``Mock``."""
+    raspador = jus.scraper("tjsp", sleep_time=0)
+    raspador.session = sessao
+    return raspador
+
+
+def _lote(sessao: Mock, tmp_path, extrair: Mock) -> DownloadDoCpopg:
+    """O download de um processo com a sessão e o extrator de links injetados."""
+    return DownloadDoCpopg(_raspador(sessao), str(tmp_path), get_links_callback=extrair)
+
 
 @pytest.mark.parametrize("codigo_invalido", ["..%2F..%2Fevil", "..", "a%2Fb", "a%5Cb"])
 def test_cpopg_html_rejeita_codigo_malicioso_no_link_unico(
@@ -39,14 +52,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_no_link_unico(
     extrair = Mock(return_value=[f"/cpopg/show.do?processo.codigo={codigo_invalido}"])
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        cpopg_download_html_single(
-            CNJ,
-            sessao,
-            ESAJ + "/",
-            str(tmp_path),
-            0,
-            extrair,
-        )
+        baixar_um_cpopg(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert not list(tmp_path.rglob("*.html"))
@@ -66,14 +72,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
     extrair = Mock(return_value=links)
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        cpopg_download_html_single(
-            CNJ,
-            sessao,
-            ESAJ + "/",
-            str(tmp_path),
-            0,
-            extrair,
-        )
+        baixar_um_cpopg(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert not list(tmp_path.rglob("*.html"))
@@ -95,14 +94,9 @@ def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
         "1000000-00.2024.8.26.0002",
     ]
 
-    falhas = cpopg_download_html(
-        cnjs,
-        sessao,
-        ESAJ + "/",
-        str(tmp_path),
-        0,
-        extrair,
-    )
+    mocker.patch("juscraper.courts._esaj.cpopg_download.links_da_busca", extrair)
+    inp = InputCPOPGDownloadEsaj(id_cnj=cnjs)
+    falhas = baixar_cpopg(_raspador(sessao), inp, str(tmp_path))
 
     assert falhas == {"1000000-00.2024.8.26.0001": "resposta_inesperada"}
 
@@ -124,19 +118,12 @@ def test_cpopg_html_value_error_na_gravacao_nao_repete_a_busca(tmp_path, mocker)
         "/cpopg/show.do?processo.codigo=PROCESSO_VALIDO",
     ])
     gravar = mocker.patch(
-        "juscraper.courts.tjsp.cpopg_download._gravar_documentos",
+        "juscraper.courts._esaj.cpopg_download._gravar_documentos",
         side_effect=ValueError("erro de gravação"),
     )
 
     with pytest.raises(ValueError, match="erro de gravação"):
-        cpopg_download_html_single(
-            CNJ,
-            sessao,
-            ESAJ + "/",
-            str(tmp_path),
-            0,
-            extrair,
-        )
+        baixar_um_cpopg(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert extrair.call_count == 1
@@ -180,7 +167,7 @@ def test_cposg_html_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        _cposg_download_html_single(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
 
     # nenhum HTML de processo gravado
     assert not list(tmp_path.rglob("*.html"))
@@ -201,7 +188,7 @@ def test_cposg_html_modal_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        _cposg_download_html_single(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
 
     assert not list(tmp_path.rglob("*.html"))
 
@@ -221,7 +208,7 @@ def test_cposg_html_simples_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match="cdProcesso"):
-        _cposg_download_html_single(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
 
     assert not list(tmp_path.rglob("*.html"))
 
@@ -245,7 +232,7 @@ _MOVIMENTACAO_MALICIOSA = (
 
 @responses.activate
 def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
-    """cdProcesso do modal com '..' levanta ValueError antes de abrir o processo."""
+    """CdProcesso do modal com '..' levanta ValueError antes de abrir o processo."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=_MODAL_ACORDAO_MALICIOSO, status=200)
 
@@ -257,10 +244,15 @@ def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
 
 
 @responses.activate
+@pytest.mark.usefixtures("pausas")
 def test_acordao_rejeita_cd_documento_malicioso(tmp_path):
-    """cdDocumento com '..' levanta ValueError antes de verificar o acesso."""
+    """CdDocumento com '..' levanta ValueError antes de verificar o acesso."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=_SIMPLES_MALICIOSO.replace(EVIL, "RI0001"), status=200)
+    # A página do processo do TJSP só traz o container que o AJAX enche.
+    pagina = trocar(
+        _SIMPLES_MALICIOSO.replace(EVIL, "RI0001"), "</body>", '<div id="containerMovimentacoesAjax"></div></body>'
+    )
+    responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=pagina, status=200)
     responses.add(responses.GET, f"{ESAJ}/cposg/carregarMovimentacoesAjax.do", body=_MOVIMENTACAO_MALICIOSA, status=200)
 
     with pytest.raises(ValueError, match="cdDocumento"):

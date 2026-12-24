@@ -29,9 +29,9 @@ from juscraper.courts._esaj.acordao import (
 )
 from juscraper.courts._esaj.pasta import parse_parametros_pasta, tipo_documento
 from tests._helpers import PDF_FALSO, chamadas_para, load_sample, params_enviados, registrar_rota_acordao, url_enviada
+from tests.tjac._acordao_contract import CNJ
 
 BASE = "https://esaj.tjac.jus.br/"
-CNJ = "0700021-98.2018.8.01.0001"
 CD_PROCESSO = "P0000213J0000"
 
 

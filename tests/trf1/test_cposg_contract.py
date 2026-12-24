@@ -9,6 +9,7 @@ navegador só nele, desafio do Cloudflare) e as colunas com respostas reais.
 """
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -17,17 +18,21 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
-from juscraper.core.tls_navegador import TLSNavegadorAdapter
-from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
+from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ExtraAusenteError
+from juscraper.core.tls import TLSNavegadorAdapter
+from juscraper.courts._pje_api.download import (
+    RECURSOS_PAGINADOS,
+    busca_url,
+    documento_download_url,
+    guarda_anti_bot,
+)
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf1.client import API_URL_1G, API_URL_2G, APLICACAO_2G
 from juscraper.courts.trf1.schemas import OutputCposgTRF1
 from tests import _pje_api
-from tests._helpers import assert_unknown_kwarg_raises, urls_enviadas
+from tests._helpers import assert_unknown_kwarg_raises, resposta_falsa, urls_enviadas
+from tests.trf1._cposg_contract import CNJ_APELACAO, SAMPLES
 
-SAMPLES = Path(__file__).parent / "samples" / "cposg"
-CNJ_APELACAO = "10088283520214013502"
 CNJ_AGRAVO = "10459070520264010000"
 CNJ_SO_NO_1G = "10030632720234013304"
 
@@ -64,7 +69,7 @@ def test_cposg_traz_apelacao_com_turma_e_todas_as_paginas() -> None:
     assert row["classe"] == "APELAÇÃO CÍVEL (198)"
     assert row["orgao_julgador_colegiado"] == "5ª Turma"
     assert row["orgao_julgador"] == "Gab. 15 - DESEMBARGADOR FEDERAL ALEXANDRE VASCONCELOS"
-    assert row["data_distribuicao"] == "29/11/2023"
+    assert row["data_distribuicao"] == date(2023, 11, 29)
     assert row["jurisdicao"] == "Tribunal Regional Federal da 1ª Região"
     assert row["polo_ativo"][0]["tipo"] == "APELANTE"
     assert len(row["movimentacoes"]) == 34 == len(_itens("normal", "movimentacoes"))
@@ -172,6 +177,28 @@ def test_cposg_desafio_do_cloudflare_encerra_o_lote_como_bloqueio(status: int) -
     assert len(responses.calls) == 1
 
 
+@pytest.mark.parametrize(
+    ("status", "ray_id", "sufixo"),
+    [(403, "8f1e2d3c4b5a6978-GRU", " Ray ID: 8f1e2d3c4b5a6978-GRU."), (503, None, "")],
+)
+def test_desafio_do_cloudflare_diz_o_status_real_e_o_cloudflare(status: int, ray_id: str | None, sufixo: str) -> None:
+    """A mensagem do desafio traz o HTTP que veio e o Cloudflare, não o 403 e o Akamai da mensagem padrão."""
+    url = busca_url(API_URL_2G)
+    cabecalhos = {"cf-mitigated": "challenge"} | ({"cf-ray": ray_id} if ray_id else {})
+    with pytest.raises(BotChallengeBlockedError) as bloqueio:
+        guarda_anti_bot(resposta_falsa(_DESAFIO_CLOUDFLARE, status, headers=cabecalhos, url=url), "TRF1")
+
+    erro = bloqueio.value
+    assert (erro.tribunal, erro.url, erro.bot_manager, erro.reference) == ("TRF1", url, "Cloudflare", ray_id)
+    assert str(erro) == (
+        f"O Cloudflare do TRF1 respondeu com um desafio (HTTP {status}) em "
+        "https://pje2g-consultapublica.trf1.jus.br/consultapublica/api/v1/processos. "
+        "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
+        "Aguarde alguns minutos ou troque de IP antes de tentar de novo, o que pode não bastar "
+        "enquanto o Cloudflare desafiar essa conexão." + sufixo
+    )
+
+
 @responses.activate
 def test_cposg_403_sem_desafio_nao_e_bloqueio() -> None:
     """403 sem ``cf-mitigated`` nem marca do Akamai segue como erro HTTP do CNJ, e o lote continua."""
@@ -186,7 +213,8 @@ def test_cposg_403_sem_desafio_nao_e_bloqueio() -> None:
     assert len(responses.calls) == 6
 
 
-def test_tls_de_navegador_so_no_2o_grau(tls_real) -> None:  # noqa: ARG001 (fixture que mantém o adapter montado)
+@pytest.mark.usefixtures("tls_real")
+def test_tls_de_navegador_so_no_2o_grau() -> None:
     """O 2º grau sai pelo ``curl_cffi``; o 1º grau, que responde ao ``requests``, não."""
     session = jus.scraper("trf1").session
     assert isinstance(session.get_adapter(busca_url(API_URL_2G)), TLSNavegadorAdapter)
@@ -205,7 +233,7 @@ def test_sem_o_extra_cposg_levanta_extra_ausente_com_o_trf1(extra_ausente) -> No
 def test_cposg_parse_recusa_entrada_que_nao_e_dicionario() -> None:
     """Item de ``brutos`` que não é dicionário nem ``None`` levanta ``TypeError``."""
     with pytest.raises(TypeError, match="não o HTML"):
-        jus.scraper("trf1").cposg_parse(["<html></html>"], [CNJ_APELACAO])  # type: ignore[list-item]
+        jus.scraper("trf1").cposg_parse(["<html></html>"], [CNJ_APELACAO])  # type: ignore[list-item]  # HTML no lugar do dicionário, de propósito
 
 
 def test_cposg_parse_none_vira_linha_so_com_id_cnj() -> None:

@@ -9,10 +9,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import TypeAdapter, ValidationError
 
+from juscraper.common.datas import DATE_CANONICAL
 from juscraper.core.base import exigir_inteiro_positivo
 from juscraper.schemas import InteiroSemBool, TamanhoPagina
 from juscraper.schemas.mixins import PaginasMixin
-from juscraper.utils.params import DATE_CANONICAL, normalize_datas, normalize_paginas
+from juscraper.utils.params import normalize_datas, normalize_paginas
 
 _TIPOS_INTEIROS_DO_NUMPY = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64)
 _BOOLEANOS = st.sampled_from([True, False, np.True_, np.False_])
@@ -47,7 +48,7 @@ def test_booleano_nunca_vira_pagina_nem_tamanho(valor: object) -> None:
 @given(_BOOLEANOS, st.lists(st.integers(min_value=1, max_value=50), max_size=4), st.integers(min_value=0, max_value=4))
 def test_booleano_dentro_da_lista_de_paginas_e_recusado(valor: object, paginas: list[int], posicao: int) -> None:
     """``paginas=[1, True]`` é recusado: o ``bool`` escondido na lista também virava a página 1 (f158f473)."""
-    paginas.insert(min(posicao, len(paginas)), valor)  # type: ignore[arg-type]
+    paginas.insert(min(posicao, len(paginas)), valor)  # type: ignore[arg-type]  # o bool na lista é o caso testado
     with pytest.raises(ValidationError):
         PaginasMixin(paginas=paginas)
 

@@ -1,0 +1,273 @@
+<!-- Recorte da resposta real de cjsg/spjGenericSearch.do (comarca) do TJAM,
+     capturada em 2026-12-19 e recortada por recortar_grade, em tests/fixtures/capture/_esaj_pessoas.py:
+     as 3 primeiras linhas da grade e as que exercitam a junção dos códigos. -->
+
+<html>
+<head>
+<meta content="text/html; charset=utf-8" http-equiv="Content-Type"/>
+<script>var localeJS = "pt_BR"; </script>
+<script language="javascript" src="/cjsg/js/spw/spwResourceMsg.js" type="text/JavaScript"></script>
+<script language="javascript" src="/cjsg/js/spw/spwResourceMap_pt.js" type="text/JavaScript"></script>
+<script src="/cjsg/js/jquery/jquery.min.js?n=c33785ec-f9b7-4e8f-a460-7fe87fd2e44f"></script>
+<script src="/cjsg/js/jquery/jquery.browser.min.js?n=a7568a31-8532-4eca-a9f5-bee86a5f6114"></script>
+<script src="/cjsg/js/spw/spwConcatenado.js?n=04897e1c-445d-44f4-8a78-e5eb1aebc865"></script>
+<script src="/cjsg/js/saj/saj-web-2.2.41-4.js?n=5dce4a68-5270-4fa3-8cf2-d1060f3f8b65"></script>
+<script src="/cjsg/js/cjsg-2.2.5-0.js?n=260410155"></script>
+<link href="/cjsg/css/spw/spwConcatenado.css" rel="stylesheet" type="text/css"/>
+<link href="/cjsg/css/tema/AM/cjsg.css" rel="stylesheet" type="text/css"/>
+<link href="/cjsg/css/tema/AM/link.css" rel="stylesheet" type="text/css"/>
+</head>
+<body leftmargin="0" marginheight="0" marginwidth="0" onload="checaRegistros()" topmargin="0">
+<form action="/cjsg/searchComarca.do" autocomplete="off" method="post" name="comarcaForm" onsubmit="return applySubmit(this, eval('function spwSubmit(t, e){decodificaInputMulSelOnSubmit();if (!IS_enableSubmit) return false; return BENV_isCamposValidos(t); } spwSubmit(this, event);'));">
+<script>document.forms[0].action="/cjsg/spjGenericSearch.do"</script>
+<input id="reference" name="reference" type="hidden" value="cdComarca"/>
+<input id="idObjRetorno" name="idObjRetorno" type="hidden" value="comarca"/>
+<input id="multiselection" name="multiselection" type="hidden" value="true"/>
+<input id="height" name="height" type="hidden" value="282"/>
+<input id="inputSelectId" name="inputSelectId" type="hidden" value="comarca"/>
+<input id="CurrentMultSelecaoId" name="CurrentMultSelecaoId" type="hidden" value="comarca"/>
+<input id="multSelecaoProperty" name="multSelecaoProperty" type="hidden" value="dados.comarcas"/>
+<input id="gotInputParam" name="gotInputParam" type="hidden" value="true"/>
+<input id="bind_cdComarca" name="bind_cdComarca" type="hidden" value="cdComarca"/>
+<input id="bind_nmComarca" name="bind_nmComarca" type="hidden" value="nmComarca"/>
+<input id="useAction" name="useAction" type="hidden" value="false"/>
+<input id="requesterUrl" name="requesterUrl" type="hidden" value="jsp/search/searchComarca.jsp?cdComarca="/>
+<input id="SpwInputSelectRequestOrigin" name="SpwInputSelectRequestOrigin" type="hidden" value="InputSelectSearchGrid"/>
+<input id="desabilitarSelecionados" name="desabilitarSelecionados" type="hidden" value="false"/>
+<input id="contador" name="contador" type="hidden" value="0"/>
+<input id="contadorMaior" name="contadorMaior" type="hidden" value="0"/>
+<input id="multiselectinputselect" name="multiselectinputselect" type="hidden" value="true"/>
+<input id="nomeClassePK" name="nomeClassePK" type="hidden" value="comarcaPK"/>
+<input id="requesterURI" name="requesterURI" type="hidden" value="/cjsg/jsp/search/searchComarca.jsp"/>
+<input id="comarcaSelectedEntitiesList" name="comarcaSelectedEntitiesList" type="hidden" value=""/>
+<input id="filterNames" name="filterNames" type="hidden" value="entity.nmComarca=nmComarca;"/>
+<input id="nomeClassePK" name="nomeClassePK" type="hidden" value="comarcaPK"/>
+<input id="requesterURI" name="requesterURI" type="hidden" value="/cjsg/jsp/search/searchComarca.jsp"/>
+<script language="javascript">
+//#### ID DO OBJETO DE RETORNO ###
+var idObjRetorno="comarca";
+
+ function doubleClickMultSelecao(td) {
+   onDoubleClickMultiplaSelecao(td);
+   selecionarRegistros();
+ }
+ function SG_MOver(obj) {
+   obj.style.color='orange';
+   obj.style.cursor='pointer';
+ }
+ function SG_MOut(obj) {
+   obj.style.color='brown';
+ }
+ 
+	//##################################
+	//###INICIALIZACAO DOS PARAMETROS###
+	//##################################
+	var gotInputParam = document.getElementById('gotInputParam');
+	var inputParam = parent.document.getElementById('comarcaSelectedEntitiesList')
+	if(gotInputParam != null){
+		if(gotInputParam.value != 'true'){
+			if(inputParam != null){
+				addToInputParam(document,'comarca',inputParam.value);
+			}
+			gotInputParam.value = 'true';
+		}
+	}
+</script>
+<table border="0" cellpadding="0" cellspacing="0" id="Row" nmgrid="Row" tipogrid="Search" width="100%">
+<tr>
+<td height="42px">
+<table cellpadding="0" cellspacing="3" class="tabelaExtraFiltros" width="100%">
+</table>
+<table border="0" cellpadding="0" cellspacing="0" style="table-layout:fixed" width="100%">
+<tr class="spwCabecalhoGrid" height="21px">
+<td class="spwCabecalhoGrid noPrint" id="checkColumn" onclick="SG_sortCheckBoxColumn(this);" width="20"> </td>
+<th class="spwCabecalhoGrid" id="0" onclick="sortGrid(document,this, '0');" scope="col" style="display: none" width="40">
+<b></b></th>
+<th class="spwCabecalhoGrid" id="1" onclick="sortGrid(document,this, '1');" scope="col" width="*">
+<b>Comarca</b></th>
+<td class="spwCabecalhoGrid noPrint" width="17"> </td>
+</tr>
+<tr linha="true">
+<td bgcolor="#f0f0f0" class="spwCelulaGrid" width="20"> </td>
+<td class="spwCelulaGrid" width="*">
+<input class="spwCampoTextoGrid" formattype="TEXT" id="entity.nmComarca" name="entity.nmComarca" onblur="CT_BLR(this);" onfocus="C_OFC(this, event);" onkeydown="CT_KDN(this, event);" onkeypress="CT_KPS(this, event);" onmousemove="CT_MMOV(this, event);" onmouseout="CT_MOUT(this, event);" onmouseover="CT_MOV(this, event);" rotulo="" size="60" type="text" value=""/>
+</td>
+<td bgcolor="#f0f0f0" class="spwCelulaGrid disabled" width="15"> </td>
+<input name="filterNames" type="hidden" value="entity.nmComarca=nmComarca;"/>
+</tr>
+<script language="javascript">focoNoObjId('entity.nmComarca')</script>
+</table>
+<table border="0" cellpadding="2" cellspacing="0" width="100%">
+<tr>
+<td align="right" class="spwCabecalhoGrid" colspan="2" height="21px" style="font-weight: normal; cursor: DEFAULT">
+<input class="spwBotaoDefaultGrid" id="pbProcurar" name="pbProcurar" onclick="document.getElementById('pbProcurar').disabled = true; executePesquisaDB(document.forms[0]);" onmouseout="B_mOut(this)" onmouseover="B_mOver(this)" type="button" value="Procurar"/>
+<input class="spwBotaoGrid" id="pbLimpar" name="pbLimpar" onclick="	SR_limparConsulta();focoNoObjId('entity.nmComarca')" onmouseout="B_mOut(this)" onmouseover="B_mOver(this)" type="button" value="Limpar"/>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<div class="spwLayerGrid" id="laConsulta" onfocus="focoNoObjId('pbSelecionar')" style="height:158px">
+<table cellpadding="0" cellspacing="0" height="158px" style="table-layout:fixed" width="100%">
+<tr><td valign="top">
+<table border="0" cellpadding="0" cellspacing="0" id="tabelaConsulta" width="100%">
+<tr>
+<td valign="top">
+<table border="0" cellpadding="0" cellspacing="0" id="tabelaResultado" style="table-layout:fixed" width="100%">
+<tr bgcolor="#FFFFFF" id="linha_0" indice="0" onmouseout="SG_MOut(this);" onmouseover="SG_MOver(this);" style="color: brown">
+<td align="center" class="spwCelulaGrid" width="20">
+<input name="rowSelect" onclick="onClickMultiplaSelecao(this,document);" type="checkbox" value="0"/></td>
+<td beanvalue="104" bgcolor="#FFFFFF" class="spwCelulaGrid" oculto="true" onclick="alterneSelecaoRegistroAtual(this,document,true);" ondblclick="doubleClickMultSelecao(this);" pagereference="true" pk="true" property="cdComarca" reference="cdComarca" style="display: none" width="40"></td>
+<td beanvalue="-1" bgcolor="#FFFFFF" class="spwCelulaGrid" formattype="TEXT" oculto="false" onclick="alterneSelecaoRegistroAtual(this,document,true);" ondblclick="doubleClickMultSelecao(this);" pagereference="true" pk="" property="nmComarca" reference="nmComarca" style="overflow: hidden; min-height: 20px;" title="Águas Lindas de Goiás" width="*">Águas Lindas de Goiás</td>
+</tr>
+<tr bgcolor="#FFFFFF" id="linha_1" indice="1" onmouseout="SG_MOut(this);" onmouseover="SG_MOver(this);" style="color: brown">
+<td align="center" class="spwCelulaGrid" width="20">
+<input name="rowSelect" onclick="onClickMultiplaSelecao(this,document);" type="checkbox" value="1"/></td>
+<td beanvalue="53" bgcolor="#FFFFFF" class="spwCelulaGrid" oculto="true" onclick="alterneSelecaoRegistroAtual(this,document,true);" ondblclick="doubleClickMultSelecao(this);" pagereference="true" pk="true" property="cdComarca" reference="cdComarca" style="display: none" width="40"></td>
+<td beanvalue="-1" bgcolor="#FFFFFF" class="spwCelulaGrid" formattype="TEXT" oculto="false" onclick="alterneSelecaoRegistroAtual(this,document,true);" ondblclick="doubleClickMultSelecao(this);" pagereference="true" pk="" property="nmComarca" reference="nmComarca" style="overflow: hidden; min-height: 20px;" title="Alvaraes" width="*">Alvaraes</td>
+</tr>
+<tr bgcolor="#FFFFFF" id="linha_2" indice="2" onmouseout="SG_MOut(this);" onmouseover="SG_MOver(this);" style="color: brown">
+<td align="center" class="spwCelulaGrid" width="20">
+<input name="rowSelect" onclick="onClickMultiplaSelecao(this,document);" type="checkbox" value="2"/></td>
+<td beanvalue="108" bgcolor="#FFFFFF" class="spwCelulaGrid" oculto="true" onclick="alterneSelecaoRegistroAtual(this,document,true);" ondblclick="doubleClickMultSelecao(this);" pagereference="true" pk="true" property="cdComarca" reference="cdComarca" style="display: none" width="40"></td>
+<td beanvalue="-1" bgcolor="#FFFFFF" class="spwCelulaGrid" formattype="TEXT" oculto="false" onclick="alterneSelecaoRegistroAtual(this,document,true);" ondblclick="doubleClickMultSelecao(this);" pagereference="true" pk="" property="nmComarca" reference="nmComarca" style="overflow: hidden; min-height: 20px;" title="Amaturá" width="*">Amaturá</td>
+</tr>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</table>
+</td>
+</tr>
+</table>
+</td></tr>
+</table>
+</div>
+</td>
+</tr>
+<tr>
+<td bgcolor="#990033" class="spwRodapeGrid" height="21px">
+<div align="right">
+<table border="0" cellpadding="2" cellspacing="0" width="100%">
+<tr height="21px">
+<td align="left" valign="middle" width="*">
+<font class="label" id="qtRegistros">Quantidade de registros:</font>
+<b id="textQtLinhasRow">3</b></td>
+<td align="right" valign="middle">
+<input class="spwBotaoDefaultGrid" id="pbSelecionar" name="pbSelecionar" onclick="selecionarRegistros()" onmouseout="B_mOut(this)" onmouseover="B_mOver(this)" type="button" value="Selecionar"/>
+<input class="spwBotaoGrid" id="pbMarcarTodos" name="pbMarcarTodos" onclick="mudarSelecaoTodos(document.forms[0], true, true)" onmouseout="B_mOut(this)" onmouseover="B_mOver(this)" type="button" value="Todos"/>
+<input class="spwBotaoGrid" id="pbDesmarcarTodos" name="pbDesmarcarTodos" onclick="mudarSelecaoTodos(document.forms[0], false, true)" onmouseout="B_mOut(this)" onmouseover="B_mOver(this)" type="button" value="Nenhum"/>
+<input class="spwBotaoGrid" id="pbFechar" name="pbFechar" onclick="fecharConsultaById('')" onmouseout="B_mOut(this)" onmouseover="B_mOver(this)" type="button" value="Fechar"/>
+</td>
+</tr>
+</table></div>
+</td>
+</tr>
+</table>
+<script>
+	gridRow = document.getElementById('Row');
+	gridRow.desabilita = function(valor,obj){
+		inputs = obj.getElementsByTagName('INPUT');
+		for(i = 0; i < inputs.length; i++){
+			inputs[i].disabled = valor;
+		}
+		inputs = obj.getElementsByTagName('SELECT');
+		for(i = 0; i < inputs.length; i++){
+			inputs[i].disabled = valor;
+		}
+		inputs = obj.getElementsByTagName('TEXTAREA');
+		for(i = 0; i < inputs.length; i++){
+			inputs[i].disabled = valor;
+		}
+		inputs = obj.getElementsByTagName('CHECKBOX');
+		for(i = 0; i < inputs.length; i++){
+			inputs[i].disabled = valor;
+		}
+		btProcurar = document.getElementById('btProcurarRow')
+		if(btProcurar != null){
+			btProcurar.disabled = valor;
+		}
+	}
+</script>
+<script>
+//script para ajuste do scroll da tabela
+    ajustaScrollSearchGrid();
+</script>
+<script>
+ //Array de referencias..
+ var references = new Array();
+ var pageReferences = new Array();
+ references[0]='cdComarca';
+ pageReferences[0]='true';
+ references[1]='nmComarca';
+ pageReferences[1]='true';
+</script>
+</form>
+</body>
+</html>

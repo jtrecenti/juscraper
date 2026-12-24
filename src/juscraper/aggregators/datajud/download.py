@@ -1,21 +1,29 @@
-"""Functions for downloading specific data from the Datajud API."""
+"""Busca no DataJud: o body Elasticsearch e o pedido ``_search`` de um alias."""
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import requests
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.cnj import clean_cnj
+from ...common.logging_cfg import redact_headers
+from ...core.corpo_json import exigir_json
 from ...core.failures import e_status
-from ...core.parse_utils import exigir_json
-from ...utils.cnj import clean_cnj
-from ...utils.logging_cfg import redact_headers
+from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
 from .mappings import TIPOS_MOVIMENTACAO
 
 if TYPE_CHECKING:
-    from .client import DatajudScraper
     from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
+
+
+class _RaspadorDatajud(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador DataJud usado em :func:`call_datajud_api`."""
+
+    BASE_API_URL: str
+    api_key: str
+
 
 logger = logging.getLogger(__name__)
 
@@ -45,50 +53,18 @@ def build_listar_processos_payload(
     tamanho_pagina: int,
     search_after: list[Any] | None = None,
 ) -> dict[str, Any]:
-    """Construir o body Elasticsearch para ``DatajudScraper.listar_processos``.
+    """Body Elasticsearch de uma página de ``listar_processos``.
 
-    Dois caminhos:
-
-    1. **Amigavel** (``inp.query`` is ``None``): reune ``must_conditions`` na
-       ordem canonica abaixo e monta ``query.bool.must`` (ou ``match_all``
-       se nenhum filtro). A ordem importa — os contratos offline em
-       ``tests/datajud/test_listar_processos_*_contract.py`` validam o body
-       inteiro via ``json_params_matcher``.
-
-       Ordem canonica das ``must_conditions``:
-
-       1. ``numero_processo`` -> ``terms`` em ``numeroProcesso``
-       2. ``ano_ajuizamento`` ou ``data_ajuizamento_inicio/fim`` -> ``bool.should``
-          com 2 ``range`` em ``dataAjuizamento`` (ISO + compacto, refs #51).
-          Mutuamente exclusivos no schema (validator); aqui ``ano_ajuizamento``
-          tem precedencia se ambos chegarem.
-       3. ``classe`` -> ``match`` em ``classe.codigo``
-       4. ``assunto`` -> ``terms`` em ``assuntos.codigo``
-       5. ``movimentos_codigo`` -> ``terms`` em ``movimentos.codigo``
-       6. ``orgao_julgador`` -> ``match`` em ``orgaoJulgador.nome``
-
-    2. **Override** (``inp.query`` is not ``None``): bypassa toda a montagem de
-       ``must_conditions`` e usa ``inp.query`` literalmente como a chave
-       ``query`` do payload Elasticsearch. O resto do payload
-       (``size``/``sort``/``_source``/``search_after``) continua sendo
-       construido pela biblioteca. O schema garante que os filtros
-       amigaveis nao chegam aqui junto com ``query``, mas o builder em si
-       e defensivo: ignora silenciosamente qualquer filtro amigavel quando
-       ``inp.query`` e fornecido.
-
-    Em ambos os caminhos, ``inp.mostrar_movs`` controla ``_source``.
+    A query sai de :func:`_build_query`. Os filtros amigáveis entram numa ordem
+    fixa, que os contratos offline conferem pelo body inteiro;
+    ``inp.mostrar_movs`` decide o ``_source``.
 
     Args:
-        inp: Filtros validados da busca; os amigaveis entram na query, salvo
-            ``numero_processo``. ``movimentos_codigo`` soma os codigos TPU das
-            categorias de ``inp.tipos_movimentacao`` aos de
-            ``inp.movimentos_codigo``.
+        inp: Filtros validados da busca.
         numero_processo: CNJs do alias consultado (``inp.numero_processo``
             pode cruzar tribunais).
-        tamanho_pagina: ``size`` desta busca: ``inp.tamanho_pagina`` ou o
-            pedaco menor depois do fallback de 504/timeout.
-        search_after: Cursor do ultimo hit da busca anterior; ``None`` na
-            primeira.
+        tamanho_pagina: ``size`` desta busca, menor depois do fallback de 504/timeout.
+        search_after: Cursor do último hit da busca anterior; ``None`` na primeira.
     """
     payload: dict[str, Any] = {
         "query": _build_query(inp, numero_processo),
@@ -108,7 +84,7 @@ def build_listar_processos_payload(
 def _build_query(
     inp: InputListarProcessosDataJud | InputContarProcessosDataJud, numero_processo: str | list[str] | None
 ) -> dict[str, Any]:
-    """A chave ``query`` do payload: ``inp.query`` literal ou a montada pelos filtros amigaveis."""
+    """A chave ``query`` do payload: ``inp.query`` literal ou a montada pelos filtros amigáveis."""
     if inp.query is not None:
         return inp.query
     return _build_query_amigavel(inp, numero_processo)
@@ -127,15 +103,10 @@ def _resolve_movimentos_codigo(inp: InputListarProcessosDataJud | InputContarPro
     return list(dict.fromkeys(codigos))
 
 
-def _build_query_amigavel(
-    inp: InputListarProcessosDataJud | InputContarProcessosDataJud, numero_processo: str | list[str] | None
-) -> dict[str, Any]:
-    """Monta ``query.bool.must`` a partir dos filtros amigaveis; ``numero_processo`` traz os CNJs do alias."""
-    must_conditions: list[dict[str, Any]] = []
-    if numero_processo:
-        nproc = [numero_processo] if isinstance(numero_processo, str) else list(numero_processo)
-        nproc = [clean_cnj(n) for n in nproc]
-        must_conditions.append({"terms": {"numeroProcesso": nproc}})
+def _condicao_data_ajuizamento(
+    inp: InputListarProcessosDataJud | InputContarProcessosDataJud,
+) -> dict[str, Any] | None:
+    """A condição de ``dataAjuizamento`` (``ano_ajuizamento`` ou intervalo de datas), ou ``None`` sem filtro de data."""
     if inp.ano_ajuizamento:
         date_range_iso = {
             "gte": f"{inp.ano_ajuizamento}-01-01",
@@ -145,7 +116,7 @@ def _build_query_amigavel(
             "gte": f"{inp.ano_ajuizamento}0101000000",
             "lte": f"{inp.ano_ajuizamento}1231235959",
         }
-        must_conditions.append({
+        return {
             "bool": {
                 "should": [
                     {"range": {"dataAjuizamento": date_range_iso}},
@@ -153,41 +124,55 @@ def _build_query_amigavel(
                 ],
                 "minimum_should_match": 1,
             }
-        })
-    elif inp.data_ajuizamento_inicio is not None or inp.data_ajuizamento_fim is not None:
-        # Mesmo padrao dual-format do ``ano_ajuizamento`` (refs #51): TRF3/TRF4
-        # armazenam ``dataAjuizamento`` no formato compacto ``YYYYMMDDhhmmss``
-        # e ignoram ``range`` ISO-only. ``minimum_should_match: 1`` cobre os
-        # dois universos.
-        # Os dois lados cobrem o dia final inteiro: medido em 29/11/2026, o
-        # ``lte`` só com a data é arredondado pelo Elasticsearch para o fim do
-        # dia (no TJAC, ``2024-03-14`` a ``2024-03-14`` achou os mesmos 257
-        # processos ISO que ``T23:59:59.999``, com horas como
-        # ``2024-03-14T07:37:30.000Z``), e a forma compacta vai em segundos
-        # inteiros (``20240314083658``). Com a consulta inteira, 14/03/2024 e
-        # 15/03/2024 somam o intervalo dos dois dias: TJAC, 385 + 276 = 661
-        # (o TJAC guarda nos dois formatos); TRF4, 4.834 + 5.175 = 10.009.
-        range_iso: dict[str, str] = {}
-        range_compact: dict[str, str] = {}
-        if inp.data_ajuizamento_inicio is not None:
-            range_iso["gte"] = inp.data_ajuizamento_inicio
-            range_compact["gte"] = (
-                inp.data_ajuizamento_inicio.replace("-", "") + "000000"
-            )
-        if inp.data_ajuizamento_fim is not None:
-            range_iso["lte"] = inp.data_ajuizamento_fim
-            range_compact["lte"] = (
-                inp.data_ajuizamento_fim.replace("-", "") + "235959"
-            )
-        must_conditions.append({
-            "bool": {
-                "should": [
-                    {"range": {"dataAjuizamento": range_iso}},
-                    {"range": {"dataAjuizamento": range_compact}},
-                ],
-                "minimum_should_match": 1,
-            }
-        })
+        }
+    if inp.data_ajuizamento_inicio is None and inp.data_ajuizamento_fim is None:
+        return None
+    # Mesmo padrao dual-format do ``ano_ajuizamento`` (refs #51): TRF3/TRF4
+    # armazenam ``dataAjuizamento`` no formato compacto ``YYYYMMDDhhmmss``
+    # e ignoram ``range`` ISO-only. ``minimum_should_match: 1`` cobre os
+    # dois universos.
+    # Os dois lados cobrem o dia final inteiro: medido em 29/11/2026, o
+    # ``lte`` só com a data é arredondado pelo Elasticsearch para o fim do
+    # dia (no TJAC, ``2024-03-14`` a ``2024-03-14`` achou os mesmos 257
+    # processos ISO que ``T23:59:59.999``, com horas como
+    # ``2024-03-14T07:37:30.000Z``), e a forma compacta vai em segundos
+    # inteiros (``20240314083658``). Com a consulta inteira, 14/03/2024 e
+    # 15/03/2024 somam o intervalo dos dois dias: TJAC, 385 + 276 = 661
+    # (o TJAC guarda nos dois formatos); TRF4, 4.834 + 5.175 = 10.009.
+    range_iso: dict[str, str] = {}
+    range_compact: dict[str, str] = {}
+    if inp.data_ajuizamento_inicio is not None:
+        range_iso["gte"] = inp.data_ajuizamento_inicio
+        range_compact["gte"] = (
+            inp.data_ajuizamento_inicio.replace("-", "") + "000000"
+        )
+    if inp.data_ajuizamento_fim is not None:
+        range_iso["lte"] = inp.data_ajuizamento_fim
+        range_compact["lte"] = (
+            inp.data_ajuizamento_fim.replace("-", "") + "235959"
+        )
+    return {
+        "bool": {
+            "should": [
+                {"range": {"dataAjuizamento": range_iso}},
+                {"range": {"dataAjuizamento": range_compact}},
+            ],
+            "minimum_should_match": 1,
+        }
+    }
+
+
+def _build_query_amigavel(
+    inp: InputListarProcessosDataJud | InputContarProcessosDataJud, numero_processo: str | list[str] | None
+) -> dict[str, Any]:
+    """Monta ``query.bool.must`` a partir dos filtros amigáveis; ``numero_processo`` traz os CNJs do alias."""
+    must_conditions: list[dict[str, Any]] = []
+    if numero_processo:
+        nproc = [numero_processo] if isinstance(numero_processo, str) else list(numero_processo)
+        nproc = [clean_cnj(n) for n in nproc]
+        must_conditions.append({"terms": {"numeroProcesso": nproc}})
+    if condicao_data := _condicao_data_ajuizamento(inp):
+        must_conditions.append(condicao_data)
     if inp.classe:
         must_conditions.append({"match": {"classe.codigo": inp.classe}})
     if inp.assunto:
@@ -197,7 +182,10 @@ def _build_query_amigavel(
     if movimentos_codigo := _resolve_movimentos_codigo(inp):
         must_conditions.append({"terms": {"movimentos.codigo": movimentos_codigo}})
     if inp.orgao_julgador:
-        must_conditions.append({"match": {"orgaoJulgador.nome": inp.orgao_julgador}})
+        # ``match`` casava qualquer palavra do nome: "Vara Unica de Rodrigues Alves"
+        # trazia 4.629 dos 5.595 processos do TJAC em março de 2024, 15 de 100 do
+        # órgão; ``match_phrase``, 60, todos do órgão (17/12/2026).
+        must_conditions.append({"match_phrase": {"orgaoJulgador.nome": inp.orgao_julgador}})
 
     if must_conditions:
         return {"bool": {"must": must_conditions}}
@@ -207,20 +195,7 @@ def _build_query_amigavel(
 def build_contar_processos_payload(
     inp: InputContarProcessosDataJud, *, numero_processo: str | list[str] | None
 ) -> dict[str, Any]:
-    """Body Elasticsearch para ``DatajudScraper.contar_processos``.
-
-    Reutiliza o mesmo conjunto de filtros de
-    :func:`build_listar_processos_payload`, mas com ``size=0`` e
-    ``track_total_hits=True`` — nao baixa documento nenhum, apenas o
-    ``hits.total`` (``value`` + ``relation``). Sem ``sort`` nem
-    ``_source`` (nao ha paginacao).
-
-    A query sai de ``inp`` como em ``listar_processos``: os filtros
-    amigaveis ou o escape-hatch ``inp.query`` (override total, mutuamente
-    exclusivo com os filtros amigaveis pelo schema), com ``numero_processo``
-    trazendo os CNJs do alias consultado. Capture e producao falham juntos
-    quando o body real muda.
-    """
+    """Body de ``contar_processos``: a query de :func:`_build_query`, com ``size=0`` e a contagem exata."""
     return {
         "query": _build_query(inp, numero_processo),
         "size": 0,
@@ -228,69 +203,38 @@ def build_contar_processos_payload(
     }
 
 
-def call_datajud_api(*, scraper: DatajudScraper, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
-    """Faz a busca ``_search`` de um alias do DataJud e devolve o JSON da resposta.
+def call_datajud_api(*, scraper: _RaspadorDatajud, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
+    """Faz a busca ``_search`` de um alias pelo perfil ``"busca"`` e devolve o JSON.
 
-    Args:
-        scraper: Raspador que provê a URL base (``BASE_API_URL``), a chave
-            (``api_key``) e o ``_request_with_retry``, chamado no perfil
-            ``"busca"``: dele vêm o ``timeout`` e as novas tentativas em
-            :data:`STATUS_REPETIVEIS`, com espera pelo ``Retry-After``
-            numérico ou pelo backoff exponencial do perfil. Com
-            ``scraper.verbose > 1``, URL, payload e status vão ao log; o corpo
-            de toda resposta com status de erro vai ao log em ``WARNING``,
-            com ou sem ``verbose``.
-        alias: Alias do índice do tribunal (por exemplo, api_publica_tjsp).
-        query_payload: Body Elasticsearch.
-
-    Returns:
-        O JSON da resposta.
+    Em 504 ou timeout, refaz a busca uma vez com ``size`` menor
+    (:func:`_reduzir_size`, que muta ``query_payload["size"]``). O corpo de
+    toda resposta de erro vai ao log em ``WARNING``.
 
     Raises:
-        juscraper.core.exceptions.RetryExhaustedError: Status repetível em
-            todas as tentativas do perfil.
-        requests.HTTPError: Status de erro que não se repete (401, 500, 504
-            depois do fallback), com a resposta em ``.response``.
+        RetryExhaustedError: Status repetível em todas as tentativas do perfil.
+        requests.HTTPError: Status de erro que não se repete, com a resposta em ``.response``.
         requests.Timeout: Timeout, também depois do fallback.
         requests.RequestException: Erro de conexão.
-        juscraper.core.exceptions.InvalidJSONResponseError: Resposta 200 cujo
-            corpo não é JSON (página de manutenção, gateway). Não é repetida: o
-            gateway sobrecarregado já sai como 502, 503 ou 504.
-
-    Note:
-        Em ``HTTP 504`` ou ``Timeout`` (gateway saturado), refaz a busca **uma
-        vez** com ``size`` reduzido por ``FALLBACK_DIVISOR``, mutando
-        ``query_payload["size"]`` no lugar: o caller lê ``query_payload["size"]``
-        na heurística de última página (``len(hits) < query_payload["size"]``)
-        para não parar antes do tempo e o usa como teto das buscas seguintes. Emite ``UserWarning`` com o novo size.
-        Se ``size`` já está no mínimo ou a nova busca também falha, a exceção
-        sobe para o caller.
+        InvalidJSONResponseError: Resposta 200 cujo corpo não é JSON.
     """
     api_url = f"{scraper.BASE_API_URL}/{alias}/_search"
-    headers = {
-        "Authorization": f"APIKey {scraper.api_key}",
-        "Content-Type": "application/json"
-    }
-    verbose = scraper.verbose > 1
-
-    if verbose:
-        logger.info("Calling Datajud API: %s", api_url)
-        logger.debug("Headers: %s", redact_headers(headers))
-        logger.debug("Payload: %s", query_payload)
+    headers = {"Authorization": f"APIKey {scraper.api_key}"}
+    logger.debug("Calling Datajud API: %s", api_url)
+    logger.debug("Headers: %s", redact_headers(headers))
+    logger.debug("Payload: %s", query_payload)
 
     def _registrar(response: requests.Response) -> None:
         # Roda em toda resposta, inclusive nas que o retry repete ou converte em
         # exceção: o corpo de erro do Elasticsearch (``parsing_exception``,
         # ``es_rejected_execution_exception``) só aparece aqui.
-        if verbose:
-            logger.debug("Response Status Code: %s", response.status_code)
+        logger.debug("Response Status Code: %s", response.status_code)
         if not response.ok:
             logger.warning(
                 "DataJud: HTTP %s em %s: %s", response.status_code, api_url, response.text[:1000],
             )
 
     def _do_post() -> dict[str, Any]:
-        response = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)  # pylint: disable=protected-access
+        response = requisitar_pelo_raspador(scraper)(
             "POST", api_url, perfil="busca", json=query_payload, headers=headers, on_response=_registrar,
         )
         # O corpo não é relido; as tentativas por status do perfil e o fallback de 504 ficam no log.
@@ -312,13 +256,10 @@ def _e_sobrecarga(exc: BaseException) -> bool:
 
 
 def _reduzir_size(alias: str, query_payload: dict[str, Any]) -> bool:
-    """Reduz ``query_payload["size"]`` por ``FALLBACK_DIVISOR`` para a nova busca após 504/timeout.
+    """Divide ``query_payload["size"]`` por ``FALLBACK_DIVISOR``, no lugar, para a nova busca após 504/timeout.
 
-    Muta ``query_payload["size"]`` no lugar para que o caller leia o size
-    efetivo: ``client.py:_iter_process_pages`` o usa na heurística de última
-    página (``len(hits) < query_payload['size']``) e como teto das buscas
-    seguintes, que completam a página em pedaços. Devolve ``False``, sem mexer no
-    payload, quando o ``size`` já está no mínimo e reduzir não ajuda.
+    O chamador lê o ``size`` efetivo para saber se a página acabou e como teto
+    das buscas seguintes. Devolve ``False``, sem mexer no payload, com o ``size`` já no mínimo.
     """
     original_size = query_payload.get("size")
     if not isinstance(original_size, int) or original_size <= FALLBACK_MIN_SIZE:

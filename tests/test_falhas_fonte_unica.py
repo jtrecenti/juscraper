@@ -1,47 +1,44 @@
 """Gates da fonte única das falhas: o motivo de cada exceção, o status do ``HTTPError`` e as peças encerradas.
 
-Regra em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta
-parcial** > **Falha por linha**. O motivo de uma exceção sai só de
+O motivo de uma exceção sai só de
 ``core/failures.py::motivo_falha_ou_inesperada``. O destino da falha pelo tipo
-(linha, encerra, propaga) tem gate próprio, em ``tests/test_matriz_de_falhas.py``.
+(linha, encerra, propaga) tem gate próprio, em ``tests/test_matriz_de_falhas_gates.py``.
 """
 import ast
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from pathlib import Path
-
-import pytest
 
 from juscraper.core.failures import MOTIVOS_FALHA, ErroComMotivo
 from tests._ast_do_pacote import (
-    MODULO,
     Funcao,
     argumento_nomeado,
+    arvore_do_teste,
     arvores_do_pacote,
+    getattr_de,
     nome_chamado,
     nome_de,
     nomes_em,
     nos_da_arvore,
+    textos_dos_testes,
 )
 from tests._helpers import excecoes_do_pacote
 
-MOTIVO_SO_EM = "core/failures.py"
+MODULO_FALHAS = "core/failures.py"
 
 
-def _getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
-    """O objeto de ``getattr(<objeto>, "<atributo>", ...)``; ``None`` quando ``no`` não é essa chamada."""
-    if not isinstance(no, ast.Call) or nome_chamado(no) != "getattr" or len(no.args) < 2:
-        return None
-    nome = no.args[1]
-    return no.args[0] if isinstance(nome, ast.Constant) and nome.value == atributo else None
+def _violacoes(regra: Callable[[ast.Module], list[int]], permitido: str | None = None) -> list[str]:
+    return [
+        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items()
+        if modulo != permitido for linha in regra(arvore)
+    ]
 
 
 def _le_motivo(no: ast.Attribute | ast.Call, erro: str) -> bool:
     """``<erro>.motivo`` ou ``getattr(<erro>, "motivo", ...)``."""
     if isinstance(no, ast.Attribute):
         return no.attr == "motivo" and isinstance(no.value, ast.Name) and no.value.id == erro
-    objeto = _getattr_de(no, "motivo")
+    objeto = getattr_de(no, "motivo")
     return isinstance(objeto, ast.Name) and objeto.id == erro
 
 
@@ -56,12 +53,12 @@ def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
     for no in nos_da_arvore(arvore):
         if (
             isinstance(no, ast.Call) and nome_chamado(no) == "isinstance" and len(no.args) >= 2
-            and "ErroDeGravacaoError" in ast.unparse(no.args[1])
+            and "ErroDeGravacaoError" in nomes_em(no.args[1])
         ):
             linhas.append(no.lineno)
         if not isinstance(no, ast.ExceptHandler):
             continue
-        if no.type is not None and "ErroDeGravacaoError" in ast.unparse(no.type):
+        if no.type is not None and "ErroDeGravacaoError" in nomes_em(no.type):
             linhas.append(no.lineno)
         if no.name:
             linhas.extend(
@@ -75,13 +72,9 @@ def test_motivo_da_excecao_so_em_failures():
     """Fora de ``core/failures.py``, o lote chama ``motivo_falha_ou_inesperada`` em vez de escolher o motivo.
 
     O ``ErroDeGravacaoError`` e o ``motivo`` da ``ErroComMotivo`` já tiveram uma cópia da regra em
-    ``core/lote.py`` e outra em ``tjsp/_falhas.py``.
+    ``utils/lote.py`` e outra em ``_esaj/falhas_processo.py``.
     """
-    fora = [
-        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM
-        for linha in _escolhas_de_motivo(arvore)
-    ]
-    assert fora == []
+    assert not _violacoes(_escolhas_de_motivo, MODULO_FALHAS)
 
 
 def test_gate_do_motivo_ve_cada_forma():
@@ -129,8 +122,8 @@ def _le_status_da_resposta(no: ast.AST) -> bool:
     """``<x>.response.status_code`` ou ``getattr(getattr(<x>, "response", ...), "status_code", ...)``."""
     if isinstance(no, ast.Attribute):
         return no.attr == "status_code" and isinstance(no.value, ast.Attribute) and no.value.attr == "response"
-    resposta = _getattr_de(no, "status_code")
-    return resposta is not None and _getattr_de(resposta, "response") is not None
+    resposta = getattr_de(no, "status_code")
+    return resposta is not None and getattr_de(resposta, "response") is not None
 
 
 def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
@@ -141,14 +134,10 @@ def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
 def test_status_do_http_error_so_por_e_status():
     """Fora de ``core/failures.py``, o status de um ``HTTPError`` capturado se lê por ``e_status`` ou ``status_http``.
 
-    O PDPJ, o JusBR, o TJMG, o DataJud, o eSAJ e o ``e_token_invalido``
+    O PDPJ, o JusBR, o TJMG, o DataJud e o eSAJ
     tinham cada um o seu ``exc.response is not None and exc.response.status_code == N``.
     """
-    fora = [
-        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != MOTIVO_SO_EM
-        for linha in _status_lido_a_mao(arvore)
-    ]
-    assert fora == []
+    assert not _violacoes(_status_lido_a_mao, MODULO_FALHAS)
 
 
 def test_gate_do_status_ve_cada_forma():
@@ -191,11 +180,7 @@ def test_erro_de_disco_sem_motivo_escrito_no_except():
     As peças do ``_trf`` passavam ``MOTIVO_RESPOSTA_INESPERADA`` no ``except OSError``
     da gravação, e o disco cheio saía ``resposta_inesperada``.
     """
-    fora = [
-        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items()
-        for linha in _motivo_escrito_no_except_de_disco(arvore)
-    ]
-    assert fora == []
+    assert not _violacoes(_motivo_escrito_no_except_de_disco)
 
 
 def test_gate_do_erro_de_disco_ve_cada_forma():
@@ -215,9 +200,6 @@ except download.ErroDeGravacaoError:
     motivo = MOTIVO_RESPOSTA_INESPERADA
 '''
     assert sorted(_motivo_escrito_no_except_de_disco(ast.parse(codigo))) == [5, 7, 11, 13]
-
-
-PECAS_SO_EM = "core/pecas.py"
 
 
 _CONSTRUTORES_DA_CONSULTA = frozenset({"ConsultaComPecas", "_Consulta"})
@@ -245,11 +227,7 @@ def test_pecas_encerradas_so_por_encerrar_pecas():
     O ``_trf`` e o ``_pje_api`` tinham cada um o seu ``_encerrar_pecas``, e um
     deles escolhia o motivo do erro de disco por constante.
     """
-    fora = [
-        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != PECAS_SO_EM
-        for linha in _encerramento_de_pecas(arvore)
-    ]
-    assert fora == []
+    assert not _violacoes(_encerramento_de_pecas, "core/pecas.py")
 
 
 def test_gate_das_pecas_encerradas_ve_cada_forma():
@@ -266,15 +244,14 @@ _Consulta(html, None, paths, falhas)
     assert sorted(_encerramento_de_pecas(ast.parse(codigo))) == [2, 3, 4, 6, 7]
 
 
-COLUNAS_SO_EM = "core/failures.py"
-
-
 def _colunas_preenchidas_a_mao(arvore: ast.Module) -> list[int]:
     """Linhas de ``{**dict.fromkeys(...), ...}``, a linha preenchida sem ``linha_com_colunas``."""
     return [
         no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Dict)
         and any(
-            chave is None and isinstance(valor, ast.Call) and ast.unparse(valor.func) == "dict.fromkeys"
+            chave is None and isinstance(valor, ast.Call)
+            and isinstance(valor.func, ast.Attribute) and valor.func.attr == "fromkeys"
+            and isinstance(valor.func.value, ast.Name) and valor.func.value.id == "dict"
             for chave, valor in zip(no.keys, no.values, strict=True)
         )
     ]
@@ -285,11 +262,7 @@ def test_linha_nao_lida_preenchida_so_por_linha_com_colunas():
 
     O ``_trf``, o ``_pje_api``, o TRF6 e o PDPJ tinham cada um a sua cópia.
     """
-    fora = [
-        f"{modulo}:{linha}" for modulo, arvore in arvores_do_pacote().items() if modulo != COLUNAS_SO_EM
-        for linha in _colunas_preenchidas_a_mao(arvore)
-    ]
-    assert fora == []
+    assert not _violacoes(_colunas_preenchidas_a_mao, MODULO_FALHAS)
 
 
 def test_gate_das_colunas_ve_cada_forma():
@@ -423,16 +396,16 @@ class _FluxoDasMensagens:
     """
 
     def __init__(self, arvores: dict[str, ast.Module]) -> None:
-        self.escopo_de: dict[int, _Escopo] = {}
+        self.escopo_de: dict[Funcao, _Escopo] = {}
         self.do_modulo: dict[str, list[Funcao]] = defaultdict(list)
         self.chamadas: dict[str, list[tuple[ast.Call, _Escopo]]] = defaultdict(list)
         self.campos: dict[str, list[str]] = {}
         self.metodos: dict[tuple[str, str], list[Funcao]] = defaultdict(list)
         self.guardados: dict[tuple[str, str], _Origens] = defaultdict(list)
         self.destinos: _Origens = []
-        self._excecoes: dict[int, frozenset[str]] = {}
-        self._ligacoes: dict[int, dict[str, list[ast.expr]]] = {}
-        self._retornos: dict[int, list[ast.expr]] = {}
+        self._excecoes: dict[Funcao, frozenset[str]] = {}
+        self._ligacoes: dict[Funcao, dict[str, list[ast.expr]]] = {}
+        self._retornos: dict[Funcao, list[ast.expr]] = {}
         for modulo, arvore in arvores.items():
             self._indexar(arvore, _Escopo(modulo, (), None))
 
@@ -441,7 +414,7 @@ class _FluxoDasMensagens:
             filho_escopo = escopo
             if isinstance(filho, Funcao):
                 filho_escopo = _Escopo(escopo.modulo, (*escopo.funcoes, filho), escopo.classe)
-                self.escopo_de[id(filho)] = filho_escopo
+                self.escopo_de[filho] = filho_escopo
                 if not escopo.funcoes and escopo.classe is None:
                     self.do_modulo[filho.name].append(filho)
                 elif not escopo.funcoes and escopo.classe is not None:
@@ -477,7 +450,7 @@ class _FluxoDasMensagens:
         exc: ...``) e a variável anotada como exceção ou ligada a uma nova
         (``causa = RuntimeError(...)``).
         """
-        if id(funcao) not in self._excecoes:
+        if funcao not in self._excecoes:
             nomes = {arg.arg for arg in _parametros(funcao) if _anotada_como_excecao(arg.annotation)}
             for no in ast.walk(funcao):
                 if isinstance(no, ast.ExceptHandler) and no.name:
@@ -493,31 +466,31 @@ class _FluxoDasMensagens:
                               if isinstance(alvo, ast.Name) and _nome_de_excecao(alvo.id)}
                 elif isinstance(no, ast.Lambda):
                     nomes |= {arg.arg for arg in no.args.args if _nome_de_excecao(arg.arg)}
-            self._excecoes[id(funcao)] = frozenset(nomes)
-        return self._excecoes[id(funcao)]
+            self._excecoes[funcao] = frozenset(nomes)
+        return self._excecoes[funcao]
 
     def ligacoes(self, funcao: Funcao) -> dict[str, list[ast.expr]]:
         """O valor de cada nome ligado no corpo de ``funcao`` (:func:`_ligacoes_do_no`) e o ``return`` da aninhada."""
-        if id(funcao) not in self._ligacoes:
+        if funcao not in self._ligacoes:
             ligacoes: dict[str, list[ast.expr]] = defaultdict(list)
             for no in _sem_aninhadas(funcao):
                 if isinstance(no, Funcao):
                     ligacoes[no.name] += self.retornos(no)
                 for nome, valor in _ligacoes_do_no(no):
                     ligacoes[nome].append(valor)
-            self._ligacoes[id(funcao)] = ligacoes
-        return self._ligacoes[id(funcao)]
+            self._ligacoes[funcao] = ligacoes
+        return self._ligacoes[funcao]
 
     def retornos(self, funcao: Funcao) -> list[ast.expr]:
-        if id(funcao) not in self._retornos:
-            self._retornos[id(funcao)] = [
+        if funcao not in self._retornos:
+            self._retornos[funcao] = [
                 no.value for no in _sem_aninhadas(funcao) if isinstance(no, ast.Return) and no.value is not None
             ]
-        return self._retornos[id(funcao)]
+        return self._retornos[funcao]
 
     def _do_corpo(self, funcoes: list[Funcao]) -> _Origens:
         """Os ``return`` de cada função, no escopo do corpo dela."""
-        return [(valor, self.escopo_de[id(funcao)]) for funcao in funcoes for valor in self.retornos(funcao)]
+        return [(valor, self.escopo_de[funcao]) for funcao in funcoes for valor in self.retornos(funcao)]
 
     def _argumentos(self, nome: str, posicao: int, param: str, *, metodo: bool) -> _Origens:
         """O argumento de ``param`` em cada chamada de ``nome``, por posição ou por nome, também por ``partial``."""
@@ -547,9 +520,9 @@ class _FluxoDasMensagens:
                 metodo = parametros[0] in {"self", "cls"}
                 return self._argumentos(funcao.name, parametros.index(nome), nome, metodo=metodo)
             if valores := self.ligacoes(funcao).get(nome):
-                return [(valor, self.escopo_de[id(funcao)]) for valor in valores]
+                return [(valor, self.escopo_de[funcao]) for valor in valores]
         funcoes = self.do_modulo.get(nome, [])
-        do_mesmo_modulo = [funcao for funcao in funcoes if self.escopo_de[id(funcao)].modulo == escopo.modulo]
+        do_mesmo_modulo = [funcao for funcao in funcoes if self.escopo_de[funcao].modulo == escopo.modulo]
         return self._do_corpo(do_mesmo_modulo or funcoes) if funcoes else None
 
     def origens_de_self(self, atributo: str, escopo: _Escopo) -> _Origens | None:
@@ -599,8 +572,7 @@ class _FluxoDasMensagens:
     def _percorrer(self, expressao: ast.expr, escopo: _Escopo, achados: set[tuple[str, int]]) -> _Origens:
         """Confere ``expressao`` e devolve as origens a seguir dela."""
         excecoes = frozenset().union(*(self.excecoes(funcao) for funcao in escopo.funcoes))
-        funcao = escopo.funcoes[-1].name if escopo.funcoes else MODULO
-        conferir = escopo.modulo != MOTIVO_SO_EM and (escopo.modulo, funcao) not in TEXTO_COM_FORMATO_PROPRIO
+        conferir = escopo.modulo != MODULO_FALHAS
         origens: _Origens = []
         pendentes: list[ast.AST] = [expressao]
         while pendentes:
@@ -629,12 +601,12 @@ class _FluxoDasMensagens:
     def excecoes_formatadas(self) -> list[str]:
         """``modulo:linha`` de cada exceção formatada à mão no texto de um destino, fora de ``core/failures.py``."""
         fila = list(self.destinos)
-        vistos: set[int] = set()
+        vistos: set[ast.expr] = set()
         achados: set[tuple[str, int]] = set()
         while fila:
             expressao, escopo = fila.pop()
-            if id(expressao) not in vistos:
-                vistos.add(id(expressao))
+            if expressao not in vistos:
+                vistos.add(expressao)
                 fila += self._percorrer(expressao, escopo, achados)
         return [f"{modulo}:{linha}" for modulo, linha in sorted(achados)]
 
@@ -656,10 +628,6 @@ def _formata_excecao(no: ast.AST, excecoes: frozenset[str]) -> bool:
     return False
 
 
-TEXTO_COM_FORMATO_PROPRIO: dict[tuple[str, str], str] = {}
-"""Funções cujo texto chega a um destino com a exceção formatada de propósito, com o motivo."""
-
-
 def test_excecao_no_texto_da_coleta_so_por_descrever_erro():
     """Fora de ``core/failures.py``, o texto que chega a um destino descreve a exceção por ``descrever_erro``.
 
@@ -671,14 +639,6 @@ def test_excecao_no_texto_da_coleta_so_por_descrever_erro():
     inválida, que não chega a nenhum deles, pode citar ``{exc}``.
     """
     assert _FluxoDasMensagens(arvores_do_pacote()).excecoes_formatadas() == []
-
-
-@pytest.mark.parametrize(("modulo", "funcao"), sorted(TEXTO_COM_FORMATO_PROPRIO))
-def test_formato_proprio_existe(modulo, funcao):
-    """A função isenta do gate continua no módulo: a isenção de uma função removida esconderia outra de mesmo nome."""
-    assert (modulo, funcao) in {
-        (modulo, no.name) for no in nos_da_arvore(arvores_do_pacote()[modulo]) if isinstance(no, Funcao)
-    }
 
 
 def test_gate_do_texto_da_coleta_ve_cada_forma():
@@ -748,9 +708,9 @@ def criada_aqui():
 def _notas_lidas_a_mao(arvore: ast.Module) -> list[int]:
     """Linhas com ``getattr(<erro>, "__notes__", ...)``, que refaz ``notas_do_erro``."""
     return sorted(
-        no.lineno for no in ast.walk(arvore)
-        if isinstance(no, ast.Call) and nome_chamado(no) == "getattr" and len(no.args) >= 2
-        and isinstance(no.args[1], ast.Constant) and no.args[1].value == "__notes__"
+        no.lineno
+        for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Call) and getattr_de(no, "__notes__") is not None
     )
 
 
@@ -760,11 +720,10 @@ def test_testes_leem_as_notas_por_notas_do_erro():
     O ``getattr(erro, "__notes__", [])`` refaz o helper e não converte a nota
     que não é ``str``, que o traceback aceita.
     """
-    raiz = Path(__file__).parent
-    textos = {arquivo: arquivo.read_text(encoding="utf-8") for arquivo in sorted(raiz.rglob("*.py"))}
     fora = [
-        f"{arquivo.relative_to(raiz)}:{linha}" for arquivo, texto in textos.items() if "__notes__" in texto
-        for linha in _notas_lidas_a_mao(ast.parse(texto))
+        f"{rel}:{linha}" for rel, texto in textos_dos_testes().items()
+        if "__notes__" in texto
+        for linha in _notas_lidas_a_mao(arvore_do_teste(rel))
     ]
     assert fora == []
 

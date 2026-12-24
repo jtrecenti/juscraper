@@ -1,8 +1,8 @@
 """Detalhes do ComunicaCNJ que os contratos de ``listar_comunicacoes`` não conferiam.
 
-Vieram do teste de mutação (CONTRIBUTING.md > Teste de mutação): a leitura do
+Vieram do teste de mutação (``scripts/mutacao.py``): a leitura do
 ``items`` com o ``itens`` antigo, a normalização do ``texto``, o repasse de
-``verbose``, ``sleep_time`` e ``politica`` e o início da divisão por data sem
+``sleep_time`` e ``politica``, o total no log e o início da divisão por data sem
 data inicial.
 """
 from __future__ import annotations
@@ -15,7 +15,6 @@ from typing import Any, cast
 
 import pandas as pd
 import pytest
-import requests
 import responses
 from pydantic import ValidationError
 from responses.registries import OrderedRegistry
@@ -24,28 +23,23 @@ import juscraper as jus
 from juscraper.aggregators.comunica_cnj.client import PISO_DATA_DISPONIBILIZACAO, ComunicaCNJScraper
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.parse import ler_resposta, parse_items
+from juscraper.common.cnj import format_cnj
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import (
     assert_unknown_kwarg_raises,
     load_sample,
     params_enviados,
     relogio_do_intervalo,
+    resposta_falsa,
     timeout_enviado,
 )
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_corpo
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_page as _add_sample
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_corpo
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_page as _add_sample
 
 
 def _sample(nome: str) -> dict:
     return cast(dict, json.loads(load_sample("comunica_cnj", f"listar_comunicacoes/{nome}")))
-
-
-def _resposta(corpo: dict) -> requests.Response:
-    resposta = requests.Response()
-    resposta.status_code = 200
-    resposta._content = json.dumps(corpo).encode()  # noqa: SLF001 - Response sem rede, só com o corpo
-    return resposta
 
 
 def _add_page(sample: str, **builder_kwargs) -> None:
@@ -59,17 +53,33 @@ def test_ler_resposta_prioriza_items_sobre_itens():
     """Com as duas chaves, vale ``items``; o ``itens`` antigo só entra quando ``items`` falta."""
     corpo = {"count": 1, "items": [{"id": 1}], "itens": [{"id": 2}]}
 
-    assert cast(dict, ler_resposta(_resposta(corpo)))["items"] == [{"id": 1}]
+    assert cast(dict, ler_resposta(resposta_falsa(json.dumps(corpo))))["items"] == [{"id": 1}]
 
 
-def test_parse_items_normaliza_o_texto_em_copias():
-    r"""O ``texto`` do sample real traz ``\xa0`` e ``\r\n``: sai normalizado, e a resposta lida não muda."""
+_RENOMEADAS = {"nomeClasse": "classe", "nomeOrgao": "orgao_julgador"}
+
+
+def test_parse_items_le_o_texto_e_o_numero_em_copias():
+    r"""O sample real traz ``texto`` com ``\xa0`` e ``\r\n`` e o número só com dígitos; a resposta lida não muda.
+
+    O número, a classe e o órgão saem com os nomes das buscas dos tribunais (#12).
+    """
     dados = _sample("single_page.json")
     original = copy.deepcopy(dados)
 
     itens = parse_items(dados)
 
-    assert itens == [{**item, "texto": normalizar_texto(item["texto"])} for item in original["items"]]
+    assert [item.pop("processo") for item in itens] == [
+        format_cnj(bruto["numero_processo"]) for bruto in original["items"]
+    ]
+    assert itens == [
+        {
+            **{_RENOMEADAS.get(chave, chave): valor for chave, valor in bruto.items() if chave != "numero_processo"},
+            "texto": normalizar_texto(bruto["texto"]),
+        }
+        for bruto in original["items"]
+    ]
+    assert all({"classe", "orgao_julgador"} <= set(item) for item in itens)
     assert any(item["texto"] != bruto["texto"] for item, bruto in zip(itens, original["items"], strict=True))
     assert dados == original
 
@@ -77,15 +87,20 @@ def test_parse_items_normaliza_o_texto_em_copias():
 def test_parse_items_mantem_o_item_sem_texto():
     item = {"id": 7, "numero_processo": "00000012320248260000"}
 
-    assert parse_items({"count": 1, "items": [item]}) == [item]
+    assert parse_items({"count": 1, "items": [item]}) == [{"id": 7, "processo": "0000001-23.2024.8.26.0000"}]
+
+
+@pytest.mark.parametrize("numero", ["0000001-23.2024.8.26.0000", "396/2007", "", None])
+def test_parse_items_mantem_o_numero_ja_formatado_ou_sem_20_digitos(numero):
+    assert parse_items({"count": 1, "items": [{"id": 7, "numero_processo": numero}]}) == [{"id": 7, "processo": numero}]
 
 
 # --- cliente ---
 
 
 @responses.activate
-def test_verbose_registra_o_total_no_log(mocker, caplog):
-    """O nível de log chega ao cliente: com ``verbose`` (default 1), o total vai para o log; com 0, não."""
+def test_total_vai_para_o_log_e_o_nivel_do_logging_o_silencia(mocker, caplog):
+    """O total sai em INFO; quem quer silêncio sobe o nível do logger ``juscraper``."""
     mocker.patch("time.sleep")
     filtros = {
         "pesquisa": "embargos infringentes",
@@ -97,8 +112,9 @@ def test_verbose_registra_o_total_no_log(mocker, caplog):
     with caplog.at_level(logging.INFO, logger="juscraper.aggregators.comunica_cnj.client"):
         jus.scraper("comunica_cnj").listar_comunicacoes(paginas=[1], **filtros)
         assert "ComunicaCNJ: 40 resultados em 1 paginas." in caplog.messages
-        caplog.clear()
-        jus.scraper("comunica_cnj", verbose=0).listar_comunicacoes(paginas=[1], **filtros)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="juscraper"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(paginas=[1], **filtros)
         assert not any("resultados em" in mensagem for mensagem in caplog.messages)
 
 

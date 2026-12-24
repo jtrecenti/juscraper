@@ -1,18 +1,129 @@
-"""Schemas pydantic do TSE: download em lote do inteiro teor.
+"""Schemas pydantic do TSE: busca de jurisprudência e download em lote do inteiro teor.
 
 As consultas de catálogo (``listar_*``) só recebem o ``tribunal`` e ficam sem
-schema; ``cjsg`` ainda é stub.
+schema.
 """
 from __future__ import annotations
 
 import numbers
-from typing import Annotated, Any
+from typing import Annotated, Any, ClassVar
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
+from ...schemas import (
+    BuscarEm,
+    DataJulgamentoMixin,
+    DataPublicacaoMixin,
+    NomeOuLista,
+    NoneUsaOPadrao,
+    OutputCJSGBase,
+    OutputDataPublicacaoMixin,
+    OutputRelatoriaMixin,
+    SearchBase,
+    TamanhoPagina,
+)
+from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.lote import NAO_SAO_COLECAO, IdsDoLote, Recusa
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
+
+TRIBUNAIS = (
+    "tse",
+    "tres",
+    *(
+        f"tre-{uf}"
+        for uf in (
+            "ac", "al", "am", "ap", "ba", "ce", "df", "es", "go", "ma", "mg", "ms", "mt", "pa",
+            "pb", "pe", "pi", "pr", "rj", "rn", "ro", "rr", "rs", "sc", "se", "sp", "to",
+        )
+    ),
+)
+"""Valores de ``tribunal`` nos catálogos: o TSE, cada TRE e ``tres``, os 27 TREs juntos."""
+
+TIPOS_DECISAO = ("Acórdão", "Decisão monocrática", "Sentença", "Resolução", "Decisão sem resolução")
+"""Os tipos de decisão do formulário da busca avançada, como o portal os escreve."""
+
+TIPOS_DECISAO_DO_PORTAL = ("Acórdão", "Resolução", "Decisão sem resolução")
+"""Os tipos que o formulário marca por padrão (22/12/2026)."""
+
+# O maior tamanho de página que o formulário oferece. A API aceitou 5.000 em
+# 22/12/2026, mas cada decisão traz ementa e decisão inteiras (uns 20 KB), e a
+# página de 5.000 levou 60 s e 69 MB.
+MAX_TAMANHO_PAGINA = 250
+
+
+def normalizar_tribunal(tribunal: object) -> str:
+    """Devolve ``tribunal`` em minúsculas; recusa o que não está em :data:`TRIBUNAIS`.
+
+    Raises:
+        ValueError: Tribunal desconhecido, antes de qualquer pedido.
+    """
+    sigla = tribunal.strip().lower() if isinstance(tribunal, str) else tribunal
+    if sigla not in TRIBUNAIS:
+        raise ValueError(f"tribunal deve ser 'tse', 'tres' ou 'tre-<uf>' (como 'tre-sp'), recebido {tribunal!r}.")
+    return str(sigla)
+
+
+_TIPOS_DECISAO = Opcoes(
+    [Opcao(tipo, tipo) for tipo in TIPOS_DECISAO], rotulo="TSE cjsg", filtro="tipo_decisao", onde="no formulário"
+)
+
+
+class InputCJSGTSE(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+    """Filtros de :meth:`TSEScraper.cjsg`; viram cláusulas da consulta Elasticsearch que o portal envia."""
+
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
+
+    tribunal: str = Field(
+        default="tse",
+        description='``"tse"``, ``"tres"`` (os 27 TREs juntos) ou um TRE (``"tre-sp"``).',
+    )
+    tipo_decisao: NomeOuLista = Field(
+        default=None,
+        description=f"Tipos de decisão, {PELO_NOME_DA_OPCAO}: {', '.join(TIPOS_DECISAO)}. Sem valor, os "
+        f"que o portal marca por padrão ({', '.join(TIPOS_DECISAO_DO_PORTAL)}), que deixam de fora as "
+        "decisões monocráticas e as sentenças.",
+    )
+    buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
+        default="ementa",
+        description="``inteiro_teor`` soma o texto completo da decisão aos campos da busca padrão, como a "
+        "caixa \"Incluir inteiro teor\" do portal; ``None`` usa o padrão.",
+    )
+    tamanho_pagina: NoneUsaOPadrao[TamanhoPagina] = Field(
+        default=100,
+        le=MAX_TAMANHO_PAGINA,
+        description="Cada página pede um token do captcha; ``None`` usa o padrão.",
+    )
+
+    @field_validator("tribunal")
+    @classmethod
+    def _tribunal_conhecido(cls, tribunal: str) -> str:
+        return normalizar_tribunal(tribunal)
+
+    @model_validator(mode="after")
+    def _exige_pesquisa(self) -> InputCJSGTSE:
+        # Sem termo, a API volta zero decisões, sem erro, mesmo com filtros (22/12/2026).
+        exigir_algum_criterio(
+            "TSE cjsg", "Sem termo, a API responde zero decisões, como uma busca sem resultado.", pesquisa=self.pesquisa
+        )
+        return self
+
+    @field_validator("tipo_decisao")
+    @classmethod
+    def _tipos_do_formulario(cls, valor: list[str] | None) -> list[str] | None:
+        # Sem diferença de acento, caixa e espaços; o campo guarda o nome como o portal o escreve.
+        return None if valor is None else _TIPOS_DECISAO.valores(valor)
+
+
+class OutputCJSGTSE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
+    """Colunas de :meth:`TSEScraper.cjsg`; as chaves da API sem nome canônico saem como vêm (``extra="allow"``)."""
+
+    classe: str | None = None
+    assunto: str | None = None
+    tipo_decisao: str | None = None
+    decisao: str | None = None
+    codigo_decisao: int | str | None = None
 
 
 def _dica_do_codigo_solto(valor: object) -> str:
@@ -22,17 +133,7 @@ def _dica_do_codigo_solto(valor: object) -> str:
 
 
 class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
-    """Assinatura pública de :meth:`~juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores`.
-
-    ``codigos_decisao`` é qualquer coleção de códigos (lista, coluna de
-    DataFrame), guardada como lista. Os itens não são conferidos aqui: o
-    código inválido, como a célula vazia, vira linha ``entrada_invalida`` no
-    retorno, sem erro. Um código solto (texto, bytes ou número), a
-    tabela inteira ou um dicionário (que se percorreriam pelos nomes das
-    colunas ou pelas chaves) e outro valor que não é coleção levantam
-    ``TypeError``. O método
-    valida a entrada por este schema antes do primeiro pedido.
-    """
+    """Filtros de :meth:`TSEScraper.baixar_inteiros_teores`."""
 
     # Fora da busca da pasta de retomada: os códigos entram nela pela impressão das linhas da tabela.
     codigos_decisao: Annotated[
@@ -53,13 +154,7 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
 
 
 class OutputBaixarInteirosTeoresTSE(BaseModel):
-    """Colunas de :meth:`~juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores`, uma linha por código.
-
-    ``codigo_decisao`` sai como veio na entrada (inteiro, texto, ``float``
-    inteiro de coluna lida de CSV, ou ``None``/``NaN`` da célula vazia, que sai
-    ``entrada_invalida``); ``caminho_inteiro_teor`` é ``None`` na falha, e
-    ``motivo_falha`` é ``None`` no sucesso.
-    """
+    """Colunas de :meth:`TSEScraper.baixar_inteiros_teores`."""
 
     codigo_decisao: Any
     caminho_inteiro_teor: str | None = None

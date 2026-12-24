@@ -1,7 +1,7 @@
 """A conferência da página do processo e das de movimentações do eSAJ (``_esaj/processo.py``).
 
-Os samples ficam nas pastas dos tribunais: o cpopg e o cposg do TJSP e o
-acórdão por processo do TJAC e do TJSP.
+Os samples ficam nas pastas dos tribunais: o cpopg e o cposg do TJSP, o cpopg
+do TJAC, do TJAL, do TJAM e do TJCE e o acórdão por processo do TJAC, do TJAL, do TJAM e do TJSP.
 """
 import re
 from types import SimpleNamespace
@@ -15,6 +15,7 @@ from juscraper.courts._esaj.processo import (
     pagina_de_movimentacoes,
     pagina_do_processo,
     processos_da_busca,
+    rota_das_movimentacoes,
 )
 from juscraper.utils.pagination import exigir_pagina
 from tests._helpers import load_sample
@@ -28,6 +29,12 @@ PAGINAS_DO_PROCESSO = [
     ("tjsp", "cpopg/show_outros_assuntos.html"),
     ("tjsp", "cpopg/show_principal.html"),
     ("tjsp", "cpopg/show_sociedade_advogados.html"),
+    ("tjsp", "cpopg/search_reu_preso.html"),
+    ("tjsp", "cpopg/search_reu_oculto.html"),
+    ("tjal", "cpopg/search_reu_preso.html"),
+    ("tjac", "cpopg/search_todas_as_partes.html"),
+    ("tjam", "cpopg/search_todas_as_partes.html"),
+    ("tjce", "cpopg/search_todas_as_partes.html"),
     ("tjsp", "acordao/modal_incidentes/show_RI009HVDD0000.html"),
     ("tjac", "acordao/dois_acordaos/search.html"),
 ]
@@ -157,8 +164,8 @@ _INCIDENTE = '<input id="processoSelecionado" value="{}"/>'
             r"listou processos, mas sem o código \(processo\.codigo\) do link '/cposg/show\.do\?outro=1'",
         ),
         (
-            '<html><body><div id="modalIncidentes">'
-            f'{_INCIDENTE.format(APELACAO)}<input id="processoSelecionado"/></div></body></html>',
+            ('<html><body><div id="modalIncidentes">'
+            f'{_INCIDENTE.format(APELACAO)}<input id="processoSelecionado"/></div></body></html>'),
             r"listou processos, mas sem o código \(value\) do 2º incidente do modal",
         ),
         (_listagem(), r"abriu a listagem sem nenhum processo \(nenhum a\.linkProcesso\)"),
@@ -208,3 +215,28 @@ def test_processos_da_busca_cita_a_mensagem_do_esaj():
     with pytest.raises(PaginaInesperadaError, match="Não foi possível executar esta operação") as erro:
         _buscar(load_sample("tjsp", "cposg/show.html"))
     assert not isinstance(erro.value, MarcacaoInesperadaError)
+
+
+@pytest.mark.parametrize(
+    ("tribunal", "sample", "rota"),
+    [
+        ("tjac", "acordao/dois_acordaos/search.html", "pagina"),
+        ("tjam", "acordao/apelacao/search.html", "pagina"),
+        ("tjal", "acordao/com_senha/show_P0000BHXX0000.html", "pagina"),
+        ("tjal", "acordao/apelacao/search.html", "ajax"),
+        ("tjsp", "acordao/modal_incidentes/show_RI009HVDD0000.html", "ajax"),
+        ("tjal", "acordao/sem_informacoes/search.html", None),
+    ],
+)
+def test_rota_das_movimentacoes_pela_marca_da_pagina(tribunal, sample, rota):
+    """A rota sai da página, e não do tribunal: o TJAL tem samples dos dois formatos."""
+    assert rota_das_movimentacoes(load_sample(tribunal, sample)) == rota
+
+
+def test_rota_das_movimentacoes_prefere_o_ajax_quando_a_pagina_traz_os_dois():
+    """A tabela vazia ao lado do container daria processo sem documento."""
+    pagina = (
+        '<html><body><table><tbody id="tabelaTodasMovimentacoes"></tbody></table>'
+        '<div id="containerMovimentacoesAjax"></div></body></html>'
+    )
+    assert rota_das_movimentacoes(pagina) == "ajax"

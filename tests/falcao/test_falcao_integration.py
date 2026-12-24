@@ -5,16 +5,27 @@ estourada a janela, bloqueia por horas (429 com
 ``x-rate-limit-retry-after-seconds``); so libera paginas de tamanho 5 ou 10
 para usuario nao autenticado. Por isso estes testes usam ``paginas=1`` e
 ``sleep_time`` folgado, numa instância só por módulo, e as buscas repetidas
-entre testes saem de fixtures de módulo. O marker ``anti_bot``
+entre testes saem de fixtures de módulo. Os filtros de seleção (``relator``,
+``orgao_julgador``, ``prioridade`` e ``fase_processual``) vão pelo
+``listar_decisoes_download``, que guarda a resposta crua: um pedido dá o total
+(``quantidadeTotal``), comparado com o da busca sem o filtro, e a página 1,
+conferida contra a coluna. Os valores são os da auditoria de 17/12/2026
+(#1127). A busca tem janela de juntada curta (:data:`SEMANA`, :data:`DIA`)
+porque a contagem para em 10000: sem ela, o total com o filtro também batia
+no teto. O marker ``anti_bot``
 converte o bloqueio do WAF (CloudFront) em xfail, porque ele depende do IP do
 cliente.
 """
+import json
+from pathlib import Path
+
 import pandas as pd
 import pytest
 import requests
 
 import juscraper as jus
 from juscraper.aggregators.falcao.client import FalcaoScraper
+from juscraper.aggregators.falcao.parse import RESPOSTA
 from juscraper.aggregators.falcao.schemas import ORDENACOES
 
 pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
@@ -25,19 +36,57 @@ def scraper() -> FalcaoScraper:
     return jus.scraper("falcao", verbose=0, sleep_time=1.5)
 
 
-@pytest.fixture(scope="module")
-def acordaos_dano_moral(scraper: FalcaoScraper) -> pd.DataFrame:
-    return scraper.listar_decisoes("dano moral", paginas=1, tamanho_pagina=10)
+SEMANA = {"data_juntada_inicio": "2024-03-04", "data_juntada_fim": "2024-03-08"}
+DIA = {"data_juntada_inicio": "2024-03-05", "data_juntada_fim": "2024-03-05"}
+
+
+def _total(pasta: str | Path) -> int:
+    """O total da página gravada em ``pasta`` (para em 10000); 0 sem página, que o download apaga quando vazia."""
+    arquivos = list(Path(pasta).rglob("*.json"))
+    if not arquivos:
+        return 0
+    total = RESPOSTA.n_resultados(json.loads(arquivos[0].read_text(encoding="utf-8")))
+    assert total is not None
+    return total
 
 
 @pytest.fixture(scope="module")
-def sentencas_horas_extras(scraper: FalcaoScraper) -> pd.DataFrame:
-    return scraper.listar_decisoes("horas extras", paginas=1, colecao="sentencas")
+def pasta_dano_moral(scraper: FalcaoScraper, tmp_path_factory: pytest.TempPathFactory) -> str:
+    """Página 1 dos acórdãos de "dano moral", crua, pelo ``listar_decisoes_download``."""
+    diretorio = tmp_path_factory.mktemp("dano_moral")
+    return scraper.listar_decisoes_download(
+        "dano moral", paginas=1, tamanho_pagina=10, diretorio=str(diretorio), **SEMANA,
+    )
+
+
+@pytest.fixture(scope="module")
+def acordaos_dano_moral(scraper: FalcaoScraper, pasta_dano_moral: str) -> pd.DataFrame:
+    return scraper.listar_decisoes_parse(pasta_dano_moral)
+
+
+@pytest.fixture(scope="module")
+def pasta_sentencas_horas_extras(scraper: FalcaoScraper, tmp_path_factory: pytest.TempPathFactory) -> str:
+    diretorio = tmp_path_factory.mktemp("sentencas_horas_extras")
+    return scraper.listar_decisoes_download(
+        "horas extras", paginas=1, colecao="sentencas", diretorio=str(diretorio), **DIA,
+    )
+
+
+@pytest.fixture(scope="module")
+def sentencas_horas_extras(scraper: FalcaoScraper, pasta_sentencas_horas_extras: str) -> pd.DataFrame:
+    return scraper.listar_decisoes_parse(pasta_sentencas_horas_extras)
 
 
 @pytest.fixture(scope="module")
 def decisoesmonocraticas_horas_extras(scraper: FalcaoScraper) -> pd.DataFrame:
     return scraper.listar_decisoes("horas extras", paginas=1, colecao="decisoesmonocraticas")
+
+
+def _confere_inteiro_teor(df: pd.DataFrame) -> None:
+    """``inteiro_teor`` em todas as linhas, sem tag, sem imagem em base64 e sem o ``<![CDATA[`` do TST (#1331)."""
+    textos = df["inteiro_teor"]
+    assert textos.notna().all()
+    assert not textos.str.contains(r"<\w+[^>]*>|base64|CDATA|\]\]>", regex=True).any()
 
 
 class TestFalcaoIntegration:
@@ -52,6 +101,9 @@ class TestFalcaoIntegration:
         assert {"processo", "colecao", "tribunal", "classe_sigla"}.issubset(df.columns)
         assert (df["colecao"] == "acordaos").all()
         assert not [c for c in df.columns if c.startswith("highlight")]
+
+    def test_inteiro_teor_em_texto_em_acordaos(self, acordaos_dano_moral):
+        _confere_inteiro_teor(acordaos_dano_moral)
 
     def test_ementa_presente_e_sem_html_em_acordaos(self, acordaos_dano_moral):
         df = acordaos_dano_moral
@@ -70,6 +122,8 @@ class TestFalcaoIntegration:
         assert (df["colecao"] == colecao).all()
         assert df["processo"].notna().all()
         assert df["processo"].is_unique
+        if colecao != "precedentes":
+            _confere_inteiro_teor(df)
 
     @pytest.mark.parametrize("colecao", ["sentencas", "decisoesmonocraticas"])
     def test_relator_preenchido_em_juiz_singular(self, request, colecao):
@@ -88,6 +142,54 @@ class TestFalcaoIntegration:
         df = self.scraper.listar_decisoes("recurso", paginas=1, tribunais="TST")
         assert len(df) > 0
         assert (df["tribunal"] == "TST").all()
+
+    def test_filtro_relator(self, pasta_dano_moral, tmp_path):
+        """A relatora da auditoria de 17/12/2026; a página 1 só traz acórdãos dela."""
+        relatora = "DULCE MARIA SOLER GOMES RIJO"
+        pasta = self.scraper.listar_decisoes_download(
+            "dano moral", paginas=1, tamanho_pagina=10, relator=relatora, diretorio=str(tmp_path), **SEMANA,
+        )
+        assert 0 < _total(pasta) < _total(pasta_dano_moral)
+        assert set(self.scraper.listar_decisoes_parse(pasta)["relator"]) == {relatora}
+
+    def test_filtro_orgao_julgador(self, pasta_dano_moral, tmp_path):
+        """Nos acórdãos, o órgão julgador é a turma (coluna ``turma``, que vem em caixa alta em parte dos TRTs)."""
+        pasta = self.scraper.listar_decisoes_download(
+            "dano moral", paginas=1, tamanho_pagina=10, orgao_julgador="3ª Turma", diretorio=str(tmp_path), **SEMANA,
+        )
+        assert 0 < _total(pasta) < _total(pasta_dano_moral)
+        assert set(self.scraper.listar_decisoes_parse(pasta)["turma"].str.upper()) == {"3ª TURMA"}
+
+    def test_filtro_prioridade(self, pasta_dano_moral, tmp_path):
+        """O valor é o rótulo do site, "Acidente de Trabalho"; cada documento traz a lista de prioridades."""
+        pasta = self.scraper.listar_decisoes_download(
+            "dano moral", paginas=1, tamanho_pagina=10, prioridade="Acidente de Trabalho", diretorio=str(tmp_path),
+            **SEMANA,
+        )
+        assert 0 < _total(pasta) < _total(pasta_dano_moral)
+        prioridades = self.scraper.listar_decisoes_parse(pasta)["prioridades"]
+        assert len(prioridades) > 0
+        assert all("Acidente de Trabalho" in lista for lista in prioridades)
+
+    def test_filtro_fase_processual(self, pasta_sentencas_horas_extras, tmp_path):
+        """O backend usa os códigos ``CO``, ``EX``, ``LIQ`` e ``ARQ``, e a fase só existe nas sentenças (17/12/2026)."""
+        pasta = self.scraper.listar_decisoes_download(
+            "horas extras", paginas=1, colecao="sentencas", fase_processual="EX", diretorio=str(tmp_path), **DIA,
+        )
+        assert 0 < _total(pasta) < _total(pasta_sentencas_horas_extras)
+        assert set(self.scraper.listar_decisoes_parse(pasta)["faseProcessual"]) == {"Execução"}
+
+    def test_filtro_tem_ementa(self):
+        """``tem_ementa=True`` traz só documentos com ementa (com ``temEmenta=true``, o backend dava 0)."""
+        df = self.scraper.listar_decisoes("dano moral", paginas=1, tem_ementa=True)
+        assert len(df) > 0
+        assert df["ementa"].notna().all()
+
+    def test_filtro_somente_ementa(self):
+        """A busca só nas ementas traz resultados com ementa (sem ``temEmenta=S``, o backend dava 0)."""
+        df = self.scraper.listar_decisoes("dano moral", paginas=1, somente_ementa=True)
+        assert len(df) > 0
+        assert df["ementa"].notna().all()
 
     def test_filtro_data_juntada(self):
         df = self.scraper.listar_decisoes(
@@ -151,11 +253,3 @@ class TestFalcaoIntegration:
 
     def test_paginacao_tamanho_10(self, acordaos_dano_moral):
         assert len(acordaos_dano_moral) == 10
-
-    def test_download_e_parse(self, tmp_path):
-        pasta = self.scraper.listar_decisoes_download(
-            "dano moral", paginas=1, diretorio=str(tmp_path)
-        )
-        df = self.scraper.listar_decisoes_parse(pasta)
-        assert isinstance(df, pd.DataFrame)
-        assert len(df) > 0

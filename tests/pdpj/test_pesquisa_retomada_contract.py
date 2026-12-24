@@ -16,11 +16,9 @@ import requests
 import responses
 
 from juscraper.aggregators.pdpj.download import BASE_URL
-from juscraper.core.download import temporario
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.utils.pagination.retomada import MANIFESTO
 from tests._helpers import load_sample, params_enviados
-from tests.pdpj.test_pdpj_contract import _mk_scraper
+from tests.pdpj._raspador import _mk_scraper
 
 N_PAGINAS = 4
 _MODELO = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
@@ -69,7 +67,7 @@ def test_interrompida_retoma_do_cursor_sem_repetir_e_da_o_mesmo_resultado(tmp_pa
 
     with pytest.raises(ColetaParcialError) as erro:
         _pesquisar(_Portal(falhar=3), retomada=tmp_path)
-    assert erro.value.resultado["numero_processo"].tolist() == sem_retomada["numero_processo"].tolist()[:4]
+    assert erro.value.resultado["processo"].tolist() == sem_retomada["processo"].tolist()[:4]
     assert "2 buscas" in str(erro.value)
 
     portal = _Portal()
@@ -91,7 +89,7 @@ def test_busca_concluida_nao_e_pedida_de_novo(tmp_path):
 
 def test_paginas_grava_so_as_pedidas_e_conclui_na_maior(tmp_path):
     df = _pesquisar(_Portal(), paginas=[2, 3], retomada=tmp_path)
-    assert df["numero_processo"].str[:7].tolist() == ["0000002", "0000002", "0000003", "0000003"]
+    assert df["processo"].str[:7].tolist() == ["0000002", "0000002", "0000003", "0000003"]
 
     portal = _Portal()
     _pesquisar(portal, paginas=[2, 3], retomada=tmp_path)
@@ -113,18 +111,3 @@ def test_total_que_muda_avisa_e_segue(tmp_path):
     with pytest.warns(UserWarning, match="total da busca mudou de 8 para 9"):
         df = _pesquisar(_Portal(total=9), retomada=tmp_path)
     assert len(df) == 2 * N_PAGINAS
-
-
-def test_pasta_alheia_e_recusada_e_o_manifesto_temporario_nao(tmp_path):
-    alheia = tmp_path / "alheia"
-    alheia.mkdir()
-    (alheia / "notas.txt").write_text("x", encoding="utf-8")
-    portal = _Portal()
-    with pytest.raises(PastaRecusadaError, match=r"notas\.txt"):
-        _pesquisar(portal, retomada=alheia)
-    assert portal.pedidas == []
-
-    sobra = tmp_path / "sobra"
-    sobra.mkdir()
-    temporario(sobra / MANIFESTO).write_text("{", encoding="utf-8")
-    assert len(_pesquisar(_Portal(), retomada=sobra)) == 2 * N_PAGINAS

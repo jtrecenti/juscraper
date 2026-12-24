@@ -10,6 +10,7 @@ checkout de PR.
 import os
 import shutil
 import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
@@ -17,6 +18,11 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = RAIZ / ".github" / "workflows"
+# Os blocos rodam só no runner Ubuntu; no runner Windows, o `bash` do PATH é o
+# stub do WSL, sem distribuição instalada.
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="Os blocos run: dos workflows rodam com bash, só no runner Ubuntu."
+)
 
 
 def bloco_run(workflow, passo):
@@ -33,14 +39,21 @@ def bloco_run(workflow, passo):
     return textwrap.dedent("\n".join(corpo)) + "\n"
 
 
-def rodar(script, pasta, **ambiente):
-    """Roda o script como o runner e devolve ``(código, saídas gravadas em GITHUB_OUTPUT)``."""
+def rodar(script, pasta, na_frente=(), **ambiente):
+    """Roda o script como o runner e devolve ``(código, saídas gravadas em GITHUB_OUTPUT)``.
+
+    ``na_frente`` são as pastas dos programas falsos, à frente de tudo no PATH.
+    Logo depois vem a pasta do Python que roda o pytest: o ``python3`` dos passos,
+    que no runner é o do Ubuntu, fica sendo o do venv também com ele desativado
+    (``.venv/bin/pytest``), e não o do sistema, que no Mac é o 3.9.
+    """
     saida = pasta / "github_output"
     saida.write_text("", encoding="utf-8")
-    env = {**os.environ, "GITHUB_OUTPUT": str(saida), **ambiente}
+    caminho = os.pathsep.join([*map(str, na_frente), str(Path(sys.executable).parent), os.environ["PATH"]])
+    env = {**os.environ, "PATH": caminho, "GITHUB_OUTPUT": str(saida), **ambiente}
     resultado = subprocess.run(
         ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script],
-        cwd=pasta, env=env, capture_output=True, text=True, check=False,
+        cwd=pasta, env=env, capture_output=True, encoding="utf-8", check=False,
     )
     gravadas = dict(linha.split("=", 1) for linha in saida.read_text(encoding="utf-8").splitlines() if "=" in linha)
     return resultado.returncode, gravadas, resultado.stdout + resultado.stderr
@@ -48,13 +61,13 @@ def rodar(script, pasta, **ambiente):
 
 @pytest.fixture
 def uv_falso(tmp_path):
-    """Põe no PATH um ``uv`` que grava os argumentos e sai com ``$CODIGO_UV``."""
+    """Põe no PATH do ``rodar`` um ``uv`` que grava os argumentos e sai com ``$CODIGO_UV``."""
     pasta = tmp_path / "bin"
     pasta.mkdir()
     uv = pasta / "uv"
     uv.write_text('#!/bin/bash\necho "$@" >> "$ARGS_UV"\nexit "${CODIGO_UV:-0}"\n', encoding="utf-8")
     uv.chmod(0o755)
-    return {"PATH": f"{pasta}{os.pathsep}{os.environ['PATH']}", "ARGS_UV": str(tmp_path / "args_uv")}
+    return {"na_frente": (pasta,), "ARGS_UV": str(tmp_path / "args_uv")}
 
 
 @pytest.fixture
@@ -107,7 +120,7 @@ def test_pausa_do_tjto_espera_os_segundos_pedidos(tmp_path, passo):
 
     codigo, _, log = rodar(
         bloco_run("integration.yml", passo), tmp_path,
-        PAUSA="900", ESPERA=str(espera), PATH=f"{pasta}{os.pathsep}{os.environ['PATH']}",
+        PAUSA="900", ESPERA=str(espera), na_frente=(pasta,),
     )
 
     assert codigo == 0, log
@@ -226,6 +239,7 @@ def checkout_de_pr(pasta, mudanca):
 
 def acrescentar(caminho):
     def mudar(pasta):
+        (pasta / caminho).parent.mkdir(parents=True, exist_ok=True)
         with (pasta / caminho).open("a", encoding="utf-8") as arquivo:
             arquivo.write("mudou\n")
     return mudar
@@ -303,18 +317,83 @@ def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, f
 
 
 @pytest.mark.parametrize(
-    ("resultado", "resultado_piso", "esperado"),
+    ("diferentes", "esperado"),
     [
-        ("success", "success", 0),
-        ("success", "failure", 1),
-        ("failure", "success", 1),
+        ({}, 0),
+        ({"RESULTADO_PISO": "failure"}, 1),
+        ({"RESULTADO": "failure"}, 1),
+        ({"RESULTADO_SITE": "failure"}, 1),
+        ({"RESULTADO_SITE": "skipped"}, 1),
+        ({"RESULTADO_WINDOWS": "failure"}, 1),
+        ({"RESULTADO_WINDOWS": "cancelled"}, 1),
+        # O Windows pulado passa só quando o job `caminhos` decidiu que o PR não o pede.
+        ({"PEDE_WINDOWS": "false", "RESULTADO_WINDOWS": "skipped"}, 0),
+        ({"RESULTADO_WINDOWS": "skipped"}, 1),
+        ({"PEDE_WINDOWS": "", "RESULTADO_WINDOWS": "skipped"}, 1),
+        ({"PEDE_WINDOWS": "false", "RESULTADO_WINDOWS": "failure"}, 1),
     ],
-    ids=["tudo-verde", "piso-falhou", "matriz-falhou"],
+    ids=["tudo-verde", "piso-falhou", "matriz-falhou", "site-falhou", "site-pulado", "windows-falhou",
+         "windows-cancelado", "windows-pulado-pelo-pr", "windows-pulado-sem-pedido", "caminhos-falhou",
+         "windows-falhou-sem-pedido"],
 )
-def test_testes_obrigatorios_exigem_a_matriz_e_o_piso_do_pandas(tmp_path, resultado, resultado_piso, esperado):
+def test_testes_obrigatorios_exigem_todas_as_pernas(tmp_path, diferentes, esperado):
+    resultados = {
+        **dict.fromkeys(
+            ("RESULTADO", "RESULTADO_PISO", "RESULTADO_SITE", "RESULTADO_WINDOWS"), "success",
+        ),
+        "PEDE_WINDOWS": "true",
+    }
     codigo, _, log = rodar(
-        bloco_run("tests.yml", "Conferir o resultado de todas as pernas"), tmp_path,
-        RESULTADO=resultado, RESULTADO_PISO=resultado_piso,
+        bloco_run("tests.yml", "Conferir o resultado de todas as pernas"), tmp_path, **{**resultados, **diferentes},
     )
 
     assert codigo == esperado, log
+
+
+@pytest.mark.parametrize(
+    ("mudanca", "windows"),
+    [
+        (acrescentar("README.md"), "false"),
+        (acrescentar("docs/x.md"), "false"),
+        # Teste também roda no Windows, com a libxml2 de lá (#1288 quebrou a main assim).
+        (acrescentar("tests/tjsp/test_x.py"), "true"),
+        (acrescentar("src/juscraper/utils/x.py"), "true"),
+        (acrescentar("tests/tjsp/samples/cjsg/pagina.html"), "true"),
+        (acrescentar("pyproject.toml"), "true"),
+        (acrescentar("uv.lock"), "true"),
+        (acrescentar(".gitattributes"), "true"),
+        (acrescentar(".github/workflows/tests.yml"), "true"),
+        # Tirar código de src/ também muda o que roda no Windows.
+        (mover("src/juscraper/utils/x.py", "scripts/x.py"), "true"),
+    ],
+    ids=[
+        "readme", "docs", "teste", "src", "sample", "pyproject", "lock", "gitattributes", "workflow",
+        "src-movido-para-fora",
+    ],
+)
+def test_windows_roda_no_pr_so_quando_muda_o_que_roda_nele(tmp_path, mudanca, windows):
+    pasta = checkout_de_pr(tmp_path / "repo", mudanca)
+
+    codigo, saidas, log = rodar(bloco_run("tests.yml", "Decidir se o Windows roda"), pasta, EVENTO="pull_request")
+
+    assert codigo == 0, log
+    assert saidas == {"windows": windows}
+
+
+def test_windows_roda_sempre_no_push(tmp_path):
+    # Sem repositório: em push o passo nem consulta o git.
+    codigo, saidas, log = rodar(bloco_run("tests.yml", "Decidir se o Windows roda"), tmp_path, EVENTO="push")
+
+    assert codigo == 0, log
+    assert saidas == {"windows": "true"}
+
+
+def test_diff_que_falha_reprova_em_vez_de_pular_o_windows(tmp_path):
+    # Commit sem pai: o diff contra HEAD^1 falha, e o passo não pode concluir que o PR dispensa o Windows.
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "commit", "-q", "--allow-empty", "-m", "sozinho")
+
+    codigo, saidas, log = rodar(bloco_run("tests.yml", "Decidir se o Windows roda"), tmp_path, EVENTO="pull_request")
+
+    assert codigo != 0, log
+    assert saidas == {}

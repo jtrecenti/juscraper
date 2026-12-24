@@ -2,9 +2,10 @@
 
 Duas fontes, com papéis diferentes. As capturas ``results_normal_page_*.html``
 fixam a saída do parser na página real, comparada com
-``results_normal_expected.json``. Já :data:`_CAMPOS_OPCIONAIS` é montado à mão,
-e não captura do tribunal, por isso fica neste arquivo e não em ``samples/``:
-reúne os casos de borda que uma página real não traz juntos.
+``tests/tjsp/esperados/cjpg_results_normal.json`` (saída do parser, e não
+resposta do portal). Já :data:`_CAMPOS_OPCIONAIS` é montado à mão, e não
+captura do tribunal, por isso fica neste arquivo e não em ``samples/``: reúne
+os casos de borda que uma página real não traz juntos.
 
 No primeiro resultado do HTML montado à mão, o bloco da decisão repete o
 aninhamento da página real: uma ``tr.fonte`` sem rótulo, com o resumo visível
@@ -15,6 +16,7 @@ página real: está ali para o teste depender do filtro de ``style``.
 """
 import hashlib
 import json
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -22,9 +24,11 @@ import pytest
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_single
+from tests._helpers import linhas_com_none
 
 _TESTS = Path(__file__).parents[1]
 _SAMPLES = _TESTS / "tjsp" / "samples" / "cjpg"
+_ESPERADO = _TESTS / "tjsp" / "esperados" / "cjpg_results_normal.json"
 
 # Linha sem tabela, linha completa com rótulo inventado ("Tipo-de ato") e
 # valor que repete o rótulo, linha sem identificadores e linha sem campos.
@@ -54,7 +58,7 @@ Segunda linha.</span></div>
 
 
 def _resumir(df):
-    """Reduz a saída do parser à forma guardada em ``results_normal_expected.json``.
+    """Reduz a saída do parser à forma guardada em ``_ESPERADO``.
 
     As colunas curtas ficam por extenso. A decisão, que passa de dez mil
     caracteres, fica como SHA-256 e tamanho: qualquer mudança no texto aparece,
@@ -64,8 +68,11 @@ def _resumir(df):
     """
     # Campo ausente vira ``None``: ``NaN`` não é igual a si mesmo depois da
     # ida e volta pelo JSON, e a comparação nunca passaria.
-    linhas = df.astype(object).where(df.notna(), None).to_dict(orient="records")
+    linhas = linhas_com_none(df)
     for linha in linhas:
+        # A data sai em ``date``; no JSON, em ``AAAA-MM-DD``, que o texto do portal (``DD/MM/AAAA``) não casa.
+        if isinstance(linha.get("data_disponibilizacao"), date):
+            linha["data_disponibilizacao"] = linha["data_disponibilizacao"].isoformat()
         texto = linha.get("decisao")
         if texto is not None:
             linha["decisao"] = {
@@ -84,13 +91,13 @@ def test_capturas_reais_tem_saida_fixada(captura):
     CRLF dentro das decisões e a tradução de fim de linha faz parte do que se
     quer fixar.
     """
-    esperado = json.loads((_SAMPLES / "results_normal_expected.json").read_text(encoding="utf-8"))[captura]
+    esperado = json.loads(_ESPERADO.read_text(encoding="utf-8"))[captura]
     obtido = _resumir(cjpg_parse_single(_SAMPLES / captura))
 
     assert obtido["colunas"] == esperado["colunas"]
     assert len(obtido["linhas"]) == len(esperado["linhas"])
     for posicao, (linha, referencia) in enumerate(zip(obtido["linhas"], esperado["linhas"], strict=True)):
-        assert linha == referencia, f"linha {posicao}, processo {referencia['id_processo']}"
+        assert linha == referencia, f"linha {posicao}, processo {referencia['processo']}"
 
 
 @pytest.mark.parametrize(
@@ -125,9 +132,9 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
             "cd_foro": "126",
             "nm_alias": None,
             "cd_documento": "sufixo",
-            "id_processo": "1000000-00.2024.8.26.0001",
+            "processo": "1000000-00.2024.8.26.0001",
             "classe": "Classe: complemento",
-            "data_disponibilizacao": "01/02/2024",
+            "data_disponibilizacao": date(2024, 2, 1),
             "tipode_ato": "Sentença",
             "decisao": "Decisão completa .\nSegunda linha.",
         },
@@ -136,12 +143,25 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
             "cd_foro": None,
             "nm_alias": None,
             "cd_documento": None,
-            "id_processo": None,
+            "processo": None,
             "decisao": "",
         },
         {},
     ])
+    # As linhas sem a data saem ``NaT``, como nos demais tribunais.
+    esperado["data_disponibilizacao"] = pd.Series([date(2024, 2, 1), pd.NaT, pd.NaT], dtype=object)
     pd.testing.assert_frame_equal(resultado, esperado)
+
+
+def test_pagina_unica_sem_a_linha_da_classe():
+    """``single_page.html`` ("jurimétrica"): duas sentenças, e a segunda vem sem a linha "Classe:"."""
+    df = cjpg_parse_single(_SAMPLES / "single_page.html")
+    assert df["processo"].tolist()[0] == "0003880-96.2022.8.26.0529"
+    assert df.iloc[0]["cd_processo"] == "EP0005URT0000"
+    assert df.iloc[0]["classe"] == "Cumprimento de sentença"
+    assert len(df) == 2
+    assert pd.isna(df.iloc[1]["classe"])
+    assert df["decisao"].str.startswith("SENTENÇA").all()
 
 
 def test_ausencia_de_resultados(tmp_path):

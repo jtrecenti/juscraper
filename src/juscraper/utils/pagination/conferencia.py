@@ -5,11 +5,14 @@ from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, TypeVar
 
-from ...core.exceptions import PaginaInesperadaError
+from ...core.exceptions import HtmlForaDosLimitesError, PaginaInesperadaError
 from .contagem import exigir_pagina_cheia
 
 #: O que o gancho ``itens_da_pagina`` lê numa página: quantos itens ela traz e o identificador de cada um.
 ItensDaPagina = tuple[int, Iterable[Hashable]]
+
+#: A chave do item sem identificador: não conta como vista nem como repetida (na página, no repasse, na divisão).
+SEM_IDENTIFICADOR: frozenset[Hashable] = frozenset({None, ""})
 
 _Resposta = TypeVar("_Resposta")
 
@@ -63,10 +66,22 @@ def exigir_pagina(
 
     Raises:
         PaginaInesperadaError: Quando ``esperada.reconhece(resposta)`` é falso.
+        HtmlForaDosLimitesError: Quando o HTML passa dos limites da leitura,
+            com o contexto da página, que a leitura não conhece.
     """
-    if esperada.reconhece(resposta):
-        return resposta
     origem = f" de {url}" if url else ""
+    try:
+        reconhecida = esperada.reconhece(resposta)
+    except HtmlForaDosLimitesError as exc:
+        raise HtmlForaDosLimitesError(
+            f"{esperada.tribunal} {esperada.etapa}: a resposta{origem} foi recusada na leitura: {exc}",
+            tribunal=esperada.tribunal,
+            etapa=esperada.etapa,
+            pagina=pagina,
+            url=url,
+        ) from exc
+    if reconhecida:
+        return resposta
     detalhe = f": {esperada.motivo}" if esperada.motivo else ""
     raise PaginaInesperadaError(
         f"{esperada.tribunal} {esperada.etapa}: a resposta{origem} não é {esperada.descricao}{detalhe}.",
@@ -163,7 +178,7 @@ class ConferenciaDePaginas:
             exigir_pagina_cheia(
                 self.n_pags, n_itens, resultados_por_pagina=self.resultados_por_pagina, tribunal=self.tribunal, url=url
             )
-        conjunto = frozenset(chaves) - {None, ""}
+        conjunto = frozenset(chaves) - SEM_IDENTIFICADOR
         if conjunto and (repetida := self._vistas.setdefault(conjunto, pagina)) != pagina:
             raise PaginaInesperadaError(
                 f"{prefixo}{origem} repete os itens da página {repetida}; o portal ignorou o pedido de página.", **erro
@@ -176,7 +191,7 @@ class ConferenciaDePaginas:
         chegou, com o total de então, ela entra só na conferência de repetição
         das páginas novas.
         """
-        conjunto = frozenset(chaves) - {None, ""}
+        conjunto = frozenset(chaves) - SEM_IDENTIFICADOR
         if conjunto:
             self._vistas.setdefault(conjunto, pagina)
 
@@ -204,8 +219,7 @@ def exigir_avanco_do_cursor(
     portal que ignora o cursor devolve a mesma página, com o cursor enviado,
     e sem ``paginas`` o laço a pediria sem fim. Comparar só com o cursor da
     requisição não guarda nada da coleta. Chame a cada resposta, antes de
-    guardar as linhas dela (regra em ``CONTRIBUTING.md`` > **Conferência de
-    cada resposta**).
+    guardar as linhas dela.
 
     Args:
         atual: O cursor enviado; ``None`` na primeira requisição, que não é

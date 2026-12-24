@@ -8,7 +8,8 @@ Post-processes each captured sample to drop bulk UI metadata
 (``facet_counts``, ``highlighting``, ...) and truncates Base64 document
 blobs (``documento_text`` / ``documento_text_aspas``). The parser only
 reads ``response.docs``, so the trimmed payload preserves contract
-coverage while keeping each sample under ~100 KB.
+coverage while keeping each sample under ~100 KB. The full text is
+covered by ``inteiro_teor_completo_*``, which keep ``documento_text`` whole.
 """
 import json
 import logging
@@ -46,23 +47,29 @@ def _truncate(val, max_len: int):
     return val
 
 
-def _minify(raw: bytes) -> bytes:
-    data = json.loads(raw)
+def _json(dados: dict) -> bytes:
+    return json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def _minificar(raw: bytes, *, cortar_texto: bool = True) -> dict:
+    data: dict = json.loads(raw)
     for key in _TOPLEVEL_DROP:
         data.pop(key, None)
     for doc in data.get("response", {}).get("docs", []) or []:
         for field, max_len in _DOC_TRUNCATE.items():
-            if field not in doc:
+            if field not in doc or (max_len and not cortar_texto):
                 continue
             if max_len == 0:
                 doc.pop(field)
             else:
                 doc[field] = _truncate(doc[field], max_len)
-    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return data
 
 
-def _fetch(session: requests.Session, pesquisa: str, pagina: int) -> bytes:
+def _fetch(session: requests.Session, pesquisa: str, pagina: int, numero_processo: str = "") -> bytes:
     payload = build_cjsg_inner_payload(InputCJSGTJRS(pesquisa=pesquisa), pagina)
+    # O formulário filtra pelo número do processo; o ``cjsg`` não expõe o filtro.
+    payload["filtroNumeroProcesso"] = numero_processo
     data = {
         "action": "consultas_solr_ajax",
         "metodo": "buscar_resultados",
@@ -74,7 +81,7 @@ def _fetch(session: requests.Session, pesquisa: str, pagina: int) -> bytes:
 
 
 def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filename: str) -> None:
-    dump(dest / filename, _minify(_fetch(session, pesquisa, pagina)))
+    dump(dest / filename, _json(_minificar(_fetch(session, pesquisa, pagina))))
     logger.info("[tjrs] wrote %s", filename)
 
 
@@ -89,7 +96,35 @@ def main() -> None:
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     # Acórdãos em que o redator não é o relator: ``relator_redator`` vem com os dois nomes.
     _capture(session, dest, "redator para o acórdão vencido o relator", 1, "relator_redator_multi.json")
+    capturar_textos_inteiros(session, dest)
     capture_erro_solr(session)
+
+
+# Uma decisão por sistema e tipo, pelo número do processo e pelo ``cod_ementa``. Escolhidas à mão em 24/12/2026, entre
+# as decisões sem segredo de justiça em que as partes são empresas ou entes públicos: no eproc, o texto traz também o
+# nome dos advogados (no extrato da ata), que o ``dump`` lê no HTML em Base64 (``separar_base64`` em
+# ``_pseudonimizar.py``). Ao trocar uma, leia o texto inteiro antes de commitar.
+_TEXTOS_INTEIROS: dict[str, tuple[str, str]] = {
+    "acordao_eproc": ("50092940520198210021", "12303456"),
+    "monocratica_eproc": ("54074736620268217000", "12342703"),
+    "monocratica_themis": ("70068814219", "6712491"),
+}
+
+
+def capturar_textos_inteiros(session: requests.Session, dest) -> None:
+    """Grava ``inteiro_teor_completo_<tipo>.json``: uma decisão por arquivo, com ``documento_text`` sem corte.
+
+    ``numFound`` fica como veio, com todas as decisões do processo: pode ser maior que 1.
+    """
+    for nome, (numero, cod_ementa) in _TEXTOS_INTEIROS.items():
+        dados = _minificar(_fetch(session, "", 1, numero_processo=numero), cortar_texto=False)
+        docs = [doc for doc in dados["response"]["docs"] if str(doc["cod_ementa"]) == cod_ementa]
+        if len(docs) != 1:
+            raise RuntimeError(f"[tjrs] {nome}: {len(docs)} decisões com cod_ementa={cod_ementa}; esperava 1")
+        dados["response"]["docs"] = docs
+        caminho = dest / f"inteiro_teor_completo_{nome}.json"
+        dump(caminho, _json(dados))
+        logger.info("[tjrs] wrote %s", caminho.name)
 
 
 def capture_erro_solr(session: requests.Session) -> None:

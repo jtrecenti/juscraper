@@ -37,3 +37,20 @@ def test_fim_sozinho_antes_do_piso_e_recusado():
 )
 def test_fim_no_piso_ou_com_inicio_passa(datas):
     InputListarDecisoesFalcao(pesquisa="dano moral", **datas)
+
+
+_FILTROS_CSV = ["tribunais", "relator", "orgao_julgador", "classe", "fase_processual", "prioridade"]
+
+
+@pytest.mark.parametrize("campo", _FILTROS_CSV)
+@pytest.mark.parametrize("valor", [["", "TRT1"], ["TRT1", " "], ["TRT1", None], ",TRT1", "TRT1,,TRT2", ["TRT1,"]])
+def test_filtro_csv_recusa_valor_vazio(campo, valor):
+    """Antes, ``tribunais=["", "TRT1"]`` ia ao backend como ``",TRT1"``."""
+    with pytest.raises(ValidationError, match=f"{campo} não aceita (item|valor) vazio"):
+        InputListarDecisoesFalcao(pesquisa="x", **{campo: valor})
+
+
+@pytest.mark.parametrize("campo", _FILTROS_CSV)
+@pytest.mark.parametrize("valor", ["", " ", []])
+def test_filtro_csv_em_branco_e_sem_filtro(campo, valor):
+    assert getattr(InputListarDecisoesFalcao(pesquisa="x", **{campo: valor}), campo) is None

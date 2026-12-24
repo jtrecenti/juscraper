@@ -1,9 +1,7 @@
 """Casos de TJMT no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
-import requests
-
-from juscraper.courts.tjmt.download import PRODUCTION_API_URL, baixar_cjsg, montar_busca
+from juscraper.courts.tjmt.download import baixar_cjsg, montar_busca
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from tests._conferencia import CasoDeConferencia, json_do_sample, lista_vazia, responder, sem_chave, um_item_a_menos
 
@@ -14,13 +12,7 @@ def _baixar(*respostas, paginas, quantidade=1):
     # Os samples da busca foram capturados com quantidade=1, salvo o da janela de publicação, com 20
     # (tests/fixtures/capture/tjmt.py).
     inp = InputCJSGTJMT(pesquisa="dano moral", paginas=paginas, tamanho_pagina=quantidade)
-    busca = montar_busca(
-        inp,
-        request_fn=responder(*respostas),
-        session=requests.Session(),
-        api_config_provider=lambda **_: {"api_url": PRODUCTION_API_URL, "token": "token-falso"},
-        sleep_time=0,
-    )
+    busca = montar_busca(inp, request_fn=responder(*respostas), sleep_time=0)
     return baixar_cjsg(inp, busca)
 
 

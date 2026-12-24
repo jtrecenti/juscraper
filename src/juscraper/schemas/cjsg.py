@@ -1,4 +1,4 @@
-"""Base pydantic schemas for jurisprudence search endpoints."""
+"""Bases dos schemas das buscas (``cjsg``, ``cjpg`` e as listagens com ``pesquisa``) e a conferência dos critérios."""
 from __future__ import annotations
 
 from datetime import date
@@ -9,17 +9,16 @@ from .mixins import PaginasMixin
 
 
 class SearchBase(PaginasMixin):
-    """Minimum input accepted by any jurisprudence search (cjsg/cjpg).
+    """Filtros mínimos de toda busca de jurisprudência (``cjsg`` e ``cjpg``)."""
 
-    ``paginas`` e herdado de :class:`PaginasMixin` — fonte unica do contrato
-    ``int | list[int] | range | None``, compartilhada com agregadores que
-    nao tem ``pesquisa`` (ex.: :class:`InputListarProcessosDataJud`).
-
-    **Nao inclui filtros de data** propositalmente — nem todo tribunal
-    suporta ``data_julgamento_*`` ou ``data_publicacao_*``. Quem suporta
-    compoe os mixins :class:`DataJulgamentoMixin` /
-    :class:`DataPublicacaoMixin` em :mod:`juscraper.schemas.mixins`.
-    """
+    # ``paginas`` vem de :class:`PaginasMixin`, a fonte única do contrato
+    # ``int | list[int] | range | None``, que os agregadores sem ``pesquisa``
+    # também herdam (:class:`InputListarProcessosDataJud`).
+    #
+    # Sem filtros de data, de propósito: nem todo tribunal tem
+    # ``data_julgamento_*`` ou ``data_publicacao_*``. Quem tem compõe
+    # :class:`DataJulgamentoMixin` e :class:`DataPublicacaoMixin`, de
+    # :mod:`juscraper.schemas.mixins`.
 
     pesquisa: str
 
@@ -30,15 +29,47 @@ class SearchBase(PaginasMixin):
 
 
 class OutputCJSGBase(BaseModel):
-    """Minimum output columns shared by every cjsg DataFrame row.
-
-    ``ementa`` e Optional porque TJGO nao entrega resumo — o parser devolve
-    o texto integral do ato em ``texto``. Os demais tribunais preenchem
-    ``ementa`` normalmente; a optionality evita ``type: ignore`` em TJGO.
-    """
+    """Colunas comuns a todo ``cjsg``."""
 
     processo: str
     ementa: str | None = None
-    data_julgamento: date | str | None = None
+    data_julgamento: date | None = None
 
     model_config = ConfigDict(extra="allow")
+
+
+def informado(valor: object) -> bool:
+    """Diz se um critério de busca foi informado.
+
+    ``None``, lista vazia e texto vazio ou só com espaços contam como
+    ausentes: o portal recebe esse texto como campo vazio, e contá-lo como
+    critério deixaria passar a busca que ele recusa.
+    """
+    if isinstance(valor, str):
+        return bool(valor.strip())
+    return bool(valor)
+
+
+def exigir_algum_criterio(rotulo: str, exigencia: str, **criterios: object) -> None:
+    """Recusa, antes da requisição, a busca sem nenhum dos ``criterios`` que o portal exige.
+
+    Para o portal que recusa a busca sem termo ou sem campo preenchido
+    (``tests/test_busca_sem_criterio.py`` confere cada endpoint de busca). Chamada no
+    ``model_validator`` do schema, onde o ``ValueError`` sai como
+    ``ValidationError``, sua subclasse.
+
+    Args:
+        rotulo: Tribunal e endpoint, como ``"TJPI cjsg"``.
+        exigencia: O que o portal diz ou faz sem esses critérios, para a
+            mensagem.
+        **criterios: Os critérios que bastam ao portal, pelo nome do parâmetro
+            público, com o valor recebido; conferidos por :func:`informado`.
+
+    Raises:
+        ValueError: Nenhum dos ``criterios`` foi informado.
+    """
+    if any(informado(valor) for valor in criterios.values()):
+        return
+    nomes = ", ".join(criterios)
+    alvo = nomes if len(criterios) == 1 else f"ao menos um de: {nomes}"
+    raise ValueError(f"{rotulo}: informe {alvo}. {exigencia}")

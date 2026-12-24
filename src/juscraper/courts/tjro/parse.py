@@ -1,32 +1,38 @@
-"""Parse raw results from the TJRO jurisprudence search (Elasticsearch)."""
+"""Lê as respostas da pesquisa de jurisprudência do TJRO."""
 import pandas as pd
 
-from juscraper.core.parse_utils import coerce_date_columns, html_para_texto
-from juscraper.utils.cnj import format_cnj
+from juscraper.common.cnj import format_cnj
+from juscraper.common.texto import campo_de_texto, html_para_texto
+from juscraper.core.tabelas import coerce_iso_date_columns
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado",
-    "relator", "assunto", "data_julgamento", "data_publicacao", "ementa",
-    "grau_jurisdicao", "sistema_origem", "id_documento",
+    "relator", "assunto", "data_julgamento", "data_publicacao", "ementa", "inteiro_teor",
+    "grau_jurisdicao", "sistema_origem",
+    "id_processo", "id_processo_documento", "id_documento_principal", "id_documento",
 ]
+# Ids inteiros que o portal manda nulos em parte dos documentos (``id_documento_principal`` só vem na ementa e no
+# voto): inteiros com valor ausente, e não ``float``, para servirem de chave na junção. Cada ``sistema_origem``
+# numera os seus: o ``_id`` do portal (``id_documento``) leva o sistema no fim.
+_IDS = ["id_processo", "id_processo_documento", "id_documento_principal"]
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJRO Elasticsearch responses.
-
-    Returns a DataFrame with the decisions. ``id_documento`` e o ``_id`` do
-    documento no indice, a unica coluna que distingue as linhas de uma decisao
-    que o portal indexou duas vezes.
+    """Uma linha por documento das respostas JSON da API.
 
     Args:
-        resultados_brutos: List of raw JSON responses from the TJRO API.
+        resultados_brutos: Respostas JSON, uma por página.
     """
     registros = []
     for response in resultados_brutos:
         hits = response.get("hits", {}).get("hits", [])
         for hit in hits:
             source = hit.get("_source", {})
+            # O portal manda o corpo de cada tipo no mesmo campo: a ementa no tipo
+            # ``EMENTA`` e o documento inteiro nos demais (medido em 24/12/2026).
+            texto = html_para_texto(campo_de_texto(source, "ds_modelo_documento", source.get("nr_processo")))
+            e_ementa = source.get("tipo") == "EMENTA"
             registros.append({
                 "processo": source.get("nr_processo"),
                 "tipo": source.get("tipo"),
@@ -39,13 +45,19 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "data_publicacao": source.get("dtpublicacao"),
                 "grau_jurisdicao": source.get("grau_jurisdicao"),
                 "sistema_origem": source.get("sistema_origem"),
-                "ementa": html_para_texto(source.get("ds_modelo_documento")),
+                "ementa": texto if e_ementa else None,
+                "inteiro_teor": None if e_ementa else texto,
                 # Chave do documento no índice. O portal indexa algumas decisões duas
-                # vezes, com conteúdo igual: só esta coluna distingue as linhas.
+                # vezes, com conteúdo igual: só esta coluna e ``id_processo_documento``
+                # distinguem as linhas.
                 "id_documento": hit.get("_id"),
+                **{coluna: source.get(coluna) for coluna in _IDS},
             })
 
     df = pd.DataFrame(registros, columns=_COLUNAS)
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
+    coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
+    # Id que não for número sai vazio, como a data fora do formato, sem derrubar a página.
+    for coluna in _IDS:
+        df[coluna] = pd.to_numeric(df[coluna], errors="coerce").astype("Int64")
     return df

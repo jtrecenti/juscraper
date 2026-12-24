@@ -6,7 +6,7 @@ Uso, na raiz do repositório::
     uv run python scripts/limpar_notebooks.py                             # todos os notebooks de docs/notebooks/
     uv run python scripts/limpar_notebooks.py --check                     # só confere; sai com 1 se algum mudaria
 
-Os outputs gravados são a documentação que o site Quarto mostra; o script só
+Os outputs gravados são a documentação que o site mostra; o script só
 remove o que muda a cada execução e não diz nada ao leitor:
 
 - ``metadata.execution`` de cada célula, os carimbos de horário que

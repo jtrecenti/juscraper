@@ -8,9 +8,12 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError, WafChallengeError
+from juscraper.courts.stf.client import PAGINA_BUSCA
 from juscraper.courts.stf.download import BASE_URL
 from tests._helpers import load_sample
 from tests.stf._collection_helpers import Source, add_sample, make_rows
+
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 MIN_COLUMNS = {
     "processo",
@@ -33,9 +36,8 @@ def stf():
 
 
 @responses.activate
-def test_listar_decisoes_com_paginacao(stf, mocker):
+def test_listar_decisoes_com_paginacao(stf):
     """Páginas explícitas preservam a seleção e as colunas canônicas."""
-    mocker.patch("time.sleep")
     _add("results_normal_page_01.json", pesquisa="pejotização", classe="Rcl", pagina=1, tamanho_pagina=5)
     _add("results_normal_page_02.json", pesquisa="pejotização", classe="Rcl", pagina=2, tamanho_pagina=5)
 
@@ -49,9 +51,8 @@ def test_listar_decisoes_com_paginacao(stf, mocker):
 
 
 @responses.activate
-def test_listar_decisoes_todas_as_paginas_com_datas(stf, mocker):
+def test_listar_decisoes_todas_as_paginas_com_datas(stf):
     """``paginas=None`` para depois da primeira pagina quando o total cabe nela; datas saem em ddMMyyyy."""
-    mocker.patch("time.sleep")
     _add(
         "single_page.json",
         integral=True,
@@ -72,9 +73,8 @@ def test_listar_decisoes_todas_as_paginas_com_datas(stf, mocker):
 
 
 @responses.activate
-def test_listar_decisoes_sem_resultados(stf, mocker):
+def test_listar_decisoes_sem_resultados(stf):
     """Busca sem resultados devolve DataFrame vazio."""
-    mocker.patch("time.sleep")
     _add("no_results.json", integral=True, pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
 
     df = stf.listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
@@ -92,12 +92,11 @@ def test_pagina_alem_do_teto_falha_sem_requisicao(stf):
 
 
 @responses.activate
-def test_limite_da_api_vira_busca_recusada_sem_retry(stf, mocker):
+def test_limite_da_api_vira_busca_recusada_sem_retry(stf):
     """O 403 com ``detail`` e regra da API: sobe ``BuscaRecusadaError`` (``ValueError``) na primeira resposta.
 
     O corpo é o real (``recusa_limite_por_consulta.json``, 251 por página, captura de 05/12/2026).
     """
-    mocker.patch("time.sleep")
     responses.add(
         responses.POST,
         BASE_URL,
@@ -127,7 +126,6 @@ def test_limite_da_api_vira_busca_recusada_sem_retry(stf, mocker):
 @responses.activate
 def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker, desafio):
     """HTTP 202 com challenge renova o cookie uma vez e repete a mesma busca, sem entrar no ``expect_json``."""
-    mocker.patch("time.sleep")
     obter = mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-novo")
     responses.add(responses.POST, BASE_URL, status=202, **desafio)
     _add("no_results.json", integral=True, pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
@@ -135,7 +133,7 @@ def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker, desafio):
     df = stf.listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
 
     assert df.empty
-    obter.assert_called_once_with()
+    obter.assert_called_once_with(PAGINA_BUSCA, tribunal="STF", alternativa=mocker.ANY)
     assert len(responses.calls) == 3  # desafio, contagem e página
     assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-novo"
 
@@ -155,9 +153,8 @@ def test_json_sem_result_levanta_com_a_url(stf, metodo):
 
 
 @responses.activate
-def test_pagina_pedida_que_vem_sem_result_levanta_com_a_pagina(stf, mocker):
+def test_pagina_pedida_que_vem_sem_result_levanta_com_a_pagina(stf):
     """A página explícita que volta sem ``result`` vai para ``PaginaInesperadaError.pagina``."""
-    mocker.patch("time.sleep")
     contagem = json.loads(load_sample("stf", "listar_decisoes/results_normal_page_01.json"))
     contagem["result"]["hits"]["total"]["value"] = 15
     responses.add(responses.POST, BASE_URL, json=contagem)
@@ -173,7 +170,6 @@ def test_pagina_pedida_que_vem_sem_result_levanta_com_a_pagina(stf, mocker):
 @responses.activate
 def test_desafio_repetido_depois_da_renovacao_levanta(stf, mocker):
     """Se o WAF desafiar de novo com o cookie recem-obtido, o scraper para."""
-    mocker.patch("time.sleep")
     mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-novo")
     responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
 
@@ -201,7 +197,6 @@ def test_falha_ao_obter_o_token_levanta_waf_challenge_error(stf, mocker):
 @responses.activate
 def test_sem_token_busca_sem_cookie_e_sem_navegador(mocker):
     """Sem ``waf_token`` e sem desafio, o POST vai sem cookie e o Playwright nao abre."""
-    mocker.patch("time.sleep")
     obter = mocker.patch("juscraper.courts.stf.client.obter_waf_token")
     _add("no_results.json", integral=True, pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
 
@@ -215,22 +210,20 @@ def test_sem_token_busca_sem_cookie_e_sem_navegador(mocker):
 @responses.activate
 def test_sem_token_obtem_um_quando_o_waf_desafia(mocker):
     """Sem ``waf_token``, o cookie e obtido so depois do desafio, e a busca e repetida com ele."""
-    mocker.patch("time.sleep")
     obter = mocker.patch("juscraper.courts.stf.client.obter_waf_token", return_value="token-obtido")
     responses.add(responses.POST, BASE_URL, body="", status=202, headers={"x-amzn-waf-action": "challenge"})
     _add("no_results.json", integral=True, pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
 
     jus.scraper("stf").listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
 
-    obter.assert_called_once_with()
+    obter.assert_called_once_with(PAGINA_BUSCA, tribunal="STF", alternativa=mocker.ANY)
     assert "Cookie" not in responses.calls[0].request.headers
     assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-obtido"
 
 
 @responses.activate
-def test_paginas_none_busca_as_paginas_seguintes(stf, mocker):
+def test_paginas_none_busca_as_paginas_seguintes(stf):
     """Sem ``paginas``, o total da primeira resposta define quantas paginas faltam."""
-    mocker.patch("time.sleep")
     Source(make_rows(10)).install()
     df = stf.listar_decisoes("pejotização", classe="Rcl", tamanho_pagina=5)
 
@@ -239,10 +232,9 @@ def test_paginas_none_busca_as_paginas_seguintes(stf, mocker):
 
 
 @responses.activate
-def test_paginas_none_acima_do_teto_fatia_sem_truncar(stf, mocker):
+def test_paginas_none_acima_do_teto_fatia_sem_truncar(stf):
     """Acima do teto, janelas disjuntas entregam o conjunto inteiro."""
-    mocker.patch("time.sleep")
-    source = Source(make_rows(10001)).install()
+    source = Source(make_rows(10001, compacto=True)).install()
     df = stf.listar_decisoes("terceirização", tamanho_pagina=250)
 
     assert len(df) == 10001

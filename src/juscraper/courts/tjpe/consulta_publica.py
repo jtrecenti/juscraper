@@ -20,7 +20,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from juscraper.core.waf import USER_AGENT, WAF_COOKIE, obter_waf_token, requisitar_com_renovacao
+from juscraper.core.waf import USER_AGENT, WAF_COOKIE, WafDoPortal, obter_waf_token, requisitar_com_renovacao
 
 from .._trf.base import TRFConsultaScraper
 from .._trf.download import LISTVIEW_PATH
@@ -61,8 +61,7 @@ class TJPEConsultaPublicaScraper(TRFConsultaScraper):
             super()._request_with_retry,
             method,
             url,
-            renovar=self._renovar_cookie_waf,
-            tribunal=self.TRIBUNAL_NAME,
+            WafDoPortal(self._renovar_cookie_waf, self.TRIBUNAL_NAME),
             on_response=on_response,
             **kwargs,
         )

@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
+from tests.tjrn._cjsg import FILTROS_SEM_EMENTA
 
 
 @pytest.mark.parametrize("jurisdicoes", ["TJ", "TR"])
@@ -67,17 +68,7 @@ def test_tjrn_aceita_decisao_no_seu_grau(filtros):
     InputCJSGTJRN(pesquisa="", **filtros)
 
 
-@pytest.mark.parametrize(
-    "filtros",
-    [
-        {"decisoes": "Sentença"},
-        {"grau": "1"},
-        {"decisoes": "Decisão", "grau": "1"},
-        {"decisoes": "Decisão", "jurisdicoes": "TJ"},
-        {"decisoes": "Decisão", "jurisdicoes": "TR", "grau": "2"},
-        {"decisoes": "Decisão", "sistema": "PJE"},
-    ],
-)
+@pytest.mark.parametrize("filtros", FILTROS_SEM_EMENTA)
 def test_tjrn_recusa_termo_na_ementa_sem_ementa(filtros):
     """So os acordaos tem ementa: com termo na ementa, os demais dao 0 resultados no portal.
 
@@ -122,3 +113,10 @@ def test_tjrn_recusa_termo_com_palavra_que_o_portal_nao_ignora(pesquisa):
 )
 def test_tjrn_aceita_termo_na_ementa_de_quem_tem(pesquisa, filtros):
     InputCJSGTJRN(pesquisa=pesquisa, **filtros)
+
+
+@pytest.mark.parametrize("campo", ["classe", "orgao_julgador", "relator", "colegiado"])
+@pytest.mark.parametrize("valor", ["", " "])
+def test_nome_em_branco_e_sem_filtro(campo, valor):
+    """O download mandava ``" "`` como a lista ``[" "]``, um filtro por nome em branco."""
+    assert getattr(InputCJSGTJRN(pesquisa="x", **{campo: valor}), campo) is None

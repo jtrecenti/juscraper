@@ -1,50 +1,64 @@
-"""Pydantic schemas for TJSP cjsg, cpopg and cposg.
+"""Schemas pydantic do ``cjsg``, do ``cjpg``, do ``cpopg`` e do ``cposg`` do TJSP.
 
-TJSP has a divergent public API from the 5 eSAJ-puros:
+A API pública do TJSP diverge da dos cinco eSAJ-puros:
 
-- ``cjsg``: uses ``baixar_sg: bool`` instead of ``origem: Literal["T","R"]``;
-  drops ``data_publicacao_*``.
+- ``cjsg``: usa ``baixar_sg: bool`` no lugar de ``origem: Literal["T","R"]`` e
+  não tem ``data_publicacao_*``.
 - ``cjpg``: schemas comuns com o TJMS, em :mod:`juscraper.courts._esaj.schemas`
   (``InputCJPGEsaj``/``OutputCJPGEsaj``); ``InputCJPGTJSP`` acrescenta o
-  limite de ``pesquisa``, e ``OutputCJPGTJSP`` continua aqui como alias.
-- ``cpopg`` / ``cposg``: consulta processual com ``method="html"``, o
-  unico aceito (o ``"api"`` foi removido). ``id_cnj`` aceita qualquer coleção
-  e não confere os itens: o CNJ inválido vira linha ``entrada_invalida``.
+  limite de ``pesquisa``.
+- ``cjsg`` e ``cjpg`` buscam também no eproc (``fonte``): os schemas públicos
+  juntam os do eSAJ e os do eproc (:mod:`juscraper.courts.tjsp.eproc.schemas`),
+  e o filtro que só uma das fontes entende é recusado quando a busca vai à outra.
+- ``cpopg`` / ``cposg``: consulta processual pelas páginas do eSAJ. O
+  ``cpopg`` usa os schemas da família
+  (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`); o ``cposg``, os
+  filtros ``id_cnj`` e ``retomada`` dela. ``id_cnj`` aceita qualquer coleção e
+  não confere os itens: o CNJ inválido vira linha ``entrada_invalida``.
 
-``cjsg`` e ``cjpg`` reforcam um limite de 120 caracteres em ``pesquisa``, no
-validator de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``.
+``cjsg`` e ``cjpg`` reforçam um limite de 120 caracteres em ``pesquisa``, no
+validador de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``.
 """
 from __future__ import annotations
 
-from typing import Annotated, Any, ClassVar, Literal, Self
+from typing import Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, ValidationError, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase, RetomadaMixin
-from ...schemas.lote import IdsDoLote, Recusa
-from ...utils.pagination import ImpressaoNaIdentidade
+from ...common.cnj import clean_cnj
+from ...schemas.cjsg import exigir_algum_criterio
 from .._esaj.schemas import (
+    ConsultaPorCnjEsaj,
     InputCJPGEsaj,
     InputCJSGEsajBase,
     OutputBaixarAcordaosBase,
+    OutputBaixarSentencasEsaj,
     OutputCJPGEsaj,
     OutputCJSGEsajBase,
 )
+from .eproc.schemas import (
+    CAMPOS_DOS_FILTROS,
+    InputCJPGEprocTJSP,
+    InputCJSGEprocTJSP,
+    OutputCJPGEprocTJSP,
+    OutputCJSGEprocTJSP,
+)
 from .exceptions import QueryTooLongError, validate_pesquisa_length
+
+Fonte = Literal["esaj", "eproc", "ambos"]
+"""Onde o ``cjpg`` e o ``cjsg`` do TJSP buscam: no eSAJ (o default), no eproc ou nos dois."""
 
 
 class _PesquisaAte120(BaseModel):
-    """``pesquisa`` de no maximo 120 caracteres, o limite do backend do TJSP.
-
-    O pydantic embrulha em ``ValidationError`` o ``QueryTooLongError`` que o
-    validator levanta; o ``__init__`` o desembrulha, para que quem monta o modelo
-    (os metodos publicos, o auto-chunk antes de dividir a busca) receba a
-    excecao publica. ``model_validate`` nao passa pelo ``__init__`` e devolve o
-    ``ValidationError``, com o ``QueryTooLongError`` em ``ctx["error"]``.
-    """
+    """Filtro ``pesquisa`` de no máximo 120 caracteres, o limite do backend do TJSP."""
 
     ENDPOINT_TJSP: ClassVar[str]
 
+    # O pydantic embrulha em ``ValidationError`` o ``QueryTooLongError`` que o
+    # validador levanta; o ``__init__`` o desembrulha, para que quem monta o
+    # modelo (os métodos públicos, o auto-chunk antes de dividir a busca) receba
+    # a exceção pública. ``model_validate`` não passa pelo ``__init__`` e devolve
+    # o ``ValidationError``, com o ``QueryTooLongError`` em ``ctx["error"]``.
     def __init__(self, **data: Any) -> None:
         try:
             super().__init__(**data)
@@ -62,145 +76,130 @@ class _PesquisaAte120(BaseModel):
         return pesquisa
 
 
-class InputCJSGTJSP(InputCJSGEsajBase, _PesquisaAte120):  # pylint: disable=too-many-ancestors - filtros por mixins
-    """Accepted input for TJSP ``cjsg``. Unknown kwargs raise via ``extra='forbid'``.
+class _FonteDaBusca(BaseModel):
+    """Filtro ``fonte`` da busca e as recusas, antes da rede, do filtro que uma das fontes não entende."""
 
-    Herda filtro de data de julgamento via :class:`InputCJSGEsajBase`.
-    TJSP **nao** suporta ``data_publicacao_*``.
+    # O filtro que só uma fonte entende é recusado quando a busca vai à outra,
+    # que traria as decisões sem ele. No eproc, também a busca sem termo, sem
+    # número e sem data, que traria todas as decisões dele desde 2025 (no 1º
+    # grau, cerca de 200 mil por mês, medido em 17/12/2026). ``fonte`` fica fora
+    # da identidade da pasta de ``retomada`` (``exclude=True``): a pasta do eSAJ
+    # gravada antes dele continua a mesma busca.
 
-    ``numero_recurso`` vai em ``dados.nuProcOrigem``, como no resto da
-    familia eSAJ, e filtra pelo numero do recurso (a coluna ``processo``),
-    nao pelo de 1o grau (conferido ao vivo em 27/11/2026).
+    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ()
+    FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = ()
+    NUMERO_NO_EPROC: ClassVar[str]
+    """O campo do número do processo, que basta ao eproc como critério."""
 
-    ``classe``/``assunto``/``comarca``/``orgao_julgador`` e os demais
-    filtros do formulario vem de :class:`InputCJSGEsajBase`.
-    """
+    fonte: Fonte = Field(
+        default="esaj",
+        exclude=True,
+        description="Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que "
+        'estiver nos dois. Com ``"eproc"`` ou ``"ambos"``, o filtro que só o eSAJ entende (os ids de '
+        "``listar_*`` e ``ementa``) levanta ``ValidationError`` antes de qualquer pedido, e também a busca sem "
+        "``pesquisa``, número nem data de julgamento. Os filtros só do eproc (os ``*_eproc``) pedem "
+        '``fonte="eproc"``.',
+    )
+
+    def _usados(self, nomes: tuple[str, ...]) -> list[str]:
+        return [nome for nome in nomes if getattr(self, nome, None) is not None]
+
+    @model_validator(mode="after")
+    def _filtros_da_fonte(self) -> Self:
+        do_eproc = self._usados(self.FILTROS_SO_DO_EPROC)
+        if do_eproc and self.fonte != "eproc":
+            raise ValueError(
+                f"{', '.join(do_eproc)}: filtro(s) que só o eproc entende, e a busca com fonte={self.fonte!r} vai ao "
+                "eSAJ. Use fonte='eproc', ou tire o filtro; para as duas fontes, faça uma chamada para cada uma, com "
+                "os filtros dela."
+            )
+        if self.fonte == "esaj":
+            return self
+        if do_esaj := self._usados(self.FILTROS_SO_DO_ESAJ):
+            raise ValueError(
+                f"{', '.join(do_esaj)}: filtro(s) que só o eSAJ entende (IDs das árvores do eSAJ), e a busca com "
+                f"fonte={self.fonte!r} vai ao eproc. Use fonte='esaj', ou tire o filtro. O eproc filtra "
+                "pelo nome, com os filtros *_eproc."
+            )
+        numero = getattr(self, self.NUMERO_NO_EPROC, None)
+        exigir_algum_criterio(
+            "TJSP eproc",
+            "Sem eles, a busca traria todas as decisões do eproc desde 01/01/2025 (no 1º grau, cerca de 200 mil "
+            "por mês).",
+            pesquisa=getattr(self, "pesquisa", None),
+            # O número só com máscara não filtra: sem dígitos, o campo não conta.
+            **{self.NUMERO_NO_EPROC: clean_cnj(numero) if numero else None},
+            data_julgamento_inicio=getattr(self, "data_julgamento_inicio", None),
+            data_julgamento_fim=getattr(self, "data_julgamento_fim", None),
+        )
+        return self
+
+
+# pylint: disable-next=too-many-ancestors  # filtros por mixins, das duas fontes
+class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
+    """Filtros de :meth:`TJSPScraper.cjsg`: os do eSAJ e os do eproc, sem ``data_publicacao_*``."""
 
     ENDPOINT_TJSP: ClassVar[str] = "CJSG"
+    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = (
+        "ementa", "classe", "assunto", "comarca", "orgao_julgador", "relator", "juiz_prolator",
+    )
+    FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = tuple(CAMPOS_DOS_FILTROS["cjsg"])
+    NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
-    baixar_sg: bool = True
+    numero_recurso: str | None = Field(
+        default=None,
+        description="Número do recurso (a coluna ``processo``), com ou sem máscara. No eproc, vai em "
+        "``txtProcesso``, em que o recurso guarda o número do processo de origem.",
+    )
 
 
-class OutputCJSGTJSP(OutputCJSGEsajBase):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cjsg`.
+class OutputCJSGTJSP(OutputCJSGEsajBase, OutputCJSGEprocTJSP):
+    """Colunas de :meth:`TJSPScraper.cjsg`: as do eSAJ e as do eproc, mais ``fonte``."""
 
-    Sao as colunas do parser eSAJ compartilhado, herdadas de
-    :class:`OutputCJSGEsajBase`. As paginas do TJSP trazem
-    ``"Classe/Assunto:"`` num rotulo so, entao nao ha coluna ``classe``.
-    """
+    fonte: Literal["esaj", "eproc"] = "esaj"
 
 
 class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
-    """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`.
-
-    As do :class:`OutputCJSGTJSP`, mais as da base.
-    """
+    """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`."""
 
 
-class InputCJPGTJSP(InputCJPGEsaj, _PesquisaAte120):  # pylint: disable=too-many-ancestors - filtros por mixins
-    """Accepted input for TJSP ``cjpg``: o :class:`InputCJPGEsaj`, com ``pesquisa`` de ate 120 caracteres."""
+# pylint: disable-next=too-many-ancestors  # filtros por mixins, das duas fontes
+class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
+    """Filtros de :meth:`TJSPScraper.cjpg`: os do eSAJ e os do eproc."""
 
     ENDPOINT_TJSP: ClassVar[str] = "CJPG"
+    FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara", "relator")
+    FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = (*CAMPOS_DOS_FILTROS["cjpg"], "tipo_decisao")
+    NUMERO_NO_EPROC: ClassVar[str] = "id_processo"
+
+    id_processo: str | None = Field(
+        default=None,
+        description="Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em ``txtProcesso``.",
+    )
+
+    def _exigir_criterio(self) -> None:
+        """A recusa do portal do eSAJ sem campo; só no eproc, a de :class:`_FonteDaBusca`."""
+        if self.fonte != "eproc":
+            super()._exigir_criterio()
 
 
-OutputCJPGTJSP = OutputCJPGEsaj
+class OutputCJPGTJSP(OutputCJPGEsaj, OutputCJPGEprocTJSP):
+    """Colunas de :meth:`TJSPScraper.cjpg`: as do eSAJ e as do eproc, mais ``fonte``."""
+
+    fonte: Literal["esaj", "eproc"] = "esaj"
 
 
-#: Mensagem de ``method="api"``, recusado pelos schemas do ``cpopg``/``cposg`` e por :meth:`TJSPScraper.set_method`.
-METHOD_API_REMOVIDO = (
-    "method='api' foi removido: a API do TJSP (api.tjsp.jus.br) deixou de devolver "
-    "processos, inclusive os que existem. Use method='html', o default."
-)
+class OutputBaixarSentencasTJSP(OutputBaixarSentencasEsaj, OutputCJPGTJSP):
+    """Colunas de :meth:`TJSPScraper.baixar_sentencas`."""
 
 
-class _ConsultaPorCnjTJSP(CnjInputBase, RetomadaMixin):
-    """``id_cnj``, ``method`` e ``retomada`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles.
-
-    ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a coluna
-    de um DataFrame), guardada como lista. Os itens não são conferidos aqui: o
-    número sem 20 dígitos, ou que não é texto (a célula vazia), vira a linha
-    ``entrada_invalida`` do lote, sem pedido, e os demais seguem. A tabela
-    inteira, um dicionário ou ``bytes`` (que se percorreriam pelos nomes das
-    colunas, pelas chaves ou pelos bytes) e o valor que não é número nem
-    coleção levantam ``TypeError``.
-    """
-
-    id_cnj: Annotated[
-        list[Any],
-        IdsDoLote(str, recusa=Recusa("id_cnj deve ser um número CNJ ou uma coleção deles", coluna="id_cnj")),
-        ImpressaoNaIdentidade(),
-    ]
-    method: Literal["html"] = "html"
-
-    @field_validator("method", mode="before")
-    @classmethod
-    def _method_api_removido(cls, valor: object) -> object:
-        if valor == "api":
-            raise ValueError(METHOD_API_REMOVIDO)
-        return valor
+class InputCPOSGTJSP(ConsultaPorCnjEsaj):
+    """Filtros de :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`."""
 
 
-class InputCPOPGDownloadTJSP(_ConsultaPorCnjTJSP):
-    """Accepted input for :meth:`TJSPScraper.cpopg_download`.
+class OutputCPOSGTJSP(BaseModel):
+    """Colunas de :meth:`TJSPScraper.cposg`: o número do processo; as demais estão no ``Returns`` dele."""
 
-    ``download_pecas`` exige ``baixar_movimentacoes``: os documentos vêm das
-    movimentações. ``diretorio`` não entra aqui: no ``_download`` ele só
-    troca a pasta do download.
-    """
+    processo: str | None  # None na linha entrada_invalida da célula vazia
 
-    baixar_movimentacoes: bool = True
-    download_pecas: bool = False
-
-    @model_validator(mode="after")
-    def _pecas_vem_das_movimentacoes(self) -> Self:
-        if self.download_pecas and not self.baixar_movimentacoes:
-            raise ValueError(
-                "download_pecas=True exige baixar_movimentacoes=True: os documentos vêm das movimentações."
-            )
-        return self
-
-
-class InputCPOPGTJSP(InputCPOPGDownloadTJSP, DownloadPecasMixin):
-    """Accepted input for :meth:`TJSPScraper.cpopg`.
-
-    Além das regras de :class:`InputCPOPGDownloadTJSP`, ``download_pecas`` e
-    ``diretorio`` andam juntos: o ``cpopg`` apaga ao terminar a pasta em que
-    baixou, e os PDFs só ficam no ``diretorio``. O validador sobrescreve o de
-    :class:`~juscraper.schemas.DownloadPecasMixin`, que só avisaria do
-    ``diretorio`` sem ``download_pecas``.
-    """
-
-    @model_validator(mode="after")
-    def _diretorio_com_download_pecas(self, info: ValidationInfo) -> Self:  # noqa: ARG002 - assinatura do validador sobrescrito
-        if self.download_pecas != (self.diretorio is not None):
-            raise ValueError(
-                "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "
-                "cpopg apaga ao terminar a pasta em que baixou."
-            )
-        return self
-
-
-class OutputCPOPGTJSP(OutputCnjConsultaBase):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cpopg`.
-
-    ``cpopg`` retorna uma tupla de 4 DataFrames (movimentacoes, partes,
-    peticoes diversas, dados basicos) — este schema captura a coluna
-    minima compartilhada (``id_cnj``, herdada). Campos especificos de
-    cada frame fluem via ``extra='allow'``.
-    """
-
-
-class InputCPOSGTJSP(_ConsultaPorCnjTJSP):
-    """Accepted input for :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`.
-
-    ``id_cnj`` e ``method`` como em :class:`InputCPOPGTJSP`.
-    """
-
-
-class OutputCPOSGTJSP(OutputCnjConsultaBase):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cposg`.
-
-    Como em :class:`OutputCPOPGTJSP`, retorna uma composicao de 4 frames;
-    a coluna pivot ``id_cnj`` e herdada e os demais campos fluem via
-    ``extra='allow'``.
-    """
+    model_config = ConfigDict(extra="allow")

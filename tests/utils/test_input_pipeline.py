@@ -8,9 +8,10 @@ from typing import ClassVar
 import pytest
 from pydantic import ConfigDict, ValidationError
 
+from juscraper.common.datas import OpcoesDoIntervalo, validate_intervalo_datas
 from juscraper.schemas.cjsg import SearchBase
-from juscraper.schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin
-from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, validate_intervalo_datas
+from juscraper.schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin
+from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
@@ -78,16 +79,16 @@ def test_apply_input_pipeline_multiple_unknown_kwargs_listed():
     assert_unknown_kwarg_raises(_pipeline_simples, ["foo", "bar"], rotulo=_ROTULO, sugestao=False)
 
 
-def test_apply_input_pipeline_invalid_date_interval_raises_valueerror_when_max_dias_set():
+def test_apply_input_pipeline_invalid_date_interval_raises_valueerror_when_max_anos_set():
     kwargs = {
         "data_julgamento_inicio": "01/01/2024",
-        "data_julgamento_fim": "01/01/2026",  # > 366 dias
+        "data_julgamento_fim": "01/01/2026",  # > 1 ano
     }
     with pytest.raises(ValueError, match=r"aceita no máximo"):
         apply_input_pipeline_search(
             _SchemaComJulgamento, "Test.cjsg()",
             pesquisa="x", paginas=1, kwargs=kwargs,
-            max_dias=366, origem_mensagem="O eSAJ",
+            max_anos=1, origem_mensagem="O eSAJ",
         )
 
 
@@ -151,7 +152,7 @@ def test_apply_input_pipeline_validates_julgamento_before_publicacao():
         "data_publicacao_fim": "also-invalid-publicacao",
     }
 
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="'data_julgamento_inicio' inválida") as exc_info:
         apply_input_pipeline_search(
             _SchemaComAmbas,
             "Test.cjsg()",
@@ -165,8 +166,10 @@ def test_apply_input_pipeline_validates_julgamento_before_publicacao():
 
 
 def test_raise_on_extra_kwargs_passes_through_when_other_errors_present():
-    """Quando o mix de erros nao e puro extra_forbidden, o helper nao deve
-    levantar TypeError — espera-se que o caller relevante o erro original."""
+    """Quando o mix de erros nao e puro extra_forbidden, o helper nao levanta TypeError.
+
+    Espera-se que o caller relevante o erro original.
+    """
 
     class _S(SearchBase):
         model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
@@ -225,6 +228,24 @@ def test_pipeline_sugere_o_filtro_de_nome_parecido():
         _pipeline_com_ambas(data_juglamento_inicio="01/01/2024")
 
 
+class _SchemaComRetomada(SearchBase, RetomadaMixin):
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+def test_pipeline_aponta_retomada_para_diretorio():
+    """``diretorio`` fora do eSAJ aponta ``retomada``, que grava a coleta numa pasta (#134)."""
+    with pytest.raises(TypeError, match=r"'diretorio' \(para gravar a coleta numa pasta, use 'retomada'\)"):
+        apply_input_pipeline_search(
+            _SchemaComRetomada, _ROTULO, pesquisa="x", paginas=1, kwargs={"diretorio": "pasta"},
+        )
+
+
+def test_pipeline_sem_retomada_nao_sugere_retomada_para_diretorio():
+    """Sem ``retomada`` no schema, ``diretorio`` sai como nome desconhecido comum."""
+    with pytest.raises(TypeError, match=r"got unexpected keyword argument\(s\): 'diretorio'$"):
+        _pipeline_simples(diretorio="pasta")
+
+
 # --- Cobertura adicional pos-review do PR #135 ---------------------------
 
 
@@ -269,14 +290,12 @@ def test_apply_input_pipeline_single_bound_data_autopreenche_fim():
     dezenas de milhares de páginas. Agora o auto-fill no pipeline preenche
     ``_fim`` com a data atual e emite ``UserWarning``.
     """
-    hoje = date.today().strftime("%d/%m/%Y")
+    hoje = date.today().strftime("%d/%m/%Y")  # noqa: DTZ011 - o pipeline preenche com a data local
     kwargs = {"data_julgamento_inicio": "01/01/2024"}
     with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
         inp = apply_input_pipeline_search(
             _SchemaComJulgamento, "Test.cjsg()",
             pesquisa="x", paginas=1, kwargs=kwargs,
-            # max_dias=None para o teste não esbarrar na janela de 366d
-            # (auto-fill preenche com hoje, e a janela 2024→hoje pode passar de 366d)
         )
     assert inp.data_julgamento_inicio == "01/01/2024"
     assert inp.data_julgamento_fim == hoje
@@ -294,8 +313,8 @@ def test_apply_input_pipeline_single_bound_data_fim_autopreenche_inicio():
     assert inp.data_julgamento_fim == "31/12/2024"
 
 
-def test_apply_input_pipeline_max_dias_none_aceita_janela_grande():
-    """max_dias=None (default) aceita janelas arbitrarias mas ainda valida ordem."""
+def test_apply_input_pipeline_max_anos_none_aceita_janela_grande():
+    """max_anos=None (default) aceita janelas arbitrarias mas ainda valida ordem."""
     kwargs = {
         "data_julgamento_inicio": "01/01/2020",
         "data_julgamento_fim": "31/12/2024",  # ~5 anos
@@ -308,7 +327,7 @@ def test_apply_input_pipeline_max_dias_none_aceita_janela_grande():
     assert inp.data_julgamento_fim == "31/12/2024"
 
 
-def test_apply_input_pipeline_max_dias_none_ainda_rejeita_inicio_apos_fim():
+def test_apply_input_pipeline_max_anos_none_ainda_rejeita_inicio_apos_fim():
     """Mesmo sem teto, inicio > fim continua erro."""
     kwargs = {
         "data_julgamento_inicio": "31/12/2024",
@@ -322,23 +341,25 @@ def test_apply_input_pipeline_max_dias_none_ainda_rejeita_inicio_apos_fim():
 
 
 def test_apply_input_pipeline_origem_custom_aparece_na_mensagem():
-    """origem propaga para a mensagem de erro quando max_dias e excedido."""
+    """O ``origem`` propaga para a mensagem de erro quando max_anos e excedido."""
     kwargs = {
         "data_julgamento_inicio": "01/01/2024",
-        "data_julgamento_fim": "01/03/2024",  # 60 dias
+        "data_julgamento_fim": "01/03/2025",  # mais de 1 ano
     }
-    with pytest.raises(ValueError, match=r"O TJRN aceita no máximo 30 dias"):
+    with pytest.raises(ValueError, match=r"O TJRN aceita no máximo 1 ano"):
         apply_input_pipeline_search(
             _SchemaComJulgamento, "Test.cjsg()",
             pesquisa="x", paginas=1, kwargs=kwargs,
-            max_dias=30, origem_mensagem="O TJRN",
+            max_anos=1, origem_mensagem="O TJRN",
         )
 
 
 def test_apply_input_pipeline_canonical_x_kwargs_collision_raises_typeerror():
-    """Colisao entre canonical_filters e kwargs vira TypeError com a mensagem
-    exata que o Python emite em ``schema_cls(**a, **b)`` (sem merge silencioso).
-    Caller precisa popar conflitos antes de invocar o helper."""
+    """Colisao entre canonical_filters e kwargs vira TypeError.
+
+    A mensagem e a exata que o Python emite em ``schema_cls(**a, **b)`` (sem merge silencioso).
+    Caller precisa popar conflitos antes de invocar o helper.
+    """
     with pytest.raises(TypeError) as exc_info:
         apply_input_pipeline_search(
             _SchemaSimples, "Test.cjsg()",
@@ -400,7 +421,7 @@ def test_apply_input_pipeline_backend_iso_coerces_br_date():
 # --- Cobertura de coerção tolerante de formatos de data (refs #173) ---------
 
 
-@pytest.mark.parametrize("entrada,esperado", [
+@pytest.mark.parametrize(("entrada", "esperado"), [
     ("01/03/2024", "01/03/2024"),    # BR canonical
     ("01-03-2024", "01/03/2024"),    # BR com hífen
     ("2024-03-01", "01/03/2024"),    # ISO
@@ -417,7 +438,7 @@ def test_apply_input_pipeline_br_backend_aceita_quatro_strings(entrada, esperado
     assert inp.data_julgamento_fim == esperado
 
 
-@pytest.mark.parametrize("entrada,esperado", [
+@pytest.mark.parametrize(("entrada", "esperado"), [
     ("01/03/2024", "2024-03-01"),
     ("01-03-2024", "2024-03-01"),
     ("2024-03-01", "2024-03-01"),
@@ -465,8 +486,8 @@ def test_apply_input_pipeline_aceita_datetime_datetime():
         _SchemaIsoBackend, "Test.cjsg()",
         pesquisa="x", paginas=1,
         kwargs={
-            "data_julgamento_inicio": datetime(2024, 1, 15, 10, 30, 0),
-            "data_julgamento_fim": datetime(2024, 3, 31, 23, 59, 59),
+            "data_julgamento_inicio": datetime(2024, 1, 15, 10, 30, 0),  # noqa: DTZ001 - entrada ingênua de propósito, como o usuário passa
+            "data_julgamento_fim": datetime(2024, 3, 31, 23, 59, 59),  # noqa: DTZ001 - entrada ingênua de propósito, como o usuário passa
         },
     )
     assert inp.data_julgamento_inicio == "2024-01-15"
@@ -487,9 +508,12 @@ def test_apply_input_pipeline_formato_irreconhecivel_levanta_value_error():
 
 
 def test_apply_input_pipeline_tipo_inesperado_levanta_value_error():
-    """Tipo não suportado (ex.: int) faz passthrough no coerce e o
+    """Tipo não suportado (ex.: int) levanta ``ValueError`` com a mensagem de formato.
+
+    O tipo faz passthrough no coerce e o
     ``validate_intervalo_datas`` converte o ``TypeError`` cru do
-    ``strptime`` na mensagem amigável de formato (refs #173)."""
+    ``strptime`` na mensagem amigável de formato (refs #173).
+    """
     with pytest.raises(ValueError, match="Formato esperado"):
         apply_input_pipeline_search(
             _SchemaIsoBackend, "Test.cjsg()",
@@ -504,7 +528,7 @@ def test_apply_input_pipeline_tipo_inesperado_levanta_value_error():
 def test_validate_intervalo_datas_aceita_typeerror_do_strptime():
     """Cobertura unitária da captura de ``TypeError`` em validate_intervalo_datas."""
     with pytest.raises(ValueError, match="Formato esperado"):
-        validate_intervalo_datas(20240115, 20240331, formato="%Y-%m-%d", max_dias=None)
+        validate_intervalo_datas(20240115, 20240331, OpcoesDoIntervalo(formato="%Y-%m-%d"))
 
 
 # --- Cobertura dos parâmetros nominais de data (refs #174) -------------------

@@ -1,32 +1,91 @@
-"""Scraper for the Brazilian Supreme Court (STF) jurisprudence search."""
+"""Raspador da busca de jurisprudência e das peças dos autos do Supremo Tribunal Federal (STF)."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+import logging
+from collections.abc import Iterable, Mapping
 from functools import partial
-from typing import Any, ClassVar
+from pathlib import Path
+from typing import Any, ClassVar, TypeVar
 
 import numpy as np
 import pandas as pd
 import requests
+from pydantic import ValidationError
 
-from juscraper.core.avisos import avisar
+from juscraper.common.celula import texto_da_celula
+from juscraper.common.datas import converter_intervalo_usuario
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.corpo_json import corpo_json_objeto, exigir_json
+from juscraper.core.download import baixar_pdf
 from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    avisar_falhas,
+    capturar_falha_do_item,
+    falhas_de_processos,
+)
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns, corpo_json_objeto, exigir_json
-from juscraper.core.waf import requisitar_com_renovacao
-from juscraper.utils.deprecacao import resolver_checkpoint_deprecado
-from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
-from juscraper.utils.params import normalize_paginas
+from juscraper.core.tabelas import tabela
+from juscraper.core.waf import USER_AGENT, WAF_COOKIE, WafDoPortal, obter_waf_token, requisitar_com_renovacao
+from juscraper.utils.consulta_em_lote import LoteDeItens
+from juscraper.utils.lote import (
+    ColetaPorItem,
+    DownloadEmLote,
+    LinhasDoItem,
+    baixar_em_lote,
+    coletar_linhas_por_item,
+    rotulo_da_linha,
+)
+from juscraper.utils.pagination import Chamada, PaginaEsperada, exigir_pagina
+from juscraper.utils.params import (
+    normalize_datas,
+    normalize_paginas,
+    pop_datas_canonicas,
+    raise_on_extra_kwargs,
+)
 
-from ._checkpoint import AVISO_PASTA_LEGADA, pasta_legada
-from ._coleta import COLUNAS_DE_DATA, Coleta
-from ._collection import Collection
-from ._input import search_input
+from ._coleta import Coleta, LimitesDatas
 from ._tls import _STFTLSAdapter
-from ._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
 from .download import BASE_URL, build_payload
 from .parse import parse_contagem, validate_search_response
-from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
+from .pecas import (
+    BUSCA_POR_NUMERO_URL,
+    COLUNAS_PECAS,
+    HOST_DOS_AUTOS,
+    VISUALIZADOR_URL,
+    Pedido,
+    endereco_e_nome,
+    exigir_pedido,
+    incidente_da_resposta,
+    ler_pedido,
+    parse_pecas,
+    pdf_da_resposta,
+)
+from .schemas import (
+    InputBaixarPecasSTF,
+    InputContarDecisoesSTF,
+    InputListarDecisoesSTF,
+    InputListarPecasSTF,
+    _InputFiltrosSTF,
+)
+
+logger = logging.getLogger("juscraper.stf")
+
+# A página que o AWS WAF protege, aberta no Chromium quando o portal desafia
+# (:func:`juscraper.core.waf.obter_waf_token`); o cookie vale por cerca de quatro dias.
+PAGINA_BUSCA = "https://jurisprudencia.stf.jus.br/pages/search"
+_HOST_DA_BUSCA = "jurisprudencia.stf.jus.br"
+
+_LOTE_PECAS = DownloadEmLote(
+    origem="listar_pecas",
+    colunas=("url_peca",),
+    coluna_caminho="caminho_peca",
+    descricao="download(s) de peça",
+    logger=logger,
+    rotulo=lambda linha: rotulo_da_linha(linha, "url_peca", "titulo", "processo"),
+)
+
+_Input = TypeVar("_Input", bound=_InputFiltrosSTF)
 
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
     "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
@@ -35,17 +94,12 @@ _RESPOSTA_DA_BUSCA = PaginaEsperada(
 )
 
 
-def _pesquisa_ou_tudo(pesquisa: str | None) -> str:
-    """Sem termo, a busca vai com ``"*"``."""
-    return "*" if pesquisa is None else pesquisa
-
-
 def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) -> None:
-    """Converte o 403 de limite da API em ``BuscaRecusadaError`` (subclasse de ``ValueError``), sem retry.
+    """Converte o 403 de limite da API em ``BuscaRecusadaError``, sem nova tentativa.
 
-    ``HTTPScraper`` repete todo 403 porque, em outros tribunais, ele e bloqueio
-    transitorio de WAF. Aqui o 403 com ``detail`` e regra fixa da API (250 por
-    pagina, 10.000 por busca), e repetir nao muda a resposta.
+    ``HTTPScraper`` repete todo 403, que em outros tribunais é bloqueio
+    passageiro de WAF. Aqui o 403 com ``detail`` é regra fixa da API (250 por
+    página, 10.000 por busca), e repetir não muda a resposta.
     """
     if resp.status_code != 403:
         return
@@ -54,38 +108,76 @@ def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) 
         raise BuscaRecusadaError(str(detalhe), tribunal="STF", etapa="busca", pagina=pagina, url=resp.url)
 
 
-class STFScraper(HTTPScraper):
-    """Raspador da busca de jurisprudência do STF (acórdãos e decisões monocráticas)."""
+def search_input(
+    schema: type[_Input], method: str, pesquisa: str | None, kwargs: dict[str, Any],
+) -> tuple[_Input, LimitesDatas]:
+    """Valida a entrada sem completar os limites de data ausentes, que o STF aceita abertos.
+
+    Devolve também os limites lidos, em ``date``, para a divisão por data da
+    coleta, que assim não relê o texto já convertido para o ``BACKEND_DATE_FORMAT``.
+    """
+    dates = normalize_datas(**kwargs)
+    pop_datas_canonicas(kwargs)
+    limites = {
+        eixo: converter_intervalo_usuario(dates, f"data_{eixo}", schema.BACKEND_DATE_FORMAT)
+        for eixo in ("julgamento", "publicacao")
+    }
+    try:
+        # ``model_validate``, e não o construtor: para o mypy, ``pesquisa`` do construtor é ``str``, sem ``None``.
+        entrada = schema.model_validate(
+            {"pesquisa": pesquisa, **{key: value for key, value in dates.items() if value is not None}, **kwargs}
+        )
+    except ValidationError as exc:
+        raise_on_extra_kwargs(exc, method, schema_cls=schema)
+        raise
+    return entrada, limites
+
+
+# Tira os cabeçalhos da API de jurisprudência, que a sessão manda por padrão.
+_HEADERS_DE_PAGINA = {"Accept": "text/html,application/pdf,*/*;q=0.8", "Origin": None, "Referer": None}
+
+
+def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
+    """A linha do processo sem peças a listar, com o texto da entrada em ``processo``."""
+    return LinhasDoItem([{"processo": texto_da_celula(entrada) or None, COLUNA_MOTIVO_FALHA: motivo}], motivo)
+
+
+class STFScraper(PastaDeDownloadMixin, HTTPScraper):
+    """Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos."""
 
     BASE_URL = BASE_URL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
+        "pecas": RequestPolicy(timeout=60),
+        # O volume digitalizado passa de 6 MB.
+        "documento": RequestPolicy(timeout=(30, 180)),
     }
 
     def __init__(
         self,
         waf_token: str | None = None,
         *,
-        verbose: int = 0,
         sleep_time: float = 1.0,
+        download_path: str | None = None,
         **kwargs: Any,
     ) -> None:
-        """Cria o scraper.
+        """Cria o raspador.
 
         Args:
-            waf_token: Cookie ``aws-waf-token`` ja obtido. Sem ele, as
-                buscas vao sem cookie; se o WAF desafiar, o scraper obtem um com o
-                Playwright (extra ``juscraper[waf]``) e o renova a cada novo desafio.
-            verbose: Nivel de log.
-            sleep_time: Intervalo mínimo, em segundos, entre o fim de uma busca
-                e o começo da seguinte. Default ``1.0``.
+            waf_token: Cookie ``aws-waf-token`` da busca de jurisprudência, já obtido (as
+                peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
+                sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
+                (extra ``juscraper[navegador]``) e o renova a cada novo desafio.
+            sleep_time: Intervalo mínimo, em segundos, entre o fim de um pedido
+                e o começo do seguinte.
+            download_path: Pasta das peças baixadas; ``None`` usa uma temporária.
             **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
-                (``download_path`` e ``politica``); nome desconhecido levanta
-                ``TypeError``.
+                (``politica``); nome desconhecido levanta ``TypeError``.
         """
         self._waf_token = waf_token
-        super().__init__("STF", verbose=verbose, sleep_time=sleep_time, **kwargs)
+        super().__init__("STF", sleep_time=sleep_time, **kwargs)
+        self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.mount("https://jurisprudencia.stf.jus.br", _STFTLSAdapter())
@@ -96,10 +188,19 @@ class STFScraper(HTTPScraper):
             "Referer": PAGINA_BUSCA,
         })
         if self._waf_token:
-            session.cookies.set(WAF_COOKIE, self._waf_token)
+            session.cookies.set(WAF_COOKIE, self._waf_token, domain=_HOST_DA_BUSCA)
 
     def _renovar_token(self) -> None:
-        self.session.cookies.set(WAF_COOKIE, obter_waf_token())
+        token = obter_waf_token(
+            PAGINA_BUSCA,
+            tribunal="STF",
+            alternativa="Ou passe um cookie ja obtido em `jus.scraper('stf', waf_token=...)`.",
+        )
+        self.session.cookies.set(WAF_COOKIE, token, domain=_HOST_DA_BUSCA)
+
+    def _renovar_token_dos_autos(self) -> None:
+        token = obter_waf_token(VISUALIZADOR_URL, tribunal="STF")
+        self.session.cookies.set(WAF_COOKIE, token, domain=HOST_DOS_AUTOS)
 
     def _buscar(self, payload: dict, pagina: int | None = None) -> dict:
         # O cookie so e obtido quando o WAF desafia: desde novembro de 2026 o portal
@@ -108,8 +209,7 @@ class STFScraper(HTTPScraper):
             self._request_with_retry,
             "POST",
             BASE_URL,
-            renovar=self._renovar_token,
-            tribunal="STF",
+            WafDoPortal(self._renovar_token, "STF"),
             on_response=partial(_levantar_limite_da_api, pagina=pagina),
             json=payload,
             perfil="cjsg",
@@ -128,166 +228,92 @@ class STFScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.
 
-        Com ``paginas=None``, divide buscas acima do teto em janelas de datas
-        disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e
-        IDs, sem garantir snapshot: alterações que conservam o total podem passar.
-        A ``retomada`` não pede de novo a janela concluída, que fica como
-        observação datada; a incompleta é contada de novo e continua de onde
-        parou, ou, se a contagem dela mudou desde a sessão anterior, recomeça na
-        página 1 com ``UserWarning``, sem unir tentativas.
-
         Args:
             pesquisa: Termos na sintaxe do portal: ``$`` como curinga
                 (``terceiriz$``), ``ou`` como disjunção, ``AND``/``NOT`` e aspas do
                 Elasticsearch. ``None`` busca tudo o que os filtros selecionam.
-            paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``. A página repetida sai uma vez só, e a
-                além do total vai para o log, sem requisição.
-            **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesSTF`.
-                Listados abaixo (todos opcionais; ``None`` = sem filtro):
+            paginas: Páginas 1-based; ``None`` baixa todas. A página repetida
+                sai uma vez só, e a além do total vai para o log, sem requisição.
+            **kwargs: [Filtros](../filtros.md#InputListarDecisoesSTF) de :class:`InputListarDecisoesSTF`.
 
-                * ``base`` (Literal["decisoes", "acordaos"]): ``"decisoes"`` (monocráticas, default) ou
-                  ``"acordaos"``. Backend: ``post_filter`` em ``base``.
-                * ``classe`` (str | list[str] | None): Sigla da classe processual (ex.:
-                  ``"Rcl"``). Backend:
-                  ``processo_classe_processual_unificada_classe_sigla.keyword``.
-                * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde procurar ``pesquisa``. ``"ementa"``
-                  (default) busca nos campos que o portal usa por padrão: a
-                  ementa e também o texto da decisão, a indexação, as partes e
-                  outros dados do documento, sem o inteiro teor.
-                  ``"inteiro_teor"`` soma a esses campos o inteiro teor, como a
-                  opção "pesquisar no inteiro teor" do portal. Outro valor
-                  levanta ``ValidationError``.
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
-                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
-                  (str | date | None): nos mesmos formatos.
-                * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
-                  Default ``250``.
-                * ``retomada`` (str | Path | None): Pasta da coleta retomável,
-                  no formato comum (cada página em Parquet, cada janela de
-                  datas à parte). Sem ela, não grava arquivos. A pasta com a
-                  coleta da mesma busca é retomada; a vazia ou ausente começa
-                  uma coleta nova; a de outra busca, com o manifesto corrompido ou
-                  com outros arquivos levanta ``PastaRecusadaError`` antes de requisitar e
-                  nunca é sobrescrita. A pasta no formato antigo do STF
-                  (gravada até a 0.6.0) continua sendo lida e retomada, com
-                  ``DeprecationWarning``, até a 0.8.0. ``checkpoint_dir`` é o
-                  nome antigo, deprecado, e ``resume`` é deprecado e ignorado
-                  (os dois com ``DeprecationWarning``).
+        Com ``paginas=None``, a busca acima do teto de 10.000 é dividida em
+        janelas de data disjuntas, e o resultado traz todas as linhas ou levanta
+        erro. A coleta compara contagens e IDs, sem garantir snapshot:
+        alteração que conserva o total pode passar. A ``retomada`` grava cada
+        página e cada janela num banco SQLite; não pede de novo a janela
+        concluída, e a incompleta é contada de novo e continua de onde parou ou,
+        se a contagem mudou, recomeça na página 1 com ``UserWarning``.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
-            ValueError: Página além do teto, dia saturado, contagem inexata ou
-                alterada, IDs inválidos. A subclasse ``PastaRecusadaError`` sai
-                quando a pasta de ``retomada`` é de outra busca, tem o
-                manifesto corrompido, tem outros arquivos ou guarda IDs duplicados entre
-                janelas concluídas.
-            ColetaParcialError: Com ``retomada``, quando a coleta para (por
-                qualquer dos erros daqui) com alguma página gravada: o
-                ``.resultado`` traz o que está na pasta, e o erro original fica
-                em ``__cause__``. Repetir a mesma chamada baixa só o que falta.
-            InvalidJSONResponseError: Quando o corpo da busca não é JSON
-                (página de manutenção ou do proxy) depois das novas tentativas
-                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
-                tentativa), com a URL, o status e o começo do corpo. Subclasse
-                de ``ValueError``.
-            PaginaInesperadaError: Quando o objeto JSON da busca vem sem
-                ``result`` (corpo de erro), com a página pedida. Subclasse de
-                ``ValueError``. A subclasse ``BuscaRecusadaError`` sai quando a
-                API recusa a busca (403 com ``detail``, como o limite de
-                documentos por consulta), com a mensagem dela.
-            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
-                falhos.
-            WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
-                cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
-                ausente, cookie não emitido no prazo). Subclasse de
-                ``BotChallengeBlockedError``, não de ``RuntimeError``.
-            ExtraAusenteError: Quando o WAF desafia e o Playwright não está instalado.
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido.
+            ValueError: Página além do teto, dia acima do teto, contagem inexata
+                ou alterada, IDs inválidos.
+            PastaRecusadaError: Pasta de ``retomada`` de outra busca, com o banco
+                corrompido, com outros arquivos ou com IDs repetidos entre
+                janelas concluídas; nunca é sobrescrita.
+            ColetaParcialError: Com ``retomada``, a coleta que para com alguma
+                página gravada; ``.resultado`` traz o que está na pasta, e o erro
+                original fica em ``__cause__``.
+            InvalidJSONResponseError: Corpo da busca sem JSON (manutenção ou
+                proxy) depois das tentativas do perfil ``cjsg``, ou JSON que não
+                é objeto.
+            PaginaInesperadaError: Objeto JSON da busca sem ``result`` (corpo de
+                erro).
+            BuscaRecusadaError: A API recusa a busca (403 com ``detail``, como o
+                limite de documentos por consulta).
+            RuntimeError: Resposta parcial por timeout ou shards falhos.
+            WafChallengeError: O WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
+            ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
 
         Returns:
-            Uma linha por documento, com ``processo``, ``classe``,
-                ``relator``, ``data_julgamento``, ``data_publicacao``, ``ementa``
-                (acórdãos), ``decisao_texto`` (monocráticas), ``inteiro_teor_url`` e o
-                restante do ``_source`` da API.
+            Uma linha por documento. A ``ementa`` só vem nos acórdãos; o texto
+                das monocráticas sai em ``decisao_texto``. O restante do
+                ``_source`` da API sai com o nome dela.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> stf = jus.scraper("stf")
             >>> df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=1,
             ...                          data_publicacao_fim="20/08/2023")
-
-        See Also:
-            :class:`InputListarDecisoesSTF` — schema pydantic e a fonte da verdade
-            dos filtros aceitos.
         """
-        resolver_checkpoint_deprecado(kwargs)
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa), kwargs,
+            pesquisa, kwargs,
         )
-        if pasta_legada(inp.retomada):  # o formato antigo do STF, até a 0.8.0
-            avisar(AVISO_PASTA_LEGADA.format(pasta=inp.retomada), DeprecationWarning)
-            df = Collection(self._buscar, self.sleep_time, inp, limites).run()
-        else:
-            df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
-        coerce_date_columns(df, COLUNAS_DE_DATA)
-        return df
+        return Coleta(self._buscar, self.sleep_time, inp, limites).run()
 
     def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
-        """Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.
-
-        Uma requisição com ``size=0``. Aceita os mesmos filtros de
-        :meth:`listar_decisoes`, exceto ``tamanho_pagina`` e ``retomada``.
+        """Conta os resultados de uma busca e devolve as facetas do portal, numa requisição só.
 
         Args:
-            pesquisa: Termos na sintaxe do portal. ``None`` conta tudo o
-                que os filtros selecionam.
-            **kwargs: Filtros aceitos pelo schema :class:`InputContarDecisoesSTF`,
-                com a semântica descrita em :meth:`listar_decisoes`:
-
-                * ``base`` (Literal["decisoes", "acordaos"]): ``"decisoes"``
-                  (monocráticas, default) ou ``"acordaos"``.
-                * ``classe`` (str | list[str] | None): Sigla da classe
-                  processual (``"Rcl"``).
-                * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde
-                  procurar ``pesquisa``; ``"ementa"`` é o default.
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | None): Intervalo de data de julgamento.
-                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
-                  (str | date | None): Intervalo de data de publicação.
+            pesquisa: Termos na sintaxe do portal, como em :meth:`listar_decisoes`.
+                ``None`` conta tudo o que os filtros selecionam.
+            **kwargs: [Filtros](../filtros.md#InputContarDecisoesSTF) de :class:`InputContarDecisoesSTF`.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
-            InvalidJSONResponseError: Quando o corpo da busca não é JSON
-                (página de manutenção ou do proxy) depois das novas tentativas
-                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
-                tentativa), com a URL, o status e o começo do corpo. Subclasse
-                de ``ValueError``.
-            PaginaInesperadaError: Quando o objeto JSON da busca vem sem
-                ``result`` (corpo de erro). Subclasse de ``ValueError``. A
-                subclasse ``BuscaRecusadaError`` sai quando a API recusa a
-                busca (403 com ``detail``), com a mensagem dela.
-            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
-                falhos.
-            WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
-                cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
-                ausente, cookie não emitido no prazo). Subclasse de
-                ``BotChallengeBlockedError``, não de ``RuntimeError``.
-            ExtraAusenteError: Quando o WAF desafia e o Playwright não está instalado.
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido.
+            InvalidJSONResponseError: Corpo da busca sem JSON (manutenção ou
+                proxy) depois das tentativas do perfil ``cjsg``, ou JSON que não
+                é objeto.
+            PaginaInesperadaError: Objeto JSON da busca sem ``result`` (corpo de
+                erro).
+            BuscaRecusadaError: A API recusa a busca (403 com ``detail``).
+            RuntimeError: Resposta parcial por timeout ou shards falhos.
+            WafChallengeError: O WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
+            ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
 
         Returns:
-            Colunas ``faceta``, ``valor`` e ``n``. A primeira linha e
-                ``faceta="total"``; as demais vêm das agregações do portal (``base``,
-                ``ministro_facet``, ``processo_classe_processual_unificada_classe_sigla``,
-                ``procedencia_geografica_uf_sigla``, ``orgao_julgador`` e indicadores).
-                Com ``classe``, a faceta de classe ignora o próprio filtro e as outras
-                facetas o respeitam, como no portal. Uma decisão pode ter mais de um
-                ministro, então a soma de ``ministro_facet`` pode passar do total.
+            Colunas ``faceta``, ``valor`` e ``n``. A primeira linha é
+                ``faceta="total"``, com ``valor=None``; as demais são os baldes das agregações do portal
+                (``base``, ``ministro_facet``, classe, UF, órgão julgador e
+                indicadores). Com ``classe``, a faceta de classe ignora o próprio
+                filtro, como no portal. A soma de ``ministro_facet`` pode passar
+                do total: uma decisão pode ter mais de um ministro.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -296,7 +322,188 @@ class STFScraper(HTTPScraper):
         """
         inp, _ = search_input(
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa), kwargs,
+            pesquisa, kwargs,
         )
         resposta = self._buscar(build_payload(inp, tamanho_pagina=0))
         return pd.DataFrame(parse_contagem(resposta), columns=["faceta", "valor", "n"])
+
+    def _pedir_dos_autos(self, url: str, perfil: str, **kwargs: Any) -> requests.Response:
+        """GET no visualizador ou no servidor dos PDFs, com o cookie do WAF renovado quando ele desafia."""
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            return requisitar_com_renovacao(
+                self._request_with_retry,
+                "GET",
+                url,
+                WafDoPortal(self._renovar_token_dos_autos, "STF"),
+                perfil=perfil,
+                headers=_HEADERS_DE_PAGINA,
+                **kwargs,
+            )
+
+    def _incidente(self, pedido: Pedido) -> str:
+        if pedido.incidente is not None:
+            return pedido.incidente
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            resposta = self._request_with_retry(
+                "GET",
+                BUSCA_POR_NUMERO_URL,
+                params={"classe": pedido.classe, "numeroProcesso": pedido.numero},
+                allow_redirects=False,
+                perfil="pecas",
+                headers=_HEADERS_DE_PAGINA,
+            )
+        return incidente_da_resposta(resposta, f"{pedido.classe} {pedido.numero}")
+
+    def _pecas_do_processo(self, entrada: object) -> LinhasDoItem:
+        """As peças de um processo, ou a linha com o motivo da falha."""
+        with capturar_falha_do_item() as falha:
+            incidente = self._incidente(exigir_pedido(entrada))
+            resposta = self._pedir_dos_autos(VISUALIZADOR_URL, "pecas", params={"seqobjetoincidente": incidente})
+            return LinhasDoItem(parse_pecas(resposta.text, incidente), None)
+        logger.warning("STF: erro ao listar as peças de %s: %s", entrada, falha.exc)
+        return _sem_pecas(entrada, falha.motivo)
+
+    def listar_pecas(
+        self, processos: str | Iterable[str | int | None], *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.
+
+        Um pedido por processo, e mais um para achar o incidente de quem vem
+        por classe e número. Para baixar, filtre a tabela pelo título e passe-a a
+        :meth:`baixar_pecas`.
+
+        Args:
+            processos: Classe e número (``"ADI 3220"``) ou o incidente, o número
+                interno do STF que aparece no endereço do processo no portal
+                (``"2224694"``), ou uma coleção deles.
+            retomada: Pasta da coleta retomável: repetir a chamada pede só os
+                processos que faltam ou que falharam por motivo passageiro.
+
+        Raises:
+            TypeError: ``processos`` que não é texto nem coleção.
+            PastaRecusadaError: Pasta de ``retomada`` de outra coleta.
+            ColetaParcialError: Com ``retomada``, o bloqueio do WAF com processos por pedir.
+            ExtraAusenteError: O Playwright, que obtém o cookie do WAF, não está
+                instalado (extra ``juscraper[navegador]``).
+
+        Returns:
+            Uma linha por peça, na ordem dos autos: ``processo``, ``incidente``,
+                ``grupo`` (a petição avulsa, o protocolo ou o incidente em que ela está,
+                ``None`` nas do próprio processo), ``titulo``, ``situacao``, ``id_peca`` e
+                ``url_peca``. A ``situacao`` é ``disponivel``, ``excluida`` (o STF tirou o
+                documento; muitas vezes há outro de mesmo título) ou ``indisponivel`` (o
+                portal diz só "Ausência de peça eletrônica ou visualização restrita"); as
+                duas últimas não têm ``id_peca`` nem ``url_peca``. O processo sem peças sai
+                numa linha sem ``titulo``. O processo que falha sai
+                numa linha só com a entrada e ``motivo_falha``, num ``UserWarning`` ao fim.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stf = jus.scraper("stf")
+            >>> pecas = stf.listar_pecas(["ADI 3220", "ADPF 623"])
+            >>> iniciais = pecas[
+            ...     (pecas["situacao"] == "disponivel")
+            ...     & pecas["titulo"].str.contains("petição inicial", case=False)
+            ... ]
+            >>> iniciais = stf.baixar_pecas(iniciais, diretorio="stf")
+        """
+        inp = InputListarPecasSTF.model_validate({"processos": processos, "retomada": retomada})
+        df = coletar_linhas_por_item(
+            inp.processos,
+            ColetaPorItem[object](
+                LoteDeItens(
+                    self._pecas_do_processo,
+                    _sem_pecas,
+                    sleep_time=0,  # o intervalo é por pedido: um processo pode levar dois
+                    valido=lambda entrada: ler_pedido(entrada) is not None,
+                ),
+                lambda linhas: tabela(linhas, COLUNAS_PECAS),
+                chamada=Chamada("STF", "listar_pecas"),
+            ),
+            inp=inp,
+        )
+        avisar_falhas(
+            falhas_de_processos(df, "processo"),
+            "STFScraper.listar_pecas",
+            "consulta(s) de peças",
+            sinal_nao_encontrado="o portal do STF não localizou o processo",
+        )
+        return df
+
+    def baixar_peca(self, url_peca: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o PDF de uma peça dos autos, a de uma linha do :meth:`listar_pecas`.
+
+        O PDF que já está no destino volta sem pedido.
+
+        Args:
+            url_peca: A coluna ``url_peca`` do :meth:`listar_pecas`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/pecas/<incidente>_<id_peca>.pdf``.
+
+        Raises:
+            EntradaInvalidaError: Endereço fora desse formato, como a célula
+                vazia; antes do pedido. Subclasse de ``ValueError``.
+            PecaIndisponivelError: O STF respondeu sem PDF, como na peça de
+                acesso restrito; nada é gravado.
+            WafChallengeError: O WAF desafia de novo logo depois da renovação do
+                cookie, ou o cookie não pôde ser obtido.
+            ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
+
+        Returns:
+            Caminho do PDF gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stf = jus.scraper("stf")
+            >>> pecas = stf.listar_pecas("ADI 3220")
+            >>> caminho = stf.baixar_peca(pecas["url_peca"].dropna().iloc[0])
+        """
+        url, nome = endereco_e_nome(url_peca)
+        destino = Path(diretorio or self.download_path) / "pecas" / nome
+        return baixar_pdf(destino, lambda: pdf_da_resposta(self._pedir_dos_autos(url, "documento"), url))
+
+    def baixar_pecas(
+        self, pecas: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o PDF de cada linha do :meth:`listar_pecas`; ver :meth:`baixar_peca`.
+
+        Baixa todas as linhas que recebe: filtre antes a tabela pelas peças que
+        quer. A linha cujo PDF já está em ``diretorio`` não faz pedido, e a
+        falha de uma linha não interrompe o lote.
+
+        Args:
+            pecas: Saída de :meth:`listar_pecas`, inteira ou filtrada, ou tabela com a coluna ``url_peca``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: repetir a chamada pede só as
+                linhas que faltam, que falharam por motivo passageiro ou cujo
+                PDF não está mais no caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``pecas`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+            ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
+
+        Returns:
+            As linhas da entrada com ``caminho_peca`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida`` (linha sem ``url_peca``, a da
+                peça excluída ou indisponível), ``nao_pdf`` (como a de acesso restrito) ou um
+                motivo de rede de :data:`~juscraper.core.failures.MOTIVOS_FALHA`,
+                num ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
+                ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
+                com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stf = jus.scraper("stf")
+            >>> pecas = stf.listar_pecas("ADI 3220")
+            >>> pecas = stf.baixar_pecas(pecas[pecas["situacao"] == "disponivel"], diretorio="stf")
+        """
+        inp = InputBaixarPecasSTF(pecas=pecas, diretorio=diretorio, retomada=retomada)
+        return baixar_em_lote(
+            inp.pecas,
+            lambda linha: self.baixar_peca(linha.url_peca, inp.diretorio),
+            _LOTE_PECAS,
+            Chamada("STF", "STFScraper.baixar_pecas"),
+            inp=inp,
+        )

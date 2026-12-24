@@ -27,7 +27,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts._esaj.parse import cjsg_n_pags
+from juscraper.courts._esaj.parse import cjsg_contagem
 from tests._helpers import corpo_enviado, load_sample_bytes, params_enviados
 
 ESAJ_PUROS = ["tjac", "tjal", "tjam", "tjce", "tjms"]
@@ -35,6 +35,7 @@ ESAJ_PUROS = ["tjac", "tjal", "tjam", "tjce", "tjms"]
 ESAJ_CJSG = [*ESAJ_PUROS, "tjsp"]
 _CD_ACORDAO = re.compile(rb'cdAcordao="(\d+)"')
 _CNJ_CJPG = re.compile(rb'(fonteNegrito">\s*[\d.-]+)')
+_DOC_CJPG = re.compile(rb'(name="[0-9A-Z]+-\d+-[^"-]*-\d+)"')
 
 
 def _data(texto: str) -> date:
@@ -84,7 +85,7 @@ def _acordaos_por_janela(tribunal: str) -> int:
     """Acórdãos distintos da amostra vezes as páginas dela (a do TJSP tem 78 resultados, em 4 páginas)."""
     amostra = load_sample_bytes(tribunal, "cjsg/single_page.html")
     por_pagina = jus.scraper(tribunal).CJSG_RESULTADOS_POR_PAGINA
-    n_pags = cjsg_n_pags(amostra.decode("latin-1"), resultados_por_pagina=por_pagina)
+    n_pags = cjsg_contagem(amostra.decode("latin-1"), resultados_por_pagina=por_pagina).n_pags
     return len(set(_CD_ACORDAO.findall(amostra))) * n_pags
 
 
@@ -200,7 +201,8 @@ def _registrar_servidor_cjpg(fora_do_ar: str | None = None) -> list[tuple[str, s
 
     A captura ``results_normal_page_01.html`` tem 10 decisões, e o total é
     trocado para 10 para caber numa página. O sufixo ``-j<n>`` no número do
-    processo torna ``id_processo`` único por janela.
+    processo e o dígito ``<n>`` no fim do ``cdDocumento`` tornam ``processo``
+    e ``cd_documento`` (a chave das janelas) únicos por janela.
     """
     amostra = load_sample_bytes("tjsp", "cjpg/results_normal_page_01.html").replace(b"de 3565472", b"de 10")
     janelas: list[tuple[str, str]] = []
@@ -215,7 +217,9 @@ def _registrar_servidor_cjpg(fora_do_ar: str | None = None) -> list[tuple[str, s
         if fim >= _mais_um_ano(inicio) or janelas[-1][0] == fora_do_ar:
             return 404, {}, b""
         sufixo = f"-j{len(janelas)}".encode()
-        return 200, {"Content-Type": "text/html; charset=utf-8"}, _CNJ_CJPG.sub(lambda m: m.group(1) + sufixo, amostra)
+        pagina = _CNJ_CJPG.sub(lambda m: m.group(1) + sufixo, amostra)
+        pagina = _DOC_CJPG.sub(lambda m: m.group(1) + str(len(janelas)).encode() + b'"', pagina)
+        return 200, {"Content-Type": "text/html; charset=utf-8"}, pagina
 
     responses.add_callback(responses.GET, "https://esaj.tjsp.jus.br/cjpg/pesquisar.do", callback=_pesquisar)
     return janelas
@@ -240,7 +244,7 @@ def test_cjpg_tjsp_auto_chunk_janelas_de_calendario(fora_do_ar, n_ok, tmp_path, 
 
     assert janelas == [(f"01/01/{ano}", f"31/12/{ano}") for ano in range(2010, 2017)]
     assert len(df) == n_ok * 10
-    assert df["id_processo"].nunique() == n_ok * 10
+    assert df["processo"].nunique() == n_ok * 10
 
 
 @pytest.mark.parametrize("tribunal", ESAJ_PUROS)

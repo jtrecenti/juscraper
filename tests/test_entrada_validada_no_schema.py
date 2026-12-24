@@ -1,7 +1,6 @@
 """Gate: client e download não recusam nem avisam sobre a entrada já validada pelo schema.
 
-Regra em ``CONTRIBUTING.md`` > **Schemas pydantic** > **A validação de entrada
-fica no schema**. Depois que o método público monta o ``inp`` pelo schema, o
+Regra: a validação de entrada fica só no schema. Depois que o método público monta o ``inp`` pelo schema, o
 ``raise ValueError`` ou ``raise TypeError`` decidido sobre um campo dele é
 regra de entrada fora do schema: vai para um ``field_validator`` ou
 ``model_validator``, onde sai como ``ValidationError``. Era assim no Falcão
@@ -11,7 +10,7 @@ do ``cposg``) até o PR desta regra. O aviso de entrada (``avisar(...)``)
 segue a mesma regra e sai do validator: era assim o ``diretorio`` sem
 ``download_pecas`` do PJe, dos TRFs e do TJPE até o PR do
 :class:`~juscraper.schemas.DownloadPecasMixin`. ``warnings.warn`` direto já é
-proibido fora de ``core/avisos.py`` (``tests/core/test_avisos.py``).
+proibido fora de ``common/avisos.py`` (``tests/core/test_avisos.py``).
 
 O gate lê cada função de ``courts/`` e ``aggregators/`` e marca como derivado
 de ``inp`` todo nome atribuído a partir de ``inp.<campo>`` ou de outro nome
@@ -40,7 +39,17 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests._ast_do_pacote import Funcao, arvores_do_pacote, nome_chamado, nome_qualificado, nos_com_escopo
+from tests._ast_do_pacote import (
+    Funcao,
+    arvores_do_pacote,
+    nome_chamado,
+    nome_qualificado,
+    nos_com_escopo,
+    nos_da_arvore,
+)
+
+# Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
 
 _ERROS_DE_ENTRADA = frozenset({"ValueError", "TypeError"})
 
@@ -49,12 +58,6 @@ PERMITIDOS: dict[str, str] = {
     "aggregators/falcao/_avisos.py::avisar_ordem_instavel if inp.ordenacao in (None, 'mais_relevante')": (
         "aviso sobre a coleta, e não sobre a entrada: sai só nos caminhos que juntam páginas "
         "(o schema não sabe se a busca vai paginar)"
-    ),
-    "aggregators/falcao/client.py::FalcaoScraper._baixar if _checkpoint.pasta_antiga(inp.retomada)": (
-        "estado do disco: a pasta de retomada no formato antigo, lida no disco"
-    ),
-    "courts/stf/client.py::STFScraper.listar_decisoes if pasta_legada(inp.retomada)": (
-        "estado do disco: a pasta de retomada no formato antigo, lida no disco"
     ),
 }
 
@@ -127,17 +130,24 @@ def recusas(arvore: ast.Module, caminho: str) -> tuple[tuple[str, int], ...]:
 
     Em cache: os dois testes do pacote leem as mesmas recusas.
     """
+    if not any(isinstance(no, ast.Name) and no.id == "inp" for no in nos_da_arvore(arvore)):
+        return ()
     achados: list[tuple[str, int]] = []
     derivados_por_funcao: dict[ast.AST, set[str]] = {}
     for escopo, no, contendo in nos_com_escopo(arvore):
         if not isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         herdados = frozenset(derivados_por_funcao.get(contendo, set())) if contendo is not None else frozenset()
+        nos_corpo = list(_sem_aninhadas(no))
+        ifs_candidatos = [n for n in nos_corpo if isinstance(n, ast.If) and _recusa_ou_avisa(n.body)]
+        tem_aninhada = any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in nos_corpo)
+        if not ifs_candidatos and not tem_aninhada:
+            continue
         derivados = derivados_por_funcao[no] = _derivados_de_inp(no, herdados)
         achados.extend(
             (f"{caminho}::{nome_qualificado(escopo, no)} if {ast.unparse(teste.test)}", teste.lineno)
-            for teste in _sem_aninhadas(no)
-            if isinstance(teste, ast.If) and _le_inp(teste.test, derivados) and _recusa_ou_avisa(teste.body)
+            for teste in ifs_candidatos
+            if _le_inp(teste.test, derivados)
         )
     return tuple(sorted(achados, key=lambda achado: achado[1]))
 
@@ -162,7 +172,7 @@ def test_client_e_download_nao_recusam_o_inp_validado():
     achados = [achado for caminho, arvore in _do_pacote().items() for achado in violacoes(arvore, caminho)]
     assert not achados, (
         "Recusa de entrada fora do schema; mova a regra para um validator do schema "
-        "(CONTRIBUTING.md > Schemas pydantic > A validação de entrada fica no schema):\n" + "\n".join(achados)
+        "(a validação de entrada fica só no schema):\n" + "\n".join(achados)
     )
 
 

@@ -147,8 +147,7 @@ dmypy.json
 
 # drafts
 drafts/
-docs/_site
-docs/reference
+# As saídas do site (docs/_build, as páginas geradas) ficam em docs/.gitignore.
 
 # Teste de mutação (mutmut, scripts/mutacao.py)
 mutants/

@@ -5,35 +5,68 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, ClassVar, NoReturn
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
-from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.http import STATUS_PASSAGEIROS, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
-from juscraper.core.parse_utils import exigir_json
+from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenNoNavegadorMixin
+from juscraper.courts._cjsg import CjsgScraper
+from juscraper.utils.consulta_em_lote import seguidos
+from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.utils.pagination import Chamada
+from juscraper.utils.pagination.retomada import Retomada
 
 from .download import (
     CATALOGO_BODY,
     INTERVALO_INTEIRO_TEOR,
+    PORTAL,
     catalogo_url,
+    cjsg_download,
     inteiro_teor_url,
     normalizar_codigo_decisao,
-    normalizar_tribunal,
     pdf_da_resposta,
 )
-from .parse import COLUNAS_CLASSES, COLUNAS_NORMAS, parse_lista, parse_registros
-from .schemas import InputBaixarInteirosTeoresTSE
+from .parse import COLUNAS_CLASSES, COLUNAS_NORMAS, cjsg_tabela, parse_lista, parse_registros
+from .schemas import InputBaixarInteirosTeoresTSE, InputCJSGTSE, normalizar_tribunal
 
 logger = logging.getLogger("juscraper.tse")
+
+# A busca exige um token do hCaptcha invisível do portal, de uso único. Num Chrome aberto como processo comum,
+# com o Playwright ligado a ele só por CDP, o hCaptcha entrega o token sem desafio, em menos de 1 s; num
+# navegador lançado pelo Playwright, ele pede um desafio (22/12/2026).
+HCAPTCHA_DO_TSE = CaptchaNaPagina(
+    fonte="TSE",
+    captcha="hCaptcha",
+    uso="a busca de jurisprudência do TSE",
+    parametro='jus.scraper("tse", navegador=...)',
+    url=f"{PORTAL}/#/jurisprudencia/pesquisa",
+    pronto="() => window.hcaptcha && document.querySelector('iframe[data-hcaptcha-widget-id]')",
+    executar="""async (ms) => {
+        const prazo = new Promise((_, falhar) => setTimeout(() => falhar(new Error("prazo esgotado")), ms));
+        return (await Promise.race([window.hcaptcha.execute({async: true}), prazo])).response;
+    }""",
+    # O Akamai do portal bloqueia o IP com uma página "Access Denied", sem o widget.
+    bloqueio=("Akamai", "Access Denied"),
+    # O portal levou de 2 s a 12 s para montar o widget do hCaptcha em 22/12/2026.
+    espera_pela_pagina=60.0,
+    # Sem desafio, o token sai em menos de 3 s.
+    espera_pelo_token=60.0,
+)
 
 COLUNA_CODIGO_DECISAO = "codigo_decisao"
 COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
 """Coluna do caminho do PDF em :meth:`TSEScraper.baixar_inteiros_teores`."""
+
+# Segundos entre duas páginas da busca: 30 buscas seguidas, uma por segundo,
+# vieram todas com resultado (22/12/2026).
+INTERVALO_BUSCA = 1.0
 
 # Recusas por excesso de requisições, uma depois da outra, que encerram o
 # lote: insistir num serviço que está recusando só prolonga a recusa.
@@ -46,19 +79,17 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
     descricao="download(s) de inteiro teor",
     logger=logger,
     rotulo=lambda linha: rotulo_da_linha(linha, COLUNA_CODIGO_DECISAO),
-    encerrar=lambda motivos: motivos[-RECUSAS_SEGUIDAS:] == [MOTIVO_LIMITE_DE_REQUISICOES] * RECUSAS_SEGUIDAS,
+    encerrar=seguidos(MOTIVO_LIMITE_DE_REQUISICOES, RECUSAS_SEGUIDAS),
 )
 
 
-class TSEScraper(HTTPScraper):
+class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
     """Raspador do Tribunal Superior Eleitoral.
 
-    Cobre o que o portal de jurisprudência entrega sem captcha: o PDF do
-    inteiro teor pelo código da decisão, do TSE ou de um TRE, e os catálogos
-    do formulário (classes, relatores, eleições e normas), do TSE e dos Três.
-    A busca de jurisprudência exige um token de captcha validado no servidor,
-    que requisições HTTP puras não têm como gerar, e não está implementada;
-    ver :meth:`cjsg`.
+    Cobre a busca de jurisprudência do TSE e dos TREs (:meth:`cjsg`), que
+    precisa do Chrome da máquina para o captcha, e o que o portal entrega sem
+    captcha: o PDF do inteiro teor pelo código da decisão, do TSE ou de um
+    TRE, e os catálogos do formulário (classes, relatores, eleições e normas).
 
     Args:
         sleep_time: Segundos entre dois pedidos de inteiro teor (default 10).
@@ -67,12 +98,21 @@ class TSEScraper(HTTPScraper):
             serviço não distingue uma da outra; cada pedido espera o
             ``sleep_time`` da instância que o faz.
         download_path: Pasta padrão dos PDFs. ``None`` usa um diretório temporário.
-        verbose: Nível de detalhe do log.
-        politica: Ajustes dos perfis HTTP ``catalogo`` e ``inteiro_teor``, por
-            campo de :class:`~juscraper.core.http.RequestPolicy`.
+        politica: Ajustes dos perfis HTTP ``cjsg``, ``catalogo`` e
+            ``inteiro_teor``, por campo de :class:`~juscraper.core.http.RequestPolicy`.
+        navegador: Executável do Chrome, Chromium ou Edge que o :meth:`cjsg`
+            abre; ``None`` procura um instalado. O Chrome fica aberto até
+            :meth:`close` (ou a saída de ``with jus.scraper("tse") as tse:``).
     """
 
+    INPUT_CJSG = InputCJSGTSE
+    _cjsg_parse = staticmethod(cjsg_tabela)
+
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
+        # A página de 250 decisões passa de 4 MB. Cada nova tentativa leva um
+        # token novo do hCaptcha (``_corpo_com_token_novo``). O 403 da busca não
+        # é passageiro (o caminho de um TRE o devolve sempre) e não se repete.
+        "cjsg": RequestPolicy(timeout=120, expect_json=True, retryable_statuses=STATUS_PASSAGEIROS),
         "catalogo": RequestPolicy(timeout=60, expect_json=True),
         # Status retentável (429, 5xx) ganha uma nova tentativa só, depois do
         # intervalo que o serviço aceita: a 2 s, o backoff padrão, ela voltaria
@@ -89,36 +129,119 @@ class TSEScraper(HTTPScraper):
         *,
         sleep_time: float = INTERVALO_INTEIRO_TEOR,
         download_path: str | None = None,
-        verbose: int = 0,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
+        navegador: str | None = None,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__(
-            "TSE", sleep_time=sleep_time, download_path=download_path, verbose=verbose, politica=politica
+        super().__init__("TSE", sleep_time=sleep_time, politica=politica, navegador=navegador)
+        self.set_download_path(download_path)
+
+    def _baixar_cjsg(self, inp: InputCJSGTSE, retomada: Retomada | None) -> list:
+        return cjsg_download(
+            inp,
+            request_fn=self._request_with_retry,
+            gerar_token=self._gerador_de_token(HCAPTCHA_DO_TSE),
+            sleep_time=INTERVALO_BUSCA,
+            retomada=retomada,
         )
 
-    def cjsg(self, *args: object, **kwargs: object) -> NoReturn:
-        """Busca de jurisprudência: não implementada para o TSE, porque o portal exige captcha.
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame:
+        """Busca jurisprudência do TSE ou dos TREs no portal ``jurisprudencia.tse.jus.br``.
+
+        A busca exige um token do hCaptcha do portal a cada página. O
+        raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
+        janela com perfil temporário, só para gerar os tokens; a janela fica
+        aberta para as chamadas seguintes e fecha com :meth:`close`, na saída
+        do ``with`` ou no fim do processo. As páginas vêm por pedidos HTTP
+        comuns. Precisa do extra
+        ``juscraper[navegador]`` e de um computador com tela: não roda no
+        Google Colab nem em CI. Se o hCaptcha mostrar um desafio na janela, a
+        coleta para.
+
+        Args:
+            pesquisa: Termo de busca, com os operadores do Elasticsearch
+                (``AND``, ``OR``, ``NOT``, aspas para a frase exata). ``E``,
+                ``OU`` e ``NÃO``, que o formulário do portal traduz, aqui são
+                palavras comuns.
+            paginas: Páginas 1-based; ``None`` baixa todas.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTSE) de :class:`InputCJSGTSE`.
+
+        A API só entrega os primeiros 10.000 resultados de uma busca: com
+        ``tamanho_pagina=100``, as 100 primeiras páginas. Para ir além,
+        divida a busca por data.
+
+        A API desempata de um jeito diferente a cada pedido as decisões da
+        mesma data: uma página pode repetir uma decisão de outra e deixar
+        uma de fora. Com ``paginas=None`` e a busca abaixo do teto, o
+        raspador tira as repetidas e passa de novo pelas páginas atrás das
+        que faltam (até quatro vezes; duas seguidas sem decisão nova
+        encerram), e avisa se ainda faltar alguma; com ``paginas``
+        explícitas, as páginas vêm como a API as serviu.
 
         Raises:
-            NotImplementedError: Sempre; a mensagem indica os métodos que baixam o inteiro teor sem captcha.
+            TypeError: ``pesquisa`` ausente, ou filtro desconhecido.
+            ValueError: Data inválida, início posterior ao fim, ``tribunal``
+                ou ``tipo_decisao`` desconhecido, ou página além dos
+                primeiros 10.000 resultados.
+            ValidationError: Filtro inválido, como ``tamanho_pagina`` acima de 250.
+            ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
+            TokenDoCaptchaError: O Chrome não deu o token (o hCaptcha pediu um
+                desafio, a janela foi fechada, ou não há Chrome, Chromium ou
+                Edge instalado); fica em :mod:`juscraper.core.token_no_navegador`.
+            VerificacaoAntirroboError: A API recusou o token em todas as
+                tentativas de uma página; fica em :mod:`juscraper.courts.tse.download`.
+            ServidorDaBuscaError: A API respondeu com erro do servidor (429,
+                5xx) em todas as tentativas de uma página, cada uma com um
+                token novo; é ``RetryExhaustedError`` e fica em
+                :mod:`juscraper.courts.tse.download`.
+            BotChallengeBlockedError: O Akamai do portal bloqueou o IP.
+
+        Avisos:
+            ``UserWarning``: Com ``paginas=None``, quando a busca passa de
+                10.000 resultados e o download para neles, ou quando, depois
+                das passadas extras, ainda faltam decisões do total informado.
+
+        Returns:
+            Uma linha por decisão. ``processo`` é o número único (CNJ) e,
+                nas decisões antigas sem ele, o número que o portal mostra;
+                ``ementa`` e ``decisao`` vêm em texto; ``relator`` junta os
+                nomes de ``relatores`` com ``competencia`` de relator, e
+                ``data_publicacao`` é a da primeira publicação; ``assunto``
+                junta os nomes da lista ``assuntos`` da API. As demais
+                chaves da API saem com o nome dela (``siglaClasse``,
+                ``siglaTribunalJE``, ``partes``, ``publicacoes``...).
+                ``codigo_decisao`` baixa o PDF em :meth:`baixar_inteiro_teor`.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tse = jus.scraper("tse")
+            >>> df = tse.cjsg("propaganda antecipada", paginas=1)
+            >>> df_tre_sp = tse.cjsg(
+            ...     "abuso de poder",
+            ...     paginas=1,
+            ...     tribunal="tre-sp",
+            ...     tipo_decisao=["Acórdão", "Decisão monocrática"],
+            ...     data_julgamento_inicio="01/01/2024",
+            ...     data_julgamento_fim="31/12/2024",
+            ... )
         """
-        raise NotImplementedError(
-            "Busca de jurisprudência não implementada para o TSE: o portal exige um token de captcha, "
-            "validado no servidor, e responde 'Falha na verificação antirrobô.' sem ele. "
-            "Estão disponíveis baixar_inteiro_teor(), baixar_inteiros_teores() e os catálogos listar_*()."
-        )
+        return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
     def _catalogo(self, catalogo: str, tribunal: str) -> object:
         url = catalogo_url(catalogo, normalizar_tribunal(tribunal))
         return exigir_json(self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo"))
 
     def listar_classes(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as classes processuais do formulário de jurisprudência do TSE ou dos Três.
+        """Lista as classes processuais do formulário de jurisprudência do TSE ou dos TREs.
 
         Args:
             tribunal: ``"tse"`` (default), um TRE (``"tre-sp"``) ou
-                ``"tres"``, os 27 Três juntos. Vale o mesmo nos demais
+                ``"tres"``, os 27 TREs juntos. Vale o mesmo nos demais
                 ``listar_*``.
 
         Raises:
@@ -138,13 +261,13 @@ class TSEScraper(HTTPScraper):
         return parse_registros(self._catalogo("classes", tribunal), "classes", COLUNAS_CLASSES)
 
     def listar_relatores(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista os relatores do formulário de jurisprudência do TSE ou dos Três.
+        """Lista os relatores do formulário de jurisprudência do TSE ou dos TREs.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
 
         Returns:
-            Coluna ``relator``, com o nome como o portal o devolve. Nos Três
+            Coluna ``relator``, com o nome como o portal o devolve. Nos TREs
                 a lista traz também textos que não são nomes, digitados no
                 campo do relator.
 
@@ -156,7 +279,7 @@ class TSEScraper(HTTPScraper):
         return parse_lista(self._catalogo("relatorias", tribunal), "relatorias", "relator")
 
     def listar_eleicoes(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as eleições do formulário de jurisprudência do TSE ou dos Três.
+        """Lista as eleições do formulário de jurisprudência do TSE ou dos TREs.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
@@ -172,7 +295,7 @@ class TSEScraper(HTTPScraper):
         return parse_lista(self._catalogo("eleicoes", tribunal), "eleicoes", "eleicao")
 
     def listar_normas(self, tribunal: str = "tse") -> pd.DataFrame:
-        """Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos Três.
+        """Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos TREs.
 
         Args:
             tribunal: Ver :meth:`listar_classes`.
@@ -193,34 +316,26 @@ class TSEScraper(HTTPScraper):
     ) -> str:
         """Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.
 
-        Um pedido por decisão, sem login e sem captcha. Devolve o PDF como o
-        tribunal o publica; a extração de texto fica com quem usa a
-        biblioteca. O serviço é o mesmo para o TSE e os Três, e o código
-        basta para achar a decisão. Pedidos seguidos guardam ``sleep_time``
-        entre si, também entre instâncias diferentes do raspador no mesmo
-        processo; processos diferentes não se enxergam.
-
-        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta
-        sem pedido nem espera; o arquivo que não começa assim (vazio, uma
-        página HTML) é baixado outra vez.
+        Um pedido por decisão, sem login nem captcha; o código basta para achar
+        a decisão, do TSE ou de um TRE. Pedidos seguidos guardam ``sleep_time``
+        entre si, também entre instâncias do raspador no mesmo processo. O PDF
+        que já está no destino (começa com ``%PDF-``) volta sem pedido; o
+        arquivo que não começa assim é baixado outra vez.
 
         Args:
-            codigo_decisao: Código da decisão no portal (o
-                ``codigoDecisao`` da busca, que também aparece no fim do link
-                de inteiro teor, ``.../rest/download/pdf/<codigo>``).
-            diretorio: Pasta de destino. Default
-                :attr:`download_path`. O PDF vai para
-                ``<diretorio>/inteiro_teor/<codigo_decisao>.pdf``.
+            codigo_decisao: O ``codigoDecisao`` da busca, que também fecha o
+                link de inteiro teor (``.../rest/download/pdf/<codigo>``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/inteiro_teor/<codigo_decisao>.pdf``.
 
         Raises:
             CodigoInvalidoError: Código que não é inteiro nem texto só de
-                dígitos, antes de qualquer pedido. Herda de ``ValueError``.
+                dígitos, antes do pedido; subclasse de ``ValueError``. As três
+                exceções ficam em :mod:`juscraper.courts.tse.download`.
             LimiteDeRequisicoesError: O serviço recusou o pedido por excesso
-                de requisições; nada é gravado. Não herda de
-                ``InteiroTeorIndisponivelError``: espere e peça de novo.
-            InteiroTeorIndisponivelError: O serviço respondeu sem PDF, como
-                faz com código que não existe; nada é gravado. As três
-                exceções ficam em ``juscraper.courts.tse.download``.
+                de requisições; espere e peça de novo.
+            InteiroTeorIndisponivelError: Resposta sem PDF, como a de código
+                que não existe; nada é gravado.
 
         Returns:
             Caminho do PDF gravado.
@@ -250,47 +365,41 @@ class TSEScraper(HTTPScraper):
         """Baixa o PDF do inteiro teor de várias decisões, uma linha por código.
 
         Chama :meth:`baixar_inteiro_teor` para cada código, na ordem da
-        entrada, com ``sleep_time`` entre os pedidos: são 10 s por decisão no
-        default. A falha de uma decisão não interrompe o lote; duas recusas
-        seguidas por excesso de requisições, sim, e as linhas seguintes saem
-        ``limite_de_requisicoes`` sem pedido. O erro ao gravar um PDF também
-        encerra o lote: a linha e as seguintes saem ``erro_de_gravacao``.
+        entrada (10 s por decisão no default). A falha de uma decisão não
+        interrompe o lote; duas recusas seguidas por excesso de requisições, ou
+        o erro ao gravar um PDF, encerram o lote, e as linhas seguintes saem com
+        o mesmo motivo, sem pedido.
 
         Args:
-            codigos_decisao: Códigos das decisões, como
-                em :meth:`baixar_inteiro_teor`; uma lista ou a coluna de um
-                DataFrame. Código repetido, como o que já está em ``diretorio``, sai com o caminho do
-                PDF gravado, sem pedido nem espera.
-            diretorio: Pasta de destino, como em
-                :meth:`baixar_inteiro_teor`.
-            retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
-                pasta assim que baixada, e repetir a chamada com a mesma lista de códigos e
-                a mesma pasta baixa só as que faltam ou que falharam por motivo
-                passageiro (a de falha definitiva, como ``nao_pdf``, fica); a
-                tabela devolvida é a da pasta, com índice novo. A pasta com
-                outra lista levanta ``PastaRecusadaError`` antes de qualquer
-                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+            codigos_decisao: Códigos, como em :meth:`baixar_inteiro_teor`, numa
+                lista ou coluna de DataFrame. O repetido, como o que já está em
+                ``diretorio``, sai com o caminho, sem pedido.
+            diretorio: Pasta de destino, como em :meth:`baixar_inteiro_teor`.
+            retomada: Pasta da coleta retomável. Repetir a chamada com a mesma
+                lista e a mesma pasta baixa só as linhas que faltam, que
+                falharam por motivo passageiro ou cujo PDF não está mais no
+                caminho gravado; a tabela devolvida é a da pasta.
 
         Raises:
-            TypeError: ``codigos_decisao`` é um código só (texto, bytes
-                ou inteiro), a tabela inteira (passe a coluna), um dicionário
-                ou outro valor que não é coleção deles.
+            TypeError: ``codigos_decisao`` é um código só, a tabela inteira
+                (passe a coluna), um dicionário ou outro valor que não é coleção.
             pydantic.ValidationError: ``diretorio`` ou ``retomada`` de tipo
                 errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` com outra lista, antes
+                do pedido.
+
+        Avisos:
+            ``UserWarning``: Ao fim do lote, com as falhas.
 
         Returns:
-            Colunas ``codigo_decisao`` (como veio na entrada),
-                ``caminho_inteiro_teor`` (``None`` na falha) e
-                ``motivo_falha``: ``None`` no sucesso, ``nao_pdf`` (resposta
-                sem PDF, como a de código que não existe),
-                ``limite_de_requisicoes`` (o serviço recusou o pedido; basta
-                pedir de novo as linhas que falharam), ``entrada_invalida``
-                (código que não é inteiro nem texto só de dígitos, como a
-                célula vazia; nada é pedido), ``erro_de_gravacao`` (o PDF
-                chegou, mas não pôde ser gravado: disco cheio, pasta sem
-                permissão) ou um motivo de rede de
-                :data:`~juscraper.core.failures.MOTIVOS_FALHA`. As falhas
-                saem também num único ``UserWarning`` ao fim.
+            Uma linha por código, com ``codigo_decisao`` como veio na entrada
+                (inclusive o ``float`` de CSV e a célula vazia),
+                ``caminho_inteiro_teor`` (``None`` na falha) e ``motivo_falha``:
+                ``nao_pdf`` (resposta sem PDF),
+                ``limite_de_requisicoes`` (basta pedir de novo),
+                ``entrada_invalida`` (código inválido ou célula vazia, sem
+                pedido), ``erro_de_gravacao`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -306,7 +415,6 @@ class TSEScraper(HTTPScraper):
             tabela,
             lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
-            "TSEScraper.baixar_inteiros_teores",
+            Chamada("TSE", "TSEScraper.baixar_inteiros_teores"),
             inp=inp,
-            tribunal="TSE",
         )

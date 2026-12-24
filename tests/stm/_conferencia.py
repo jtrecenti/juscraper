@@ -10,10 +10,10 @@ from juscraper.utils.pagination import selecao_de_paginas
 from tests._conferencia import (
     CasoDeConferencia,
     json_do_sample,
+    mutacao_que_troca,
     responder,
     sem_chave,
     texto_do_sample,
-    trocar,
     trocar_o_ultimo,
     um_item_a_menos,
 )
@@ -39,13 +39,13 @@ CASOS: tuple[CasoDeConferencia, ...] = (
     CasoDeConferencia(
         "sem o contador de documentos",
         texto_do_sample("stm", "cjsg/results_normal_page_01.html"),
-        trocar('class="row message"', 'class="row"'),
+        mutacao_que_troca('class="row message"', 'class="row"'),
         cjsg_contagem,
     ),
     CasoDeConferencia(
         "página 2 sem documentos",
         texto_do_sample("stm", "cjsg/results_normal_page_02.html"),
-        trocar('data-id="numero_processo"', 'data-id="outro"'),
+        mutacao_que_troca('data-id="numero_processo"', 'data-id="outro"'),
         lambda pagina_2: cjsg_download_manager(
             '"corrupção ativa"',
             selecao_de_paginas([1, 2]),
@@ -89,13 +89,13 @@ CASOS += (
     CasoDeConferencia(
         "processos: sem o contador de documentos",
         texto_do_sample("stm", "processos/results_normal_page_01.html"),
-        trocar('class="row message"', 'class="row"'),
+        mutacao_que_troca('class="row message"', 'class="row"'),
         processos_contagem,
     ),
     CasoDeConferencia(
         "processos: página 2 sem processos",
         texto_do_sample("stm", "processos/results_normal_page_02.html"),
-        trocar('<div class="row-title">Capa do Processo</div>', '<div class="row-title">Outra</div>'),
+        mutacao_que_troca('<div class="row-title">Capa do Processo</div>', '<div class="row-title">Outra</div>'),
         lambda pagina_2: processos_download_manager(
             "",
             selecao_de_paginas([1, 2]),

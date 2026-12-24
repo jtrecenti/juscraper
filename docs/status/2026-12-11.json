@@ -1,0 +1,775 @@
+{
+  "data": "2026-12-11",
+  "codigo_testado": "92bda1e894a620366890c399db2f8a2797a4157b",
+  "versao_juscraper": "0.6.0",
+  "ambiente": {
+    "sistema": "macOS",
+    "python": "3.15.2",
+    "rede": "Wi-Fi; nenhuma conexão VPN ativa na inspeção local"
+  },
+  "metodo": "Verificação do cpopg que o PR #1038 (issue #486) dá ao TJAC, TJAL, TJAM e TJCE. Consultas pela API pública do pacote, importado do código testado (o ramo do PR, com a main mesclada), um processo por tribunal, o mesmo dos samples de tests/_esaj/test_cpopg_familia_contract.py, com download_pecas=True. Em sequência, sem repetição, com 2 s entre os tribunais. Nenhum token ou credencial usado.",
+  "validacao": "basicos com uma linha, id_processo e classe preenchidos e motivo_falha vazio; movimentações não vazias; pelo menos um PDF de documento público gravado. Essa checagem não prova completude das movimentações, o download de todos os documentos públicos nem o funcionamento da retomada.",
+  "evidencia": "Inclui parâmetros, horários UTC, formato dos retornos, contagens de preenchimento, status HTTP e hashes SHA-256 das respostas. Corpos de respostas, textos judiciais, nomes de partes, credenciais, IPs, caminhos locais e nomes de redes locais não são republicados.",
+  "resumo": {
+    "funcionando": 4
+  },
+  "endpoints_publicos_consultados": 4,
+  "resultados": [
+    {
+      "fonte": "tjac",
+      "endpoint": "cpopg",
+      "estado": "funcionando",
+      "motivo": "Retornou 1 processo, com id_processo e classe preenchidos e 24 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.",
+      "cenario": "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cpopg(id_cnj='0715474-89.2025.8.01.0001', download_pecas=True, diretorio=<pasta temporária>). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False",
+      "tentativas": [
+        {
+          "fonte": "tjac",
+          "endpoint": "cpopg",
+          "parametros": {
+            "id_cnj": "0715474-89.2025.8.01.0001",
+            "download_pecas": true,
+            "diretorio": "<pasta temporária>"
+          },
+          "colunas_exigidas": [
+            "id_processo",
+            "classe"
+          ],
+          "preenchimento_exigido": [
+            "id_processo",
+            "classe"
+          ],
+          "inicio_utc": "2026-12-11T13:23:28.125857+00:00",
+          "versao": "0.6.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjac.jus.br",
+              "caminho": "/cpopg/search.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjac.jus.br",
+              "caminho": "/cpopg/show.do",
+              "status": 200,
+              "bytes": 77276,
+              "sha256": "1a36e8e09d91b013240659199feded047785d737d14a1ef28f043ebf5a303a40"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjac.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjac.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 30247,
+              "sha256": "69b3be05c6e0ba283300351f277b29eae4e4bd6d245e70f9bc174330f03f7474"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjac.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 32854,
+              "sha256": "a509b4770b06908f49cf6a798e42864e78161ad6b4b5adc261b354951c5530d9"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjac.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjac.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 30213,
+              "sha256": "3e5e63778dd60f60d1320807839ef296ea65a603b034e4ff1d13fd6fc97232c1"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjac.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 28145,
+              "sha256": "87b058232e7aa521c85b4f6e96ce5f63593ff7959a76846317e913dc377390a7"
+            }
+          ],
+          "tabelas": {
+            "basicos": {
+              "linhas": 1,
+              "colunas": [
+                "file_path",
+                "id_processo",
+                "classe",
+                "assunto",
+                "foro",
+                "vara",
+                "juiz",
+                "data_distribuicao",
+                "valor_acao",
+                "situacao",
+                "area",
+                "controle",
+                "motivo_falha"
+              ],
+              "preenchidos": {
+                "id_processo": 1,
+                "classe": 1,
+                "motivo_falha": 0
+              }
+            },
+            "partes": {
+              "linhas": 2,
+              "colunas": [
+                "file_path",
+                "tipo",
+                "nome",
+                "advogados"
+              ],
+              "preenchidos": {
+                "nome": 2
+              }
+            },
+            "movimentacoes": {
+              "linhas": 24,
+              "colunas": [
+                "file_path",
+                "data",
+                "movimento",
+                "observacao",
+                "cd_documento",
+                "documento_publico",
+                "caminho_documento"
+              ],
+              "preenchidos": {
+                "data": 24,
+                "movimento": 24,
+                "caminho_documento": 2
+              }
+            },
+            "peticoes_diversas": {
+              "linhas": 3,
+              "colunas": [
+                "file_path",
+                "data",
+                "tipo"
+              ],
+              "preenchidos": {}
+            }
+          },
+          "documentos_publicos": {
+            "com_caminho": 2,
+            "pdf_gravado": 2,
+            "avisos_de_falha": []
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 8.54,
+          "fim_utc": "2026-12-11T13:23:36.673501+00:00"
+        }
+      ]
+    },
+    {
+      "fonte": "tjal",
+      "endpoint": "cpopg",
+      "estado": "funcionando",
+      "motivo": "Retornou 1 processo, com id_processo e classe preenchidos e 33 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.",
+      "cenario": "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cpopg(id_cnj='0724078-75.2026.8.02.0001', download_pecas=True, diretorio=<pasta temporária>). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False",
+      "tentativas": [
+        {
+          "fonte": "tjal",
+          "endpoint": "cpopg",
+          "parametros": {
+            "id_cnj": "0724078-75.2026.8.02.0001",
+            "download_pecas": true,
+            "diretorio": "<pasta temporária>"
+          },
+          "colunas_exigidas": [
+            "id_processo",
+            "classe"
+          ],
+          "preenchimento_exigido": [
+            "id_processo",
+            "classe"
+          ],
+          "inicio_utc": "2026-12-11T13:23:38.675712+00:00",
+          "versao": "0.6.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cpopg/search.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cpopg/show.do",
+              "status": 200,
+              "bytes": 85641,
+              "sha256": "d825ede3c774aaec7ca25edb4958152f947bc2c2afe0ad1fde621efaf27d825c"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32613,
+              "sha256": "80cd9b06fc3ecf740932244019dd523af26721606ce6626bb36efd38f78c620a"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 72555,
+              "sha256": "9d01623775b4b74d32d70aeeb467ad25644c1caccd23360a5ec4ffe530ee5252"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32607,
+              "sha256": "5821cb7f5b4f169ba93ce38f23e167d9041bf3105a4b1368d1f3b719eb0a13a8"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://www2.tjal.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 53261,
+              "sha256": "1f4788307c0e7770def450c9cb87ea5db48a7ed9ba8e8fc152add8d51b31a354"
+            }
+          ],
+          "tabelas": {
+            "basicos": {
+              "linhas": 1,
+              "colunas": [
+                "file_path",
+                "id_processo",
+                "classe",
+                "assunto",
+                "foro",
+                "vara",
+                "juiz",
+                "data_distribuicao",
+                "valor_acao",
+                "situacao",
+                "area",
+                "controle",
+                "motivo_falha"
+              ],
+              "preenchidos": {
+                "id_processo": 1,
+                "classe": 1,
+                "motivo_falha": 0
+              }
+            },
+            "partes": {
+              "linhas": 2,
+              "colunas": [
+                "file_path",
+                "tipo",
+                "nome",
+                "advogados"
+              ],
+              "preenchidos": {
+                "nome": 2
+              }
+            },
+            "movimentacoes": {
+              "linhas": 33,
+              "colunas": [
+                "file_path",
+                "data",
+                "movimento",
+                "observacao",
+                "cd_documento",
+                "documento_publico",
+                "caminho_documento"
+              ],
+              "preenchidos": {
+                "data": 33,
+                "movimento": 33,
+                "caminho_documento": 2
+              }
+            },
+            "peticoes_diversas": {
+              "linhas": 9,
+              "colunas": [
+                "file_path",
+                "data",
+                "tipo"
+              ],
+              "preenchidos": {}
+            }
+          },
+          "documentos_publicos": {
+            "com_caminho": 2,
+            "pdf_gravado": 2,
+            "avisos_de_falha": []
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 8.99,
+          "fim_utc": "2026-12-11T13:23:47.667976+00:00"
+        }
+      ]
+    },
+    {
+      "fonte": "tjam",
+      "endpoint": "cpopg",
+      "estado": "funcionando",
+      "motivo": "Retornou 1 processo, com id_processo e classe preenchidos e 31 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.",
+      "cenario": "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cpopg(id_cnj='0696361-10.2021.8.04.0001', download_pecas=True, diretorio=<pasta temporária>). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False",
+      "tentativas": [
+        {
+          "fonte": "tjam",
+          "endpoint": "cpopg",
+          "parametros": {
+            "id_cnj": "0696361-10.2021.8.04.0001",
+            "download_pecas": true,
+            "diretorio": "<pasta temporária>"
+          },
+          "colunas_exigidas": [
+            "id_processo",
+            "classe"
+          ],
+          "preenchimento_exigido": [
+            "id_processo",
+            "classe"
+          ],
+          "inicio_utc": "2026-12-11T13:23:49.680827+00:00",
+          "versao": "0.6.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://consultasaj.tjam.jus.br",
+              "caminho": "/cpopg/search.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://consultasaj.tjam.jus.br",
+              "caminho": "/cpopg/show.do;jsessionid=<omitido>",
+              "status": 200,
+              "bytes": 71543,
+              "sha256": "a41f0e2c6a71efa1323a9bb45e28474ec5ba8b0a73dd46d0636c4f2d2101f67c"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://consultasaj.tjam.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://consultasaj.tjam.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 23971,
+              "sha256": "7f963c0523e1a0499c748c21638cd2b8dc2a3c456ab422387727f1424d66fa2d"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://consultasaj.tjam.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 107624,
+              "sha256": "dbeefa20c3786b9e9a1f68fea655e948a7bc9906a4b253883296717d076c1e0a"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://consultasaj.tjam.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://consultasaj.tjam.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 23967,
+              "sha256": "ec86939b6caa98047b161581c0ed10e541cd931b8eb096feb7ef26858d063679"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://consultasaj.tjam.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 36013,
+              "sha256": "2da5c7254d2cba4065719619a14346c9fc9a093da749f5fe3e180b30f63ac7fc"
+            }
+          ],
+          "tabelas": {
+            "basicos": {
+              "linhas": 1,
+              "colunas": [
+                "file_path",
+                "id_processo",
+                "classe",
+                "assunto",
+                "foro",
+                "vara",
+                "juiz",
+                "data_distribuicao",
+                "valor_acao",
+                "situacao",
+                "area",
+                "controle",
+                "motivo_falha"
+              ],
+              "preenchidos": {
+                "id_processo": 1,
+                "classe": 1,
+                "motivo_falha": 0
+              }
+            },
+            "partes": {
+              "linhas": 2,
+              "colunas": [
+                "file_path",
+                "tipo",
+                "nome",
+                "advogados"
+              ],
+              "preenchidos": {
+                "nome": 2
+              }
+            },
+            "movimentacoes": {
+              "linhas": 31,
+              "colunas": [
+                "file_path",
+                "data",
+                "movimento",
+                "observacao",
+                "cd_documento",
+                "documento_publico",
+                "caminho_documento"
+              ],
+              "preenchidos": {
+                "data": 31,
+                "movimento": 31,
+                "caminho_documento": 2
+              }
+            },
+            "peticoes_diversas": {
+              "linhas": 5,
+              "colunas": [
+                "file_path",
+                "data",
+                "tipo"
+              ],
+              "preenchidos": {}
+            }
+          },
+          "documentos_publicos": {
+            "com_caminho": 2,
+            "pdf_gravado": 2,
+            "avisos_de_falha": []
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 7.43,
+          "fim_utc": "2026-12-11T13:23:57.118880+00:00"
+        }
+      ]
+    },
+    {
+      "fonte": "tjce",
+      "endpoint": "cpopg",
+      "estado": "funcionando",
+      "motivo": "Retornou 1 processo, com id_processo e classe preenchidos e 48 movimentações lidas da página do processo; 6 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.",
+      "cenario": "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').cpopg(id_cnj='0050879-05.2020.8.06.0119', download_pecas=True, diretorio=<pasta temporária>). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False",
+      "tentativas": [
+        {
+          "fonte": "tjce",
+          "endpoint": "cpopg",
+          "parametros": {
+            "id_cnj": "0050879-05.2020.8.06.0119",
+            "download_pecas": true,
+            "diretorio": "<pasta temporária>"
+          },
+          "colunas_exigidas": [
+            "id_processo",
+            "classe"
+          ],
+          "preenchimento_exigido": [
+            "id_processo",
+            "classe"
+          ],
+          "inicio_utc": "2026-12-11T13:23:59.128952+00:00",
+          "versao": "0.6.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/cpopg/search.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/cpopg/show.do",
+              "status": 200,
+              "bytes": 108765,
+              "sha256": "21257be88936a3135ec8a5886697135e93734ec54a84e397352f693c70ca8681"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32636,
+              "sha256": "87d68a1f58beb33bc51e6bd7369094eb22b246762fff742390e3b061f491bed1"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 30841,
+              "sha256": "0067e1d55410c0d9b6e9012237d2438a32f0a0ed377bb5c3de0ce6256a6a1577"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32652,
+              "sha256": "b56534a44e625a37427bdf63b9af89845eabace39d527bd7d71df2bc53f55ad6"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 78600,
+              "sha256": "3a617949236bdf104927f065bdb0951cdeab3ebaf96d1b43e723fda5b1ca8332"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32664,
+              "sha256": "5fd4afb3f2d0c699b5878452e4431b1b1ab98f743a9aff50a500fb8fb4577e50"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 29344,
+              "sha256": "55558a3c83edf7661c8dc950be20773e67de8c5a253fe2b5cc75b48951c884a6"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32622,
+              "sha256": "828aa01416b71197c4c712b974139cf132e1e5158971d85e82dd91cb83ba6979"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 27964,
+              "sha256": "b168f479542b9c78bbde345e218874348ff065a533fba221dcbbaa89ce32b2e3"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32664,
+              "sha256": "377e568800160ff2d5c70acda5c160d24940b0ae21da825aeae5380e20c06d02"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 30069,
+              "sha256": "7bfd30b913e4dd571b65bb81893dbc324c25eb8324cd9791ee2a3c7b40806282"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/cpopg/abrirDocumentoVinculadoMovimentacao.do",
+              "status": 302,
+              "bytes": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/abrirDocumentoEdt.do",
+              "status": 200,
+              "bytes": 32618,
+              "sha256": "f5813b8028e406d3a2f0a113e35f0671ce9138df253887e315c4b383c2aade63"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://esaj.tjce.jus.br",
+              "caminho": "/pastadigital/getPDF.do",
+              "status": 200,
+              "bytes": 55417,
+              "sha256": "f6341c132c9ce681f97b90ab6483a83ea9724911a264525e49205bd9a59c0a23"
+            }
+          ],
+          "tabelas": {
+            "basicos": {
+              "linhas": 1,
+              "colunas": [
+                "file_path",
+                "id_processo",
+                "classe",
+                "assunto",
+                "foro",
+                "vara",
+                "juiz",
+                "data_distribuicao",
+                "valor_acao",
+                "situacao",
+                "area",
+                "controle",
+                "motivo_falha"
+              ],
+              "preenchidos": {
+                "id_processo": 1,
+                "classe": 1,
+                "motivo_falha": 0
+              }
+            },
+            "partes": {
+              "linhas": 3,
+              "colunas": [
+                "file_path",
+                "tipo",
+                "nome",
+                "advogados"
+              ],
+              "preenchidos": {
+                "nome": 3
+              }
+            },
+            "movimentacoes": {
+              "linhas": 48,
+              "colunas": [
+                "file_path",
+                "data",
+                "movimento",
+                "observacao",
+                "cd_documento",
+                "documento_publico",
+                "caminho_documento"
+              ],
+              "preenchidos": {
+                "data": 48,
+                "movimento": 48,
+                "caminho_documento": 6
+              }
+            },
+            "peticoes_diversas": {
+              "linhas": 10,
+              "colunas": [
+                "file_path",
+                "data",
+                "tipo"
+              ],
+              "preenchidos": {}
+            }
+          },
+          "documentos_publicos": {
+            "com_caminho": 6,
+            "pdf_gravado": 6,
+            "avisos_de_falha": []
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 24.1,
+          "fim_utc": "2026-12-11T13:24:23.226263+00:00"
+        }
+      ]
+    }
+  ]
+}

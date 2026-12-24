@@ -1,6 +1,12 @@
-"""Obtencao do cookie aws-waf-token com um Playwright falso (sem navegador nem rede)."""
+"""Obtencao do cookie aws-waf-token com um Playwright falso (sem navegador nem rede).
+
+A renovacao do STF (``STFScraper._renovar_token``) chama
+:func:`juscraper.core.waf.obter_waf_token` com a pagina de busca do portal.
+"""
 import asyncio
 import sys
+import threading
+import time
 import types
 from contextlib import contextmanager
 
@@ -8,8 +14,11 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts.stf._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
+from juscraper.core import waf
+from juscraper.core.waf import USER_AGENT, WAF_COOKIE
+from juscraper.courts.stf.client import PAGINA_BUSCA, STFScraper
 from juscraper.courts.stf.download import BASE_URL
+from tests._ctrl_c import ctrl_c_na_espera
 from tests._helpers import load_sample
 
 
@@ -70,12 +79,17 @@ def _instalar_playwright_falso(mocker, cookies_por_espera):
     return launch, browser
 
 
+def _renovar(stf: STFScraper) -> str:
+    stf._renovar_token()  # noqa: SLF001 - a renovacao do cookie, sem a busca que a dispara
+    return stf.session.cookies[WAF_COOKIE]
+
+
 def test_devolve_o_cookie_quando_o_desafio_termina(mocker):
     sem_cookie = [{"name": "AWSALB", "value": "x"}]
     com_cookie = [*sem_cookie, {"name": WAF_COOKIE, "value": "token-resolvido"}]
     launch, browser = _instalar_playwright_falso(mocker, [sem_cookie, sem_cookie, com_cookie])
 
-    assert obter_waf_token() == "token-resolvido"
+    assert _renovar(jus.scraper("stf")) == "token-resolvido"
 
     launch.assert_called_once_with(headless=True, channel="chromium")
     assert browser.context_kwargs == {"user_agent": USER_AGENT, "locale": "pt-BR"}
@@ -86,10 +100,11 @@ def test_devolve_o_cookie_quando_o_desafio_termina(mocker):
 
 def test_sem_cookie_ate_o_prazo_levanta_e_fecha_o_navegador(mocker):
     _, browser = _instalar_playwright_falso(mocker, [[]])
+    stf = jus.scraper("stf")
     mocker.patch("juscraper.core.waf.time.monotonic", side_effect=[0.0, 0.0, 100.0])
 
     with pytest.raises(RuntimeError, match=WAF_COOKIE):
-        obter_waf_token(timeout=60)
+        _renovar(stf)
 
     assert browser.fechado
 
@@ -122,7 +137,77 @@ def test_browser_error_closes_browser_and_propagates(mocker, operation):
     mocker.patch.object(target, operation, side_effect=error)
 
     with pytest.raises(RuntimeError, match="Falha do navegador") as caught:
-        obter_waf_token()
+        _renovar(jus.scraper("stf"))
 
     assert caught.value is error
+    assert browser.fechado
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")
+@pytest.mark.usefixtures("ctrl_c_ativo")
+def test_ctrl_c_com_navegador_preso_devolve_o_controle_e_fecha_o_navegador(mocker):
+    """O Ctrl-C volta na hora, sem esperar o ``goto`` preso, e o worker fecha o navegador depois.
+
+    O sinal so sai com o ``goto`` falso preso e a thread principal esperando o
+    worker (conferido na pilha, nao por prazo fixo, que sob carga chegaria cedo
+    demais), e vai a outra thread, como o SIGINT do terminal pode ir no macOS.
+    """
+    _, browser = _instalar_playwright_falso(mocker, [[]])
+    preso, liberar, fechou = threading.Event(), threading.Event(), threading.Event()
+    fechar = browser.close
+    worker_daemon: list[bool] = []
+
+    def goto_preso(_page, _url, **_kwargs):
+        worker_daemon.append(threading.current_thread().daemon)
+        preso.set()
+        liberar.wait(10)
+
+    def fechar_e_avisar():
+        fechar()
+        fechou.set()
+
+    mocker.patch.object(_Page, "goto", goto_preso)
+    mocker.patch.object(browser, "close", fechar_e_avisar)
+
+    inicio = time.monotonic()
+    with ctrl_c_na_espera(preso, waf.obter_waf_token) as falha_do_envio:
+        try:
+            # ``timeout`` curto: sem o cancelamento, o worker ainda esperaria o cookie depois do ``goto``.
+            with pytest.raises(KeyboardInterrupt):
+                waf.obter_waf_token(PAGINA_BUSCA, 1, tribunal="STF")
+            decorrido = time.monotonic() - inicio
+        finally:
+            liberar.set()
+
+    assert not falha_do_envio, falha_do_envio
+    assert decorrido < 5
+    assert worker_daemon == [True]
+    # O bloco so termina com o worker encerrado, conferido pela lista de threads.
+    assert fechou.is_set()
+    # Cancelado, o worker nao espera o cookie depois do ``goto``.
+    assert browser.context.esperas == 0
+
+
+def test_cancelado_enquanto_o_navegador_abre_nao_carrega_a_pagina(mocker):
+    _, browser = _instalar_playwright_falso(mocker, [[]])
+    cancelar = threading.Event()
+    cancelar.set()
+
+    with pytest.raises(RuntimeError, match="cancelada"):
+        waf._obtain_waf_token(PAGINA_BUSCA, 60, "STF", "", cancelar)  # noqa: SLF001 - o worker, sem o chamador
+
+    assert browser.context.page.gotos == []
+    assert browser.fechado
+
+
+def test_cancelado_na_espera_pelo_cookie_diz_que_foi_cancelado(mocker):
+    """O cancelamento no meio da espera pelo cookie nao vira "cookie nao emitido"."""
+    _, browser = _instalar_playwright_falso(mocker, [[]])
+    cancelar = threading.Event()
+    mocker.patch.object(_Page, "wait_for_timeout", side_effect=lambda _ms: cancelar.set())
+
+    with pytest.raises(RuntimeError, match="cancelada"):
+        waf._obtain_waf_token(PAGINA_BUSCA, 60, "STF", "", cancelar)  # noqa: SLF001 - o worker, sem o chamador
+
+    assert len(browser.context.page.gotos) == 1
     assert browser.fechado

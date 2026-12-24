@@ -1,251 +1,142 @@
 # juscraper
 
-[![PyPI version](https://badge.fury.io/py/juscraper.svg)](https://badge.fury.io/py/juscraper)
+[![PyPI](https://img.shields.io/pypi/v/juscraper.svg)](https://pypi.org/project/juscraper/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Testes](https://github.com/jtrecenti/juscraper/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jtrecenti/juscraper/actions/workflows/tests.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Documentation](https://img.shields.io/badge/docs-available-brightgreen.svg)](https://jtrecenti.github.io/juscraper/)
+[![Licença MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](https://github.com/jtrecenti/juscraper/blob/main/LICENSE)
 
-Raspador de tribunais e outros sistemas relacionados ao poder judiciário brasileiro.
+O **juscraper** é uma biblioteca Python para pesquisar jurisprudência, consultar processos e baixar documentos dos tribunais brasileiros.
 
-## 📦 Instalação
+Você faz uma busca por assunto e recebe uma tabela do pandas com uma linha por decisão. A partir dela, pode comparar câmaras, contar julgamentos por mês ou baixar os acórdãos para ler o inteiro teor. Se já tem uma lista de números de processo, pode consultar as partes e as movimentações em lote.
 
-### Com uv (recomendado)
+[Documentação](https://jtrecenti.github.io/juscraper/) · [Primeiros passos](https://jtrecenti.github.io/juscraper/primeiros-passos.html) · [Tribunais e exemplos](https://jtrecenti.github.io/juscraper/tribunais.html) · [Filtros por tribunal](https://jtrecenti.github.io/juscraper/filtros.html) · [Referência da API](https://jtrecenti.github.io/juscraper/reference/index.html)
 
-O [uv](https://docs.astral.sh/uv/) instala o juscraper e as dependências em poucos segundos, bem mais rápido que o `pip`.
+## Instalação
 
-```bash
-uv add juscraper           # em um projeto gerenciado pelo uv
-uv pip install juscraper   # em um ambiente virtual já existente
-```
-
-### Com pip
+O juscraper requer **Python 3.11 ou mais recente**. Recomendamos o [uv](https://docs.astral.sh/uv/) para criar o projeto e instalar o pacote.
 
 ```bash
-pip install juscraper
+uv init minha-pesquisa
+cd minha-pesquisa
+uv add juscraper
 ```
 
-### Versão de Desenvolvimento
+Se já usa o uv no projeto, basta `uv add juscraper`. Em um ambiente virtual ativo, use `uv pip install juscraper` ou `pip install juscraper`. Veja também como [instalar a versão de desenvolvimento e os pacotes opcionais](https://jtrecenti.github.io/juscraper/setup.html).
 
-Para instalar a versão mais recente do repositório:
+> **Prefira uma conexão residencial no Brasil.** Vários tribunais bloqueiam acessos do Google Colab, de servidores de nuvem e de IPs do exterior. Se a consulta falhar nesses ambientes, [teste na sua rede local](https://jtrecenti.github.io/juscraper/setup.html#onde-rodar).
 
-```bash
-pip install git+https://github.com/jtrecenti/juscraper.git
-```
+## Da busca no TJSP à planilha
 
-## 🚀 Exemplo Rápido
+Vamos buscar acórdãos do Tribunal de Justiça de São Paulo sobre “golpe do Pix” com data de julgamento no primeiro trimestre de 2024. Para começar com uma página de resultados, salve o código em `pesquisa.py` na pasta do projeto e rode `uv run python pesquisa.py`.
 
 ```python
 import juscraper as jus
 
-# Criar scraper para o TJSP
-tjsp = jus.scraper('tjsp')
+tjsp = jus.scraper("tjsp")
+filtros = {
+    "pesquisa": "golpe do pix",
+    "data_julgamento_inicio": "01/01/2024",
+    "data_julgamento_fim": "31/03/2024",
+}
 
-# Buscar jurisprudência
-dados = tjsp.cjpg('golpe do pix', paginas=range(1, 4))
-print(f"Encontrados {len(dados)} resultados")
-
-# Visualizar primeiros resultados
-dados.head()
+acordaos = tjsp.cjsg(**filtros, paginas=1)
+print(acordaos[["processo", "data_julgamento", "relator"]].head())
+acordaos.to_csv("acordaos.csv", index=False)
 ```
 
-## 📊 Implementações
+O método `cjsg` consulta a jurisprudência de segundo grau. O `print` mostra o processo, a data de julgamento e o relator dos cinco primeiros acórdãos. O arquivo `acordaos.csv` guarda a primeira página inteira, com todas as colunas, inclusive a ementa, a comarca e o órgão julgador.
+
+No TJSP, a busca usa o e-SAJ por padrão. Parte das decisões mais recentes só aparece no eproc. Para pesquisar nos dois sistemas, acrescente `fonte="ambos"` à chamada de `cjsg`. Nesse caso, `paginas=1` traz a primeira página de cada sistema.
+
+### Contar os resultados e retomar uma coleta
+
+Os próximos exemplos usam o mesmo `tjsp` e os mesmos `filtros`. Antes de baixar o trimestre inteiro, consulte o total de resultados que o portal informa para essa busca.
+
+```python
+total = tjsp.cjsg(**filtros, count_only=True)
+print(total)
+```
+
+Sem `paginas=1`, o juscraper percorre todas as páginas. Com [`retomada`](https://jtrecenti.github.io/juscraper/api-conventions.html#coleta-retomavel-retomada), salva o progresso em uma pasta. Se a coleta parar, repita a chamada com os mesmos filtros e a mesma pasta para continuar de onde parou. Use uma pasta nova se mudar a busca.
+
+```python
+todos = tjsp.cjsg(**filtros, retomada="coletas/pix-2024-tri1")
+todos.to_csv("acordaos-trimestre.csv", index=False)
+```
+
+### Baixar o inteiro teor em PDF
+
+A ementa resume a decisão. Para ler a fundamentação, baixe os PDFs dos três primeiros acórdãos do e-SAJ. A tabela devolvida indica onde cada arquivo foi salvo ou por que o download falhou.
+
+```python
+pdfs = tjsp.baixar_acordaos(acordaos.head(3), diretorio="pdfs")
+print(pdfs[["processo", "caminho_acordao", "motivo_falha"]])
+```
+
+### Consultar um processo pelo número
+
+Use `cpopg` para consultar um processo de primeiro grau pelo número do CNJ. No TJSP, os dados básicos, as partes e as movimentações vêm em tabelas separadas. Você também pode passar uma lista de números.
+
+```python
+processo = tjsp.cpopg("1000149-71.2024.8.26.0346")
+print(processo["basicos"][["processo", "classe", "assunto"]])
+print(processo["movimentacoes"].head())
+```
+
+## Quais tribunais posso consultar?
+
+Passe a sigla do tribunal a `jus.scraper()`. Por exemplo, `jus.scraper("tjms").cjpg("dano moral", paginas=1)` busca sentenças de primeiro grau em Mato Grosso do Sul.
 
 <!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->
 
-### Tribunais Disponíveis
-
-| Tribunal | Funcionalidades Disponíveis |
-|----------|-----------------------------|
-| STF      | contar_decisoes, listar_decisoes |
-| TSE      | baixar_inteiro_teor, baixar_inteiros_teores |
-| STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
-| TJAC     | cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
-| TJAL     | cjsg |
-| TJAM     | cjsg |
-| TJAP     | cjsg ⚠️ |
-| TJBA     | cjsg |
-| TJCE     | cjsg, baixar_acordao, baixar_acordaos |
-| TJDFT    | cjsg |
-| TJES     | cjsg, cjpg |
-| TJGO     | cjsg |
-| TJMG     | cposg, cjsg |
-| TJMS     | cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
-| TJMT     | cjsg |
-| TJPA     | cjsg |
-| TJPB     | cjsg |
-| TJPE     | cpopg, cjsg |
-| TJPI     | cjsg |
-| TJPR     | cjsg |
-| TJRJ     | cjsg |
-| TJRN     | cjsg |
-| TJRO     | cjsg |
-| TJRR     | cjsg |
-| TJRS     | cjsg |
-| TJSC     | cjsg |
-| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas |
-| TJTO     | cjsg, cjpg, cjsg_ementa |
-| TRF1     | cpopg, cposg |
-| TRF3     | cpopg, cposg, cjsg |
-| TRF5     | cpopg |
-| TRF6     | cpopg |
-
-### Agregadores Disponíveis
-
-| Nome        | Funcionalidades Disponíveis |
-|-------------|-----------------------------|
-| ComunicaCNJ | listar_comunicacoes |
-| Datajud     | contar_processos, listar_processos |
-| Falcao      | listar_decisoes |
-| JusBR       | cpopg, download_documents |
-| PDPJ        | cpopg, contar, documentos, download_documents, existe, movimentos, partes, pesquisa |
+| Consulta | Método | Tribunais |
+| --- | --- | --- |
+| Jurisprudência de 2º grau | `cjsg` | TSE, STM, TJAC, TJAL, TJAM, TJBA, TJCE, TJDFT, TJES, TJGO, TJMG, TJMS, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJSP, TJTO, TRF3 |
+| Julgados de 1º grau | `cjpg` | TJES, TJMS, TJSP, TJTO |
+| Processos de 1º grau pelo número | `cpopg` | TJAC, TJAL, TJAM, TJCE, TJMS, TJPE, TJSP, TRF1, TRF3, TRF5, TRF6 |
+| Processos de 2º grau pelo número | `cposg` | TJMG, TJSP, TRF1, TRF3 |
 
 <!-- tabela-cobertura:fim -->
 
-> ⚠️ **TJAP — `cjsg` indisponível:** desde ~2026 a busca de jurisprudência do TJAP (plataforma Tucujuris) passou a exigir um CAPTCHA [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), validado no servidor. Como o raspador faz requisições HTTP puras (sem navegador), não há como gerar o token e o backend responde `"A verificação de segurança falhou"`. Nesse caso `cjsg` levanta `TJAPSecurityCheckError` com a explicação, em vez de retornar vazio silenciosamente. Não há solução pela API pública. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+- No [STF](https://jtrecenti.github.io/juscraper/stf.html), use `contar_decisoes` e `listar_decisoes` para pesquisar jurisprudência, e `listar_pecas` e `baixar_pecas` para as peças dos autos (petição inicial, decisões, manifestações).
+- Na [Justiça Eleitoral](https://jtrecenti.github.io/juscraper/tribunais/tse.html), use `jus.scraper("tse")` para baixar o inteiro teor de decisões do TSE e dos TREs pelo código.
+- No [STM](https://jtrecenti.github.io/juscraper/tribunais/stm.html), você também pode consultar sessões de julgamento e pautas com `listar_sessoes` e `pautas`.
 
-> ⚠️ **TJGO — `cjsg` sem resultados:** desde 12/11/2026 (Projudi 3.194.1) a busca de jurisprudência do TJGO valida no servidor o token [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), que o raspador não envia. Sem ele, o portal devolve a busca vazia, sem mensagem de erro, e `cjsg`/`cjsg_download` emitem `UserWarning` explicando o bloqueio. O portal responde do mesmo jeito a uma busca que de fato não tem resultados, por isso o aviso sai em toda busca vazia.
+A [lista completa por tribunal](https://jtrecenti.github.io/juscraper/tribunais.html#o-que-cada-um-oferece) inclui os métodos de download. Cada tribunal tem uma página com exemplos de código e imagens do portal.
 
-> ⚠️ **TSE — sem busca de jurisprudência:** a pesquisa do [portal de jurisprudência do TSE](https://jurisprudencia.tse.jus.br/) exige um token de CAPTCHA validado no servidor, que o raspador, por fazer requisições HTTP puras (sem navegador), não tem como gerar; sem ele, a API responde `"Falha na verificação antirrobô."` (sonda de 16/11/2026). O raspador cobre o que o portal entrega sem CAPTCHA: `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão pelo código dela, `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para vários códigos, e os catálogos do formulário (`listar_classes`, `listar_relatores`, `listar_eleicoes` e `listar_normas`). O portal dos TREs usa os mesmos serviços, com o mesmo CAPTCHA na busca: o inteiro teor de uma decisão de TRE baixa pelo código dela, e os catálogos aceitam `tribunal="tre-sp"` (ou `"tres"`, os 27 juntos). `cjsg` levanta `NotImplementedError` com essa explicação. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+## Bases nacionais
 
-> ⚠️ **STM — bloqueio por IP:** o [portal de jurisprudência do STM](https://jurisprudencia.stm.jus.br/) fica atrás de um WAF que recusou todos os pedidos de um IP de datacenter fora do Brasil, com uma página "Request Rejected" em HTTP 200 (sonda de 16/11/2026). Nesse caso `cjsg`, `listar_processos` e `baixar_inteiro_teor` levantam `BotChallengeBlockedError`, e `baixar_modais`, `movimentacoes` e `baixar_inteiros_teores` encerram o lote com `motivo_falha="bloqueio_anti_bot"` (com `retomada=`, levanta `ColetaParcialError`); tente de outra conexão, como uma residencial no Brasil. As sessões de julgamento e as pautas (`listar_sessoes`, `pautas`) vêm do eproc de 2º grau, que não fica atrás desse WAF.
+As bases nacionais reúnem dados de vários tribunais. Para contar processos no DataJud, por exemplo, use `jus.scraper("datajud").contar_processos(tribunal="TJSP")`.
 
-#### Autenticação no JusBR e no PDPJ
+| Base | Identificador | O que consultar |
+| --- | --- | --- |
+| [DataJud](https://jtrecenti.github.io/juscraper/tribunais/datajud.html) | `"datajud"` | Dados processuais e contagens por tribunal, classe ou assunto |
+| [Comunica CNJ](https://jtrecenti.github.io/juscraper/tribunais/comunica_cnj.html) | `"comunica_cnj"` | Intimações e outras comunicações processuais |
+| [Falcão](https://jtrecenti.github.io/juscraper/tribunais/falcao.html) | `"falcao"` | Jurisprudência da Justiça do Trabalho, no TST e nos TRTs |
+| [Jus.br](https://jtrecenti.github.io/juscraper/tribunais/jusbr.html) | `"jusbr"` | Processos pelo número do CNJ e documentos dos autos |
+| [PDPJ](https://jtrecenti.github.io/juscraper/tribunais/pdpj.html) | `"pdpj"` | Pesquisa de processos por filtros, partes, movimentações e documentos |
 
-JusBR e PDPJ usam o mesmo token JWT do SSO do PJe. Com o extra `govbr`, `auth_govbr()` abre o Google Chrome, o Chromium ou o Microsoft Edge instalado na máquina, num perfil temporário, no portal de serviços do PDPJ; a pessoa faz o login no gov.br, o token é capturado e a janela fecha sozinha:
+As consultas no Jus.br e na PDPJ exigem [login com a sua conta gov.br](https://jtrecenti.github.io/juscraper/setup.html#login-no-jusbr-e-no-pdpj). O acesso depende do seu perfil.
 
-```bash
-pip install 'juscraper[govbr]'
-```
+## Antes de analisar ou publicar
 
-```python
-import juscraper as jus
+Alguns portais [ignoram filtros, repetem decisões ou omitem resultados](https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html) sem avisar. Confira uma amostra no portal e registre a fonte, os filtros e a data da coleta. As [convenções da API](https://jtrecenti.github.io/juscraper/api-conventions.html) explicam como guardar as respostas originais, retomar coletas e identificar falhas por linha.
 
-jusbr = jus.scraper("jusbr")
-jusbr.auth_govbr()
-```
+Decisões públicas podem conter CPF, endereços e informações de saúde. Colete só o necessário, mantenha os arquivos brutos fora de repositórios públicos e anonimize ou agregue os dados antes de publicar. Documentos sigilosos continuam restritos depois do download. Leia o [guia de uso responsável](https://jtrecenti.github.io/juscraper/uso-responsavel.html).
 
-O token fica em `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/juscraper/`), legível só pelo dono do arquivo, e as próximas instâncias do JusBR e do PDPJ o carregam sem novo login. Quando o portal entrega refresh token, o access token é renovado sozinho antes de vencer. Se o navegador não for encontrado, informe o executável em `auth_govbr(navegador=...)`. O login exige navegador com janela e não roda no Google Colab nem em CI; nesses ambientes, passe o token em `auth(token)` ou na variável de ambiente `PDPJ_JWT` (o JusBR também aceita `JUSBR_JWT`).
+## Como contribuir
 
-No JusBR, `auth_firefox()` aproveita a sessão do SSO já aberta no Firefox e exige o extra `firefox` (`pip install 'juscraper[firefox]'`).
+Consulte o [guia de contribuição](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md) e o [código de conduta](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md).
 
-### Notebooks de Exemplo
+<!-- contribuidores:inicio -->
+### Contribuidores
 
-> [!WARNING]
-> **Ambiente de execução:** estes notebooks fazem requisições reais a serviços externos e não têm compatibilidade garantida com o Google Colab. Tribunais podem bloquear ou limitar IPs compartilhados de provedores de nuvem e datacenters, mesmo quando a mesma consulta funciona em uma conexão local. Alguns exemplos também dependem de CAPTCHA, tokens de acesso ou dependências opcionais. A execução local no Jupyter é o ambiente de referência do projeto; uma falha de conexão no Colab não indica, por si só, uma regressão do `juscraper`.
+**Mantenedores**: [`jtrecenti`](https://github.com/jtrecenti), [`bdcdo`](https://github.com/bdcdo).
 
-- [Exemplo TJAC](docs/notebooks/tjac.ipynb)
-- [Exemplo TJAL](docs/notebooks/tjal.ipynb)
-- [Exemplo TJAM](docs/notebooks/tjam.ipynb)
-- [Exemplo TJAP](docs/notebooks/tjap.ipynb)
-- [Exemplo TJBA](docs/notebooks/tjba.ipynb)
-- [Exemplo TJCE](docs/notebooks/tjce.ipynb)
-- [Exemplo TJDFT](docs/notebooks/tjdft.ipynb)
-- [Exemplo TJES](docs/notebooks/tjes.ipynb)
-- [Exemplo TJGO](docs/notebooks/tjgo.ipynb)
-- [Exemplo TJMG](docs/notebooks/tjmg.ipynb)
-- [Exemplo TJMS](docs/notebooks/tjms.ipynb)
-- [Exemplo TJMT](docs/notebooks/tjmt.ipynb)
-- [Exemplo TJPA](docs/notebooks/tjpa.ipynb)
-- [Exemplo TJPB](docs/notebooks/tjpb.ipynb)
-- [Exemplo TJPE](docs/notebooks/tjpe.ipynb)
-- [Exemplo TJPI](docs/notebooks/tjpi.ipynb)
-- [Exemplo TJPR](docs/notebooks/tjpr.ipynb)
-- [Exemplo TJRJ](docs/notebooks/tjrj.ipynb)
-- [Exemplo TJRN](docs/notebooks/tjrn.ipynb)
-- [Exemplo TJRO](docs/notebooks/tjro.ipynb)
-- [Exemplo TJRR](docs/notebooks/tjrr.ipynb)
-- [Exemplo TJRS](docs/notebooks/tjrs.ipynb)
-- [Exemplo TJSC](docs/notebooks/tjsc.ipynb)
-- [Exemplo TJSP](docs/notebooks/tjsp.ipynb)
-- [Exemplo TJTO](docs/notebooks/tjto.ipynb)
-- [Exemplo TRF3](docs/notebooks/trf3.ipynb)
-- [Exemplo TRF5](docs/notebooks/trf5.ipynb)
-- [Exemplo TRF6](docs/notebooks/trf6.ipynb)
-- [Exemplo TSE](docs/notebooks/tse.ipynb)
-- [Exemplo STM](docs/notebooks/stm.ipynb)
-- [Exemplo Datajud](docs/notebooks/datajud.ipynb)
-- [Exemplo Falcao](docs/notebooks/falcao.ipynb)
-- [Exemplo JusBR](docs/notebooks/jusbr.ipynb)
-- [Exemplo PDPJ](docs/notebooks/pdpj.ipynb)
+**Contribuidores**: [`biabrajal`](https://github.com/biabrajal), [`thaislimaf`](https://github.com/thaislimaf), [`tiagoft`](https://github.com/tiagoft), [`vihumelo`](https://github.com/vihumelo), [`VitorCabralll`](https://github.com/VitorCabralll), [`DeLuca92`](https://github.com/DeLuca92), [`Drfabiano`](https://github.com/Drfabiano), [`jacqueleite`](https://github.com/jacqueleite), [`LuizPF42`](https://github.com/LuizPF42).
 
-## Detalhes
-
-O pacote foi pensado para atender a requisitos básicos de consulta de dados de processos judiciais em alguns tribunais.
-
-A maior parte dos tribunais implementa alguns dos métodos abaixo; as tabelas da seção Implementações dizem quais cada tribunal e agregador tem (o STF, por exemplo, tem `listar_decisoes` e `contar_decisoes` no lugar deles):
-
-- `.cpopg()`: consulta de processos originários do primeiro grau
-- `.cposg()`: consulta de processos originários do segundo grau
-- `.cjsg()`: consulta de jurisprudência de segundo grau
-- `.cjpg()`: consulta de julgados de primeiro grau
-
-Os métodos `.cpopg()` e `.cposg()` recebem como *input* um número de processo no padrão CNJ (NNNNNNN-DD.AAAA.J.TT.OOOO), com ou sem separadores, e retorna um `dict` com tabelas dos elementos do processo (dados básicos, partes, movimentações, entre outros específicos por tribunal).
-
-O método `.cjsg()` recebe como *input* parâmetros de busca de jurisprudência (que variam por tribunal) e retorna uma tabela com os resultados da consulta. Boa parte dos tribunais apresentam limites de paginação ao realizar buscas muito gerais (i.e. que retornam muitos resultados). Nesses casos, o método dará um aviso ao usuário com o número total de resultados, confirmando se deseja mesmo baixar todos os resultados.
-
-### Controle de arquivos
-
-Caso o usuário queira controlar o armazenamento dos arquivos brutos dos processos, deverá implementar as seguintes funções:
-
-- `.cpopg_download()`: baixa o arquivo bruto da consulta de processos originários do primeiro grau, retornando o caminho do arquivo baixado.
-- `.cpopg_parse()`: lê e processa um arquivo bruto ou arquivos dentro de uma pasta resultantes da consulta de processos, retornando o `dict` com tabelas dos elementos do processo, como na função `.cpopg()`.
-
-O mesmo se aplica para as funções `.cposg_download()` e `.cposg_parse()`.
-
-Observação: Em alguns tribunais ou situações específicas, a consulta a um processo pode gerar vários arquivos brutos. Por esse motivo, toda consulta cria uma pasta com o número do processo e, dentro dessa pasta, cria os arquivos correspondentes ao download.
-
-Para a função `.cjsg()`, uma consulta pode resultar
-
-### Diferenciais do `juscraper`
-
-- Controle sobre arquivos brutos: o pacote fornece uma interface para baixar e armazenar arquivos brutos (HTML e JSON, por exemplo) dos processos. Por padrão, no entanto, esses arquivos brutos são descartados assim que os dados são processados, com exceção dos arquivos que apresentaram algum problema na leitura.
-
-### Restrições
-
-Por ser um pacote bastante complexo e também nichado, adotamos algumas restrições sobre o escopo do pacote para que seja simples de usar.
-
-- O pacote não utiliza paralelização, ou seja, se o usuário tiver interesse em realizar requisições em paralelo, deverá desenvolver as adaptações necessárias.
-- O pacote não possui absolutamente todas as funcionalidades que os tribunais permitem. Se o usuário tiver interesse em consultar processos em mais tribunais, deverá desenvolver os raspadores.
-
-### Por que não um `juscraper` no R?
-
-O pacote `juscraper` foi criado em python inicialmente com o propósito de ser usado em aulas de Ciência de Dados no Direito do Insper. Portanto, não houve incentivo nem fôlego para criar uma alternativa em R.
-
-Já existem soluções usando o R para esses raspadores, como os pacotes `tjsp` e `stj`, mas a comunidade convergiu para soluções em python, que atualmente são mais populares.
-
-### Observação sobre o parâmetro `paginas`
-
-O parâmetro `paginas` é **1-based** em todos os scrapers. Ao utilizar as funções de download, `range(1, n+1)` faz o download das páginas 1 até n, ou seja, `range(1, 4)` baixa as páginas 1, 2 e 3. Onde suportado, passar um inteiro (ex: `paginas=3`) é equivalente a `range(1, 4)`.
-
-Exemplo de uso:
-
-```python
-scraper.cjsg_download(pesquisa="dano moral", paginas=range(1, 6))  # Baixa as páginas 1 a 5
-scraper.cjpg_download(pesquisa="contrato", paginas=range(1, 3))    # Baixa as páginas 1 e 2
-```
-
-## Instalação em desenvolvimento
-
-Para instalar o pacote em modo desenvolvimento, siga os passos abaixo:
-
-```bash
-# Clone o repositório (caso ainda não tenha feito)
-$ git clone https://github.com/jtrecenti/juscraper.git
-$ cd juscraper
-
-# Instale as dependências e o pacote em modo editável
-$ uv pip install -e .
-```
-
-## Contribuição
-
-Interessado em contribuir? Verifique as diretrizes de contribuição. Por favor, note que este projeto é lançado com um Código de Conduta. Ao contribuir para este projeto, você concorda em obedecer às suas termos.
+<!-- contribuidores:fim -->
 
 ## Licença
 
-`juscraper` foi criado por Julio Trecenti. Está licenciado sob os termos da licença MIT.
-
-## Créditos
-
-`juscraper` foi criado com [`cookiecutter`](https://cookiecutter.readthedocs.io/en/latest/) e o [template](https://github.com/py-pkgs/py-pkgs-cookiecutter) `py-pkgs-cookiecutter`.
+Criado por Julio Trecenti e distribuído sob a [licença MIT](https://github.com/jtrecenti/juscraper/blob/main/LICENSE).

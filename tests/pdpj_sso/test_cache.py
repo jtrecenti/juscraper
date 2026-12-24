@@ -145,6 +145,7 @@ def test_caminho_sem_xdg_config_home_usa_o_config_da_casa(monkeypatch, tmp_path,
     else:
         monkeypatch.setenv("XDG_CONFIG_HOME", xdg)
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # a casa do `expanduser` no Windows
     assert caminho_cache() == tmp_path / ".config" / "juscraper" / "pdpj_token.json"
 
 

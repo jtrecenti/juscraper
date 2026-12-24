@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import errno
 import itertools
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,11 +22,11 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
-from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
+from juscraper.courts._pje_api.parse import COLUNAS_DETALHE, tabela_de_processos
 from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G, TRF1Scraper
 from juscraper.courts.trf1.schemas import OutputCpopgTRF1
 from tests import _pje_api
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, urls_enviadas
+from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, params_enviados, urls_enviadas
 
 SAMPLES = Path(__file__).parent / "samples" / "cpopg"
 CNJ_PAGINADO = "10030632720234013304"
@@ -66,19 +67,20 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     assert row["motivo_falha"] is None
     assert row["processo"] == "1003063-27.2023.4.01.3304"
     assert row["classe"] == "PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436)"
-    assert row["data_distribuicao"] == "23/02/2023"
+    assert row["data_distribuicao"] == date(2023, 2, 23)
     assert row["jurisdicao"] == "Subseção Judiciária de Feira de Santana-BA"
     assert row["orgao_julgador_colegiado"] is None  # "" na API
     assert row["endereco_orgao"].startswith("Rua Turquia")
 
     assert len(row["movimentacoes"]) == 55 == len(_itens("paginado", "movimentacoes"))
-    assert set(row["movimentacoes"][0]) == {"data", "descricao", "documento"}
+    assert set(row["movimentacoes"][0]) == {"data", "data_hora", "descricao", "documento"}
     assert [p["nome"] for p in row["polo_ativo"]] == [i["nome"] for i in _itens("paginado", "poloAtivo")]
     assert row["outros_interessados"] == []
     doc = row["documentos"][0]
     assert doc == {
         "id": _itens("paginado", "documentos")[0]["id"],
-        "data": "01/04/2025 10:11:51",
+        "data": date(2025, 4, 1),
+        "data_hora": datetime.fromisoformat("2025-04-01T10:11:51"),
         "descricao": "DESPACHO (DESPACHO)",
         "binario": False,
     }
@@ -130,52 +132,65 @@ def test_cpopg_download_e_parse_igualam_o_cpopg() -> None:
     assert "motivo_falha" not in df.columns
     assert df.iloc[0]["processo"] == "1008828-35.2021.4.01.3502"
 
-    # O alias deprecado ``htmls`` avisa e devolve o mesmo DataFrame.
-    with pytest.warns(DeprecationWarning, match="htmls"):
-        pd.testing.assert_frame_equal(scraper.cpopg_parse(htmls=brutos, id_cnj_list=[CNJ_NORMAL]), df)
+    pd.testing.assert_frame_equal(scraper.cpopg_parse(brutos=brutos, id_cnj_list=[CNJ_NORMAL]), df)
 
 
-def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
-    """O HTML que o ``cpopg_download`` devolvia antes levanta ``TypeError``; ``htmls`` é alias deprecado."""
-    scraper = jus.scraper("trf1")
-    with pytest.warns(DeprecationWarning, match="htmls"), pytest.raises(TypeError, match="não o HTML"):
-        scraper.cpopg_parse(htmls=["<html></html>"], id_cnj_list=[CNJ_NORMAL])
+def test_cpopg_parse_recusa_entradas_do_portal_antigo_e_exige_brutos_e_cnjs() -> None:
+    parse: Any = jus.scraper("trf1").cpopg_parse  # os usos removidos também não passam no mypy
+    with pytest.raises(TypeError, match="não o HTML"):
+        parse(brutos=["<html></html>"], id_cnj_list=[CNJ_NORMAL])
+    with pytest.raises(TypeError, match="htmls"):
+        parse(htmls=[None], id_cnj_list=[CNJ_NORMAL])
+    with pytest.raises(TypeError, match="htmls"):
+        parse([None], [CNJ_NORMAL], htmls=[None])
+    with pytest.raises(TypeError, match="brutos"):
+        parse(id_cnj_list=[CNJ_NORMAL])
+    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cpopg_parse exige id_cnj_list com a lista de brutos$"):
+        parse([None])
+    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cposg_parse exige id_cnj_list com a lista de brutos$"):
+        jus.scraper("trf1").cposg_parse([None])
 
 
-def test_cpopg_parse_recusa_kwarg_desconhecido_alias_com_canonico_e_entrada_ausente() -> None:
-    """Fora do alias ``htmls``, ``cpopg_parse`` não aceita outro nome nem fica sem ``brutos``/``id_cnj_list``."""
-    scraper = jus.scraper("trf1")
-    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cpopg_parse got unexpected keyword argument\(s\): 'outro'$"):
-        scraper.cpopg_parse([None], [CNJ_NORMAL], outro=1)
-    with pytest.raises(ValueError, match="'brutos' e 'htmls'"):
-        scraper.cpopg_parse([None], [CNJ_NORMAL], htmls=[None])
-    with pytest.raises(TypeError, match="exige id_cnj_list"):
-        scraper.cpopg_parse([None])
+def test_parse_diz_quais_tipos_recebeu_no_lugar_dos_envelopes() -> None:
+    """A mensagem do bruto que não é dicionário lista os tipos recebidos e manda baixar de novo."""
+    brutos: Any = ["<html></html>", b"<html></html>", None]
+    with pytest.raises(TypeError) as erro:
+        jus.scraper("trf1").cpopg_parse(brutos, [CNJ_NORMAL, CNJ_PAGINADO, CNJ_SEM_RESULTADO])
+    assert str(erro.value) == (
+        "TRF1: os brutos agora são os dicionários com os envelopes JSON da API que o *_download devolve, "
+        "não o HTML do portal antigo (recebido: bytes, str). Baixe de novo com o *_download."
+    )
 
 
-def test_max_renovacoes_falhas_seguidas_e_aceito_sem_efeito_com_aviso() -> None:
-    """O parâmetro do portal JSF (renovação da sessão) é ignorado com ``DeprecationWarning``, sem ``TypeError``."""
-    with pytest.warns(DeprecationWarning, match=r"max_renovacoes_falhas_seguidas não tem efeito .* sai na 0\.8\.0"):
-        scraper = jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
-    assert not hasattr(scraper, "max_renovacoes_falhas_seguidas")
-    # Era o 4º parâmetro posicional do construtor da família ``_trf``.
-    with pytest.warns(DeprecationWarning, match="max_renovacoes_falhas_seguidas"):
+@responses.activate
+def test_cpopg_cnj_invalido_vira_entrada_invalida_sem_pedido() -> None:
+    """O número que não é CNJ sai ``entrada_invalida``, sem ir à busca, e o lote segue."""
+    _registrar("normal")
+    with pytest.warns(UserWarning, match=r"^TRF1Scraper\.cpopg: 1 consulta.*processo 123: entrada_invalida"):
+        df = jus.scraper("trf1", sleep_time=0).cpopg(["123", CNJ_NORMAL])
+
+    assert df["id_cnj"].tolist() == ["123", CNJ_NORMAL]
+    assert df["motivo_falha"].tolist() == ["entrada_invalida", None]
+    assert df.iloc[1]["processo"] == "1008828-35.2021.4.01.3502"
+    params = [params_enviados(chamada.request) for chamada in responses.calls]
+    assert [p["numeroProcesso"] for p in params if "numeroProcesso" in p] == ["1008828-35.2021.4.01.3502"]
+
+
+def test_recusa_limite_de_renovacoes_do_portal_antigo() -> None:
+    with pytest.raises(TypeError, match="max_renovacoes_falhas_seguidas"):
+        jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
+    with pytest.raises(TypeError, match="positional argument"):
         jus.scraper("trf1", 0, None, 1.0, 3)
 
 
-def test_cpopg_kwargs_desconhecidos_e_download_pecas_so_por_nome() -> None:
-    """Kwarg desconhecido levanta ``TypeError``; ``download_pecas`` não é posicional."""
-    scraper = jus.scraper("trf1")
-    assert_unknown_kwarg_raises(scraper.cpopg, "filtro_inexistente", CNJ_NORMAL)
-    cpopg: Any = scraper.cpopg  # a chamada posicional, recusada, não passa no mypy
-    with pytest.raises(TypeError, match="positional argument"):
-        cpopg(CNJ_NORMAL, True)  # noqa: FBT003 - o teste confere que o booleano posicional é recusado
+def test_cpopg_kwargs_desconhecidos() -> None:
+    """Kwarg desconhecido levanta ``TypeError``."""
+    assert_unknown_kwarg_raises(jus.scraper("trf1").cpopg, "filtro_inexistente", CNJ_NORMAL)
 
 
 def test_perfis_http_sem_retry_de_rede() -> None:
-    """O TRF1 respondeu sem travar: timeout com teto e sem nova tentativa de rede (padrão do core)."""
+    """A API do TRF1 responde JSON, e nenhum perfil tenta de novo na falha de rede (padrão do core)."""
     perfis = TRF1Scraper.perfis_http
-    assert perfis["api"].timeout == (10.0, 60.0)
     assert perfis["api"].expect_json
     assert not perfis["api"].retry_on_timeout
     assert not perfis["documento"].retry_on_connection_error
@@ -208,7 +223,7 @@ def test_cpopg_download_pecas_grava_pdf(tmp_path) -> None:
 def test_cpopg_erro_ao_gravar_peca_encerra_o_lote(tmp_path, mocker) -> None:
     """Disco cheio na 2ª peça do 1º CNJ: ele sai com detalhe, a 1ª peça e o motivo.
 
-    O erro de gravação encerra o lote (matriz de falhas do ``CONTRIBUTING.md``):
+    O erro de gravação encerra o lote (matriz de falhas de ``core/failures.py``):
     o 2º CNJ sai com o mesmo motivo, sem pedido. A gravação que falha no meio
     não deixa arquivo truncado nem apaga a cópia de uma coleta anterior.
     """
@@ -288,3 +303,17 @@ def _sem_pedido_pelo_erro_de_gravacao(linha: pd.Series) -> None:
     assert linha["motivo_falha"] == "erro_de_gravacao"
     assert linha["pecas"] == []
     assert not any(linha["id_cnj"] in url.replace("-", "").replace(".", "") for url in urls_enviadas())
+
+
+def test_data_distribuicao_lida_celula_a_celula():
+    """``dataDistribuicao`` (ISO com hora, como em ``normal_dados.json``) sai em ``date`` em cada linha do lote.
+
+    Com e sem fuso no mesmo lote, o ``pd.to_datetime`` levantaria e derrubaria o lote; depois de 2262, o do
+    pandas 2 esvaziaria a data. O texto fora do ISO sai ``NaT``.
+    """
+    brutas = ["2021-12-22T10:25:23.531", "2021-12-22T23:10:17-03:00", "8201-01-01T00:00:00", None, "22/12/2021"]
+
+    datas = tabela_de_processos([{"data_distribuicao": bruta} for bruta in brutas], [])["data_distribuicao"]
+
+    assert datas.iloc[:3].tolist() == [date(2021, 12, 22), date(2021, 12, 22), date(8201, 1, 1)]
+    assert datas.iloc[3:].isna().all()

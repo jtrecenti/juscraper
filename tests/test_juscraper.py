@@ -1,6 +1,6 @@
-import subprocess
-import sys
 import typing
+
+import pytest
 
 import juscraper
 from juscraper import _SCRAPERS, scraper
@@ -37,13 +37,30 @@ def test_overloads_cobrem_o_mapa_de_siglas():
     assert por_sigla == esperado
 
 
-def test_import_juscraper_nao_carrega_os_raspadores():
-    """As classes das overloads vêm de imports sob `TYPE_CHECKING`; o import segue preguiçoso."""
-    codigo = (
-        "import sys, juscraper; "
-        "print(sorted(m for m in sys.modules if m.startswith(('juscraper.courts', 'juscraper.aggregators'))))"
-    )
-    saida = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, text=True, check=True
-    ).stdout
-    assert saida.strip() == "[]"
+@pytest.mark.parametrize(
+    ("sigla", "diagnostico"),
+    [
+        ("tjse", "tjse_captcha.md"),
+        ("TJSE", "tjse_captcha.md"),
+        ("tjap", "tjap_captcha.md"),
+        ("TJAP", "tjap_captcha.md"),
+        ("tjma", "tjma_captcha.md"),
+        ("trf2", "trf2_captcha.md"),
+        ("trf4", "trf4_captcha.md"),
+    ],
+)
+def test_tribunal_sem_raspador_explica_o_bloqueio(sigla, diagnostico):
+    """Tribunais sem raspador por captcha interativo validado no servidor; o erro diz o motivo.
+
+    TJSE (#376), TJGO (#436), TJAP (#279), TRF2 (#373) e TRF4 (#374): Cloudflare Turnstile; TJMA (#375):
+    reCAPTCHA v2.
+    """
+    with pytest.raises(ValueError, match=r"Turnstile|reCAPTCHA") as erro:
+        scraper(sigla)
+    assert diagnostico in str(erro.value)
+    assert "Available:" not in str(erro.value)
+
+
+def test_sigla_desconhecida_lista_as_disponiveis():
+    with pytest.raises(ValueError, match=r"not supported\. Available: tjac"):
+        scraper("tjxx")

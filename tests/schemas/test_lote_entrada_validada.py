@@ -22,6 +22,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.courts._esaj.schemas import InputBaixarAcordaosEsaj, InputBaixarSentencasEsaj
 from juscraper.courts.stm.schemas import InputBaixarInteirosTeoresSTM
+from juscraper.courts.tjto.schemas import InputBaixarAcordaosTJTO
 from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
 
 CASOS = sorted(
@@ -34,15 +35,22 @@ IDS = [f"{sigla}-{endpoint}" for sigla, endpoint, _, _ in CASOS]
 
 SCHEMAS = pytest.mark.parametrize(
     ("schema", "tabela"),
-    [(InputBaixarAcordaosEsaj, "cjsg"), (InputBaixarSentencasEsaj, "cjpg"), (InputBaixarInteirosTeoresSTM, "cjsg")],
-    ids=["esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores"],
+    [
+        (InputBaixarAcordaosEsaj, "cjsg"),
+        (InputBaixarSentencasEsaj, "cjpg"),
+        (InputBaixarInteirosTeoresSTM, "cjsg"),
+        (InputBaixarAcordaosTJTO, "cjsg"),
+    ],
+    ids=["esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjto-acordaos"],
 )
 
 
 def test_schemas_cobrem_os_casos():
     assert {INPUT_SCHEMAS[sigla, endpoint] for sigla, endpoint, _, _ in CASOS} == {
         (schema.__module__, schema.__name__)
-        for schema in (InputBaixarAcordaosEsaj, InputBaixarSentencasEsaj, InputBaixarInteirosTeoresSTM)
+        for schema in (
+            InputBaixarAcordaosEsaj, InputBaixarSentencasEsaj, InputBaixarInteirosTeoresSTM, InputBaixarAcordaosTJTO
+        )
     }
 
 

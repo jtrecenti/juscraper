@@ -1,23 +1,15 @@
-"""Parser dos envelopes JSON da consulta pública do PJe (API ``/v1``).
-
-Recebe o dicionário bruto montado por
-:func:`juscraper.courts._pje_api.download.baixar_processo` e devolve um registro
-plano com as colunas que o ``cpopg`` do TRF1 e do TRF3 entregava quando o
-portal era JSF (``processo``, ``classe``, ``assunto``, ``data_distribuicao``,
-``orgao_julgador``, ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
-``polo_passivo``, ``movimentacoes``, ``documentos``), mais as que a API passou
-a expor (``orgao_julgador_colegiado``, ``outros_interessados``). O mesmo
-parser serve ao 1º e ao 2º grau.
-"""
+"""Parser dos envelopes JSON da consulta pública do PJe (API ``/v1``), do 1º e do 2º grau."""
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from typing import Any
 
-# Chave da API -> chave de saída de cada parte. ``procuradoriaDomicilio`` fica
-# de fora porque só repete se a procuradoria recebe intimação no domicílio
-# eletrônico, sem uso para a consulta.
+import pandas as pd
+
+from ...common.datas import ler_data_e_hora_br
+from ...core.tabelas import coerce_iso_date_and_datetime_columns, tabela
+
+# Chave da API -> chave de saída de cada parte; ``procuradoriaDomicilio`` fica de fora, sem uso para a consulta.
 _CAMPOS_PARTE = {
     "participante": "participante",
     "nome": "nome",
@@ -33,31 +25,11 @@ _DOC_DESCRICAO_RE = re.compile(r"^(\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2})\s+-\s+
 
 
 def _texto(valor: object) -> str | None:
-    """Tira espaços das pontas de cada linha e troca string vazia por ``None``.
-
-    A API usa ``""`` para campo ausente. Processos com mais de um assunto
-    trazem um por linha, com espaço antes da quebra; a quebra fica.
-    """
+    """Tira espaços das pontas de cada linha (a quebra entre assuntos fica) e troca ``""`` por ``None``."""
     if valor is None:
         return None
     texto = "\n".join(linha.strip() for linha in str(valor).strip().splitlines())
     return texto or None
-
-
-def _data_iso_para_br(valor: object) -> str | None:
-    """Converte ``2025-09-24T15:10:17.231`` em ``24/09/2025``.
-
-    O portal JSF exibia só a data da distribuição, em ``DD/MM/AAAA``; manter o
-    formato preserva a coluna para quem já a consumia. Valor que não casa com
-    ISO volta como veio.
-    """
-    texto = _texto(valor)
-    if texto is None:
-        return None
-    try:
-        return datetime.fromisoformat(texto).strftime("%d/%m/%Y")
-    except ValueError:
-        return texto
 
 
 def _itens(paginas: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -75,41 +47,45 @@ def _parse_partes(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] 
 
 
 def _parse_movimentacoes(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-    """Lista ``[{data, descricao, documento}]``, na ordem da API (mais recente primeiro)."""
+    """Lista ``[{data, data_hora, descricao, documento}]``, na ordem da API (mais recente primeiro)."""
     if paginas is None:
         return None
-    return [
-        {
-            "data": _texto(item.get("dataAtualizacao")),
-            "descricao": _texto(item.get("movimento")),
-            "documento": _texto(item.get("documento")),
-        }
-        for item in _itens(paginas)
-    ]
+    movimentacoes: list[dict[str, Any]] = []
+    for item in _itens(paginas):
+        # "dd/mm/aaaa hh:mm:ss": o dia em ``date`` e a data com a hora em ``datetime``.
+        data, data_hora = ler_data_e_hora_br(item.get("dataAtualizacao"))
+        movimentacoes.append(
+            {
+                "data": data,
+                "data_hora": data_hora,
+                "descricao": _texto(item.get("movimento")),
+                "documento": _texto(item.get("documento")),
+            }
+        )
+    return movimentacoes
 
 
 def _parse_documentos(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-    """Lista ``[{id, data, descricao, binario}]``.
+    """Lista ``[{id, data, data_hora, descricao, binario}]``, com a data tirada do início da descrição, se houver.
 
-    ``id`` é o token que :func:`juscraper.courts._pje_api.download.baixar_documento`
-    usa para baixar o PDF. A data vem embutida no início da descrição; quando
-    o formato não casa, a descrição inteira fica em ``descricao`` e ``data``
-    sai ``None``.
+    ``id`` é o token de :func:`juscraper.courts._pje_api.download.baixar_documento`.
     """
     if paginas is None:
         return None
     documentos: list[dict[str, Any]] = []
     for item in _itens(paginas):
         descricao = _texto(item.get("descricao"))
-        data = None
+        texto_da_data = None
         if descricao:
             m = _DOC_DESCRICAO_RE.match(descricao)
             if m:
-                data, descricao = m.group(1), m.group(2).strip()
+                texto_da_data, descricao = m.group(1), m.group(2).strip()
+        data, data_hora = ler_data_e_hora_br(texto_da_data)
         documentos.append(
             {
                 "id": item.get("id"),
                 "data": data,
+                "data_hora": data_hora,
                 "descricao": descricao,
                 "binario": item.get("binario"),
             }
@@ -122,6 +98,7 @@ COLUNAS_DETALHE: tuple[str, ...] = (
     "classe",
     "assunto",
     "data_distribuicao",
+    "data_hora_distribuicao",
     "orgao_julgador",
     "orgao_julgador_colegiado",
     "jurisdicao",
@@ -132,26 +109,22 @@ COLUNAS_DETALHE: tuple[str, ...] = (
     "movimentacoes",
     "documentos",
 )
-"""Colunas de :func:`parse_processo`, na ordem do registro.
-
-O DataFrame traz todas mesmo quando nenhum CNJ do lote foi lido, em vez de
-sair só com ``id_cnj`` e ``motivo_falha`` (#442).
-"""
+"""Colunas de :func:`parse_processo`, na ordem; o DataFrame as traz mesmo sem nenhum CNJ lido."""
 
 
 def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
-    """Transforma o dicionário bruto de um processo num registro plano.
+    """Transforma o bruto de um processo num registro plano.
 
-    Recurso sem itens vira lista vazia; recurso que não pôde ser baixado
-    (``None`` no bruto, ver :func:`juscraper.courts._pje_api.download.baixar_processo`)
-    vira ``None``, para distinguir "não há partes" de "a API falhou".
+    Recurso sem itens vira lista vazia, e recurso que falhou (``None`` no bruto) vira ``None``.
     """
     dados = (bruto.get("dados") or {}).get("result") or {}
     return {
         "processo": _texto(dados.get("numeroProcesso")),
         "classe": _texto(dados.get("classeJudicial")),
         "assunto": _texto(dados.get("assunto")),
-        "data_distribuicao": _data_iso_para_br(dados.get("dataDistribuicao")),
+        # ISO com hora (``2025-09-24T15:10:17.231``): :func:`tabela_de_processos` tira dela a
+        # ``data_hora_distribuicao``.
+        "data_distribuicao": _texto(dados.get("dataDistribuicao")),
         "orgao_julgador": _texto(dados.get("orgaoJulgador")),
         "orgao_julgador_colegiado": _texto(dados.get("orgaoJulgadorColegiado")),
         "jurisdicao": _texto(dados.get("jurisdicao")),
@@ -162,3 +135,11 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
         "movimentacoes": _parse_movimentacoes(bruto.get("movimentacoes")),
         "documentos": _parse_documentos(bruto.get("documentos")),
     }
+
+
+def tabela_de_processos(linhas: list[dict[str, Any]], colunas: list[str]) -> pd.DataFrame:
+    """O DataFrame das linhas de :func:`parse_processo`, com ``data_distribuicao`` em ``date`` e a hora em ``datetime``.
+
+    A hora fica em ``data_hora_distribuicao``. Sem linha, vazio com ``colunas``.
+    """
+    return coerce_iso_date_and_datetime_columns(tabela(linhas, colunas), ["data_distribuicao"])

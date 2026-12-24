@@ -1,53 +1,92 @@
-"""Parse raw HTML results from the TJTO jurisprudence search."""
+"""Lê o HTML da pesquisa de jurisprudência do TJTO."""
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup, Tag
 
-from juscraper.core.parse_utils import coerce_br_date_columns
+from juscraper.common.avisos import avisar
+from juscraper.common.texto import html_para_texto
+from juscraper.core.html import (
+    HtmlElement,
+    css_first,
+    css_select,
+    element_text,
+    inner_html,
+    parse_html,
+    remover_elemento,
+)
+from juscraper.core.tabelas import coerce_br_date_columns
 
 
-def _extract_uuid(container: Tag) -> str:
-    """Extract the document UUID from a result container."""
-    btn = container.select_one("[data-id]")
-    return str(btn["data-id"]) if btn else ""
+def _extract_uuid(container: HtmlElement) -> str:
+    """O UUID do documento."""
+    btn = css_first(container, "[data-id]")
+    return str(btn.get("data-id") or "") if btn is not None else ""
 
 
-def _extract_processo(container: Tag) -> str:
-    """Extract the formatted process number."""
-    btn = container.select_one(".label-processo")
-    if btn:
-        text: str = btn.get_text(strip=True)
+def _extract_processo(container: HtmlElement) -> str:
+    """O número do processo, como o portal o formata."""
+    btn = css_first(container, ".label-processo")
+    if btn is not None:
+        text: str = element_text(btn, strip=True)
         match = re.search(r"[\d.-]+", text)
         return str(match.group(0)) if match else text
     return ""
 
 
-def _extract_processo_link(container: Tag) -> str:
-    """Extract the link to the process page."""
-    link = container.select_one('a[href*="eproc"]')
-    return str(link["href"]) if link else ""
+def _extract_processo_link(container: HtmlElement) -> str:
+    """O link para a página do processo no eproc."""
+    link = css_first(container, 'a[href*="eproc"]')
+    return str(link.get("href") or "") if link is not None else ""
 
 
-def _extract_table_fields(container: Tag) -> dict:
-    """Extract key-value pairs from the result table."""
+def _extract_table_fields(container: HtmlElement) -> dict:
+    """Os pares rótulo e valor da tabela do resultado."""
     fields: dict = {}
-    table = container.select_one("table")
-    if not table:
+    table = next(container.iter("table"), None)
+    if table is None:
         return fields
-    for row in table.select("tr"):
-        cells = row.select("td")
+    for row in table.iter("tr"):
+        cells = list(row.iter("td"))
         if len(cells) >= 2:
-            key = cells[0].get_text(strip=True)
-            value = cells[1].get_text(strip=True)
+            key = element_text(cells[0], strip=True)
+            value = element_text(cells[1], strip=True)
             fields[key] = value
     return fields
 
 
-def _documentos(soup: BeautifulSoup) -> list | None:
+def _rodape(conteudo: HtmlElement) -> HtmlElement | None:
+    """O rodapé de citação dos acórdãos: o ``<b>`` que fecha ``div.content_ementa`` e começa por "(TJTO"."""
+    ultimo = conteudo[-1] if len(conteudo) else None
+    if ultimo is None or ultimo.tag != "b" or not element_text(ultimo, strip=True).startswith("(TJTO"):
+        return None
+    return ultimo
+
+
+def _texto(conteudo: HtmlElement, *, acordao: bool) -> str | None:
+    """O texto de ``div.content_ementa``; nos acórdãos, sem o "1" solto e o rodapé de citação.
+
+    Nos acórdãos, o portal fecha a ementa com um "1" solto e o rodapé
+    ``<b>(TJTO , Classe, processo, Rel. ..., julgado em ...)</b>``, que o
+    ``ementa.php`` devolve à parte, em ``rodape_ementa``. Sem os dois, o texto é
+    o ``ementa`` do ``ementa.php`` (conferido nas amostras de 22/12/2026). Nas
+    decisões monocráticas e nas sentenças, o texto é a decisão inteira, até a
+    assinatura, e fica como veio.
+    """
+    rodape = _rodape(conteudo) if acordao else None
+    if rodape is not None:
+        remover_elemento(rodape)
+    texto = html_para_texto(inner_html(conteudo))
+    # O "1" solto veio colado à ementa em todos os 99 acórdãos das amostras: se o
+    # portal deixar de mandá-lo, a ementa que termina no dígito 1 o perde.
+    if rodape is not None and texto and texto.endswith("1"):
+        texto = texto[:-1].rstrip()
+    return texto or None
+
+
+def _documentos(doc: HtmlElement) -> list[HtmlElement] | None:
     """Os documentos (``.container.align-self-center``) do painel ``.panel-document``; ``None`` sem o painel."""
-    panel = soup.select_one(".panel-document")
-    return None if panel is None else panel.select(".container.align-self-center")
+    panel = css_first(doc, ".panel-document")
+    return None if panel is None else css_select(panel, ".container.align-self-center")
 
 
 def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
@@ -57,11 +96,11 @@ def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
     busca vazia só com o aviso ``#message_result_empty`` ("Nenhum documento
     encontrado"), que o portal mostra também na página além do total.
     """
-    soup = BeautifulSoup(html, "html.parser")
-    documentos = _documentos(soup)
+    doc = parse_html(html)
+    documentos = _documentos(doc)
     if documentos is None:
         return None
-    if not documentos and soup.select_one("#message_result_empty") is None:
+    if not documentos and css_first(doc, "#message_result_empty") is None:
         return None
     return tuple(_extract_uuid(container) for container in documentos)
 
@@ -69,47 +108,95 @@ def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "uuid", "classe", "tipo_julgamento", "assunto", "competencia",
-    "relator", "data_autuacao", "data_julgamento", "processo_link",
+    "relator", "data_autuacao", "data_julgamento", "processo_link", "ementa", "inteiro_teor",
 ]
 
 
-def _parse_single_page(html: str) -> list[dict]:
-    """Parse a single page of TJTO results into a list of dicts."""
-    containers = _documentos(BeautifulSoup(html, "html.parser")) or []
+#: Rótulo da tabela de cada documento -> coluna. No 2º grau o magistrado vem
+#: como "Relator"; no 1º grau (``cjpg``), como "Juiz" (17/12/2026).
+_ROTULOS = {
+    "Classe": "classe",
+    "Tipo Julgamento": "tipo_julgamento",
+    "Assunto(s)": "assunto",
+    "Competência": "competencia",
+    "Relator": "relator",
+    "Juiz": "relator",
+    "Data Autuação": "data_autuacao",
+    "Data Julgamento": "data_julgamento",
+}
+
+
+#: ``type_minuta`` de cada ``tipo_documento``, no corpo da busca e nas abas da página.
+TYPE_MINUTA_MAP = {
+    "acordaos": "1",
+    "decisoes": "2",
+    "sentencas": "3",
+}
+
+
+def _aba_ativa(doc: HtmlElement) -> str | None:
+    """O ``type_minuta`` da aba ativa (:data:`TYPE_MINUTA_MAP`); ``None`` sem ela."""
+    ativa = css_first(doc, "li[type_minuta] a.active")
+    pai = ativa.getparent() if ativa is not None else None
+    return pai.get("type_minuta") if pai is not None else None
+
+
+def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
+    """Os resultados de uma página, um dicionário por documento.
+
+    Acrescenta a ``desconhecidos`` os rótulos da tabela fora de :data:`_ROTULOS`,
+    cujo valor não vai para nenhuma coluna.
+    """
+    doc = parse_html(html)
+    aba = _aba_ativa(doc)
+    containers = _documentos(doc) or []
     results = []
     for container in containers:
-        fields = _extract_table_fields(container)
-        processo = _extract_processo(container)
-        uuid = _extract_uuid(container)
-
-        resultado = {
-            "processo": processo,
-            "uuid": uuid,
-            "classe": fields.get("Classe", ""),
-            "tipo_julgamento": fields.get("Tipo Julgamento", ""),
-            "assunto": fields.get("Assunto(s)", ""),
-            "competencia": fields.get("Competência", ""),
-            "relator": fields.get("Relator", "").strip(),
-            "data_autuacao": fields.get("Data Autuação", ""),
-            "data_julgamento": fields.get("Data Julgamento", ""),
-            "processo_link": _extract_processo_link(container),
-        }
+        resultado: dict[str, str | None] = dict.fromkeys(_ROTULOS.values(), "")
+        for rotulo, valor in _extract_table_fields(container).items():
+            coluna = _ROTULOS.get(rotulo)
+            if coluna is None:
+                desconhecidos.add(rotulo)
+            else:
+                resultado[coluna] = valor
+        resultado.update(
+            processo=_extract_processo(container),
+            uuid=_extract_uuid(container),
+            processo_link=_extract_processo_link(container),
+        )
+        # Nos acórdãos, o texto é a ementa; nas outras abas, a decisão inteira.
+        # Sem a aba ativa, o rodapé de citação, que só os acórdãos têm, decide.
+        conteudo = css_first(container, ".content_ementa")
+        if aba is not None:
+            acordao = aba == TYPE_MINUTA_MAP["acordaos"]
+        else:
+            acordao = conteudo is not None and _rodape(conteudo) is not None
+        texto = None if conteudo is None else _texto(conteudo, acordao=acordao)
+        resultado.update(ementa=texto if acordao else None, inteiro_teor=None if acordao else texto)
         results.append(resultado)
     return results
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Parse raw HTML pages into a DataFrame.
+    """Uma linha por documento das páginas HTML.
 
     Args:
-        resultados_brutos: List of raw HTML strings from cjsg_download_manager.
+        resultados_brutos: Páginas HTML, uma string por página.
 
-    Returns:
-        DataFrame with the parsed results.
+    Avisos:
+        ``UserWarning``: Rótulo fora de :data:`_ROTULOS` na tabela de um
+        documento (o portal renomeou ou acrescentou um campo).
     """
     all_results = []
+    desconhecidos: set[str] = set()
     for html in resultados_brutos:
-        all_results.extend(_parse_single_page(html))
+        all_results.extend(_parse_single_page(html, desconhecidos))
+    if desconhecidos:
+        avisar(
+            f"TJTO: rótulo(s) da tabela de resultados que o juscraper não reconhece: "
+            f"{', '.join(sorted(desconhecidos))}. O valor deles fica fora do DataFrame, "
+            "e a coluna correspondente pode ter vindo vazia."
+        )
 
     df = pd.DataFrame(all_results, columns=_COLUNAS)
     return coerce_br_date_columns(df, ["data_julgamento", "data_autuacao"])

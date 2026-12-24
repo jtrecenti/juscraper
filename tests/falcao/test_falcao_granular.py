@@ -1,6 +1,7 @@
 """Granular tests (offline) para helpers do agregador Falcao."""
-import json
-from typing import cast
+
+import math
+from typing import NamedTuple
 
 import pytest
 import requests
@@ -10,25 +11,14 @@ from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import (
     BuscaRecusadaPeloBackendError,
     FalhaPassageiraDoBackendError,
-    build_pesquisa_params,
-    gerar_session_id,
-    identidade_da_busca,
     verificar_resposta,
 )
 from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
-from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from juscraper.core.failures import motivo_falha
-from juscraper.core.parse_utils import normalizar_texto
-from tests._helpers import load_sample
-
-
-def _params(*, session_id: str, pagina: int, **filtros) -> dict:
-    return build_pesquisa_params(InputListarDecisoesFalcao(**filtros), session_id=session_id, pagina=pagina)
-
-
-def _sample(colecao: str) -> dict:
-    return cast(dict, json.loads(load_sample("falcao", f"pesquisa/{colecao}_normal.json")))
+from tests._helpers import load_sample, resposta_falsa
+from tests.falcao._falcao_contract import _sample
 
 
 def _documento(colecao: str, **campos) -> dict:
@@ -36,85 +26,7 @@ def _documento(colecao: str, **campos) -> dict:
 
 
 def _resposta(status: int, corpo: bytes = b"", **headers) -> requests.Response:
-    resp = requests.Response()
-    resp.status_code = status
-    resp._content = corpo
-    resp.headers.update(headers)
-    resp.url = "https://jurisprudencia.jt.jus.br/x"
-    return resp
-
-
-def test_gerar_session_id_formato():
-    sid = gerar_session_id()
-    assert sid.startswith("_")
-    assert len(sid) == 8
-    assert sid[1:].isalnum()
-
-
-def test_build_params_pagina_1based_para_0based():
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1
-    )
-    assert p["page"] == 0
-    p3 = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=3
-    )
-    assert p3["page"] == 2
-
-
-def test_build_params_envia_a_sessao_e_o_tamanho_padrao():
-    """Sem ``sessionId`` o backend responde 403; o ``size`` padrão é 10, o máximo sem login."""
-    p = _params(pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=1)
-    assert p["sessionId"] == "_abc1234"
-    assert p["size"] == 10
-
-
-def test_identidade_da_busca_ignora_sessao_e_pagina_e_ordena_os_filtros_csv():
-    """A mesma busca em outra sessão, em outra página ou com a lista em outra ordem tem a mesma identidade."""
-    params = _params(
-        pesquisa="x", colecao="acordaos", session_id="_abc1234", pagina=3,
-        tribunais=["TRT3", "TRT1", "TST"], relator="B,A",
-    )
-    assert identidade_da_busca(params) == {
-        "texto": "x", "colecao": "acordaos", "size": 10, "tribunais": "TRT1,TRT3,TST", "nomeRelator": "A,B",
-    }
-    # A requisição segue com a ordem pedida.
-    assert params["tribunais"] == "TRT3,TRT1,TST"
-
-
-def test_build_params_lista_vira_csv():
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1,
-        relator=["A", "B"], tribunais="TST",
-    )
-    assert p["nomeRelator"] == "A,B"
-    assert p["tribunais"] == "TST"
-
-
-def test_build_params_omite_filtros_none():
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1
-    )
-    assert "nomeRelator" not in p
-    assert "dataInicio" not in p
-    assert "temEmenta" not in p
-
-
-def test_build_params_data_fim_sozinha_envia_piso_de_inicio():
-    """``dataFim`` sem ``dataInicio`` devolve HTTP 400 no backend (visto ao vivo em 16/11/2026)."""
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1, data_juntada_fim="2020-12-31"
-    )
-    assert p["dataInicio"] == "1900-01-01"
-    assert p["dataFim"] == "2020-12-31"
-
-
-def test_build_params_data_inicio_sozinha_nao_ganha_fim():
-    p = _params(
-        pesquisa="x", colecao="acordaos", session_id="_a", pagina=1, data_juntada_inicio="2024-01-31"
-    )
-    assert p["dataInicio"] == "2024-01-31"
-    assert "dataFim" not in p
+    return resposta_falsa(corpo, status, headers=headers, url="https://jurisprudencia.jt.jus.br/x")
 
 
 def test_resposta_le_quantidade_total():
@@ -133,13 +45,15 @@ def test_parse_documentos_renomeia_processo_e_datas():
     d = docs[0]
     assert "numeroProcesso" not in d  # renomeado
     assert d["processo"]
-    assert "dataJulgamento" not in d and "data_julgamento" in d
-    assert "dataJuntada" not in d and "data_juntada" in d
+    assert "dataJulgamento" not in d
+    assert "data_julgamento" in d
+    assert "dataJuntada" not in d
+    assert "data_juntada" in d
     assert d["colecao"] == "acordaos"
 
 
 @pytest.mark.parametrize(
-    "campos,esperado",
+    ("campos", "esperado"),
     [
         ({"tribunal": "TST", "tipo": "SUMULA", "numero": "392", "id": 1}, "TST-SUM-392"),
         (
@@ -152,6 +66,25 @@ def test_parse_documentos_renomeia_processo_e_datas():
              "orgaoJulgador": "Subseção I Especializada em Dissídios Individuais"},
             "TST-OJ-SBDI1-130",
         ),
+        # OJ transitoria: cada orgao tambem numera as suas (#350).
+        (
+            {"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50", "id": 5,
+             "orgaoJulgador": "Subseção I Especializada em Dissídios Individuais"},
+            "TST-OJT-SBDI1-50",
+        ),
+        (
+            {"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50", "id": 6,
+             "orgaoJulgador": "Seção Especializada em Dissídios Coletivos"},
+            "TST-OJT-SDC-50",
+        ),
+        (
+            {"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50", "id": 7,
+             "orgaoJulgador": None},
+            "TST-OJT-50-id7",
+        ),
+        # OJ de orgao fora do mapa e sem id: nada a desambigua, entao sem chave.
+        ({"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50"}, None),
+        ({"tribunal": "TRT2", "tipo": "ORIENTACAO_JURISPRUDENCIAL", "numero": "5", "id": ""}, None),
         # OJ de orgao fora do mapa: o id garante a unicidade.
         (
             {"tribunal": "TRT2", "tipo": "ORIENTACAO_JURISPRUDENCIAL", "numero": "5", "id": 77,
@@ -210,7 +143,7 @@ def test_relator_preenchido_nos_samples_de_juiz_singular(colecao):
 
 
 @pytest.mark.parametrize(
-    "colecao,campos,classe,sigla",
+    ("colecao", "campos", "classe", "sigla"),
     [
         ("acordaos", {"classeProcesso": "Recurso Ordinário Trabalhista", "siglaClasseProcesso": "ROT"},
          "Recurso Ordinário Trabalhista", "ROT"),
@@ -256,6 +189,16 @@ def test_ementa_do_sample_sem_tags():
     assert not any("<" in e and ">" in e for e in ementas)
 
 
+def test_score_nan_em_texto_sai_como_numero():
+    """Na ordenação por data, o backend manda ``score: "NaN"``, que sai ``NaN`` (número), como o ausente."""
+    docs = parse_documentos(_sample("acordaos", "menos_recente_marco_2024"), "acordaos")
+    relevantes = parse_documentos(_sample("acordaos"), "acordaos")
+
+    assert docs
+    assert all(isinstance(d["score"], float) and math.isnan(d["score"]) for d in docs)
+    assert all(isinstance(d["score"], float) and d["score"] > 0 for d in relevantes)
+
+
 @pytest.mark.parametrize("colecao", ["acordaos", "sentencas", "precedentes"])
 def test_campos_highlight_nao_entram_na_saida(colecao):
     body = _sample(colecao)
@@ -265,21 +208,23 @@ def test_campos_highlight_nao_entram_na_saida(colecao):
 
 
 @pytest.mark.parametrize(
-    "total,tamanho,esperado",
+    ("total", "tamanho", "esperado"),
     [(0, 10, 1), (5, 10, 1), (10, 10, 1), (11, 10, 2), (95, 10, 10),
      (200, 10, 20), (201, 10, 20), (999999, 10, 20), (999999, 5, 40)],
 )
 def test_total_paginas_respeita_o_alcance(total, tamanho, esperado):
     # o backend entrega os 200 primeiros documentos ao usuário não autenticado
-    assert FalcaoScraper._total_paginas(total, tamanho) == esperado
+    assert FalcaoScraper._total_paginas(total, tamanho) == esperado  # noqa: SLF001 - a matriz confere o cálculo interno do teto
 
 
 def test_verificar_resposta_waf_cloudfront_vira_bot_challenge():
     resp = _resposta(403, b"<HTML><TITLE>ERROR: The request could not be satisfied</TITLE></HTML>",
                      **{"Server": "CloudFront", "Content-Type": "text/html"})
-    with pytest.raises(BotChallengeBlockedError, match=r"^Falcao bloqueou a requisição .*CloudFront") as erro:
+    with pytest.raises(BotChallengeBlockedError) as erro:
         verificar_resposta(resp)
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("Falcao", resp.url, "CloudFront")
+    # O 403 do CloudFront é o bloqueio do IP: a mensagem é a padrão, testada no core.
+    assert erro.value.args == BotChallengeBlockedError("Falcao", resp.url, bot_manager="CloudFront").args
 
 
 def test_verificar_resposta_403_json_vira_busca_recusada():
@@ -331,7 +276,8 @@ def test_verificar_resposta_outro_400_json_vira_busca_recusada_com_a_mensagem():
     assert (erro.value.mensagem_do_portal, erro.value.tribunal, erro.value.pagina, erro.value.url) == (
         "Erro", "Falcao", 2, resp.url,
     )
-    # O texto interno do backend fica fora da mensagem, na resposta (CONTRIBUTING > Recusa e bloqueio do portal).
+    # O texto interno do backend fica fora da mensagem, na resposta
+    # (ficam no atributo da exceção, não na mensagem).
     assert "For input string" not in str(erro.value)
     assert erro.value.response is resp
     assert isinstance(erro.value, BuscaRecusadaError)
@@ -351,7 +297,7 @@ def test_verificar_resposta_le_o_corpo_do_400_uma_vez_so(mocker):
 
 
 @pytest.mark.parametrize(
-    "status,headers,corpo",
+    ("status", "headers", "corpo"),
     [
         (200, {}, b""),
         # 400 sem JSON, ou JSON sem as mensagens do backend: segue para o ``raise_for_status``.
@@ -375,7 +321,7 @@ def test_verificar_resposta_deixa_passar_o_resto(status, headers, corpo):
 
 
 @pytest.mark.parametrize(
-    "campos,esperado",
+    ("campos", "esperado"),
     [
         # Sem tribunal, a chave usa "?".
         ({"tipo": "SUMULA", "numero": "1", "id": 5}, "?-SUM-1"),
@@ -397,7 +343,31 @@ def test_tribunal_vem_do_documento_e_existe_mesmo_ausente():
     assert _documento("acordaos", tribunal="TRT2")["tribunal"] == "TRT2"
     sem = _documento("acordaos", numeroProcesso="1")
     assert sem["tribunal"] is None
-    assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"}
+    assert set(sem) == {
+        "processo", "colecao", "tribunal", "relator", "classe", "classe_sigla", "orgao_julgador", "inteiro_teor",
+    }
+
+
+@pytest.mark.parametrize(
+    ("campos", "orgao"),
+    [
+        pytest.param({"turma": "5ª Turma"}, "5ª Turma", id="acordao-turma"),
+        pytest.param({"orgaoJulgador": "Vice-Presidência Judicial"}, "Vice-Presidência Judicial", id="monocratica"),
+        pytest.param(
+            {"orgaoJulgador": "41", "orgaoJulgadorPorExtenso": "2ª Vara do Trabalho de Teresina"},
+            "2ª Vara do Trabalho de Teresina",
+            id="sentenca-codigo-e-nome",
+        ),
+        pytest.param({"orgaoJulgador": "41"}, None, id="so-o-codigo"),
+        pytest.param({}, None, id="sem-orgao"),
+    ],
+)
+def test_orgao_julgador_sai_da_chave_de_cada_colecao(campos, orgao):
+    """Cada coleção dá o órgão numa chave; o nome vence o código, e as chaves brutas ficam (#12)."""
+    documento = _documento("acordaos", **campos)
+
+    assert documento["orgao_julgador"] == orgao
+    assert {chave: documento[chave] for chave in campos} == campos
 
 
 def test_classe_do_documento_nao_e_sobrescrita():
@@ -429,3 +399,107 @@ def test_chave_do_documento_nao_depende_da_ordem_dos_campos():
 @pytest.mark.parametrize("doc", [None, "01/02/2024", ["01/02/2024"]])
 def test_data_juntada_de_quem_nao_e_documento_e_none(doc):
     assert data_juntada(doc) is None
+
+
+# Cópia de ``parse._CAMPOS_INTEIRO_TEOR`` de propósito: o teste não confere o parser com ele mesmo.
+_CAMPO_HTML = {
+    "acordaos": "textoAcordao",
+    "sentencas": "textoSentenca",
+    "decisoesmonocraticas": "conteudoDocumento",
+    "recursorevista": "textoRecursoRevista",
+}
+_CABECALHO_TRT = "PODER JUDICIÁRIO\nJUSTIÇA DO TRABALHO\nTRIBUNAL REGIONAL DO TRABALHO DA {}ª REGIÃO\n"
+
+
+class CasoInteiroTeor(NamedTuple):
+    """Uma decisão de um ``*_inteiro_teor_completo``, com o começo e o fim do texto (a assinatura)."""
+
+    colecao: str
+    comeco: str
+    fim: str
+    cenario: str = "inteiro_teor_completo"
+    indice: int = 0
+    com_imagem: bool = True
+
+
+_TEXTOS_INTEIROS = [
+    CasoInteiroTeor(
+        "acordaos", _CABECALHO_TRT.format(4),
+        # A composição da turma vem depois da assinatura.
+        "\nMARIA SILVANA ROTTA TEDESCO\nRelator\nVOTOS\nPARTICIPARAM DO JULGAMENTO:\n"
+        "DESEMBARGADORA MARIA SILVANA ROTTA TEDESCO (RELATORA)\nDESEMBARGADOR MANUEL CID JARDON\n"
+        "DESEMBARGADOR ROSIUL DE FREITAS AZAMBUJA",
+    ),
+    CasoInteiroTeor(
+        "acordaos", "A C Ó R D Ã O\n7ª Turma\nGMAAB/lt/cmt\nAGRAVO.",
+        "\nBrasília, 21 de fevereiro de 2024.\nFirmado por assinatura digital (MP 2.200-2/2001)\n"
+        "ALEXANDRE AGRA BELMONTE\nMinistro Relator",
+        cenario="tst_inteiro_teor_completo", com_imagem=False,
+    ),
+    CasoInteiroTeor(  # o HTML dentro de ``<![CDATA[...]]>``
+        "acordaos", "A C Ó R D Ã O\n2ª Turma\nGDCMRC/ita/mcb\nRECURSO DE REVISTA",
+        "\nBrasília, de de\nMARGARETH RODRIGUES COSTA\nDesembargadora Convocada Relatora",
+        cenario="tst_inteiro_teor_completo", indice=1, com_imagem=False,
+    ),
+    CasoInteiroTeor(
+        "sentencas", _CABECALHO_TRT.format(4),
+        "\nPORTO ALEGRE/RS, 01 de março de 2024.\nMARIANA VIEIRA DA COSTA\nJuíza do Trabalho Substituta",
+    ),
+    CasoInteiroTeor(
+        "decisoesmonocraticas", _CABECALHO_TRT.format(4),
+        "\nGRAMADO/RS, 01 de março de 2024.\nOSVALDO ANTONIO DA SILVA STOCHER\nJuiz do Trabalho Substituto",
+    ),
+    CasoInteiroTeor(
+        "recursorevista", _CABECALHO_TRT.format(3),
+        "\nBELO HORIZONTE/MG, 01 de março de 2024.\nSebastião Geraldo de Oliveira\nDesembargador do Trabalho",
+    ),
+]
+
+
+@pytest.mark.parametrize("caso", _TEXTOS_INTEIROS, ids=lambda c: f"{c.colecao}-{c.cenario}-{c.indice}")
+def test_inteiro_teor_vai_do_cabecalho_a_assinatura(caso):
+    """O texto inteiro, do cabeçalho à assinatura, sem HTML e sem as imagens em base64 (#1331)."""
+    pagina = _sample(caso.colecao, caso.cenario)
+    html = pagina["documentos"][caso.indice][_CAMPO_HTML[caso.colecao]]
+    assert "[truncado]" not in html
+    assert ("data:image" in html) is caso.com_imagem
+
+    doc = parse_documentos(pagina, caso.colecao)[caso.indice]
+
+    texto = doc["inteiro_teor"]
+    assert texto.startswith(caso.comeco)
+    assert texto.endswith(caso.fim)
+    assert not any(marca in texto for marca in ("<", ">", "base64", "&nbsp;", "{"))
+    assert doc[_CAMPO_HTML[caso.colecao]] == html  # o campo bruto, em HTML, continua na saída
+
+
+def test_ementa_dentro_de_cdata_sai_sem_o_cdata():
+    """Parte dos acórdãos do TST traz a ementa, como o texto, dentro de ``<![CDATA[...]]>``."""
+    pagina = _sample("acordaos", "tst_inteiro_teor_completo")
+    assert pagina["documentos"][1]["ementa"].startswith("<![CDATA[")
+
+    ementa = parse_documentos(pagina, "acordaos")[1]["ementa"]
+
+    assert ementa.startswith("RECURSO DE REVISTA DO RECLAMADO")
+    assert ementa.endswith("\nRecurso de revista não conhecido.")
+
+
+def test_inteiro_teor_das_monocraticas_nao_e_o_texto_anonimizado():
+    """``textoDocumentoAnonim`` troca nomes por ``____`` e separa a pontuação; ``inteiro_teor`` vem do HTML."""
+    doc = parse_documentos(_sample("decisoesmonocraticas", "inteiro_teor_completo"), "decisoesmonocraticas")[0]
+    assert "____" in doc["textoDocumentoAnonim"]
+    assert "____" not in doc["inteiro_teor"]
+    assert "Paulo Roberto Pelissari\nAssistente de Diretor de Secretaria" in doc["inteiro_teor"]
+
+
+@pytest.mark.parametrize("colecao", list(_CAMPO_HTML))
+@pytest.mark.parametrize("html", [None, "", "<p> </p>"])
+def test_inteiro_teor_vazio_ou_ausente_vira_none(colecao, html):
+    campos = {} if html is None else {_CAMPO_HTML[colecao]: html}
+    assert _documento(colecao, **campos)["inteiro_teor"] is None
+
+
+def test_precedentes_nao_tem_inteiro_teor():
+    """``precedentes`` traz enunciados de súmulas e OJs, e não decisões."""
+    docs = parse_documentos(_sample("precedentes"), "precedentes")
+    assert not any("inteiro_teor" in d for d in docs)

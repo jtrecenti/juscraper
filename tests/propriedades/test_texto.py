@@ -7,7 +7,7 @@ import re
 from hypothesis import given
 from hypothesis import strategies as st
 
-from juscraper.core.parse_utils import clean_html, html_para_texto, normalizar_texto
+from juscraper.common.texto import clean_html, html_para_texto, normalizar_texto
 
 _SUJEIRA = ("\r", "\xa0", "\xad", "\u200b", "‌", "‍")
 _TEXTO_SUJO = st.lists(st.one_of(st.characters(), st.sampled_from(["\r\n", *_SUJEIRA, "\n"]))).map("".join)
@@ -76,7 +76,7 @@ def test_conteudo_que_o_navegador_nao_mostra_nao_vaza(molde: str, escondido: str
 
 @given(st.integers(min_value=0, max_value=999), st.sampled_from(["<", "< ", "<=", "<<"]))
 def test_sinal_de_menor_que_nao_abre_tag_fica(numero: int, sinal: str) -> None:
-    """``"(<18 anos)"`` fica como está: só ``<`` seguido de letra, ``/`` ou ``!`` abre tag (e98acfe6)."""
+    """``"(<18 anos)"`` fica como está: só ``<`` seguido de letra, ``/``, ``!`` ou ``?`` e letra abre tag (e98acfe6)."""
     texto = f"(idade {sinal}{numero} anos)"
     assert clean_html(texto) == " ".join(texto.split())
 

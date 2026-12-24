@@ -1,9 +1,9 @@
-"""Testes para ``juscraper.utils.logging_cfg.redact_headers``.
+"""Testes para ``juscraper.common.logging_cfg.redact_headers``.
 
 Garante que o helper de redacao mascara credenciais (Authorization, Cookie,
 etc.) antes de irem para log, sem mutar o dict original (hardening #270).
 """
-from juscraper.utils.logging_cfg import redact_headers
+from juscraper.common.logging_cfg import redact_headers
 
 
 def test_redige_authorization_case_insensitive():

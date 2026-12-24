@@ -16,28 +16,25 @@ The contract registers a single response for each kind of request;
 ``responses`` reuses registered responses across calls by default, so
 the ementa GETs (×N) all share one fixture.
 """
-import re
-
 import pandas as pd
 import pytest
 import requests
 import responses
-from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
-from tests._helpers import chamadas_para, load_sample, query_param_subset_matcher, url_enviada
+from tests._helpers import chamadas_para, load_sample, query_param_subset_matcher, trocar, url_enviada
+from tests.tjpr._cjsg_contract import CJSG_MIN_COLUMNS
 from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
 
-CJSG_MIN_COLUMNS = {"processo", "orgao_julgador", "relator", "data_julgamento", "ementa"}
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 
 @responses.activate
-def test_cjsg_typical_com_paginacao(mocker):
-    """Two-page query exercises ``pageNumber=1`` and ``pageNumber=2``."""
-    mocker.patch("time.sleep")
+def test_cjsg_ementa_completa_sem_o_menu_nem_a_nota_do_portal():
+    """A ementa truncada vem inteira de ``visualizarDecisao.do``, sem o que o portal põe em volta."""
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
@@ -45,16 +42,6 @@ def test_cjsg_typical_com_paginacao(mocker):
 
     df = jus.scraper("tjpr").cjsg("dano moral", paginas=range(1, 3))
 
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    # 50 linhas por página, das quais 10 são da Corte IDH e ficam de fora.
-    assert len(df) == 80
-    assert df["processo"].notna().all(), "processo nulo em alguma linha"
-    # Nestes samples, só as linhas da Corte IDH vinham sem processo.
-    assert (df["processo"] != "").all(), "processo vazio: linha da Corte IDH no resultado?"
-    assert df["processo"].nunique() > 1, (
-        "todos os processos iguais — paginação suspeita"
-    )
     # A ementa completa vem de ``visualizarDecisao.do``; ``pesquisa.do``
     # devolvia a página do portal, com o menu da intranet no lugar da ementa.
     assert not df["ementa"].str.contains("Intranet|Leia mais|Erro ao buscar").any()
@@ -66,31 +53,12 @@ def test_cjsg_typical_com_paginacao(mocker):
 
 
 @responses.activate
-def test_cjsg_single_page(mocker):
-    """Busca real de página única ("quilombola", 5 resultados judiciais)."""
-    mocker.patch("time.sleep")
-    add_home()
-    add_search_page("quilombola", 1, "cjsg/single_page.html")
-    add_ementa_completa()
-
-    df = jus.scraper("tjpr").cjsg("quilombola", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) == 5
-    assert df["processo"].notna().all(), "processo nulo em alguma linha"
-    # Nestes samples, só as linhas da Corte IDH vinham sem processo.
-    assert (df["processo"] != "").all(), "processo vazio: linha da Corte IDH no resultado?"
-
-
-@responses.activate
-def test_cjsg_paginas_none_pagina_unica_baixa_so_a_primeira(mocker):
+def test_cjsg_paginas_none_pagina_unica_baixa_so_a_primeira():
     """``paginas=None`` numa busca de página única lê "Última" desativada e para na página 1.
 
     Além da home e da página 1, as únicas requisições são os GETs de ementa
     completa das linhas com "Leia mais...", que ``cjsg_parse`` dispara.
     """
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("quilombola", 1, "cjsg/single_page.html")
     add_ementa_completa()
@@ -103,31 +71,16 @@ def test_cjsg_paginas_none_pagina_unica_baixa_so_a_primeira(mocker):
 
 
 @responses.activate
-def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
+def test_cjsg_paginas_none_sem_contagem_levanta():
     """Primeira página sem a contagem de registros não informa o total: levanta, nunca estima.
 
     A contagem "N registro(s) encontrado(s)" é a fonte do total; sem ela,
     ``paginas=None`` baixava uma página só em silêncio. O erro sai depois da
     home e da primeira página, antes de qualquer outra.
     """
-    mocker.patch("time.sleep")
     add_home()
-    contagem = re.compile(r"[0-9]+ registro\(s\) encontrado\(s\)")
     html = load_sample("tjpr", "cjsg/results_normal_page_01.html")
-    assert len(contagem.findall(html)) == 2
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        body=contagem.sub("", html),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[
-            query_param_subset_matcher({"actionType": "pesquisar"}),
-            urlencoded_params_matcher(
-                build_cjsg_form_body(InputCJSGTJPR(pesquisa="dano moral"), page=1), allow_blank=True,
-            ),
-        ],
-    )
+    add_search_page("dano moral", 1, body=trocar(html, "410614 registro(s) encontrado(s)", "", vezes=2))
 
     with pytest.raises(ValueError, match="não traz a contagem"):
         jus.scraper("tjpr").cjsg("dano moral", paginas=None)
@@ -136,20 +89,7 @@ def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
 
 
 @responses.activate
-def test_cjsg_no_results(mocker):
-    """Zero-hit query returns an empty DataFrame."""
-    mocker.patch("time.sleep")
-    add_home()
-    add_search_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjsg/no_results.html")
-
-    df = jus.scraper("tjpr").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
-
-
-@responses.activate
-def test_cjsg_ementa_completa_5xx_persistente(mocker):
+def test_cjsg_ementa_completa_5xx_persistente():
     """Falha persistente no fetch da ementa-completa nao derruba o DataFrame.
 
     Quando o GET ``visualizarDecisao.do?actionType=exibirTextoCompleto`` devolve 5xx em todas as
@@ -163,7 +103,6 @@ def test_cjsg_ementa_completa_5xx_persistente(mocker):
     ``RequestException``, capturada) e o novo regime via ``HTTPScraper``
     (``RetryExhaustedError``, que **nao** herda de ``RequestException``).
     """
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("quilombola", 1, "cjsg/single_page.html")
     responses.add(
@@ -204,14 +143,7 @@ def _pagina_que_estoura_o_prazo(pesquisa: str, pagina: int) -> None:
     add_home()
     if pagina > 1:
         add_search_page(pesquisa, 1, "cjsg/results_normal_page_01.html")
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        body=requests.ReadTimeout("prazo estourado"),
-        match=[urlencoded_params_matcher(
-            build_cjsg_form_body(InputCJSGTJPR(pesquisa=pesquisa), page=pagina), allow_blank=True,
-        )],
-    )
+    add_search_page(pesquisa, pagina, body=requests.ReadTimeout("prazo estourado"))
 
 
 @responses.activate
@@ -275,9 +207,8 @@ def test_cjsg_falha_na_primeira_pagina_levanta_a_excecao_original():
 
 
 @responses.activate
-def test_cjsg_pagina_repetida_sai_uma_vez(mocker):
+def test_cjsg_pagina_repetida_sai_uma_vez():
     """A página pedida duas vezes sai num pedido só."""
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
 
@@ -304,7 +235,7 @@ def test_cjsg_paginas_explicitas_cortadas_ao_total(caplog):
     assert "TJPR: página 9000 fora do intervalo 1-8213" in caplog.text
 
 
-# --- Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta) ---
+# --- Conferência de cada resposta ---
 
 
 @pytest.mark.parametrize(
@@ -319,13 +250,12 @@ def test_cjsg_paginas_explicitas_cortadas_ao_total(caplog):
     ],
 )
 @responses.activate
-def test_cjsg_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
+def test_cjsg_pagina_2_reprovada_guarda_a_pagina_1(pagina_2, mensagem):
     """A página 2 que não passa na conferência é uma falha como a HTTP: a 1 fica no parcial.
 
     Antes, as três entravam no resultado: a intranet e a vazia como páginas
     sem linhas, a repetida como página nova.
     """
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 2, pagina_2)
@@ -341,9 +271,8 @@ def test_cjsg_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
 
 
 @responses.activate
-def test_cjsg_pagina_1_que_nao_e_a_de_resultados_levanta(mocker):
+def test_cjsg_pagina_1_que_nao_e_a_de_resultados_levanta():
     """A página da intranet no lugar da página 1: antes, a contagem ausente levantava ``ValueError`` genérico."""
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 1, "cjsg/pagina_intranet.html")
 

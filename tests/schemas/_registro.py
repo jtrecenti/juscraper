@@ -2,7 +2,7 @@
 
 Os mapas ``EXPECTED_*`` ligam cada endpoint publico ``(sigla, endpoint)`` ao seu
 schema ``Input*`` ou ``Output*``. A manutencao e explicita de proposito:
-:mod:`tests.schemas.test_schema_coverage` reprova endpoint implementado sem
+:mod:`tests.schemas.test_schema_coverage_gates` reprova endpoint implementado sem
 entrada e entrada sem endpoint, e os demais testes de ``tests/schemas`` derivam
 os casos daqui.
 
@@ -14,9 +14,10 @@ from __future__ import annotations
 import importlib
 import inspect
 import pkgutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import date
 from functools import cache
+from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple, get_args, get_origin
 
@@ -26,40 +27,41 @@ from pydantic import BaseModel
 import juscraper
 import juscraper.aggregators
 import juscraper.courts
-from juscraper.core.lote import DownloadEmLote
+from juscraper.utils.lote import DownloadEmLote
+from tests._tooling import carregar_script
+
+_TABELA_COBERTURA = carregar_script(
+    "tabela_cobertura", Path(__file__).resolve().parents[2] / "scripts" / "tabela_cobertura.py"
+)
 
 _LOOKUP = (
     "devolve a tabela de codigos do formulario do portal; so recebe um literal "
-    "(``grau``, ``tribunal``), e um ``Input*`` seria cerimonia sem validacao (refs #228)"
+    "(``grau``, ``tribunal``), e um ``Input*`` seria cerimonia sem validacao (refs #228); "
+    "``listar_facetas_eproc`` valida os filtros pelos schemas do ``cjpg`` e do ``cjsg``"
 )
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 
-#: Metodos publicos que nao pedem schema, por ``Classe.metodo`` da classe que os
-#: define, com o motivo. Os demais metodos publicos implementados
-#: (:func:`endpoints_publicos`) precisam de entrada em ``EXPECTED_*_SCHEMAS``.
+#: Downloads do documento de uma linha ja coletada: os unicos nomes de
+#: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
+DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_peca", "baixar_sentenca")
+
+#: Metodos publicos que nao pedem schema, pelo nome, com o motivo. A chave e o nome
+#: e nao a classe que define o metodo: o nome tem o mesmo papel em toda a
+#: biblioteca, e mover o metodo de classe (para um mixin, por exemplo) nao muda
+#: nada aqui. As listas de valores e a configuracao vem da lista unica de
+#: auxiliares de ``scripts/tabela_cobertura.py``; a autenticacao, auxiliar la, tem
+#: schema. Os demais metodos publicos implementados (:func:`endpoints_publicos`)
+#: precisam de entrada em ``EXPECTED_*_SCHEMAS``.
 FORA_DO_REGISTRO: dict[str, str] = {
-    "EsajSearchScraper.listar_classes": _LOOKUP,
-    "EsajSearchScraper.listar_assuntos": _LOOKUP,
-    "EsajSearchScraper.listar_orgaos": _LOOKUP,
-    "EsajCjpgScraper.listar_varas": _LOOKUP,
-    "TSEScraper.listar_classes": _LOOKUP,
-    "TSEScraper.listar_eleicoes": _LOOKUP,
-    "TSEScraper.listar_normas": _LOOKUP,
-    "TSEScraper.listar_relatores": _LOOKUP,
-    "EsajAcordaoScraper.baixar_acordao_por_processo": _DOCUMENTO,
-    "EsajAcordaoCjsgScraper.baixar_acordao": _DOCUMENTO,
-    "EsajSentencaScraper.baixar_sentenca": _DOCUMENTO,
-    "TSEScraper.baixar_inteiro_teor": _DOCUMENTO,
-    "STMScraper.baixar_inteiro_teor": _DOCUMENTO,
-    "TJSPScraper.set_method": _CONFIGURACAO,
-    "TJSPScraper.set_download_path": _CONFIGURACAO,
-    "TJPEScraper.set_download_path": _CONFIGURACAO,
+    **dict.fromkeys(_TABELA_COBERTURA.LISTAS_DE_VALORES, _LOOKUP),
+    **dict.fromkeys(_TABELA_COBERTURA.CONFIGURACAO, _CONFIGURACAO),
+    **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
 }
 
-#: Tribunais com download em lote (``juscraper.core.lote.baixar_em_lote``), nos mapas de Input e de Output.
+#: Tribunais com download em lote (``juscraper.utils.lote.baixar_em_lote``), nos mapas de Input e de Output.
 _COM_BAIXAR_ACORDAOS = ("tjce", "tjms", "tjsp")
-_COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjsp")
+_COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjal", "tjam", "tjsp")
 _COM_BAIXAR_SENTENCAS = ("tjms", "tjsp")
 
 # (tribunal_code_lowercase, endpoint_name) -> (module_path, class_name)
@@ -77,12 +79,16 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # TJSP
     ("tjsp", "cjsg"): ("juscraper.courts.tjsp.schemas", "InputCJSGTJSP"),
     ("tjsp", "cjpg"): ("juscraper.courts.tjsp.schemas", "InputCJPGTJSP"),
-    ("tjsp", "cpopg"): ("juscraper.courts.tjsp.schemas", "InputCPOPGTJSP"),
+    ("tjsp", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
+    ("tjac", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
+    ("tjal", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
+    ("tjam", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
+    ("tjce", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
+    ("tjms", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjsp", "cposg"): ("juscraper.courts.tjsp.schemas", "InputCPOSGTJSP"),
     # TJMS herda o cjpg do TJSP (``_esaj/cjpg.py``), com o mesmo schema (#487).
     ("tjms", "cjpg"): ("juscraper.courts._esaj.schemas", "InputCJPGEsaj"),
     # Demais tribunais
-    ("tjap", "cjsg"): ("juscraper.courts.tjap.schemas", "InputCJSGTJAP"),
     ("tjba", "cjsg"): ("juscraper.courts.tjba.schemas", "InputCJSGTJBA"),
     ("tjdft", "cjsg"): ("juscraper.courts.tjdft.schemas", "InputCJSGTJDFT"),
     ("tjes", "cjsg"): ("juscraper.courts.tjes.schemas", "InputCJSGTJES"),
@@ -111,6 +117,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjsc", "cjsg"): ("juscraper.courts.tjsc.schemas", "InputCJSGTJSC"),
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "InputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "InputCJPGTJTO"),
+    ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "InputBaixarAcordaosTJTO"),
     ("tjto", "cjsg_ementa"): (
         "juscraper.courts.tjto.schemas",
         "InputCjsgEmentaTJTO",
@@ -131,7 +138,9 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # Busca de jurisprudencia do STF (acordaos e monocraticas).
     ("stf", "listar_decisoes"): ("juscraper.courts.stf.schemas", "InputListarDecisoesSTF"),
     ("stf", "contar_decisoes"): ("juscraper.courts.stf.schemas", "InputContarDecisoesSTF"),
-    # Downloads em lote (``juscraper.core.lote.baixar_em_lote``). Acordao:
+    ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "InputListarPecasSTF"),
+    ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "InputBaixarPecasSTF"),
+    # Downloads em lote (``juscraper.utils.lote.baixar_em_lote``). Acordao:
     # ``baixar_acordaos`` pelo ``cd_acordao`` (``_esaj/acordao_cjsg.py``) e
     # ``baixar_acordaos_por_processo`` pela movimentacao (``_esaj/acordao.py``),
     # com a mesma assinatura.
@@ -145,6 +154,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         ("juscraper.courts._esaj.schemas", "InputBaixarSentencasEsaj"),
     ),
     ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "InputBaixarInteirosTeoresTSE"),
+    ("tse", "cjsg"): ("juscraper.courts.tse.schemas", "InputCJSGTSE"),
 }
 
 # Agregadores sao mapeados separadamente porque os endpoints fogem do
@@ -159,10 +169,6 @@ EXPECTED_AGGREGATOR_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         "InputContarProcessosDataJud",
     ),
     ("jusbr", "auth"): ("juscraper.aggregators.jusbr.schemas", "InputAuthJusBR"),
-    ("jusbr", "auth_firefox"): (
-        "juscraper.aggregators.jusbr.schemas",
-        "InputAuthFirefoxJusBR",
-    ),
     ("jusbr", "auth_govbr"): ("juscraper.aggregators.jusbr.schemas", "InputAuthGovbrJusBR"),
     ("jusbr", "cpopg"): ("juscraper.aggregators.jusbr.schemas", "InputCPOPGJusBR"),
     ("jusbr", "download_documents"): (
@@ -198,11 +204,15 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjce", "cjsg"): ("juscraper.courts._esaj.schemas", "OutputCJSGEsaj"),
     ("tjms", "cjsg"): ("juscraper.courts._esaj.schemas", "OutputCJSGEsaj"),
     ("tjsp", "cjsg"): ("juscraper.courts.tjsp.schemas", "OutputCJSGTJSP"),
-    ("tjsp", "cjpg"): ("juscraper.courts._esaj.schemas", "OutputCJPGEsaj"),
-    ("tjsp", "cpopg"): ("juscraper.courts.tjsp.schemas", "OutputCPOPGTJSP"),
+    ("tjsp", "cjpg"): ("juscraper.courts.tjsp.schemas", "OutputCJPGTJSP"),
+    ("tjsp", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
+    ("tjac", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
+    ("tjal", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
+    ("tjam", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
+    ("tjce", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
+    ("tjms", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjsp", "cposg"): ("juscraper.courts.tjsp.schemas", "OutputCPOSGTJSP"),
     ("tjms", "cjpg"): ("juscraper.courts._esaj.schemas", "OutputCJPGEsaj"),
-    ("tjap", "cjsg"): ("juscraper.courts.tjap.schemas", "OutputCJSGTJAP"),
     ("tjba", "cjsg"): ("juscraper.courts.tjba.schemas", "OutputCJSGTJBA"),
     ("tjdft", "cjsg"): ("juscraper.courts.tjdft.schemas", "OutputCJSGTJDFT"),
     ("tjes", "cjsg"): ("juscraper.courts.tjes.schemas", "OutputCJSGTJES"),
@@ -231,6 +241,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjsc", "cjsg"): ("juscraper.courts.tjsc.schemas", "OutputCJSGTJSC"),
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "OutputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "OutputCJPGTJTO"),
+    ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "OutputBaixarAcordaosTJTO"),
     ("trf1", "cpopg"): ("juscraper.courts.trf1.schemas", "OutputCpopgTRF1"),
     ("trf1", "cposg"): ("juscraper.courts.trf1.schemas", "OutputCposgTRF1"),
     ("trf3", "cpopg"): ("juscraper.courts.trf3.schemas", "OutputCpopgTRF3"),
@@ -242,6 +253,8 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("trf6", "cpopg"): ("juscraper.courts.trf6.schemas", "OutputCpopgTRF6"),
     ("stf", "listar_decisoes"): ("juscraper.courts.stf.schemas", "OutputListarDecisoesSTF"),
     ("stf", "contar_decisoes"): ("juscraper.courts.stf.schemas", "OutputContarDecisoesSTF"),
+    ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "OutputListarPecasSTF"),
+    ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "OutputBaixarPecasSTF"),
     # Downloads em lote: as colunas da tabela de entrada (herdadas do Output do
     # cjsg/cjpg), mais a do caminho e ``motivo_falha``.
     **dict.fromkeys(
@@ -254,10 +267,12 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         ("juscraper.courts.tjsp.schemas", "OutputBaixarAcordaosTJSP"),
     ),
     **dict.fromkeys(
-        [(sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS],
+        [(sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS if sigla != "tjsp"],
         ("juscraper.courts._esaj.schemas", "OutputBaixarSentencasEsaj"),
     ),
+    ("tjsp", "baixar_sentencas"): ("juscraper.courts.tjsp.schemas", "OutputBaixarSentencasTJSP"),
     ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "OutputBaixarInteirosTeoresTSE"),
+    ("tse", "cjsg"): ("juscraper.courts.tse.schemas", "OutputCJSGTSE"),
 }
 
 EXPECTED_AGGREGATOR_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
@@ -367,7 +382,7 @@ def metodos_publicos(cls: type) -> dict[str, str]:
 
 @cache
 def lote_do_endpoint(raspador: type, endpoint: str) -> DownloadEmLote | None:
-    """O :class:`~juscraper.core.lote.DownloadEmLote` que o metodo usa, se o endpoint e download em lote.
+    """O :class:`~juscraper.utils.lote.DownloadEmLote` que o metodo usa, se o endpoint e download em lote.
 
     Le os nomes globais que o codigo do metodo carrega (``co_names``), e nao o
     texto: o nome citado so em docstring ou comentario nao conta.
@@ -389,8 +404,8 @@ def endpoints_publicos(cls: type) -> list[str]:
     metodos = metodos_publicos(cls)
     return sorted(
         nome
-        for nome, chave in metodos.items()
-        if chave not in FORA_DO_REGISTRO
+        for nome in metodos
+        if nome not in FORA_DO_REGISTRO
         and not (nome.endswith(("_download", "_parse")) and nome.rsplit("_", 1)[0] in metodos)
     )
 
@@ -443,14 +458,19 @@ def modulos_de_schemas() -> Iterator[ModuleType]:
     return modulos("schemas")
 
 
-def schemas_definidos() -> list[type[BaseModel]]:
-    """Todo modelo pydantic definido (nao so importado) num modulo de schemas, em ordem estavel."""
+def modelos_definidos(mods: Iterable[ModuleType]) -> list[type[BaseModel]]:
+    """Todo modelo pydantic definido (nao so importado) nos modulos, em ordem estavel."""
     return [
         obj
-        for mod in modulos_de_schemas()
+        for mod in mods
         for obj in vars(mod).values()
         if inspect.isclass(obj) and issubclass(obj, BaseModel) and obj.__module__ == mod.__name__
     ]
+
+
+def schemas_definidos() -> list[type[BaseModel]]:
+    """Todo modelo pydantic definido (nao so importado) num modulo de schemas, em ordem estavel."""
+    return modelos_definidos(modulos_de_schemas())
 
 
 def parametros_explicitos(metodo: Callable[..., object]) -> set[str]:

@@ -1,87 +1,16 @@
-"""Exige que exemplos ``>>>`` das docstrings fiquem na seção ``Examples: Exemplo``.
+"""Casos de regressão do parser Google. A varredura do pacote fica em test_docstring_griffe."""
 
-O quartodoc usa o parser Google do griffe. Só a palavra-chave ``Examples``
-produz ``DocstringSectionExamples``, que o renderer publica como bloco
-``python``; o texto depois dos dois-pontos vira o título da seção, por isso
-``Examples: Exemplo`` sai com cabeçalho em português. Com ``Exemplo:``, o
-griffe cria uma admonition, o quartodoc repassa a descrição crua e o Pandoc lê
-cada ``>>>`` como três citações aninhadas, colando o código num parágrafo. O
-mesmo acontece com ``>>>`` em texto livre ou no cabeçalho NumPy
-``Examples``/``--------``, que o parser Google não reconhece.
-"""
-
-import ast
+import inspect
 
 import griffe
 import pytest
 
-from tests._api_publicada import pacote as carregar_pacote
-from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
-
-CABECALHO = "Examples: Exemplo"
-_NOS_COM_DOCSTRING = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+from tests._docstring_griffe import _motivo_dos_exemplos
 
 
-def _recuo(linha: str) -> int:
-    return len(linha) - len(linha.lstrip())
-
-
-def _linhas_sem_margem(texto: str) -> list[str]:
-    """Remove a margem comum preservando a posição de cada linha.
-
-    ``inspect.cleandoc`` descarta as linhas em branco iniciais, o que desloca
-    o número de linha quando as aspas triplas de abertura ficam sozinhas. Aqui a
-    linha ``i`` continua correspondendo à linha ``lineno + i`` do arquivo.
-    """
-    linhas = texto.expandtabs().splitlines()
-    if not linhas:
-        return []
-    margem = min((_recuo(linha) for linha in linhas[1:] if linha.strip()), default=0)
-    return [linhas[0].strip(), *(linha[margem:] for linha in linhas[1:])]
-
-
-def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:
-    """Lista ``(deslocamento, motivo)`` para cada violação da convenção."""
-    linhas = _linhas_sem_margem(texto)
-    problemas = []
-    for i, linha in enumerate(linhas):
-        if linha.strip() == CABECALHO and (i + 1 == len(linhas) or not linhas[i + 1].strip()):
-            # O griffe recusa a seção quando há linha em branco logo abaixo
-            # do título, e o conteúdo volta a ser texto livre.
-            problemas.append((i, f"linha em branco ou fim logo abaixo de {CABECALHO!r}"))
-        if not linha.lstrip().startswith(">>>"):
-            continue
-        recuo = _recuo(linha)
-        dono = next(
-            (anterior for anterior in reversed(linhas[:i]) if anterior.strip() and _recuo(anterior) < recuo),
-            None,
-        )
-        if dono != CABECALHO:
-            problemas.append((i, f"'>>>' fora de {CABECALHO!r} (seção: {dono!r})"))
-    return problemas
-
-
-def _violacoes_do_pacote() -> list[str]:
-    violacoes = []
-    for relativo, arvore in arvores_do_pacote().items():
-        for no in nos_da_arvore(arvore):
-            if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
-                continue
-            primeiro = no.body[0]
-            if not (
-                isinstance(primeiro, ast.Expr)
-                and isinstance(primeiro.value, ast.Constant)
-                and isinstance(primeiro.value.value, str)
-            ):
-                continue
-            for deslocamento, motivo in problemas_da_docstring(primeiro.value.value):
-                caminho = f"src/juscraper/{relativo}"
-                violacoes.append(f"{caminho}:{primeiro.value.lineno + deslocamento}: {motivo}")
-    return violacoes
-
-
-def test_exemplos_do_pacote_ficam_na_secao_examples():
-    assert _violacoes_do_pacote() == []
+def problemas_da_docstring(texto: str) -> str | None:
+    doc = griffe.Docstring(inspect.cleandoc(texto), parser="google")
+    return _motivo_dos_exemplos(doc.value, doc.parsed)
 
 
 @pytest.mark.parametrize(
@@ -113,36 +42,4 @@ def test_forma_canonica_passa_com_continuacao_saida_e_linha_em_branco():
         "    See also:\n"
         "        :meth:`listar_processos`.\n    "
     )
-    assert problemas_da_docstring(docstring) == []
-
-
-def test_griffe_le_a_forma_canonica_como_secao_de_exemplos_com_titulo_em_portugues():
-    """Amarra a convenção ao parser real que o quartodoc usa."""
-    secoes = griffe.Docstring(
-        "Resumo.\n\nExamples: Exemplo\n    >>> import juscraper as jus\n", parser="google"
-    ).parsed
-    exemplos = [secao for secao in secoes if isinstance(secao, griffe.DocstringSectionExamples)]
-    assert len(exemplos) == 1
-    assert exemplos[0].title == "Exemplo"
-    assert [tipo.value for tipo, _ in exemplos[0].value] == ["examples"]
-
-
-def test_griffe_nao_deixa_exemplo_fora_de_secao_de_exemplos_no_pacote():
-    """Confere no parser real o que o teste por ``ast`` aproxima."""
-    pacote = carregar_pacote()
-    violacoes = []
-    pendentes: list[griffe.Object] = [pacote]
-    while pendentes:
-        objeto = pendentes.pop()
-        pendentes.extend(membro for membro in objeto.members.values() if not isinstance(membro, griffe.Alias))
-        if objeto.docstring is None:
-            continue
-        for secao in objeto.docstring.parsed:
-            if isinstance(secao, griffe.DocstringSectionExamples):
-                if secao.title != "Exemplo":
-                    violacoes.append(f"{objeto.path}: título {secao.title!r}")
-                continue
-            texto = secao.value if isinstance(secao.value, str) else getattr(secao.value, "description", "")
-            if any(linha.lstrip().startswith(">>>") for linha in str(texto).splitlines()):
-                violacoes.append(f"{objeto.path}: '>>>' em {type(secao).__name__}")
-    assert violacoes == []
+    assert problemas_da_docstring(docstring) is None

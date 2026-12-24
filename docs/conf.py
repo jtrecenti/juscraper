@@ -1,0 +1,206 @@
+"""Configuração do Sphinx do site da documentação (https://jtrecenti.github.io/juscraper/).
+
+As páginas escritas à mão ficam em ``docs/*.md`` (MyST, o Markdown do Sphinx);
+a referência, a página de cada tribunal e o corpo da página de filtros são
+gerados do código a cada build por ``docs/_gerar.py``. Para ver o site
+enquanto edita, veja ``CONTRIBUTING.md`` > **Documentação**.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Protocol
+
+AQUI = Path(__file__).resolve().parent
+RAIZ = AQUI.parent
+sys.path.insert(0, str(AQUI))
+sys.path.insert(0, str(RAIZ))
+
+import _gerar  # noqa: E402 - depende do sys.path acima
+
+_gerar.gerar_tudo()
+
+project = "juscraper"
+author = "Julio Trecenti"
+copyright = "2025, Julio Trecenti"
+language = "pt_BR"
+
+extensions = [
+    "sphinx.ext.autodoc",
+    "sphinx.ext.napoleon",
+    "sphinx.ext.intersphinx",
+    "sphinxcontrib.autodoc_pydantic",
+    "sphinxcontrib.mermaid",
+    "sphinx_copybutton",
+    "sphinx_design",
+    "myst_nb",
+    # Para assistentes de IA: llms.txt, llms-full.txt e uma versão .md de cada página (página "Usar com IA").
+    "sphinx_llm.txt",
+    "sphinx_sitemap",
+    "sphinxext.opengraph",
+    # O .nojekyll, para o GitHub Pages servir as pastas que começam com "_" (_static, _sources).
+    "sphinx.ext.githubpages",
+]
+
+# --- páginas ---------------------------------------------------------------------
+root_doc = "index"
+# ``_gerado/`` só entra por ``{include}`` nas páginas; ``captcha/`` e ``status/`` são lidos no GitHub.
+exclude_patterns = ["_build", "_gerado", "captcha", "status", "**/.ipynb_checkpoints", "README.md"]
+myst_enable_extensions = ["colon_fence", "deflist", "fieldlist", "attrs_inline"]
+# Âncora de cada título até o nível 3, sem acento: "Onde rodar" vira #onde-rodar.
+myst_heading_anchors = 3
+
+
+# Pelo caminho, e não pela função: o Sphinx guarda a configuração em cache, e só função
+# importável de um módulo sobrevive ao pickle.
+myst_heading_slug_func = "_gerar.ancora"
+# Os notebooks têm as saídas gravadas e não rodam de novo no build.
+nb_execution_mode = "off"
+nb_merge_streams = True
+
+# --- docstrings -------------------------------------------------------------------
+napoleon_google_docstring = True
+napoleon_numpy_docstring = False
+napoleon_use_rtype = False
+napoleon_attr_annotations = True
+# `Attributes:` vira lista de campos: como diretiva `.. attribute::`, repetiria a entrada que o
+# autodoc já faz da propriedade de mesmo nome (o `resultado` do ColetaParcialError).
+napoleon_use_ivar = True
+# Seções próprias do projeto: ``Avisos:`` com o estilo de "Warns" e os aliases como parâmetros.
+napoleon_custom_sections = [
+    ("Avisos", "Warns"),
+    ("Aliases deprecados", "params_style"),
+    ("Exemplo", "Examples"),
+]
+
+# O autodoc-pydantic (sem manutenção desde 2024) só reconhece os modelos com o autodoc de antes do
+# Sphinx 9; sem isto, os schemas saem como classes comuns, sem a lista de campos.
+autodoc_use_legacy_class_based = True
+autodoc_member_order = "bysource"
+autodoc_typehints = "description"
+autodoc_typehints_format = "short"
+autodoc_class_signature = "separated"
+autodoc_default_options = {"members": True, "show-inheritance": True}
+
+# --- schemas pydantic ----------------------------------------------------------------
+autodoc_pydantic_model_show_json = False
+autodoc_pydantic_model_show_config_summary = False
+autodoc_pydantic_model_show_validator_summary = False
+autodoc_pydantic_model_show_validator_members = False
+# O resumo dos campos mostra o tipo depois da validação, que engana (``classe (str | None)``
+# aceita lista); a linha de cada campo mostra o tipo declarado.
+autodoc_pydantic_model_show_field_summary = False
+autodoc_pydantic_model_member_order = "bysource"
+autodoc_pydantic_field_list_validators = False
+autodoc_pydantic_field_show_constraints = True
+
+# --- referências cruzadas ---------------------------------------------------------------
+intersphinx_mapping = {
+    "python": ("https://docs.python.org/3", None),
+    "pandas": ("https://pandas.pydata.org/docs/", None),
+    "pydantic": ("https://docs.pydantic.dev/latest/", None),
+    "requests": ("https://requests.readthedocs.io/en/latest/", None),
+}
+# Sem ``nitpicky``: as docstrings citam classes internas (as bases das famílias, os mixins dos
+# schemas), que ficam fora da referência e saem como código, sem link. O que o ``-W`` do CI
+# reprova é o resto: link entre páginas, âncora que não existe, índice e docstring malformados.
+nitpicky = False
+
+# --- diagramas ------------------------------------------------------------------------
+# O Mermaid desenha no navegador e troca de cores com o modo claro ou escuro do tema (sem
+# ``theme`` aqui, que travaria a troca); ``loose`` deixa os nós do diagrama de cada tribunal
+# virarem links para a referência.
+mermaid_init_config = {"startOnLoad": False, "securityLevel": "loose"}
+mermaid_height = "auto"
+mermaid_fullscreen = False
+
+# --- busca, compartilhamento e IA ------------------------------------------------------
+# Sem ``{link}``, o ``language = "pt_BR"`` poria "pt_BR/" em toda URL do sitemap.
+sitemap_url_scheme = "{link}"
+ogp_site_url = "https://jtrecenti.github.io/juscraper/"
+ogp_site_name = "juscraper"
+# A imagem de pré-visualização gerada pede o matplotlib, que o extra docs não instala.
+ogp_social_cards = {"enable": False}
+llms_txt_full_build = True
+llms_txt_description = (
+    "Biblioteca Python que coleta jurisprudência, processos e documentos de tribunais brasileiros "
+    "e de bases nacionais do Judiciário (DataJud, PDPJ, Jus.br), devolvendo tabelas do pandas. "
+    'Ponto de entrada: juscraper.scraper("<sigla>"), por exemplo jus.scraper("tjsp").cjsg("dano moral").'
+)
+# O Markdown para IAs guarda o fonte do que ele não sabe converter (diagramas Mermaid, cartões),
+# em vez de omitir em silêncio.
+llms_txt_preserve_unknown_nodes = True
+llms_txt_suppress_unknown_node_warnings = True
+
+# --- HTML ------------------------------------------------------------------------------------
+html_theme = "furo"
+html_title = "juscraper"
+html_static_path = ["_static"]
+html_css_files = ["juscraper.css"]
+html_baseurl = "https://jtrecenti.github.io/juscraper/"
+html_theme_options = {
+    "light_css_variables": {
+        "color-brand-primary": "#005f73",
+        "color-brand-content": "#005f73",
+    },
+    "dark_css_variables": {
+        "color-brand-primary": "#4fb3c8",
+        "color-brand-content": "#4fb3c8",
+    },
+    "source_repository": "https://github.com/jtrecenti/juscraper/",
+    "source_branch": "main",
+    "source_directory": "docs/",
+    "footer_icons": [
+        {
+            "name": "GitHub",
+            "url": "https://github.com/jtrecenti/juscraper",
+            "html": "GitHub",
+            "class": "",
+        },
+    ],
+}
+copybutton_prompt_text = r">>> |\.\.\. |\$ "
+copybutton_prompt_is_regexp = True
+
+
+# --- ganchos ---------------------------------------------------------------------------------
+
+#: Link Markdown escrito numa docstring: ``[texto](destino)``.
+_LINK_MD = re.compile(r"\[([^\]\n]+)\]\(([^)\s]+)\)")
+
+
+def _link_rst(casamento: re.Match[str]) -> str:
+    """Traduz o link Markdown da docstring para rST: a seção de filtros vira ``:ref:``, o resto, link comum."""
+    texto, destino = casamento.group(1), casamento.group(2)
+    if destino.startswith("../filtros.md#"):
+        return f":ref:`{texto} <{destino.split('#', 1)[1]}>`"
+    if destino.startswith("../") and ".md" in destino:
+        destino = destino.replace(".md", ".html", 1)
+    return f"`{texto} <{destino}>`__"
+
+
+def _docstring(*evento: Any) -> None:
+    """Ajusta a docstring antes do napoleon: título ``Examples: Exemplo`` e links em Markdown.
+
+    O evento ``autodoc-process-docstring`` passa seis argumentos; só o último,
+    a lista de linhas da docstring, importa aqui.
+    """
+    linhas: list[str] = evento[-1]
+    for i, original in enumerate(linhas):
+        titulo = original.strip() == "Examples: Exemplo"
+        linha = original.replace("Examples: Exemplo", "Exemplo:") if titulo else original
+        linhas[i] = _LINK_MD.sub(_link_rst, linha)
+
+
+class _App(Protocol):
+    """O pedaço de ``sphinx.application.Sphinx`` usado aqui."""
+
+    def connect(self, event: str, callback: Callable[..., None], priority: int = 500) -> int: ...
+
+
+def setup(app: _App) -> None:
+    """Liga o ajuste das docstrings antes do napoleon (prioridade 500)."""
+    app.connect("autodoc-process-docstring", _docstring, priority=400)

@@ -1,0 +1,140 @@
+"""Identidade da busca gravada no banco da retomada (:mod:`~juscraper.utils.pagination.retomada`).
+
+Tribunal, método e parâmetros validados; campos de lista de ids marcados com
+:class:`ImpressaoNaIdentidade` entram pelo sha256 da lista, e campos de
+caminho (:func:`campos_de_caminho`) entram normalizados em POSIX.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Iterable, Mapping
+from pathlib import PurePath
+from typing import TYPE_CHECKING, Any, get_args
+
+from .selecao import identificar_selecao
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel
+    from pydantic.fields import FieldInfo
+
+
+class ImpressaoNaIdentidade:
+    """Marca o campo que entra na identidade da busca só pelo sha256 da lista."""
+
+    @staticmethod
+    def no_campo(campo: FieldInfo) -> bool:
+        """``True`` se o campo do schema leva a marca."""
+        return any(isinstance(marca, ImpressaoNaIdentidade) for marca in campo.metadata)
+
+
+def impressao_dos_itens(itens: Iterable[object]) -> str:
+    """SHA-256 da lista de itens em JSON: identifica a lista e a ordem sem gravá-la inteira."""
+    return hashlib.sha256(json.dumps(list(itens), ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
+
+
+def _impressoes_marcadas(inp: BaseModel) -> dict[str, str | None]:
+    impressoes: dict[str, str | None] = {}
+    for nome, campo in type(inp).model_fields.items():
+        if not campo.exclude and ImpressaoNaIdentidade.no_campo(campo):
+            valor = getattr(inp, nome)
+            itens = [valor] if isinstance(valor, str) else valor
+            impressoes[nome] = None if valor is None else impressao_dos_itens(itens)
+    return impressoes
+
+
+def _tem_caminho(anotacao: object) -> bool:
+    if isinstance(anotacao, type) and issubclass(anotacao, PurePath):
+        return True
+    return any(_tem_caminho(arg) for arg in get_args(anotacao))
+
+
+def campos_de_caminho(modelo: type[BaseModel]) -> frozenset[str]:
+    """Campos de ``modelo`` que aceitam caminho (``str | Path``, como ``diretorio``)."""
+    return frozenset(nome for nome, campo in modelo.model_fields.items() if _tem_caminho(campo.annotation))
+
+
+def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> dict[str, Any]:
+    """Normaliza campos de caminho não vazios com ``PurePath(valor).as_posix()``."""
+    busca = identidade.get("busca")
+    if not isinstance(busca, dict):
+        return identidade
+    normalizados = {
+        nome: PurePath(valor).as_posix() for nome in campos if isinstance(valor := busca.get(nome), str) and valor
+    }
+    return {**identidade, "busca": {**busca, **normalizados}} if normalizados else identidade
+
+
+#: ``(tribunal, método)`` -> parâmetros que saíram da API, com o único valor que a pasta gravada antes da
+#: saída pode trazer na busca. É a migração das pastas do formato 1 (``FORMATO`` de :mod:`.retomada`):
+#: :func:`atualizar_busca_gravada` os tira da busca gravada antes da comparação, e a busca nova já não os
+#: grava. Sai inteira quando o formato mudar. O padrão que mudou entra aqui com o valor vazio e em
+#: :data:`CAMPOS_ACRESCENTADOS` com o padrão antigo: a pasta da busca sem o parâmetro vira a do padrão antigo.
+CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
+    # ``method`` do TJSP, que só aceitava ``"html"``, saiu depois da 0.7.0.
+    ("TJSP", "cpopg"): {"method": "html"},
+    ("TJSP", "cposg"): {"method": "html"},
+    # O ``tipo`` vazio do TJRO era só a ementa até a #1330; hoje é a ementa e o acórdão.
+    ("TJRO", "cjsg"): {"tipo": None},
+}
+
+
+_FILTROS_DO_EPROC_1G = dict.fromkeys(("assunto_eproc", "classe_eproc", "vara_eproc", "relator_eproc", "tipo_decisao"))
+_FILTROS_DO_EPROC_2G = dict.fromkeys(("assunto_eproc", "classe_eproc", "orgao_julgador_eproc", "relator_eproc"))
+
+#: ``(tribunal, método)`` -> parâmetros que entraram na API, com o valor que repete a busca de antes. A pasta
+#: gravada antes da entrada não os traz: :func:`atualizar_busca_gravada` os completa antes da comparação.
+#: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
+CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
+    # O TJRS só procurava na ementa até a 0.7.0.
+    ("TJRS", "cjsg"): {"buscar_em": "ementa"},
+    # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`.
+    ("TJRO", "cjsg"): {"tipo": ["EMENTA"]},
+    # Os filtros do eproc do TJSP, que a 0.7.0 não tinha; o schema público os leva também à pasta do eSAJ.
+    ("TJSP", "cjpg"): _FILTROS_DO_EPROC_1G,
+    ("TJSP", "cjpg_eproc"): _FILTROS_DO_EPROC_1G,
+    ("TJSP", "cjsg"): _FILTROS_DO_EPROC_2G,
+    ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
+    # O ``diretorio`` dos PDFs das monocráticas do TJRR, que entrou depois da 0.7.0.
+    ("TJRR", "cjsg"): {"diretorio": None},
+}
+
+
+def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
+    """A identidade ``gravada`` na pasta com os parâmetros de hoje.
+
+    Saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes, e entram os
+    :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
+    """
+    busca = gravada.get("busca")
+    if not isinstance(busca, dict):
+        return gravada
+    chave = (gravada.get("tribunal", ""), gravada.get("metodo", ""))
+    retirados = CAMPOS_RETIRADOS.get(chave, {})
+    mantidos = {campo: valor for campo, valor in busca.items() if campo not in retirados or valor != retirados[campo]}
+    return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}
+
+
+def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
+    """``None`` se ``gravada == atual``; senão, os parâmetros que diferem para a mensagem."""
+    if gravada == atual:
+        return None
+    campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
+    busca_gravada, busca_atual = gravada.get("busca", {}), atual.get("busca", {})
+    campos += sorted(
+        chave for chave in busca_gravada.keys() | busca_atual.keys()
+        if busca_gravada.get(chave) != busca_atual.get(chave)
+    )
+    return "parâmetros que diferem: " + ", ".join(campos) if campos else "formato diferente"
+
+
+def identidade_da_busca(
+    inp: BaseModel, *, tribunal: str, metodo: str, extra: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Identidade canônica da busca: tribunal, método e parâmetros validados, sem ``retomada``."""
+    extra = {**_impressoes_marcadas(inp), **(extra or {})}
+    tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
+    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas, *extra})
+    busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
+    busca.update(extra)
+    return normalizar_caminhos({"tribunal": tribunal, "metodo": metodo, "busca": busca}, campos_de_caminho(type(inp)))

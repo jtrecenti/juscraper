@@ -13,7 +13,8 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.common.cnj import format_cnj
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, causa_original
 from tests._helpers import load_sample
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
@@ -63,7 +64,7 @@ def _assert_cursor_chain(calls: list[dict[str, Any]]) -> None:
 def test_range_com_inicio_maior_percorre_prefixo_e_descarta(monkeypatch):
     calls = _install_pages(monkeypatch, [_page(page) for page in range(1, 6)])
 
-    df = jus.scraper("datajud", verbose=0).listar_processos(
+    df = jus.scraper("datajud").listar_processos(
         tribunal="TJSP",
         paginas=range(3, 6),
         tamanho_pagina=10,
@@ -85,7 +86,7 @@ def test_range_com_passo_retorna_apenas_paginas_pedidas(monkeypatch):
 
     monkeypatch.setattr(datajud_client, "parse_datajud_api_response", tracked_parse)
 
-    df = jus.scraper("datajud", verbose=0).listar_processos(
+    df = jus.scraper("datajud").listar_processos(
         tribunal="TJSP",
         paginas=range(3, 6, 2),
         tamanho_pagina=10,
@@ -108,7 +109,7 @@ def test_paginas_invalidas_falham_antes_do_http(monkeypatch, paginas):
     monkeypatch.setattr(datajud_client, "call_datajud_api", unexpected_call)
 
     with pytest.raises(ValidationError, match="paginas"):
-        jus.scraper("datajud", verbose=0).listar_processos(
+        jus.scraper("datajud").listar_processos(
             tribunal="TJSP",
             paginas=paginas,
             tamanho_pagina=10,
@@ -119,7 +120,7 @@ def test_lista_esparsa_devolve_so_as_paginas_pedidas(monkeypatch):
     """Como no PDPJ: o cursor percorre de 1 a 5, e só as páginas 3 e 5 voltam."""
     calls = _install_pages(monkeypatch, [_page(page) for page in range(1, 6)])
 
-    df = jus.scraper("datajud", verbose=0).listar_processos(
+    df = jus.scraper("datajud").listar_processos(
         tribunal="TJSP",
         paginas=[5, 3, 5],
         tamanho_pagina=10,
@@ -131,17 +132,17 @@ def test_lista_esparsa_devolve_so_as_paginas_pedidas(monkeypatch):
 
 def test_falha_posterior_retorna_resultados_parciais(monkeypatch):
     sample = json.loads(load_sample("datajud", "listar_processos/results_normal_page_01.json"))
-    processos_sample = [hit["_source"]["numeroProcesso"] for hit in sample["hits"]["hits"]]
+    processos_sample = [format_cnj(hit["_source"]["numeroProcesso"]) for hit in sample["hits"]["hits"]]
     calls = _install_pages(monkeypatch, [sample, None])
 
     with pytest.raises(ColetaParcialError, match=r"página 2.*Resultados parciais") as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(
+        jus.scraper("datajud").listar_processos(
             tribunal="TJSP",
             paginas=range(1, 4),
             tamanho_pagina=10,
         )
 
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == processos_sample
+    assert exc_info.value.resultado["processo"].tolist() == processos_sample
     assert len(exc_info.value.resultado) == 10
     assert len(exc_info.value.falhas) == 1
     assert len(calls) == 2
@@ -150,14 +151,14 @@ def test_falha_posterior_retorna_resultados_parciais(monkeypatch):
 def test_pagina_que_repete_a_anterior_levanta_com_as_anteriores(monkeypatch):
     """O cursor que não avança devolve a mesma página (sample real): sem ``paginas``, a coleta não terminaria."""
     sample = json.loads(load_sample("datajud", "listar_processos/results_normal_page_01.json"))
-    processos_sample = [hit["_source"]["numeroProcesso"] for hit in sample["hits"]["hits"]]
+    processos_sample = [format_cnj(hit["_source"]["numeroProcesso"]) for hit in sample["hits"]["hits"]]
     calls = _install_pages(monkeypatch, [sample, sample])
 
     with pytest.raises(ColetaParcialError, match=r"página 2 da busca devolveu o mesmo cursor") as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", paginas=[1, 2], tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", paginas=[1, 2], tamanho_pagina=10)
 
-    assert isinstance(exc_info.value.__cause__, PaginaInesperadaError)
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == processos_sample
+    assert isinstance(causa_original(exc_info.value), PaginaInesperadaError)
+    assert exc_info.value.resultado["processo"].tolist() == processos_sample
     assert len(calls) == 2
 
 
@@ -166,7 +167,7 @@ def test_lista_de_cnjs_usa_alias_e_filtro_especificos(monkeypatch):
     cnj_tjac = "00033258820148010001"
     cnj_tjsp = "01234567820238260001"
 
-    df = jus.scraper("datajud", verbose=0).listar_processos(
+    df = jus.scraper("datajud").listar_processos(
         numero_processo=[cnj_tjac, cnj_tjsp],
         paginas=1,
         tamanho_pagina=10,

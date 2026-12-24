@@ -1,0 +1,37 @@
+/* Ajustes do tema furo para o site do juscraper. */
+
+/* Diagramas Mermaid centralizados e com respiro. */
+pre.mermaid,
+div.mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0;
+  background: transparent;
+}
+
+/* Os nós do diagrama de cada tribunal são links para a referência. */
+.mermaid .clickable {
+  cursor: pointer;
+}
+
+/* Prints dos sites: moldura leve, para separar da página. */
+figure img {
+  border: 1px solid var(--color-background-border);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+figure figcaption {
+  font-size: 0.9em;
+  color: var(--color-foreground-secondary);
+}
+
+/* Cartões da página inicial. */
+.sd-card-title {
+  font-weight: 600;
+}
+
+/* Tabelas largas (cobertura, filtros) rolam na horizontal em telas pequenas. */
+.table-wrapper {
+  overflow-x: auto;
+}

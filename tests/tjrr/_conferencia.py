@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from juscraper.courts.tjrr.download import _extract_cdata, _get_total_pages
-from tests._conferencia import CasoDeConferencia, texto_do_sample, trocar
+from tests._conferencia import CasoDeConferencia, mutacao_que_troca, texto_do_sample
 from tests.tjrr._helpers import get_datatable_id
 
 CASOS = (
@@ -18,7 +18,7 @@ CASOS = (
     CasoDeConferencia(
         "página 2 sem o update da tabela de acórdãos",
         texto_do_sample("tjrr", "cjsg/step_03_pagina_02.xml"),
-        trocar('<update id="formPesquisa:', '<update id="outroForm:'),
+        mutacao_que_troca('<update id="formPesquisa:', '<update id="outroForm:'),
         lambda xml: _extract_cdata(xml, get_datatable_id(), 2),
     ),
 )

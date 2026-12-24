@@ -1,4 +1,4 @@
-"""Data informada pelo usuário: um caminho só, pelos helpers de ``utils/params.py``.
+"""Data informada pelo usuário: um caminho só, pelos helpers de ``common/datas.py``.
 
 A conversão sai por ``coerce_brazilian_date`` (ou ``to_br_date``, que a
 embrulha) e ``ler_data_usuario``; a validação, por ``validate_intervalo_datas``,
@@ -32,6 +32,7 @@ from tests._ast_do_pacote import (
     nome_chamado,
     nos_com_escopo,
 )
+from tests._tooling import exigir_sem_sobra
 
 _AREAS = ("courts/", "aggregators/")
 _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
@@ -39,14 +40,12 @@ _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
 # (arquivo, escopo) que podem ler data com ``strptime``/``fromisoformat`` ou
 # escrever ``DD/MM/AAAA`` sem os helpers: nenhum lê a data crua do usuário.
 PERMITIDOS = {
-    # Data do portal (ISO na resposta) escrita na tabela.
-    ("courts/_pje_api/parse.py", "_data_iso_para_br"),
-    # Instante de referência que a própria coleta gravou no checkpoint (as janelas o pydantic lê como ``date``).
-    ("courts/stf/_checkpoint.py", "Checkpoint._carregar_manifesto"),
     # Limites da agregação devolvida pelo portal.
     ("courts/stf/_coleta.py", "_bound"),
     # Limites das janelas filhas que a própria coleta gravou na pasta da retomada (``AAAA-MM-DD``).
     ("courts/stf/_coleta.py", "Janela.da_chave"),
+    # Os dias que a coleta do eproc do TJSP gravou na pasta da retomada (``AAAA-MM-DD``): pedaços e fim fixado.
+    ("courts/tjsp/eproc/coleta.py", "dia_da_pasta"),
 }
 
 
@@ -75,7 +74,8 @@ def _reconversao(no: ast.AST) -> bool:
     )
 
 
-def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
+def _violacoes(arvores: dict[str, ast.Module], a_mao: set[tuple[str, str]] | None = None) -> list[str]:
+    """O que reprova; ``a_mao`` recebe o ``(arquivo, escopo)`` de cada leitura ou escrita à mão, permitida ou não."""
     violacoes = []
     for caminho, arvore in arvores.items():
         if not caminho.startswith(_AREAS):
@@ -85,6 +85,8 @@ def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
             local = f"src/juscraper/{caminho}:{getattr(no, 'lineno', '?')} em {escopo}"
             permitido = (caminho, escopo) in PERMITIDOS
             nome = nome_chamado(no)
+            if a_mao is not None and (_escrita_a_mao(no) or nome in _LEITORES_A_MAO):
+                a_mao.add((caminho, escopo))
             if _escrita_a_mao(no) and not permitido:
                 violacoes.append(f"{local}: escreve DD/MM/AAAA à mão; use to_br_date")
             if nome in _LEITORES_A_MAO and not permitido:
@@ -103,10 +105,12 @@ def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
 
 
 def test_data_do_usuario_so_pelos_helpers():
-    violacoes = _violacoes(arvores_do_pacote())
+    a_mao: set[tuple[str, str]] = set()
+    violacoes = _violacoes(arvores_do_pacote(), a_mao)
     assert violacoes == [], (
-        "Data do usuário convertida ou validada fora dos helpers de juscraper.utils.params:\n" + "\n".join(violacoes)
+        "Data do usuário convertida ou validada fora dos helpers de juscraper.common.datas:\n" + "\n".join(violacoes)
     )
+    exigir_sem_sobra("PERMITIDOS", PERMITIDOS, a_mao)
 
 
 # Os contornos que esta regra substituiu, como estavam no código.
@@ -115,7 +119,7 @@ _ANTIGOS = {
 def _validar_data(valor, nome):
     datetime.strptime(cast(str, valor), _FORMATO_BACKEND)
 ''',
-    "courts/stf/_input.py": '''
+    "courts/stf/client.py": '''
 def search_input(schema, method, pesquisa, kwargs):
     dates = {k: coerce_brazilian_date(v, schema.BACKEND_DATE_FORMAT) for k, v in dates.items()}
     validate_intervalo_datas(inicio if inicio is not None else fim, fim, formato=schema.BACKEND_DATE_FORMAT)
@@ -157,8 +161,8 @@ def test_regra_pega_os_contornos_antigos():
         "_validar_data: lê data com strptime; use converter_intervalo_usuario ou ler_data_usuario",
         "search_input: converte e valida à mão; use converter_intervalo_usuario",
         "_to_tjmt_date: lê data com fromisoformat; use converter_intervalo_usuario ou ler_data_usuario",
-        "_InputFiltrosDataJud._validar_formato_datas: lê data com fromisoformat; "
-        "use converter_intervalo_usuario ou ler_data_usuario",
+        ("_InputFiltrosDataJud._validar_formato_datas: lê data com fromisoformat; "
+        "use converter_intervalo_usuario ou ler_data_usuario"),
         "cjsg_download: reconverte a data do schema; declare o formato no BACKEND_DATE_FORMAT",
         "Collection._input_date: lê data com strptime; use converter_intervalo_usuario ou ler_data_usuario",
         "_br_date: escreve DD/MM/AAAA à mão; use to_br_date",

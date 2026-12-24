@@ -9,7 +9,10 @@ from xml.sax.saxutils import quoteattr
 
 import pytest
 
+from tests._tooling import carregar_script, executar_main
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "integration_report.py"
+MODULO = carregar_script("integration_report_relatorio", SCRIPT)
 EXECUCAO = "https://example.invalid/execucao/1"
 FALHA_TJSP = "tests.tjsp.test_cjsg_integration::test_busca"
 FALHA_TJRS = "tests.tjrs.test_cjsg::test_busca"
@@ -30,9 +33,22 @@ def falha(mensagem="AssertionError: coluna ausente"):
 
 
 def executar(*argumentos):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), *argumentos], check=False, capture_output=True, text=True,
+    return executar_main(MODULO.main, SCRIPT, *argumentos)
+
+
+def test_cli_relatorio_executa_em_subprocesso(tmp_path):
+    """Prova de entrada CLI: o script ainda gera o relatório em processo separado."""
+    junit = gravar_junit(tmp_path / "integracao.xml", [("tests.tjac.test_cjsg", "test_ok", "")])
+    resultado = subprocess.run(
+        [
+            sys.executable, str(SCRIPT), "relatorio", "--execucao", EXECUCAO, "--data", "2026-10-14",
+            "--suite", f"integração={junit}",
+            "--corpo", str(tmp_path / "corpo.md"), "--comentario", str(tmp_path / "comentario.md"),
+        ],
+        check=False, capture_output=True, encoding="utf-8",
     )
+    assert resultado.returncode == 0, resultado.stderr
+    assert "Nenhuma falha nesta execução." in (tmp_path / "corpo.md").read_text(encoding="utf-8")
 
 
 def relatorio(pasta, suites, anterior=None):
@@ -257,8 +273,8 @@ MENSAGEM_NBMAKE = (
         (MENSAGEM_NBMAKE, "ValueError: portal fora"),
         ("-" * 75 + "\n\nRuntimeError: kernel morreu", "RuntimeError: kernel morreu"),
         (
-            "A cell timed out while it was being executed, after 300 seconds.\n"
-            "The message was: Cell execution timed out.",
+            ("A cell timed out while it was being executed, after 300 seconds.\n"
+            "The message was: Cell execution timed out."),
             "A cell timed out while it was being executed, after 300 seconds.",
         ),
     ],

@@ -30,7 +30,9 @@ LOGGER = logging.getLogger("juscraper.teste")
         pytest.param(
             erro_de_gravacao(OSError(errno.ENOSPC, "No space left on device")), "erro_de_gravacao", id="disco-cheio"
         ),
-        pytest.param(BotChallengeBlockedError("TRF5", "bloqueado"), "bloqueio_anti_bot", id="bloqueio"),
+        pytest.param(
+            BotChallengeBlockedError("TRF5", "bloqueado", bot_manager="Akamai"), "bloqueio_anti_bot", id="bloqueio"
+        ),
     ],
 )
 def test_encerrar_pecas_tira_o_motivo_da_excecao(exc, motivo, caplog):
@@ -119,7 +121,7 @@ def test_baixar_pecas_segue_depois_da_peca_que_falha(tmp_path, caplog):
 def test_baixar_pecas_para_no_bloqueio_e_no_erro_ao_gravar(tmp_path):
     """O bloqueio ao pedir e o erro ao gravar encerram a peça da vez e as seguintes, sem pedi-las."""
     arquivo = tmp_path / "arquivo"
-    arquivo.write_text("")
+    arquivo.write_text("", encoding="utf-8")
     pedidas: list[str] = []
 
     pecas = [
@@ -130,7 +132,11 @@ def test_baixar_pecas_para_no_bloqueio_e_no_erro_ao_gravar(tmp_path):
     bloqueio = baixar_pecas(
         None,
         [
-            Peca("x", tmp_path / "x.pdf", _pedir(erro=BotChallengeBlockedError("TRF5", "bloqueado"))),
+            Peca(
+                "x",
+                tmp_path / "x.pdf",
+                _pedir(erro=BotChallengeBlockedError("TRF5", "bloqueado", bot_manager="Akamai")),
+            ),
             Peca("y", tmp_path / "y.pdf", _pedir()),
         ],
         rotulo="TRF5, processo 2", logger=LOGGER,
@@ -251,7 +257,7 @@ def test_encerramento_deixa_em_pecas_as_seguintes_que_ja_estao_no_destino(tmp_pa
     pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")
     (tmp_path / "b.pdf").write_bytes(pdf)
     pecas: list[Peca | dict[str, Any]] = [
-        Peca("a", tmp_path / "a.pdf", _pedir(erro=BotChallengeBlockedError("TRF1", "bloqueado"))),
+        Peca("a", tmp_path / "a.pdf", _pedir(erro=BotChallengeBlockedError("TRF1", "bloqueado", bot_manager="Akamai"))),
         Peca("b", tmp_path / "b.pdf", _pedir()),
         Peca("c", tmp_path / "c.pdf", _pedir()),
     ]

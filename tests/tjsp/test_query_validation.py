@@ -15,9 +15,11 @@ from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
 class TestCJPGQueryValidation:
-    """The public scraper entry point (``TJSPScraper.cjpg_download``) is the
-    single validation boundary; the internal ``cjpg_download`` helper trusts
-    its input (see :mod:`juscraper.courts._esaj.cjpg_download`)."""
+    """The public entry point is the single validation boundary.
+
+    The public scraper entry point is ``TJSPScraper.cjpg_download``; the internal ``cjpg_download`` helper trusts
+    its input (see :mod:`juscraper.courts._esaj.cjpg_download`).
+    """
 
     def test_scraper_rejects_long_query(self, tmp_path):
         scraper = jus.scraper("tjsp", download_path=str(tmp_path))

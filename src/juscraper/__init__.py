@@ -1,4 +1,4 @@
-"""Interface pública do juscraper: ``jus.scraper(<sigla>, **kwargs)``.
+"""Interface pública do juscraper: ``jus.scraper(<sigla>, **kwargs)`` e ``jus.cjsg(<siglas>, <pesquisa>)``.
 
 A implementação de cada raspador fica em:
 
@@ -8,10 +8,16 @@ A implementação de cada raspador fica em:
 from __future__ import annotations
 
 from importlib import import_module
-from importlib.metadata import version
 from typing import TYPE_CHECKING, Any, Literal, overload
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from datetime import date
+    from pathlib import Path
+
+    import numpy as np
+    import pandas as pd
+
     from juscraper.aggregators.comunica_cnj.client import ComunicaCNJScraper
     from juscraper.aggregators.datajud.client import DatajudScraper
     from juscraper.aggregators.falcao.client import FalcaoScraper
@@ -22,7 +28,6 @@ if TYPE_CHECKING:
     from juscraper.courts.tjac.client import TJACScraper
     from juscraper.courts.tjal.client import TJALScraper
     from juscraper.courts.tjam.client import TJAMScraper
-    from juscraper.courts.tjap.client import TJAPScraper
     from juscraper.courts.tjba.client import TJBAScraper
     from juscraper.courts.tjce.client import TJCEScraper
     from juscraper.courts.tjdft.client import TJDFTScraper
@@ -54,7 +59,6 @@ _SCRAPERS: dict[str, str] = {
     "tjac":  "juscraper.courts.tjac.client:TJACScraper",
     "tjal":  "juscraper.courts.tjal.client:TJALScraper",
     "tjam":  "juscraper.courts.tjam.client:TJAMScraper",
-    "tjap":  "juscraper.courts.tjap.client:TJAPScraper",
     "tjce":  "juscraper.courts.tjce.client:TJCEScraper",
     "tjms":  "juscraper.courts.tjms.client:TJMSScraper",
     "tjsp":  "juscraper.courts.tjsp.client:TJSPScraper",
@@ -90,6 +94,58 @@ _SCRAPERS: dict[str, str] = {
     "falcao": "juscraper.aggregators.falcao.client:FalcaoScraper",
 }
 
+_SEM_RASPADOR: dict[str, str] = {
+    "tjap": (
+        "O juscraper não tem mais raspador do TJAP: a busca de jurisprudência do Tucujuris "
+        "(consultar-jurisprudencia) exige um token do Cloudflare Turnstile, validado no "
+        "servidor, e o desafio pede o clique de uma pessoa, também num navegador controlado por "
+        "automação; sem o token, o portal responde 'A verificação de segurança falhou' "
+        "(revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjap_captcha.md "
+        "e na issue #279."
+    ),
+    "tjma": (
+        "O juscraper não tem raspador do TJMA: a busca de jurisprudência do Jurisconsult "
+        "(apijuris.tjma.jus.br) exige um captcha de texto e um token do Google reCAPTCHA v2, os dois "
+        "validados no servidor, e o reCAPTCHA mostra o desafio de imagens também num navegador "
+        "controlado por automação; sem o token, a API responde 'captcha_not_provided' "
+        "(revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjma_captcha.md "
+        "e na issue #375."
+    ),
+    "tjse": (
+        "O juscraper não tem raspador do TJSE: a busca de jurisprudência do portal "
+        "(consultarJurisprudencia.tjse) exige um token do Cloudflare Turnstile, validado no "
+        "servidor, e o desafio pede o clique de uma pessoa, também num navegador controlado por "
+        "automação; sem o token, o portal responde 'Captcha inválido' (revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md "
+        "e na issue #376."
+    ),
+    "trf2": (
+        "O juscraper não tem raspador do TRF2: a consulta processual pública do eproc (2º grau e "
+        "1º grau da JFRJ e da JFES) exige um token do Cloudflare Turnstile, validado no servidor, "
+        "e o desafio pede o clique de uma pessoa, também num navegador controlado por automação; "
+        "sem o token, o portal responde 'Código da imagem (captcha) incorreto' (revalidado em "
+        "10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf2_captcha.md "
+        "e na issue #373."
+    ),
+    "trf4": (
+        "O juscraper não tem raspador do TRF4: a consulta pública do eproc está desativada, e a "
+        "consulta processual unificada (consulta.trf4.jus.br, 2º grau e 1º grau do RS, de SC e do "
+        "PR) exige um token do Cloudflare Turnstile, validado no servidor, e o desafio pede o "
+        "clique de uma pessoa, também num navegador controlado por automação; com token inválido, "
+        "o portal responde 'Captcha inválido' (revalidado em 10/12/2026). "
+        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf4_captcha.md "
+        "e na issue #374."
+    ),
+}
+"""Siglas de tribunais que o juscraper não cobre por bloqueio do portal, com o motivo.
+
+``scraper()`` levanta ``ValueError`` com esse motivo, em vez da mensagem genérica de sigla
+desconhecida.
+"""
+
 
 # Uma overload por sigla de `_SCRAPERS`, para o verificador de tipos de quem usa a
 # biblioteca inferir a classe em `jus.scraper("tjrn")`. O teste
@@ -104,10 +160,6 @@ def scraper(sigla: Literal["tjal"], *args: Any, **kwargs: Any) -> TJALScraper: .
 
 @overload
 def scraper(sigla: Literal["tjam"], *args: Any, **kwargs: Any) -> TJAMScraper: ...
-
-
-@overload
-def scraper(sigla: Literal["tjap"], *args: Any, **kwargs: Any) -> TJAPScraper: ...
 
 
 @overload
@@ -246,7 +298,7 @@ def scraper(sigla: Literal["falcao"], *args: Any, **kwargs: Any) -> FalcaoScrape
 # `BaseScraper` não declara `cjsg`/`cpopg`, e tipá-lo como retorno faria o mypy recusar
 # `jus.scraper(sigla).cjsg(...)` com sigla em variável.
 @overload
-def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any: ...  # noqa: ANN401
+def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any: ...  # noqa: ANN401 - fallback Any, ver acima
 
 
 def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
@@ -264,7 +316,9 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
             :class:`~juscraper.courts.tjsp.client.TJSPScraper` para ``"tjsp"``.
 
     Raises:
-        ValueError: Quando a sigla não corresponde a nenhum raspador.
+        ValueError: Quando a sigla não corresponde a nenhum raspador. Para
+            tribunal sem raspador por captcha do portal (TJAP, TJMA, TJSE, TRF2, TRF4), a
+            mensagem diz o motivo.
         TypeError: Quando o construtor do raspador não aceita um dos
             argumentos repassados.
 
@@ -274,6 +328,8 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
         >>> jusbr = jus.scraper("jusbr")
     """
     sigla = sigla.lower()
+    if sigla in _SEM_RASPADOR:
+        raise ValueError(_SEM_RASPADOR[sigla])
     if sigla not in _SCRAPERS:
         raise ValueError(
             f"Scraper '{sigla}' not supported. Available: {', '.join(_SCRAPERS)}"
@@ -284,5 +340,117 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
     return cls(*args, **kwargs)
 
 
-__version__ = version("juscraper")
-__all__ = ["scraper"]
+def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são a assinatura da API
+    tribunais: str | Iterable[str],
+    pesquisa: str,
+    *,
+    paginas: int | np.integer | list | range | None = None,
+    data_julgamento_inicio: str | date | None = None,
+    data_julgamento_fim: str | date | None = None,
+    data_publicacao_inicio: str | date | None = None,
+    data_publicacao_fim: str | date | None = None,
+    retomada: str | Path | None = None,
+) -> pd.DataFrame:
+    """Busca jurisprudência em vários tribunais e junta os resultados numa tabela.
+
+    Chama o ``cjsg`` de cada tribunal, um por vez, na ordem pedida, com os
+    mesmos parâmetros, e junta as tabelas. A coluna ``tribunal`` diz de onde
+    veio cada linha. Cada portal mantém o próprio escopo de decisões, o próprio
+    tamanho de página e a própria sintaxe de ``pesquisa``: veja a página
+    [Buscar em vários tribunais](../varios-tribunais.md).
+
+    Só os parâmetros que querem dizer o mesmo em todo tribunal são aceitos.
+    ``classe``, ``relator`` e ``orgao_julgador`` ficam de fora: o mesmo nome
+    recebe o código de uma lista no eSAJ, o nome em outros portais e uma lista
+    de nomes no TJMG. Para eles, chame o ``cjsg`` de cada tribunal e junte as
+    tabelas com ``pd.concat``.
+
+    O TJGO e o TSE abrem o Chrome da máquina; ``jus.cjsg`` o fecha ao fim da
+    vez de cada um.
+
+    Antes do primeiro pedido, a chamada é conferida em todos os tribunais pelo
+    schema de cada um: o filtro que algum tribunal não tem, o termo que o
+    portal exige, o formato e a ordem das datas. As regras que o raspador só
+    confere na hora de baixar (no eSAJ, o período de publicação de até 1 ano
+    e ``paginas`` com período de julgamento de mais de 1 ano; a página além do
+    teto do portal) saem na vez do tribunal, antes do pedido dele, como falha
+    desse tribunal.
+
+    Args:
+        tribunais: Siglas de :func:`scraper` dos raspadores com ``cjsg``, como
+            ``"tjsp"`` ou ``["tjsp", "tjrj"]``. O STF e o Falcão buscam
+            jurisprudência por ``listar_decisoes`` e ficam de fora.
+        pesquisa: Termo de busca, enviado a cada portal como ele o recebe.
+        paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
+            página tem tamanho diferente em cada portal.
+        data_julgamento_inicio: Início do período de julgamento. O TJBA, o
+            TJGO, o TJMT e o TJRJ não têm o filtro.
+        data_julgamento_fim: Fim do período de julgamento.
+        data_publicacao_inicio: Início do período de publicação; o TJSP e
+            outros não têm o filtro.
+        data_publicacao_fim: Fim do período de publicação.
+        retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
+            com a sigla dele (``<retomada>/tjsp``); repetida a mesma chamada
+            com a mesma pasta, cada tribunal baixa só o que falta.
+
+    Returns:
+        Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
+            ordem, ``tribunal`` (a sigla em maiúsculas, como ``"TJSP"``),
+            ``processo``, ``data_julgamento``, ``data_publicacao``, ``classe``,
+            ``assunto``, ``orgao_julgador``, ``relator`` e ``ementa``, presentes mesmo quando
+            nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
+            vazias nas linhas dos outros. No TJRS, ``nome_tribunal``, como
+            no ``cjsg`` do TJRS, separa o Tribunal de Justiça, as Turmas
+            Recursais e o antigo Tribunal de Alçada.
+
+    Raises:
+        ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
+            ``cjsg``, filtro que algum tribunal pedido não tem (a mensagem diz
+            quais) ou chamada que o schema de algum tribunal recusa.
+        TypeError: ``tribunais`` vazio ou com item que não é texto.
+        ColetaParcialError: Algum tribunal falhou. Os demais são coletados
+            mesmo assim; ``.resultado`` traz a tabela dos que deram certo e o
+            parcial do que falhou no meio, e ``.falhas`` traz o erro de cada
+            tribunal, com a sigla numa nota.
+
+    Examples: Exemplo
+        >>> import juscraper as jus
+        >>> df = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", paginas=1)
+    """
+    # Importado só aqui: o ``import juscraper`` não leva o pandas.
+    cjsg_em_varios = import_module("juscraper.utils.varios_tribunais").cjsg_em_varios
+    filtros = {
+        "paginas": paginas,
+        "data_julgamento_inicio": data_julgamento_inicio,
+        "data_julgamento_fim": data_julgamento_fim,
+        "data_publicacao_inicio": data_publicacao_inicio,
+        "data_publicacao_fim": data_publicacao_fim,
+    }
+    tabela: pd.DataFrame = cjsg_em_varios(
+        scraper, tribunais, pesquisa, retomada, **{nome: valor for nome, valor in filtros.items() if valor is not None}
+    )
+    return tabela
+
+
+if TYPE_CHECKING:
+    from importlib import metadata
+
+    version = metadata.version
+    __version__: str
+else:
+    def __getattr__(nome: str) -> object:
+        """Adia a leitura dos metadados da distribuição até a consulta da versão."""
+        if nome not in {"__version__", "version"}:
+            raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+        versao = import_module("importlib.metadata").version
+        valor = versao("juscraper") if nome == "__version__" else versao
+        globals()[nome] = valor
+        return valor
+
+
+def __dir__() -> list[str]:
+    """Inclui os atributos de versão antes do primeiro acesso."""
+    return sorted({*globals(), "__version__", "version"})
+
+
+__all__ = ["cjsg", "scraper"]

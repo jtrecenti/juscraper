@@ -1,8 +1,7 @@
 """Testes de cobertura dos mapeamentos do DataJud (refs #56)."""
 import pytest
 
-from juscraper.aggregators.datajud.client import _resolve_cnj_alias
-from juscraper.aggregators.datajud.mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TRIBUNAL_TO_ALIAS
+from juscraper.aggregators.datajud.mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TRIBUNAL_TO_ALIAS, alias_do_cnj
 
 
 class TestIdJusticaTribunalToAlias:
@@ -30,9 +29,9 @@ class TestIdJusticaTribunalToAlias:
             alias = ID_JUSTICA_TRIBUNAL_TO_ALIAS[("6", f"{i:02d}")]
             assert alias.startswith("api_publica_tre-")
 
-    def test_tre_dft_alias_oficial(self):
-        # A wiki oficial do DataJud usa "tre-dft" (não "tre-df")
-        assert ID_JUSTICA_TRIBUNAL_TO_ALIAS[("6", "07")] == "api_publica_tre-dft"
+    def test_tre_df_usa_o_indice_que_existe(self):
+        """Conferido ao vivo em 22/12/2026: ``api_publica_tre-dft`` devolve 404, ``api_publica_tre-df`` responde."""
+        assert ID_JUSTICA_TRIBUNAL_TO_ALIAS[("6", "07")] == "api_publica_tre-df"
 
 
 class TestJusticaMilitarDaUniao:
@@ -49,9 +48,8 @@ class TestJusticaMilitarDaUniao:
 
 
 class TestTreDfAliasConveniencia:
-    def test_tre_df_resolve_para_dft(self):
-        # Sigla popular TRE-DF deve resolver para o alias oficial tre-dft
-        assert TRIBUNAL_TO_ALIAS["TRE-DF"] == "api_publica_tre-dft"
+    def test_tre_df_resolve_para_o_indice_tre_df(self):
+        assert TRIBUNAL_TO_ALIAS["TRE-DF"] == "api_publica_tre-df"
 
     def test_tre_df_e_tre_dft_apontam_pro_mesmo_alias(self):
         assert TRIBUNAL_TO_ALIAS["TRE-DF"] == TRIBUNAL_TO_ALIAS["TRE-DFT"]
@@ -65,9 +63,9 @@ class TestTribunalToAlias:
 
     def test_todos_tres(self):
         assert "TSE" in TRIBUNAL_TO_ALIAS
-        # 27 TREs (DFT é alias especial)
+        # 27 TREs
         ufs = [
-            "AC", "AL", "AM", "AP", "BA", "CE", "DFT", "ES", "GO",
+            "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO",
             "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR",
             "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO",
         ]
@@ -125,8 +123,10 @@ class TestCodigoDaUf:
             if justica != id_justica or codigo == "00":
                 continue
             uf = alias.removeprefix(prefixo)
+            # O índice do TJ do DF leva o "t" de Territórios (``tjdft``); o do TRE, não (``tre-df``).
+            uf = "dft" if uf == "df" else uf
             assert ID_JUSTICA_TRIBUNAL_TO_ALIAS[("8", codigo)] == f"api_publica_tj{uf}", (justica, codigo)
 
     def test_cnj_do_tjmg_consulta_o_indice_do_tjmg(self):
-        assert _resolve_cnj_alias("5000001-23.2024.8.13.0024") == ("api_publica_tjmg", "50000012320248130024")
-        assert _resolve_cnj_alias("1000001-23.2024.8.11.0041") == ("api_publica_tjmt", "10000012320248110041")
+        assert alias_do_cnj("5000001-23.2024.8.13.0024") == "api_publica_tjmg"
+        assert alias_do_cnj("1000001-23.2024.8.11.0041") == "api_publica_tjmt"

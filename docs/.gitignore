@@ -1,3 +1,7 @@
-/.quarto/
-# gerado pelo `quartodoc build`; o filtro interlinks o lê no `quarto render`
-/objects.json
+# Site gerado pelo sphinx-build
+/_build/
+# Páginas geradas do código a cada build por docs/_gerar.py
+/reference/
+/tribunais/
+/_gerado/
+/jupyter_execute/

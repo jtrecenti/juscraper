@@ -25,7 +25,6 @@ from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
 from juscraper.courts.stf.schemas import InputListarDecisoesSTF
 from juscraper.courts.stm.schemas import InputCJSGSTM
-from juscraper.courts.tjap.schemas import InputCJSGTJAP
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
@@ -40,6 +39,7 @@ from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from juscraper.courts.tjto.schemas import InputCJPGTJTO, InputCJSGTJTO
+from juscraper.courts.tse.schemas import InputCJSGTSE
 from juscraper.schemas.types import InteiroSemBool
 from tests.schemas._registro import schemas_mapeados
 
@@ -67,7 +67,11 @@ _LITERAL_CASES = [
     _literal(InputCJSGTJMG, "order_by", [0, "2"], [99]),
     _literal(InputCJSGTJMG, "tamanho_pagina", [10, 20, 50], [99]),
     _literal(InputCJSGTJMG, "pesquisar_por", ["ementa", "acordao"], ["texto"]),
-    _literal(InputCJSGTJGO, "id_area", [0, 1, 2, "2"], [99]),
+    # Os códigos do TJGO aceitam inteiro ou texto, como ids: ``bool`` e ``float`` ficam de fora.
+    _literal(InputCJSGTJGO, "id_area", [0, 1, 2, "2"], [99, True, 1.0]),
+    # Opções do seletor "Instância" do Projudi; 1, 2 e 3 eram aceitos até a 0.5.0.
+    _literal(InputCJSGTJGO, "id_instancia", [0, 15, 151, "0", "151"], [1, 2, "3", 16, 99, False, 15.0]),
+    _literal(InputCJSGTJGO, "id_serventia_subtipo", ["0", "14", "83", 0, 14], ["4", 99, True, " 14"]),
     _literal(InputCJSGTJPA, "sort_order", ["asc", "desc"], ["random"]),
     _literal(InputCJSGTJTO, "ordenacao", ["ASC", "DESC", "RELEV"], ["RANDOM"]),
     _literal(InputCJSGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
@@ -75,16 +79,11 @@ _LITERAL_CASES = [
     _literal(InputCJPGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
     _literal(InputCJSGTJBA, "ordenado_por", ["dataPublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     _literal(InputCJSGTJMT, "tipo_consulta", ["Acordao", "DecisaoMonocratica"], ["Decisao", "acordao"]),
-    _literal(InputCJSGTJAP, "orgao", ["0", "tj", "recursal"], ["1", "turma"]),
-    # "Unanime" sem acento era aceito até a 0.5.0; o portal o trata como "Maioria".
-    _literal(InputCJSGTJAP, "votacao", ["0", "Unânime", "Maioria"], ["Unanime", "unanime", "Empate"]),
     _literal(InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9]),
     _literal(InputCJSGTJRJ, "origem", ["1", "5", 4], ["6", 0]),
     _literal(InputCJSGTJPA, "sort_by", ["datajulgamento", "datapublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
-    _literal(InputCJSGTJPA, "query_type", ["free", "anywords"], ["any", "anyWords"]),
     # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os valores
-    # antigos (``"inteiroTeor"``, ``"I"``, ``True``) saíram na 0.7.0.
-    _literal(InputCJSGTJPA, "buscar_em", ["ementa", "inteiro_teor"], ["inteiroTeor", "inteiroteor", "numero"]),
+    # antigos (``"I"``, ``True``) saíram na 0.7.0.
     _literal(InputCJSGTJSC, "buscar_em", ["ementa", "inteiro_teor"], ["E", "I", "numero"]),
     _literal(InputCJSGSTM, "buscar_em", ["ementa", "inteiro_teor", "numero"], ["inteiroTeor", "tudo"]),
     _literal(InputListarDecisoesSTF, "buscar_em", ["ementa", "inteiro_teor"], [True, "numero"]),
@@ -113,9 +112,6 @@ _LITERAL_CASES = [
     _literal(
         InputCJSGTJRN, "buscar_em", ["ementa", "inteiro_teor"], ["inteiroTeor", "I", "numero", ""], _TJRN_SEM_TERMO
     ),
-    # Opções do seletor "Instância" do Projudi; 1, 2 e 3 eram aceitos até a 0.5.0.
-    _literal(InputCJSGTJGO, "id_instancia", [0, 15, 151, "0", "151"], [1, 2, "3", 16, 99]),
-    _literal(InputCJSGTJGO, "id_serventia_subtipo", ["0", "14", "83", 0, 14], ["4", 99, True]),
     _literal(
         InputCJPGTJES,
         "ordenacao",
@@ -135,7 +131,7 @@ def test_literal_aceita_dominio_e_recusa_o_resto(schema_cls, base, campo, aceito
 
 
 class TestNumericFieldRejection:
-    """Limites numéricos de ``tamanho_pagina`` além do ``ge=1`` de ``TamanhoPagina``.
+    """Limites numéricos de ``tamanho_pagina`` além do piso (``gt=0``) de ``TamanhoPagina``.
 
     O lower bound vale para todos (zero/negativo nunca faz sentido em
     paginação) e é conferido sobre :data:`_TAMANHO_PAGINA_CASES` em
@@ -159,6 +155,7 @@ class TestNumericFieldRejection:
 _TAMANHO_PAGINA_CASES = [
     (InputCJSGTJBA, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJDFT, "tamanho_pagina", {"pesquisa": "x"}, 2),
+    (InputCJSGTSE, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJES, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJPGTJES, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJGO, "tamanho_pagina", {"pesquisa": "x"}, 2),
@@ -177,7 +174,7 @@ _PARAMETRIZA_CAMPO_DE_TAMANHO = pytest.mark.parametrize(
 )
 
 
-#: O ``BeforeValidator`` de ``InteiroSemBool`` (``Annotated[int, BeforeValidator(...)]``).
+#: A recusa de ``bool`` de ``InteiroSemBool`` e ``TamanhoPagina``.
 _VALIDADOR_SEM_BOOL = get_args(InteiroSemBool)[1]
 
 
@@ -269,10 +266,10 @@ _CAT_C_CASES = [
     (InputCJSGTJPB, "id_orgao_julgador"),
     (InputCJSGTJPB, "id_relator"),
     (InputCJSGTJRN, "numero_processo"),
-    (InputCJSGTJRN, "id_classe"),
-    (InputCJSGTJRN, "id_orgao_julgador"),
-    (InputCJSGTJRN, "id_relator"),
-    (InputCJSGTJRN, "id_colegiado"),
+    (InputCJSGTJRN, "classe"),
+    (InputCJSGTJRN, "orgao_julgador"),
+    (InputCJSGTJRN, "relator"),
+    (InputCJSGTJRN, "colegiado"),
     (InputCJSGTJRN, "sistema"),
     (InputCJSGTJRN, "decisoes"),
     (InputCJSGTJRN, "jurisdicoes"),

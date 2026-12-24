@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import tempfile
+import types
 
 import pytest
 
@@ -77,6 +78,44 @@ def test_sem_txtcaptcha_levanta_o_erro_comum(txtcaptcha_falso: TxtcaptchaFalso) 
         assert "pip install 'juscraper[captcha]'" in str(erro.value)
         assert isinstance(erro.value.__cause__, ImportError)
     assert txtcaptcha_falso.chamadas == []
+
+
+def _onednn_durante_a_leitura(monkeypatch: pytest.MonkeyPatch) -> tuple:
+    """Um torch falso com o oneDNN ligado e a lista do valor dele em cada ``decrypt`` do txtcaptcha falso."""
+    mkldnn = types.SimpleNamespace(enabled=True)
+    monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(backends=types.SimpleNamespace(mkldnn=mkldnn)))
+    durante: list[bool] = []
+    txtcaptcha = sys.modules["txtcaptcha"]
+    decrypt = txtcaptcha.decrypt
+
+    def decrypt_anotado(*args, **kwargs):
+        durante.append(mkldnn.enabled)
+        return decrypt(*args, **kwargs)
+
+    monkeypatch.setattr(txtcaptcha, "decrypt", decrypt_anotado)
+    return mkldnn, durante
+
+
+@pytest.mark.usefixtures("txtcaptcha_falso")
+def test_le_com_o_onednn_desligado_e_o_devolve_depois(monkeypatch) -> None:
+    """Com o oneDNN ligado, o torch 2.16.0 num Mac Apple Silicon não lia captcha ("could not create a primitive")."""
+    mkldnn, durante = _onednn_durante_a_leitura(monkeypatch)
+
+    assert decifrar_captcha(PNG, tribunal="TJMG") == "12345"
+
+    assert durante == [False]
+    assert mkldnn.enabled is True
+
+
+def test_devolve_o_onednn_tambem_quando_a_leitura_falha(monkeypatch, txtcaptcha_falso: TxtcaptchaFalso) -> None:
+    mkldnn, durante = _onednn_durante_a_leitura(monkeypatch)
+    txtcaptcha_falso.resposta = RuntimeError("modelo quebrado")
+
+    with pytest.raises(RuntimeError, match="modelo quebrado"):
+        decifrar_captcha(PNG, tribunal="TJMG")
+
+    assert durante == [False]
+    assert mkldnn.enabled is True
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")

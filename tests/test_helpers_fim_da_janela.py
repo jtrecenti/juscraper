@@ -1,10 +1,12 @@
 """Testes offline de ``run_fim_da_janela``, com raspador falso."""
 from __future__ import annotations
 
+from datetime import date, datetime
+
 import pandas as pd
 import pytest
 
-from tests.helpers import DATA_ALVO_FIM_BR, DATA_PUB_FIM_BR, run_fim_da_janela
+from tests._helpers import DATA_ALVO_FIM_BR, DATA_PUB_FIM_BR, _dias_como_a_api_filtra, run_fim_da_janela
 
 JULGAMENTO = ("data_julgamento_inicio", "data_julgamento_fim")
 PUBLICACAO = ("data_publicacao_inicio", "data_publicacao_fim")
@@ -83,3 +85,28 @@ def test_resultado_vazio_ou_sem_coluna_devolve_dicionario_vazio():
 def test_tribunal_que_recusa_os_dois_filtros_levanta_type_error():
     with pytest.raises(TypeError):
         run_fim_da_janela(RaspadorFalso({}))
+
+
+def test_dia_da_api_em_utc_vem_da_hora_de_brasilia_ao_lado():
+    """22:30 de 19/11 em Brasília é 20/11 em UTC, o dia que a API filtra; sem a hora, fica o dia da coluna."""
+    df = pd.DataFrame({
+        "data_publicacao": [date(2026, 11, 19), date(2026, 11, 19), date(2026, 11, 18)],
+        "data_hora_publicacao": [
+            datetime.fromisoformat("2026-11-19T22:30"), datetime.fromisoformat("2026-11-19T20:59"), pd.NaT,
+        ],
+    })
+
+    assert _dias_como_a_api_filtra(df, "data_publicacao", em_utc=True) == [
+        date(2026, 11, 20), date(2026, 11, 19), date(2026, 11, 18),
+    ]
+    assert _dias_como_a_api_filtra(df, "data_publicacao", em_utc=False) == list(df["data_publicacao"])
+
+
+def test_dia_da_api_da_juntada_e_da_coluna_sem_hora_ao_lado():
+    juntada = pd.DataFrame({
+        "dt_juntada": [date(2025, 8, 26)], "data_hora_juntada": [datetime.fromisoformat("2025-08-26T22:50")],
+    })
+    assert _dias_como_a_api_filtra(juntada, "dt_juntada", em_utc=True) == [date(2025, 8, 27)]
+    assert _dias_como_a_api_filtra(juntada, "data_hora_juntada", em_utc=True) == [date(2025, 8, 27)]
+    sem_hora = pd.DataFrame({"data_julgamento": ["2026-11-20"]})
+    assert _dias_como_a_api_filtra(sem_hora, "data_julgamento", em_utc=True) == [date(2026, 11, 20)]

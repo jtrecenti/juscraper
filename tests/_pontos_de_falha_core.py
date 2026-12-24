@@ -1,7 +1,7 @@
 """Harnesses da matriz de falhas: o núcleo (``core/``), o laço de páginas, a retomada e a divisão por data.
 
 Cada entrada de :data:`PONTOS` é ``"<módulo>:<função qualificada>"`` de um
-``except`` que classifica (``tests/test_matriz_de_falhas.py``) e um
+``except`` que classifica (``tests/test_matriz_de_falhas_gates.py``) e um
 :class:`~tests._amostras_de_falha.Ponto`. O harness roda o código real com a
 amostra injetada onde o ponto a captura e só observa; o esperado sai de
 ``tests._amostras_de_falha`` ou de uma função daqui derivada de
@@ -10,9 +10,7 @@ amostra injetada onde o ponto a captura e só observa; o esperado sai de
 """
 from __future__ import annotations
 
-import functools
 import logging
-import warnings
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
@@ -23,22 +21,19 @@ import pandas as pd
 import pytest
 import requests
 
+from juscraper.common.datas import iter_date_windows
 from juscraper.core.exceptions import ColetaParcialError, WafChallengeError
-from juscraper.core.failures import (
-    Destino,
-    consultar_em_lote,
-    consultar_processo,
-    destino_da_falha,
-    linhas_de_processos,
-    notas_do_erro,
-)
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.failures import Destino, destino_da_falha, notas_do_erro
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
-from juscraper.core.waf import requisitar_com_renovacao
-from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data
-from juscraper.utils.pagination import Retomada, baixar_com_retomada, baixar_paginas_pedidas
-from juscraper.utils.pagination.laco import levantar_coleta_parcial
-from juscraper.utils.params import run_chunked_search
+from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenDoCaptchaError, _Chrome
+from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
+from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
+from juscraper.utils.janelas import juntar_janelas
+from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
+from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
+from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.pagination.parcial import levantar_coleta_parcial
 from tests._amostras_de_falha import (
     ENCERRA,
     LINHA,
@@ -52,9 +47,13 @@ from tests._amostras_de_falha import (
     esperado_no_lote,
     esperado_sem_encerramento,
     esperado_so_propaga,
+    levantar,
+    sem_avisos,
     sobe_ou,
+    sobe_se_propaga,
 )
-from tests.utils.test_divisao_por_data import (
+from tests._helpers import resposta_falsa
+from tests.utils._divisao_por_data import (
     _FALHA_NO_MEIO,
     HOJE,
     PISO,
@@ -65,26 +64,12 @@ from tests.utils.test_divisao_por_data import (
     _PortalComIndice,
     _um_por_dia,
 )
-from tests.utils.test_retomada import _contagem, _Entrada, _pagina, _parse
-from tests.utils.test_retomada import _Portal as _PortalDePaginas
+from tests.utils._retomada import _contagem, _Entrada, _pagina, _parse
+from tests.utils._retomada import _Portal as _PortalDePaginas
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 TRADUZ = "traduz"
-"""Observação do WAF: a falha da renovação vira ``WafChallengeError``."""
-
-_Harness = Callable[[BaseException, Path, pytest.MonkeyPatch], str]
-
-
-def _sem_avisos(harness: _Harness) -> _Harness:
-    """O harness com os avisos do lote e da divisão ignorados: o pytest os tornaria erro (``filterwarnings``)."""
-
-    @functools.wraps(harness)
-    def rodar(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            return harness(exc, tmp_path, monkeypatch)
-
-    return rodar
+"""Observação do WAF e do gerador de tokens: a falha vira ``WafChallengeError`` ou ``TokenDoCaptchaError``."""
 
 
 # ---------------------------------------------------------------------------
@@ -97,14 +82,17 @@ def esperado_so_encerra(exc: BaseException) -> str:
     return ENCERRA if destino_da_falha(exc) is Destino.ENCERRA else SOBE
 
 
-def esperado_na_renovacao_do_waf(exc: BaseException) -> str:
-    """A renovação do cookie do WAF: a falha que propaga sobe; as outras viram ``WafChallengeError``."""
-    return SOBE if destino_da_falha(exc) is Destino.PROPAGA else TRADUZ
+esperado_na_renovacao_do_waf = sobe_se_propaga(TRADUZ)
+"""A renovação do cookie do WAF: a falha que propaga sobe; as outras viram ``WafChallengeError``."""
 
 
-def esperado_na_leitura_do_parcial(exc: BaseException) -> str:
-    """A leitura das páginas baixadas que falha: a que propaga sobe; a outra vira nota na falha da página."""
-    return SOBE if destino_da_falha(exc) is Destino.PROPAGA else NOTA
+def esperado_no_token_do_captcha(exc: BaseException) -> str:
+    """O Chrome do gerador: a falha de linha vira ``TokenDoCaptchaError``; as que propagam ou encerram sobem."""
+    return TRADUZ if destino_da_falha(exc) is Destino.LINHA else SOBE
+
+
+esperado_na_leitura_do_parcial = sobe_se_propaga(NOTA)
+"""A leitura das páginas baixadas que falha: a que propaga sobe; a outra vira nota na falha da página."""
 
 
 def esperado_nas_janelas(exc: BaseException) -> str:
@@ -140,7 +128,7 @@ class _Consulta(NamedTuple):
     motivo: str | None
 
 
-def _consultar_processo(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _consultar_processo(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois CNJs; o 1º levanta ``exc``. O 2º pedido diz se o lote seguiu."""
     pedidos: list[str] = []
 
@@ -153,18 +141,17 @@ def _consultar_processo(exc: BaseException, _tmp_path: Path, _monkeypatch: pytes
     def consultar(cnj: str) -> _Consulta:
         return _Consulta(*consultar_processo(buscar, cnj, tribunal="TJXX", logger=LOG))
 
-    subiu = sobe_ou(exc, lambda: consultar_em_lote(["1", "2"], consultar, lambda m: _Consulta(None, m), sleep_time=0))
+    lote = LoteDeItens(consultar, lambda _cnj, m: _Consulta(None, m), sleep_time=0)
+    subiu = sobe_ou(exc, lambda: consultar_em_lote(["1", "2"], lote))
     return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
 
 
-def _pedir_peca_(exc: BaseException, tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
-    def pedir() -> bytes:
-        raise exc
-
-    return sobe_ou(exc, lambda: _pedir_peca(Peca(1, tmp_path / "1.pdf", pedir), "TJXX", LOG)) or LINHA
+def _pedir_peca_(exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    return sobe_ou(exc, lambda: _pedir_peca(Peca(1, tmp_path / "1.pdf", levantar(exc)), "TJXX", LOG)) or LINHA
 
 
-def _linhas_de_processos(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _linhas_de_processos(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois brutos; o parse do 1º levanta ``exc``. A linha dele com o motivo e a do 2º dizem que o lote seguiu."""
     linhas: list[dict[str, Any]] = []
 
@@ -193,8 +180,8 @@ _LOTE = DownloadEmLote(
 )
 
 
-@_sem_avisos
-def _baixar_linha(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+@sem_avisos
+def _baixar_linha(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """``baixar_em_lote`` de duas linhas; a 1ª levanta ``exc``. O pedido da 2ª diz se o lote seguiu."""
     pedidos: list[int] = []
 
@@ -204,17 +191,15 @@ def _baixar_linha(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.Monk
             raise exc
         return f"/pasta/{linha.codigo}.pdf"
 
-    subiu = sobe_ou(exc, lambda: baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), baixar, _LOTE, "Raspador.baixar"))
+    tabela = pd.DataFrame({"codigo": [1, 2]})
+    subiu = sobe_ou(exc, lambda: baixar_em_lote(tabela, baixar, _LOTE, Chamada("TJXX", "Raspador.baixar")))
     return subiu or (LINHA if pedidos == [1, 2] else ENCERRA)
 
 
-def _baixar_pecas(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+def _baixar_pecas(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Duas peças; a gravação da 1ª levanta ``exc`` (o que ``_pedir_peca`` não registra chega ao laço)."""
-
-    def gravar(_conteudo: bytes, _destino: Path) -> Path:
-        raise exc
-
-    monkeypatch.setattr("juscraper.core.pecas.gravar_arquivo", gravar)
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    monkeypatch.setattr("juscraper.core.pecas.gravar_arquivo", levantar(exc))
     pecas = [Peca(n, tmp_path / f"{n}.pdf", lambda: b"%PDF-1.4 peca") for n in (1, 2)]
     consultas: list[Any] = []
     subiu = sobe_ou(exc, lambda: consultas.append(baixar_pecas({}, pecas, rotulo="TJXX", logger=LOG)))
@@ -223,24 +208,21 @@ def _baixar_pecas(exc: BaseException, tmp_path: Path, monkeypatch: pytest.Monkey
     return ENCERRA if consultas[0].encerradas == len(pecas) else LINHA
 
 
-def _requisitar_com_renovacao(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _requisitar_com_renovacao(
+    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+) -> str:
     """O WAF desafia o 1º pedido, e a renovação do cookie levanta ``exc``."""
-    desafio = requests.Response()
-    desafio.status_code = 202
-    desafio.headers["x-amzn-waf-action"] = "challenge"
+    desafio = resposta_falsa(status=202, headers={"x-amzn-waf-action": "challenge"})
 
     def enviar(_method: str, _url: str, *, on_response: Callable[[requests.Response], None]) -> requests.Response:
         on_response(desafio)
         return desafio
 
-    def renovar() -> None:
-        raise exc
-
     traduzidas: list[WafChallengeError] = []
 
     def chamar() -> None:
         try:
-            requisitar_com_renovacao(enviar, "GET", "https://portal", renovar=renovar, tribunal="TJXX")
+            requisitar_com_renovacao(enviar, "GET", "https://portal", WafDoPortal(levantar(exc), "TJXX"))
         except WafChallengeError as traduzida:
             traduzidas.append(traduzida)
 
@@ -250,6 +232,28 @@ def _requisitar_com_renovacao(exc: BaseException, _tmp_path: Path, _monkeypatch:
     if traduzidas and traduzidas[0].__cause__ is exc:
         return TRADUZ
     return LINHA
+
+
+def _token_do_chrome(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """O Chrome do gerador de tokens levanta ``exc`` ao abrir a página do CAPTCHA."""
+    captcha = CaptchaNaPagina(
+        fonte="TJXX", captcha="CAPTCHA", uso="a busca", parametro="navegador=...", url="https://portal",
+        pronto="() => true", executar="async () => 'token'",
+    )
+    chrome = _Chrome(captcha, None)
+    monkeypatch.setattr(chrome, "_abrir", levantar(exc))
+    traduzidas: list[TokenDoCaptchaError] = []
+
+    def chamar() -> None:
+        try:
+            chrome.token()
+        except TokenDoCaptchaError as traduzida:
+            traduzidas.append(traduzida)
+
+    subiu = sobe_ou(exc, chamar)
+    if subiu:
+        return subiu
+    return TRADUZ if traduzidas and traduzidas[0].__cause__ is exc else LINHA
 
 
 # ---------------------------------------------------------------------------
@@ -268,25 +272,29 @@ def _portal_que_falha_em(pagina_que_falha: int, exc: BaseException) -> Callable[
     return buscar
 
 
-def _baixar_paginas_pedidas(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _baixar_paginas_pedidas(
+    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+) -> str:
     """A página 2 levanta ``exc``, com a 1 baixada."""
     subiu = sobe_ou(
         exc,
         lambda: baixar_paginas_pedidas(
-            None, _portal_que_falha_em(2, exc), _contagem, tribunal="TJXX",
-            ler_parcial=_parse, sleep_time=0,
+            None, _portal_que_falha_em(2, exc), _contagem, OpcoesDoLaco(
+                tribunal="TJXX",
+                ler_parcial=_parse,
+                sleep_time=0,
+            ),
         ),
     )
     return subiu or LINHA
 
 
-def _levantar_coleta_parcial(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _levantar_coleta_parcial(
+    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+) -> str:
     """A página 2 caiu (``Timeout``), e a leitura da página 1 baixada levanta ``exc``."""
     falha_da_pagina = requests.Timeout("página 2")
-
-    def ler(_paginas: list[dict[str, Any]]) -> pd.DataFrame:
-        raise exc
-
+    ler = levantar(exc)
     subiu = sobe_ou(exc, lambda: levantar_coleta_parcial(ler, [{"pagina": 1}], falha_da_pagina, lambda: "parcial"))
     if subiu:
         return subiu
@@ -303,17 +311,27 @@ def _com_retomada(tmp_path: Path, rodar: Callable[[Retomada], object]) -> None:
         retomada.fechar()
 
 
-def _coleta_retomavel_pedir(exc: BaseException, tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _coleta_retomavel_pedir(
+    exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+) -> str:
     """Com ``retomada``, a página 3 levanta ``exc`` no pedido, com a 1 e a 2 gravadas."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
     subiu = sobe_ou(exc, lambda: _com_retomada(tmp_path, lambda retomada: baixar_paginas_pedidas(
-        None, _portal_que_falha_em(3, exc), _contagem, tribunal="TJXX",
-        ler_parcial=_parse, sleep_time=0, retomada=retomada,
+        None, _portal_que_falha_em(3, exc), _contagem, OpcoesDoLaco(
+            tribunal="TJXX",
+            ler_parcial=_parse,
+            sleep_time=0,
+            retomada=retomada,
+        ),
     )))
     return subiu or LINHA
 
 
-def _coleta_retomavel_gravar(exc: BaseException, tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _coleta_retomavel_gravar(
+    exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+) -> str:
     """Com ``retomada``, a leitura da página 2 para a pasta levanta ``exc``, com a 1 gravada."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
 
     def ler(paginas: list[dict[str, Any]]) -> pd.DataFrame:
         if any(pagina["pagina"] == 2 for pagina in paginas):
@@ -321,20 +339,29 @@ def _coleta_retomavel_gravar(exc: BaseException, tmp_path: Path, _monkeypatch: p
         return _parse(paginas)
 
     subiu = sobe_ou(exc, lambda: _com_retomada(tmp_path, lambda retomada: baixar_paginas_pedidas(
-        None, _PortalDePaginas(), _contagem, tribunal="TJXX",
-        ler_parcial=ler, sleep_time=0, retomada=retomada,
+        None, _PortalDePaginas(), _contagem, OpcoesDoLaco(
+            tribunal="TJXX",
+            ler_parcial=ler,
+            sleep_time=0,
+            retomada=retomada,
+        ),
     )))
     return subiu or LINHA
 
 
-def _abrir_retomada(exc: BaseException, tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _abrir_retomada(exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """A coleta grava as três páginas e depois levanta ``exc`` fora do laço (a falha que o laço não converte)."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
     inp = _Entrada(retomada=tmp_path / "retomada")
 
     def baixar(retomada: Retomada | None) -> None:
         baixar_paginas_pedidas(
-            None, _PortalDePaginas(), _contagem, tribunal="TJXX",
-            ler_parcial=_parse, sleep_time=0, retomada=retomada,
+            None, _PortalDePaginas(), _contagem, OpcoesDoLaco(
+                tribunal="TJXX",
+                ler_parcial=_parse,
+                sleep_time=0,
+                retomada=retomada,
+            ),
         )
         raise exc
 
@@ -363,39 +390,36 @@ def _busca_que_falha_em(
     return replace(_busca(portal), buscar=buscar)
 
 
-@_sem_avisos
-def _baixar_dividindo_por_data(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A busca de 25 itens é dividida, e uma página do meio levanta ``exc``, com janelas já baixadas."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+@sem_avisos
+def _baixar_dividindo_por_data(
+    exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """A falha no meio da divisão deve ter o mesmo destino em memória e na pasta."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
     busca = _busca_que_falha_em(_Portal(_um_por_dia(25), teto=6), _FALHA_NO_MEIO, exc)
-    return sobe_ou(exc, lambda: baixar_dividindo_por_data(busca, None, None)) or LINHA
-
-
-@_sem_avisos
-def _baixar_na_pasta(exc: BaseException, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A mesma divisão com ``retomada``: a falha do meio vira a coleta parcial da pasta."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
-    busca = _busca_que_falha_em(_Portal(_um_por_dia(25), teto=6), _FALHA_NO_MEIO, exc)
-    subiu = sobe_ou(exc, lambda: _com_retomada(
+    memoria = sobe_ou(exc, lambda: baixar_dividindo_por_data(busca, None, None))
+    pasta = sobe_ou(exc, lambda: _com_retomada(
         tmp_path, lambda retomada: baixar_dividindo_por_data(busca, None, None, retomada=retomada)
     ))
-    return subiu or LINHA
+    assert memoria == pasta
+    return memoria or LINHA
 
 
-@_sem_avisos
-def _visitar_lista(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+@sem_avisos
+def _visitar_lista(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O dia único acima do alcance não se divide: a página 2 dele levanta ``exc``, com a 1 baixada."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
     dia = PISO
     portal = _Portal([{"id": n, "data": dia} for n in range(10)], teto=6)
     busca = _busca_que_falha_em(portal, (dia, dia, 2), exc)
     return sobe_ou(exc, lambda: baixar_dividindo_por_data(busca, dia.isoformat(), dia.isoformat())) or LINHA
 
 
-@_sem_avisos
-def _baixar_do_indice(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+@sem_avisos
+def _baixar_do_indice(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O índice oferece as listas "a" e "b"; a página 1 da "b" levanta ``exc``, com a "a" baixada."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
 
     class _IndiceQueFalha(_PortalComIndice):
         def lista(self, janela: tuple[str | None, str | None], nome: str, pagina: int) -> dict:
@@ -404,10 +428,27 @@ def _baixar_do_indice(exc: BaseException, _tmp_path: Path, monkeypatch: pytest.M
             return super().lista(janela, nome, pagina)
 
     busca = _IndiceQueFalha(_itens_em_listas(5, em_b=2), teto=6).busca()
-    return sobe_ou(exc, lambda: baixar_com_teto(busca, None, None, None, auto_chunk=False)) or LINHA
+    return sobe_ou(exc, lambda: baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=False))) or LINHA
 
 
-def _run_chunked_search(exc: BaseException, _tmp_path: Path, _monkeypatch: pytest.MonkeyPatch) -> str:
+@sem_avisos
+def _abrir_busca(exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
+    """Sem divisão, a página 1 aberta para o gancho de listas levanta ``exc``, com a 2 gravada na pasta antes."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    portal = _Portal(_um_por_dia(5), teto=20)
+
+    def baixar(pedido: int, falha: BaseException) -> Callable[[Retomada], object]:
+        busca = replace(_busca_que_falha_em(portal, (None, None, pedido), falha), listas_da_janela=lambda _p, _j: None)
+        return lambda retomada: baixar_com_teto(
+            busca, None, None, None, OpcoesDaColeta(auto_chunk=False, retomada=retomada)
+        )
+
+    with pytest.raises(ColetaParcialError):
+        _com_retomada(tmp_path, baixar(2, requests.ConnectionError("portal caiu")))
+    return sobe_ou(exc, lambda: _com_retomada(tmp_path, baixar(1, exc))) or LINHA
+
+
+def _juntar_janelas(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """Três janelas; a 1ª levanta ``exc``. O pedido das seguintes diz se o auto-chunk seguiu."""
     janelas: list[tuple[str | None, str | None]] = []
 
@@ -421,7 +462,7 @@ def _run_chunked_search(exc: BaseException, _tmp_path: Path, _monkeypatch: pytes
 
     def chamar() -> None:
         try:
-            run_chunked_search(buscar, data_inicio="01/01/2024", data_fim="25/01/2024", dedup_key="id", max_dias=10)
+            juntar_janelas(buscar, list(iter_date_windows("01/01/2022", "31/12/2024", max_anos=1)), "id")
         except ColetaParcialError as erro:
             if erro is exc:
                 raise
@@ -436,20 +477,23 @@ def _run_chunked_search(exc: BaseException, _tmp_path: Path, _monkeypatch: pytes
 
 
 PONTOS: dict[str, Ponto] = {
-    "core/failures.py:consultar_processo": Ponto(esperado_no_lote, _consultar_processo),
-    "core/failures.py:linhas_de_processos": Ponto(esperado_so_propaga, _linhas_de_processos),
-    "core/lote.py:_baixar_linha": Ponto(esperado_no_lote, _baixar_linha),
+    "utils/consulta_em_lote.py:consultar_processo": Ponto(esperado_no_lote, _consultar_processo),
+    "utils/consulta_em_lote.py:linhas_de_processos": Ponto(esperado_so_propaga, _linhas_de_processos),
+    "utils/lote.py:_baixar_linha": Ponto(esperado_no_lote, _baixar_linha),
     "core/pecas.py:_pedir_peca": Ponto(esperado_sem_encerramento, _pedir_peca_),
     "core/pecas.py:baixar_pecas": Ponto(esperado_so_encerra, _baixar_pecas),
     "core/waf.py:requisitar_com_renovacao": Ponto(esperado_na_renovacao_do_waf, _requisitar_com_renovacao),
-    "utils/pagination/laco.py:baixar_paginas_pedidas": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
-    "utils/pagination/laco.py:levantar_coleta_parcial": Ponto(esperado_na_leitura_do_parcial, _levantar_coleta_parcial),
-    "utils/pagination/laco.py:_ColetaRetomavel._pedir": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
-    "utils/pagination/laco.py:_ColetaRetomavel._gravar": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
+    "core/token_no_navegador.py:_Chrome.token": Ponto(esperado_no_token_do_captcha, _token_do_chrome),
+    "utils/pagination/laco.py:_executar_em_memoria": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
+    "utils/pagination/parcial.py:levantar_coleta_parcial": Ponto(
+        esperado_na_leitura_do_parcial, _levantar_coleta_parcial
+    ),
+    "utils/pagination/laco.py:_pedir_com_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
+    "utils/pagination/laco.py:_executar_na_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),
-    "utils/divisao_por_data.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
-    "utils/divisao_por_data.py:_baixar_na_pasta": Ponto(esperado_na_pagina, _baixar_na_pasta),
-    "utils/divisao_por_data.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
-    "utils/divisao_por_data.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
-    "utils/params.py:_pedir_janela": Ponto(esperado_nas_janelas, _run_chunked_search),
+    "utils/divisao/coleta.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
+    "utils/divisao/coleta.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
+    "utils/divisao/entrada.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
+    "utils/divisao/entrada.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
+    "utils/janelas.py:_pedir_janela": Ponto(esperado_nas_janelas, _juntar_janelas),
 }

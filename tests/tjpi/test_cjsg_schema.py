@@ -1,6 +1,8 @@
 """Regras do schema ``InputCJSGTJPI`` que valem so para o TJPI."""
 from __future__ import annotations
 
+import unicodedata
+
 import pytest
 from pydantic import ValidationError
 
@@ -27,3 +29,16 @@ def test_tjpi_exige_termo_mesmo_com_filtros(pesquisa, filtros):
 
 def test_tjpi_aceita_termo():
     assert InputCJSGTJPI(pesquisa="dano").pesquisa == "dano"
+
+
+@pytest.mark.parametrize("tipo", ["acórdão", "Acordão", "Decisão", "Tese", "Acordao", "Decisao Terminativa", "Sumula"])
+def test_tjpi_recusa_tipo_fora_das_opcoes_do_portal(tipo):
+    """O portal compara o valor exato: fora das opções do formulário, dava 0 resultados sem erro (17/12/2026)."""
+    with pytest.raises(ValidationError, match="tipo"):
+        InputCJSGTJPI(pesquisa="dano moral", tipo=tipo)
+
+
+def test_tjpi_aceita_tipo_em_forma_decomposta():
+    """Acento em forma decomposta (NFD), como vem de alguns teclados e arquivos, vale o mesmo."""
+    decomposto = unicodedata.normalize("NFD", "Acórdão")
+    assert InputCJSGTJPI.model_validate({"pesquisa": "dano moral", "tipo": decomposto}).tipo == "Acórdão"

@@ -5,7 +5,8 @@ página 1 lida na abertura da busca (``pagina_1``); a busca dividida em
 janelas (``auto_chunk``) grava cada janela na sua parte da pasta, e a busca
 só com início guarda o fim da primeira sessão.
 """
-import json
+import contextlib
+import sqlite3
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qs
@@ -18,7 +19,8 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from tests._helpers import corpo_enviado, load_sample_bytes, url_enviada
+from juscraper.utils.pagination.pasta import BANCO
+from tests._helpers import corpo_enviado, load_sample_bytes, meta_da_retomada, url_enviada
 
 CJSG = "https://esaj.tjsp.jus.br/cjsg"
 CJPG = "https://esaj.tjsp.jus.br/cjpg"
@@ -55,8 +57,12 @@ def _gets_pedidos() -> list[int]:
 
 
 def _paginas_gravadas(pasta) -> list[tuple[str, int]]:
-    linhas = (json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines())
-    return [(linha["janela"], linha["pagina"]) for linha in linhas if "pagina" in linha]
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
+        linhas = con.execute(
+            "SELECT u.parte, u.numero FROM unidades u JOIN partes p ON u.parte = p.chave "
+            "WHERE u.ordem_tabela = 0 ORDER BY p.ordem_aparicao, u.numero"
+        ).fetchall()
+    return [(str(parte), int(numero)) for parte, numero in linhas]
 
 
 def _ordenada(tabela: pd.DataFrame) -> pd.DataFrame:
@@ -206,8 +212,7 @@ def test_cjsg_so_com_inicio_retoma_em_outro_dia_com_o_fim_da_primeira_sessao(tmp
     _add_get(1, status=404)
     with pytest.warns(UserWarning, match="01/12/2026"), pytest.raises(Exception):  # noqa: B017, PT011 - a falha antes de gravar sobe como veio
         tjsp.cjsg(PESQUISA, data_julgamento_inicio=inicio, retomada=pasta)
-    manifesto = json.loads((pasta / "manifest.json").read_text(encoding="utf-8"))
-    assert manifesto["fins_abertos"] == {"data_julgamento_fim": "01/12/2026"}
+    assert meta_da_retomada(pasta, "fins_abertos") == {"data_julgamento_fim": "01/12/2026"}
     responses.reset()
 
     _no_dia(mocker, datetime(2026, 12, 2, 12, tzinfo=UTC))

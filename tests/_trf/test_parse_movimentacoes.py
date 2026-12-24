@@ -2,21 +2,29 @@
 
 Cada linha da tabela ``processoEvento`` traz a movimentação na primeira célula
 (``dd/mm/aaaa hh:mm:ss - descrição``) e, na segunda, o documento ligado a ela,
-vazia na maioria das linhas. Os samples são detalhes reais do TRF5 e do TJPE.
+vazia na maioria das linhas. A data sai em ``data`` (``date``) e, com a hora, em
+``data_hora`` (``datetime``). Os samples são detalhes reais do TRF5 e do TJPE.
 """
 
 from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
 
 import pytest
 
 from juscraper.courts._trf.parse import parse_detail
 from tests._trf._samples import cpopg_html
 
-Mov = dict[str, str | None]
+Mov = dict[str, Any]
 
 
-def _mov(data: str, descricao: str, documento: str | None = None) -> Mov:
-    return {"data": data, "descricao": descricao, "documento": documento}
+def _mov(data_hora: str | None, descricao: str, documento: str | None = None) -> Mov:
+    """A movimentação esperada, com ``data_hora`` no formato da página (``dd/mm/aaaa hh:mm:ss``)."""
+    dia, hora = data_hora.split() if data_hora else ("", "")
+    momento = datetime.fromisoformat(f"{dia[6:]}-{dia[3:5]}-{dia[:2]}T{hora}") if data_hora else None
+    data = momento.date() if momento else None
+    return {"data": data, "data_hora": momento, "descricao": descricao, "documento": documento}
 
 
 CASOS = [
@@ -87,7 +95,7 @@ def test_movimentacao_fora_do_formato_guarda_o_texto_inteiro() -> None:
 
     movimentacoes = parse_detail(detalhe)["movimentacoes"]
 
-    assert movimentacoes[0] == {"data": None, "descricao": "Arquivado Definitivamente em 10/04/2026", "documento": None}
-    segunda = _mov("16/03/2026 04:23:15", "Decorrido prazo de NADIR BARBOSA DE ALMEIDA em 13/03/2026 23:59.")
+    assert movimentacoes[0] == _mov(None, "Arquivado Definitivamente em 10/04/2026")
+    segunda = _mov("16/03/2026 04:23:15", "Decorrido prazo de Parte Ficticia 1 em 13/03/2026 23:59.")
     assert movimentacoes[1] == segunda
     assert len(movimentacoes) == 15

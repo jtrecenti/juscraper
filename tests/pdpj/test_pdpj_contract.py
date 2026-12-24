@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date, datetime
 from urllib.parse import parse_qs, urlparse
 
-import jwt
 import pandas as pd
 import pytest
 import responses
@@ -19,8 +19,7 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.aggregators.pdpj.download import BASE_URL
-from juscraper.aggregators.pdpj.params import _QUERY_PARAM_MAP, _to_query_params
+from juscraper.aggregators.pdpj.download import _QUERY_PARAM_MAP, BASE_URL, _to_query_params
 from juscraper.aggregators.pdpj.parse import (
     build_documento_rows,
     build_movimento_rows,
@@ -30,25 +29,18 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados, relogio_do_intervalo
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    jwt_de_teste,
+    load_sample,
+    params_enviados,
+    relogio_do_intervalo,
+)
+from tests.pdpj._raspador import FAKE_TOKEN, _mk_scraper
 
-# Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
-# decoder do PyJWT em ``PdpjScraper.auth``. Nao bate com nenhuma chave real --
-# os testes mockam a rede e nunca enviam ele para fora.
 #: Processo dos samples, como a API o pesquisa e como ela o formata.
 CNJ = "10029886420194014100"
 NUMERO_PROCESSO = "1002988-64.2019.4.01.4100"
-
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-
-
-def _mk_scraper():
-    s = jus.scraper("pdpj", sleep_time=0)
-    s.auth(FAKE_TOKEN)
-    return s
 
 
 # ---------------------------------------------------------------------
@@ -60,7 +52,7 @@ def test_existe_str_returns_bool():
     responses.add(
         responses.GET,
         f"{BASE_URL}/processos/10029886420194014100/existe",
-        body="true",
+        body=load_sample("pdpj", "existe/true.json"),
         status=200,
         content_type="application/json",
     )
@@ -70,14 +62,14 @@ def test_existe_str_returns_bool():
 
 @responses.activate
 def test_existe_list_returns_dataframe():
-    for cnj, body in [
-        ("10029886420194014100", "true"),
-        ("00000000000000000000", "false"),
+    for cnj, sample in [
+        ("10029886420194014100", "existe/true.json"),
+        ("00000000000000000000", "existe/false.json"),
     ]:
         responses.add(
             responses.GET,
             f"{BASE_URL}/processos/{cnj}/existe",
-            body=body, status=200, content_type="application/json",
+            body=load_sample("pdpj", sample), status=200, content_type="application/json",
         )
     df = _mk_scraper().existe(["10029886420194014100", "00000000000000000000"])
     assert isinstance(df, pd.DataFrame)
@@ -122,7 +114,7 @@ def test_cpopg_processo_encontrado():
     assert set(df.columns) >= CPOPG_REQUIRED_COLUMNS
     assert len(df) == 1
     row = df.iloc[0]
-    assert row["processo"] == "10029886420194014100"
+    assert row["processo"] == NUMERO_PROCESSO
     assert row["sigla_tribunal"] == "TRF1"
     assert isinstance(row["detalhes"], dict)
 
@@ -154,7 +146,7 @@ def test_cpopg_aceita_lista_e_normaliza_cnj():
     )
     df = _mk_scraper().cpopg(["1002988-64.2019.4.01.4100"])
     assert len(df) == 1
-    assert df.iloc[0]["processo"] == "10029886420194014100"
+    assert df.iloc[0]["processo"] == NUMERO_PROCESSO
 
 
 # ---------------------------------------------------------------------
@@ -238,7 +230,7 @@ def test_pesquisa_single_page():
         match=[query_param_matcher({"numeroProcesso": CNJ, "maxElementsSize": "100"})],
     )
     df = _mk_scraper().pesquisa(numero_processo=CNJ, paginas=1)
-    assert df["numero_processo"].tolist() == [NUMERO_PROCESSO]
+    assert df["processo"].tolist() == [NUMERO_PROCESSO]
 
 
 @responses.activate
@@ -356,13 +348,14 @@ def test_contar_returns_int():
     responses.add(
         responses.GET,
         f"{BASE_URL}/processos:contar",
-        body="42",
+        body=load_sample("pdpj", "contar/total_1.json"),
         status=200,
         content_type="application/json",
         match=[query_param_matcher({"numeroProcesso": CNJ})],
     )
     total = _mk_scraper().contar(numero_processo=CNJ)
-    assert total == 42
+    assert type(total) is int
+    assert total == 1
 
 
 @responses.activate
@@ -417,12 +410,6 @@ def test_auth_define_header_authorization():
     assert s.session.headers["Authorization"] == f"Bearer {FAKE_TOKEN}"
 
 
-# Chave HMAC de 32+ bytes: abaixo disso o PyJWT emite InsecureKeyLengthWarning,
-# que o ``filterwarnings = ["error"]`` converte em falha. A assinatura nao e
-# verificada pelo ``auth``, entao a chave nao afeta o contrato.
-_HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
-
-
 def test_auth_token_expirado_raises_valueerror():
     """Token vencido e recusado no ``auth``.
 
@@ -431,7 +418,7 @@ def test_auth_token_expirado_raises_valueerror():
     chamada a API (#351).
     """
     s = jus.scraper("pdpj")
-    expirado = jwt.encode({"sub": "tester", "exp": 0}, _HMAC_KEY, algorithm="HS256")
+    expirado = jwt_de_teste(exp=0)
 
     with pytest.raises(ValueError, match="Token JWT expirado"):
         s.auth(expirado)
@@ -440,7 +427,7 @@ def test_auth_token_expirado_raises_valueerror():
 
 
 def test_construtor_com_token_expirado_raises_valueerror():
-    expirado = jwt.encode({"sub": "tester", "exp": 0}, _HMAC_KEY, algorithm="HS256")
+    expirado = jwt_de_teste(exp=0)
 
     with pytest.raises(ValueError, match="Token JWT expirado"):
         jus.scraper("pdpj", token=expirado)
@@ -449,7 +436,7 @@ def test_construtor_com_token_expirado_raises_valueerror():
 def test_auth_token_sem_exp_e_aceito():
     """Mesmo contrato do JusBR: o PyJWT so confere ``exp`` quando o claim existe."""
     s = jus.scraper("pdpj")
-    sem_exp = jwt.encode({"sub": "tester"}, _HMAC_KEY, algorithm="HS256")
+    sem_exp = jwt_de_teste(exp=None)
 
     assert s.auth(sem_exp) is True
     assert s.token == sem_exp
@@ -458,7 +445,7 @@ def test_auth_token_sem_exp_e_aceito():
 
 @pytest.mark.parametrize(
     "recusado",
-    [jwt.encode({"sub": "tester", "exp": 0}, _HMAC_KEY, algorithm="HS256"), "not-a-jwt"],
+    [jwt_de_teste(exp=0), "not-a-jwt"],
     ids=["vencido", "malformado"],
 )
 def test_auth_que_falha_mantem_o_token_anterior(recusado):
@@ -490,7 +477,8 @@ def test_build_processo_row_extrai_top_level_e_mantem_detalhes_completos():
         "sigla_tribunal": "TRF1",
         "segmento_justica": "JUSTICA_FEDERAL",
         "nivel_sigilo": 0,
-        "data_atualizacao": "2026-04-28T04:11:48.852",
+        "data_atualizacao": date(2026, 4, 28),
+        "data_hora_atualizacao": datetime.fromisoformat("2026-04-28T04:11:48.852000"),
         "detalhes": sample,
     }
     assert row["detalhes"] is sample
@@ -507,7 +495,8 @@ def test_build_documento_rows_achata_arquivo_e_tipo():
         "id_codex": 5960188812,
         "id_origem": "68993546",
         "sequencia": 8,
-        "data_juntada": "2019-07-17T09:32:26.372",
+        "data_juntada": date(2019, 7, 17),
+        "data_hora_juntada": datetime.fromisoformat("2019-07-17T09:32:26.372000"),
         "nome": "[REDIGIDO]",
         "nivel_sigilo": "PUBLICO",
         "tipo_codigo": 404,
@@ -529,7 +518,8 @@ def test_build_movimento_rows_achata_classe_e_tipo():
         "processo": CNJ,
         "numero_processo": NUMERO_PROCESSO,
         "sequencia": 13,
-        "data_hora": "2020-04-22T19:28:49.17",
+        "data": date(2020, 4, 22),
+        "data_hora": datetime.fromisoformat("2020-04-22T19:28:49.170000"),
         "id_codex": 6829068641,
         "id_origem": "258979860",
         "descricao": "Baixa Definitiva - declaração de competência - órgão vinculado a Tribunal diferente",
@@ -573,13 +563,16 @@ def test_parse_pesquisa_response_extrai_search_after():
     sample = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
     rows, search_after, total = parse_pesquisa_response(sample)
     assert rows == [{
-        "numero_processo": NUMERO_PROCESSO,
+        "processo": NUMERO_PROCESSO,
         "id": "10029886420194014100",
         "sigla_tribunal": "TRF1",
         "segmento_justica": "JUSTICA_FEDERAL",
-        "data_atualizacao": "2026-04-28T04:11:48.852",
-        "data_ultimo_movimento": "2020-04-22T19:28:49.17",
-        "data_primeiro_ajuizamento": "2019-07-10T17:26:36.247",
+        "data_atualizacao": date(2026, 4, 28),
+        "data_hora_atualizacao": datetime.fromisoformat("2026-04-28T04:11:48.852000"),
+        "data_ultimo_movimento": date(2020, 4, 22),
+        "data_hora_ultimo_movimento": datetime.fromisoformat("2020-04-22T19:28:49.170000"),
+        "data_primeiro_ajuizamento": date(2019, 7, 10),
+        "data_hora_primeiro_ajuizamento": datetime.fromisoformat("2019-07-10T17:26:36.247000"),
         "_raw": sample["content"][0],
     }]
     assert search_after == [1587583729170, "10029886420194014100"]

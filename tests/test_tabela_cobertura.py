@@ -1,4 +1,4 @@
-"""Trava a tabela de cobertura do README e da documentação contra o código.
+"""Confere a cobertura do README e da documentação contra o código.
 
 A tabela é gerada por ``scripts/tabela_cobertura.py``. Quando um tribunal ou
 endpoint entra, sai ou vira stub, ``test_documentacao_em_dia`` reprova até o
@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._helpers import classe_da_sigla
 from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -29,10 +30,10 @@ def test_notebook_manual_detecta_divergencia_da_cobertura(sigla, alteracao, monk
     if alteracao == "metodo_vira_stub":
         metodos.remove(next(m for m in metodos if m.startswith("baixar_acordaos")))
     else:
-        metodos.append("cpopg")
-    # Isola a prova dos notebooks: o bloco gerado de README/docs também mudaria.
+        metodos.append("cposg")
+    # Isola a prova dos notebooks: a tabela de docs/tribunais.md também mudaria.
     monkeypatch.setattr(tabela_cobertura, "cobertura", lambda: grupos)
-    monkeypatch.setattr(tabela_cobertura, "ARQUIVOS", {})
+    monkeypatch.setattr(tabela_cobertura, "substituir", lambda texto, *_: texto)
 
     assert tabela_cobertura.main(["--check"]) == 1
     assert f"docs/notebooks/{sigla}.ipynb" in capsys.readouterr().err
@@ -49,7 +50,7 @@ def test_notebook_manual_detecta_linha_omitida(sigla, tmp_path, monkeypatch, cap
     alterado = tmp_path / f"{sigla}.ipynb"
     alterado.write_text(json.dumps(notebook), encoding="utf-8")
     monkeypatch.setattr(tabela_cobertura, "NOTEBOOKS_MANUAIS", {sigla: alterado})
-    monkeypatch.setattr(tabela_cobertura, "ARQUIVOS", {})
+    monkeypatch.setattr(tabela_cobertura, "substituir", lambda texto, *_: texto)
     monkeypatch.setattr(tabela_cobertura, "RAIZ", tmp_path)
 
     assert tabela_cobertura.main(["--check"]) == 1
@@ -71,7 +72,7 @@ def test_notebook_manual_reprova_linha_com_disponibilidade_invalida(tmp_path, mo
     original = tabela_cobertura.NOTEBOOKS_MANUAIS["tjac"]
     notebook = json.loads(original.read_text(encoding="utf-8"))
     notebook["cells"][0]["source"] = [
-        linha.replace("| cpopg   | No", "| cpopg   | Maybe") for linha in notebook["cells"][0]["source"]
+        linha.replace("| cposg   | No", "| cposg   | Maybe") for linha in notebook["cells"][0]["source"]
     ]
     assert any("Maybe" in linha for linha in notebook["cells"][0]["source"])
     alterado = tmp_path / "tjac.ipynb"
@@ -111,10 +112,31 @@ def test_e_stub(nome, esperado):
     assert tabela_cobertura.e_stub(getattr(_Exemplos, nome)) is esperado
 
 
+def test_auxiliares_existem():
+    """Nome da lista única de auxiliares que nenhum raspador registrado implementa (fora stub) sai da lista."""
+    raspadores = [classe_da_sigla(sigla) for sigla in tabela_cobertura.REGISTRO]
+    sobram = {
+        nome
+        for nome in tabela_cobertura.AUXILIARES
+        if not any((m := getattr(r, nome, None)) is not None and not tabela_cobertura.e_stub(m) for r in raspadores)
+    }
+    assert not sobram, f"AUXILIARES cita métodos que nenhum raspador tem (remover): {sorted(sobram)}"
+
+
 def test_heranca_e_stubs_na_cobertura():
     grupos = tabela_cobertura.cobertura()
-    # TJAC herda o cjsg da base eSAJ e o download de acórdão da base de movimentação; não tem consulta processual.
-    assert grupos["tribunais"]["tjac"] == ["cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
+    # TJAC herda o cpopg do mixin eSAJ, o cjsg da base eSAJ e o download de acórdão da base de movimentação.
+    assert grupos["tribunais"]["tjac"] == [
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+    ]
+    # TJAL, idem, com a consulta de 2º grau em cposg5/ (#467).
+    assert grupos["tribunais"]["tjal"] == [
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+    ]
+    # TJAM, idem, com a consulta de 2º grau em cposgcr/ (#468).
+    assert grupos["tribunais"]["tjam"] == [
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+    ]
     # TJMG implementa cposg; o cpopg dele é stub.
     assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg"]
     # TRF1 recebe o cpopg e o cposg da base ``_pje_api``.
@@ -123,23 +145,31 @@ def test_heranca_e_stubs_na_cobertura():
 
 
 def test_check_reprova_tabela_desatualizada(tmp_path, monkeypatch):
-    arquivo = tmp_path / "README.md"
-    arquivo.write_text(
-        f"antes\n{tabela_cobertura.INICIO}\n| velho |\n{tabela_cobertura.FIM}\ndepois\n", encoding="utf-8"
-    )
-    titulos_readme = tabela_cobertura.ARQUIVOS[tabela_cobertura.RAIZ / "README.md"]
+    arquivo = tmp_path / "tribunais.md"
+    readme = tmp_path / "README.md"
+    antigo = f"antes\n{tabela_cobertura.INICIO}\n| velho |\n{tabela_cobertura.FIM}\ndepois\n"
+    arquivo.write_text(antigo, encoding="utf-8")
+    readme.write_text(antigo, encoding="utf-8")
+    monkeypatch.setattr(tabela_cobertura, "README", readme)
     monkeypatch.setattr(tabela_cobertura, "RAIZ", tmp_path)
-    monkeypatch.setattr(tabela_cobertura, "ARQUIVOS", {arquivo: titulos_readme})
+    monkeypatch.setattr(tabela_cobertura, "PAGINA", arquivo)
 
     assert tabela_cobertura.main(["--check"]) == 1
-    assert "| velho |" in arquivo.read_text(encoding="utf-8")
+    assert arquivo.read_text(encoding="utf-8") == readme.read_text(encoding="utf-8") == antigo
 
     assert tabela_cobertura.main([]) == 0
     texto = arquivo.read_text(encoding="utf-8")
     assert texto.startswith("antes\n")
     assert texto.endswith("\ndepois\n")
     assert "| TJMG     | cposg, cjsg |" in texto
+    resumo = readme.read_text(encoding="utf-8")
+    assert resumo.startswith("antes\n")
+    assert resumo.endswith("\ndepois\n")
+    assert "TJMG" in next(linha for linha in resumo.splitlines() if "`cposg`" in linha)
+    assert "TJMG" not in next(linha for linha in resumo.splitlines() if "`cpopg`" in linha)
     assert tabela_cobertura.main(["--check"]) == 0
+    readme.write_text(antigo, encoding="utf-8")
+    assert tabela_cobertura.main(["--check"]) == 1
 
 
 def test_marcadores_ausentes(tmp_path):
@@ -152,9 +182,10 @@ def test_json(capsys):
     saida = json.loads(capsys.readouterr().out)
     assert saida == tabela_cobertura.em_exibicao(tabela_cobertura.cobertura())
     # Na ordem e com os nomes das tabelas: STF primeiro, TRFs no fim, agregadores com o nome exibido.
-    assert saida["tribunais"][0] == {"sigla": "stf", "nome": "STF", "metodos": ["contar_decisoes", "listar_decisoes"]}
+    metodos_stf = ["baixar_peca", "baixar_pecas", "contar_decisoes", "listar_decisoes", "listar_pecas"]
+    assert saida["tribunais"][0] == {"sigla": "stf", "nome": "STF", "metodos": metodos_stf}
     # Os catálogos ``listar_*`` do TSE são auxiliares e ficam fora da linha.
-    metodos_tse = ["baixar_inteiro_teor", "baixar_inteiros_teores"]
+    metodos_tse = ["cjsg", "baixar_inteiro_teor", "baixar_inteiros_teores"]
     assert saida["tribunais"][1] == {"sigla": "tse", "nome": "TSE", "metodos": metodos_tse}
     metodos_stm = [
         "cjsg",

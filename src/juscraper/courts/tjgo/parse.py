@@ -1,12 +1,13 @@
-"""Parsing helpers for the TJGO jurisprudence search."""
+"""Leitura das páginas da busca de jurisprudência do TJGO (Projudi)."""
 from __future__ import annotations
 
 import re
 
 import pandas as pd
 
-from juscraper.core.parse_utils import html_para_texto, ler_data_br
-from juscraper.utils.cnj import CNJ_FORMATADO_RE
+from juscraper.common.cnj import CNJ_FORMATADO_RE
+from juscraper.common.datas import ler_data_br
+from juscraper.common.texto import html_para_texto
 
 # Abertura de cada resultado. No HTML atual do portal a div traz atributos
 # (``data-realizador``, ``data-id-arquivo``) depois da classe; o literal
@@ -20,21 +21,25 @@ _RESULT_OPEN_RE = re.compile(
 _ID_ARQUIVO_RE = re.compile(
     r"abrirArquivo\('ConsultaJurisprudencia',\s*'(\d+)'\)"
 )
-# Paragrafo de data: "Publicado em ..." no formato antigo; no HTML atual
-# (nov/2026) o mesmo campo vem rotulado "Julgado em ..." (nos samples antigos
-# "Publicado em" coincide com o "julgado em" do texto de copia do bloco), e o
-# paragrafo do tipo de ato deixou de existir.
-_DATA_RE = re.compile(
-    r"(?:Publicado|Julgado) em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?"
-)
+# Paragrafo da data, rotulado "Julgado em ..." desde nov/2026 (antes, "Publicado em", com a mesma data).
+_DATA_RE = re.compile(r"Julgado em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?")
+
+
+_MENSAGEM_DE_ERRO_RE = re.compile(r"var mensagemErro = '([^']*)'")
+
+
+def mensagem_do_portal(html: str) -> str:
+    """O aviso que o Projudi mostra numa janela (``mensagemErro``); vazio na busca atendida, com ou sem resultados."""
+    achada = _MENSAGEM_DE_ERRO_RE.search(html)
+    return "" if achada is None or achada.group(1) == "null" else achada.group(1)
 
 
 def n_resultados(html: str) -> int | None:
     """Blocos de resultado da página; ``None`` quando ela não é a página da busca.
 
     A página da busca, com resultados ou vazia, traz o ``fieldset`` do
-    formulário (``id="formLocalizar"``); a busca vazia (ou bloqueada pelo
-    Turnstile) conta ``0``.
+    formulário (``id="formLocalizar"``); a busca vazia, ou recusada pelo
+    Turnstile (:func:`~juscraper.courts.tjgo.turnstile.recusou`), conta ``0``.
     """
     if 'id="formLocalizar"' not in html:
         return None
@@ -65,19 +70,15 @@ def _parse_block(block: str) -> dict:
     id_arquivo_match = _ID_ARQUIVO_RE.search(block)
     id_arquivo = id_arquivo_match.group(1) if id_arquivo_match else None
 
-    # The block has a predictable sequence of <p> blocks:
-    # <p><b>serventia</b></p>
+    # O bloco traz os paragrafos nesta ordem:
+    # <p><b>serventia</b></p>  (a câmara ou turma: sai em ``orgao_julgador``, #12)
     # <p><b><i>relator</i></b></p>
-    # <p><b>tipo</b></p>
-    # <p><b><i>Publicado em ...</i></b></p>
-    # <p class="conteudoTexto">texto</p>
-    # No HTML atual nao ha o <p> do tipo e a data vem como "Julgado em ...".
-    # Depois do texto vem o bloco de trechos do INTEIRO TEOR, que nao entra:
-    # sem o <p> do tipo, o primeiro desses paragrafos cairia em ``tipo_ato``.
+    # <p><b><i>Julgado em ...</i></b></p>
+    # <p class="conteudoTexto ementa">texto</p>
+    # Depois do texto vem o bloco de trechos do INTEIRO TEOR, que nao entra.
     paragraphs = re.findall(r"<p([^>]*)>(.*?)</p>", block, re.DOTALL)
-    serventia: str | None = None
+    orgao_julgador: str | None = None
     relator: str | None = None
-    tipo: str | None = None
     data_raw: str | None = None
     texto: str | None = None
     for attrs, content in paragraphs:
@@ -93,20 +94,17 @@ def _parse_block(block: str) -> dict:
         if data_match:
             data_raw = data_match.group(1)
             continue
-        if serventia is None:
-            serventia = cleaned
+        if orgao_julgador is None:
+            orgao_julgador = cleaned
         elif relator is None:
             relator = cleaned
-        elif tipo is None:
-            tipo = cleaned
 
     return {
         "processo": processo,
         "id_arquivo": id_arquivo,
-        "serventia": serventia,
+        "orgao_julgador": orgao_julgador,
         "relator": relator,
-        "tipo_ato": tipo,
-        "data_publicacao": ler_data_br(data_raw, com_hora=True),
+        "data_julgamento": ler_data_br(data_raw, com_hora=True),
         "texto": texto,
     }
 
@@ -117,7 +115,7 @@ _COLUNAS = list(_parse_block(""))
 
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
-    """Transform raw HTML pages into a tidy DataFrame."""
+    """Lê as páginas HTML da busca numa tabela, uma linha por decisão."""
     rows: list = []
     for html in raw_pages:
         if not html:

@@ -2,8 +2,8 @@
 
 Antes, o DataFrame vazio vinha sem nenhuma coluna, e ``df["processo"]``
 levantava ``KeyError`` (#641). O contrato roda sobre as respostas reais
-gravadas, lidas como em :mod:`tests.schemas.test_output_columns`
-(:data:`~tests.schemas.test_output_columns.LEITURAS`): todo sample que o
+gravadas, lidas como em :mod:`tests.schemas._output_columns`
+(:data:`~tests.schemas._output_columns.LEITURAS`): todo sample que o
 parser lê sem nenhuma linha é uma busca vazia, e os demais são a referência.
 Endpoint ou sample novo entra sozinho.
 
@@ -11,7 +11,7 @@ Endpoint ou sample novo entra sozinho.
   de algum sample com resultados. Cada tribunal mantém as colunas que o
   parser dele entrega; nenhuma coluna herdada do schema é imposta.
 * Parser que repassa o JSON do backend
-  (:data:`~tests.schemas.test_output_columns.SO_NOMES_DEPRECADOS`): sem linha,
+  (:data:`~tests.schemas._output_columns.SO_NOMES_DEPRECADOS`): sem linha,
   não há de onde ler as chaves do backend, e a busca vazia traz as colunas
   canônicas que o parser garante, declaradas no ``Output*`` e entregues
   pelos samples com resultados.
@@ -24,8 +24,9 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import RetryExhaustedError
+from tests._tooling import exigir_sem_sobra
+from tests.schemas._output_columns import LEITURAS, SO_NOMES_DEPRECADOS, _paginas, resultados_lidos
 from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
-from tests.schemas.test_output_columns import LEITURAS, SO_NOMES_DEPRECADOS, _paginas, resultados_lidos
 
 _DETALHE = "detalhe de processo pedido pelo número, não busca: não há resposta sem resultado"
 _PDPJ_DETALHE = (
@@ -36,11 +37,15 @@ _PDPJ_DETALHE = (
 #: Endpoints de LEITURAS sem sample lido sem linhas. Motivo obrigatório.
 SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("tjsp", "cpopg"): _DETALHE,
+    **dict.fromkeys(
+        [("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg"), ("tjms", "cpopg")], _DETALHE
+    ),
     ("tjsp", "cposg"): _DETALHE,
     ("tjmg", "cposg"): _DETALHE,
     ("trf5", "cpopg"): _DETALHE,
     ("tjpe", "cpopg"): _DETALHE,
     ("trf6", "cpopg"): _DETALHE,
+    **dict.fromkeys([("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")], _DETALHE),
     ("jusbr", "cpopg"): _DETALHE,
     ("pdpj", "cpopg"): _DETALHE,
     ("pdpj", "documentos"): _PDPJ_DETALHE,
@@ -54,6 +59,10 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
         "pedido por id de processo, não busca: a resposta vazia sai numa linha com vazio=True e as mesmas "
         "colunas (samples/movimentacoes/vazio.html)"
     ),
+    **dict.fromkeys([("stf", "listar_pecas"), ("stf", "baixar_pecas")], (
+        "pedido por processo ou por peça, não busca: o que falha sai numa linha com motivo_falha "
+        "(tests/stf/test_pecas_contract.py)"
+    )),
     ("stf", "contar_decisoes"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
         "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "
@@ -127,17 +136,29 @@ def test_lista_sem_paginas_traz_as_colunas_da_pagina_vazia(tribunal, endpoint):
     assert list(_parser(tribunal, endpoint)([]).columns) == list(vazia.columns)
 
 
+def _sem_linhas(resultado: object) -> bool:
+    """Tabela vazia, lista de registros vazia ou, no dict de tabelas (``cpopg`` do eSAJ), a tabela pivô vazia."""
+    if isinstance(resultado, dict):
+        resultado = resultado.get("basicos", pd.DataFrame())
+    if isinstance(resultado, pd.DataFrame):
+        return resultado.empty
+    return isinstance(resultado, list) and not resultado
+
+
 def test_sem_busca_vazia_sem_orfaos():
-    assert set(SEM_BUSCA_VAZIA) <= set(LEITURAS), sorted(set(SEM_BUSCA_VAZIA) - set(LEITURAS))
+    exigir_sem_sobra("SEM_BUSCA_VAZIA", SEM_BUSCA_VAZIA, LEITURAS)
+
+
+@pytest.mark.parametrize(("tribunal", "endpoint"), _casos(sorted(set(SEM_BUSCA_VAZIA) & set(LEITURAS))))
+def test_sem_busca_vazia_ainda_sem_sample_vazio(tribunal, endpoint):
+    """O endpoint que ganhou sample sem linhas sai de :data:`SEM_BUSCA_VAZIA` e passa pela conferência das colunas."""
+    vazios = [nome for nome, resultado in resultados_lidos(tribunal, endpoint).items() if _sem_linhas(resultado)]
+    assert not vazios, f"SEM_BUSCA_VAZIA: {tribunal}.{endpoint} já tem sample sem linhas ({vazios}); tire a exceção."
 
 
 @responses.activate
 def test_bloqueio_nao_vira_busca_vazia_no_json(mocker):
-    """O 403 do portal levanta erro em vez de virar DataFrame vazio com as colunas.
-
-    No HTML do TJGO, a página do Turnstile vira vazio com aviso: ver
-    ``tests/tjgo/test_cjsg_contract.py::test_cjsg_busca_vazia_avisa_do_turnstile``.
-    """
+    """O 403 do portal levanta erro em vez de virar DataFrame vazio com as colunas."""
     mocker.patch("time.sleep")
     responses.add(responses.POST, "https://jurisprudencia.tjrn.jus.br/api/pesquisar", status=403)
 

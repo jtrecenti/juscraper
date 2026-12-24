@@ -5,21 +5,22 @@ import contextlib
 import re
 
 import pytest
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import HtmlElement, parse_html
 from juscraper.courts.tjrr import download
 from juscraper.courts.tjrr.download import (
+    _achar_datatable_id,
     _datatables_with_pages,
     _download_page,
     _extract_cdata,
-    _extract_datatable_id,
     _get_total_pages,
     _paginate,
     _pagination_form,
 )
+from juscraper.courts.tjrr.parse import _ACORDAOS, _MONOCRATICAS
 from juscraper.courts.tjrr.schemas import InputCJSGTJRR
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar, trocar_todas
 from tests.tjrr._helpers import get_datatable_id
 
 
@@ -27,8 +28,8 @@ def _sample(name: str) -> str:
     return load_sample("tjrr", f"cjsg/{name}")
 
 
-def _soup(html: str) -> BeautifulSoup:
-    return BeautifulSoup(html, "html.parser")
+def _soup(html: str) -> HtmlElement:
+    return parse_html(html)
 
 
 def test_get_total_pages_results_normal():
@@ -56,60 +57,70 @@ def test_get_total_pages_sem_o_paginador_levanta():
     html = re.sub(r'<span class="ui-paginator-current">[^<]*</span>', "", _sample("single_page.html"))
     assert "ui-paginator-current" not in html
     assert "(fevereiro de 2009)" in html
-    with pytest.raises(ValueError, match="TJRR: a tabela de resultados não traz o paginador"):
+    with pytest.raises(PaginaInesperadaError, match="TJRR: a tabela de resultados não traz o paginador") as erro:
         _get_total_pages(html)
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJRR", "contagem")
     with pytest.raises(ValueError, match="TJRR"):
         _datatables_with_pages(html, _soup(html))
 
 
-def test_extract_datatable_id_from_results_sample():
+def test_achar_datatable_id_from_results_sample():
     """The pagination id is read from the rendered page, never hardcoded."""
-    dtid = _extract_datatable_id(_sample("step_02_search.html"))
+    dtid = _achar_datatable_id(_sample("step_02_search.html"), _ACORDAOS)
+    assert dtid is not None
     assert dtid.startswith("formPesquisa:j_idt")
     assert dtid.endswith(":dataTablePesquisa")
 
 
-def test_extract_datatable_id_follows_jsf_drift():
-    """A different auto-generated id (the j_idt159 -> j_idt158 drift that broke
-    pagination in prod) is picked up verbatim instead of falling back to a stale
-    constant."""
+def test_achar_datatable_id_follows_jsf_drift():
+    """A different auto-generated id is picked up verbatim.
+
+    This is the j_idt159 -> j_idt158 drift that broke pagination in prod; the id
+    is read as is instead of falling back to a stale constant.
+    """
     html = '<div id="formPesquisa:j_idt777:dataTablePesquisa" class="ui-datatable"></div>'
-    assert _extract_datatable_id(html) == "formPesquisa:j_idt777:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:j_idt777:dataTablePesquisa"
 
 
-def test_extract_datatable_id_pins_base_table_not_second_or_tbody():
-    """Must pin the base datatable id, not ``dataTablePesquisa2`` (the second,
-    distinct results table) nor the ``_data`` tbody."""
+def test_achar_datatable_id_pins_base_table_not_second_or_tbody():
+    """Must pin the base datatable id.
+
+    Not ``dataTablePesquisa2`` (the second, distinct results table) nor the
+    ``_data`` tbody.
+    """
     html = (
         '<div id="formPesquisa:j_idt158:dataTablePesquisa2"></div>'
         '<tbody id="formPesquisa:j_idt158:dataTablePesquisa_data"></tbody>'
         '<div id="formPesquisa:j_idt158:dataTablePesquisa"></div>'
     )
-    assert _extract_datatable_id(html) == "formPesquisa:j_idt158:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:j_idt158:dataTablePesquisa"
 
 
-def test_extract_datatable_id_falls_back_when_no_id_attribute():
-    """Segundo nivel da cascata: o id aparece "solto" (ex.: em JS), sem o
-    atributo ``id="..."``. O primeiro seletor (ancorado em ``id="``) nao casa e
-    a busca cai para o seletor sem ancora, em vez de levantar."""
+def test_achar_datatable_id_falls_back_when_no_id_attribute():
+    """Segundo nivel da cascata: o id aparece "solto" (ex.: em JS).
+
+    Vem sem o atributo ``id="..."``. O primeiro seletor (ancorado em ``id="``) nao casa e
+    a busca cai para o seletor sem ancora, em vez de levantar.
+    """
     html = (
         '<script>PrimeFaces.cw("DataTable","w",'
         '{id:"formPesquisa:j_idt300:dataTablePesquisa"});</script>'
     )
-    assert _extract_datatable_id(html) == "formPesquisa:j_idt300:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:j_idt300:dataTablePesquisa"
 
 
-def test_extract_datatable_id_falls_back_for_non_jidt_segment():
-    r"""Terceiro nivel da cascata: o segmento do meio nao segue ``j_idt\d+``
-    (ex.: id nomeado ``resultTable``). Os dois primeiros seletores (presos a
-    ``j_idt\d+``) nao casam e o seletor generico ``[\w-]+`` resolve."""
+def test_achar_datatable_id_falls_back_for_non_jidt_segment():
+    r"""Terceiro nivel da cascata: o segmento do meio nao segue ``j_idt\d+``.
+
+    Ex.: id nomeado ``resultTable``. Os dois primeiros seletores (presos a
+    ``j_idt\d+``) nao casam e o seletor generico ``[\w-]+`` resolve.
+    """
     html = '<div id="formPesquisa:resultTable:dataTablePesquisa"></div>'
-    assert _extract_datatable_id(html) == "formPesquisa:resultTable:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:resultTable:dataTablePesquisa"
 
 
-def test_extract_datatable_id_raises_when_absent():
-    with pytest.raises(RuntimeError, match="datatable id"):
-        _extract_datatable_id("<html><body>no datatable here</body></html>")
+def test_achar_datatable_id_none_when_absent():
+    assert _achar_datatable_id("<html><body>no datatable here</body></html>", _ACORDAOS) is None
 
 
 class _FakeResp:
@@ -119,19 +130,21 @@ class _FakeResp:
 
 
 def test_paginate_payload_replicates_browser():
-    """Camada 2 da issue #287: o POST AJAX de paginação precisa ecoar o
-    contexto completo do form de resultados (``consultaAtual``), disparar o
+    """Camada 2 da issue #287: o POST AJAX de paginação replica o do navegador.
+
+    Ele precisa ecoar o contexto completo do form de resultados (``consultaAtual``), disparar o
     evento de comportamento ``page`` do PrimeFaces, mandar as flags de
     feature do datatable e o offset ``_first`` absoluto — e enviar o header
     ``Faces-Request: partial/ajax``. O payload mínimo, sem essas peças, era
     silenciosamente ignorado pelo backend (devolvia sempre a página 1).
-    Rede de segurança offline análoga aos testes de ``_extract_datatable_id``.
+    Rede de segurança offline análoga aos testes de ``_achar_datatable_id``.
     """
     html = _sample("step_02_search.html")
-    dtid = _extract_datatable_id(html)
+    dtid = _achar_datatable_id(html, _ACORDAOS)
+    assert dtid is not None
     captured: dict = {}
 
-    def fake_request_fn(method, url, **kwargs):
+    def fake_request_fn(method, _url, **kwargs):
         captured["method"] = method
         captured["data"] = kwargs.get("data")
         captured["headers"] = kwargs.get("headers")
@@ -162,9 +175,6 @@ def test_paginate_payload_replicates_browser():
     assert headers["X-Requested-With"] == "XMLHttpRequest"
 
 
-_MONOCRATICAS = "dataTablePesquisa2"
-
-
 @pytest.mark.parametrize(
     ("sample", "n_acordaos", "n_monocraticas"),
     [("step_02_search.html", 1383, 330), ("no_results.html", 1, 1)],
@@ -173,8 +183,8 @@ def test_datatables_with_pages_reads_each_paginator(sample, n_acordaos, n_monocr
     """Cada tabela de resultados tem paginador próprio (#319)."""
     html = _sample(sample)
     assert _datatables_with_pages(html, _soup(html)) == [
-        (_extract_datatable_id(html), n_acordaos),
-        (_extract_datatable_id(html, _MONOCRATICAS), n_monocraticas),
+        (_achar_datatable_id(html, _ACORDAOS), n_acordaos),
+        (_achar_datatable_id(html, _MONOCRATICAS), n_monocraticas),
     ]
 
 
@@ -187,8 +197,10 @@ def test_datatables_with_pages_without_second_table():
 
 
 def test_datatables_with_pages_finds_second_table_in_other_container():
-    """O id da tabela de monocráticas é procurado por conta própria: se o
-    número JSF dela divergir do da de acórdãos, ela não some em silêncio."""
+    """O id da tabela de monocráticas é procurado por conta própria.
+
+    Se o número JSF dela divergir do da de acórdãos, ela não some em silêncio.
+    """
     html = (
         '<div id="formPesquisa:j_idt1:dataTablePesquisa">'
         '<span class="ui-paginator-current">(1 of 7)</span></div>'
@@ -212,7 +224,7 @@ def test_datatables_with_pages_le_o_paginador_no_div_de_outro_id():
         '<div id="formPesquisa:j_idt155:dataTablePesquisa" class="ui-datatable ui-widget">',
         '<div id="formPesquisa:tabela:dataTablePesquisa" class="ui-datatable ui-widget">',
     )
-    assert _extract_datatable_id(html) == "formPesquisa:j_idt155:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:j_idt155:dataTablePesquisa"
     assert _datatables_with_pages(html, _soup(html)) == [
         ("formPesquisa:tabela:dataTablePesquisa", 65),
         ("formPesquisa:j_idt155:dataTablePesquisa2", 41),
@@ -229,18 +241,18 @@ def test_datatables_with_pages_sem_o_div_de_acordaos_levanta():
     """
     div = '<div id="formPesquisa:j_idt155:dataTablePesquisa" class="ui-datatable ui-widget">'
     html = _sample("single_page.html")
-    assert html.count(div) == 1
-    html = html.replace(div, '<div class="ui-datatable ui-widget">').replace(
-        '<span class="ui-paginator-current">(1 of 65)</span>', ""
-    )
+    html = trocar(html, div, '<div class="ui-datatable ui-widget">')
+    html = trocar_todas(html, '<span class="ui-paginator-current">(1 of 65)</span>', "")
     assert _get_total_pages(html) == 41
     with pytest.raises(PaginaInesperadaError, match="não traz o elemento dela"):
         _datatables_with_pages(html, _soup(html))
 
 
 def test_datatables_with_pages_without_datatable():
-    """Página sem tabela de resultados não levanta: a página 1 continua
-    utilizável, como antes da #319."""
+    """Página sem tabela de resultados não levanta.
+
+    A página 1 continua utilizável, como antes da #319.
+    """
     html = "<html><body>nada</body></html>"
     assert _datatables_with_pages(html, _soup(html)) == []
 
@@ -257,7 +269,7 @@ def _pagina_falsa(datatable_id: str, page: int) -> str:
 _P1 = '<form id="formPesquisa"></form>' + _pagina_falsa("t", 0)
 
 
-def _no_request(*args, **kwargs):
+def _no_request(*_args, **_kwargs):
     """``request_fn`` que não deve ser chamado: ``_paginate`` está mockado."""
     raise AssertionError("request_fn não deveria ser chamado")
 
@@ -269,28 +281,42 @@ def _baixar(paginas):
 
 @pytest.fixture
 def paginate_calls(mocker) -> list:
-    """Troca ``_paginate`` e ``time.sleep`` por dublês; devolve as chamadas
-    a ``_paginate`` como ``(page, datatable_id)``."""
+    """Troca ``_paginate`` e ``time.sleep`` por dublês.
+
+    Devolve as chamadas a ``_paginate`` como ``(page, datatable_id)``.
+    """
     calls: list = []
 
-    def fake(request_fn, form, page, datatable_id):
+    def fake(_request_fn, _form, page, datatable_id):
         calls.append((page, datatable_id))
-        return _pagina_falsa(datatable_id, page)
+        return _pagina_falsa(datatable_id, page), None
 
     mocker.patch.object(download, "_paginate", fake)
     mocker.patch("time.sleep")
     return calls
 
 
-def test_download_page_pages_both_tables_and_joins(paginate_calls):
-    out = _download_page(_no_request, {}, 2, [("a", 5), ("a2", 3)], contextlib.nullcontext)
-    assert paginate_calls == [(2, "a"), (2, "a2")]
+def _paginar_falso(chamadas: list):
+    """``paginar`` de ``_download_page`` que anota ``(page, datatable_id)`` e devolve uma linha falsa."""
+
+    def paginar(page, datatable_id):
+        chamadas.append((page, datatable_id))
+        return _pagina_falsa(datatable_id, page), None
+
+    return paginar
+
+
+def test_download_page_pages_both_tables_and_joins():
+    chamadas: list = []
+    out = _download_page(_paginar_falso(chamadas), 2, [("a", 5), ("a2", 3)], contextlib.nullcontext)
+    assert chamadas == [(2, "a"), (2, "a2")]
     assert out == _pagina_falsa("a", 2) + _pagina_falsa("a2", 2)
 
 
-def test_download_page_skips_table_past_its_end(paginate_calls):
-    _download_page(_no_request, {}, 4, [("a", 5), ("a2", 3)], contextlib.nullcontext)
-    assert paginate_calls == [(4, "a")]
+def test_download_page_skips_table_past_its_end():
+    chamadas: list = []
+    _download_page(_paginar_falso(chamadas), 4, [("a", 5), ("a2", 3)], contextlib.nullcontext)
+    assert chamadas == [(4, "a")]
 
 
 def test_manager_pagina_alem_das_duas_tabelas_vai_para_o_log(mocker, paginate_calls, caplog):
@@ -334,7 +360,7 @@ def test_manager_paginas_1_nao_conta_paginas(mocker, paginate_calls):
     mocker.patch.object(download, "_search", return_value=_P1)
     contagem = mocker.patch.object(download, "_datatables_with_pages")
     form = mocker.patch.object(download, "_pagination_form")
-    parse = mocker.spy(download, "BeautifulSoup")
+    parse = mocker.spy(download, "parse_html")
     assert _baixar([1]) == [_P1]
     parse.assert_not_called()
     contagem.assert_not_called()
@@ -343,9 +369,11 @@ def test_manager_paginas_1_nao_conta_paginas(mocker, paginate_calls):
 
 
 def test_manager_le_o_form_da_pagina_1_uma_vez(mocker):
-    """O HTML da página 1 é parseado uma vez, não a cada requisição de
-    paginação: as quatro requisições (páginas 2 e 3 das duas tabelas)
-    recebem o mesmo form."""
+    """O HTML da página 1 é parseado uma vez, não a cada requisição de paginação.
+
+    As quatro requisições (páginas 2 e 3 das duas tabelas)
+    recebem o mesmo form.
+    """
     html = _sample("step_02_search.html")
     mocker.patch.object(download, "_get_form_fields", return_value={})
     mocker.patch.object(download, "_search", return_value=html)
@@ -353,9 +381,9 @@ def test_manager_le_o_form_da_pagina_1_uma_vez(mocker):
     form = mocker.spy(download, "_pagination_form")
     recebidos: list = []
 
-    def fake(request_fn, form, page, datatable_id):
+    def fake(_request_fn, form, page, datatable_id):
         recebidos.append(form)
-        return _pagina_falsa(datatable_id, page)
+        return _pagina_falsa(datatable_id, page), None
 
     mocker.patch.object(download, "_paginate", fake)
     _baixar(range(1, 4))
@@ -367,17 +395,19 @@ def test_manager_le_o_form_da_pagina_1_uma_vez(mocker):
 
 @pytest.mark.parametrize("paginas", [None, range(1, 4)])
 def test_manager_parseia_o_html_da_pagina_1_uma_vez(mocker, paginas):
-    """A contagem das tabelas e o form da paginação saem do mesmo parse do
-    HTML inteiro da página 1, sem um ``BeautifulSoup`` para cada. A contagem
+    """A contagem das tabelas e o form da paginação saem do mesmo parse.
+
+    É um parse só do HTML inteiro da página 1, sem um ``BeautifulSoup`` para cada. A contagem
     (mockada aqui) ainda parseia o ``div`` de cada tabela no helper
-    compartilhado ``extract_count_with_cascade``."""
+    compartilhado ``extract_count_with_cascade``.
+    """
     html = _sample("step_02_search.html")
     mocker.patch.object(download, "_get_form_fields", return_value={})
     mocker.patch.object(download, "_search", return_value=html)
     mocker.patch.object(download, "_get_total_pages", return_value=3)
     mocker.patch("time.sleep")
-    mocker.patch.object(download, "_paginate", side_effect=lambda _r, _f, page, dtid: _pagina_falsa(dtid, page))
-    parse = mocker.spy(download, "BeautifulSoup")
+    mocker.patch.object(download, "_paginate", side_effect=lambda _r, _f, page, dtid: (_pagina_falsa(dtid, page), None))
+    parse = mocker.spy(download, "parse_html")
     form = mocker.spy(download, "_pagination_form")
     out = _baixar(paginas)
     assert len(out) == 3
@@ -387,9 +417,11 @@ def test_manager_parseia_o_html_da_pagina_1_uma_vez(mocker, paginas):
 
 @pytest.mark.parametrize("paginas", [None, [1, 2]])
 def test_manager_sem_tabela_levanta_erro_da_tabela(mocker, paginas):
-    """Página de resultados sem tabela (nem ViewState): o erro diz que falta a
-    tabela de resultados, não o ViewState. Com ``paginas=None`` também: antes, a
-    página 1 saía sozinha, como busca de uma página."""
+    """Página de resultados sem tabela (nem ViewState) levanta erro da tabela.
+
+    O erro diz que falta a tabela de resultados, não o ViewState. Com ``paginas=None`` também: antes, a
+    página 1 saía sozinha, como busca de uma página.
+    """
     mocker.patch.object(download, "_get_form_fields", return_value={})
     mocker.patch.object(download, "_search", return_value='<form id="formPesquisa"></form>')
     with pytest.raises(PaginaInesperadaError, match="nenhuma tabela de resultados"):
@@ -410,12 +442,12 @@ def test_manager_resposta_que_nao_e_a_pagina_de_resultados_levanta(mocker, pagin
 
 
 def _manager_com_paginas(mocker, paginate) -> None:
-    """Página 1 com um resultado, 3 páginas na tabela ``t`` e ``paginate`` no lugar de ``_paginate``."""
+    """Página 1 com um resultado, 3 páginas na tabela ``t`` e ``paginate`` no lugar do HTML de ``_paginate``."""
     mocker.patch.object(download, "_get_form_fields", return_value={})
     mocker.patch.object(download, "_search", return_value=_P1)
     mocker.patch.object(download, "_datatables_with_pages", return_value=[("t", 3)])
     mocker.patch.object(download, "_pagination_form", return_value={})
-    mocker.patch.object(download, "_paginate", side_effect=paginate)
+    mocker.patch.object(download, "_paginate", side_effect=lambda *args: (paginate(*args), None))
     mocker.patch("time.sleep")
 
 

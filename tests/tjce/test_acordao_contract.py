@@ -3,10 +3,10 @@
 As linhas vêm do parser do cjsg sobre a captura real
 ``samples/cjsg/results_normal_page_01.html``. ``cjsg/getArquivo.do`` devolve o
 PDF direto (corpo sintético, porque nada lê o PDF) ou, para código que não
-existe, a página real ``samples/acordao/arquivo_nao_localizado.html``.
+existe, a página real ``samples/acordao/arquivo_nao_localizado.html``. O pedido
+leva ``casChecked=true``, como em todo tribunal da rota (ver o módulo).
 """
 
-from functools import cache
 from pathlib import Path
 
 import pandas as pd
@@ -26,12 +26,8 @@ URL = "https://esaj.tjce.jus.br/cjsg/getArquivo.do"
 SAMPLES = Path(__file__).parent / "samples"
 
 
-@cache
 def _cjsg():
-    """A tabela como ``cjsg()`` a devolve: o embrulho público troca o ausente por ``None``.
-
-    Parseada uma vez; os testes que alteram a tabela trabalham numa cópia.
-    """
+    """A tabela como ``cjsg()`` a devolve: o embrulho público troca o ausente por ``None``."""
     return _texto_ausente_como_none(
         jus.scraper("tjce").cjsg_parse(str(SAMPLES / "cjsg" / "results_normal_page_01.html"))
     )
@@ -43,7 +39,7 @@ def _registrar(cd_acordao, body=PDF_FALSO, content_type="application/pdf;charset
         URL,
         body=body,
         content_type=content_type,
-        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": "0"})],
+        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": "0", "casChecked": "true"})],
     )
 
 
@@ -67,7 +63,7 @@ def test_baixar_acordao_pede_get_arquivo_com_os_codigos_do_cjsg(tjce, tmp_path):
     assert caminho == str(tmp_path / "destino" / "acordaos" / f"{linha.cd_acordao}.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
     (chamada,) = responses.calls
-    assert params_enviados(chamada.request) == {"cdAcordao": "3834193", "cdForo": "0"}
+    assert params_enviados(chamada.request) == {"cdAcordao": "3834193", "cdForo": "0", "casChecked": "true"}
 
 
 @responses.activate
@@ -140,7 +136,7 @@ def test_baixar_acordaos_por_linha_com_falhas_num_aviso(tjce, tmp_path):
 @responses.activate
 def test_baixar_acordaos_desafio_anti_bot_vira_motivo_da_linha(tjce):
     cjsg = _cjsg().head(1)
-    responses.add(responses.GET, URL, body=BotChallengeBlockedError("TJCE", URL))
+    responses.add(responses.GET, URL, body=BotChallengeBlockedError("TJCE", URL, bot_manager="Akamai"))
 
     with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
         resultado = tjce.baixar_acordaos(cjsg)
@@ -156,7 +152,7 @@ def test_baixar_acordaos_desafio_anti_bot_encerra_o_lote_sem_perder_as_linhas(tj
     responses.add(
         responses.GET,
         URL,
-        body=BotChallengeBlockedError("TJCE", URL),
+        body=BotChallengeBlockedError("TJCE", URL, bot_manager="Akamai"),
         match=[query_param_matcher({"cdAcordao": cjsg.iloc[1].cd_acordao}, strict_match=False)],
     )
     _registrar(cjsg.iloc[2].cd_acordao)

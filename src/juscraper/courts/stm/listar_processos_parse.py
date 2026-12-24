@@ -15,7 +15,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from ...core.parse_utils import ler_data_hora_br
+from ...common.texto import html_para_texto
+from ...core.tabelas import coerce_br_date_and_datetime_columns
 from .parse import desfazer_windows_1252, levantar_se_bloqueio
 
 COLUNAS = [
@@ -30,6 +31,7 @@ COLUNAS = [
     "juiz",
     "situacao",
     "data_autuacao",
+    "data_hora_autuacao",
     "data_crime",
     "decisao",
     "observacao",
@@ -94,17 +96,13 @@ _ICONE = re.compile(r'class="icone-forca"[^>]*title="([^"]*)"')
 _PARTE_REPRESENTADA = re.compile(r'<div class="parte[^"]*">(.*?)</div>', re.S)
 _SUMMARY = re.compile(r"<summary>(.*?)</summary>", re.S)
 _LINK = re.compile(r"<a[^>]*href=['\"]([^'\"]*)['\"][^>]*>(.*?)</a>", re.S)
-_TAG = re.compile(r"<[^>]+>")
-_BR = re.compile(r"<br\s*/?>", re.I)
 # Número com que o portal abre cada assunto ("1) ", "2) "), fora do valor.
 _NUMERO_DO_ASSUNTO = re.compile(r"^\d+\)\s*")
 
 
 def _texto(fragmento: str) -> str | None:
-    """Texto de um pedaço de HTML: sem tags, com as entidades desfeitas e os espaços reduzidos."""
-    texto = htmlmod.unescape(_TAG.sub(" ", _BR.sub("\n", fragmento)))
-    linhas = (" ".join(linha.split()) for linha in texto.split("\n"))
-    return "\n".join(linha for linha in linhas if linha) or None
+    """Texto de um pedaço de HTML, com um parágrafo por linha; a quebra do código-fonte também separa linhas."""
+    return html_para_texto(fragmento, preservar_quebras=True) or None
 
 
 def paineis(html: str) -> list[str]:
@@ -214,8 +212,9 @@ def chave(painel: str) -> str:
 def processos_parse_manager(paginas: list[str]) -> pd.DataFrame:
     """Extrai os processos das páginas baixadas por ``listar_processos_download``.
 
-    ``data_autuacao`` vira ``datetime`` (o valor fora do formato vira ``NaT``,
-    como nas datas do cjsg); o restante sai como o portal publica.
+    ``data_autuacao`` vira ``date`` e ``data_hora_autuacao``, ``datetime`` (o
+    valor fora do formato vira ``NaT``, como nas datas do cjsg); o restante sai
+    como o portal publica.
 
     Raises:
         BotChallengeBlockedError: Uma página é a "Request Rejected" do WAF.
@@ -225,5 +224,4 @@ def processos_parse_manager(paginas: list[str]) -> pd.DataFrame:
         levantar_se_bloqueio(html)
         linhas.extend(parse_painel(painel) for painel in paineis(html))
     df = pd.DataFrame(linhas, columns=COLUNAS)
-    df["data_autuacao"] = pd.to_datetime(df["data_autuacao"].map(ler_data_hora_br))
-    return df
+    return coerce_br_date_and_datetime_columns(df, ["data_autuacao"])

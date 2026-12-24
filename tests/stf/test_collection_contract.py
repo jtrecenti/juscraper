@@ -11,7 +11,7 @@ from juscraper.courts.stf._coleta import bounds_payload, exact_total
 from juscraper.courts.stf.download import build_payload
 from juscraper.courts.stf.schemas import InputListarDecisoesSTF
 from tests._helpers import load_sample
-from tests.stf._collection_helpers import Source, data_payloads, filtros, make_rows, manifest
+from tests.stf._collection_helpers import Source, data_payloads, filtros, ler_meta, make_rows
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def stf():
 @pytest.mark.parametrize("total", [0, 10000, 10001])
 @responses.activate
 def test_cap_exact_over_and_non_divisor(stf, total):
-    source = Source(make_rows(total)).install()
+    source = Source(make_rows(total, compacto=True)).install()
     df = stf.listar_decisoes(tamanho_pagina=249)
     assert len(df) == total
     assert all(body["from"] + body["size"] <= 10000 for body in source.payloads)
@@ -88,7 +88,7 @@ def test_saturated_day_and_missing_raise(stf, monkeypatch, missing):
 
 @responses.activate
 def test_explicit_page_keeps_offset_without_slicing(stf):
-    source = Source(make_rows(10001)).install()
+    source = Source(make_rows(10001, compacto=True)).install()
     df = stf.listar_decisoes(paginas=[2], tamanho_pagina=3)
     assert list(df.id) == ["doc-3", "doc-4", "doc-5"]
     assert data_payloads(source)[0]["from"] == 3
@@ -115,13 +115,19 @@ def test_document_identity_is_required_and_unique(stf, kind):
 
 
 @pytest.mark.parametrize(
-    "total",
-    [{"value": 2, "relation": "gte"}, {"value": True, "relation": "eq"}, {"value": -1, "relation": "eq"}, 2, {}],
+    ("total", "mensagem"),
+    [
+        ({"value": 2, "relation": "gte"}, "exige total exato"),
+        ({"value": True, "relation": "eq"}, "exige total exato"),
+        ({"value": -1, "relation": "eq"}, "exige total exato"),
+        (2, "sem contagem exata válida"),
+        ({}, "sem contagem exata válida"),
+    ],
 )
-def test_inexact_total_rejected(total):
+def test_inexact_total_rejected(total, mensagem):
     response = json.loads(load_sample("stf", "collection/limites.json"))
     response["result"]["hits"]["total"] = total
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=mensagem):
         exact_total(response)
 
 
@@ -151,7 +157,7 @@ def test_equal_counts_with_mutation_do_not_claim_snapshot(stf, tmp_path):
     df = stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
     assert len(df) == 4
     assert set(df.id) != {row["id"] for row in source.rows}
-    assert "snapshot" not in json.dumps(manifest(tmp_path)).lower()
+    assert "snapshot" not in json.dumps(ler_meta(tmp_path)).lower()
     assert "sem garantir snapshot" in stf.listar_decisoes.__doc__
 
 
@@ -197,16 +203,3 @@ def test_explicit_pages_keep_portal_order(stf):
     source = Source(make_rows(5)).install()
     stf.listar_decisoes(paginas=[1], tamanho_pagina=2)
     assert data_payloads(source)[0]["sort"] == [{"_score": "desc"}, {"id": "asc"}]
-
-
-@responses.activate
-def test_checkpoint_dir_e_resume_deprecados_seguem_como_retomada(stf, tmp_path):
-    """``checkpoint_dir`` é o nome antigo de ``retomada``; ``resume`` é ignorado, e a pasta da mesma busca retoma."""
-    Source(make_rows(2)).install()
-    with pytest.warns(DeprecationWarning, match="'checkpoint_dir' está deprecado. Use 'retomada'"):
-        esperado = stf.listar_decisoes(checkpoint_dir=tmp_path)
-    with pytest.warns(DeprecationWarning, match="'resume' está deprecado e é ignorado"):
-        df = stf.listar_decisoes(retomada=tmp_path, resume=False)  # antes, False na pasta ocupada levantava
-    assert set(df.id) == set(esperado.id)
-    with pytest.raises(ValueError, match="'retomada' e 'checkpoint_dir' ao mesmo tempo"):
-        stf.listar_decisoes(retomada=tmp_path, checkpoint_dir=tmp_path)

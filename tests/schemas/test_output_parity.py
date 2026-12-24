@@ -18,7 +18,7 @@ propria, sem o mixin, tem ``relator`` conferido.
 Nos downloads em lote, cujo Output herda o do ``cjsg``/``cjpg`` de entrada,
 tambem nao contam os campos herdados de outro Output mapeado: sao conferidos no
 endpoint dele. As colunas que o lote acrescenta (o caminho e ``motivo_falha``)
-saem do :class:`~juscraper.core.lote.DownloadEmLote` que o metodo usa, e nao de
+saem do :class:`~juscraper.utils.lote.DownloadEmLote` que o metodo usa, e nao de
 string literal no parser.
 
 Endpoints sem campo proprio ficam fora da parametrizacao; endpoints cujo
@@ -40,7 +40,6 @@ import pytest
 from pydantic import BaseModel
 
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
-from juscraper.courts._esaj.schemas import OutputCJSGEsaj
 from juscraper.schemas.cjsg import OutputCJSGBase
 from juscraper.schemas.consulta import OutputCnjConsultaBase
 from juscraper.schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
@@ -70,23 +69,13 @@ OUTPUTS_MAPEADOS = tuple(dict.fromkeys(resolve(*entrada) for entrada in OUTPUT_S
 
 
 def _colunas_do_lote(par: SchemaMapeado) -> set[str]:
-    """Colunas que :func:`~juscraper.core.lote.baixar_em_lote` acrescenta; vazio fora do download em lote."""
+    """Colunas que :func:`~juscraper.utils.lote.baixar_em_lote` acrescenta; vazio fora do download em lote."""
     lote = lote_do_endpoint(par.raspador, par.endpoint)
     return {lote.coluna_caminho, COLUNA_MOTIVO_FALHA} if lote else set()
 
 
-# Parser dinamico (label-based) ou passthrough: nao da para detectar campos
-# por substring no source.
-_MOTIVO_ESAJ = (
-    "o parser do eSAJ monta as chaves a partir dos rotulos do HTML; o source so nomeia as "
-    "colunas da busca vazia, sem ``classe``, que vem do rotulo de alguns tribunais"
-)
+# Passthrough: nao da para detectar campos por substring no source.
 SKIP_REASONS: dict[tuple[str, str], str] = {
-    **{
-        (par.sigla, par.endpoint): _MOTIVO_ESAJ
-        for par in PARES
-        if issubclass(par.schema, OutputCJSGEsaj) and not _colunas_do_lote(par)
-    },
     # STF: parser renomeia 6 chaves e repassa o resto do _source da API.
     ("stf", "listar_decisoes"): "STF parser e passthrough do _source — extra=allow e o contrato",
 }
@@ -110,20 +99,31 @@ def _parser_sources(par: SchemaMapeado) -> str:
     - ``<pacote>.parse`` (convencao #84)
     - ``<pacote>.<endpoint>_parse`` (ex.: ``cjsg_parse`` do TJSP, ``cjpg_parse`` do eSAJ)
     - ``<pacote>.client``, so no pacote do raspador (parser como metodo)
-    - ``<pacote>.<X>`` do endpoint ``baixar_<X>``, so no pacote do raspador
-      (``stm.modais``, de ``baixar_modais``)
+    - ``<pacote>.linhas``, so no pacote do raspador (as linhas montadas fora do
+      client, como no PDPJ e no JusBR)
+    - ``<pacote>.<X>`` do endpoint ``baixar_<X>`` ou ``listar_<X>``, so no
+      pacote do raspador (``stm.modais``, de ``baixar_modais``)
+    - ``<subpacote>.parse`` de cada subpacote do raspador no MRO dele (o
+      ``tjsp.eproc``, outra fonte do mesmo tribunal)
     - os modulos de :data:`MODULOS_DA_FAMILIA`, que acrescentam colunas fora
       do parser
+    - ``<familia>.parse`` do pacote de familia em que o Output mora, para o
+      raspador que delega o endpoint a outro, sem herdar dele (o ``cpopg`` do
+      TJPE, que segue o ``OutputCpopgTRF`` de ``_trf``)
 
     Modulo inexistente fica de fora pelo ``find_spec``; erro ao importar ou ao
     ler o source de um modulo existente falha o teste.
     """
     pacote = par.raspador.__module__.rpartition(".")[0]
-    candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client"]
+    candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client", f"{pacote}.linhas"]
     if par.endpoint.startswith("baixar_"):
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
-    for cls in par.raspador.__mro__:
+    if par.endpoint.startswith("listar_"):
+        candidatos.append(f"{pacote}.{par.endpoint.removeprefix('listar_')}")
+    for cls in (*par.raspador.__mro__, par.schema):
         familia = cls.__module__.rpartition(".")[0]
+        if familia.startswith(f"{pacote}."):
+            candidatos.append(f"{familia}.parse")
         if familia.rpartition(".")[2].startswith("_"):
             nome = familia.rpartition(".")[2]
             candidatos += [f"{familia}.parse", f"{familia}.{par.endpoint}_parse"]

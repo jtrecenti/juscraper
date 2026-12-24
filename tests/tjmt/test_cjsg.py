@@ -1,15 +1,18 @@
 """Integração do ``cjsg`` do TJMT."""
+import pandas as pd
 import pytest
 
 from juscraper.courts.tjmt.client import TJMTScraper
-from tests._cjsg_integracao import CJSGComum
+from juscraper.courts.tjmt.download import _RESPOSTAS
+from tests._cjsg_integracao import TERMO, CJSGComum
+from tests._filtros_ao_vivo import total_da_pagina_1
 
 
 @pytest.mark.integration
 class TestCJSGTJMT(CJSGComum):
     raspador = TJMTScraper
     colunas_minimas = (
-        "id", "tipo", "ementa", "processo", "classe",
+        "id", "tipo", "ementa", "inteiro_teor", "processo", "classe",
         "assunto", "relator", "orgao_julgador",
         "data_julgamento", "data_publicacao", "uuid",
     )
@@ -17,6 +20,10 @@ class TestCJSGTJMT(CJSGComum):
     def test_busca_simples(self, pagina_1):
         super().test_busca_simples(pagina_1)
         assert pagina_1["ementa"].notnull().all()
+        # O acórdão inteiro, de ``documento``, vai além da ementa (#1328).
+        com_texto = pagina_1[pagina_1["inteiro_teor"].notna()]
+        assert len(com_texto) >= len(pagina_1) / 2
+        assert (com_texto["inteiro_teor"].str.len() > com_texto["ementa"].str.len()).all()
 
     def test_colunas_esperadas(self, pagina_1):
         super().test_colunas_esperadas(pagina_1)
@@ -30,6 +37,37 @@ class TestCJSGTJMT(CJSGComum):
         """O ``cjsg_download`` devolve a lista crua, uma resposta por página."""
         assert isinstance(brutos, list)
         assert len(brutos) > 0
+
+    # Filtros conferidos na auditoria de 17/12/2026 (#1127): o total cai em relação ao da página 1 crua de
+    # ``TERMO`` (fixture ``brutos``), e a página 1 com o filtro só traz o valor na coluna.
+
+    def test_filtro_relator(self, scraper: TJMTScraper, brutos: list) -> None:
+        """O nome como a coluna o mostra, com acento; a API casa também sem ele (a auditoria usou "ALAERCIO")."""
+        com = scraper.cjsg_download(TERMO, paginas=1, relator="VALMIR ALAÉRCIO DOS SANTOS")
+        assert 0 < total_da_pagina_1(_RESPOSTAS["Acordao"], com) < total_da_pagina_1(_RESPOSTAS["Acordao"], brutos)
+        assert set(scraper.cjsg_parse(com)["relator"]) == {"VALMIR ALAÉRCIO DOS SANTOS"}
+
+    def test_filtro_tipo_processo(self, scraper: TJMTScraper, brutos: list) -> None:
+        com = scraper.cjsg_download(TERMO, paginas=1, tipo_processo="Criminal")
+        assert 0 < total_da_pagina_1(_RESPOSTAS["Acordao"], com) < total_da_pagina_1(_RESPOSTAS["Acordao"], brutos)
+        assert set(scraper.cjsg_parse(com)["tipo_processo"]) == {"Criminal"}
+
+    def test_filtro_tipo_consulta(self, scraper: TJMTScraper, paginas_1_e_2: pd.DataFrame) -> None:
+        """O filtro escolhe a lista, e a conferência é pela coluna ``tipo``, contra a da página sem o filtro.
+
+        Toda resposta traz as duas contagens (acórdãos e monocráticas), com ou sem o filtro (18/12/2026).
+        """
+        com = scraper.cjsg_download(TERMO, paginas=1, tipo_consulta="DecisaoMonocratica")
+        assert set(scraper.cjsg_parse(com)["tipo"]) == {"DecisaoMonocratica"}
+        assert set(paginas_1_e_2["tipo"]) == {"Acordao"}
+
+    def test_filtro_thesaurus(self, scraper: TJMTScraper, brutos: list) -> None:
+        """O tesauro soma termos à busca, e o total sobe (2.072 para 2.364 em 17/12/2026).
+
+        A resposta não traz coluna que mostre o efeito, e a conferência é só pelo total.
+        """
+        com = scraper.cjsg_download(TERMO, paginas=1, thesaurus=True)
+        assert total_da_pagina_1(_RESPOSTAS["Acordao"], com) > total_da_pagina_1(_RESPOSTAS["Acordao"], brutos)
 
 
 @pytest.mark.integration
@@ -51,7 +89,8 @@ def test_cjsg_filtro_classe(tipo_consulta, total):
 
 
 def _total_acordaos(scraper, pesquisa, **filtros):
-    return scraper.cjsg_download(pesquisa, paginas=1, tamanho_pagina=1, **filtros)[0]["value"]["countAcordaoDocumento"]
+    brutos = scraper.cjsg_download(pesquisa, paginas=1, tamanho_pagina=1, **filtros)
+    return total_da_pagina_1(_RESPOSTAS["Acordao"], brutos)
 
 
 @pytest.mark.integration

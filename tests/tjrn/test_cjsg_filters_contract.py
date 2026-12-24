@@ -1,10 +1,11 @@
 """Filter-propagation contract for TJRN cjsg.
 
-``id_classe`` is the canonical kwarg in ``TJRNScraper.cjsg`` (refs #129).
-The legacy ``id_classe_judicial`` alias was removed in 0.7.0 and raises
-``TypeError``. The backend PJe payload keeps
-the original field name (``id_classe_judicial``) — that is an internal
-detail of the PJe API and not exposed in the public signature.
+``classe``, ``orgao_julgador``, ``relator`` and ``colegiado`` are the public
+kwargs of ``TJRNScraper.cjsg``; the PJe payload keeps its own field names
+(``id_classe_judicial``, ``id_orgao_julgador``, ``id_relator``,
+``id_colegiado``), which carry the name, not the id. The old public names
+(``id_classe_judicial`` and the ``id_*`` kwargs) were removed in 0.7.0 and
+raise ``TypeError``.
 """
 import json
 
@@ -17,7 +18,8 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, load_sample
+from tests.tjrn._cjsg import FILTROS_SEM_EMENTA
 
 
 @responses.activate
@@ -42,11 +44,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRN(
             pesquisa="dano moral",
-            numero_processo="00000000000000000000",
-            id_classe="123",
-            id_orgao_julgador="456",
-            id_relator="789",
-            id_colegiado="10",
+            numero_processo="08175502920248205004",
+            classe="APELAÇÃO CÍVEL",
+            orgao_julgador="Gabinete 2 da 3ª Turma Recursal",
+            relator="PAULO LUCIANO MAIA MARQUES",
+            colegiado="Primeira Câmara Cível",
             data_julgamento_inicio="01-01-2024",
             data_julgamento_fim="31-03-2024",
             sistema="PJE",
@@ -59,11 +61,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     df = jus.scraper("tjrn").cjsg(
         "dano moral",
         paginas=1,
-        numero_processo="00000000000000000000",
-        id_classe="123",
-        id_orgao_julgador="456",
-        id_relator="789",
-        id_colegiado="10",
+        numero_processo="08175502920248205004",
+        classe="APELAÇÃO CÍVEL",
+        orgao_julgador="Gabinete 2 da 3ª Turma Recursal",
+        relator="PAULO LUCIANO MAIA MARQUES",
+        colegiado="Primeira Câmara Cível",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         sistema="PJE",
@@ -78,11 +80,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "jurisprudencia": {
             "ementa": "dano moral",
             "inteiro_teor": "",
-            "nr_processo": "00000000000000000000",
-            "id_classe_judicial": "123",
-            "id_orgao_julgador": "456",
-            "id_relator": "789",
-            "id_colegiado": "10",
+            "nr_processo": "08175502920248205004",
+            "id_classe_judicial": ["APELAÇÃO CÍVEL"],
+            "id_orgao_julgador": ["Gabinete 2 da 3ª Turma Recursal"],
+            "id_relator": ["PAULO LUCIANO MAIA MARQUES"],
+            "id_colegiado": ["Primeira Câmara Cível"],
             "id_juiz": "",
             "id_vara": "",
             "dt_inicio": "01-01-2024",
@@ -94,7 +96,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
             "grau": "2",
         },
         "page": 1,
-        "usuario": {"matricula": "", "token": ""},  # nosec
+        "usuario": {"matricula": "", "token": ""},
     }
 
 
@@ -114,9 +116,11 @@ _DECISOES_CASES = [
 )
 @responses.activate
 def test_cjsg_decisoes_envia_valor_do_portal(mocker, decisoes, sample, pesquisa, extras):
-    """``decisoes`` vai ao payload com o valor do seletor do portal, que o backend
-    compara com ``tipo_teor``; os samples confirmam que cada valor traz so o
-    tipo pedido."""
+    """O ``decisoes`` vai ao payload com o valor do seletor do portal.
+
+    O backend compara o valor com ``tipo_teor``; os samples confirmam que cada valor traz so o
+    tipo pedido.
+    """
     mocker.patch("time.sleep")
     raw = load_sample("tjrn", f"cjsg/{sample}")
     hits = json.loads(raw)["hits"]["hits"]
@@ -147,19 +151,32 @@ def test_cjsg_decisoes_envia_valor_do_portal(mocker, decisoes, sample, pesquisa,
 
 @pytest.mark.parametrize("valor", ["Monocraticas", "Colegiadas", "Sentencas", "Acordao"])
 def test_cjsg_decisoes_fora_do_portal_levanta_validation_error(valor):
-    """Os valores que a docstring indicava (``"Monocraticas"``, ``"Colegiadas"``,
+    """Valores de ``decisoes`` fora do portal levantam ``ValidationError``.
+
+    Os valores que a docstring indicava (``"Monocraticas"``, ``"Colegiadas"``,
     ``"Sentencas"``) nunca existiram no portal e davam 0 resultados sem aviso;
-    agora levantam ``ValidationError`` antes de qualquer requisicao."""
+    agora levantam ``ValidationError`` antes de qualquer requisicao.
+    """
     with pytest.raises(ValidationError, match="decisoes"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, decisoes=valor)
+
+
+@pytest.mark.parametrize("campo", ["classe", "orgao_julgador", "relator", "colegiado"])
+@pytest.mark.parametrize("valor", ["123", "8gq8bpMBAvzXeQJ1MmEr"])
+def test_cjsg_id_em_vez_do_nome_levanta_validation_error(campo, valor):
+    """Esses filtros vão pelo nome; um id (numérico ou o ``_id`` do Elasticsearch) dava 0 resultados."""
+    with pytest.raises(ValidationError, match=campo):
+        jus.scraper("tjrn").cjsg("dano moral", paginas=1, **{campo: valor})
 
 
 @pytest.mark.parametrize("jurisdicoes", ["TJ", "TR"])
 @responses.activate
 def test_cjsg_jurisdicoes_envia_valor_do_portal(mocker, jurisdicoes):
-    """``jurisdicoes`` vai ao payload com o valor do seletor do portal (``"TJ"``
-    ou ``"TR"``); os samples confirmam que cada valor traz so colegiados da
-    jurisdicao pedida."""
+    """O ``jurisdicoes`` vai ao payload com o valor do seletor do portal.
+
+    O valor e ``"TJ"`` ou ``"TR"``; os samples confirmam que cada valor traz so colegiados da
+    jurisdicao pedida.
+    """
     mocker.patch("time.sleep")
     raw = load_sample("tjrn", f"cjsg/jurisdicoes_{jurisdicoes.lower()}.json")
     responses.add(
@@ -183,10 +200,13 @@ def test_cjsg_jurisdicoes_envia_valor_do_portal(mocker, jurisdicoes):
 
 @pytest.mark.parametrize("valor", ["Tribunal de Justica", "Turmas Recursais", "tj", "Todas"])
 def test_cjsg_jurisdicoes_fora_do_portal_levanta_validation_error(valor):
-    """Os valores que a docstring indicava (``"Tribunal de Justica"``,
+    """Valores de ``jurisdicoes`` fora do portal levantam ``ValidationError``.
+
+    Os valores que a docstring indicava (``"Tribunal de Justica"``,
     ``"Turmas Recursais"``) nunca existiram no portal, que respondia 502/503
     ate esgotar as tentativas; agora levantam ``ValidationError`` antes de
-    qualquer requisicao."""
+    qualquer requisicao.
+    """
     with pytest.raises(ValidationError, match="jurisdicoes"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, jurisdicoes=valor)
 
@@ -194,9 +214,12 @@ def test_cjsg_jurisdicoes_fora_do_portal_levanta_validation_error(valor):
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize("jurisdicoes", ["TJ", "TR"])
 def test_cjsg_jurisdicoes_com_primeiro_grau_levanta_validation_error(jurisdicoes, metodo):
-    """``"TJ"`` e ``"TR"`` so cobrem o 2o grau: com ``grau="1"`` o portal
+    """As jurisdicoes ``"TJ"`` e ``"TR"`` com ``grau="1"`` levantam erro.
+
+    ``"TJ"`` e ``"TR"`` so cobrem o 2o grau: com ``grau="1"`` o portal
     devolvia 0 resultados sem erro; agora levantam ``ValidationError`` antes
-    de qualquer requisicao (``responses`` sem rota levantaria se houvesse)."""
+    de qualquer requisicao (``responses`` sem rota levantaria se houvesse).
+    """
     with responses.RequestsMock(), pytest.raises(ValidationError, match="2o grau"):
         getattr(jus.scraper("tjrn"), metodo)("", paginas=1, jurisdicoes=jurisdicoes, grau="1")
 
@@ -212,39 +235,37 @@ def test_cjsg_jurisdicoes_com_primeiro_grau_levanta_validation_error(jurisdicoes
     ],
 )
 def test_cjsg_decisoes_fora_do_seu_grau_levanta_validation_error(filtros, metodo):
-    """``"Sentença"`` so existe no 1o grau e ``"Acórdão"`` so no 2o: as
+    """Tipo de decisao fora do seu grau levanta ``ValidationError``.
+
+    ``"Sentença"`` so existe no 1o grau e ``"Acórdão"`` so no 2o: as
     combinacoes cruzadas devolviam 0 resultados sem erro; agora levantam
     ``ValidationError`` antes de qualquer requisicao (``responses`` sem rota
-    levantaria se houvesse)."""
+    levantaria se houvesse).
+    """
     with responses.RequestsMock(), pytest.raises(ValidationError, match="graus diferentes"):
         getattr(jus.scraper("tjrn"), metodo)("", paginas=1, **filtros)
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize(
-    "filtros",
-    [
-        {"decisoes": "Sentença"},
-        {"grau": "1"},
-        {"decisoes": "Decisão", "grau": "1"},
-        {"decisoes": "Decisão", "jurisdicoes": "TJ"},
-        {"decisoes": "Decisão", "jurisdicoes": "TR"},
-        {"decisoes": "Decisão", "sistema": "PJE"},
-    ],
-)
+@pytest.mark.parametrize("filtros", FILTROS_SEM_EMENTA)
 def test_cjsg_termo_na_ementa_sem_ementa_levanta_validation_error(filtros, metodo):
-    """So os acordaos tem ementa, onde ``pesquisa`` busca por padrao: com termo,
+    """Termo buscado na ementa de decisoes sem ementa levanta erro.
+
+    So os acordaos tem ementa, onde ``pesquisa`` busca por padrao: com termo,
     sentencas, decisoes de 1o grau e monocraticas de ``"TJ"``, ``"TR"`` ou do
     PJe devolviam 0 resultados sem erro; agora levantam ``ValidationError`` antes
-    de qualquer requisicao (``responses`` sem rota levantaria se houvesse)."""
+    de qualquer requisicao (``responses`` sem rota levantaria se houvesse).
+    """
     with responses.RequestsMock(), pytest.raises(ValidationError, match='buscar_em="inteiro_teor"'):
         getattr(jus.scraper("tjrn"), metodo)("dano moral", paginas=1, **filtros)
 
 
 @responses.activate
 def test_cjsg_sistema_envia_valor_do_portal(mocker):
-    """``sistema`` vai ao payload com o valor do seletor do portal; o sample
-    confirma que ``"SAJ"`` traz so processos do SAJ."""
+    """O ``sistema`` vai ao payload com o valor do seletor do portal.
+
+    O sample confirma que ``"SAJ"`` traz so processos do SAJ.
+    """
     mocker.patch("time.sleep")
     raw = load_sample("tjrn", "cjsg/sistema_saj.json")
     responses.add(
@@ -265,18 +286,23 @@ def test_cjsg_sistema_envia_valor_do_portal(mocker):
 
 @pytest.mark.parametrize("valor", ["pje", "Pje", "XYZ"])
 def test_cjsg_sistema_fora_do_portal_levanta_validation_error(valor):
-    """O backend diferencia maiusculas: ``"pje"`` ou outro valor fora do
+    """Valores de ``sistema`` fora do portal levantam ``ValidationError``.
+
+    O backend diferencia maiusculas: ``"pje"`` ou outro valor fora do
     seletor dava 0 resultados sem aviso; agora levanta ``ValidationError``
-    antes de qualquer requisicao."""
+    antes de qualquer requisicao.
+    """
     with pytest.raises(ValidationError, match="sistema"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, sistema=valor)
 
 
 @responses.activate
 def test_cjsg_grau_envia_valor_do_portal(mocker):
-    """``grau`` vai ao payload com o valor dos radios do portal; o sample
-    confirma que ``"1"`` traz so decisoes de 1o grau. Vai sem termo, por
-    periodo, porque decisoes de 1o grau nao tem ementa."""
+    """O ``grau`` vai ao payload com o valor dos radios do portal.
+
+    O sample confirma que ``"1"`` traz so decisoes de 1o grau. Vai sem termo, por
+    periodo, porque decisoes de 1o grau nao tem ementa.
+    """
     mocker.patch("time.sleep")
     raw = load_sample("tjrn", "cjsg/grau_1.json")
     hits = json.loads(raw)["hits"]["hits"]
@@ -308,9 +334,12 @@ def test_cjsg_grau_envia_valor_do_portal(mocker):
 
 @pytest.mark.parametrize("valor", [2, "3", "Primeiro"])
 def test_cjsg_grau_fora_do_portal_levanta_validation_error(valor):
-    """Valores fora dos radios do portal (``"3"``, ``"Primeiro"``) davam 0
+    """Valores de ``grau`` fora do portal levantam ``ValidationError``.
+
+    Valores fora dos radios do portal (``"3"``, ``"Primeiro"``) davam 0
     resultados sem aviso; agora levantam ``ValidationError`` antes de qualquer
-    requisicao. O inteiro ``2`` ja levantava, e o caso fica pinado."""
+    requisicao. O inteiro ``2`` ja levantava, e o caso fica pinado.
+    """
     with pytest.raises(ValidationError, match="grau"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, grau=valor)
 
@@ -318,8 +347,9 @@ def test_cjsg_grau_fora_do_portal_levanta_validation_error(valor):
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate
 def test_cjsg_buscar_em_inteiro_teor_vai_no_campo_do_portal(mocker, metodo):
-    """Com ``buscar_em="inteiro_teor"``, ``pesquisa`` vai no campo
-    ``inteiro_teor`` do payload, com a ementa vazia.
+    """Com ``buscar_em="inteiro_teor"``, ``pesquisa`` vai no campo ``inteiro_teor``.
+
+    No payload, a ementa vai vazia.
 
     E o caminho para buscar termo em sentencas e monocraticas, que nao tem
     ementa: o sample traz so sentencas com "dano moral" no inteiro teor.
@@ -352,41 +382,6 @@ def test_cjsg_buscar_em_inteiro_teor_vai_no_campo_do_portal(mocker, metodo):
         assert resultado[0]["hits"]["hits"] == hits
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJRN` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #84, #93)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrn").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_data_publicacao_raises_typeerror():
-    """TJRN backend Elasticsearch nao expoe filtro de data de publicacao —
-    ``InputCJSGTJRN`` herda apenas :class:`DataJulgamentoMixin`, entao
-    ``data_publicacao_*`` deve cair como ``extra_forbidden`` -> ``TypeError``
-    em vez de ser silently dropped (refs #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrn").cjsg,
-        "data_publicacao_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
-    too — guards against silent drop when the caller skips :meth:`cjsg` (refs #183)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrn").cjsg_download,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
 @responses.activate
 def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` chegam ao backend em ``DD-MM-YYYY`` (com tracos).
@@ -395,7 +390,8 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     ``BACKEND_DATE_FORMAT='%d-%m-%Y'`` declarado em :class:`InputCJSGTJRN`,
     o unico formato que o backend Elasticsearch aceita. O matcher fixa o
     resultado final no body — sem a coercao do schema, o backend recebe
-    ``01/01/2024``, que ignora (refs #182, #173, #167)."""
+    ``01/01/2024``, que ignora (refs #182, #173, #167).
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
@@ -418,15 +414,3 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjrn"), metodo),
-        [*ALIASES_REMOVIDOS, "nr_processo", "id_classe_judicial"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJRNScraper.{metodo}()",
-    )

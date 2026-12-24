@@ -15,7 +15,8 @@ import pytest
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.common.cnj import format_cnj
+from juscraper.core.exceptions import ColetaParcialError, causa_original
 from tests._helpers import load_sample
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
@@ -58,15 +59,15 @@ def _numeros(pagina: int, tamanho: int = 10) -> list[str]:
 def test_sem_falha_de_shards_mantem_comportamento_normal(monkeypatch):
     _instalar_paginas(monkeypatch, [_pagina(1), _pagina(2), _pagina(3, tamanho=5)])
 
-    df = jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+    df = jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
-    assert df["numeroProcesso"].tolist() == _numeros(1) + _numeros(2) + _numeros(3, 5)
+    assert df["processo"].tolist() == _numeros(1) + _numeros(2) + _numeros(3, 5)
 
 
 def test_resposta_vazia_sem_falha_de_shards_e_busca_sem_resultados(monkeypatch):
     _instalar_paginas(monkeypatch, [_pagina(1, tamanho=0, total=0)])
 
-    df = jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP")
+    df = jus.scraper("datajud").listar_processos(tribunal="TJSP")
 
     assert df.empty
 
@@ -75,7 +76,7 @@ def test_resposta_vazia_com_falha_de_shards_levanta_coleta_parcial(monkeypatch):
     _instalar_paginas(monkeypatch, [_pagina(1, tamanho=0, total=0, falhos=1)])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP")
+        jus.scraper("datajud").listar_processos(tribunal="TJSP")
 
     erro = exc_info.value
     mensagem = str(erro)
@@ -84,7 +85,7 @@ def test_resposta_vazia_com_falha_de_shards_levanta_coleta_parcial(monkeypatch):
     assert "1 de 5 shard(s) falharam" in mensagem
     assert erro.resultado.empty
     assert len(erro.falhas) == 1
-    assert erro.__cause__ is erro.falhas[0][2]
+    assert causa_original(erro) is erro.falhas[0][2]
 
 
 def test_falha_de_shards_com_hits_preserva_paginas_anteriores_e_a_propria(monkeypatch):
@@ -93,11 +94,11 @@ def test_falha_de_shards_com_hits_preserva_paginas_anteriores_e_a_propria(monkey
     )
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     erro = exc_info.value
     mensagem = str(erro)
-    assert erro.resultado["numeroProcesso"].tolist() == _numeros(1) + _numeros(2)
+    assert erro.resultado["processo"].tolist() == _numeros(1) + _numeros(2)
     assert "'api_publica_tjsp' na página 2" in mensagem
     assert "20 registro(s) recebido(s) de 25" in mensagem
     assert "4 de 5 shard(s) falharam" in mensagem
@@ -109,10 +110,10 @@ def test_falha_de_shards_em_pagina_vazia_antes_do_total_menciona_shards(monkeypa
     _instalar_paginas(monkeypatch, [_pagina(1), _pagina(2, tamanho=0, falhos=2)])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     erro = exc_info.value
-    assert erro.resultado["numeroProcesso"].tolist() == _numeros(1)
+    assert erro.resultado["processo"].tolist() == _numeros(1)
     assert "página 2" in str(erro)
     assert "2 de 5 shard(s) falharam" in str(erro)
 
@@ -123,10 +124,10 @@ def test_falha_de_shards_com_hits_que_nao_parseiam_preserva_anteriores(monkeypat
     _instalar_paginas(monkeypatch, [_pagina(1), pagina2])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     erro = exc_info.value
-    assert erro.resultado["numeroProcesso"].tolist() == _numeros(1)
+    assert erro.resultado["processo"].tolist() == _numeros(1)
     assert "página 2" in str(erro)
     assert "1 de 5 shard(s) falharam" in str(erro)
 
@@ -137,7 +138,7 @@ def test_falha_de_shards_em_pagina_descartada_por_paginas_levanta(monkeypatch):
     )
 
     with pytest.raises(ColetaParcialError, match=r"página 1\..*1 de 5 shard") as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(
+        jus.scraper("datajud").listar_processos(
             tribunal="TJSP", paginas=range(2, 4), tamanho_pagina=10,
         )
 
@@ -154,9 +155,9 @@ def test_shards_ausente_ou_sem_falha_nao_levanta(monkeypatch, shards):
         pagina["_shards"] = shards
     _instalar_paginas(monkeypatch, [pagina])
 
-    df = jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+    df = jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
-    assert df["numeroProcesso"].tolist() == _numeros(1, 3)
+    assert df["processo"].tolist() == _numeros(1, 3)
 
 
 def test_sample_real_com_shards_falhos_preserva_os_hits(monkeypatch):
@@ -166,10 +167,10 @@ def test_sample_real_com_shards_falhos_preserva_os_hits(monkeypatch):
     _instalar_paginas(monkeypatch, [sample])
 
     with pytest.raises(ColetaParcialError, match="4 de 20 shard") as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
-    esperados = [hit["_source"]["numeroProcesso"] for hit in sample["hits"]["hits"]]
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == esperados
+    esperados = [format_cnj(hit["_source"]["numeroProcesso"]) for hit in sample["hits"]["hits"]]
+    assert exc_info.value.resultado["processo"].tolist() == esperados
 
 
 def _falha_de_shard(tipo: str, texto: str, shard: int = 0) -> dict[str, Any]:
@@ -193,7 +194,7 @@ def test_motivos_dos_shards_entram_na_mensagem_sem_repeticao(monkeypatch):
     _instalar_paginas(monkeypatch, [pagina])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert (
         "3 de 5 shard(s) falharam (motivo: query_shard_exception: failed to create query; "
@@ -211,7 +212,7 @@ def test_falha_de_shards_sem_motivo_legivel_omite_o_motivo(monkeypatch, failures
     _instalar_paginas(monkeypatch, [pagina])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert "1 de 5 shard(s) falharam;" in str(exc_info.value)
     assert "motivo" not in str(exc_info.value)
@@ -224,10 +225,10 @@ def test_timed_out_com_hits_levanta_e_preserva_a_pagina(monkeypatch):
     chamadas = _instalar_paginas(monkeypatch, [_pagina(1), pagina2, _pagina(3, tamanho=5)])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     erro = exc_info.value
-    assert erro.resultado["numeroProcesso"].tolist() == _numeros(1) + _numeros(2)
+    assert erro.resultado["processo"].tolist() == _numeros(1) + _numeros(2)
     assert "página 2" in str(erro)
     assert "a busca excedeu o tempo limite (timed_out)" in str(erro)
     assert "shard(s)" not in str(erro)
@@ -240,7 +241,7 @@ def test_timed_out_em_pagina_vazia_nao_passa_por_busca_sem_resultados(monkeypatc
     _instalar_paginas(monkeypatch, [pagina])
 
     with pytest.raises(ColetaParcialError, match=r"timed_out"):
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP")
+        jus.scraper("datajud").listar_processos(tribunal="TJSP")
 
 
 def test_timed_out_e_shards_falhos_aparecem_juntos(monkeypatch):
@@ -249,7 +250,7 @@ def test_timed_out_e_shards_falhos_aparecem_juntos(monkeypatch):
     _instalar_paginas(monkeypatch, [pagina])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert (
         "Resposta parcial do Elasticsearch: a busca excedeu o tempo limite (timed_out) "
@@ -263,7 +264,7 @@ class TestContarProcessos:
     @staticmethod
     def _contar(monkeypatch, respostas: list[dict[str, Any]]):
         _instalar_paginas(monkeypatch, respostas)
-        return jus.scraper("datajud", verbose=0).contar_processos(
+        return jus.scraper("datajud").contar_processos(
             numero_processo=["0000001-02.2024.8.26.0100", "0000001-02.2024.8.21.0001"],
         )
 
@@ -275,31 +276,29 @@ class TestContarProcessos:
             "hits": {"total": {"value": 12345, "relation": "eq"}, "hits": []},
         }
 
-    def test_shards_falhos_viram_falha_do_tribunal_com_o_motivo(self, monkeypatch):
+    def test_shards_falhos_viram_falha_do_tribunal_com_o_motivo(self, monkeypatch, caplog):
+        """A coluna ``error`` traz o motivo ``resposta_parcial``, e os motivos dos shards vão para o log."""
         parcial = self._contagem(falhos=2)
         parcial["_shards"]["failures"] = [_falha_de_shard("node_not_connected_exception", "sem nó")]
 
-        df = self._contar(monkeypatch, [self._contagem(), parcial])
+        with caplog.at_level("WARNING", logger="juscraper.aggregators.datajud"):
+            df = self._contar(monkeypatch, [self._contagem(), parcial])
 
         assert df["tribunal"].tolist() == ["TJSP", "TJRS"]
         assert df["alias"].tolist() == ["api_publica_tjsp", "api_publica_tjrs"]
         assert df["count"].tolist() == [12345, pd.NA]
         assert df["relation"].tolist() == ["eq", None]
-        assert df["error"].tolist() == [
-            None,
-            "RuntimeError: Resposta parcial do Elasticsearch: 2 de 5 shard(s) falharam "
-            "(motivo: node_not_connected_exception: sem nó); a contagem pode estar incompleta.",
-        ]
+        assert df["error"].tolist() == [None, "resposta_parcial"]
+        assert (
+            "Resposta parcial do Elasticsearch: 2 de 5 shard(s) falharam "
+            "(motivo: node_not_connected_exception: sem nó); a contagem pode estar incompleta."
+        ) in caplog.text
 
     def test_timed_out_vira_falha_do_tribunal(self, monkeypatch):
         df = self._contar(monkeypatch, [self._contagem(timed_out=True), self._contagem()])
 
         assert df["count"].tolist() == [pd.NA, 12345]
-        assert df["error"].tolist() == [
-            "RuntimeError: Resposta parcial do Elasticsearch: a busca excedeu o tempo limite "
-            "(timed_out); a contagem pode estar incompleta.",
-            None,
-        ]
+        assert df["error"].tolist() == ["resposta_parcial", None]
 
     def test_resposta_parcial_sem_total_aponta_a_resposta_parcial(self, monkeypatch):
         """A resposta parcial é a causa; ``json_invalido`` a esconderia."""
@@ -308,7 +307,7 @@ class TestContarProcessos:
 
         df = self._contar(monkeypatch, [parcial, self._contagem()])
 
-        assert df["error"].iloc[0].startswith("RuntimeError: Resposta parcial do Elasticsearch: a busca excedeu")
+        assert df["error"].iloc[0] == "resposta_parcial"
         assert df["error"].iloc[1] is None
 
     def test_resposta_completa_mantem_a_contagem(self, monkeypatch):
@@ -339,7 +338,7 @@ def test_motivo_repetido_com_texto_variavel_sai_uma_vez_e_encurtado(monkeypatch)
     _instalar_paginas(monkeypatch, [pagina])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     mensagem = str(exc_info.value)
     assert mensagem.count("es_rejected_execution_exception") == 1
@@ -354,7 +353,7 @@ def test_motivos_dos_shards_param_no_limite(monkeypatch):
     _instalar_paginas(monkeypatch, [pagina])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     mensagem = str(exc_info.value)
     assert "(motivo: tipo_0: erro; tipo_1: erro; tipo_2: erro; e mais 2)" in mensagem
@@ -367,7 +366,7 @@ def test_resposta_parcial_com_total_invalido_na_pagina_1_cita_as_duas_causas(mon
     _instalar_paginas(monkeypatch, [pagina])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     mensagem = str(exc_info.value)
     assert "timed_out" in mensagem

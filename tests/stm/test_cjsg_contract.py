@@ -9,34 +9,25 @@ import re
 
 import pytest
 import responses
-from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, cjsg_documentos, total_de_documentos
+from juscraper.courts.stm import download as stm_download
+from juscraper.courts.stm.download import BASE_URL, cjsg_documentos, total_de_documentos
 from juscraper.courts.stm.parse import COLUNAS
-from tests._helpers import load_sample, params_enviados, relogio_do_intervalo
+from tests._helpers import load_sample, params_enviados, relogio_do_intervalo, trocar
+from tests.stm._cjsg import add_page
 
 INDEX_URL = "https://jurisprudencia.stm.jus.br/index.php"
-
-
-def _add_page(pesquisa: str, pagina: int, sample: str, buscar_em: str = "ementa", **filtros) -> None:
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("stm", f"cjsg/{sample}"),
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_cjsg_params(pesquisa, pagina, buscar_em, **filtros))],
-    )
 
 
 @responses.activate
 def test_cjsg_paginas_none_baixa_todas(mocker):
     """O contador "1 - 100 de 205" dá três páginas, com ``start`` 0, 100 e 200."""
     pausas = relogio_do_intervalo(mocker)
-    _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
-    _add_page('"corrupção ativa"', 2, "results_normal_page_02.html")
-    _add_page('"corrupção ativa"', 3, "results_normal_page_03.html")
+    add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
+    add_page('"corrupção ativa"', 2, "results_normal_page_02.html")
+    add_page('"corrupção ativa"', 3, "results_normal_page_03.html")
 
     df = jus.scraper("stm", sleep_time=3).cjsg('"corrupção ativa"')
 
@@ -54,7 +45,7 @@ def test_cjsg_paginas_none_baixa_todas(mocker):
 def test_cjsg_primeiro_documento(mocker):
     """Os valores saem como o portal os publica, com as datas em ``date``."""
     mocker.patch("time.sleep")
-    _add_page("0000088-44.2014.7.07.0007", 1, "single_page.html", buscar_em="numero")
+    add_page("0000088-44.2014.7.07.0007", 1, "single_page.html", buscar_em="numero")
 
     df = jus.scraper("stm").cjsg("0000088-44.2014.7.07.0007", buscar_em="numero")
 
@@ -81,7 +72,7 @@ def test_cjsg_traduz_os_controles_c1_do_windows_1252(mocker):
     mocker.patch("time.sleep")
     html = load_sample("stm", "cjsg/controles_c1.html")
     assert all(codigo in html for codigo in ("\x93", "\x94", "\x96"))
-    _add_page("7000481-16.2021.7.00.0000", 1, "controles_c1.html", buscar_em="numero")
+    add_page("7000481-16.2021.7.00.0000", 1, "controles_c1.html", buscar_em="numero")
 
     df = jus.scraper("stm").cjsg("7000481-16.2021.7.00.0000", buscar_em="numero")
 
@@ -98,7 +89,7 @@ def test_cjsg_traduz_os_controles_c1_do_windows_1252(mocker):
 def test_cjsg_relator_do_acordao(mocker):
     """``relator_acordao`` só vem nos documentos em que o relator ficou vencido."""
     mocker.patch("time.sleep")
-    _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
+    add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
 
     df = jus.scraper("stm").cjsg('"corrupção ativa"', paginas=1)
 
@@ -110,8 +101,8 @@ def test_cjsg_relator_do_acordao(mocker):
 def test_cjsg_pagina_seguinte_sem_documentos_levanta(mocker):
     """Página dentro do total que volta sem contador não vira coleta menor em silêncio."""
     mocker.patch("time.sleep")
-    _add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
-    _add_page('"corrupção ativa"', 2, "no_results.html")
+    add_page('"corrupção ativa"', 1, "results_normal_page_01.html")
+    add_page('"corrupção ativa"', 2, "no_results.html")
 
     with pytest.raises(ColetaParcialError, match="a página 2 falhou") as parcial:
         jus.scraper("stm").cjsg('"corrupção ativa"')
@@ -125,7 +116,7 @@ def test_cjsg_pagina_seguinte_sem_documentos_levanta(mocker):
 def test_cjsg_paginas_pedidas(mocker):
     """``paginas=[2]`` pede só a segunda página."""
     mocker.patch("time.sleep")
-    _add_page('"corrupção ativa"', 2, "results_normal_page_02.html")
+    add_page('"corrupção ativa"', 2, "results_normal_page_02.html")
 
     df = jus.scraper("stm").cjsg('"corrupção ativa"', paginas=[2])
 
@@ -183,7 +174,7 @@ def test_cjsg_parse_do_bloqueio_do_waf_levanta_como_o_download():
 @responses.activate
 def test_cjsg_pagina_sem_contador_levanta():
     """Página do portal sem contador nem aviso de busca vazia não vira DataFrame vazio."""
-    sem_aviso = load_sample("stm", "cjsg/no_results.html").replace("Nenhum documento encontrado", "")
+    sem_aviso = trocar(load_sample("stm", "cjsg/no_results.html"), "Nenhum documento encontrado", "")
     responses.add(responses.GET, BASE_URL, body=sem_aviso, content_type="text/html; charset=UTF-8")
 
     with pytest.raises(ValueError, match="não traz a contagem"):
@@ -195,10 +186,8 @@ def test_total_de_documentos_ementa_com_o_aviso_sem_contador_nao_zera():
     html = load_sample("stm", "cjsg/single_page.html")
     contador = '<div class="row message">'
     ementa = '<blockquote data-id="ementa">'
-    assert html.count(contador) == 1
-    assert html.count(ementa) == 1
-    html = html.replace(contador, '<div class="row">')
-    html = html.replace(ementa, f"{ementa}Nenhum documento encontrado nos autos. ")
+    html = trocar(html, contador, '<div class="row">')
+    html = trocar(html, ementa, f"{ementa}Nenhum documento encontrado nos autos. ")
     assert total_de_documentos(html) is None
     assert cjsg_documentos(html) is None
     assert total_de_documentos(load_sample("stm", "cjsg/no_results.html")) == 0
@@ -212,12 +201,22 @@ def test_cjsg_documentos_le_contagem_e_ids_da_pagina():
     assert n_itens == len(ids) == 100
     assert len(set(ids)) == 100
     assert cjsg_documentos(load_sample("stm", "cjsg/no_results.html")) == (0, [])
-    sem_aviso = load_sample("stm", "cjsg/no_results.html").replace("Nenhum documento encontrado", "")
+    sem_aviso = trocar(load_sample("stm", "cjsg/no_results.html"), "Nenhum documento encontrado", "")
     assert cjsg_documentos(sem_aviso) is None
+
+
+@pytest.mark.parametrize("sample", ["cjsg/results_normal_page_02.html", "cjsg/no_results.html"])
+def test_trecho_da_contagem_termina_no_fim_de_uma_tag(mocker, sample):
+    """Cortado dentro de um atributo, a libxml2 2.11 e 2.12 dão erro fatal falso e a página seria recusada."""
+    ler = mocker.spy(stm_download, "extract_count_with_cascade")
+    assert total_de_documentos(load_sample("stm", sample)) is not None
+    trecho = ler.call_args_list[-1].args[0]
+    assert trecho.endswith(">")
+    assert len(trecho) <= stm_download._COUNT_TRECHO  # noqa: SLF001 - o tamanho do trecho é o ponto do teste
 
 
 def test_total_de_documentos_le_o_aviso_maiusculo_no_trecho():
     """O aviso lido no trecho do ``div.alert-danger`` não diferencia maiúsculas, como o ``AvisoVazio``."""
     aviso = "Nenhum documento encontrado"
-    html = load_sample("stm", "cjsg/no_results.html").replace(aviso, aviso.upper())
+    html = trocar(load_sample("stm", "cjsg/no_results.html"), aviso, aviso.upper())
     assert total_de_documentos(html) == 0

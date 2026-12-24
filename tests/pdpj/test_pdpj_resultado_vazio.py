@@ -13,15 +13,10 @@ import pandas as pd
 import pytest
 import responses
 
-import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL
 from tests._helpers import load_sample
+from tests.pdpj._raspador import PROC, _mk_scraper
 
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-PROC = "10029886420194014100"
 SEM_REGISTROS = json.dumps({"code": 404, "message": "Não foram encontrados registros"})
 
 # Método -> (sufixo do endpoint, sample, chave da lista na resposta).
@@ -35,12 +30,6 @@ MODOS_DE_DOWNLOAD = [
     {"with_text": False, "with_binary": True},
     {"with_text": True, "with_binary": True},
 ]
-
-
-def _mk_scraper():
-    s = jus.scraper("pdpj", sleep_time=0)
-    s.auth(FAKE_TOKEN)
-    return s
 
 
 def _resposta_de_lista(metodo: str, *, vazia: bool) -> dict:

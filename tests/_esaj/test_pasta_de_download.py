@@ -25,17 +25,17 @@ from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.cjpg_download import cjpg_download
 from juscraper.courts._esaj.download import pasta_da_chamada
 from juscraper.courts.tjms.client import TJMSScraper
+from tests._esaj.cjsg import add_get, add_post
 from tests._helpers import falhar_leitura_em, load_sample_bytes
-from tests.tjms.test_cjpg_contract import _add_pesquisar, _add_trocar_de_pagina
-from tests.tjms.test_cjsg_contract import _add_get, _add_post
+from tests.tjms._cjpg_contract import _add_pesquisar, _add_trocar_de_pagina
 
 ESAJ = "https://esaj.tjms.jus.br"
 
 
 def _registrar_cjsg() -> None:
-    _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
-    _add_get(2, "cjsg/results_normal_page_02.html")
+    add_post("tjms", "dano moral")
+    add_get("tjms", 1, "cjsg/results_normal_page_01.html")
+    add_get("tjms", 2, "cjsg/results_normal_page_02.html")
 
 
 def _registrar_cjpg() -> None:
@@ -141,7 +141,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_que_falhou(tmp_path, mocker, monkeypa
     html = load_sample_bytes("tjms", "cjsg/results_normal_page_01.html")
     pastas: list[Path] = []
 
-    def baixar(**_kwargs):
+    def baixar(*_args, **_kwargs):
         pasta = tmp_path / "cjsg" / f"janela_{len(pastas) + 1}"
         pasta.mkdir(parents=True)
         (pasta / "cjsg_00001.html").write_bytes(html)
@@ -149,7 +149,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_que_falhou(tmp_path, mocker, monkeypa
         pastas.append(pasta)
         return str(pasta)
 
-    mocker.patch.object(TJMSScraper, "cjsg_download", side_effect=baixar)
+    mocker.patch.object(TJMSScraper, "_cjsg_baixar", side_effect=baixar)  # cada janela
     falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
 
     with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
@@ -170,7 +170,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_cujo_download_falhou(tmp_path, mocker
     html = load_sample_bytes("tjms", "cjsg/results_normal_page_01.html")
     pastas: list[Path] = []
 
-    def baixar(**_kwargs):
+    def baixar(*_args, **_kwargs):
         with pasta_da_chamada(str(tmp_path), "cjsg") as pasta:
             pastas.append(pasta)
             (pasta / "cjsg_00001.html").write_bytes(html)
@@ -178,7 +178,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_cujo_download_falhou(tmp_path, mocker
                 raise ValueError("captcha na página 2")
             return str(pasta)
 
-    mocker.patch.object(TJMSScraper, "cjsg_download", side_effect=baixar)
+    mocker.patch.object(TJMSScraper, "_cjsg_baixar", side_effect=baixar)  # cada janela
 
     with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjsg(
@@ -195,9 +195,9 @@ def test_auto_chunk_cita_a_pasta_da_janela_cujo_download_falhou(tmp_path, mocker
 def test_download_do_cjsg_que_falha_mantem_a_pasta_com_as_paginas_gravadas(tmp_path, mocker):
     """A página 2 repete a 1 e o download para: a página 1 fica, e o erro diz onde."""
     mocker.patch("time.sleep")
-    _add_post("dano moral")
-    _add_get(1, "cjsg/results_normal_page_01.html")
-    _add_get(2, "cjsg/results_normal_page_01.html")
+    add_post("tjms", "dano moral")
+    add_get("tjms", 1, "cjsg/results_normal_page_01.html")
+    add_get("tjms", 2, "cjsg/results_normal_page_01.html")
 
     with pytest.raises(PaginaInesperadaError) as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjsg("dano moral", paginas=range(1, 3))
@@ -210,7 +210,7 @@ def test_download_do_cjsg_que_falha_mantem_a_pasta_com_as_paginas_gravadas(tmp_p
 def _cjpg_com_falha_no_download(tmp_path, mocker, paginas):
     mocker.patch("time.sleep")
     _registrar_cjpg()
-    mocker.patch("juscraper.courts._esaj.cjpg_download._baixar_pagina", side_effect=OSError("disco cheio"))
+    mocker.patch("juscraper.courts._esaj.cjpg_download._pedir_pagina", side_effect=OSError("disco cheio"))
     with pytest.raises(OSError, match="disco cheio") as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=paginas)
     return excecao.value
@@ -265,9 +265,9 @@ def test_queda_no_meio_da_gravacao_nao_deixa_pagina_cortada(busca, monkeypatch):
 
 def test_leitura_da_pasta_ignora_o_temporario(tmp_path):
     """O temporário (``cjsg_00002.html.tmp``) que uma queda deixa não é lido como página."""
-    (tmp_path / "cjsg_00001.html").write_text("<html></html>")
-    temporario(tmp_path / "cjsg_00002.html").write_text("<html><body>cort")
-    (tmp_path / "cjsg_00003.htm").write_text("<html></html>")
+    (tmp_path / "cjsg_00001.html").write_text("<html></html>", encoding="utf-8")
+    temporario(tmp_path / "cjsg_00002.html").write_text("<html><body>cort", encoding="utf-8")
+    (tmp_path / "cjsg_00003.htm").write_text("<html></html>", encoding="utf-8")
     lidos: list[str] = []
 
     def ler(arquivo: Path) -> pd.DataFrame:
@@ -281,7 +281,7 @@ def test_leitura_da_pasta_ignora_o_temporario(tmp_path):
 
 def _interromper_depois_da_pagina_1(download_path: Path) -> None:
     with pasta_da_chamada(str(download_path), "cjsg") as pasta:
-        (pasta / "cjsg_00001.html").write_text("x")
+        (pasta / "cjsg_00001.html").write_text("x", encoding="utf-8")
         raise KeyboardInterrupt
 
 
@@ -306,8 +306,11 @@ def test_cjpg_download_usa_pasta_propria_por_chamada(tmp_path, mocker):
     congelado = mocker.patch("juscraper.courts._esaj.download.datetime")
     congelado.now.return_value.astimezone.return_value.strftime.return_value = "20261201120000"
 
-    primeira = cjpg_download("x", mocker.Mock(), f"{ESAJ}/", str(tmp_path), tribunal="TJMS")
-    segunda = cjpg_download("x", mocker.Mock(), f"{ESAJ}/", str(tmp_path), tribunal="TJMS")
+    raspador = jus.scraper("tjms", download_path=str(tmp_path))
+    raspador.session = mocker.Mock()
+    inp = raspador.INPUT_CJPG(pesquisa="x")
+    primeira = cjpg_download(raspador, inp)
+    segunda = cjpg_download(raspador, inp)
 
     assert primeira != segunda
     assert Path(primeira).parent == Path(segunda).parent == tmp_path / "cjpg"

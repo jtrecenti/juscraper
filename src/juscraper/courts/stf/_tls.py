@@ -1,4 +1,4 @@
-"""TLS adapter for the STF jurisprudence portal.
+"""Adapter TLS do portal de jurisprudência do STF.
 
 O servidor ``jurisprudencia.stf.jus.br`` envia o certificado folha sem a
 intermediaria que o assina. Navegadores completam a cadeia sozinhos pelo campo

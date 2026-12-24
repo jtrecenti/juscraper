@@ -44,6 +44,7 @@ from tests._helpers import (
     url_enviada,
 )
 from tests._trf._samples import cpopg_html
+from tests.trf5._cpopg import PROCESSO
 
 FORM_URLENCODED_UTF8 = "application/x-www-form-urlencoded; charset=utf-8"
 
@@ -71,7 +72,7 @@ BUSCAS = [
         Busca(
             TRF5Scraper,
             "trf5",
-            "0058457-31.2025.4.05.8000",
+            PROCESSO,
             ("j_id162", "j_id180", "j_id189", "j_id223", "fPP:j_id244"),
             "3914cbcacda1e9c79957a8485c319c961178ebde1719a18b",
         ),

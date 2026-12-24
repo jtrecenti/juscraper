@@ -6,7 +6,8 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from datetime import date, datetime
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -16,15 +17,17 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
-from juscraper.courts._pje_api.download import busca_url, recurso_url
+from juscraper.courts._pje_api import base as client
+from juscraper.courts._pje_api.download import busca_url, guarda_anti_bot, recurso_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCpopgTRF3
 from tests._helpers import (
     AKAMAI_ACCESS_DENIED,
     AKAMAI_SENSOR_403,
     assert_unknown_kwarg_raises,
     relogio_do_intervalo,
+    resposta_falsa,
     timeout_enviado,
     urls_enviadas,
 )
@@ -36,6 +39,8 @@ from tests.trf3._api import (
     registrar_busca,
     registrar_processo,
 )
+
+pytestmark = pytest.mark.usefixtures("pausas")
 
 COLUNAS = {
     "id_cnj",
@@ -55,12 +60,6 @@ COLUNAS = {
 }
 CNJ_PAGINADO = "50035362120254036342"
 CNJ_SEM_RESULTADO = "00000000020994030000"
-
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    """Zera as esperas de paginação e de backoff do retry."""
-    mocker.patch("time.sleep")
 
 
 def _row_sem_dados(row: pd.Series) -> bool:
@@ -88,26 +87,28 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     assert row["motivo_falha"] is None
     assert row["processo"] == "5003536-21.2025.4.03.6342"
     assert row["classe"] == "PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436)"
-    assert row["data_distribuicao"] == "24/09/2025"
+    assert row["data_distribuicao"] == date(2025, 9, 24)
     assert row["orgao_julgador"] == "1ª Vara Gabinete JEF de Barueri"
     assert row["orgao_julgador_colegiado"] is None  # "" na API
 
     movs = row["movimentacoes"]
     total = carregar("cpopg", "paginado_movimentacoes_page_0.json")["pageInfo"]["count"]
     assert len(movs) == total == len(itens_do_cenario("cpopg", "paginado", "movimentacoes"))
-    assert set(movs[0]) == {"data", "descricao", "documento"}
-    assert movs[0]["data"] == "24/09/2026 11:38:16"
+    assert set(movs[0]) == {"data", "data_hora", "descricao", "documento"}
+    assert movs[0]["data"] == date(2026, 9, 24)
+    assert movs[0]["data_hora"] == datetime.fromisoformat("2026-09-24T11:38:16")
 
     autor = row["polo_ativo"][0]
-    assert autor["nome"] == "CINTIA REGIANE CORREA DOS SANTOS"
+    assert autor["nome"] == "Parte Ficticia 1"
     assert autor["tipo"] == "AUTOR"
-    assert autor["participante"].startswith("CINTIA REGIANE")
+    assert autor["participante"].startswith("Parte Ficticia 1")
     assert autor["situacao"] == "Ativo"
     assert row["polo_passivo"][0]["procuradoria"] == "Procuradoria-Regional Federal da 3ª Região"
     assert row["outros_interessados"][0]["tipo"] == "FISCAL DA LEI"
 
     doc = row["documentos"][0]
-    assert doc["data"] == "22/09/2026 13:33:36"
+    assert doc["data"] == date(2026, 9, 22)
+    assert doc["data_hora"] == datetime.fromisoformat("2026-09-22T13:33:36")
     assert doc["descricao"] == "SENTENÇA (SENTENÇA)"
     assert doc["binario"] is False
     assert doc["id"] == carregar("cpopg", "paginado_documentos_page_0.json")["result"][0]["id"]
@@ -166,10 +167,44 @@ def test_cpopg_recurso_com_erro_http_vira_none_e_mantem_o_resto() -> None:
     assert row["polo_passivo"] is None
     assert row["polo_ativo"][0]["tipo"] == "IMPETRANTE"
     assert row["movimentacoes"]
-    assert "\n" in row["assunto"] and " \n" not in row["assunto"]
+    assert "\n" in row["assunto"]
+    assert " \n" not in row["assunto"]
     id_processo = id_processo_do_cenario("cpopg", "erro_recurso")
     url_polo = recurso_url(BASE_URL_1G, id_processo, "poloPassivo")
     assert sum(url.startswith(url_polo) for url in urls_enviadas()) == 4  # perfil "api": 4 tentativas antes de desistir
+
+
+@responses.activate
+def test_cpopg_download_e_parse_avisam_o_recurso_que_falhou() -> None:
+    """No fluxo em duas etapas, o recurso que falhou vira aviso no ``cpopg_download`` e de novo no ``cpopg_parse``.
+
+    O motivo vem no bruto (``falhas_recursos``): o ``cpopg_parse`` de uma
+    lista sai sem a coluna ``motivo_falha``, mas avisa o processo incompleto.
+    """
+    registrar_processo(BASE_URL_1G, "cpopg", "erro_recurso")
+    scraper = jus.scraper("trf3", sleep_time=0)
+    cnj = "50255077520264036100"
+    falha = rf"1 consulta\(s\) de processo falharam\. Falhas: processo {cnj}: retry_esgotado_500\."
+    with pytest.warns(UserWarning, match=rf"^TRF3Scraper\.cpopg_download: {falha}"):
+        brutos = scraper.cpopg_download(cnj)
+    assert isinstance(brutos, list)
+    assert brutos[0] is not None
+    assert brutos[0]["falhas_recursos"] == {"poloPassivo": "retry_esgotado_500"}
+
+    with pytest.warns(UserWarning, match=rf"^TRF3Scraper\.cpopg_parse: {falha}"):
+        df = scraper.cpopg_parse(brutos, [cnj])
+    assert "motivo_falha" not in df.columns
+    assert df.iloc[0]["processo"] == "5025507-75.2026.4.03.6100"
+    assert df.iloc[0]["polo_passivo"] is None
+
+
+@responses.activate
+@pytest.mark.parametrize(("metodo", "base_url"), [("cpopg", BASE_URL_1G), ("cposg", BASE_URL_2G)])
+def test_aviso_do_diretorio_sem_download_pecas_comeca_pelo_metodo(metodo: str, base_url: str, tmp_path) -> None:
+    """O aviso do ``diretorio`` solto diz qual método o recebeu (o arquivo do aviso fica no teste ``fora``)."""
+    registrar_busca(base_url, metodo, "sem_resultado", "0000000-00.2099.4.03.0000")
+    with pytest.warns(UserWarning, match=rf"^TRF3Scraper\.{metodo}: diretorio="):
+        getattr(jus.scraper("trf3", sleep_time=0), metodo)(CNJ_SEM_RESULTADO, diretorio=str(tmp_path / "pecas"))
 
 
 @responses.activate
@@ -229,8 +264,6 @@ def test_cpopg_lote_segue_apos_erro_de_rede() -> None:
 @responses.activate
 def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     """Erro no parser de um item vira linha só com ``id_cnj`` e ``resposta_inesperada``, e o lote segue."""
-    from juscraper.courts._pje_api import base as client
-
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     registrar_processo(BASE_URL_1G, "cpopg", "normal")
     real = client.parse_processo
@@ -282,15 +315,11 @@ def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
 
 def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
     """403 sem as marcas do Akamai nem do Cloudflare segue como erro HTTP, não como bloqueio."""
-    from juscraper.courts._pje_api.download import guarda_anti_bot
+    resposta = resposta_falsa(
+        b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>", 403, url=busca_url(BASE_URL_1G)
+    )
 
-    class FakeResp:
-        status_code = 403
-        url = busca_url(BASE_URL_1G)
-        content = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
-        headers: ClassVar[dict[str, str]] = {}
-
-    guarda_anti_bot(FakeResp(), "TRF3")  # type: ignore[arg-type]
+    guarda_anti_bot(resposta, "TRF3")
 
 
 @responses.activate
@@ -552,14 +581,13 @@ def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
         # HTML de propósito.
         scraper.cpopg_parse([html, None], [CNJ_PAGINADO, CNJ_SEM_RESULTADO])  # type: ignore[list-item]
     with pytest.raises(TypeError, match="não o HTML do portal antigo"):
-        scraper.cpopg_parse(brutos=[html], id_cnj_list=[CNJ_PAGINADO])  # type: ignore[list-item]
+        scraper.cpopg_parse(brutos=[html], id_cnj_list=[CNJ_PAGINADO])  # type: ignore[list-item]  # HTML de propósito
     with pytest.raises(TypeError, match="envelopes JSON da API"):
         # HTML de propósito.
         scraper.cposg_parse([html], [CNJ_PAGINADO])  # type: ignore[list-item]
 
 
-# Conferência das páginas dos recursos (CONTRIBUTING > Conferência de cada
-# resposta). As páginas são as reais do cenário ``paginado`` (5 de
+# Conferência das páginas dos recursos. As páginas são as reais do cenário ``paginado`` (5 de
 # movimentações), com a mudança de cada teste feita em memória.
 
 

@@ -5,12 +5,11 @@ import inspect
 import logging
 import tempfile
 import threading
-from abc import ABC
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from numbers import Integral
 from pathlib import Path
-from typing import Any, ClassVar, ParamSpec, TypeVar, cast
+from typing import Any, ParamSpec, TypeVar, cast
 
 import pandas as pd
 from pydantic import BaseModel
@@ -26,47 +25,49 @@ logger = logging.getLogger("juscraper.core.base")
 _TRAVA_DIRETORIO_TEMPORARIO = threading.Lock()
 
 
-def _coluna_com_ausente_a_trocar(coluna: pd.Series) -> bool:
+def _ausente_a_trocar(coluna: pd.Series) -> object:
+    """O marcador do ausente da coluna (``None`` no texto, ``NaT`` na de datas), ou ``False`` sem nada a trocar."""
     tipo = coluna.dtype
     if isinstance(tipo, pd.StringDtype):
-        return tipo.na_value is not pd.NA
-    if pd.api.types.is_object_dtype(tipo):
-        ausentes = coluna.isna()
-        if not ausentes.any() or all(valor is None for valor in coluna[ausentes]):
-            return False
-        # Coluna de datas em ``object`` (o ``.dt.date`` que os parsers usam) é
-        # data, não texto: o ``NaT`` dela fica, como nas colunas ``datetime64``.
-        presentes = coluna[~ausentes]
-        return presentes.empty or not all(isinstance(valor, (datetime.date, datetime.time)) for valor in presentes)
-    return False
+        return None if tipo.na_value is not pd.NA else False
+    if not pd.api.types.is_object_dtype(tipo):
+        return False
+    ausentes = coluna.isna()
+    if not ausentes.any():
+        return False
+    presentes, vazios = coluna[~ausentes], coluna[ausentes]
+    # Coluna de datas em ``object`` é data, não texto: o ausente sai ``NaT``,
+    # como nas colunas ``datetime64`` ("Datas na saída" do CONTRIBUTING). A toda
+    # vazia é de datas quando o conversor já a deixou em ``NaT``.
+    if presentes.empty and all(valor is pd.NaT for valor in vazios):
+        return False
+    if not presentes.empty and all(isinstance(valor, (datetime.date, datetime.time)) for valor in presentes):
+        return pd.NaT if any(valor is not pd.NaT for valor in vazios) else False
+    return False if all(valor is None for valor in vazios) else None
 
 
 def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:
-    """Devolve colunas de texto como ``object``, com ``None`` no lugar de ausente.
+    """Devolve colunas de texto como ``object``, com ``None`` no lugar de ausente, e as de datas com ``NaT``.
 
-    Dois casos entram. O tipo ``str`` do pandas 3, em que o ausente é ``NaN``,
-    vira ``object``. E coluna ``object`` com ``NaN``, ``NaT`` ou ``pd.NA``, que
-    o pandas 2 também produz quando a chave falta num registro ou vem de
-    ``concat``/``merge``, troca esses valores por ``None``. Assim a mesma
-    chamada devolve o mesmo marcador em toda versão do Python e do pandas.
-    Ficam de fora o ``"string"`` explícito, que usa ``pd.NA`` desde o pandas 1
-    e é pedido de propósito, as colunas numéricas e ``datetime64``, e as
-    colunas ``object`` de datas (``date``, ``datetime``, ``time``), em que
-    ``NaN`` e ``NaT`` são o ausente do próprio tipo. Coluna ``object`` só com
-    ausentes não tem tipo a preservar e vira ``None``. Sem nada a trocar, a tabela volta a
-    mesma, sem cópia. A troca é por posição, para valer também com nomes de
-    coluna repetidos.
+    Vale para o ``str`` do pandas 3 e para coluna ``object`` com ``NaN``,
+    ``NaT`` ou ``pd.NA``, para que toda versão do pandas devolva o mesmo
+    marcador. Ficam de fora o ``"string"`` explícito e as colunas numéricas e
+    ``datetime64``. Na coluna ``object`` de datas, o ausente (``None`` da linha
+    de falha, ``NaN`` da junção com tabela sem a coluna) sai ``NaT``. Sem nada a
+    trocar, a tabela volta sem cópia.
     """
-    posicoes = [
-        posicao for posicao in range(tabela.shape[1]) if _coluna_com_ausente_a_trocar(tabela.iloc[:, posicao])
+    trocas = [
+        (posicao, marcador)
+        for posicao in range(tabela.shape[1])
+        if (marcador := _ausente_a_trocar(tabela.iloc[:, posicao])) is not False
     ]
-    if not posicoes:
+    if not trocas:
         return tabela
     tabela = tabela.copy()
-    for posicao in posicoes:
+    for posicao, marcador in trocas:
         coluna = tabela.iloc[:, posicao].astype(object)
         # Os stubs do pandas não listam ``Series`` em ``isetitem``, que a aceita.
-        tabela.isetitem(posicao, coluna.where(coluna.notna(), None))  # type: ignore[arg-type]
+        tabela.isetitem(posicao, coluna.where(coluna.notna(), marcador))  # type: ignore[arg-type]
     return tabela
 
 
@@ -96,9 +97,8 @@ _METODO_CHAMADO: ContextVar[str | None] = ContextVar("metodo_chamado", default=N
 def rotulo_do_metodo_chamado(rotulo: str) -> str:
     """Troca ``X.<metodo>_download()`` por ``X.<metodo>()`` quando o usuário chamou ``<metodo>``.
 
-    ``cjsg`` delega a ``cjsg_download``, onde os kwargs são validados; sem a
-    troca, o ``TypeError`` por kwarg desconhecido citaria um método que o
-    usuário não chamou (#263). Os demais rótulos voltam inalterados.
+    Assim o ``TypeError`` validado em ``cjsg_download`` cita o ``cjsg`` que o
+    usuário chamou. Os demais rótulos voltam inalterados.
     """
     chamado = _METODO_CHAMADO.get()
     sufixo = f".{chamado}_download()"
@@ -144,7 +144,6 @@ def _embrulhar_atributo(atributo: object) -> object | None:
 def recusar_argumentos_desconhecidos(classe: type, kwargs: Mapping[str, Any], dica: str = "") -> None:
     """Levanta ``TypeError`` quando o construtor de ``classe`` recebeu argumento que não conhece.
 
-    Um nome digitado errado (``sleep_tim=``) passaria calado se fosse guardado.
     ``dica`` entra depois da mensagem, com a opção a usar no lugar.
     """
     if kwargs:
@@ -153,10 +152,7 @@ def recusar_argumentos_desconhecidos(classe: type, kwargs: Mapping[str, Any], di
 
 
 def exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
-    """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
-
-    Aceita inteiros do numpy, como ``RequestPolicy.max_retries``.
-    """
+    """Levanta ``TypeError`` se ``valor`` não é inteiro (numpy sim, ``bool`` não) e ``ValueError`` se é menor que 1."""
     if aceita_none and valor is None:
         return
     esperado = f"{nome} deve ser {'None ou ' if aceita_none else ''}um inteiro maior que zero, não {valor!r}."
@@ -176,10 +172,8 @@ def recusar_kwargs_sem_efeito(
 ) -> None:
     """``TypeError`` de kwarg desconhecido para campo do ``schema`` que este método ignoraria.
 
-    Serve aos ``*_download`` que validam pelo schema do método composto, em que
-    ``campos`` só têm efeito no composto; sem isto, o pedido some em silêncio.
-    O default do campo no ``schema``, que não pede nada, continua aceito.
-    ``dica`` diz onde o campo tem efeito e fecha a mensagem, entre parênteses.
+    Serve aos ``*_download`` que validam pelo schema do método composto. O
+    default do campo continua aceito; ``dica`` fecha a mensagem, entre parênteses.
     """
     recusados = [
         repr(nome) for nome, valor in kwargs.items() if nome in campos and valor != schema.model_fields[nome].default
@@ -188,38 +182,19 @@ def recusar_kwargs_sem_efeito(
         raise TypeError(f"{mensagem_de_kwargs_inesperados(metodo, recusados)} ({dica})")
 
 
-class BaseScraper(ABC):
+class BaseScraper:
     """Base scraper class for court data extraction."""
-
-    # Prefixo do diretório temporário criado quando o usuário não informa
-    # ``download_path``. ``None`` usa o padrão do ``tempfile``.
-    PREFIXO_DIRETORIO_TEMPORARIO: ClassVar[str | None] = None
-
-    # ``None`` enquanto ninguém informou caminho nem leu ``download_path``.
-    _download_path: str | None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Embrulha os métodos públicos para que texto ausente saia como ``None``.
 
-        Vale também para o ``resultado`` de um ``ColetaParcialError`` que o
-        método levante.
+        Vale também para o ``resultado`` de um ``ColetaParcialError``, e o
+        embrulho registra o método chamado para :func:`rotulo_do_metodo_chamado`.
 
-        O embrulho também registra o método público chamado pelo usuário, que
-        :func:`rotulo_do_metodo_chamado` usa nas mensagens de erro.
-
-        Vale para todo método público alcançável pela classe, inclusive
-        ``staticmethod``, ``classmethod`` e os herdados de mixins que não
-        derivam de ``BaseScraper``. O embrulho é gravado na classe que define
-        o método, e não na subclasse: assim ``mock.patch.object`` no mixin
-        continua alcançando as subclasses pelo MRO, e o ``pickle`` do método,
-        que procura a função pelo ``__qualname__``, encontra o mesmo objeto.
-        O marcador ``_normaliza_saida`` impede embrulhar duas vezes.
-
-        Só entram métodos de raspadores (subclasses de ``BaseScraper``, inclusive
-        as do usuário) e de classes do pacote ``juscraper``. Uma classe de fora
-        misturada ao raspador, como um mixin do usuário ou ``threading.Thread``,
-        não é alterada, porque o embrulho gravado nela valeria para o processo
-        inteiro.
+        O embrulho é gravado na classe que define o método (para
+        ``mock.patch.object`` e ``pickle`` funcionarem), e só em raspadores e
+        classes do pacote ``juscraper``: uma classe de fora misturada ao
+        raspador não é alterada, porque o embrulho valeria para o processo inteiro.
         """
         super().__init_subclass__(**kwargs)
         for nome in dir(cls):
@@ -233,35 +208,36 @@ class BaseScraper(ABC):
                 setattr(dono, nome, embrulhado)
 
     def __init__(self, tribunal_name: str) -> None:
-        """Guarda o nome do tribunal; o nível de log começa em ``0`` e a pasta de download, vazia.
+        """Guarda o nome do tribunal.
 
         Args:
             tribunal_name: Sigla do tribunal ou nome do agregador.
         """
         self.tribunal_name = tribunal_name
-        self.verbose = 0
-        self._download_path = None
+
+
+class PastaDeDownloadMixin:
+    """Raspador que grava arquivos: ``download_path`` no construtor e :meth:`set_download_path`.
+
+    Só herda desta classe o raspador cujos métodos gravam em
+    :attr:`download_path` (páginas brutas, peças, PDFs); o construtor dele
+    recebe ``download_path`` e chama :meth:`set_download_path`. O
+    ``tests/core/test_download_path.py`` confere a lista.
+    """
+
+    # ``None`` enquanto ninguém informou caminho nem leu ``download_path``.
+    _download_path: str | None = None
 
     @property
     def download_path(self) -> str:
-        """Diretório de download.
-
-        Sem caminho informado, o diretório temporário é criado na primeira
-        leitura, e não na construção: a maior parte dos raspadores nunca
-        grava nele, e um ``mkdtemp`` por construção deixava um diretório
-        vazio para trás a cada instância.
-        """
+        """Diretório de download; sem caminho informado, um temporário criado na primeira leitura."""
         if self._download_path is None:
             with _TRAVA_DIRETORIO_TEMPORARIO:
                 # Segunda checagem: outra thread pode ter criado o diretório
                 # enquanto esta esperava a trava.
                 if self._download_path is None:
-                    self._download_path = tempfile.mkdtemp(prefix=self.PREFIXO_DIRETORIO_TEMPORARIO)
-                    if self.verbose:
-                        logger.info(
-                            "Caminho de download definido como '%s'.",
-                            self._download_path
-                        )
+                    self._download_path = tempfile.mkdtemp()
+                    logger.info("Caminho de download definido como '%s'.", self._download_path)
         return self._download_path
 
     @download_path.setter
@@ -271,29 +247,13 @@ class BaseScraper(ABC):
     def _pasta_das_pecas(self, *, diretorio: str | Path | None, download_pecas: bool) -> str | None:
         """A pasta, já criada, onde o método composto grava as peças; ``None`` sem ``download_pecas``.
 
-        ``diretorio`` vale sobre :attr:`download_path`, que só é lido (e, sem
-        caminho informado, criado) quando há peças a baixar. O ``diretorio``
-        sem ``download_pecas=True`` já foi avisado pelo schema
-        (:class:`~juscraper.schemas.DownloadPecasMixin`).
+        ``diretorio`` vale sobre :attr:`download_path`, que só é lido quando há peças a baixar.
         """
         if not download_pecas:
             return None
         pasta = diretorio if diretorio is not None else self.download_path
         Path(pasta).mkdir(parents=True, exist_ok=True)
         return str(pasta)
-
-    def set_verbose(self, verbose: int) -> None:
-        """Define o nível de detalhe das mensagens do raspador.
-
-        Args:
-            verbose: Nível de detalhe; ``0`` não registra nada.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjrs = jus.scraper("tjrs")
-            >>> tjrs.set_verbose(1)
-        """
-        self.verbose = verbose
 
     def set_download_path(self, path: str | None) -> None:
         """Define a pasta dos downloads.
@@ -304,22 +264,14 @@ class BaseScraper(ABC):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjrs = jus.scraper("tjrs")
-            >>> tjrs.set_download_path("dados/tjrs")
+            >>> tse = jus.scraper("tse")
+            >>> tse.set_download_path("dados/tse")
         """
         if path is None:
             self._download_path = None
             return
         if not Path(path).is_dir():
-            if self.verbose:
-                logger.info(
-                    "O caminho de download '%s' não é um diretório. Criando esse diretório...",
-                    path
-                )
+            logger.info("O caminho de download '%s' não é um diretório. Criando esse diretório...", path)
             Path(path).mkdir(parents=True, exist_ok=True)
         self._download_path = path
-        if self.verbose:
-            logger.info(
-                "Caminho de download definido como '%s'.",
-                path
-            )
+        logger.info("Caminho de download definido como '%s'.", path)

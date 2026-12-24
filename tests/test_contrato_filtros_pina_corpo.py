@@ -14,14 +14,12 @@ A conferência é por arquivo: basta uma leitura da requisição no módulo. O
 lugar dela é o teste que passa todos os filtros.
 """
 import ast
-from functools import cache
 from pathlib import Path
 
 import pytest
 
-from tests._ast_do_pacote import importa_modulo
+from tests._ast_do_pacote import RAIZ_TESTES, arvore_do_teste, importa_modulo
 
-RAIZ_TESTES = Path(__file__).resolve().parent
 ATRIBUTOS_DA_REQUISICAO = {"body", "params"}
 # Helpers de tests/_helpers.py que leem o corpo ou a query da requisição enviada.
 LEITORES_DA_REQUISICAO = {"corpo_enviado", "corpo_form_enviado", "corpo_json_enviado", "params_enviados"}
@@ -58,9 +56,8 @@ def le_requisicao_enviada(arvore: ast.Module) -> bool:
     return any(_le_atributo_da_requisicao(no) or _chama_leitor_da_requisicao(no) for no in ast.walk(arvore))
 
 
-@cache
 def _arvore(caminho: Path) -> ast.Module:
-    return ast.parse(caminho.read_text(encoding="utf-8"), filename=str(caminho))
+    return arvore_do_teste(caminho.relative_to(RAIZ_TESTES).as_posix())
 
 
 CONTRATOS_DE_FILTROS = sorted(RAIZ_TESTES.glob("*/test_*filters_contract.py"))

@@ -18,7 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, causa_original
 
 URL = f"{datajud_client.DatajudScraper.BASE_API_URL}/api_publica_tjsp/_search"
 TOTAL = 2000
@@ -63,7 +63,7 @@ def _numeros(primeiro: int, ultimo: int) -> list[str]:
 
 @pytest.fixture
 def scraper():
-    return jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    return jus.scraper("datajud", sleep_time=0.0)
 
 
 @contextlib.contextmanager
@@ -89,7 +89,7 @@ def test_paginas_conta_paginas_do_tamanho_pedido_mesmo_com_504(scraper, paginas,
     with pytest.warns(UserWarning, match="504/timeout") if chamada_com_504 else _sem_aviso():
         df = scraper.listar_processos(tribunal="TJSP", paginas=paginas, tamanho_pagina=400)
 
-    assert df["numeroProcesso"].tolist() == _numeros(*esperado)
+    assert df["processo"].tolist() == _numeros(*esperado)
 
 
 @responses.activate
@@ -103,7 +103,7 @@ def test_pedacos_apos_504_nao_atravessam_a_fronteira_da_pagina(scraper):
     with pytest.warns(UserWarning, match="504/timeout"):
         df = scraper.listar_processos(tribunal="TJSP", paginas=range(2, 3), tamanho_pagina=450)
 
-    assert df["numeroProcesso"].tolist() == _numeros(451, 900)
+    assert df["processo"].tolist() == _numeros(451, 900)
     # 504 em size=450; a nova busca usa 450 // 4 = 112. Os 338 que faltam da página 1
     # vêm em 4 pedaços de 84 ou 85, e a página 2 em 5 de 90, sem atravessar a fronteira.
     assert sizes == [450, 112, 85, 85, 84, 84, 90, 90, 90, 90, 90]
@@ -116,7 +116,7 @@ def test_sem_paginas_traz_todos_os_processos_apos_504(scraper):
     with pytest.warns(UserWarning, match="504/timeout"):
         df = scraper.listar_processos(tribunal="TJSP", tamanho_pagina=400)
 
-    assert df["numeroProcesso"].tolist() == _numeros(1, TOTAL)
+    assert df["processo"].tolist() == _numeros(1, TOTAL)
 
 
 @responses.activate
@@ -128,7 +128,8 @@ def test_barra_de_progresso_conta_paginas_e_nao_pedacos(scraper, monkeypatch):
     with pytest.warns(UserWarning, match="504/timeout"):
         scraper.listar_processos(tribunal="TJSP", paginas=range(1, 3), tamanho_pagina=400)
 
-    assert sum(chamada.args[0] for chamada in tqdm.return_value.update.call_args_list) == 2
+    barra = tqdm.return_value.__enter__.return_value
+    assert sum(chamada.args[0] for chamada in barra.update.call_args_list) == 2
 
 
 @responses.activate
@@ -152,7 +153,7 @@ def test_total_da_pagina_1_vem_so_do_primeiro_pedaco(scraper):
     with pytest.warns(UserWarning, match="504/timeout"):
         df = scraper.listar_processos(tribunal="TJSP", paginas=1, tamanho_pagina=400)
 
-    assert df["numeroProcesso"].tolist() == _numeros(1, 400)
+    assert df["processo"].tolist() == _numeros(1, 400)
 
 
 @responses.activate
@@ -178,7 +179,8 @@ def test_pedaco_que_repete_outro_da_mesma_pagina_levanta(scraper, tamanho_pagina
     with pytest.warns(UserWarning, match="504/timeout"), pytest.raises(ColetaParcialError, match=mensagem) as erro:
         scraper.listar_processos(tribunal="TJSP", paginas=1, tamanho_pagina=tamanho_pagina)
 
-    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
-    assert erro.value.__cause__.pagina == 1
+    recusada = causa_original(erro.value)
+    assert isinstance(recusada, PaginaInesperadaError)
+    assert recusada.pagina == 1
     primeiro_pedaco = tamanho_pagina // 4
-    assert erro.value.resultado["numeroProcesso"].tolist() == _numeros(1, primeiro_pedaco)
+    assert erro.value.resultado["processo"].tolist() == _numeros(1, primeiro_pedaco)

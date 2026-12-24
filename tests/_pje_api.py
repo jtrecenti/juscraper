@@ -44,6 +44,17 @@ def envelopes_do_recurso(pasta: Path, cenario: str, recurso: str) -> list[dict[s
     return [json.loads(a.read_text(encoding="utf-8")) for a in paginas_do_recurso(pasta, cenario, recurso)]
 
 
+def bruto_do_cenario(pasta: Path, cenario: str) -> dict[str, Any]:
+    """O bruto que o download montaria para o cenário: busca, ``/dados`` e as páginas de cada recurso."""
+    bruto: dict[str, Any] = {
+        "busca": primeiro_resultado(pasta, cenario),
+        "dados": carregar(pasta, f"{cenario}_dados.json"),
+    }
+    for recurso in RECURSOS_PAGINADOS:
+        bruto[recurso] = envelopes_do_recurso(pasta, cenario, recurso)
+    return bruto
+
+
 def itens_do_cenario(pasta: Path, cenario: str, recurso: str) -> list[dict[str, Any]]:
     """Concatena o ``result`` de todas as páginas de um recurso do cenário."""
     return [item for envelope in envelopes_do_recurso(pasta, cenario, recurso) for item in envelope["result"]]

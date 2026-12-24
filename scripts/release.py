@@ -2,18 +2,20 @@
 """Script para automatizar o processo de release do juscraper."""
 
 import argparse
+import importlib.util
 import re
 import shlex
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+from types import ModuleType
 
 
 def run_command(cmd: str, *, check: bool = True) -> subprocess.CompletedProcess:
     """Executa um comando, sem shell: os argumentos saem de ``shlex.split(cmd)``."""
     print(f"Executando: {cmd}")
-    result = subprocess.run(shlex.split(cmd), capture_output=True, text=True, check=False)
+    result = subprocess.run(shlex.split(cmd), capture_output=True, encoding="utf-8", check=False)
     if check and result.returncode != 0:
         print(f"Erro ao executar comando: {cmd}")
         print(f"Stdout: {result.stdout}")
@@ -72,13 +74,32 @@ def _localizar_unreleased(conteudo: str) -> tuple[re.Match[str], re.Match[str]]:
     return secoes[0], link
 
 
-def promover_unreleased(conteudo: str, versao: str, data: str) -> str:
+def _contribuidores() -> ModuleType:
+    """``scripts/gerar_contribuidores.py``, carregado pelo caminho (``scripts/`` não é pacote)."""
+    caminho = Path(__file__).with_name("gerar_contribuidores.py")
+    spec = importlib.util.spec_from_file_location("gerar_contribuidores", caminho)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Não foi possível carregar {caminho}.")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def corpo_unreleased(conteudo: str) -> str:
+    """Texto das entradas de ``[Unreleased]``, até a próxima versão ou o link do fim."""
+    secao, link = _localizar_unreleased(conteudo)
+    return re.split(r"^## ", conteudo[secao.end():link.start()], maxsplit=1, flags=re.MULTILINE)[0]
+
+
+def promover_unreleased(conteudo: str, versao: str, data: str, agradecimentos: str = "") -> str:
     """Transforma ``[Unreleased]`` na seção ``[versao] - data`` do CHANGELOG.
 
     Segue o passo 2 do método 2 do PUBLISHING.md: as entradas de ``[Unreleased]``
     passam à versão nova, um ``[Unreleased]`` vazio fica acima dela e, nos links do
     fim do arquivo, ``[Unreleased]`` passa a comparar a partir da tag nova, que
-    ganha o link da comparação com a tag anterior. O resto do texto não muda.
+    ganha o link da comparação com a tag anterior. ``agradecimentos`` (a subseção
+    ``### Agradecimentos``, ver ``gerar_contribuidores.agradecimentos``), quando
+    não vazio, fecha a seção da versão nova. O resto do texto não muda.
     Levanta ``ValueError`` quando falta a seção ou o link de ``[Unreleased]`` ou
     quando a versão já está no arquivo.
     """
@@ -86,10 +107,15 @@ def promover_unreleased(conteudo: str, versao: str, data: str) -> str:
         raise ValueError(f"CHANGELOG.md já tem a seção [{versao}].")
     secao, link = _localizar_unreleased(conteudo)
     base, anterior = link["base"], link["anterior"]
+    entradas = corpo_unreleased(conteudo)
+    corpo = entradas
+    if agradecimentos:
+        corpo = entradas.rstrip("\n") + "\n\n" + agradecimentos.rstrip("\n") + "\n\n"
     return (
         conteudo[:secao.end()]
         + f"\n\n## [{versao}] - {data}"
-        + conteudo[secao.end():link.start()]
+        + corpo
+        + conteudo[secao.end() + len(entradas):link.start()]
         + f"[Unreleased]: {base}v{versao}...HEAD\n[{versao}]: {base}{anterior}...v{versao}"
         + conteudo[link.end():]
     )
@@ -100,20 +126,26 @@ def unreleased_vazio(conteudo: str) -> bool:
 
     A seção vai até o próximo ``## `` ou até o link ``[Unreleased]:`` do fim do arquivo.
     """
-    secao, link = _localizar_unreleased(conteudo)
-    corpo = re.split(r"^## ", conteudo[secao.end():link.start()], maxsplit=1, flags=re.MULTILINE)[0]
+    corpo = corpo_unreleased(conteudo)
     return all(not linha.strip() or linha.startswith("### ") for linha in corpo.splitlines())
 
 
 def preparar_changelog(version: str) -> str:
     """Lê o CHANGELOG.md e devolve o texto com ``[Unreleased]`` promovido à versão nova.
 
-    Encerra o script se o arquivo faltar ou estiver fora do formato esperado e avisa,
-    sem impedir o release, quando ``[Unreleased]`` não tem entradas.
+    A seção da versão nova termina com a subseção ``### Agradecimentos`` de quem as
+    entradas creditam ("Contribuição de @x (#PR)", "Relato de @x (#issue)"), fora os
+    mantenedores de ``contribuidores.toml``. Encerra o script se um dos arquivos faltar
+    ou estiver fora do formato esperado e avisa, sem impedir o release, quando
+    ``[Unreleased]`` não tem entradas.
     """
     try:
         conteudo = Path("CHANGELOG.md").read_text(encoding="utf-8")
-        changelog = promover_unreleased(conteudo, version, datetime.now().astimezone().strftime("%Y-%m-%d"))
+        contribuidores = _contribuidores()
+        mantenedores = contribuidores.ler_dados(Path()).mantenedores
+        agradecimentos = contribuidores.agradecimentos(corpo_unreleased(conteudo), mantenedores)
+        data = datetime.now().astimezone().strftime("%Y-%m-%d")
+        changelog = promover_unreleased(conteudo, version, data, agradecimentos)
     except (OSError, ValueError) as erro:
         print(f"CHANGELOG.md não pode ser atualizado: {erro}")
         sys.exit(1)
