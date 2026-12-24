@@ -151,7 +151,7 @@ def test_cjsg_id_instancia_fora_do_seletor_falha_antes_da_requisicao(metodo, ant
 
     O valor antigo levanta ``ValidationError`` sem nenhum pedido.
     """
-    with pytest.raises(ValidationError, match=r"id_instancia\s+Input should be 0, 15, 151"):
+    with pytest.raises(ValidationError, match=r"id_instancia\s+Input should be '0', '15' or '151'"):
         getattr(jus.scraper("tjgo"), metodo)("dano moral", paginas=1, id_instancia=antigo)
 
     assert len(responses.calls) == 0

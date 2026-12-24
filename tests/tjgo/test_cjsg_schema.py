@@ -15,9 +15,12 @@ from juscraper.courts.tjgo.schemas import ORGAOS_POR_INSTANCIA_E_AREA, InputCJSG
 from tests._helpers import load_sample
 
 
-def test_tjgo_id_serventia_subtipo_int_vira_string():
-    assert InputCJSGTJGO.model_validate({"pesquisa": "x", "id_serventia_subtipo": 14}).id_serventia_subtipo == "14"
-    assert InputCJSGTJGO(pesquisa="x").id_serventia_subtipo == "0"
+def test_tjgo_codigos_dos_seletores_viram_texto():
+    """Os três códigos aceitam inteiro e vão ao POST como texto; o padrão é ``"0"``, todos."""
+    inp = InputCJSGTJGO.model_validate({"pesquisa": "x", "id_instancia": 15, "id_area": 1, "id_serventia_subtipo": 14})
+    assert (inp.id_instancia, inp.id_area, inp.id_serventia_subtipo) == ("15", "1", "14")
+    padrao = InputCJSGTJGO(pesquisa="x")
+    assert (padrao.id_instancia, padrao.id_area, padrao.id_serventia_subtipo) == ("0", "0", "0")
 
 
 def _tipos_do_script_tjgo() -> list[tuple[str, str, str]]:
@@ -27,25 +30,18 @@ def _tipos_do_script_tjgo() -> list[tuple[str, str, str]]:
     return re.findall(r'"areaId": "(\d+)", "servTipoId": "(\d+)", "codigo": "(\d+)"', tipos)
 
 
-def test_tjgo_id_serventia_subtipo_bate_com_o_seletor_do_projudi():
-    """A lista do ``Literal`` vem do array ``tipos`` do script do formulário (#207)."""
-    codigos = {"0"} | {codigo for _, _, codigo in _tipos_do_script_tjgo()}
-    campo = InputCJSGTJGO.model_fields["id_serventia_subtipo"].annotation
-    assert set(get_args(campo)) == codigos
-
-
 def test_tjgo_id_instancia_bate_com_o_seletor_do_projudi():
     """O ``Literal`` traz as opções do seletor "Instância" do formulário atual."""
     html = load_sample("tjgo", "cjsg/recusada.html", encoding="latin-1")
     select = re.search(r'<select id="Id_Instancia".*?</select>', html, re.S)
     assert select is not None
     opcoes = set(re.findall(r'<option value="(\d+)"', select.group(0)))
-    aceitos = {str(v) for v in get_args(InputCJSGTJGO.model_fields["id_instancia"].annotation)}
+    aceitos = set(get_args(InputCJSGTJGO.model_fields["id_instancia"].annotation))
     assert aceitos == opcoes
 
 
 def test_tjgo_orgaos_por_instancia_e_area_batem_com_o_script_do_projudi():
-    """A tabela que confere as combinacoes vem do array ``tipos`` do formulario."""
+    """A tabela que confere ``id_serventia_subtipo`` e as combinacoes vem do array ``tipos`` do formulario (#207)."""
     do_script: dict[tuple[str, str], set[str]] = {}
     for area, instancia, codigo in _tipos_do_script_tjgo():
         do_script.setdefault((instancia, area), set()).add(codigo)

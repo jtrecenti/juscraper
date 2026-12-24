@@ -9,18 +9,8 @@ from ...schemas import DataPublicacaoMixin, OutputCJSGBase, RetomadaMixin, Searc
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.types import _id_como_texto
 
-# Opções do seletor "Instância" do formulário do Projudi (nov/2026): ``15``
-# Tribunal, ``151`` Turma de Uniformização / Turmas Recursais, ``0`` todas.
-IdInstancia = Literal[0, 15, 151, "0", "15", "151"]
-
-# Códigos do seletor "Órgão" (lista ``tipos`` de ``js/ConsultaJurisprudencia.js``
-# do Projudi, nov/2026). ``"0"`` = todos.
-IdServentiaSubtipo = Literal[
-    "0", "1", "2", "3", "6", "7", "8", "9", "10", "11", "12", "14", "20", "21", "22",
-    "26", "27", "34", "35", "36", "37", "39", "41", "42", "43", "44", "45", "46",
-    "47", "49", "58", "60", "61", "63", "64", "66", "67", "68", "69", "70", "71",
-    "72", "81", "82", "83",
-]
+# Os códigos dos seletores vão ao POST como texto; o inteiro também é aceito.
+_CODIGO = BeforeValidator(_id_como_texto, json_schema_input_type=int | str)
 
 # Códigos do seletor "Órgão" por instância (``servTipoId``) e área (``areaId``),
 # da lista ``tipos`` de ``js/ConsultaJurisprudencia.js`` do Projudi (nov/2026).
@@ -45,20 +35,22 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
     # O formulário filtra só pela data de publicação; ``data_julgamento_*`` cai no
     # ``extra="forbid"`` de SearchBase. As datas vão ao POST em ``DD/MM/AAAA``.
 
-    id_instancia: IdInstancia = Field(
-        default=0,
+    id_instancia: Annotated[Literal["0", "15", "151"], _CODIGO] = Field(
+        default="0",
         description="Opção do seletor \"Instância\": ``0`` todas, ``15`` Tribunal, ``151`` Turma de "
         "Uniformização e Turmas Recursais. O 1º grau não está no seletor.",
     )
-    id_area: Literal[0, 1, 2, "0", "1", "2"] = Field(
-        default=0,
+    id_area: Annotated[Literal["0", "1", "2"], _CODIGO] = Field(
+        default="0",
         description="``0`` todas, ``1`` cível, ``2`` criminal. Com ``id_instancia=151``, só ``0``, como no formulário.",
     )
-    # Inteiros são aceitos e viram texto.
-    id_serventia_subtipo: Annotated[IdServentiaSubtipo, BeforeValidator(_id_como_texto)] = Field(
+    # Os códigos aceitos são os de ``ORGAOS_POR_INSTANCIA_E_AREA``, conferidos em ``_combinacao_do_formulario``.
+    id_serventia_subtipo: Annotated[str, _CODIGO] = Field(
         default="0",
-        description="Código do seletor \"Órgão\" (``14`` Câmaras Cíveis, ``20`` Câmaras Criminais); ``0``, todos. "
-        "Só os que o formulário oferece para a instância e a área.",
+        description="Código do seletor \"Órgão\" (``14`` Câmaras Cíveis, ``20`` Câmaras Criminais, ``66`` Turmas "
+        "Recursais); ``0``, todos. Só os que o formulário oferece para a instância e a área. O ``6`` (Turma "
+        "Recursal Cível e Criminal), que o formulário oferece, voltou vazio com ``id_instancia`` ``0`` e ``151`` "
+        "(23/12/2026).",
     )
     numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
     tamanho_pagina: TamanhoPagina = Field(default=10, description="Itens por página (``qtdeItensPagina``).")
@@ -77,8 +69,7 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
             pesquisa=self.pesquisa,
             numero_processo=self.numero_processo,
         )
-        instancia, area = str(self.id_instancia), str(self.id_area)
-        orgao = self.id_serventia_subtipo
+        instancia, area, orgao = self.id_instancia, self.id_area, self.id_serventia_subtipo
         if instancia == "151" and area != "0":
             raise ValueError(
                 f"id_area={area} não existe com id_instancia=151: o formulário do Projudi "

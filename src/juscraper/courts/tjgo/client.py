@@ -101,9 +101,9 @@ class TJGOScraper(CjsgScraper[InputCJSGTJGO]):
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*``.
-            ValidationError: Filtro inválido, ``id_instancia`` fora de ``0``,
-                ``15`` e ``151``, ou combinação de ``id_instancia``,
-                ``id_area`` e ``id_serventia_subtipo`` que o formulário não monta.
+            ValidationError: Filtro inválido, inclusive código que os seletores
+                do formulário não oferecem para ``id_instancia``, ``id_area`` e
+                ``id_serventia_subtipo``, ou combinação deles que o formulário não monta.
             ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
             TokenDoCaptchaError: O Chrome não deu o token (pediu o clique de
                 uma pessoa, a janela foi fechada, ou não há navegador
