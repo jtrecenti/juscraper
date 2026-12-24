@@ -13,6 +13,7 @@ Usage (from repo root)::
 from __future__ import annotations
 
 import logging
+import re
 import tempfile
 import warnings
 from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
@@ -69,12 +70,29 @@ def sessao_de_captura() -> requests.Session:
     return build_session(headers={"User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)"})
 
 
+# Onde o texto pode ser cortado: vírgula, ponto e vírgula, dois-pontos, quebra e o ponto que não é de inicial.
+_PONTO_DE_CORTE = re.compile(r"[,;:\n]|(?<!\b\w)\.")
+
+
+def encurtar(texto: str, limite: int) -> str:
+    """Os primeiros ``limite`` caracteres de ``texto``, até a última pontuação antes do limite, e ``"..."``.
+
+    O corte no meio do nome da parte ("interposto por Isabel R...", no TJDFT em 24/12/2026)
+    deixaria um pedaço dele, que o pseudonimizador não troca e recusa. Pelo mesmo
+    motivo, o ponto da inicial ("ISABEL R. ROCHA") não é lugar de corte.
+    """
+    if len(texto) <= limite:
+        return texto
+    cortes = [corte.end() for corte in _PONTO_DE_CORTE.finditer(texto, 0, limite)]
+    return texto[: cortes[-1] if cortes else limite] + "..."
+
+
 def truncar_campos(item: dict, limites: dict[str, int]) -> None:
-    """Encurta só os textos longos que o parser não precisa ler por inteiro."""
+    """Encurta, por :func:`encurtar`, só os textos longos que o parser não precisa ler por inteiro."""
     for campo, limite in limites.items():
         valor = item.get(campo)
-        if isinstance(valor, str) and len(valor) > limite:
-            item[campo] = valor[:limite] + "..."
+        if isinstance(valor, str):
+            item[campo] = encurtar(valor, limite)
 
 
 def serializar_recorte(soup: BeautifulSoup) -> str:

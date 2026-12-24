@@ -16,6 +16,7 @@ from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.core.failures import notas_do_erro
 from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import LoteRetomavel
+from tests.fixtures.capture.tjdft import PESQUISA_DUAS_PAGINAS
 from tests.jusbr import _retomada_contract as jusbr
 from tests.pdpj import _pdpj_retomada_contract as pdpj
 from tests.stm._cjsg import add_page as pagina_stm
@@ -49,7 +50,7 @@ def _tjdft(pesquisa, pagina, status):
 
 @pytest.mark.parametrize(
     ("sigla", "pesquisa", "registrar", "falha"),
-    [("stm", '"corrupção ativa"', _stm, (3, 200)), ("tjdft", "enfiteuse", _tjdft, (2, 10))],
+    [("stm", '"corrupção ativa"', _stm, (3, 200)), ("tjdft", PESQUISA_DUAS_PAGINAS, _tjdft, (2, 10))],
 )
 @responses.activate
 def test_cjsg_retoma_da_ultima_pagina_e_reabre_sem_rede(sigla, pesquisa, registrar, falha, tmp_path):
@@ -85,11 +86,11 @@ def test_cjsg_retoma_da_ultima_pagina_e_reabre_sem_rede(sigla, pesquisa, registr
 @responses.activate
 def test_tjdft_recusa_outro_tamanho_de_pagina(tmp_path):
     for numero in (1, 2):
-        _tjdft("enfiteuse", numero, 200)
-    jus.scraper("tjdft", sleep_time=0).cjsg("enfiteuse", retomada=tmp_path)
+        _tjdft(PESQUISA_DUAS_PAGINAS, numero, 200)
+    jus.scraper("tjdft", sleep_time=0).cjsg(PESQUISA_DUAS_PAGINAS, retomada=tmp_path)
     responses.reset()
     with pytest.raises(PastaRecusadaError, match="tamanho_pagina"):
-        jus.scraper("tjdft").cjsg("enfiteuse", tamanho_pagina=20, retomada=tmp_path)
+        jus.scraper("tjdft").cjsg(PESQUISA_DUAS_PAGINAS, tamanho_pagina=20, retomada=tmp_path)
     assert not responses.calls
 
 
