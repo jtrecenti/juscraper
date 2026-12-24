@@ -26,7 +26,11 @@ def test_cjsg_parse_linha_inteira_do_sample():
     """A primeira decisão de ``relator_redator_multi.json``, coluna por coluna, com os valores do sample."""
     df = jus.scraper("tjrs").cjsg_parse([_bruto("relator_redator_multi.json")])
     linha = df.iloc[0].to_dict()
-    textos = {coluna: linha.pop(coluna) for coluna in ("ementa", "ementa_text", "ementa_referencia", "documento_text")}
+    # O sample corta ``documento_text``; o texto inteiro está em ``test_cjsg_inteiro_teor.py``.
+    textos = {
+        coluna: linha.pop(coluna)
+        for coluna in ("ementa", "ementa_text", "ementa_referencia", "documento_text", "inteiro_teor")
+    }
 
     assert linha == {
         "processo": "8000949-15.2026.8.21.0001",

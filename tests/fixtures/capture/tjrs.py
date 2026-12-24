@@ -8,10 +8,13 @@ Post-processes each captured sample to drop bulk UI metadata
 (``facet_counts``, ``highlighting``, ...) and truncates Base64 document
 blobs (``documento_text`` / ``documento_text_aspas``). The parser only
 reads ``response.docs``, so the trimmed payload preserves contract
-coverage while keeping each sample under ~100 KB.
+coverage while keeping each sample under ~100 KB. The full text is
+covered by ``inteiro_teor_completo_*``, which keep ``documento_text`` whole.
 """
+import base64
 import json
 import logging
+from pathlib import Path
 from urllib.parse import urlencode
 
 import requests
@@ -20,6 +23,7 @@ from juscraper.courts.tjrs.download import BASE_URL, build_cjsg_inner_payload
 from juscraper.courts.tjrs.parse import TJRSBuscaError, exigir_resultados
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
 
+from ._pseudonimizar import pseudonimizar_lote
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -46,12 +50,13 @@ def _truncate(val, max_len: int):
     return val
 
 
-def _minify(raw: bytes) -> bytes:
+def _minify(raw: bytes, *, cortar_texto: bool = True) -> bytes:
     data = json.loads(raw)
     for key in _TOPLEVEL_DROP:
         data.pop(key, None)
+    cortes = _DOC_TRUNCATE if cortar_texto else {campo: 0 for campo, corte in _DOC_TRUNCATE.items() if corte == 0}
     for doc in data.get("response", {}).get("docs", []) or []:
-        for field, max_len in _DOC_TRUNCATE.items():
+        for field, max_len in cortes.items():
             if field not in doc:
                 continue
             if max_len == 0:
@@ -61,8 +66,10 @@ def _minify(raw: bytes) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def _fetch(session: requests.Session, pesquisa: str, pagina: int) -> bytes:
+def _fetch(session: requests.Session, pesquisa: str, pagina: int, numero_processo: str = "") -> bytes:
     payload = build_cjsg_inner_payload(InputCJSGTJRS(pesquisa=pesquisa), pagina)
+    # O formulário filtra pelo número do processo; o ``cjsg`` não expõe o filtro.
+    payload["filtroNumeroProcesso"] = numero_processo
     data = {
         "action": "consultas_solr_ajax",
         "metodo": "buscar_resultados",
@@ -89,7 +96,61 @@ def main() -> None:
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     # Acórdãos em que o redator não é o relator: ``relator_redator`` vem com os dois nomes.
     _capture(session, dest, "redator para o acórdão vencido o relator", 1, "relator_redator_multi.json")
+    capturar_textos_inteiros(session, dest)
     capture_erro_solr(session)
+
+
+# ``<fieldSet disabled="disabled">`` em Base64: o começo de ``documento_text`` no eproc.
+_BASE64_DO_FIELDSET = "PGZpZWxkU2V0"
+
+# Uma decisão por sistema e tipo, pelo número do processo e pelo ``cod_ementa``. Escolhidas à mão em 24/12/2026, entre
+# as decisões sem segredo de justiça em que as partes são empresas ou entes públicos: no eproc, o texto traz também o
+# nome dos advogados (no extrato da ata), que o Base64 esconde do ``dump``: ver :func:`pseudonimizar_documento`. Ao
+# trocar uma, leia o texto inteiro antes de commitar.
+_TEXTOS_INTEIROS: dict[str, tuple[str, str]] = {
+    "acordao_eproc": ("50092940520198210021", "12303456"),
+    "monocratica_eproc": ("54074736620268217000", "12342703"),
+    "monocratica_themis": ("70068814219", "6712491"),
+}
+
+
+def capturar_textos_inteiros(session: requests.Session, dest) -> None:
+    """Grava ``inteiro_teor_completo_<tipo>.json``: uma decisão por arquivo, com ``documento_text`` sem corte.
+
+    ``numFound`` fica como veio, com todas as decisões do processo: pode ser maior que 1.
+    """
+    for nome, (numero, cod_ementa) in _TEXTOS_INTEIROS.items():
+        dados = json.loads(_minify(_fetch(session, "", 1, numero_processo=numero), cortar_texto=False))
+        docs = [doc for doc in dados["response"]["docs"] if str(doc["cod_ementa"]) == cod_ementa]
+        if len(docs) != 1:
+            raise RuntimeError(f"[tjrs] {nome}: {len(docs)} decisões com cod_ementa={cod_ementa}; esperava 1")
+        dados["response"]["docs"] = docs
+        caminho = dest / f"inteiro_teor_completo_{nome}.json"
+        dump(caminho, pseudonimizar_documento(caminho, dados))
+        logger.info("[tjrs] wrote %s", caminho.name)
+
+
+def pseudonimizar_documento(caminho: Path, dados: dict) -> bytes:
+    """O sample de uma decisão, com o HTML em Base64 de ``documento_text`` pseudonimizado junto com o JSON.
+
+    O ``dump`` não lê o Base64 do eproc: o HTML vai decodificado, no mesmo lote do JSON, para a troca dar aos nomes
+    os mesmos fictícios nos dois, e volta ao Base64 em ISO-8859-1, como o portal o manda, com o mesmo fim de linha.
+    O texto puro do Themis fica no JSON, que o ``dump`` lê.
+
+    Raises:
+        RuntimeError: Como em :func:`~tests.fixtures.capture._pseudonimizar.pseudonimizar_lote`.
+    """
+    doc = dados["response"]["docs"][0]
+    documento = doc["documento_text"]
+    texto = json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if not documento.startswith(_BASE64_DO_FIELDSET):
+        return texto
+    html = caminho.with_suffix(".html")  # mesma família do JSON (jurisprudência); não é gravado
+    lote = pseudonimizar_lote({caminho: texto, html: base64.b64decode("".join(documento.split()))})
+    pronto = json.loads(lote[caminho])
+    fim_de_linha = documento[len(documento.rstrip()):]
+    pronto["response"]["docs"][0]["documento_text"] = base64.b64encode(lote[html]).decode("ascii") + fim_de_linha
+    return json.dumps(pronto, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def capture_erro_solr(session: requests.Session) -> None:
