@@ -591,9 +591,13 @@ _ROTULO = re.compile(
     r"(?:[ \t\xa0]*:|[ \t\xa0]+(?P<travessao>[–—-])(?=\s))"
     # A abreviação no começo da linha também sem dois-pontos: "\n RECTE FULANA" (cabeçalho do ``legado`` do TJES).
     rf"|(?m:^)[ \t\xa0]*(?:{_ABREVIACAO_DE_PARTE})(?=[ \t\xa0]+[^\W\d_])"
-    # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
+    # O papel com "(S)" também sem dois-pontos: "APELANTE(S) FULANA" (cabeçalho do acórdão do TJDFT, descolado).
+    rf"|(?<![\w.])(?:{_ROTULO_DE_PARTE})\(s\)(?=[ \t\xa0]+[^\W\d_])"
+    # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO",
+    # "ação que lhe move FULANA".
     r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
-    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b",
+    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b"
+    r"|\blhe\s+mov(?:e|em)\b",
 )
 # As letras que o ``re.I`` também casa com "i" e "s" e que o ``lower`` não troca, ou troca por duas ("İ").
 _COMO_NO_RE_I = str.maketrans("İıſ", "iis")
@@ -675,7 +679,7 @@ _NAO_E_NOME = frozenset(
         "ESSA", "ESSE", "ESTA", "ESTE", "NESTA", "CONTUDO", "RELATIVAMENTE", "RAZÕES", "GENITORA", "GENITOR",
         "CIDADÃOS", "BRASILEIROS", "CINCO", "MIL", "NOVE", "REAIS", "SESSENTA", "CENTAVOS", "VENDA", "OFICIAL",
         "MÉDICO", "PERFIL", "JURÍDICA", "JURIDICA", "CASO", "EXAME", "SUAS", "SEUS", "SUA", "SEU", "ONIX", "TNL",
-        "PCS", "RIACHO", "RELATÓRIO", "RELATORIO", "VOTO",
+        "PCS", "RIACHO", "RELATÓRIO", "RELATORIO", "VOTO", "SAÚDE", "SAUDE",
     }
 )
 # Firma individual: o nome antes dela é o do dono, e a marca não é palavra do nome.
@@ -687,7 +691,8 @@ _FIM_QUE_NAO_E_DE_NOME = re.compile(
 # Nomes com esses fins ("NASCIMENTO", "CONCEIÇÃO"), que continuam sendo nome.
 _NOMES_COM_FIM_DE_TEXTO = frozenset(
     {
-        "CONCEIÇÃO", "CONCEICAO", "ASSUNÇÃO", "ASSUNCAO", "ENCARNAÇÃO", "ENCARNACAO", "ANUNCIAÇÃO", "ANUNCIACAO",
+        "CONCEIÇÃO", "CONCEICAO", "ASSUNÇÃO", "ASSUNCAO", "ASSUMPÇÃO", "ASSUMPCAO", "ENCARNAÇÃO", "ENCARNACAO",
+        "ANUNCIAÇÃO", "ANUNCIACAO",
         "ASCENÇÃO", "ASCENCAO", "FALCAO", "PURIFICAÇÃO", "PURIFICACAO", "CONSOLAÇÃO", "CONSOLACAO",
         "NASCIMENTO", "SACRAMENTO", "PIEDADE", "TRINDADE", "SOLEDADE", "CARIDADE",
         "PRUDÊNCIA", "PRUDENCIA", "FLORÊNCIA", "FLORENCIA", "CONSTÂNCIA", "CONSTANCIA", "CLEMÊNCIA", "CLEMENCIA",
@@ -701,8 +706,24 @@ _ROTULO_COLADO = re.compile(
 )
 
 
+# Cabeçalho do acórdão do TJDFT, todo colado: "0716185-12.2024.8.07.0018APELANTE(S)FULANA DE TALAPELADO(S)DISTRITO
+# FEDERALRelatorDesembargador BELTRANO". Os pontos em que falta o espaço: antes e depois do papel com "(S)", e antes
+# e depois do cargo.
+_PAPEL_COM_S = (
+    r"(?:(?:APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT|EXEQUENT)E"
+    r"|(?:APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|EXECUTAD)[OA]|AUTOR|R[ÉE]U|PACIENTE)"
+    r"\(S\)"
+)
+_CARGO_E_TITULO = r"(?:Relator|Revisor)a?(?:Ju[íi]z|Desembargador)"
+_CABECALHO_COLADO = re.compile(
+    rf"(?<=[\dA-ZÀ-Ý.])(?={_PAPEL_COM_S})|(?<=[EOAU]\(S\))(?=[A-ZÀ-Ý])"
+    rf"|(?<=[A-ZÀ-Ý]{{2}})(?={_CARGO_E_TITULO})|(?:(?<=Relator)|(?<=Revisor)|(?<=Relatora)|(?<=Revisora))(?=Ju[íi]z|Desembargador)"
+)
+
+
 def descolar_rotulos(texto: str) -> str:
     """Põe o espaço que falta entre o nome e o rótulo colado nele."""
+    texto = _CABECALHO_COLADO.sub(" ", texto)
     return _ROTULO_COLADO.sub(r" \1", texto)
 
 
@@ -1108,15 +1129,18 @@ def preparar_eproc(texto: str) -> str:
 def neutro_json(texto: str) -> list[str]:
     """Órgão julgador, jurisdição, endereço do órgão, magistrado e meio de publicação nos JSON (PJe, Comunica CNJ).
 
-    A lista de textos sob a chave também conta: as ``facets`` do Solr do TJES
-    trazem os juízes e desembargadores como ``["NOME", 5, "OUTRO", 3]``.
+    A lista sob a chave também conta, com os textos dela e os dos dicionários
+    dela: as ``facets`` do Solr do TJES trazem os juízes e desembargadores como
+    ``["NOME", 5, "OUTRO", 3]``, e as ``agregacoes`` do TJDFT, como
+    ``[{"nome": "NOME", "total": 5}]``.
     """
     return [
-        item
+        trecho
         for chave, valor in _andar(_json(texto))
         if isinstance(valor, (str, list)) and _CHAVE_NEUTRA.search(chave)
         for item in (valor if isinstance(valor, list) else [valor])
-        if isinstance(item, str)
+        for trecho in (item.values() if isinstance(item, dict) else [item])
+        if isinstance(trecho, str)
     ]
 
 

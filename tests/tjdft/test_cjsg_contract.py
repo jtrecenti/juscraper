@@ -13,7 +13,7 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjdft.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
 from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample
-from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
+from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS, DATAS_EM_UTC, PESQUISA_DUAS_PAGINAS
 from tests.tjdft._cjsg_contract import BASE, CJSG_MIN_COLUMNS, _add_page, _payload
 
 # Nomes crus da API que o parser renomeia para os canônicos (refs #12); ``inteiroTeor`` sai em ``inteiro_teor`` (#1329).
@@ -29,6 +29,8 @@ COLUNAS_CRUAS_RENOMEADAS = {"nomeRelator", "descricaoOrgaoJulgador", "dataJulgam
         "todas_paginas_page_01.json",
         "todas_paginas_page_02.json",
         "com_decisoes_monocraticas.json",
+        "data_publicada_de_noite_em_brasilia.json",
+        "data_no_horario_de_verao.json",
         "inteiro_teor_completo_acordao.json",
         "inteiro_teor_completo_monocratica.json",
     ],
@@ -36,9 +38,10 @@ COLUNAS_CRUAS_RENOMEADAS = {"nomeRelator", "descricaoOrgaoJulgador", "dataJulgam
 def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
     """Relator, órgão julgador e datas saem com os nomes dos demais tribunais.
 
-    Decisões monocráticas (``base="decisoes"``) não trazem ``dataJulgamento``.
-    ``inteiro_teor`` fica vazio no registro sem ``inteiroTeor`` (o acórdão com
-    ``possuiInteiroTeor=False`` e os das amostras gravadas antes de #1329).
+    Decisões monocráticas (``base="decisoes"``) não trazem ``dataJulgamento``,
+    e parte das decisões vem sem ``dataPublicacao`` (em 24/12/2026, um acórdão
+    de turma recursal e uma decisão da presidência). ``inteiro_teor`` fica vazio
+    no registro sem ``inteiroTeor`` (o acórdão com ``possuiInteiroTeor=False``).
     O ``cjsg_parse`` de ``parse.py`` devolve os registros com as datas ainda
     no texto da API, o que permite comparar cada chave com o bruto.
     """
@@ -52,7 +55,8 @@ def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
         assert linha["orgao_julgador"] == bruto["descricaoOrgaoJulgador"]
         assert linha.get("data_julgamento") == bruto.get("dataJulgamento")
         assert linha["data_publicacao"] == bruto["dataPublicacao"]
-        assert all(linha[col] for col in ("relator", "orgao_julgador", "data_publicacao")), linha["processo"]
+        assert linha["relator"], linha["processo"]
+        assert linha["orgao_julgador"], linha["processo"]
         assert ("data_julgamento" in linha) == (bruto["base"] == "acordaos")
         assert (linha["inteiro_teor"] is None) == (not bruto.get("inteiroTeor"))
     # As datas saem em ``date`` só na tabela (``cjsg_tabela``); é ela que segue o schema.
@@ -116,22 +120,23 @@ def test_cjsg_decisoes_monocraticas_saem_sem_data_de_julgamento(mocker):
 def test_cjsg_datas_saem_como_date(mocker):
     """``data_julgamento``/``data_publicacao`` saem como ``date``, e não como texto ISO, no horário de Brasília.
 
-    O filtro da API compara a data em UTC: com ``data_publicacao`` em 14/11/2026,
-    a API devolve a publicação de ``2026-11-14T00:56:36.000Z`` (conferido em
-    16/11/2026), que é 21:56 de 13/11 em Brasília. A meia-noite de Brasília do
-    horário de verão (``2016-10-19T02:00:00.000Z``) fica no mesmo dia.
+    A API grava o instante em UTC: a publicação de ``2026-11-14T00:56:36.000Z``
+    é 21:56 de 13/11 em Brasília. A meia-noite de Brasília do horário de verão
+    (``2016-10-19T02:00:00.000Z``) fica no mesmo dia. Cada um tem a sua amostra.
     """
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("enfiteuse", 1, "cjsg/todas_paginas_page_01.json")
+    for nome, pesquisa in DATAS_EM_UTC.items():
+        _add_page(pesquisa, 1, f"cjsg/{nome}.json")
 
     scraper = jus.scraper("tjdft")
-    df = pd.concat([scraper.cjsg("dano moral", paginas=1), scraper.cjsg("enfiteuse", paginas=1)])
+    df = pd.concat([scraper.cjsg(pesquisa, paginas=1) for pesquisa in ["dano moral", *DATAS_EM_UTC.values()]])
 
     for col in ("data_julgamento", "data_publicacao"):
-        assert df[col].map(lambda valor: type(valor) is date).all(), col
+        assert df[col].dropna().map(lambda valor: type(valor) is date).all(), col
     por_processo = df.set_index("processo")
     datas = por_processo[["data_julgamento", "data_publicacao"]]
+    assert df["data_julgamento"].notna().any()
     assert tuple(datas.loc["0773607-82.2023.8.07.0016"]) == (date(2026, 11, 4), date(2026, 11, 13))
     hora = por_processo.loc["0773607-82.2023.8.07.0016", "data_hora_publicacao"]
     assert hora == datetime.fromisoformat("2026-11-13T21:56:36")
@@ -140,16 +145,19 @@ def test_cjsg_datas_saem_como_date(mocker):
 
 @responses.activate
 def test_cjsg_paginas_none_busca_todas_as_paginas(mocker):
-    """``paginas=None`` lê o total em ``hits.value`` e pede as páginas 0 e 1 da API."""
-    mocker.patch("time.sleep")
-    _add_page("enfiteuse", 1, "cjsg/todas_paginas_page_01.json")
-    _add_page("enfiteuse", 2, "cjsg/todas_paginas_page_02.json")
+    """``paginas=None`` lê o total em ``hits.value`` e pede as páginas 0 e 1 da API.
 
-    df = jus.scraper("tjdft").cjsg("enfiteuse", paginas=None)
+    O mesmo processo pode vir duas vezes, no acórdão e numa decisão: cada registro tem o seu ``uuid``.
+    """
+    mocker.patch("time.sleep")
+    _add_page(PESQUISA_DUAS_PAGINAS, 1, "cjsg/todas_paginas_page_01.json")
+    _add_page(PESQUISA_DUAS_PAGINAS, 2, "cjsg/todas_paginas_page_02.json")
+
+    df = jus.scraper("tjdft").cjsg(PESQUISA_DUAS_PAGINAS, paginas=None)
 
     assert [corpo_json_enviado(call.request)["pagina"] for call in responses.calls] == [0, 1]
-    assert len(df) == 13
-    assert df["processo"].is_unique
+    assert len(df) == 12
+    assert df["uuid"].is_unique
     assert set(df.columns) >= CJSG_MIN_COLUMNS
 
 
@@ -199,47 +207,57 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))
 
 
-def test_cjsg_linha_inteira_com_a_ementa_normalizada():
-    r"""O terceiro registro de ``results_normal_page_02.json``: as chaves da API como vêm, as canônicas renomeadas.
+def test_cjsg_linha_inteira_com_a_ementa_e_o_inteiro_teor_normalizados():
+    r"""O quinto registro de ``com_decisoes_monocraticas.json``: as chaves da API como vêm, as canônicas renomeadas.
 
-    A ementa traz ``\xa0`` depois de "Ementa:", que sai como espaço; ``marcadores``, que não é ementa, fica
-    como veio, com o ``\xa0``.
+    A ementa traz ``\xa0``, que sai como espaço. O ``inteiroTeor``, cortado pelo script de captura, sai em
+    ``inteiro_teor`` sem as linhas só de espaços. ``marcadores``, que não é ementa, fica como veio, com o termo
+    buscado entre ``<mark>``.
     """
-    registros = json.loads(load_sample("tjdft", "cjsg/results_normal_page_02.json"))["registros"]
+    registros = json.loads(load_sample("tjdft", "cjsg/com_decisoes_monocraticas.json"))["registros"]
 
-    linha = jus.scraper("tjdft").cjsg_parse(registros).iloc[2].to_dict()
+    linha = jus.scraper("tjdft").cjsg_parse(registros).iloc[4].to_dict()
 
     ementa = linha.pop("ementa")
-    assert ementa.startswith("Ementa: DIREITO DO CONSUMIDOR. RECURSO INOMINADO CÍVEL. PLANO DE SAÚDE INDIVIDUAL.")
-    assert ementa.endswith("consoante disposto no artigo 46 da Lei n. 9.099/95.")
+    assert ementa.startswith("DIREITO PROCESSUAL PENAL E PENAL. EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CRIMINAL.")
+    assert ementa.endswith("IV. DISPOSITIVO\n9. Embargos de declaração conhecidos e rejeitados.")
+    assert "\xa0" in registros[4]["ementa"]
     assert "\xa0" not in ementa
-    assert len(ementa) == 9851
+    assert len(ementa) == 3532
     marcadores = linha.pop("marcadores")
-    assert marcadores["ementa"][0].startswith("Ementa:\xa0DIREITO DO CONSUMIDOR.")
+    assert marcadores["ementa"][0].startswith("<mark>DIREITO</mark> PROCESSUAL <mark>PENAL</mark> E <mark>PENAL</mark>")
     assert linha == {
-        "sequencial": 13,
+        "sequencial": 5,
         "base": "acordaos",
-        "subbase": "acordaos-tr",
-        "uuid": "4f8b93df-3438-49b0-b072-8af80e0391a0",
-        "identificador": "2197416",
+        "subbase": "acordaos",
+        "uuid": "1780fc4e-86ef-4c7c-80b2-ee732b5d0183",
+        "identificador": "2199283",
         "data_julgamento": date(2026, 11, 4),
-        "data_publicacao": date(2026, 11, 13),
-        "data_hora_publicacao": datetime.fromisoformat("2026-11-13T00:00"),
-        "decisao": "RECURSO CONHECIDO E PROVIDO EM PARTE. UNÂNIME",
-        "localDePublicacao": "DJE",
-        "processo": "0713722-74.2026.8.07.0003",
-        "relator": "MARILZA NEVES GEBRIM",
+        "data_publicacao": date(2026, 11, 20),
+        "data_hora_publicacao": datetime.fromisoformat("2026-11-20T19:38:07"),
+        "decisao": "REJEITAR OS EMBARGOS. UNÂNIME.",
+        "localDePublicacao": "PJe",
+        "processo": "0744354-94.2023.8.07.0001",
+        "relator": "JOSAPHÁ FRANCISCO DOS SANTOS",
         "relatorAtivo": True,
         "uf": "DF",
         "segredoJustica": False,
-        "turmaRecursal": True,
-        "orgao_julgador": "SEGUNDA TURMA RECURSAL",
+        "turmaRecursal": False,
+        "orgao_julgador": "2ª TURMA CRIMINAL",
         "versao": "01",
-        "codigoClasseCnj": 460,
-        "codigoSistjOrgaoJulgador": 15,
+        "codigoClasseCnj": 420,
+        "codigoSistjOrgaoJulgador": 52,
         "possuiInteiroTeor": True,
-        # A amostra foi gravada antes de o pedido trazer o texto dos acórdãos (#1329).
-        "inteiro_teor": None,
+        # Chaves que só as monocráticas da página trazem.
+        "descricaoOrgao": None,
+        "jurisprudenciaEmFoco": None,
+        "inteiro_teor": (
+            "Poder Judiciário da União TRIBUNAL DE JUSTIÇA DO DISTRITO FEDERAL E DOS TERRITÓRIOS\nÓrgão\n"
+            "2ª Turma Criminal\nProcesso N.EMBARGOS DE DECLARAÇÃO CRIMINAL 0744354-94.2023.8.07.0001 EMBARGANTE(S) "
+            "Parte Ficticia 6 EMBARGADO(S) MINISTERIO PUBLICO DO DISTRITO FEDERAL E DOS TERRITORIOS Relator "
+            "Desembargador JOSAPHÁ FRANCISCO DOS SANTOS\nAcórdão Nº2199283\nEMENTA\nDIREITO PROCESSUAL PENAL E PENAL. "
+            "EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CRIMINAL. ESTELIONATO EM CONTINUIDADE DELITIVA. OMISSÃO,..."
+        ),
     }
 
 

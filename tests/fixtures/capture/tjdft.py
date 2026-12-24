@@ -4,11 +4,13 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjdft
 
-Corta o ``inteiroTeor`` de cada registro, menos nos ``inteiro_teor_completo_*``,
-que :func:`capturar_textos_inteiros` grava com uma decisão cada.
+Corta os textos longos de cada registro (:func:`_cortar`), menos nos
+``inteiro_teor_completo_*``, que :func:`capturar_textos_inteiros` grava com uma
+decisão cada.
 """
 import json
 import logging
+import time
 from pathlib import Path
 
 import requests
@@ -16,7 +18,7 @@ import requests
 from juscraper.courts.tjdft.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 
-from ._util import dump, samples_dir_for, truncar_campos
+from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -24,11 +26,33 @@ logger = logging.getLogger(__name__)
 # decisões monocráticas na página 1. Já no formato do backend (``%Y-%m-%d``).
 DATA_PUBLICACAO_COM_MONOCRATICAS = "2026-11-20"
 
-# O ``inteiroTeor`` de cada registro vai cortado: em 24/12/2026, uma página de 40
-# de "dano moral" tinha de 3 mil a 46 mil caracteres por decisão, e uma de
-# "contrato administrativo", um acórdão de 717 mil. O texto inteiro fica nos
-# ``inteiro_teor_completo_*``.
-_CORTE = {"inteiroTeor": 500}
+# Busca de duas páginas, para o ``paginas=None``: em 24/12/2026, 12 decisões (10
+# acórdãos e 2 monocráticas, de 2023 a 2026). "enfiteuse", a de antes, passou de
+# 13 a 42, e "usufruto vidual" (18) traz acórdãos antigos, que listam as partes
+# sem o papel delas e que o pseudonimizador não acha.
+PESQUISA_DUAS_PAGINAS = "patinete elétrico"
+
+# A pausa do raspador entre as páginas (``sleep_time`` do ``TJDFTScraper``).
+_PAUSA = 1.0
+
+# Os textos longos vão cortados: em 24/12/2026, uma página de 40 de "dano moral"
+# tinha de 3 mil a 46 mil caracteres de ``inteiroTeor`` por decisão, e uma de
+# "contrato administrativo", um acórdão de 717 mil. Na monocrática (``base`` igual
+# a ``"decisoes"``), a ``ementa`` é o próprio texto inteiro, e ``marcadores.ementa``,
+# que o parser repassa sem ler, repete a ``ementa`` de toda decisão, com o termo
+# buscado entre ``<mark>``. O texto inteiro fica nos ``inteiro_teor_completo_*``.
+_LIMITE = 500
+
+# A busca de cada amostra das datas que a API grava em UTC: a publicação de
+# ``2026-11-14T00:56:36.000Z`` (0773607-82.2023.8.07.0016) é 21:56 de 13/11 em
+# Brasília, e o julgamento de ``2016-10-19T02:00:00.000Z`` (20120111466064APC), a
+# meia-noite de Brasília no horário de verão. A busca pelo número anterior ao CNJ
+# não acha o acórdão; "enfiteuse administrativa" o traz com 3 monocráticas
+# (conferidos em 24/12/2026).
+DATAS_EM_UTC = {
+    "data_publicada_de_noite_em_brasilia": '"0773607-82.2023.8.07.0016"',
+    "data_no_horario_de_verao": "enfiteuse administrativa",
+}
 
 # Uma decisão de cada tipo, pelo número do processo (entre aspas, a busca traz só
 # ele) e pelo ``uuid``. Escolhidas à mão em 24/12/2026, entre partes que são entes
@@ -40,6 +64,36 @@ _TEXTOS_INTEIROS = {
 }
 
 
+def _buscar(session: requests.Session, inp: InputCJSGTJDFT, pagina: int) -> dict:
+    """A página ``pagina`` (1-based, como em ``cjsg``; a API conta a partir de 0), depois de :data:`_PAUSA`."""
+    time.sleep(_PAUSA)
+    response = session.post(BASE_URL, json=build_cjsg_payload(inp, pagina - 1), timeout=60)
+    response.raise_for_status()
+    dados: dict = response.json()
+    return dados
+
+
+def _encurtar(texto: str) -> str:
+    """Os primeiros :data:`_LIMITE` caracteres de ``texto``, até a última pontuação antes do limite.
+
+    O corte no meio do nome da parte ("interposto por Isabel R...", em 24/12/2026)
+    deixaria um pedaço dele, que o pseudonimizador não troca e recusa.
+    """
+    if len(texto) <= _LIMITE:
+        return texto
+    fim = max(texto.rfind(pontuacao, 0, _LIMITE) for pontuacao in ".,;:\n")
+    return texto[: fim + 1 if fim > 0 else _LIMITE] + "..."
+
+
+def _cortar(registro: dict) -> None:
+    for campo in ("inteiroTeor", "ementa") if registro.get("base") == "decisoes" else ("inteiroTeor",):
+        if isinstance(registro.get(campo), str):
+            registro[campo] = _encurtar(registro[campo])
+    marcadores = registro.get("marcadores") or {}
+    if "ementa" in marcadores:
+        marcadores["ementa"] = [_encurtar(trecho) for trecho in marcadores["ementa"]]
+
+
 def _capture(
     session: requests.Session,
     destino: Path,
@@ -47,17 +101,13 @@ def _capture(
     pagina: int,
     data_publicacao: str | None = None,
 ) -> None:
-    # ``pagina`` é 1-based, como em ``cjsg``; a API conta a partir de 0. As datas
-    # vão como o client as entrega, já no formato do backend.
+    # As datas vão como o client as entrega, já no formato do backend.
     inp = InputCJSGTJDFT(
         pesquisa=pesquisa, data_publicacao_inicio=data_publicacao, data_publicacao_fim=data_publicacao
     )
-    payload = build_cjsg_payload(inp, pagina - 1)
-    response = session.post(BASE_URL, json=payload, timeout=30)
-    response.raise_for_status()
-    dados = response.json()
+    dados = _buscar(session, inp, pagina)
     for registro in dados.get("registros", []):
-        truncar_campos(registro, _CORTE)
+        _cortar(registro)
     _gravar(destino, dados)
 
 
@@ -72,10 +122,7 @@ def capturar_textos_inteiros(session: requests.Session, dest: Path) -> None:
     ``hits.value`` fica como veio, com todas as decisões que a busca pelo número traz: pode ser maior que 1.
     """
     for nome, (processo, uuid) in _TEXTOS_INTEIROS.items():
-        payload = build_cjsg_payload(InputCJSGTJDFT(pesquisa=f'"{processo}"'), 0)
-        response = session.post(BASE_URL, json=payload, timeout=30)
-        response.raise_for_status()
-        dados = response.json()
+        dados = _buscar(session, InputCJSGTJDFT(pesquisa=f'"{processo}"'), 1)
         registros = [registro for registro in dados["registros"] if registro["uuid"] == uuid]
         if len(registros) != 1:
             raise RuntimeError(f"[tjdft] {nome}: {len(registros)} registros com uuid={uuid}; esperava 1")
@@ -93,9 +140,8 @@ def main() -> None:
     _capture(session, dest / "results_normal_page_02.json", "dano moral", 2)
     _capture(session, dest / "single_page.json", "mandado de seguranca", 1)
     _capture(session, dest / "no_results.json", "juscraper_probe_zero_hits_xyzqwe", 1)
-    # Busca com 13 acórdãos (2 páginas) para o ``paginas=None``.
-    _capture(session, dest / "todas_paginas_page_01.json", "enfiteuse", 1)
-    _capture(session, dest / "todas_paginas_page_02.json", "enfiteuse", 2)
+    _capture(session, dest / "todas_paginas_page_01.json", PESQUISA_DUAS_PAGINAS, 1)
+    _capture(session, dest / "todas_paginas_page_02.json", PESQUISA_DUAS_PAGINAS, 2)
     # Página com acórdãos e decisões monocráticas: as monocráticas
     # (``base="decisoes"``) não trazem ``dataJulgamento``.
     _capture(
@@ -105,6 +151,8 @@ def main() -> None:
         1,
         data_publicacao=DATA_PUBLICACAO_COM_MONOCRATICAS,
     )
+    for nome, pesquisa in DATAS_EM_UTC.items():
+        _capture(session, dest / f"{nome}.json", pesquisa, 1)
     capturar_textos_inteiros(session, dest)
 
 

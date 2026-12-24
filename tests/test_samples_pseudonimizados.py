@@ -9,6 +9,7 @@ nenhum sample.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -24,6 +25,7 @@ from tests.fixtures.capture._pseudonimizar import (
     casa_com,
     familias_de,
     fica_no_sample,
+    neutro_json,
     nomes_antes_da_oab,
     nomes_antes_do_cpf,
     nomes_pje_html,
@@ -220,6 +222,19 @@ def test_palavra_do_nome_so_e_neutra_dentro_do_trecho_neutro() -> None:
     assert trocar.sobras(trocar("Foro de S&atilde;o Jos&eacute; do Rio Preto"), neutros=[foro]) == []
 
 
+def test_magistrado_das_agregacoes_do_tjdft_e_neutro() -> None:
+    """A lista de magistrados que o TJDFT manda junto com a página não é sobra do nome da parte."""
+    pagina = {
+        "agregacoes": {"relator": [{"nome": "ISABEL PINTO", "total": 1}]},
+        "registros": [{"ementa": "AGRAVANTE: ISABEL RODRIGUES ROCHA AGRAVADO: DISTRITO FEDERAL"}],
+    }
+    trocar = Pseudonimizador(["ISABEL RODRIGUES ROCHA"])
+    trocado = trocar(json.dumps(pagina))
+
+    assert "ISABEL RODRIGUES" not in trocado
+    assert trocar.sobras(trocado, neutros=neutro_json(trocado)) == []
+
+
 def test_trecho_neutro_curto_nao_apaga_pedaco_de_sobrenome() -> None:
     """O " da " entre tags da ajuda do eSAJ não tira o "da" de "Almeida" da conferência."""
     trocar = Pseudonimizador(["Otavio Almeida"])
@@ -305,6 +320,7 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
             ["OTAVIO QUINTELA"],
         ),
         ("Advogado do(a) APELANTE: OTAVIO QUINTELA - GO11125-A", [], ["OTAVIO QUINTELA"]),
+        ("nos autos da ação que lhe move JOANA EXEMPLAR TEIXEIRA (autora/agravada),", ["JOANA EXEMPLAR TEIXEIRA"], []),
         (
             "ação de cobrança proposta por Joana Exemplar Teixeira em face de Banco Exemplo S.A.",
             ["Joana Exemplar Teixeira"],
@@ -312,14 +328,25 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
         ),
         # Rótulo colado no nome, como o TJPI manda.
         ("APELANTE: JOANA EXEMPLAR TEIXEIRAAPELADO: BANCO EXEMPLO S.A", ["JOANA EXEMPLAR TEIXEIRA"], []),
+        # O cabeçalho do acórdão do TJDFT, todo colado, sem dois-pontos; o ente e o magistrado ficam.
+        (
+            (
+                "CÍVEL 0712044-55.2025.8.07.0004RECORRENTE(S)JOANA EXEMPLAR TEIXEIRARECORRIDO(S)RUI PRETO MOREIRA e "
+                "DISTRITO FEDERALRelatoraJuiza EDES PRADO"
+            ),
+            ["JOANA EXEMPLAR TEIXEIRA", "RUI PRETO MOREIRA"],
+            [],
+        ),
         # A ementa em maiúsculas depois do rótulo e a empresa não são nome.
         ("REQUERIDO: ALEGAÇÃO DE AUSÊNCIA DE RESPONSABILIDADE CIVIL", [], []),
         ("RECORRIDO: TELEFONICA BRASIL S/A, ITAU UNIBANCO S A", [], []),
+        ("0003APELANTE(S)AVF S.A.APELADO(S)SAUDE BRB - CAIXA DE ASSISTENCIARelatorDesembargador EDES PRADO", [], []),
         ("RECORRIDO: QUANTUM INDENIZATÓRIO - TERMO INICIAL DOS JUROS", [], []),
         # Sobrenome com fim de palavra de texto ("-MENTO") continua nome.
         ("AUTOR: JOANA EXEMPLAR DO NASCIMENTO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR DO NASCIMENTO"], []),
         ("AUTOR: JOANA EXEMPLAR FALCAO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR FALCAO"], []),
         ("REQUERENTE: JOANA EXEMPLAR DA CONCEIÇÃO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR DA CONCEIÇÃO"], []),
+        ("RECORRIDO: RUI PRETO ASSUMPCAO JUNIOR RELATOR: DES. FULANO", ["RUI PRETO ASSUMPCAO JUNIOR"], []),
         # A abreviação no começo da linha, sem dois-pontos (cabeçalho do ``legado`` do TJES); a empresa não é nome.
         ("1ª VARA CRIMINAL\n RECTE JOANA EXEMPLAR TEIXEIRA \n  Advogado", ["JOANA EXEMPLAR TEIXEIRA"], []),
         ("\n APTE DEPARTAMENTO ESTADUAL DE TRANSITO DETRAN \n", [], []),
@@ -385,6 +412,13 @@ def test_troca_o_nome_partido_pelo_word_e_o_destacado_pela_busca() -> None:
 def test_descola_o_nome_grudado_na_palavra_vizinha() -> None:
     assert preparar_jurisprudencia("absolverJOANA EXEMPLAR TEIXEIRAda prática") == (
         "absolver JOANA EXEMPLAR TEIXEIRA da prática"
+    )
+
+
+def test_descola_o_cabecalho_do_acordao_do_tjdft() -> None:
+    """O sample sai com os espaços, para a troca achar o nome inteiro."""
+    assert preparar_jurisprudencia("0004AGRAVANTE(S)JOANA TEIXEIRAAGRAVADO(S)RUI PRETORelatorDesembargador EDES") == (
+        "0004 AGRAVANTE(S) JOANA TEIXEIRA AGRAVADO(S) RUI PRETO Relator Desembargador EDES"
     )
 
 
