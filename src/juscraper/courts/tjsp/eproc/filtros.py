@@ -8,9 +8,10 @@ busca vazia que parece resposta.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING
 
+from ....common.avisos import listar_com_resto
 from ....common.opcoes import Opcao, Opcoes
 from ....core.tabelas import tabela
 from ....utils.facetas import PortalDaBusca, conferir_pedaco
@@ -28,6 +29,14 @@ ROTULO_DO_CAMPO = {
     "assunto_principal": "assunto",
     "relator": "relator",
 }
+
+
+def rotulo_dos_filtros(filtros: Iterable[tuple[str, Sequence[str]]]) -> str:
+    """Os filtros de faceta como as mensagens os chamam: ``"assunto 'Seguro' e mais 2, classe 'Usucapião'"``."""
+    return ", ".join(
+        f"{ROTULO_DO_CAMPO.get(campo, campo)} {listar_com_resto([repr(valores[0])], len(valores))}"
+        for campo, valores in filtros
+    )
 
 
 def nomes_pedidos(endpoint: Endpoint, entrada: BaseModel) -> dict[str, list[str]]:
@@ -81,14 +90,11 @@ def conferir_filtro(filtro: FiltroDeFacetas, total: int) -> None:
     ser o da faceta. O zero só conta com um campo filtrado: com dois, pode não
     haver decisão que tenha os dois.
     """
-    if filtro.sem_filtro is None or filtro.esperado is None or (total == 0 and len(filtro.valores) > 1):
+    if filtro.sem_filtro is None or (total == 0 and len(filtro.valores) > 1):
         return
-    nomes = ", ".join(
-        f"{ROTULO_DO_CAMPO[campo]} {valores[0]!r}" + (f" e mais {len(valores) - 1}" if len(valores) > 1 else "")
-        for campo, valores in filtro.valores.items()
-    )
     conferir_pedaco(
-        nomes, filtro.esperado, total, PortalDaBusca(f"{TRIBUNAL} eproc", "decisões", URL), teto=filtro.sem_filtro
+        rotulo_dos_filtros(filtro.valores.items()), filtro.esperado, total,
+        PortalDaBusca(f"{TRIBUNAL} eproc", "decisões", URL), teto=filtro.sem_filtro,
     )
 
 

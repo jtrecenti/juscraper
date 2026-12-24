@@ -10,7 +10,7 @@ from typing import Any, ClassVar, Literal, cast, overload
 import numpy as np
 import pandas as pd
 
-from ...core.http import USER_AGENT_DO_JUSCRAPER, RequestPolicy
+from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...utils.pagination.retomada import (
     Retomada,
     recusar_diretorio_com_retomada,
@@ -70,9 +70,13 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
+    # O 403 dele é o bloqueio do IP, que não passa ao repetir.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
-        "eproc": RequestPolicy(timeout=(15, 180), retry_on_timeout=True, retry_on_connection_error=True),
+        "eproc": RequestPolicy(
+            timeout=(15, 180), retryable_statuses=STATUS_PASSAGEIROS, retry_on_timeout=True,
+            retry_on_connection_error=True,
+        ),
     }
     # O eSAJ do TJSP responde diferente a quem não se apresenta como navegador; o eproc fecha a conexão
     # do User-Agent de navegador sem responder, e por isso leva o do juscraper, qualquer que seja o da sessão.
@@ -93,7 +97,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
                 temporária é criada no primeiro uso.
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 0,5.
+                primeira. Default 0,5. No eproc, o mínimo é de 3 s, porque o
+                portal bloqueia por horas o IP que pede depressa.
             **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
                 como ``politica``; nome desconhecido levanta ``TypeError``.
         """

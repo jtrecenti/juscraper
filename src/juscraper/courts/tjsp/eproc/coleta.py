@@ -47,7 +47,7 @@ from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultad
 from ....utils.pagination.chaves import chave_da_janela
 from ....utils.pagination.laco import OpcoesDoLaco
 from .busca import RESULTADOS_POR_PAGINA, URL, BuscaNoEproc, Periodo, corpo_da_busca
-from .filtros import ROTULO_DO_CAMPO, conferir_filtro
+from .filtros import conferir_filtro, rotulo_dos_filtros
 from .parse import CAMPOS_DA_DIVISAO, COLUNAS, TRIBUNAL, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_pagina
 
 if TYPE_CHECKING:
@@ -166,12 +166,7 @@ class Pedaco:
         datas = f"de {self.inicio:%d/%m/%Y}"
         if self.fim != self.inicio:
             datas += f" a {self.fim:%d/%m/%Y}"
-        filtros = "".join(
-            f", {ROTULO_DO_CAMPO.get(campo, campo)} {valores[0]!r}"
-            + (f" e mais {len(valores) - 1}" if len(valores) > 1 else "")
-            for campo, valores in self.filtros
-        )
-        return f"o pedaço {datas}{filtros}"
+        return ", ".join(filter(None, [f"o pedaço {datas}", rotulo_dos_filtros(self.filtros)]))
 
 
 def _total_gravado(pedaco: Pedaco, parte: Retomada) -> int:

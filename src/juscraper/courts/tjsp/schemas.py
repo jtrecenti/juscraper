@@ -79,9 +79,9 @@ class _PesquisaAte120(BaseModel):
 class _FonteDaBusca(BaseModel):
     """Filtro ``fonte`` da busca e as recusas, antes da rede, do filtro que uma das fontes não entende."""
 
-    # O filtro que só uma fonte entende é recusado quando a busca vai à outra, porque ela traria as decisões sem o
-    # filtro; no eproc, também a busca sem termo, sem
-    # número e sem data, que traria todas as decisões do eproc desde 2025 (no 1º
+    # O filtro que só uma fonte entende é recusado quando a busca vai à outra,
+    # que traria as decisões sem ele. No eproc, também a busca sem termo, sem
+    # número e sem data, que traria todas as decisões dele desde 2025 (no 1º
     # grau, cerca de 200 mil por mês, medido em 17/12/2026). ``fonte`` fica fora
     # da identidade da pasta de ``retomada`` (``exclude=True``): a pasta do eSAJ
     # gravada antes dele continua a mesma busca.
@@ -101,11 +101,13 @@ class _FonteDaBusca(BaseModel):
         '``fonte="eproc"``.',
     )
 
+    def _usados(self, nomes: tuple[str, ...]) -> list[str]:
+        return [nome for nome in nomes if getattr(self, nome, None) is not None]
+
     @model_validator(mode="after")
     def _filtros_da_fonte(self) -> Self:
-        if self.fonte != "eproc" and (
-            do_eproc := [nome for nome in self.FILTROS_SO_DO_EPROC if getattr(self, nome, None) is not None]
-        ):
+        do_eproc = self._usados(self.FILTROS_SO_DO_EPROC)
+        if do_eproc and self.fonte != "eproc":
             raise ValueError(
                 f"{', '.join(do_eproc)}: filtro(s) que só o eproc entende, e a busca com fonte={self.fonte!r} vai ao "
                 "eSAJ. Use fonte='eproc', ou tire o filtro; para as duas fontes, faça uma chamada para cada uma, com "
@@ -113,12 +115,11 @@ class _FonteDaBusca(BaseModel):
             )
         if self.fonte == "esaj":
             return self
-        usados = [nome for nome in self.FILTROS_SO_DO_ESAJ if getattr(self, nome, None) is not None]
-        if usados:
+        if do_esaj := self._usados(self.FILTROS_SO_DO_ESAJ):
             raise ValueError(
-                f"{', '.join(usados)}: filtro(s) que só o eSAJ entende (IDs das árvores do eSAJ), e a busca com "
-                f"fonte={self.fonte!r} vai ao eproc. Use fonte='esaj', ou tire o filtro. Com fonte='eproc', filtre "
-                f"pelo nome: {', '.join(nome for nome in self.FILTROS_SO_DO_EPROC if nome.endswith('_eproc'))}."
+                f"{', '.join(do_esaj)}: filtro(s) que só o eSAJ entende (IDs das árvores do eSAJ), e a busca com "
+                f"fonte={self.fonte!r} vai ao eproc. Use fonte='esaj', ou tire o filtro. O eproc filtra "
+                "pelo nome, com os filtros *_eproc."
             )
         numero = getattr(self, self.NUMERO_NO_EPROC, None)
         exigir_algum_criterio(

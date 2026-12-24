@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Any
-from urllib.parse import parse_qs
 
 import pytest
 import responses
@@ -20,7 +19,8 @@ from juscraper.common.identidade import atualizar_busca_gravada
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjsp.eproc.busca import URL
 from juscraper.utils.facetas import FacetaQueNaoFechaError
-from tests._helpers import load_sample_bytes
+from tests.tjsp._eproc import enviado as _enviado
+from tests.tjsp._eproc import responder as _responder
 
 DIA_2: dict[str, Any] = {"data_julgamento_inicio": "02/12/2026", "data_julgamento_fim": "02/12/2026"}
 QUINTA_TURMA: dict[str, Any] = {
@@ -31,18 +31,6 @@ NO_1G: dict[str, Any] = {
     "pesquisa": "usucapião", "fonte": "eproc",
     "data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "01/12/2026",
 }
-
-
-def _responder(*caminhos: str) -> None:
-    for caminho in caminhos:
-        responses.add(
-            responses.POST, URL, body=load_sample_bytes("tjsp", caminho), content_type="text/html; charset=iso-8859-1",
-        )
-
-
-def _enviado(numero: int) -> dict[str, list[str]]:
-    # O ``encoding`` do ``requests`` no corpo é UTF-8.
-    return parse_qs(str(responses.calls[numero].request.body), keep_blank_values=True)
 
 
 @pytest.fixture
@@ -68,19 +56,16 @@ def test_nome_do_orgao_vira_o_valor_da_faceta(tjsp):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_filtro_vale_no_count_only(tjsp):
+@pytest.mark.parametrize("coletar", [
+    lambda tjsp: tjsp.cjsg(count_only=True, **QUINTA_TURMA),
+    lambda tjsp: len(tjsp.cjsg(paginas=1, **QUINTA_TURMA)),
+    lambda tjsp: len(tjsp.cjsg_parse(tjsp.cjsg_download(**QUINTA_TURMA))),
+], ids=["count", "paginas", "download"])
+def test_filtro_vale_em_todo_modo(tjsp, coletar):
     _responder("cjsg/eproc_divisao_03.html", "cjsg/eproc_divisao_05.html")
-    assert tjsp.cjsg(count_only=True, **QUINTA_TURMA) == 23
+    assert coletar(tjsp) == 23
+    assert "ckbFiltrodes_orgao[]" not in _enviado(0)
     assert _enviado(1)["ckbFiltrodes_orgao[]"] == ["5ª Turma Recursal Cível"]
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_filtro_vale_com_paginas_e_no_download(tjsp, tmp_path):
-    _responder(*["cjsg/eproc_divisao_03.html", "cjsg/eproc_divisao_05.html"] * 2)
-    assert len(tjsp.cjsg(paginas=1, **QUINTA_TURMA)) == 23
-    pasta = tjsp.cjsg_download(diretorio=tmp_path / "bruto", **QUINTA_TURMA)
-    assert len(tjsp.cjsg_parse(pasta)) == 23
-    assert [("ckbFiltrodes_orgao[]" in _enviado(i)) for i in range(4)] == [False, True, False, True]
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -276,7 +261,7 @@ def test_listar_facetas_recusa_antes_da_rede(tjsp, argumentos, erro, trecho):
 def test_403_do_balanceador_diz_o_que_fazer(tjsp):
     # Corpo sintético: do bloqueio de 23/12/2026 ficou só o status e o nome na página, sem sample.
     responses.add(responses.POST, URL, status=403, body="<html><title>Avi Vantage</title></html>")
-    with pytest.raises(BotChallengeBlockedError, match=r"dura horas.*sleep_time=5.*retomada=") as erro:
+    with pytest.raises(BotChallengeBlockedError, match=r"dura horas.*sleep_time maior.*retomada=") as erro:
         tjsp.cjpg(**NO_1G)
     assert erro.value.bot_manager == "Avi Vantage"
     assert len(responses.calls) == 1
@@ -288,3 +273,11 @@ def test_403_de_outro_corpo_segue_erro_http(tjsp):
     with pytest.raises(Exception, match="403") as erro:
         tjsp.cjpg(**NO_1G)
     assert not isinstance(erro.value, BotChallengeBlockedError)
+
+
+@pytest.mark.parametrize(("sleep_time", "espera"), [(0, 3.0), (0.5, 3.0), (8, 8)])
+@responses.activate(registry=OrderedRegistry)
+def test_intervalo_minimo_do_eproc(tmp_path, pausas, sleep_time, espera):
+    _responder("cjsg/eproc_divisao_03.html", "cjsg/eproc_divisao_05.html")
+    jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=sleep_time).cjsg(count_only=True, **QUINTA_TURMA)
+    assert pausas == [espera]

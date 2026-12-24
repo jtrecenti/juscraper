@@ -26,19 +26,15 @@ from ....schemas import (
 )
 from ....schemas.cjsg import OutputCJSGBase
 
+_CAMPOS_COMUNS = {
+    "assunto_eproc": "assunto_principal",
+    "classe_eproc": "classe_processo_facet",
+    "relator_eproc": "relator",
+}
+
 CAMPOS_DOS_FILTROS: Mapping[str, Mapping[str, str]] = {
-    "cjpg": {
-        "assunto_eproc": "assunto_principal",
-        "classe_eproc": "classe_processo_facet",
-        "vara_eproc": "des_orgao",
-        "relator_eproc": "relator",
-    },
-    "cjsg": {
-        "assunto_eproc": "assunto_principal",
-        "classe_eproc": "classe_processo_facet",
-        "orgao_julgador_eproc": "des_orgao",
-        "relator_eproc": "relator",
-    },
+    "cjpg": {**_CAMPOS_COMUNS, "vara_eproc": "des_orgao"},
+    "cjsg": {**_CAMPOS_COMUNS, "orgao_julgador_eproc": "des_orgao"},
 }
 """Filtro público -> campo da faceta, por endpoint."""
 
@@ -58,6 +54,11 @@ class _FiltrosPeloNome(BaseModel):
     classe_eproc: NomeOuLista = Field(
         default=None, description=f"No eproc, a classe, {PELO_NOME_DA_OPCAO}, como ``assunto_eproc``."
     )
+    relator_eproc: NomeOuLista = Field(
+        default=None,
+        description=f"No eproc, o magistrado que assina a decisão (a coluna ``relator``), {PELO_NOME_DA_OPCAO}, como "
+        "``assunto_eproc``.",
+    )
 
 
 class InputCJPGEprocTJSP(
@@ -70,11 +71,6 @@ class InputCJPGEprocTJSP(
     vara_eproc: NomeOuLista = Field(
         default=None,
         description=f"No eproc, a vara (a coluna ``vara``), {PELO_NOME_DA_OPCAO}, como ``assunto_eproc``.",
-    )
-    relator_eproc: NomeOuLista = Field(
-        default=None,
-        description=f"No eproc, o magistrado que deu a decisão (a coluna ``relator``), {PELO_NOME_DA_OPCAO}, como "
-        "``assunto_eproc``.",
     )
     tipo_decisao: Literal["sentenca", "monocratica"] | None = Field(
         default=None,
@@ -95,9 +91,6 @@ class InputCJSGEprocTJSP(
         default=None,
         description=f"No eproc, o órgão julgador (a coluna ``orgao_julgador``), {PELO_NOME_DA_OPCAO}, como "
         "``assunto_eproc``.",
-    )
-    relator_eproc: NomeOuLista = Field(
-        default=None, description=f"No eproc, o relator, {PELO_NOME_DA_OPCAO}, como ``assunto_eproc``."
     )
 
 

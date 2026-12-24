@@ -284,6 +284,10 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc=nomes, tipo_decisao="s
 Vários nomes no mesmo filtro trazem as decisões de qualquer um; filtros
 diferentes se combinam.
 
+O portal bloqueia por horas o IP que pede depressa. Os pedidos ao eproc têm
+ao menos 3 s entre eles, mesmo com `sleep_time` menor; numa coleta grande, use
+um `sleep_time` maior e `retomada=`.
+
 Onde o portal filtra um só intervalo de datas e um seletor diz a que data
 ele se aplica (TJRR, TRF3), passar `data_julgamento_*` e `data_publicacao_*`
 juntos levanta `ValidationError`.

@@ -38,6 +38,12 @@ TIPO_MONOCRATICA = "2"
 TIPO_SENTENCA = "5"
 """Os ``selTipoDocumento``: acórdão e monocrática no 2º grau e no Colégio Recursal; sentença e monocrática no 1º."""
 
+INTERVALO_MINIMO_DO_EPROC = 3.0
+"""Segundos entre dois pedidos ao eproc, mesmo com ``sleep_time`` menor.
+
+O firewall do portal bloqueou o IP depois de uns 200 pedidos em 5 minutos (23/12/2026; ver "Portais que bloqueiam"
+no ``CONTRIBUTING.md``). O ritmo que ele aceita não foi medido: 3 s dão no máximo a metade daquele."""
+
 PISO = date(2025, 1, 1)
 """O início da busca sem data inicial: o eproc do TJSP começou a decidir em 31/03/2025."""
 
@@ -50,14 +56,14 @@ class FiltroDeFacetas:
         valores: Valores por campo (``assunto_principal``...); vários no mesmo
             campo se somam, e campos diferentes se combinam.
         esperado: O máximo de decisões que o filtro pode deixar, pelas
-            facetas da busca sem ele; ``None`` quando elas não foram lidas
-            nesta sessão.
-        sem_filtro: O total da busca sem o filtro; ``None`` como em
-            ``esperado``, ou quando o filtro alcança a busca inteira.
+            facetas da busca sem ele; só vale com ``sem_filtro``.
+        sem_filtro: O total da busca sem o filtro; ``None`` quando não há o
+            que conferir: as facetas não foram lidas nesta sessão, ou o filtro
+            alcança a busca inteira.
     """
 
     valores: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    esperado: int | None = None
+    esperado: int = 0
     sem_filtro: int | None = None
 
 
@@ -149,15 +155,11 @@ def conferir_bloqueio(resp: requests.Response) -> None:
     """
     if resp.status_code != 403 or _MARCA_DO_BLOQUEIO not in resp.content.lower():
         return
-    # Em 23/12/2026, de um IP residencial, uns 200 pedidos em 5 minutos (cerca de 1 por segundo) levaram a esse
-    # 403 às 15:39, em todo POST da busca; o GET da página de pesquisa seguia em 200. Às 20:30, continuava.
     raise BotChallengeBlockedError(
         "TJSP", resp.url, bot_manager="Avi Vantage",
         mensagem=(
             f"O firewall do eproc do TJSP (Avi Vantage) bloqueou a requisição a {resp.url} (HTTP 403), o que acontece "
-            "depois de muitos pedidos seguidos do mesmo IP (em 23/12/2026, cerca de 200 em 5 minutos). A página de "
-            "pesquisa pode continuar abrindo no navegador, porque o bloqueio é da busca. Ele dura horas (naquele dia, "
-            "quase 5 horas depois ainda valia): espere até o dia seguinte e colete mais devagar, com "
-            'jus.scraper("tjsp", sleep_time=5), e com retomada=, que não repete o que já foi baixado.'
+            "depois de muitos pedidos do mesmo IP e dura horas. Espere até o dia seguinte e repita com um sleep_time "
+            "maior e com retomada=, que não repete o que já foi baixado."
         ),
     )
