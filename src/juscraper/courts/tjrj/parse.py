@@ -36,9 +36,7 @@ _COLUNAS = [
 def _texto(doc: dict) -> str | None:
     """``TextoSemFormat``, o texto sem a marcação da busca, ou, sem ele, ``Texto``; o que não é texto não conta."""
     processo = doc.get("NumProcCnj") or doc.get("Processo")
-    return campo_de_texto(doc.get("TextoSemFormat"), "TextoSemFormat", processo) or campo_de_texto(
-        doc.get("Texto"), "Texto", processo
-    )
+    return campo_de_texto(doc, "TextoSemFormat", processo) or campo_de_texto(doc, "Texto", processo)
 
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:

@@ -56,7 +56,7 @@ def _inteiro_teor(item: dict, ementa: str | None) -> str | None:
 
     Nas amostras e nas sondagens de 24/12/2026, nenhuma monocrática trouxe ``documento``.
     """
-    documento = campo_de_texto(item.get("documento"), "documento", item.get("numeroUnicoFormatado"))
+    documento = campo_de_texto(item, "documento", item.get("numeroUnicoFormatado"))
     texto = html_para_texto(documento, preservar_quebras=True)
     if not texto and item.get("tipo") == "DecisaoMonocratica":
         texto = ementa
@@ -64,7 +64,7 @@ def _inteiro_teor(item: dict, ementa: str | None) -> str | None:
 
 
 def _mapear_resultado(item: dict) -> dict:
-    conteudo = campo_de_texto(item.get("conteudo"), "conteudo", item.get("numeroUnicoFormatado"))
+    conteudo = campo_de_texto(item, "conteudo", item.get("numeroUnicoFormatado"))
     ementa = html_para_texto(conteudo or "", preservar_quebras=True)
     return {
         "id": item.get("idDocumento"),

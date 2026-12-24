@@ -145,7 +145,7 @@ def cjsg_parse(registros: list[dict]) -> list[dict]:
             if chave == "assuntos":
                 continue
             linha[_RENOMEAR.get(chave, chave)] = (
-                html_para_texto(campo_de_texto(valor, chave, linha["processo"])) if chave in _HTML else valor
+                html_para_texto(campo_de_texto(item, chave, linha["processo"])) if chave in _HTML else valor
             )
         linhas.append({**{coluna: linha.get(coluna) for coluna in _COLUNAS_CANONICAS}, **linha})
     return linhas

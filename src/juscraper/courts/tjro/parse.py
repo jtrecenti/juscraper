@@ -31,9 +31,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             source = hit.get("_source", {})
             # O portal manda o corpo de cada tipo no mesmo campo: a ementa no tipo
             # ``EMENTA`` e o documento inteiro nos demais (medido em 24/12/2026).
-            texto = html_para_texto(
-                campo_de_texto(source.get("ds_modelo_documento"), "ds_modelo_documento", source.get("nr_processo"))
-            )
+            texto = html_para_texto(campo_de_texto(source, "ds_modelo_documento", source.get("nr_processo")))
             e_ementa = source.get("tipo") == "EMENTA"
             registros.append({
                 "processo": source.get("nr_processo"),

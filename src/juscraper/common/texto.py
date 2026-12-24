@@ -369,8 +369,8 @@ def _linhas(partes: Iterable[str]) -> list[str]:
     return [linha for linha in linhas if linha]
 
 
-def campo_de_texto(valor: object, campo: str, registro: object) -> str | None:
-    """O ``valor`` do campo de texto de um registro da API; ``None``, com aviso, quando ele não é texto.
+def campo_de_texto(item: dict, campo: str, registro: object) -> str | None:
+    """O ``campo`` de texto de ``item``, um registro da API; ``None``, com aviso, quando ele não é texto.
 
     Para o campo cru que vai a :func:`texto_em_linhas` ou :func:`html_para_texto`,
     que levantariam ``TypeError`` com ``True``, número ou objeto, e derrubariam
@@ -378,17 +378,18 @@ def campo_de_texto(valor: object, campo: str, registro: object) -> str | None:
     continua usável. O ``None`` (campo ausente) passa calado.
 
     Args:
-        valor: O valor cru do campo.
-        campo: O nome do campo na API, para o aviso.
+        item: O registro cru da API.
+        campo: A chave do campo no registro, que também vai no aviso.
         registro: O que identifica o registro no aviso (o número do processo).
 
     Returns:
         O texto, ou ``None`` quando o campo falta ou não é texto.
 
     Examples: Exemplo
-        >>> campo_de_texto("EMENTA: DANO", "ementa", "0001-02.2026.8.07.0001")
+        >>> campo_de_texto({"ementa": "EMENTA: DANO"}, "ementa", "0001-02.2026.8.07.0001")
         'EMENTA: DANO'
     """
+    valor = item.get(campo)
     if valor is None or isinstance(valor, str):
         return valor
     avisar(f"O campo {campo} do registro {registro} veio como {type(valor).__name__}, e não como texto; sai vazio.")

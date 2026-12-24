@@ -81,7 +81,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         for hit in hits:
             source = hit.get("_source", {})
             processo = source.get("numero_processo")
-            html = campo_de_texto(source.get("inteiro_teor"), "inteiro_teor", processo)
+            html = campo_de_texto(source, "inteiro_teor", processo)
             inteiro_teor = html_para_texto(html)
             registros.append({
                 "processo": processo,
@@ -94,7 +94,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "data_publicacao": source.get("dt_publicacao"),
                 "sistema": source.get("sistema"),
                 "sigiloso": source.get("sigiloso"),
-                "ementa": html_para_texto(campo_de_texto(source.get("ementa"), "ementa", processo)),
+                "ementa": html_para_texto(campo_de_texto(source, "ementa", processo)),
                 "inteiro_teor": inteiro_teor,
             })
 

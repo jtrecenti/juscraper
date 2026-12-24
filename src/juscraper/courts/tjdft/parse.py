@@ -43,7 +43,7 @@ def _linha(item: dict) -> dict:
         for chave, valor in item.items()
         if chave != "inteiroTeor"
     }
-    inteiro_teor = campo_de_texto(item.get("inteiroTeor"), "inteiroTeor", item.get("processo"))
+    inteiro_teor = campo_de_texto(item, "inteiroTeor", item.get("processo"))
     linha["inteiro_teor"] = texto_em_linhas(inteiro_teor) or None
     return linha
 

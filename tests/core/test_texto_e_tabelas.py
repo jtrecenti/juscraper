@@ -262,7 +262,7 @@ class TestTextoEmLinhas:
 class TestCampoDeTexto:
     @pytest.mark.parametrize("valor", [None, "", "EMENTA"], ids=["ausente", "vazio", "texto"])
     def test_texto_ou_ausente_passa_calado(self, valor, recwarn):
-        assert campo_de_texto(valor, "ementa", "0001") is valor
+        assert campo_de_texto({"ementa": valor}, "ementa", "0001") is valor
         assert not recwarn.list
 
     @pytest.mark.parametrize(
@@ -270,7 +270,7 @@ class TestCampoDeTexto:
     )
     def test_o_que_nao_e_texto_sai_none_com_aviso(self, valor, tipo):
         with pytest.warns(UserWarning, match=rf"campo ementa do registro 0001 veio como {tipo}, e não como texto"):
-            assert campo_de_texto(valor, "ementa", "0001") is None
+            assert campo_de_texto({"ementa": valor}, "ementa", "0001") is None
 
 
 class TestCleanDocumentText:
