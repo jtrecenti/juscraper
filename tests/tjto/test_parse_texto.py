@@ -93,12 +93,3 @@ def test_sem_a_aba_ativa_o_rodape_decide_a_coluna(sample, coluna, vazia):
 
     assert tabela[coluna].notna().all()
     assert tabela[vazia].isna().all()
-
-
-def test_aba_ativa_marcada_no_li():
-    html = load_sample("tjto", "cjsg/decisoes_single_page.html").replace("nav-link active", "nav-link")
-    html = html.replace('class="nav-item col-md-5" type_minuta="2"', 'class="nav-item col-md-5 active" type_minuta="2"')
-
-    tabela = cjsg_parse_manager([html])
-
-    assert tabela["inteiro_teor"].notna().all()

@@ -21,19 +21,12 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .parse import cjsg_parse_manager, ids_dos_documentos
+from .parse import TYPE_MINUTA_MAP, cjsg_parse_manager, ids_dos_documentos
 from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
 BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 EMENTA_URL = "https://jurisprudencia.tjto.jus.br/ementa.php"
 RESULTS_PER_PAGE = 20
-
-# type_minuta_selected: 1 = Acórdãos, 2 = Decisões Monocráticas, 3 = Sentenças
-TYPE_MINUTA_MAP = {
-    "acordaos": "1",
-    "decisoes": "2",
-    "sentencas": "3",
-}
 
 
 # Vale para o ``cjsg`` e o ``cjpg``, que usam a mesma busca.
