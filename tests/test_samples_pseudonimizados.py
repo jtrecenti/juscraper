@@ -26,7 +26,6 @@ from tests.fixtures.capture._pseudonimizar import (
     casa_com,
     familias_de,
     fica_no_sample,
-    juntar_base64,
     ler,
     nomes_antes_da_oab,
     nomes_antes_do_cpf,
@@ -185,7 +184,7 @@ def _sample_com_ficticio_em_base64(familia) -> tuple[Path, str]:
     for caminho in COBERTOS:
         if familia.cobre(caminho):
             texto = ler(caminho.read_bytes())[0]
-            if any(PROTEGIDOS[1] in embutido.texto for embutido in separar_base64(caminho, texto)[1]):
+            if any(PROTEGIDOS[1] in embutido.texto for embutido in separar_base64(caminho, texto).embutidos):
                 return caminho, texto
     pytest.fail(f"nenhum sample da família {familia.nome} traz um nome fictício no HTML em Base64")
 
@@ -196,16 +195,16 @@ def _sample_com_ficticio_em_base64(familia) -> tuple[Path, str]:
 def test_nome_real_escondido_em_base64_reprova(familia) -> None:
     """A guarda lê o HTML em Base64 dos ``campos_base64``: o nome real que volta a ele também reprova."""
     caminho, texto = _sample_com_ficticio_em_base64(familia)
-    moldura, embutidos = separar_base64(caminho, texto)
-    mutado = juntar_base64(
-        moldura, [embutido.recodificado(embutido.texto.replace(PROTEGIDOS[1], NOME_REAL)) for embutido in embutidos]
+    separado = separar_base64(caminho, texto)
+    mutado = separado.juntar(
+        embutido.recodificado(embutido.texto.replace(PROTEGIDOS[1], NOME_REAL)) for embutido in separado.embutidos
     ).encode()
 
     assert NOME_REAL.encode() not in mutado
     assert NOME_REAL in nomes_reais(caminho, mutado)
     pronto = pseudonimizar_lote({caminho: mutado})[caminho]
     assert pronto != mutado
-    assert all(NOME_REAL not in embutido.texto for embutido in separar_base64(caminho, pronto.decode())[1])
+    assert all(NOME_REAL not in embutido.texto for embutido in separar_base64(caminho, pronto.decode()).embutidos)
 
 
 # Um sample de jurisprudência que não existe: a família vem do caminho.
@@ -247,7 +246,7 @@ def test_html_em_base64_e_pseudonimizado_com_os_ficticios_do_json() -> None:
 def test_valor_que_nao_e_html_em_base64_fica_no_json(documento: str) -> None:
     texto = json.dumps({"documento_text": documento})
 
-    assert separar_base64(_SAMPLE_COM_BASE64, texto) == (texto, [])
+    assert separar_base64(_SAMPLE_COM_BASE64, texto).textos == [texto]
 
 
 def test_campo_base64_em_lista_reprova() -> None:
@@ -263,12 +262,12 @@ def test_html_em_base64_sem_troca_volta_byte_a_byte() -> None:
     documento = base64.encodebytes(("<p>" + "Ação de cobrança. " * 20 + "</p>").encode("latin-1")).decode("ascii")
     texto = json.dumps({"documento_text": documento})
 
-    moldura, embutidos = separar_base64(_SAMPLE_COM_BASE64, texto)
+    separado = separar_base64(_SAMPLE_COM_BASE64, texto)
 
-    assert len(embutidos) == 1
-    assert embutidos[0].encoding == "latin-1"
-    assert json.loads(moldura)  # os extratores e o texto neutro leem o JSON sem o Base64
-    assert juntar_base64(moldura, [embutidos[0].recodificado(embutidos[0].texto)]) == texto
+    (embutido,) = separado.embutidos
+    assert embutido.encoding == "latin-1"
+    assert json.loads(separado.moldura)  # os extratores e o texto neutro leem o JSON sem o Base64
+    assert separado.juntar([embutido.recodificado(embutido.texto)]) == texto
     conteudo = texto.encode()
     assert pseudonimizar_lote({_SAMPLE_COM_BASE64: conteudo})[_SAMPLE_COM_BASE64] == conteudo
 

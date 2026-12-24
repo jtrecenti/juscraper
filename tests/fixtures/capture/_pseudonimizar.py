@@ -1241,6 +1241,9 @@ def ler(conteudo: bytes) -> tuple[str, str]:
 _MARCA_DO_BASE64 = '"__html_em_base64__"'
 """Fica no lugar de cada valor em Base64 do JSON enquanto o resto se troca: o JSON continua válido para os extratores
 e o texto neutro (:func:`neutro_json`), e a marca, em minúsculas, não parece nome."""
+# Uma string JSON com as aspas e os escapes, na forma sem alternância por caractere (dez vezes mais rápida no
+# Base64 de 160 mil caracteres do TJRS).
+_STRING_JSON = r'"[^"\\]*(?:\\.[^"\\]*)*"'
 
 
 @dataclass(frozen=True)
@@ -1248,7 +1251,7 @@ class Base64Embutido:
     """O HTML em Base64 de um campo JSON, decodificado (ver :func:`separar_base64`)."""
 
     literal: str
-    """O valor como está no arquivo, entre as aspas, com os escapes do JSON."""
+    """O valor como está no arquivo, com as aspas e os escapes do JSON."""
     texto: str
     """O HTML decodificado, lido como em :func:`ler`."""
     encoding: str
@@ -1256,34 +1259,47 @@ class Base64Embutido:
     """O espaço no fim do valor (o fim de linha que o portal põe), que volta depois do Base64."""
 
     def recodificado(self, texto: str) -> str:
-        """O valor JSON (sem as aspas) com ``texto`` no lugar do HTML; o original, se ``texto`` não mudou.
+        """A string JSON com ``texto`` no lugar do HTML; a original, se ``texto`` não mudou.
 
         O Base64 novo sai numa linha só, ainda que o original viesse quebrado em linhas.
         """
         if texto == self.texto:
             return self.literal
-        valor = base64.b64encode(texto.encode(self.encoding)).decode("ascii") + self.fim
-        return json.dumps(valor)[1:-1]
+        return json.dumps(base64.b64encode(texto.encode(self.encoding)).decode("ascii") + self.fim)
+
+
+@dataclass(frozen=True)
+class Separado:
+    """O texto do sample com a marca no lugar de cada HTML em Base64, e esses HTMLs (ver :func:`separar_base64`)."""
+
+    moldura: str
+    embutidos: tuple[Base64Embutido, ...] = ()
+
+    @property
+    def textos(self) -> list[str]:
+        """A moldura e os HTMLs decodificados: o que os extratores e a conferência leem."""
+        return [self.moldura, *(embutido.texto for embutido in self.embutidos)]
+
+    def juntar(self, valores: Iterable[str]) -> str:
+        """A moldura com os ``valores`` (strings JSON) no lugar das marcas, na ordem."""
+        valores = list(valores)
+        pedacos = self.moldura.split(_MARCA_DO_BASE64)
+        if len(pedacos) != len(valores) + 1:
+            raise RuntimeError(f"{len(pedacos) - 1} marcas de Base64 no texto para {len(valores)} valores")
+        return pedacos[0] + "".join(valor + pedaco for valor, pedaco in zip(valores, pedacos[1:], strict=True))
 
 
 @cache
 def _campos_json(chaves: tuple[str, ...]) -> re.Pattern[str]:
-    """O par ``"chave": "valor"`` de uma das ``chaves`` no texto do JSON."""
+    """O ``"chave": "valor"`` (ou o ``"chave": [``, no grupo ``lista``) de uma das ``chaves`` no texto do JSON."""
     nomes = "|".join(re.escape(chave) for chave in chaves)
-    return re.compile(rf'("(?:{nomes})"\s*:\s*)"((?:[^"\\]|\\.)*)"')
-
-
-@cache
-def _campo_em_lista(chaves: tuple[str, ...]) -> re.Pattern[str]:
-    """O ``"chave": [`` de uma das ``chaves`` no texto do JSON."""
-    nomes = "|".join(re.escape(chave) for chave in chaves)
-    return re.compile(rf'"({nomes})"\s*:\s*\[')
+    return re.compile(rf'("({nomes})"\s*:\s*)(?:(?P<valor>{_STRING_JSON})|(?P<lista>\[))')
 
 
 def _html_em_base64(literal: str) -> Base64Embutido | None:
-    """O HTML que o valor JSON ``literal`` traz em Base64; ``None`` se não é Base64 ou não dá um HTML."""
+    """O HTML que a string JSON ``literal`` traz em Base64; ``None`` se não é Base64 ou não dá um HTML."""
     try:
-        valor = json.loads(f'"{literal}"')
+        valor = json.loads(literal)
         conteudo = binascii.a2b_base64("".join(valor.split()), strict_mode=True)
     except (ValueError, binascii.Error):
         return None
@@ -1293,60 +1309,47 @@ def _html_em_base64(literal: str) -> Base64Embutido | None:
     return Base64Embutido(literal, texto, encoding, valor[len(valor.rstrip()):])
 
 
-def separar_base64(caminho: Path, texto: str) -> tuple[str, list[Base64Embutido]]:
+def separar_base64(caminho: Path, texto: str) -> Separado:
     """``texto`` com cada HTML em Base64 dos ``campos_base64`` das famílias trocado pela marca, e esses HTMLs.
 
     O valor que não é Base64 (o texto puro, o Base64 cortado pela captura em
-    ``"..."``) ou que não dá um HTML fica no JSON. :func:`juntar_base64` desfaz a separação.
+    ``"..."``) ou que não dá um HTML fica no JSON. :meth:`Separado.juntar` desfaz a separação.
 
     Raises:
         RuntimeError: Um dos campos vem em lista (``"documento_text": [...]``), que a separação não lê.
     """
     chaves = tuple(sorted({chave for familia in familias_de(caminho) for chave in familia.campos_base64}))
-    if not chaves or _MARCA_DO_BASE64 in texto:
-        return texto, []
+    if not any(f'"{chave}"' in texto for chave in chaves) or _MARCA_DO_BASE64 in texto:
+        return Separado(texto)
     embutidos: list[Base64Embutido] = []
 
     def separar(achado: re.Match[str]) -> str:
-        embutido = _html_em_base64(achado.group(2))
+        if achado["lista"]:
+            raise RuntimeError(f"{caminho.name}: {achado[2]} vem em lista, e o HTML em Base64 dele não seria lido")
+        embutido = _html_em_base64(achado["valor"])
         if embutido is None:
             return achado.group(0)
         embutidos.append(embutido)
         return achado.group(1) + _MARCA_DO_BASE64
 
-    if lista := _campo_em_lista(chaves).search(texto):
-        raise RuntimeError(f"{caminho.name}: {lista.group(1)} vem em lista, e o HTML em Base64 dele não seria lido")
-    return _campos_json(chaves).sub(separar, texto), embutidos
-
-
-def juntar_base64(moldura: str, valores: list[str]) -> str:
-    """O texto de :func:`separar_base64` com os ``valores`` (já no formato do JSON) no lugar das marcas, na ordem."""
-    pedacos = moldura.split(_MARCA_DO_BASE64)
-    if len(pedacos) != len(valores) + 1:
-        raise RuntimeError(f"{len(pedacos) - 1} marcas de Base64 no texto para {len(valores)} valores")
-    return pedacos[0] + "".join(f'"{valor}"{pedaco}' for valor, pedaco in zip(valores, pedacos[1:], strict=True))
-
-
-def _textos(separado: tuple[str, list[Base64Embutido]]) -> list[str]:
-    """O texto separado por :func:`separar_base64` e os HTMLs que ele trazia em Base64."""
-    moldura, embutidos = separado
-    return [moldura, *(embutido.texto for embutido in embutidos)]
+    return Separado(_campos_json(chaves).sub(separar, texto), tuple(embutidos))
 
 
 def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
     """Partes e representantes que as famílias de ``caminho`` acham em ``conteudo`` (e no HTML em Base64 dele)."""
-    if not familias_de(caminho):
+    familias = familias_de(caminho)
+    if not familias:
         return [], []
-    return _nomes_dos_textos(caminho, _textos(separar_base64(caminho, ler(conteudo)[0])))
+    return _nomes_dos_textos(familias, separar_base64(caminho, ler(conteudo)[0]).textos)
 
 
-def _nomes_dos_textos(caminho: Path, textos: Iterable[str]) -> Nomes:
+def _nomes_dos_textos(familias: Iterable[Familia], textos: Iterable[str]) -> Nomes:
     partes: list[str] = []
     representantes: list[str] = []
     for texto in textos:
         partes.extend(nomes_antes_do_cpf(texto))
         representantes.extend(nomes_antes_da_oab(texto))
-        for familia in familias_de(caminho):
+        for familia in familias:
             achadas, reps = familia.extrator(texto)
             partes.extend(achadas)
             representantes.extend(reps)
@@ -1389,17 +1392,20 @@ def pseudonimizar_lote(
     # O nome que fica (ente, empresa) é neutro: "AMORIM & AMORIM LTDA" não é sobra de "Fulano Amorim".
     mantidos: list[str] = []
     separados = {caminho: separar_base64(caminho, ler(conteudo)[0]) for caminho, conteudo in arquivos.items()}
-    cobertos = [caminho for caminho in arquivos if familias_de(caminho)]
-    for caminho in cobertos:
-        for texto in _textos(separados[caminho]):
+    achados = {
+        caminho: _nomes_dos_textos(familias_de(caminho), separados[caminho].textos)
+        for caminho in arquivos
+        if familias_de(caminho)
+    }
+    for caminho in achados:
+        for texto in separados[caminho].textos:
             pseudonimizar.continuar_depois_de(texto)
-    achados = {caminho: _nomes_dos_textos(caminho, _textos(separados[caminho])) for caminho in cobertos}
     for achadas, reps in achados.values():
         pseudonimizar.adicionar(achadas, reps)
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
     # O nome passado à mão entra só no lote em que aparece: o de um bloco de fora vale para
     # vários processos, e nos outros não tomaria número nem viraria palavra a conferir.
-    textos = [texto for separado in separados.values() for texto in _textos(separado)]
+    textos = [texto for separado in separados.values() for texto in separado.textos]
     pseudonimizar.adicionar(
         [nome for nome in partes if _no_lote(nome, textos)], [nome for nome in representantes if _no_lote(nome, textos)]
     )
@@ -1423,7 +1429,7 @@ def pseudonimizar_lote(
 
 def _trocar_no_sample(
     caminho: Path,
-    separado: tuple[str, list[Base64Embutido]],
+    separado: Separado,
     pseudonimizar: Pseudonimizador,
     ignorar: tuple[str, ...],
     mantidos: list[str],
@@ -1449,8 +1455,8 @@ def _trocar_no_sample(
             raise RuntimeError(f"{caminho.name}: o sample ainda traz palavras dos nomes trocados: {sobras}")
         return trocado
 
-    moldura, embutidos = separado
-    return juntar_base64(trocar(moldura), [embutido.recodificado(trocar(embutido.texto)) for embutido in embutidos])
+    trocado = Separado(trocar(separado.moldura), separado.embutidos)
+    return trocado.juntar(embutido.recodificado(trocar(embutido.texto)) for embutido in separado.embutidos)
 
 
 def _no_lote(nome: str, textos: Iterable[str]) -> bool:
