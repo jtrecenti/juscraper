@@ -25,8 +25,8 @@ from tests.fixtures.capture._pseudonimizar import (
     casa_com,
     familias_de,
     fica_no_sample,
-    nomes_antes_da_oab,
     nomes_antes_do_cpf,
+    nomes_antes_do_registro,
     nomes_pje_html,
     nomes_por_rotulo,
     nomes_reais,
@@ -198,10 +198,24 @@ def test_numeracao_continua_depois_dos_ficticios_do_lote() -> None:
     assert trocar("Joana Exemplar Teixeira; Otavio Zanetti Quintela") == "Parte Ficticia 3; Advogado Ficticio 7"
 
 
-def test_advogado_tratado_por_doutor_antes_da_oab() -> None:
-    texto = "nomeio o Dr. Otavio Z. Quintela, OAB/RJ 43.973, para a defesa dativa"
+@pytest.mark.parametrize(
+    ("texto", "nomes"),
+    [
+        ("nomeio o Dr. Otavio Z. Quintela, OAB/RJ 43.973, para a defesa dativa", ([], ["Otavio Z. Quintela"])),
+        ("PROCURADORA-GERAL DO MUNICÍPIO: JOANA EXEMPLAR (OAB/PA Nº 18.678-B) APELADA", ([], ["JOANA EXEMPLAR"])),
+        ("APELANTE: Parte Ficticia 9 (ADVOGADO OTAVIO QUINTELA – OAB/PA Nº 12.387)", ([], ["OTAVIO QUINTELA"])),
+        ("subscrito pela médica Joana Exemplar Teixeira, CRM/DF 31.520, atesta", (["Joana Exemplar Teixeira"], [])),
+        ("RELATÓRIO MÉDICO Dr. Otavio Quintela CRM-SP 85020", (["Otavio Quintela"], [])),
+        ("sua médica assistente, Dra. Joana Exemplar (CRM 165553), afirma", (["Joana Exemplar"], [])),
+        # Sem o número, o conselho não é registro de ninguém.
+        ("APROVADO NO EXAME DA ORDEM (OAB) E NO CONSELHO REGIONAL DE MEDICINA (CRM)", ([], [])),
+        ("Advogado Ficticio 3 (OAB/PA Nº 00.000)", ([], [])),
+    ],
+)
+def test_nome_antes_do_registro_profissional(texto: str, nomes: tuple[list[str], list[str]]) -> None:
+    partes, representantes = nomes_antes_do_registro(texto)
 
-    assert nomes_antes_da_oab(texto) == ["Otavio Z. Quintela"]
+    assert (partes, [nome for nome in representantes if not fica_no_sample(nome)]) == nomes
 
 
 def test_sobra_do_nome_trocado_aparece_na_conferencia() -> None:
@@ -262,6 +276,11 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
         ("OAB/PA: 12.345", "OAB/PA: 00.000"),
         ("OAB\\/SP 12.345", "OAB\\/SP 00.000"),
         ('"numero_oab": "70472-B"', '"numero_oab": "00000-B"'),
+        ("médica Parte Ficticia 3, CRM/DF 31.520", "médica Parte Ficticia 3, CRM/DF 00.000"),
+        ("Dr. Advogado Ficticio 1 CRM-SP 85020", "Dr. Advogado Ficticio 1 CRM-SP 00000"),
+        ("(CRM 165553)", "(CRM 000000)"),
+        ("CRMV-MS nº 1234", "CRMV-MS nº 0000"),
+        ("COREN/SP 123.456", "COREN/SP 000.000"),
     ],
 )
 def test_zera_a_oab_em_cada_formato(oab: str, zerada: str) -> None:
@@ -296,7 +315,9 @@ def test_sequencia_de_espacos_sem_numero_nao_trava(espaco: str) -> None:
     assert time.perf_counter() - inicio < 1
 
 
-@pytest.mark.parametrize("texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024"])
+@pytest.mark.parametrize(
+    "texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024", "CROSS 2024", "CRMV 2"]
+)
 def test_nao_zera_o_numero_que_nao_vem_logo_depois_do_n(texto: str) -> None:
     assert zerar_documentos(texto) == texto
 
