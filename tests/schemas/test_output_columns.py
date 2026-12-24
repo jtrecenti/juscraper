@@ -55,7 +55,6 @@ import json
 import re
 import warnings
 from collections.abc import Callable, Mapping
-from functools import cache
 from typing import Any
 
 import pandas as pd
@@ -131,7 +130,6 @@ def _colunas(resultado: Any) -> set[str]:
     raise TypeError(f"parser devolveu {type(resultado).__name__}, sem colunas")
 
 
-@cache
 def colunas_entregues(tribunal: str, endpoint: str) -> dict[str, frozenset[str]]:
     """Coluna -> arquivos de sample em que ela aparece."""
     onde: dict[str, set[str]] = {}
