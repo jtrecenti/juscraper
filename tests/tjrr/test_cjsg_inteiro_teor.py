@@ -12,7 +12,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from juscraper.courts.tjrr.download import _extract_cdata
-from juscraper.courts.tjrr.parse import cjsg_parse_manager
+from juscraper.courts.tjrr.parse import _INTEIRO_TEOR_CSS, cjsg_parse_manager
 from tests._helpers import load_sample
 from tests.tjrr._helpers import get_datatable_id
 
@@ -105,7 +105,7 @@ def test_termos_destacados_ficam_separados():
 def test_acordao_fora_de_segredo_sem_texto_avisa():
     """Sem a ``div`` oculta num acórdão fora de segredo de justiça, o portal mudou a página: aviso."""
     soup = BeautifulSoup(load_sample("tjrr", "cjsg/step_02_search.html"), "html.parser")
-    oculta = soup.select_one('div.ui-accordion-content div[style^="display:none"]')
+    oculta = soup.select_one(_INTEIRO_TEOR_CSS)
     assert oculta is not None
     oculta.decompose()
 

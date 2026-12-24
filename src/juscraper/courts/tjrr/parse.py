@@ -92,7 +92,7 @@ def _inteiro_teor(div: HtmlElement) -> str | None:
 
 
 def _parse_result_div(div: HtmlElement) -> dict:
-    """Os campos de um resultado da página."""
+    """Os campos de um resultado da página; vazio se ele não traz nenhum campo conhecido."""
     result = {}
     for field in css_select(div, "div.docParagrafo"):
         title_div = css_first(field, "div.docTitulo")
@@ -110,7 +110,17 @@ def _parse_result_div(div: HtmlElement) -> dict:
 
     if result:
         result["inteiro_teor"] = _inteiro_teor(div)
+        result["tipo_decisao"] = _tipo_decisao(div)
     return result
+
+
+def _acordao_sem_texto(div: HtmlElement, registro: dict) -> bool:
+    """Acórdão fora de segredo de justiça sem ``inteiro_teor``, que o portal sempre trouxe."""
+    return (
+        registro["tipo_decisao"] == "acordao"
+        and registro["inteiro_teor"] is None
+        and css_first(div, "span.segredoJustica") is None
+    )
 
 
 # Colunas principais, na ordem do DataFrame, e as da busca sem resultado. Com
@@ -119,6 +129,18 @@ _COLUNAS = [
     "processo", "classe", "relator", "orgao_julgador", "data_julgamento",
     "data_publicacao", "ementa", "inteiro_teor", "tipo_decisao",
 ]
+
+
+def _ler_pagina(html: str) -> tuple[list[dict], int]:
+    """Os resultados de uma página e quantos são acórdãos fora de segredo de justiça sem ``inteiro_teor``."""
+    registros, sem_texto = [], 0
+    for div in css_select(parse_html(html), 'div[id^="resultados"]'):
+        registro = _parse_result_div(div)
+        if registro:
+            registros.append(registro)
+            if _acordao_sem_texto(div, registro):
+                sem_texto += 1
+    return registros, sem_texto
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -132,20 +154,12 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     Args:
         resultados_brutos: Páginas HTML, uma string por página.
     """
-    registros = []
+    registros: list[dict] = []
     acordaos_sem_texto = 0
     for html in resultados_brutos:
-        doc = parse_html(html)
-        for div in css_select(doc, 'div[id^="resultados"]'):
-            registro = _parse_result_div(div)
-            if registro:
-                registro["tipo_decisao"] = _tipo_decisao(div)
-                registros.append(registro)
-                acordaos_sem_texto += (
-                    registro["tipo_decisao"] == "acordao"
-                    and registro["inteiro_teor"] is None
-                    and css_first(div, "span.segredoJustica") is None
-                )
+        da_pagina, sem_texto = _ler_pagina(html)
+        registros.extend(da_pagina)
+        acordaos_sem_texto += sem_texto
 
     if not registros:
         return pd.DataFrame(columns=_COLUNAS)
