@@ -160,8 +160,12 @@ Consulta processos de 1º grau na consulta pública do PJe.
   * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Baixa o PDF de cada documento do processo, logo
     depois dos dados; o PDF que já está em `diretorio` não é
     pedido de novo. Com `retomada`, o processo gravado cujo PDF
-    não está mais em `diretorio` é pedido de novo, com só os
-    PDFs que faltam.
+    não está mais em `diretorio` é pedido de novo, e só os PDFs
+    que faltam são baixados se `diretorio` (ou
+    `download_path`) for o da coleta: sem nenhum dos dois, cada
+    raspador grava numa pasta temporária nova. A consulta refeita
+    que falha ou não acha o processo mantém a linha gravada, com
+    um `UserWarning`.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Onde gravar as peças, em `<diretorio>/<cnj>/<id>.pdf`;
     omitido, usa `download_path` do construtor.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros de `InputCpopgTRF1`
@@ -411,8 +415,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7fac42f26020>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7fac439d07c0>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f9e55216c00>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f9e55ae47c0>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

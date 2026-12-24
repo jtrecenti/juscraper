@@ -57,8 +57,12 @@ Consulta processos de 1º grau na consulta pública do PJe.
   * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Baixa o PDF de cada documento do processo, logo
     depois dos dados; o PDF que já está em `diretorio` não é
     pedido de novo. Com `retomada`, o processo gravado cujo PDF
-    não está mais em `diretorio` é pedido de novo, com só os
-    PDFs que faltam.
+    não está mais em `diretorio` é pedido de novo, e só os PDFs
+    que faltam são baixados se `diretorio` (ou
+    `download_path`) for o da coleta: sem nenhum dos dois, cada
+    raspador grava numa pasta temporária nova. A consulta refeita
+    que falha ou não acha o processo mantém a linha gravada, com
+    um `UserWarning`.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Onde gravar as peças, em `<diretorio>/<cnj>/<id>.pdf`;
     omitido, usa `download_path` do construtor.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros de `InputCpopgTRF1`

@@ -533,8 +533,12 @@ uma só vale na sessão que abriu o detalhe.</p>
 <li><p><strong>download_pecas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><em>bool</em></a>) – Baixa as peças (o HTML do visualizador do PJe) logo
 depois do detalhe; a peça que já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não é
 pedida de novo. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o processo gravado cuja peça
-não está mais em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> é pedido de novo, com só as
-peças que faltam.</p></li>
+não está mais em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> é pedido de novo, e só as
+peças que faltam são baixadas se <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> (ou
+<code class="docutils literal notranslate"><span class="pre">download_path</span></code>) for o da coleta: sem nenhum dos dois, cada
+raspador grava numa pasta temporária nova. A consulta refeita
+que falha ou não acha o processo mantém a linha gravada, com
+um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Onde gravar as peças, em <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/&lt;cnj&gt;/&lt;id&gt;.html</span></code>;
 omitido, usa <code class="docutils literal notranslate"><span class="pre">download_path</span></code> do construtor.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcpopgtrf"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCpopgTRF</span></code>.</p></li>
