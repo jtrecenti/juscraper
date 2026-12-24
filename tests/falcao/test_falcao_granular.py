@@ -1,5 +1,7 @@
 """Granular tests (offline) para helpers do agregador Falcao."""
 
+from typing import NamedTuple
+
 import pytest
 import requests
 
@@ -330,7 +332,7 @@ def test_tribunal_vem_do_documento_e_existe_mesmo_ausente():
     assert _documento("acordaos", tribunal="TRT2")["tribunal"] == "TRT2"
     sem = _documento("acordaos", numeroProcesso="1")
     assert sem["tribunal"] is None
-    assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"}
+    assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla", "inteiro_teor"}
 
 
 def test_classe_do_documento_nao_e_sobrescrita():
@@ -362,3 +364,107 @@ def test_chave_do_documento_nao_depende_da_ordem_dos_campos():
 @pytest.mark.parametrize("doc", [None, "01/02/2024", ["01/02/2024"]])
 def test_data_juntada_de_quem_nao_e_documento_e_none(doc):
     assert data_juntada(doc) is None
+
+
+# Cópia de ``parse._CAMPOS_INTEIRO_TEOR`` de propósito: o teste não confere o parser com ele mesmo.
+_CAMPO_HTML = {
+    "acordaos": "textoAcordao",
+    "sentencas": "textoSentenca",
+    "decisoesmonocraticas": "conteudoDocumento",
+    "recursorevista": "textoRecursoRevista",
+}
+_CABECALHO_TRT = "PODER JUDICIÁRIO\nJUSTIÇA DO TRABALHO\nTRIBUNAL REGIONAL DO TRABALHO DA {}ª REGIÃO\n"
+
+
+class CasoInteiroTeor(NamedTuple):
+    """Uma decisão de um ``*_inteiro_teor_completo``, com o começo e o fim do texto (a assinatura)."""
+
+    colecao: str
+    comeco: str
+    fim: str
+    cenario: str = "inteiro_teor_completo"
+    indice: int = 0
+    com_imagem: bool = True
+
+
+_TEXTOS_INTEIROS = [
+    CasoInteiroTeor(
+        "acordaos", _CABECALHO_TRT.format(4),
+        # A composição da turma vem depois da assinatura.
+        "\nMARIA SILVANA ROTTA TEDESCO\nRelator\nVOTOS\nPARTICIPARAM DO JULGAMENTO:\n"
+        "DESEMBARGADORA MARIA SILVANA ROTTA TEDESCO (RELATORA)\nDESEMBARGADOR MANUEL CID JARDON\n"
+        "DESEMBARGADOR ROSIUL DE FREITAS AZAMBUJA",
+    ),
+    CasoInteiroTeor(
+        "acordaos", "A C Ó R D Ã O\n7ª Turma\nGMAAB/lt/cmt\nAGRAVO.",
+        "\nBrasília, 21 de fevereiro de 2024.\nFirmado por assinatura digital (MP 2.200-2/2001)\n"
+        "ALEXANDRE AGRA BELMONTE\nMinistro Relator",
+        cenario="tst_inteiro_teor_completo", com_imagem=False,
+    ),
+    CasoInteiroTeor(  # o HTML dentro de ``<![CDATA[...]]>``
+        "acordaos", "A C Ó R D Ã O\n2ª Turma\nGDCMRC/ita/mcb\nRECURSO DE REVISTA",
+        "\nBrasília, de de\nMARGARETH RODRIGUES COSTA\nDesembargadora Convocada Relatora",
+        cenario="tst_inteiro_teor_completo", indice=1, com_imagem=False,
+    ),
+    CasoInteiroTeor(
+        "sentencas", _CABECALHO_TRT.format(4),
+        "\nPORTO ALEGRE/RS, 01 de março de 2024.\nMARIANA VIEIRA DA COSTA\nJuíza do Trabalho Substituta",
+    ),
+    CasoInteiroTeor(
+        "decisoesmonocraticas", _CABECALHO_TRT.format(4),
+        "\nGRAMADO/RS, 01 de março de 2024.\nOSVALDO ANTONIO DA SILVA STOCHER\nJuiz do Trabalho Substituto",
+    ),
+    CasoInteiroTeor(
+        "recursorevista", _CABECALHO_TRT.format(3),
+        "\nBELO HORIZONTE/MG, 01 de março de 2024.\nSebastião Geraldo de Oliveira\nDesembargador do Trabalho",
+    ),
+]
+
+
+@pytest.mark.parametrize("caso", _TEXTOS_INTEIROS, ids=lambda c: f"{c.colecao}-{c.cenario}-{c.indice}")
+def test_inteiro_teor_vai_do_cabecalho_a_assinatura(caso):
+    """O texto inteiro, do cabeçalho à assinatura, sem HTML e sem as imagens em base64 (#1331)."""
+    pagina = _sample(caso.colecao, caso.cenario)
+    html = pagina["documentos"][caso.indice][_CAMPO_HTML[caso.colecao]]
+    assert "[truncado]" not in html
+    assert ("data:image" in html) is caso.com_imagem
+
+    doc = parse_documentos(pagina, caso.colecao)[caso.indice]
+
+    texto = doc["inteiro_teor"]
+    assert texto.startswith(caso.comeco)
+    assert texto.endswith(caso.fim)
+    assert not any(marca in texto for marca in ("<", ">", "base64", "&nbsp;", "{"))
+    assert doc[_CAMPO_HTML[caso.colecao]] == html  # o campo bruto, em HTML, continua na saída
+
+
+def test_ementa_dentro_de_cdata_sai_sem_o_cdata():
+    """Parte dos acórdãos do TST traz a ementa, como o texto, dentro de ``<![CDATA[...]]>``."""
+    pagina = _sample("acordaos", "tst_inteiro_teor_completo")
+    assert pagina["documentos"][1]["ementa"].startswith("<![CDATA[")
+
+    ementa = parse_documentos(pagina, "acordaos")[1]["ementa"]
+
+    assert ementa.startswith("RECURSO DE REVISTA DO RECLAMADO")
+    assert ementa.endswith("\nRecurso de revista não conhecido.")
+
+
+def test_inteiro_teor_das_monocraticas_nao_e_o_texto_anonimizado():
+    """``textoDocumentoAnonim`` troca nomes por ``____`` e separa a pontuação; ``inteiro_teor`` vem do HTML."""
+    doc = parse_documentos(_sample("decisoesmonocraticas", "inteiro_teor_completo"), "decisoesmonocraticas")[0]
+    assert "____" in doc["textoDocumentoAnonim"]
+    assert "____" not in doc["inteiro_teor"]
+    assert "Paulo Roberto Pelissari\nAssistente de Diretor de Secretaria" in doc["inteiro_teor"]
+
+
+@pytest.mark.parametrize("colecao", list(_CAMPO_HTML))
+@pytest.mark.parametrize("html", [None, "", "<p> </p>"])
+def test_inteiro_teor_vazio_ou_ausente_vira_none(colecao, html):
+    campos = {} if html is None else {_CAMPO_HTML[colecao]: html}
+    assert _documento(colecao, **campos)["inteiro_teor"] is None
+
+
+def test_precedentes_nao_tem_inteiro_teor():
+    """``precedentes`` traz enunciados de súmulas e OJs, e não decisões."""
+    docs = parse_documentos(_sample("precedentes"), "precedentes")
+    assert not any("inteiro_teor" in d for d in docs)

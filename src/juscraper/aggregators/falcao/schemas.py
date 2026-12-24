@@ -206,5 +206,6 @@ class OutputListarDecisoesFalcao(OutputCJSGBase):
     classe: str | None = None
     classe_sigla: str | None = None
     data_juntada: date | None = None
+    inteiro_teor: str | None = None
 
     model_config = ConfigDict(extra="allow")  # os demais campos brutos da coleção, salvo os ``highlight*``
