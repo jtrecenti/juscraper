@@ -17,7 +17,7 @@ import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjsp.eproc import coleta as modulo
-from juscraper.courts.tjsp.eproc.busca import BuscaNoEproc
+from juscraper.courts.tjsp.eproc.busca import BuscaNoEproc, FiltroDeFacetas
 from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc, agrupar
 from juscraper.courts.tjsp.eproc.parse import CAMPOS_DA_DIVISAO, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_tabela
 from juscraper.utils.facetas import FacetaQueNaoFechaError
@@ -95,9 +95,11 @@ class PortalFalso:
 
 @pytest.fixture
 def coletar(monkeypatch):
-    def rodar(portal: PortalFalso, inicio: date = DIA, fim: date = DIA) -> list[dict]:
+    def rodar(
+        portal: PortalFalso, inicio: date = DIA, fim: date = DIA, filtro: FiltroDeFacetas | None = None,
+    ) -> list[dict]:
         monkeypatch.setattr(modulo, "ler_pagina", portal.ler)
-        coleta = ColetaNoEproc(portal.pedir, BuscaNoEproc("3"), inicio, fim)
+        coleta = ColetaNoEproc(portal.pedir, BuscaNoEproc("3", filtro=filtro or FiltroDeFacetas()), inicio, fim)
         return coleta.coletar(None, ler_tabela)
 
     return rodar
@@ -153,6 +155,34 @@ def test_orgao_acima_de_100_parte_pelo_campo_seguinte(coletar):
     assert _ids(linhas) == {d["id"] for d in decisoes}
     assert ["RI"] in portal.filtros_pedidos("classe_processo_facet")
     assert ["ED"] in portal.filtros_pedidos("classe_processo_facet")
+
+
+def test_filtro_pedido_vai_em_todos_os_pedacos_e_o_campo_dele_tambem_parte(coletar):
+    # O dia 1 tem 80 decisões de S e 70 de T, no mesmo órgão e classe: só o assunto parte. O de U fica fora.
+    decisoes = (
+        _decisoes(80, assunto_principal="S") + _decisoes(70, inicio=80, assunto_principal="T")
+        + _decisoes(60, inicio=150, assunto_principal="U")
+        + _decisoes(40, DIA + timedelta(days=1), inicio=210, assunto_principal="S")
+        + _decisoes(90, DIA + timedelta(days=1), inicio=250, assunto_principal="U")
+    )
+    portal = PortalFalso(decisoes)
+    linhas = coletar(portal, DIA, DIA + timedelta(days=1), FiltroDeFacetas({"assunto_principal": ("S", "T")}))
+    assert _ids(linhas) == {d["id"] for d in decisoes if d["assunto_principal"] != "U"}
+    assert portal.filtros_pedidos("assunto_principal") == [["S", "T"], ["S", "T"], ["S"], ["T"], ["S", "T"]]
+    assert len(portal.pedidos) == 5
+
+
+def test_filtro_pedido_se_combina_com_o_campo_que_parte(coletar):
+    decisoes = (
+        _decisoes(70, des_orgao="A", assunto_principal="S")
+        + _decisoes(60, inicio=70, des_orgao="B", assunto_principal="S")
+        + _decisoes(50, inicio=130, des_orgao="A", assunto_principal="U")
+    )
+    portal = PortalFalso(decisoes)
+    linhas = coletar(portal, filtro=FiltroDeFacetas({"assunto_principal": ("S",)}))
+    assert len(_ids(linhas)) == 130
+    assert portal.filtros_pedidos("des_orgao") == [["A"], ["B"]]
+    assert portal.filtros_pedidos("assunto_principal") == [["S"]] * 3
 
 
 def test_faceta_que_nao_soma_o_total_e_pulada(coletar):

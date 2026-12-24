@@ -26,10 +26,7 @@ from tests.jusbr._retomada_contract import (
     tabela_base,
 )
 
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    mocker.patch("time.sleep")
+pytestmark = pytest.mark.usefixtures("pausas")
 
 
 @responses.activate

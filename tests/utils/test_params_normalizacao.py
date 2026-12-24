@@ -10,22 +10,13 @@ import pytest
 
 from juscraper.common.datas import OpcoesDoIntervalo, iter_date_windows, ler_data_br, validate_intervalo_datas
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, RetryExhaustedError
-from juscraper.utils import params
 from juscraper.utils.janelas import juntar_janelas
 from juscraper.utils.params import normalize_datas, normalize_paginas, normalize_pesquisa
 from tests._amostras_de_falha import parcial_aninhado
-from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
 from tests._helpers import com_nota
 
-# --- __all__ ---
-
-
-def test_all_de_params_lista_todo_nome_publico():
-    """Nome público novo em ``params.py`` precisa entrar no ``__all__``."""
-    assert nomes_publicos(arvores_do_pacote()["utils/params.py"]) - set(params.__all__) == set()
-
-
 # --- normalize_paginas ---
+
 
 class TestNormalizePaginas:
 

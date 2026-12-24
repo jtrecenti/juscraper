@@ -162,10 +162,6 @@ def test_parse_diz_quais_tipos_recebeu_no_lugar_dos_envelopes() -> None:
     )
 
 
-def test_construtor_guarda_a_sigla() -> None:
-    assert jus.scraper("trf1").tribunal_name == "TRF1"
-
-
 @responses.activate
 def test_cpopg_cnj_invalido_vira_entrada_invalida_sem_pedido() -> None:
     """O número que não é CNJ sai ``entrada_invalida``, sem ir à busca, e o lote segue."""

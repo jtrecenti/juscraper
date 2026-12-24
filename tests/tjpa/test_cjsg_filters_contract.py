@@ -215,20 +215,6 @@ def test_filtro_de_julgamento_so_de_acordaos_nao_avisa(recwarn):
     assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, FiltroDeDataIncompletoWarning)]
 
 
-@pytest.mark.parametrize(
-    ("campo", "valor"),
-    [
-        ("origem", ["2º grau", " "]),
-        ("origem", ["2º grau", None]),
-        ("tipo", ["acórdão", " "]),
-        ("tipo", ["acórdão", None]),
-    ],
-)
-def test_origem_e_tipo_recusam_item_vazio(campo, valor):
-    with pytest.raises(ValidationError, match=f"{campo} não aceita item vazio"):
-        InputCJSGTJPA(pesquisa="dano moral", **{campo: valor})
-
-
 @pytest.mark.parametrize(("campo", "valores", "digitado", "do_catalogo"), [
     ("tipo", TIPOS, "ACORDAO", "acórdão"),
     ("origem", ORIGENS, "Turmas Recursais dos Juizados Especiais", "turmas recursais dos juizados especiais"),

@@ -10,7 +10,7 @@ from typing import Any, ClassVar, Literal, cast, overload
 import numpy as np
 import pandas as pd
 
-from ...core.http import USER_AGENT_DO_JUSCRAPER, RequestPolicy
+from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...utils.pagination.retomada import (
     Retomada,
     recusar_diretorio_com_retomada,
@@ -32,6 +32,7 @@ from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
 from .cposg_download import baixar_cposg
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
+from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
 from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
@@ -70,9 +71,13 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
+    # O 403 dele é o bloqueio do IP, que não passa ao repetir.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
-        "eproc": RequestPolicy(timeout=(15, 180), retry_on_timeout=True, retry_on_connection_error=True),
+        "eproc": RequestPolicy(
+            timeout=(15, 180), base_backoff=INTERVALO_MINIMO_DO_EPROC, retryable_statuses=STATUS_PASSAGEIROS,
+            retry_on_timeout=True, retry_on_connection_error=True,
+        ),
     }
     # O eSAJ do TJSP responde diferente a quem não se apresenta como navegador; o eproc fecha a conexão
     # do User-Agent de navegador sem responder, e por isso leva o do juscraper, qualquer que seja o da sessão.
@@ -93,7 +98,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
                 temporária é criada no primeiro uso.
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 0,5.
+                primeira. Default 0,5. No eproc, o mínimo é de 3 s, porque o
+                portal bloqueia por horas o IP que pede depressa.
             **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
                 como ``politica``; nome desconhecido levanta ``TypeError``.
         """
@@ -202,6 +208,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``ValueError`` antes de qualquer pedido, e ``auto_chunk=False`` traz as
         100 primeiras, com ``UserWarning``.
 
+        Os filtros ``assunto_eproc``, ``classe_eproc``,
+        ``orgao_julgador_eproc`` e ``relator_eproc`` valem com
+        ``fonte="eproc"`` e recebem o nome, e não o id, como no :meth:`cjpg`.
+
         Args:
             pesquisa: Termo livre buscado no acórdão e na ementa. Vazio, a
                 busca vai só pelos filtros. Até 120 caracteres.
@@ -215,11 +225,15 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, ou um
-                filtro só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``.
+                filtro só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, ou um
+                só do eproc com ``fonte="esaj"`` ou ``"ambos"``.
             ValueError: No eSAJ, quando o intervalo de julgamento passa de 1
                 ano com ``paginas`` (fora de ``count_only``) ou com
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
-                quando ``paginas`` passa da página 1.
+                quando ``paginas`` passa da página 1, ou quando um filtro
+                ``*_eproc`` não existe na busca.
+            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
+                muitos pedidos seguidos.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
             PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
                 ``retomada`` é a pasta de uma coleta só do eSAJ.
@@ -399,6 +413,14 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         e ``paginas`` acima de 1 levanta ``ValueError`` antes de qualquer
         pedido.
 
+        Com ``fonte="eproc"``, os filtros ``assunto_eproc``, ``classe_eproc``,
+        ``vara_eproc`` e ``relator_eproc`` recebem um nome ou uma lista, e
+        ``tipo_decisao="sentenca"`` deixa só as sentenças. O nome é conferido
+        nas listas que a própria busca traz, num pedido a mais, e o que não
+        tem nenhuma decisão nela levanta ``ValueError`` com os mais parecidos.
+        :meth:`listar_facetas_eproc` mostra os nomes que existem, com as
+        contagens: o mesmo tema costuma ter vários.
+
         Args:
             pesquisa: Termo livre buscado na decisão. Vazio, a busca vai só
                 pelos filtros. Até 120 caracteres.
@@ -414,13 +436,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, um filtro
-                só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, ou sem
-                termo nem filtro: o eSAJ recusa a busca com "Preencha ao
-                menos um campo de pesquisa.".
+                só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, um só do
+                eproc com ``fonte="esaj"`` ou ``"ambos"``, ou sem termo nem
+                filtro: o eSAJ recusa a busca com "Preencha ao menos um campo
+                de pesquisa.".
             ValueError: No eSAJ, quando o intervalo de julgamento passa de 1
                 ano com ``paginas`` (fora de ``count_only``) ou com
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
-                quando ``paginas`` passa da página 1.
+                quando ``paginas`` passa da página 1, ou quando um filtro
+                ``*_eproc`` não existe na busca.
+            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
+                muitos pedidos seguidos.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
@@ -454,6 +480,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             ...                data_julgamento_inicio="25/11/2026",
             ...                data_julgamento_fim="25/11/2026")
             >>> n = tjsp.cjpg("dano moral", fonte="eproc", count_only=True)
+            >>> # No eproc, só as sentenças de alguns assuntos:
+            >>> df = tjsp.cjpg('"dano moral" ou "danos morais"', fonte="eproc", tipo_decisao="sentenca",
+            ...                assunto_eproc=["Inclusão Indevida em Cadastro de Inadimplentes",
+            ...                               "Inclusão Indevida em Cadastro de Inadimplentes (Direito Civil)"],
+            ...                data_julgamento_inicio="01/11/2026", data_julgamento_fim="30/11/2026")
         """
         return self._buscar_por_fonte(self._busca_cjpg(), pesquisa, paginas, kwargs)
 

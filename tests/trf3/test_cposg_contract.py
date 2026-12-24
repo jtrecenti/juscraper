@@ -19,14 +19,11 @@ from juscraper.courts.trf3.schemas import OutputCposgTRF3
 from tests._helpers import urls_enviadas
 from tests.trf3._api import carregar, registrar_busca, registrar_processo
 
+pytestmark = pytest.mark.usefixtures("pausas")
+
 CNJ_APELACAO = "50211226520184036100"
 CNJ_AGRAVO = "50262427520264030000"
 CNJ_SO_NO_1G = "50035362120254036342"
-
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    mocker.patch("time.sleep")
 
 
 @responses.activate

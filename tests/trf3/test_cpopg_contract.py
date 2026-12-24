@@ -40,6 +40,8 @@ from tests.trf3._api import (
     registrar_processo,
 )
 
+pytestmark = pytest.mark.usefixtures("pausas")
+
 COLUNAS = {
     "id_cnj",
     "processo",
@@ -58,12 +60,6 @@ COLUNAS = {
 }
 CNJ_PAGINADO = "50035362120254036342"
 CNJ_SEM_RESULTADO = "00000000020994030000"
-
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    """Zera as esperas de paginação e de backoff do retry."""
-    mocker.patch("time.sleep")
 
 
 def _row_sem_dados(row: pd.Series) -> bool:

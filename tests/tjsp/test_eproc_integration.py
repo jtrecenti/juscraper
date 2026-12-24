@@ -57,3 +57,39 @@ def test_cjsg_download_e_parse_do_eproc(tjsp: TJSPScraper, tmp_path):
     df = tjsp.cjsg_parse(pasta)
     assert len(df) > 0
     assert set(df["fonte"]) == {"eproc"}
+
+
+def test_cjpg_filtra_pelo_nome_no_eproc(tjsp: TJSPScraper):
+    """Cada filtro pelo nome traz o que a faceta contou, e as linhas dele; dois assuntos se somam."""
+    facetas = tjsp.listar_facetas_eproc("usucapião", **DIA)
+    total = tjsp.cjpg("usucapião", fonte="eproc", count_only=True, **DIA)
+    assuntos = facetas[facetas["filtro"] == "assunto_eproc"].head(2)
+    nomes = assuntos["valor"].tolist()
+    filtrado = tjsp.cjpg("usucapião", fonte="eproc", assunto_eproc=nomes, count_only=True, **DIA)
+    assert filtrado == assuntos["n"].sum() < total
+    vara, classe, relator = (
+        facetas[facetas["filtro"] == filtro].iloc[0] for filtro in ("vara_eproc", "classe_eproc", "relator_eproc")
+    )
+    da_vara = tjsp.cjpg("usucapião", fonte="eproc", vara_eproc=vara["valor"], **DIA)
+    assert (set(da_vara["vara"]), len(da_vara)) == ({vara["valor"]}, vara["n"])
+    assert tjsp.cjpg("usucapião", fonte="eproc", classe_eproc=classe["valor"], count_only=True, **DIA) == classe["n"]
+    do_juiz = tjsp.cjpg("usucapião", fonte="eproc", relator_eproc=relator["valor"], **DIA)
+    assert len(do_juiz) == relator["n"]
+
+
+def test_cjpg_so_sentencas_no_eproc(tjsp: TJSPScraper):
+    df = tjsp.cjpg("usucapião", fonte="eproc", tipo_decisao="sentenca", **DIA)
+    assert set(df["tipo_documento"]) == {"Sentença"}
+
+
+def test_cjsg_filtra_pelo_nome_no_eproc(tjsp: TJSPScraper):
+    facetas = tjsp.listar_facetas_eproc(grau="2", **COLEGIO)
+    orgao, classe, assunto, relator = (
+        facetas[facetas["filtro"] == filtro].iloc[0]
+        for filtro in ("orgao_julgador_eproc", "classe_eproc", "assunto_eproc", "relator_eproc")
+    )
+    do_orgao = tjsp.cjsg(fonte="eproc", orgao_julgador_eproc=orgao["valor"], **COLEGIO)
+    assert (set(do_orgao["orgao_julgador"]), len(do_orgao)) == ({orgao["valor"]}, orgao["n"])
+    assert tjsp.cjsg(fonte="eproc", classe_eproc=classe["valor"], count_only=True, **COLEGIO) == classe["n"]
+    assert tjsp.cjsg(fonte="eproc", assunto_eproc=assunto["valor"], count_only=True, **COLEGIO) == assunto["n"]
+    assert tjsp.cjsg(fonte="eproc", relator_eproc=relator["valor"], count_only=True, **COLEGIO) == relator["n"]

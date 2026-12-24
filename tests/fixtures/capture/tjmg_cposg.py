@@ -21,7 +21,7 @@ o captcha em parte do dia; nesse horario, o HTTP 401 que a pagina de
 resultado devolve antes da validacao vai para ``resultado_nao_validado.html``.
 Fora dele o 401 nao acontece, e esse sample nao e gravado (nem exigido).
 Na primeira vez que for gravado, registrar o arquivo em ``Leitura.ignorar``
-do ``("tjmg", "cposg")`` em ``tests/schemas/test_output_columns.py`` (pagina
+do ``("tjmg", "cposg")`` em ``tests/schemas/_output_columns.py`` (pagina
 que o download repete antes do parser); a conferencia dali reprova entrada de
 arquivo que nao existe.
 

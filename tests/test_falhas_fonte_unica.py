@@ -2,7 +2,7 @@
 
 O motivo de uma exceção sai só de
 ``core/failures.py::motivo_falha_ou_inesperada``. O destino da falha pelo tipo
-(linha, encerra, propaga) tem gate próprio, em ``tests/test_matriz_de_falhas.py``.
+(linha, encerra, propaga) tem gate próprio, em ``tests/test_matriz_de_falhas_gates.py``.
 """
 import ast
 from collections import defaultdict
