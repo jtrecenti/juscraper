@@ -14,6 +14,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.html import parse_html
+from juscraper.courts._esaj.cpopg import avisar_falhas_de_basicos
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html, ordenar_basicos
 from juscraper.courts._esaj.secoes import linhas_da_tabela, tabela_da_secao, tabela_das_audiencias
 from tests._esaj._cpopg import SEM_MOVIMENTACOES, ler, sample
@@ -297,3 +298,16 @@ def test_basicos_de_pasta_antiga_traz_as_colunas_fixas():
     assert 'tipo_distribuicao' in basicos.columns
     assert basicos['tipo_distribuicao'].isna().all()
     assert basicos['situacao'].tolist() == ['Extinto']
+
+
+def test_aviso_de_pasta_antiga_le_o_numero_de_id_processo():
+    """Na pasta de retomada gravada antes do #12, o aviso lê o número da linha antiga em ``id_processo``."""
+    basicos = pd.DataFrame([
+        {'id_processo': '0000001-11.2024.8.26.0100', 'motivo_falha': 'http_500'},
+        {'processo': '0000002-22.2024.8.26.0100', 'motivo_falha': 'http_404'},
+    ])
+
+    with pytest.warns(UserWarning, match='0000001-11.2024.8.26.0100: http_500') as avisos:
+        avisar_falhas_de_basicos(basicos, 'TJSPScraper.cpopg_download', 'Eles saem na tabela basicos')
+
+    assert '0000002-22.2024.8.26.0100: http_404' in str(avisos[0].message)

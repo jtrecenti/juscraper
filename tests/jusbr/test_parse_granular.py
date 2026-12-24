@@ -1,6 +1,9 @@
 """Parse das respostas do JusBR, nas formas que ``download`` deixa passar."""
 import logging
 
+import pandas as pd
+
+from juscraper.aggregators.jusbr.linhas import falhas_do_download
 from juscraper.aggregators.jusbr.parse import parse_process_details_response, parse_process_list_response
 from tests.jusbr._raspador import CNJ_1 as CNJ
 from tests.jusbr._raspador import CNJ_1_FORMATADO
@@ -35,3 +38,16 @@ def test_detalhes_em_lista_de_um_item_nao_avisam(caplog):
 
     assert linha["numeroProcesso"] == "1"
     assert not caplog.records
+
+
+def test_aviso_da_pasta_antiga_le_o_processo_de_numero_processo():
+    """Na pasta de retomada gravada antes do #12, o documento antigo tem o número em ``numero_processo``."""
+    href = "/processos/x/documentos/00000000-0000-0000-0000-000000000001/texto"
+    linhas = pd.DataFrame([
+        {"numero_processo": CNJ_1_FORMATADO, "hrefTexto": href, "motivo_falha": "http_404"},
+        {"processo": CNJ_1_FORMATADO, "hrefTexto": href, "motivo_falha": "http_500"},
+    ])
+
+    falhas = falhas_do_download(linhas)
+
+    assert [f.startswith(f"processo {CNJ_1_FORMATADO}") for f in falhas] == [True, True], falhas

@@ -682,7 +682,7 @@ def test_bloqueio_no_binario_vence_o_erro_do_texto():
 
 
 @responses.activate
-def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
+def test_cpopg_sem_pedido_leva_o_cnj_com_mascara_e_o_invalido_como_consultado():
     """Depois do bloqueio, o CNJ sem pedido sai com a máscara em ``processo``, e o inválido, ``entrada_invalida``."""
     scraper = _scraper()
     _add_lista(CNJ_1, body=WafChallengeError("JusBR", LIST_URL))

@@ -107,7 +107,12 @@ def falhas_do_download(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> li
     durante o laço. O documento sai como na entrada do documento consultado
     (:func:`~juscraper.core.failures.falhas_de_documentos`).
     """
-    return falhas_de_documentos(linhas, lambda linha: linha.get('processo'), uuid_do_documento)
+    return falhas_de_documentos(linhas, _processo_do_documento, uuid_do_documento)
+
+
+def _processo_do_documento(linha: Mapping[str, Any]) -> object:
+    """O processo do documento no aviso; na pasta de ``retomada`` gravada antes do #12, em ``numero_processo``."""
+    return texto_da_celula(linha.get('processo')) or linha.get('numero_processo')
 
 
 def documentos_da_linha(

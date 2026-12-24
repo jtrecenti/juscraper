@@ -128,6 +128,11 @@ class _Recurso(NamedTuple):
     colunas: tuple[str, ...]
 
 
+def _linha_de_falha(recurso: _Recurso, processo: str, motivo: str | None) -> LinhasDoItem:
+    """A linha do processo ``processo`` (no formato CNJ) cuja consulta falhou, com o motivo."""
+    return LinhasDoItem([{**recurso.linha_falha(processo), COLUNA_MOTIVO_FALHA: motivo}], motivo)
+
+
 # 6 tentativas com base 2.0 esperam 2, 4, 8, 16 e 32 s entre elas, perto do
 # retry que o agregador tinha antes da política do core. Menos tentativas
 # contariam como instabilidade da API o que antes passava na quarta.
@@ -293,9 +298,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 ColetaPorItem[str](
                     LoteDeItens(
                         lambda cnj: self._consultar_processo(cnj, recurso, falhas),
-                        lambda cnj, motivo: LinhasDoItem(
-                            [{**recurso.linha_falha(cnj_formatado(cnj)), COLUNA_MOTIVO_FALHA: motivo}], motivo
-                        ),
+                        lambda cnj, motivo: _linha_de_falha(recurso, cnj_formatado(cnj), motivo),
                         sleep_time=self.sleep_time,
                         valido=numero_de_processo_valido,
                     ),
@@ -326,17 +329,18 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         :func:`~juscraper.core.failures.motivo_do_item`, com o destino de
         :func:`~juscraper.core.failures.destino_da_falha`.
         """
+        processo = cnj_formatado(cnj)
         confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
         request_fn = partial(self._request_with_retry, on_response=confirmar)
         with capturar_falha_do_item() as falha:
             data = recurso.buscar(request_fn, cnj, base_url=self.BASE_URL)
-            linhas = recurso.montar(data, cnj_formatado(cnj))
+            linhas = recurso.montar(data, processo)
             return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in linhas], None)
         ausente = isinstance(falha.exc, ProcessoAusenteError) or e_status(falha.exc, STATUS_SEM_REGISTRO)
         motivo = MOTIVO_NAO_ENCONTRADO if ausente else falha.motivo
-        falhas.append(falha_de_processo(cnj_formatado(cnj), motivo))
+        falhas.append(falha_de_processo(processo, motivo))
         # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
-        return LinhasDoItem([{**recurso.linha_falha(cnj_formatado(cnj)), COLUNA_MOTIVO_FALHA: motivo}], motivo)
+        return _linha_de_falha(recurso, processo, motivo)
 
     def existe(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> bool | pd.DataFrame:
         """Checa presenca de processo(s) no Data Lake.

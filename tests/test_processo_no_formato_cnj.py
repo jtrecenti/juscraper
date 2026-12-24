@@ -140,6 +140,10 @@ def _numeros(tribunal: str, endpoint: str) -> list[tuple[str, object]]:
     return numeros
 
 
+def _no_formato_cnj(numero: object) -> bool:
+    return isinstance(numero, str) and CNJ_FORMATADO_RE.fullmatch(numero) is not None
+
+
 def _excecao(tribunal: str, endpoint: str, numero: object) -> Excecao | None:
     if not isinstance(numero, str):
         return None
@@ -157,8 +161,7 @@ def test_numero_do_processo_no_formato_cnj(tribunal, endpoint):
     fora = [
         (arquivo, numero)
         for arquivo, numero in numeros
-        if not (isinstance(numero, str) and CNJ_FORMATADO_RE.fullmatch(numero))
-        and _excecao(tribunal, endpoint, numero) is None
+        if not _no_formato_cnj(numero) and _excecao(tribunal, endpoint, numero) is None
     ]
     assert not fora, (
         f"{tribunal}.{endpoint}: {len(fora)} número(s) fora do formato CNJ, como {fora[:5]}. Converta no parser, "
@@ -178,13 +181,7 @@ def test_listas_sao_de_endpoints_lidos():
 )
 def test_fora_do_gate_ainda_tem_numero_fora_do_cnj(tribunal, endpoint):
     """O endpoint que passou a sair no formato CNJ sai de FORA_DO_GATE."""
-    numeros = [
-        numero
-        for resultado in resultados_lidos(tribunal, endpoint).values()
-        for tabela in _tabelas(resultado) if "processo" in tabela.columns
-        for numero in tabela["processo"]
-    ]
-    assert any(not (isinstance(n, str) and CNJ_FORMATADO_RE.fullmatch(n)) for n in numeros), (
+    assert not all(_no_formato_cnj(numero) for _, numero in _numeros(tribunal, endpoint)), (
         f"{tribunal}.{endpoint}: todo processo dos samples está no formato CNJ; tire-o de FORA_DO_GATE"
     )
 

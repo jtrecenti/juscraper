@@ -78,27 +78,12 @@ def _source_do_hit(hit: object) -> dict[str, Any]:
     return processo_data
 
 
-def _coluna(chave: str, valor: object) -> tuple[str, object]:
-    if chave != "numeroProcesso":
-        return chave, valor
-    return "processo", cnj_formatado(valor)
-
-
-def linha_do_processo(fonte: dict[str, Any]) -> dict[str, Any]:
-    """O ``_source`` como linha, com o ``numeroProcesso`` em ``processo``, no formato CNJ.
-
-    É o nome e o formato do número nas buscas dos tribunais, para a junção (#12). O número sem
-    20 dígitos sai como a API o manda. As demais chaves passam como vieram, em camelCase.
-    """
-    return dict(_coluna(chave, valor) for chave, valor in fonte.items())
-
-
 def parse_datajud_api_response(
     api_response_json: dict[str, Any] | None,
     *,
     mostrar_movs: bool = True,
 ) -> pd.DataFrame:
-    """Um processo por hit, do ``_source`` (:func:`linha_do_processo`); sem hits, só a coluna ``processo``.
+    """Um processo por hit, do ``_source``, com o número em ``processo``; sem hits, só a coluna ``processo``.
 
     A resposta fora do formato levanta ``TypeError`` (o hit sem ``_source``,
     ``ValueError``), em vez de passar por busca sem resultado.
@@ -112,19 +97,12 @@ def parse_datajud_api_response(
         logger.info("No 'hits' found in API response.")
         return tabela_vazia()
 
-    processos = []
-    for hit in hits:
-        processo_data = _source_do_hit(hit)
-
-        # Handle 'movimentacoes' based on mostrar_movs flag
-        if not mostrar_movs:
-            # Create a new dict excluding movimentacoes to avoid modifying original
-            processo_data_filtered = {
-                key: value for key, value in processo_data.items()
-                if key not in ["movimentacoes", "movimentos"]  # Check for both common keys
-            }
-            processos.append(linha_do_processo(processo_data_filtered))
-        else:
-            processos.append(linha_do_processo(processo_data))  # Include all fields
-
-    return pd.DataFrame(processos)
+    fontes = (_source_do_hit(hit) for hit in hits)
+    if not mostrar_movs:
+        fontes = ({k: v for k, v in fonte.items() if k not in ("movimentacoes", "movimentos")} for fonte in fontes)
+    # O número no nome e no formato das buscas dos tribunais, para a junção (#12); o número sem
+    # 20 dígitos sai como a API o manda. As demais colunas mantêm o nome da API, em camelCase.
+    tabela = pd.DataFrame(list(fontes)).rename(columns={"numeroProcesso": "processo"})
+    if "processo" in tabela.columns:
+        tabela["processo"] = tabela["processo"].map(cnj_formatado)
+    return tabela

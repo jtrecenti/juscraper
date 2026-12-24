@@ -139,6 +139,18 @@ def _com_documentos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]
     return {**tabelas, "movimentacoes": movimentacoes.assign(caminho_documento=caminhos)}  # type: ignore[arg-type]
 
 
+def avisar_falhas_de_basicos(basicos: pd.DataFrame, metodo: str, onde: str) -> None:
+    """O :func:`avisar_falhas_da_pasta` de ``basicos``, pelo número em ``processo``.
+
+    Na pasta de ``retomada`` gravada antes do #12, as linhas antigas têm o
+    número em ``id_processo``, e o aviso o lê de lá.
+    """
+    numero = basicos.reindex(columns=["processo"])["processo"]
+    if "id_processo" in basicos.columns:
+        numero = numero.fillna(basicos["id_processo"])
+    avisar_falhas_da_pasta(basicos.assign(processo=numero), "processo", metodo, onde)
+
+
 class EsajCpopgScraper(EsajSearchScraper):
     """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ.
 
@@ -276,9 +288,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             return tabelas_vazias()
         if inp.retomada is not None:
             tabelas = self.cpopg_parse(self._cpopg_na_retomada(inp, self.download_path, inp.diretorio))
-            avisar_falhas_da_pasta(
-                tabelas["basicos"], "processo", self._rotulo("cpopg"), "Eles saem na tabela basicos",
-            )
+            avisar_falhas_de_basicos(tabelas["basicos"], self._rotulo("cpopg"), "Eles saem na tabela basicos")
             return tabelas
 
         # A leitura e a mudança dos PDFs para ``diretorio`` ficam dentro do
@@ -354,8 +364,8 @@ class EsajCpopgScraper(EsajSearchScraper):
             basicos = tabela_da_retomada(
                 pasta, lambda _: tabelas_vazias()["basicos"], tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
             )
-            avisar_falhas_da_pasta(
-                basicos, "processo", self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
+            avisar_falhas_de_basicos(
+                basicos, self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
             )
             return pasta
         falhas = self._baixar_cpopg(inp, str(diretorio or self.download_path))
