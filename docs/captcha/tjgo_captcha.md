@@ -1,6 +1,6 @@
 ---
 title: "TJGO: Cloudflare Turnstile"
-type: blocked
+type: navegador
 ---
 
 # Busca de jurisprudência do TJGO
@@ -15,29 +15,35 @@ token no campo escondido `g-recaptcha-response` do formulário de busca.
 Um POST com token válido traz os resultados do termo buscado, e as páginas
 seguintes desse termo (`PosicaoPaginaAtual`) vêm sem token novo. Um termo novo
 pede um token novo (medição de 2026-12-22; em 2026-11-15, a sessão ficava
-autorizada para as buscas seguintes). Uma busca sem token
-devolve HTTP 200 com o formulário de busca e nenhum resultado. Essa página é
-idêntica à de uma busca que de fato não encontra nada, então não dá para
-distinguir a recusa de um resultado vazio.
+autorizada para as buscas seguintes). Uma busca sem token devolve HTTP 200 com
+o formulário de busca e nenhum resultado. Até 2026-12-22 essa página era
+idêntica à de uma busca que de fato não encontra nada; em 2026-12-23
+(Projudi 3.214.0), ela trazia o aviso "O sistema de proteção identificou um
+comportamento incomum" na variável `mensagemErro` da página, vazia na busca
+sem resultados.
 
-## Por que o juscraper não cobre este site
+## Como o juscraper cobre este site
 
 Num navegador controlado por automação, o widget do Turnstile não emite o
 token sem uma pessoa, e a Cloudflare recusa o clique de uma pessoa nesse
 navegador (ver "Revalidação (2026-12-10)", abaixo). O juscraper não resolve
 captchas interativos (Turnstile, reCAPTCHA v2/v3, hCaptcha) e não usa
-serviços pagos de anticaptcha.
+serviços pagos de anticaptcha, e por isso o raspador foi retirado em
+2026-12-10.
 
 Num Chrome comum, aberto como o `auth_govbr()` do JusBR e do PDPJ o abre, o
-widget emite o token sem clique (ver "Revalidação (2026-12-22)", abaixo). O
-raspador ainda não usa esse caminho.
+widget emite o token sem clique (ver "Revalidação (2026-12-22)" e "Sondagem
+(2026-12-23)", abaixo). Desde 2026-12-23, o `cjsg` do TJGO usa esse caminho,
+como o `cjsg` do TSE e o `cpopg` do TJMS: abre o Chrome da máquina numa janela
+(`juscraper.core.token_no_navegador`), pede um token por termo, no máximo um a
+cada 3 s, e baixa as páginas por `requests`. Se o Turnstile voltar a pedir o
+clique de uma pessoa nesse Chrome, a coleta para com `TokenDoCaptchaError`.
 
 Um raspador que usa o cookie de uma sessão que uma pessoa autorizou no
 próprio navegador foi esboçado (PR #1032) e abandonado: a biblioteca
 continuaria dependendo de uma pessoa resolver o captcha antes de cada coleta, e a
-sessão expira depois de um tempo desconhecido. O raspador do TJGO foi retirado;
-`jus.scraper("tjgo")` levanta `ValueError` com esta explicação e um link
-para esta página. Ver a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
+sessão expira depois de um tempo desconhecido. Ver a
+[issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
 ## Reprodução
 
@@ -100,13 +106,46 @@ processo comum (com janela, perfil temporário e
 | Termo novo na mesma sessão, sem token | formulário sem resultados: cada termo pede um token |
 | 10 termos seguidos, cada um com um token novo | 10 com resultados, em 32 s |
 
+## Sondagem (2026-12-23): o que o raspador usa
+
+Testado a partir de um IP residencial no Brasil, no Chrome comum da revalidação
+anterior, com o Projudi 3.214.0 (de 2026-12-22).
+
+| Tentativa | Resultado |
+| --- | --- |
+| POST por `requests`, numa sessão nova, sem cookie nem GET antes, com o token | resultados |
+| Token só em `cf-turnstile-response` | recusado: o servidor confere só `g-recaptcha-response` |
+| Token só em `g-recaptcha-response` | resultados |
+| O mesmo token de novo, na mesma sessão ou em outra | recusado: uso único |
+| Token usado 60 s depois de gerado | resultados |
+| Página 2 do termo, sem token, na sessão que buscou com token | resultados |
+| Página 2 do termo, sem token, numa sessão nova | recusada |
+| Página 2 do termo A, sem token, depois de buscar o termo B na mesma sessão | recusada |
+| Página 2 do termo A, sem token, depois de uma recusa na mesma sessão | recusada: a recusa desautoriza a sessão |
+| Página `n` pedida direto com token, e a `n+1` sem token | resultados nas duas |
+| Recusa | HTTP 200, formulário sem resultados, `mensagemErro` "O sistema de proteção identificou um comportamento incomum e bloqueou a solicitação..." |
+| Busca sem resultados | HTTP 200, formulário sem resultados, `mensagemErro` vazia |
+| Busca sem termo e sem filtro | HTTP 200, `mensagemErro` "É necessário informar algum filtro da pesquisa." |
+| Corpo do POST em UTF-8 | o servidor lê em ISO-8859-1: "usucapião" vira "usucapiÃ£o" |
+| Token novo depois de `turnstile.reset()` | 1,4 s a 4,7 s; às vezes o widget não responde ao reset, e outro reset 20 s depois dá o token |
+| 55 termos seguidos, um token a cada 3 s a 4 s | 55 com resultados |
+| 10 termos com 5 páginas cada, 1 s entre as páginas | 50 de 50 páginas |
+| Token recusado, e outro 3 s depois | o segundo passou |
+| 14 aberturas do Chrome em 7 minutos | o IP ficou sem resposta do Projudi (a conexão expira) por uns 15 minutos; de outro IP, o portal respondia |
+| "divórcio", 697 resultados, 10 por página | as páginas 1, 2 e 3 trouxeram 8, 10 e 7 decisões, a 70ª, 6, e a 71ª veio vazia: as páginas vêm com menos itens que o tamanho pedido |
+| 3 coletas seguidas no mesmo Chrome | 2 vezes, um token não saiu em 60 s (uma vez a janela fechou no meio); a coleta seguinte, no Chrome novo, deu 8 de 8 tokens |
+
+Nenhuma vez o Turnstile mostrou a caixa "Confirme que é humano" nesse Chrome.
+
 ## Situação
 
-- **Raspador disponível:** 2026-04 a 2026-12 (o token não era conferido
-  até 2026-11-12)
-- **Última verificação:** 2026-12-22
+- **Raspador disponível:** 2026-04 a 2026-12-10 (o token não era conferido
+  até 2026-11-12) e desde 2026-12-23, com o token gerado num Chrome comum
+- **Última verificação:** 2026-12-23
 - **Tipo:** Cloudflare Turnstile (num navegador controlado por automação,
   pede o clique de uma pessoa; num Chrome comum, emite o token sem clique)
 - **Backend confere o token:** sim, desde 2026-11-12
-- **Decisão:** não suportado. `jus.scraper("tjgo")` levanta `ValueError`
-  com esta explicação e um link para esta página.
+- **Decisão:** suportado com o extra `navegador`, num computador com tela.
+  `TJGOScraper.cjsg` levanta `TokenDoCaptchaError` se o Chrome não der o token
+  e `TurnstileRecusadoError` se o Projudi recusar 3 tokens seguidos na mesma
+  página.
