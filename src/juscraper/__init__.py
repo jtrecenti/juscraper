@@ -397,7 +397,7 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
             ordem, ``tribunal`` (a sigla em maiúsculas, como ``"TJSP"``),
             ``processo``, ``data_julgamento``, ``data_publicacao``, ``classe``,
-            ``orgao_julgador``, ``relator`` e ``ementa``, presentes mesmo quando
+            ``assunto``, ``orgao_julgador``, ``relator`` e ``ementa``, presentes mesmo quando
             nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
             vazias nas linhas dos outros. O nome por extenso do TJRS sai em
             ``nome_tribunal``, como no ``cjsg`` do TJRS.

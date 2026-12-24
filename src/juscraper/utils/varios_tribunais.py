@@ -24,6 +24,7 @@ COLUNAS_COMUNS: tuple[str, ...] = (
     "data_julgamento",
     "data_publicacao",
     "classe",
+    "assunto",
     "orgao_julgador",
     "relator",
     "ementa",

@@ -27,6 +27,7 @@ Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo t
 | `data_julgamento` | Data do julgamento (`datetime.date`) |
 | `data_publicacao` | Data da publicação (`datetime.date`) |
 | `classe` | Classe processual, como o portal a escreve |
+| `assunto` | Assunto do processo, como o portal o escreve. No eSAJ, sai do texto "Classe/Assunto" quando ele se separa sem adivinhar (ver [Convenções da API](api-conventions.md)) |
 | `orgao_julgador` | Câmara, turma ou órgão que julgou |
 | `relator` | Relator da decisão |
 | `ementa` | Ementa, ou o texto que o portal chama assim |
