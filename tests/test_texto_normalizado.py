@@ -57,8 +57,8 @@ class Caso:
 
 
 CASOS = [
-    Caso("tjsp", "cjpg", "results_normal_page_01.html", esaj_cjpg_parse, ("decisao",)),
-    Caso("tjms", "cjpg", "results_normal_page_01.html", esaj_cjpg_parse, ("decisao",)),
+    Caso("tjsp", "cjpg", "results_normal_page_01.html", esaj_cjpg_parse, ("inteiro_teor",)),
+    Caso("tjms", "cjpg", "results_normal_page_01.html", esaj_cjpg_parse, ("inteiro_teor",)),
     Caso("tjba", "cjsg", "results_normal_page_01.json", tjba_parse, ("ementa",), quebra_de_linha=False),
     Caso("tjdft", "cjsg", "results_normal_page_01.json", tjdft_parse, ("ementa",)),
     Caso("tjes", "cjsg", "results_legado_page_01.json", tjes_parse, ("ementa", "acordao")),

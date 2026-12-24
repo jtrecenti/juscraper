@@ -40,10 +40,11 @@ métodos principais e quais deles cada tribunal e cada agregador tem.
   os nomes comuns estão em [Nomes padronizados dos parâmetros](#nomes-padronizados-dos-parametros),
   abaixo.
 - `jus.cjsg(tribunais, pesquisa)` faz a mesma busca no `.cjsg()` de vários
-  tribunais e junta as tabelas, com a coluna `tribunal` e as colunas comuns
-  na frente. Aceita só `pesquisa`, `paginas`, as datas e `retomada`, e
-  recusa, antes de qualquer pedido, o filtro que algum tribunal da lista não
-  tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
+  tribunais, ou de todos com `"todos"`, e junta as tabelas, com a coluna
+  `tribunal` e as colunas comuns na frente. Aceita só `pesquisa`, `paginas`,
+  as datas e `retomada`, e recusa, antes de qualquer pedido, o filtro que
+  algum tribunal da lista não tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
+  `jus.cjpg(tribunais, pesquisa)` faz o mesmo com o `.cjpg()`.
 
 Com o padrão `paginas=None`, `.cjsg()` e `.cjpg()` baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
@@ -765,6 +766,36 @@ else:
 A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com `tribunal`, e só as páginas novas trazem
 `nome_tribunal`: colete numa pasta nova ou junte as duas colunas como acima.
+
+### TJSP e TJMS `cjpg`: de `decisao` para `inteiro_teor` (depois da 0.7.0)
+
+O texto da sentença sai na coluna `inteiro_teor`, como no `cjpg` do TJES e do
+TJTO e no `cjsg` dos tribunais que trazem o texto inteiro, e não mais em
+`decisao`. Vale para as linhas do eSAJ (TJSP e TJMS) e para as do eproc do
+TJSP (`fonte="eproc"` ou `"ambos"`). Nas duas fontes, a coluna já trazia a
+sentença inteira, do cabeçalho à assinatura; só o nome muda. Assim as tabelas
+do `cjpg` se juntam com `pd.concat` e em `jus.cjpg` com o texto numa coluna
+só (#1373). O `cjsg` não muda: lá, `decisao` continua o nome do dispositivo
+ou do campo "DECISÃO" do portal.
+
+```python
+# Antes
+df["decisao"]
+
+# Depois
+df["inteiro_teor"]
+
+# DataFrames do cjpg do TJSP ou do TJMS gravados antes da mudança
+if "decisao" in df:
+    texto = df.pop("decisao")
+    # Na retomada com páginas de antes e de depois da mudança, vêm as duas colunas.
+    df["inteiro_teor"] = df["inteiro_teor"].fillna(texto) if "inteiro_teor" in df else texto
+```
+
+A pasta de `retomada` do eSAJ guarda as páginas já lidas. Numa pasta começada
+antes da mudança, elas continuam com `decisao`, e só as páginas novas trazem
+`inteiro_teor`: colete numa pasta nova ou junte as duas colunas como acima. A
+subpasta `eproc` é relida a cada vez e sai já com `inteiro_teor`.
 
 ### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
 
@@ -1838,7 +1869,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
-  - `baixar_acordaos` do TJRJ e do TJTO;
+  - `baixar_acordaos` do TJPR, do TJRJ, do TJSC e do TJTO;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -1871,7 +1902,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJRJ e do TJTO,
+    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJPR, do TJRJ, do TJSC
+    e do TJTO,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2264,7 +2296,8 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ;
+  tribunais do eSAJ, e `baixar_acordaos` no TJPR, no TJRJ, no TJSC
+  e no TJTO;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:
@@ -2536,6 +2569,17 @@ aviso.
   Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
   ficam de fora por padrão; `incluir_corte_idh=True` os mantém, com a coluna
   `fonte`.
+- **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
+  `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
+  `inteiro_teor`, também nas monocráticas, com um pedido a mais por página de
+  resultados (cerca de 1 MB). É a transcrição que o portal mostra, sem as
+  imagens e sem o voto vencido.
+- **O arquivo da decisão.** `baixar_acordaos(df)` baixa o documento original
+  de cada linha, em dois pedidos por decisão: um PDF ou, nas mais novas, um
+  ZIP com um ou mais PDFs. As antigas não têm arquivo, só o texto.
+- **Segredo de justiça.** O portal lista essas decisões, às vezes com a
+  ementa, mas sem o texto e sem o arquivo: `inteiro_teor` sai `None`, e
+  `baixar_acordaos` devolve `motivo_falha="nao_encontrado"`.
 
 ### TJPE `cjsg`
 

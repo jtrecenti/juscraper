@@ -39,7 +39,7 @@ _CHAVES_CANONICAS = {
 # no TJSP e no TJMS. Com resultados, as colunas saem dos rótulos do HTML.
 _COLUNAS = [
     'cd_processo', 'cd_foro', 'nm_alias', 'cd_documento', 'processo', 'classe', 'assunto',
-    'relator', 'comarca', 'foro', 'orgao_julgador', 'data_disponibilizacao', 'decisao',
+    'relator', 'comarca', 'foro', 'orgao_julgador', 'data_disponibilizacao', 'inteiro_teor',
 ]
 
 
@@ -145,10 +145,11 @@ def _extrair_dados_processo(tabela_dados: HtmlElement) -> dict:
             chave = _CHAVES_CANONICAS.get(chave, chave)
             dados_processo[chave] = valor.strip()
 
-    div_decisao = css_first(tabela_dados, "div[align='justify'][style='display: none;']")
-    if div_decisao is not None:
-        spans = list(div_decisao.iter('span'))
-        dados_processo['decisao'] = normalizar_texto(element_text(spans[-1], " ", strip=True)) if spans else ''
+    # A sentença inteira, do cabeçalho à assinatura, em todos os samples do TJSP e do TJMS (#1373).
+    div_sentenca = css_first(tabela_dados, "div[align='justify'][style='display: none;']")
+    if div_sentenca is not None:
+        spans = list(div_sentenca.iter('span'))
+        dados_processo['inteiro_teor'] = normalizar_texto(element_text(spans[-1], " ", strip=True)) if spans else ''
     return dados_processo
 
 

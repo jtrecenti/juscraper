@@ -110,7 +110,9 @@ def consultar_em_varios(
             argumentos["diretorio"] = Path(str(diretorio)) / sigla.lower()
         return getattr(raspador, metodo)(roteamento.cnjs(sigla), **argumentos)
 
-    resultados, falhas = um_tribunal_por_vez(roteamento.rotulo, roteamento.raspadores, coletar)
+    resultados, falhas = um_tribunal_por_vez(
+        roteamento.rotulo, roteamento.raspadores, roteamento.raspadores.__getitem__, coletar
+    )
     for sigla, _, erro in falhas:
         roteamento.falhas[sigla] = motivo_falha_ou_inesperada(causa_original(erro))
     _avisar_sem_pedido(roteamento)

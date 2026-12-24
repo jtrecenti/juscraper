@@ -73,9 +73,9 @@ def _resumir(df):
         # A data sai em ``date``; no JSON, em ``AAAA-MM-DD``, que o texto do portal (``DD/MM/AAAA``) não casa.
         if isinstance(linha.get("data_disponibilizacao"), date):
             linha["data_disponibilizacao"] = linha["data_disponibilizacao"].isoformat()
-        texto = linha.get("decisao")
+        texto = linha.get("inteiro_teor")
         if texto is not None:
-            linha["decisao"] = {
+            linha["inteiro_teor"] = {
                 "sha256": hashlib.sha256(texto.encode("utf-8")).hexdigest(),
                 "tamanho": len(texto),
             }
@@ -136,7 +136,7 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
             "classe": "Classe: complemento",
             "data_disponibilizacao": date(2024, 2, 1),
             "tipode_ato": "Sentença",
-            "decisao": "Decisão completa .\nSegunda linha.",
+            "inteiro_teor": "Decisão completa .\nSegunda linha.",
         },
         {
             "cd_processo": None,
@@ -144,7 +144,7 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
             "nm_alias": None,
             "cd_documento": None,
             "processo": None,
-            "decisao": "",
+            "inteiro_teor": "",
         },
         {},
     ])
@@ -161,7 +161,7 @@ def test_pagina_unica_sem_a_linha_da_classe():
     assert df.iloc[0]["classe"] == "Cumprimento de sentença"
     assert len(df) == 2
     assert pd.isna(df.iloc[1]["classe"])
-    assert df["decisao"].str.startswith("SENTENÇA").all()
+    assert df["inteiro_teor"].str.startswith("SENTENÇA").all()
 
 
 def test_ausencia_de_resultados(tmp_path):

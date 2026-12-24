@@ -23,6 +23,7 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
     cpopg = sem_cpopg
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJES
+    INPUT_CJPG = InputCJPGTJES
     _cjsg_parse = staticmethod(cjsg_parse)
 
     BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
@@ -117,7 +118,7 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
         Com ``retomada``, devolve a pasta, gravada como do ``cjpg``.
         """
         inp = apply_input_pipeline_search(
-            InputCJPGTJES,
+            self.INPUT_CJPG,
             "TJESScraper.cjpg_download()",
             pesquisa=pesquisa,
             paginas=paginas,

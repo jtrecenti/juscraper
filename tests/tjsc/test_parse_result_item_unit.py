@@ -89,6 +89,7 @@ def test_rotulos_das_paginas_gravadas_resolvem_para_o_campo_certo():
         "REVISORA": None,
         "EMENTACONTENT_COPY": "ementa",
         "DECISÃO": "decisao",
+        "DECISÃOCONTENT_COPY": "decisao",  # nas monocráticas, com o botão de copiar que a ementa também tem
     }
 
 

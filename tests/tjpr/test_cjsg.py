@@ -56,3 +56,27 @@ def test_cjsg_incluir_corte_idh():
     assert corte_idh.sum() > 0
     assert set(com.loc[~corte_idh, "fonte"]) == {"TJPR"}
     assert (~corte_idh).sum() == len(sem)
+
+
+@pytest.mark.integration
+def test_inteiro_teor_e_arquivo(tmp_path):
+    """O texto das decisões de uma página, num pedido só, e o arquivo de uma delas, em 2 pedidos.
+
+    A página crua é lida pelo ``cjsg_parse`` do módulo, sem ``buscar_ementa``: o CloudFront do portal limita os
+    pedidos por IP, e as ementas completas custariam até 40.
+    """
+    scraper = TJPRScraper()
+    brutos = scraper.cjsg_download("consumidor", paginas=1, incluir_inteiro_teor=True)
+    assert isinstance(brutos, list)
+    df = tjpr_parse.cjsg_parse(brutos)
+    com_texto = df[df["inteiro_teor"].notna()]
+
+    assert set(df["tipo_decisao"]) <= {"Acórdão", "Decisão monocrática"}
+    assert df["id_documento"].is_unique
+    assert len(com_texto) > 0
+    assert com_texto["inteiro_teor"].str.len().median() > 2000
+
+    baixados = scraper.baixar_acordaos(com_texto.head(1), diretorio=tmp_path)
+    assert baixados["motivo_falha"].isna().all(), baixados["motivo_falha"].tolist()
+    # O arquivo que já está na pasta volta sem pedido.
+    assert scraper.baixar_acordao(com_texto["id_documento"].iloc[0], tmp_path) == baixados["caminho_acordao"].iloc[0]

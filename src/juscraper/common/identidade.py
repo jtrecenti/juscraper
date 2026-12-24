@@ -88,6 +88,8 @@ _FILTROS_DO_EPROC_2G = dict.fromkeys(("assunto_eproc", "classe_eproc", "orgao_ju
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
+    # O TJSC não tinha filtro de tipo até a #1332: vinham todos.
+    ("TJSC", "cjsg"): {"tipo_documento": None},
     # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`.
     ("TJRO", "cjsg"): {"tipo": ["EMENTA"]},
     # Os filtros do eproc do TJSP, que a 0.7.0 não tinha; o schema público os leva também à pasta do eSAJ.
@@ -97,6 +99,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
     # O ``diretorio`` dos PDFs das monocráticas do TJRR, que entrou depois da 0.7.0.
     ("TJRR", "cjsg"): {"diretorio": None},
+    # O texto das decisões do TJPR, que entrou depois da 0.7.0.
+    ("TJPR", "cjsg"): {"incluir_inteiro_teor": False},
 }
 
 

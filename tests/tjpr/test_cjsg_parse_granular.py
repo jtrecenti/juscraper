@@ -97,8 +97,13 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
         )
     )
 
-    assert result.columns.tolist() == EXPECTED_COLUMNS
-    assert result.dtypes.astype(str).to_dict() == dict.fromkeys(EXPECTED_COLUMNS, "object")
+    colunas = [*EXPECTED_COLUMNS, "id_documento", "tipo_decisao", "url_documento"]
+    assert result.columns.tolist() == colunas
+    assert result.dtypes.astype(str).to_dict() == dict.fromkeys(colunas, "object")
+    # Sem o ``<input>`` ou sem o link da decisão, as colunas dela saem vazias.
+    assert result["id_documento"].tolist() == ["link-id", "div-id", None, None, None]
+    assert result[["tipo_decisao", "url_documento"]].isna().all().all()
+    result = result[EXPECTED_COLUMNS]
     assert result.shape == (5, 5)
     assert result.loc[0].to_dict() == {
         "processo": "0000001-11.2024.8.16.0001",

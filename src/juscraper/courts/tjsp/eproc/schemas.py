@@ -8,10 +8,9 @@ São as bases dos schemas públicos do ``cjpg`` e do ``cjsg`` do TJSP
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from ....common.opcoes import PELO_NOME_DA_OPCAO
 from ....schemas import (
@@ -24,7 +23,7 @@ from ....schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ....schemas.cjsg import OutputCJSGBase
+from ....schemas.cjsg import OutputCJPGBase, OutputCJSGBase
 
 _CAMPOS_COMUNS = {
     "assunto_eproc": "assunto_principal",
@@ -94,18 +93,11 @@ class InputCJSGEprocTJSP(
     )
 
 
-class OutputCJPGEprocTJSP(OutputRelatoriaMixin):
-    """Colunas das linhas do eproc em :meth:`TJSPScraper.cjpg`."""
+class OutputCJPGEprocTJSP(OutputCJPGBase, OutputDataPublicacaoMixin):
+    """Colunas das linhas do eproc em :meth:`TJSPScraper.cjpg`; ``inteiro_teor`` é o campo "DECISÃO" do portal."""
 
-    processo: str
     id_jurisprudencia: str | None = None
-    classe: str | None = None
     tipo_documento: str | None = None
-    data_julgamento: date | None = None
-    data_publicacao: date | None = None
-    decisao: str | None = None
-
-    model_config = ConfigDict(extra="allow")
 
 
 class OutputCJSGEprocTJSP(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

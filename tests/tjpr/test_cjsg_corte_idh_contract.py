@@ -22,7 +22,10 @@ from juscraper.courts.tjpr.parse import cjsg_parse
 from tests._helpers import load_sample, urls_enviadas
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 
-COLUNAS_TJ = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
+COLUNAS_TJ = [
+    "processo", "orgao_julgador", "relator", "data_julgamento", "ementa",
+    "id_documento", "tipo_decisao", "url_documento",
+]
 COLUNAS_COM_CORTE_IDH = [*COLUNAS_TJ, "fonte", "caso"]
 # Linhas da Corte IDH truncadas em "Leia mais.." nas páginas 1 e 2 de
 # "dano moral"; as de id 114, 25, 18, 103 e 9 já trazem a ementa inteira.

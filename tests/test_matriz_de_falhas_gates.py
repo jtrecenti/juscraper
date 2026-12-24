@@ -62,13 +62,13 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     ),
     "core/exceptions.py:importando_extra": "traduz o ImportError do extra em ExtraAusenteError, que propaga",
     "utils/varios_tribunais.py:um_tribunal_por_vez": (
-        "jus.cjsg, jus.cpopg e jus.cposg: cada tribunal é um portal à parte, e a falha de um (também a que a "
-        "matriz propaga ou encerra, como o extra ausente e o bloqueio anti-bot) não vale para os outros; todas "
-        "sobem juntas no ColetaParcialError do fim, com o parcial"
+        "jus.cjsg, jus.cjpg, jus.cpopg e jus.cposg: cada tribunal é um portal à parte, e a falha de um (também a "
+        "que a matriz propaga ou encerra, como o extra ausente e o bloqueio anti-bot) não vale para os outros; "
+        "todas sobem juntas no ColetaParcialError do fim, com o parcial"
     ),
     "utils/varios_tribunais.py:lido": (
-        "jus.cjsg, jus.cpopg e jus.cposg: a leitura do parcial de um tribunal que falha vira nota no erro dele e "
-        "resultado vazio, para não levar as tabelas dos outros tribunais"
+        "jus.cjsg, jus.cjpg, jus.cpopg e jus.cposg: a leitura do parcial de um tribunal que falha vira nota no "
+        "erro dele e resultado vazio, para não levar as tabelas dos outros tribunais"
     ),
     "core/exceptions.py:ColetaParcialError._atributos_para_pickle": (
         "a cópia do pickle guarda a falha da leitura e a relança no acesso a .resultado"
@@ -235,8 +235,11 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
         "a primeira já está na pasta, e o aviso das decisões que faltam cobra a diferença"
     ),
     "courts/stm/schemas.py:InputListarSessoesSTM._converter_datas": "validação de datas da entrada, antes de pedir",
+    "utils/varios_tribunais.py:_classes": (
+        "recusa das siglas de jus.cjsg e jus.cjpg antes de qualquer pedido, juntada num ValueError só"
+    ),
     "utils/varios_tribunais.py:_conferir_nos_schemas": (
-        "validação da chamada de jus.cjsg pelo schema de cada tribunal, antes de qualquer pedido"
+        "validação da chamada de jus.cjsg e jus.cjpg pelo schema de cada tribunal, antes de qualquer pedido"
     ),
 }
 """``except`` estreitos que capturam uma base de :data:`ENGOLIDOS` em volta de código do pacote, com o motivo."""

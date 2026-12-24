@@ -221,7 +221,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 - **TSE.** A busca sem a verificação anti-robô (um token do hCaptcha, de uso único), ou com um token já usado, volta com sinal de sucesso, contagem zero, lista vazia e a mensagem "Falha na verificação antirrobô." num campo que a tela não mostra como erro (22/12/2026). O juscraper gera um token novo por página num Chrome comum e, se a recusa se repete, interrompe a coleta com erro ([#378](https://github.com/jtrecenti/juscraper/issues/378)). Como o token é de uso único, o pedido que volta com erro do servidor (HTTP 429 ou 5xx) não é reenviado igual: o servidor pode ter gasto o token antes de falhar, e o mesmo pedido voltaria recusado pelo antirrobô. O juscraper repete a página com um token novo e, se o erro persiste, interrompe a coleta com um erro que diz que a falha foi do servidor.
 - **TJMS.** A consulta de processos de 1º grau sem a verificação anti-robô (um token do reCAPTCHA v3, de uso único, e um código que o portal dá à sessão) devolve o formulário da busca, sem o processo, às vezes com o aviso "ocorreu um problema de validação" e às vezes sem aviso nenhum. O código pedido numa sessão não vale em outra. A verificação dá uma nota ao navegador e a nota cai com a pressa: em 23/12/2026, num Chrome comum, 40 de 40 buscas com 4 s entre elas deram certo, e 1 de 10 em rajada. O juscraper gera um token por busca num Chrome comum, no máximo um a cada 3 s, tenta outro quando o portal recusa e, se a recusa se repete, interrompe a coleta com o motivo `captcha_esgotado`.
 - **TJTO.** Depois de cerca de 7 buscas seguidas, o firewall (o filtro de acesso que protege o site) responde com uma página vazia. O inteiro teor das decisões conta junto com as buscas: em 24/12/2026, com 2 minutos entre os pedidos, o 6º pedido de inteiro teor do mesmo IP já recebeu a página vazia. O inteiro teor que o portal não conhece também volta como página vazia, mas com sinal de sucesso.
-- **STM e TJSC.** Servem a página de bloqueio ("Request Rejected" no STM; "Verificação de segurança", com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador.
+- **STM e TJSC.** Servem a página de bloqueio ("Request Rejected" no STM; "Verificação de segurança", com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador. No inteiro teor, o TJSC também responde com sinal de sucesso quando não entrega o documento: "Conteúdo Indisponível", para decisões que a própria busca lista, e "Falha no processamento da solicitação", para o código que não conhece (24/12/2026).
 - **TJRS e TJMG.** O erro do motor de busca vem dentro de uma resposta de sucesso. No TJMG, toda busca sem data respondia "ORA-20000: Oracle Text error", em 8 de 8 tentativas (novembro de 2026).
 - **TJRO.** Desde 30/11/2026, o firewall responde com a página "STIC - Página Bloqueada" ("Seu acesso a esta página foi bloqueado por suspeita de robotização"), também com sinal de sucesso, a todo programa que não se apresenta como navegador. O programa que se apresenta como navegador passa, mas depois de cerca de 30 consultas em um minuto a conexão inteira fica bloqueada por 4 a 5 minutos, inclusive para quem usa o site no navegador. Depois do primeiro bloqueio, 6 consultas espaçadas bastaram para bloquear de novo, mesmo após 15 minutos de pausa. O limite continuava baixo 4 horas depois: a 6ª consulta, com 3 segundos entre elas, foi bloqueada (18/12/2026). Em 16/12/2026, quem se apresentava como navegador sem os demais dados que a página do tribunal envia recebeu, também com sinal de sucesso, uma página que só um navegador consegue resolver (um desafio em JavaScript), no lugar dos resultados; dois dias depois, o mesmo pedido recebia os resultados.
 - **TJPI.** A busca sem termo volta com sinal de sucesso e só a moldura da página: sem resultados e sem o aviso de "nenhum resultado".
@@ -400,6 +400,16 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 *Fonte:* [#1328](https://github.com/jtrecenti/juscraper/issues/1328) (sondagens de 24/12/2026). O juscraper entrega essas linhas com a `ementa` vazia e o `inteiro_teor` nulo.
 
+### Decisão na lista, sem o texto e sem o arquivo
+
+**O que o sistema faz.** Na busca de jurisprudência do TJPR, as decisões em segredo de justiça aparecem na lista, com processo, relator, órgão julgador e data, mas a página delas não traz o texto nem o arquivo. Parte das decisões de 1998 também vem com o espaço do texto vazio, sem aviso. Em 24/12/2026, de 40 decisões da busca "recurso" em cada um de 9 anos, de 1998 a 2026, 32 das 360 estavam em segredo e 25, todas de 1998, tinham o texto vazio. O arquivo original (PDF ou ZIP) só apareceu nas decisões de 2012 em diante, e não nas de 1998, 2004 e 2008.
+
+**Por que passa despercebido.** A linha entra na contagem como as demais, quase sempre com a ementa. A lista marca "Segredo de Justiça" na linha, mas não diz que o texto falta, e nas de 1998 com o texto vazio não há marca nenhuma.
+
+**O efeito na pesquisa.** A falta de texto não é aleatória: na busca "guarda compartilhada", 92 das 94 primeiras decisões vinham sem o texto. Em temas de família, quem lê só as decisões com texto lê uma fração pequena e nada representativa delas.
+
+*Fonte:* [#1333](https://github.com/jtrecenti/juscraper/issues/1333) (sondagens de 24/12/2026). O juscraper entrega essas linhas com o `inteiro_teor` nulo e, ao baixar o arquivo, marca `nao_encontrado`.
+
 ### Movimentações atrás de um botão
 
 **O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.
@@ -509,6 +519,30 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.
 
 *Fonte:* [#1301](https://github.com/jtrecenti/juscraper/pull/1301) (medição de 23/12/2026) e [#1325](https://github.com/jtrecenti/juscraper/issues/1325) (o texto das decisões do eproc, 24/12/2026). O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna `inteiro_teor`.
+
+### Decisões que a busca na ementa não mostra
+
+**O que o sistema faz.** O formulário de jurisprudência do TJSC deixa escolher entre procurar na ementa e procurar no inteiro teor, e tem um filtro com 11 tipos de documento, de acórdãos a sentenças. As decisões monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa. Na busca pela ementa, eles não aparecem, mesmo quando o tipo é escolhido no filtro.
+
+**Por que passa despercebido.** O filtro aceita o tipo e responde com sucesso, com poucas decisões ou com "0 documentos encontrados", igual à busca que de fato não achou nada.
+
+**O efeito na pesquisa.** Quem procura monocráticas na ementa conclui que há poucas, quase todas antigas. Decisões com a palavra "direito", medidas em 24/12/2026:
+
+| Tipo de documento | Busca na ementa | Busca no inteiro teor |
+| --- | ---: | ---: |
+| Acórdãos do Tribunal de Justiça | 707.645 | 2.239.149 |
+| Decisões Monocráticas do Tribunal de Justiça | 13.344 | 981.883 |
+| Despachos/Decisões da Vice-Presidência | 0 | 186.293 |
+| Acórdãos das Turmas Recursais | 94.614 | 273.117 |
+| Decisões Monocráticas das Turmas Recursais | 0 | 48.777 |
+| Acórdãos das Turmas de Uniformização | 397 | 1.028 |
+| Decisões Monocráticas das Turmas de Uniformização | 0 | 397 |
+| Acórdãos do Conselho da Magistratura | 495 | 1.782 |
+| Sentenças | 0 | 77.583 |
+| Despachos/Decisões do Primeiro Grau | 0 | 152.308 |
+| Termos de Audiência do Primeiro Grau | 0 | 3.825 |
+
+*Fonte:* [#1332](https://github.com/jtrecenti/juscraper/issues/1332). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela.
 
 ### Resposta que pesa mais que o conteúdo
 
