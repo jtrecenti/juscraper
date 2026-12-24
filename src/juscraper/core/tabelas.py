@@ -77,8 +77,9 @@ def coerce_iso_date_columns(df: pd.DataFrame, cols: list[str], *, com_hora: bool
     Args:
         df: DataFrame alvo.
         cols: Nomes de coluna candidatas a normalizar.
-        com_hora: Lê também o ISO com hora, que fica de fora (:func:`ler_data_iso`);
-            para guardá-la, :func:`coerce_iso_date_and_datetime_columns`.
+        com_hora: Lê também o ISO com hora, que fica de fora (:func:`ler_data_iso`;
+            com fuso, o dia é o de Brasília); para guardá-la,
+            :func:`coerce_iso_date_and_datetime_columns`.
 
     Returns:
         O próprio ``df``.
@@ -101,11 +102,16 @@ def _dia_e_hora(coluna: pd.Series, ler: _LerDataEHora) -> tuple[pd.Series, pd.Se
     return pd.Series(dias, index=coluna.index, dtype="object"), pd.Series(horas, index=coluna.index)
 
 
+def _coluna_da_hora(col: str) -> str:
+    """A ``data_hora*`` de uma coluna de data: ``data`` dá ``data_hora``; ``data_x`` e ``dt_x``, ``data_hora_x``."""
+    return "data_hora" + (col.removeprefix("data") if col.startswith("data") else col.removeprefix("dt"))
+
+
 def _separar_data_e_hora(df: pd.DataFrame, cols: list[str], ler: _LerDataEHora) -> pd.DataFrame:
-    """Lê cada coluna ``data*`` das ``cols``: o dia nela e a data com a hora na ``data_hora*`` ao lado."""
+    """Lê cada coluna ``data*`` ou ``dt_*`` das ``cols``: o dia nela e a data com a hora na ``data_hora*`` ao lado."""
     for col in (col for col in cols if col in df.columns):
         df[col], horas = _dia_e_hora(df[col], ler)
-        coluna_da_hora = "data_hora" + col.removeprefix("data")
+        coluna_da_hora = _coluna_da_hora(col)
         if coluna_da_hora in df.columns:
             df[coluna_da_hora] = horas
         else:
@@ -132,10 +138,12 @@ def coerce_br_date_and_datetime_columns(df: pd.DataFrame, cols: list[str]) -> pd
 
 
 def coerce_iso_date_and_datetime_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
-    """Lê as colunas ``AAAA-MM-DD[THH:MM[:SS[.fff]]]``: o dia em ``date`` e a data com a hora na ``data_hora*`` ao lado.
+    """Lê as colunas ``AAAA-MM-DD[THH:MM[:SS[.fff]][fuso]]``: o dia em ``date`` e a data com a hora ao lado.
 
     Como :func:`coerce_br_date_and_datetime_columns`, com a regra de
-    :func:`ler_data_e_hora_iso`: a hora com fuso fica de fora (``NaT``).
+    :func:`ler_data_e_hora_iso`: com fuso (``Z``, ``-03:00``), o dia e a hora
+    saem no horário de Brasília, sem fuso. A data com a hora vai para a
+    ``data_hora*`` (``dt_juntada`` dá ``data_hora_juntada``).
 
     Args:
         df: DataFrame alvo.

@@ -1,6 +1,7 @@
 """Schemas do ``cjsg`` do TJRN."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
@@ -154,6 +155,8 @@ class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     colegiado: str | None = None
     tipo_decisao: str | None = None
+    data_hora_julgamento: datetime | None = None
+    data_hora_publicacao: datetime | None = None
     inteiro_teor: str | None = None
     sistema: str | None = None
     sigiloso: bool | str | None = None

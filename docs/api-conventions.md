@@ -309,6 +309,9 @@ incluem as duas pontas e cobrem dias inteiros:
   medidos ao vivo e registrados junto do código.
 - O STM divide os dias pelo horário UTC, como o próprio formulário de busca
   dele faz.
+- No TJDFT, no TJES e no TJRN, a API compara o dia em UTC do instante que
+  guarda, e a tabela traz o dia de Brasília: o registro das 21:00 às 23:59 de
+  Brasília entra na janela do dia seguinte e sai com o próprio dia.
 - No PDPJ, `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são data e
   hora (`yyyy-MM-dd'T'HH:mm:ss.SSS`) enviadas como foram escritas. Para
   cobrir um dia inteiro, escreva a hora final por extenso.
@@ -481,9 +484,9 @@ A mudança acima vale também para as demais colunas de data, que saíam em
 texto (`"28/11/2026"`, `"2026-11-28"`, `"14/03/2026 13:56:28"`). Cada nome tem
 um tipo só em toda a biblioteca: `data` e `data_*` saem em `date`, e, onde a
 fonte dá a hora, ela vem numa coluna nova, `data_hora` ou `data_hora_*`, em
-`datetime` (sem fuso, como a fonte a mostra). `date` e `datetime` não se
-comparam, e a junção de tabelas de tribunais diferentes pela mesma coluna
-dependia disso.
+`datetime` (sem fuso, como a fonte a mostra; a hora com fuso, no horário de
+Brasília, como abaixo). `date` e `datetime` não se comparam, e a junção de
+tabelas de tribunais diferentes pela mesma coluna dependia disso.
 
 | Tribunal | Método | Coluna em `date` | Coluna nova em `datetime` |
 | --- | --- | --- | --- |
@@ -495,6 +498,9 @@ dependia disso.
 | TRF6 | `cpopg`, `cpopg_parse` | `data_autuacao`; `data` da lista `movimentacoes` | `data_hora_autuacao`; `data_hora` da lista, que era o texto |
 | TJPE | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
 | TJMT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
+| TJRN | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
+| TJES | `cjsg`, `cjsg_parse`, `cjpg`, `cjpg_parse` | (já em `date`) | `data_hora_juntada` |
+| TJDFT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
 | STM | `listar_processos` | `data_autuacao` (era `datetime`) | `data_hora_autuacao` |
 | STM | `movimentacoes` | `data` (era `datetime`) | `data_hora` |
 | PDPJ | `cpopg`, `pesquisa` | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento` | `data_hora_*` de cada uma |
@@ -542,6 +548,37 @@ basicos["distribuicao"] = texto.where(tipo.isna(), texto + " - " + tipo)
 
 No STM, o `datetime` que saía em `data_autuacao` e em `data` das
 movimentações está em `data_hora_autuacao` e `data_hora`.
+
+### Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)
+
+Onde a API grava a hora com fuso (`2026-11-20T01:30:40.805Z`, em UTC, ou
+`2017-07-19T00:00:00-04:00`), a data e a hora saem no horário de Brasília
+(`America/Sao_Paulo`, com o horário de verão de cada ano, até 2019), sem fuso.
+Na 0.7.0, a data era o dia em UTC: das 21:00 às 23:59 de Brasília, o dia
+seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.
+
+| Tribunal | Coluna em `date` cujo dia muda | Coluna em `datetime` |
+| --- | --- | --- |
+| TJRN | `data_publicacao`; `data_julgamento` no 2º grau | `data_hora_publicacao`, `data_hora_julgamento` |
+| TJES | `dt_juntada` | `data_hora_juntada` |
+| TJDFT | `data_publicacao` | `data_hora_publicacao` |
+| TJMT | `data_julgamento`, `data_publicacao`, quando gravadas com fuso | `data_hora_julgamento`, `data_hora_publicacao` |
+
+A meia-noite de Brasília escrita em UTC (`T03:00:00Z`, ou `T02:00:00Z` no
+horário de verão), como gravam o TJRS, o TJBA, o TJDFT e os cores legados do
+TJES, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
+UTC (ver "Filtros de data"). No TJRN, a assinatura sem hora (1º grau) é o dia
+em UTC, e `data_julgamento` pode vir um dia depois de `data_publicacao` na
+mesma linha. Para ter o dia em UTC da 0.7.0 no TJRN, no TJES e no TJDFT,
+refaça a conta a partir da hora, onde ela há (no TJMT, a hora sem fuso é a
+que a API grava, e não a de Brasília):
+
+```python
+# A hora repetida no fim do horário de verão (23:00 às 23:59) sai NaT, e fica o dia da coluna.
+hora = df["data_hora_publicacao"].dt.tz_localize("America/Sao_Paulo", ambiguous="NaT")
+dia_em_utc = hora.dt.tz_convert("UTC").dt.date
+df["dia_em_utc"] = dia_em_utc.where(hora.notna(), df["data_publicacao"])
+```
 
 Com `retomada=`, as tabelas gravadas por uma versão anterior continuam no
 tipo antigo e sem as colunas `data_hora*`. Para ter a coluna num tipo só,
