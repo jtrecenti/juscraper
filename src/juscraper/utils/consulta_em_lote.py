@@ -26,6 +26,7 @@ from juscraper.core.failures import (
     MOTIVOS_QUE_ENCERRAM,
     capturar_falha_do_item,
     exemplos_do_aviso,
+    motivo_de_varios_pedidos,
 )
 from juscraper.core.intervalo import IntervaloEntrePedidos
 
@@ -262,15 +263,15 @@ class LoteEncerradoError(RuntimeError):
 
 
 def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> str | None:
-    """O motivo que a pasta guarda para o item: o primeiro da coluna de falha da tabela, se houver, ou o da consulta.
+    """O motivo que a pasta guarda para o item: o da coluna de falha da tabela, se houver, ou o da consulta.
 
+    Das linhas com motivos diferentes, vale o de :func:`~juscraper.core.failures.motivo_de_varios_pedidos`.
     O parse acrescenta motivo, não apaga. Do item com várias tabelas, vale a primeira.
     """
     tabela = _primeira_tabela(tabelas)
     if COLUNA_MOTIVO_FALHA not in tabela.columns:
         return motivo
-    motivos = tabela[COLUNA_MOTIVO_FALHA].dropna()
-    return str(motivos.iloc[0]) if len(motivos) else motivo
+    return motivo_de_varios_pedidos(*tabela[COLUNA_MOTIVO_FALHA].dropna().astype(str)) or motivo
 
 
 def _primeira_tabela(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame]) -> pd.DataFrame:
