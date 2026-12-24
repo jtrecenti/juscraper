@@ -13,7 +13,13 @@ from urllib.parse import urljoin
 
 from juscraper.common.cnj import clean_cnj, format_cnj
 from juscraper.common.opcoes import Opcao, Opcoes
-from juscraper.core.download import RespostaSemPdfError, gravar_arquivo, mensagem_sem_pdf, tem_cabecalho_pdf
+from juscraper.core.download import (
+    COLUNA_CAMINHO_INTEIRO_TEOR,
+    RespostaSemPdfError,
+    gravar_arquivo,
+    mensagem_sem_pdf,
+    tem_cabecalho_pdf,
+)
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -44,7 +50,6 @@ from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import (
     _ACORDAOS,
     _MONOCRATICAS,
-    COLUNA_CAMINHO_INTEIRO_TEOR,
     ID_DOS_PDFS,
     _parse_result_div,
     cjsg_parse_manager,

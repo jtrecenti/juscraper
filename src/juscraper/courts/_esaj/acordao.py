@@ -54,7 +54,7 @@ from ...common.caminhos import safe_path_component
 from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, format_cnj
 from ...common.datas import ler_data_br, ler_data_usuario
-from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
+from ...core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
     MOTIVO_NAO_ENCONTRADO,
@@ -79,9 +79,6 @@ from .processo import (
 from .schemas import InputBaixarAcordaosEsaj
 
 logger = logging.getLogger("juscraper._esaj.acordao")
-
-COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna que os downloads de acórdão em lote acrescentam, nas duas rotas (movimentação e ``cd_acordao``)."""
 
 
 class AcordaoIndisponivelError(_RecriaSemInit, ErroComMotivo):
