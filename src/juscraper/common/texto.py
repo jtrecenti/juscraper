@@ -345,8 +345,7 @@ def texto_em_linhas(texto: str | None) -> str | None:
         texto: Texto puro. ``None``/string vazia são retornados sem alteração.
 
     Returns:
-        O texto com um parágrafo por linha (``""`` se só havia espaços), ou o
-        input quando vazio/``None``.
+        O texto com um parágrafo por linha (``""`` se só havia espaços), ou o input quando vazio/``None``.
 
     Examples: Exemplo
         >>> texto_em_linhas("EMENTA:  DANO\r\n   \n<https://x.jus.br> &sect 1")
