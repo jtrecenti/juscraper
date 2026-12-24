@@ -1,5 +1,6 @@
 """Granular tests (offline) para helpers do agregador Falcao."""
 
+import math
 from typing import NamedTuple
 
 import pytest
@@ -186,6 +187,16 @@ def test_ementa_do_sample_sem_tags():
     ementas = [d["ementa"] for d in docs if d["ementa"]]
     assert ementas
     assert not any("<" in e and ">" in e for e in ementas)
+
+
+def test_score_nan_em_texto_sai_como_numero():
+    """Na ordenação por data, o backend manda ``score: "NaN"``, que sai ``NaN`` (número), como o ausente."""
+    docs = parse_documentos(_sample("acordaos", "menos_recente_marco_2024"), "acordaos")
+    relevantes = parse_documentos(_sample("acordaos"), "acordaos")
+
+    assert docs
+    assert all(isinstance(d["score"], float) and math.isnan(d["score"]) for d in docs)
+    assert all(isinstance(d["score"], float) and d["score"] > 0 for d in relevantes)
 
 
 @pytest.mark.parametrize("colecao", ["acordaos", "sentencas", "precedentes"])

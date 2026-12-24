@@ -52,9 +52,15 @@ def cjsg_tabela(registros: list) -> pd.DataFrame:
     A API grava o instante em UTC (``2026-11-14T00:56:36.000Z``), e a data sai no
     horário de Brasília. ``dataPublicacao`` traz às vezes a hora, que sai em
     ``data_hora_publicacao``; ``dataJulgamento`` é a meia-noite de Brasília, sem
-    hora a guardar. A busca sem resultado traz só as colunas canônicas.
+    hora a guardar. Os códigos (``codigo*``) saem em ``Int64``, vazios onde a
+    API não os traz. A busca sem resultado traz só as colunas canônicas.
     """
     df = tabela(cjsg_parse(registros), _COLUNAS_CANONICAS)
     coerce_iso_date_columns(df, ["data_julgamento"], com_hora=True)
     coerce_iso_date_and_datetime_columns(df, ["data_publicacao"])
+    # A API manda o ``codigoClasseCnj`` ora em número, ora em texto, na mesma resposta (em 24/12/2026, na busca
+    # "enfiteuse", 9 dos 13 acórdãos em texto), e ``df.codigoClasseCnj == 198`` perderia as linhas em texto; a
+    # monocrática sem o código faria a coluna virar ``float``. Código que não for número sai vazio, como no TJRO.
+    for coluna in [coluna for coluna in df.columns if coluna.startswith("codigo")]:
+        df[coluna] = pd.to_numeric(df[coluna], errors="coerce").astype("Int64")
     return df
