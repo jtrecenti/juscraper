@@ -265,3 +265,15 @@ def test_cjsg_parse_manager_warns_when_class_span_is_missing():
 
     assert df["processo"].tolist() == ["0000.14.36.787202-3"]
     assert "classe" not in df.columns
+
+
+def test_ementa_mantem_o_texto_escapado_do_inicio():
+    """O ``&lt;`` do começo da ementa não vira tag nem some com o texto até o ``>``."""
+    html = load_sample("tjsc", "cjsg/single_page.html", encoding="latin-1")
+    abertura = 'id="campo-completo-321785499364998517185392115822-EMENTA">'
+    assert html.count(abertura) == 1
+    citacao = "Disponível em &lt;https://www.tjsc.jus.br&gt;. Acesso em 1º/12/2026. "
+
+    df = cjsg_parse_manager([html.replace(abertura, abertura + citacao)])
+
+    assert df["ementa"].iloc[0].startswith("Disponível em <https://www.tjsc.jus.br>. Acesso em 1º/12/2026.")

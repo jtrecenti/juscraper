@@ -93,3 +93,15 @@ def test_sem_a_aba_ativa_o_rodape_decide_a_coluna(sample, coluna, vazia):
 
     assert tabela[coluna].notna().all()
     assert tabela[vazia].isna().all()
+
+
+def test_texto_escapado_do_inicio_nao_some():
+    """O ``&lt;`` do começo de ``div.content_ementa`` não vira tag nem some com o texto até o ``>``."""
+    html = load_sample("tjto", "cjsg/decisoes_single_page.html")
+    abertura = 'id="content_b38943196c84633d6e61389335437366" readonly="">'
+    assert html.count(abertura) == 1
+    citacao = "Disponível em &lt;https://jurisprudencia.tjto.jus.br&gt;. "
+
+    tabela = cjsg_parse_manager([html.replace(abertura, abertura + citacao)])
+
+    assert tabela["inteiro_teor"].iloc[0].startswith("Disponível em <https://jurisprudencia.tjto.jus.br>.")
