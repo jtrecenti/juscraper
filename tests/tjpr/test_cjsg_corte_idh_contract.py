@@ -205,10 +205,7 @@ def test_cjsg_download_recusa_incluir_corte_idh():
 
 
 def test_busca_vazia_com_a_corte_idh_traz_fonte_e_caso():
-    """Com ``incluir_corte_idh``, a busca vazia também traz ``fonte`` e ``caso``, que toda linha traz.
-
-    Sem a Corte IDH, a busca vazia fica com ``tests/test_contrato_colunas_busca_vazia.py``.
-    """
+    """Com ``incluir_corte_idh``, a busca vazia também traz ``fonte`` e ``caso``, que toda linha traz."""
     vazia = cjsg_parse([load_sample("tjpr", "cjsg/no_results.html")], incluir_corte_idh=True)
 
     assert vazia.empty

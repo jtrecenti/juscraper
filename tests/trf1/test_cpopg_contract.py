@@ -163,7 +163,6 @@ def test_parse_diz_quais_tipos_recebeu_no_lugar_dos_envelopes() -> None:
 
 
 def test_construtor_guarda_a_sigla() -> None:
-    """O ``sleep_time`` padrão e o passado ficam com ``tests/test_sleep_time_configuravel.py``."""
     assert jus.scraper("trf1").tribunal_name == "TRF1"
 
 
@@ -189,12 +188,12 @@ def test_recusa_limite_de_renovacoes_do_portal_antigo() -> None:
 
 
 def test_cpopg_kwargs_desconhecidos() -> None:
-    """Kwarg desconhecido levanta ``TypeError``; o posicional a mais, ``tests/test_filtros_so_nomeados.py``."""
+    """Kwarg desconhecido levanta ``TypeError``."""
     assert_unknown_kwarg_raises(jus.scraper("trf1").cpopg, "filtro_inexistente", CNJ_NORMAL)
 
 
 def test_perfis_http_sem_retry_de_rede() -> None:
-    """O TRF1 respondeu sem travar: sem nova tentativa de rede (padrão do core); o timeout, no teste dos perfis."""
+    """A API do TRF1 responde JSON, e nenhum perfil tenta de novo na falha de rede (padrão do core)."""
     perfis = TRF1Scraper.perfis_http
     assert perfis["api"].expect_json
     assert not perfis["api"].retry_on_timeout

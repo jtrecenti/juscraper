@@ -72,8 +72,8 @@ def test_item_vazio_na_lista_e_recusado(schema: type[BaseModel], campo: str):
         for valor in ([item, " "], [item, None], [item, float("nan")], [item, pd.NA]):
             with pytest.raises(ValidationError, match=mensagem):
                 _valida(schema, campo, valor)
-        # Do conjunto, o campo de inteiros recusa o " " pelo tipo, antes de montar a lista.
-        de_texto = isinstance(getattr(_valida(schema, campo, [item]), campo)[0], str)
+        # Do conjunto, o campo sem texto (de inteiros) recusa o " " pelo tipo, antes de montar a lista.
+        de_texto = any(_tem_str(t) for t in _tipos_de_entrada(schema.model_fields[campo]))
         with pytest.raises(ValidationError, match=mensagem if de_texto else None):
             _valida(schema, campo, {item, " "})
 
