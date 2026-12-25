@@ -17,6 +17,7 @@ import requests
 from juscraper.courts.tjba.acordao import INTEIRO_TEOR_URL
 from juscraper.courts.tjba.download import FILTER_QUERY, RELATORES_QUERY
 
+from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
@@ -81,8 +82,10 @@ DOCUMENTOS = {
 def capturar_inteiro_teor(session: requests.Session, dest) -> None:
     """Grava as buscas de :data:`DECISOES` e os documentos de :data:`DOCUMENTOS`, sem corte."""
     for filename, processo in DECISOES.items():
-        # Monocrática e acórdão não vêm juntos quando a busca tem termo; sem termo, vêm.
-        _capture(session, dest, _payload("", 0, numeroRecurso=processo), filename)
+        # O acórdão do SAJ escreve "MUNICIPÍO DE JEQUIÉ", que o extrator não reconhece como ente público.
+        with lote_pseudonimizado(ignorar=("MUNICIPÍO", "JEQUIÉ")):
+            # Sem termo, a busca traz também a monocrática do PJe.
+            _capture(session, dest, _payload("", 0, numeroRecurso=processo), filename)
         time.sleep(1)
     for filename, hash_ in DOCUMENTOS.items():
         response = session.get(f"{INTEIRO_TEOR_URL}{hash_}", timeout=60)
