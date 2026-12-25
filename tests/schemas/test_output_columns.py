@@ -93,6 +93,9 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
         )
         for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")
     },
+    ("tjmg", "vinculos"): (
+        "lê os samples do cposg com o CNJ pedido; colunas conferidas em tests/tjmg/test_vinculos_contract.py"
+    ),
     **{
         (sigla, "vinculos"): (
             "lê os samples do cpopg e do cposg com o número pedido, que não está na página; colunas conferidas "

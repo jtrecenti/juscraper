@@ -3,7 +3,8 @@
 Colunas produzidas por :func:`cposg_parse` (uma linha por recurso):
 ``id_cnj``, ``processo``, ``processo_interno``, ``segredo_justica``,
 ``situacao``, ``secretaria``, ``classe``, ``assunto``, ``orgao_julgador``,
-``data_cadastramento``, ``data_distribuicao``, ``partes`` e ``motivo_falha``.
+``data_cadastramento``, ``data_distribuicao``, ``documento_origem``,
+``tipo_documento_origem``, ``principal``, ``partes`` e ``motivo_falha``.
 
 ``partes`` e uma lista de dicts ``{"tipo", "nome", "baixa", "advogados"}``,
 onde ``advogados`` e uma lista de ``{"oab", "nome"}``. ``oab`` vem como o
@@ -24,6 +25,7 @@ from juscraper.core.tabelas import coerce_br_date_columns
 _BLOCK_SEP = re.compile(r'<table width="100%" class="tabela_formulario">')
 _CNJ_RE = re.compile(rf"NUMERA\S*O \S*NICA:\s*({CNJ_FORMATADO})")
 _PARTES_LINK_RE = re.compile(r"proc_partes_advogados2\.jsp\?listaProcessos=(\d{17})")
+_PRINCIPAL_RE = re.compile(r'id="campoPrincipal"[^>]*>\s*<b>\s*Principal')
 _SEGREDO_RE = re.compile(r"segredo de justi", re.IGNORECASE)
 _NOT_FOUND_RE = re.compile(r"Nenhum processo encontrado", re.IGNORECASE)
 
@@ -105,6 +107,9 @@ def parse_resultado(html: str) -> list[dict]:
             "orgao_julgador": _field_by_id(block, "campoCamara"),
             "data_cadastramento": _field_by_label(block, "Data Cadastramento"),
             "data_distribuicao": _field_by_label(block, "Data Distribuição"),
+            "documento_origem": _field_by_label(block, "Documento Origem") or None,
+            "tipo_documento_origem": _field_by_label(block, "Tipo Documento Origem") or None,
+            "principal": None if segredo else _PRINCIPAL_RE.search(block) is not None,
             "_partes_id": link.group(1) if link else None,
         })
     return rows

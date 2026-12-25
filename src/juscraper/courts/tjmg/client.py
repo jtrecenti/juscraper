@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from juscraper.common.cnj import cnj_da_entrada
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
+from juscraper.core.failures import COLUNA_MOTIVO_FALHA
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
 from juscraper.utils.lote import baixar_em_lote
@@ -20,8 +21,11 @@ from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_reto
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import raise_on_extra_kwargs
 
+from ...core.tabelas import juntar_tabelas
+from ...schemas import InputVinculos
 from ...utils.consulta_padrao import Padronizar
 from ...utils.pagination.retomada import OpcoesDaPasta
+from ...utils.vinculos import tabela_de_vinculos
 from .acordao import (
     INTEIRO_TEOR_URL,
     LOTE_ACORDAOS,
@@ -30,7 +34,13 @@ from .acordao import (
     id_da_linha,
     parametros_do_pdf,
 )
-from .cposg_download import PERFIL_CPOSG, avisar_falhas_do_lote, baixar_numeros, falhas_da_tabela
+from .cposg_download import (
+    PERFIL_CPOSG,
+    ConsultaDoTJMG,
+    avisar_falhas_do_lote,
+    baixar_numeros,
+    falhas_da_tabela,
+)
 from .cposg_download import cposg_download as _cposg_download
 from .cposg_parse import cposg_parse as _cposg_parse
 from .download import PERFIL_CJSG
@@ -38,6 +48,15 @@ from .download import cjsg_download as _cjsg_download
 from .padrao import padronizar_cposg
 from .parse import cjsg_parse as _cjsg_parse
 from .schemas import DIGITOS_TJMG, InputBaixarAcordaosTJMG, InputCJSGTJMG, InputCPOSGTJMG
+from .vinculos_parse import vinculos_do_item
+
+_CONSULTA_VINCULOS = ConsultaDoTJMG(
+    nome="vinculos",
+    digitos=(20,),
+    com_partes=False,
+    tabela_do_item=vinculos_do_item,
+    onde_saem_as_falhas=f"Cada uma sai com situacao nao_informado e o motivo em {COLUNA_MOTIVO_FALHA}.",
+)
 
 
 class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
@@ -316,7 +335,6 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 self._request_with_retry,
                 sleep_time=self.sleep_time,
                 retomada=retomada,
-                tabela_do_item=lambda item: _cposg_parse([item]),
             )
 
         pasta = str(
@@ -379,7 +397,11 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 (:data:`~juscraper.core.failures.MOTIVOS_FALHA`). Recurso com
                 ``partes=None`` e ``motivo_falha`` teve a página de partes
                 falhando; sem motivo, está em segredo de justiça
-                (``segredo_justica=True``).
+                (``segredo_justica=True``). ``documento_origem`` é de onde o
+                recurso veio, como o portal escreve: o CNJ do processo, o número
+                antigo dele ou o número TJMG de outro recurso. ``principal`` diz
+                se a página traz a marca "Principal", que sai em todo recurso de
+                que outro dependa (``None`` em segredo de justiça).
 
         Avisos:
             ``UserWarning``: Consulta que falhou, número que o portal não tem ou
@@ -397,3 +419,90 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             >>> advs = df.explode("partes").dropna(subset=["partes"])
         """
         return self.cposg_parse(self._download_cposg(id_cnj, kwargs, "cposg"))
+
+    def vinculos(
+        self,
+        processos: str | Iterable[str],
+        *,
+        retomada: str | Path | None = None,
+    ) -> pd.DataFrame:
+        """Lista os processos ligados a cada número, lidos da consulta de 2º grau: os recursos e o principal deles.
+
+        Faz um pedido por número, o da página de resultado do :meth:`cposg`,
+        sem as de partes. Nada é inferido por partes ou assunto. O que corre só
+        no 1º grau, como o cumprimento de sentença, não aparece. Segue um nível
+        só: para os embargos de um agravo que tem número próprio, chame de novo
+        com o número do agravo.
+
+        Args:
+            processos: Número CNJ (20 dígitos) ou coleção deles; o repetido é
+                consultado uma vez. O número TJMG, de 17 dígitos, não serve aqui.
+            retomada: Pasta da coleta retomável, como no :meth:`cposg`.
+
+        Raises:
+            TypeError: Quando ``processos`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
+            pydantic.ValidationError: Quando o número solto é inválido, antes
+                de qualquer pedido.
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
+                corrompida, tem arquivos alheios ou é usada por outra
+                execução, antes de qualquer pedido. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando um bloqueio para o lote
+                com número por consultar; ``.resultado`` traz a tabela da pasta.
+            TxtcaptchaAusenteError: O portal pede o captcha e o ``txtcaptcha``
+                não está instalado.
+
+        Returns:
+            Uma linha por vínculo, com as mesmas colunas em todo tribunal; todo
+                número pedido aparece. ``situacao`` é ``vinculado`` ou
+                ``nao_informado``, quando a consulta não respondeu (o motivo
+                fica em ``motivo_falha``) ou a página só traz o próprio
+                processo; nunca ``sem_vinculo``, que o portal não declara.
+                ``sentido`` é ``derivado``, no recurso com o número pedido ou
+                cujo "Documento Origem" é ele; ``principal``, no processo de
+                origem do agravo ou de outro que tem número próprio do
+                tribunal; ou ``relacionado``, quando a busca lista o processo de
+                outro número sem dizer a origem (o segredo de justiça).
+                ``tipo`` é ``recurso``, ``cumprimento`` ou ``outro``, só pela
+                classe. ``processo_vinculado`` é o CNJ do outro processo, ou o
+                número antigo do principal, se a página só traz esse. O recurso
+                com o número pedido traz esse mesmo número e se distingue por
+                ``id_vinculado``, o número TJMG (``1.0000.26.149284-7/001``).
+                ``relacao`` é o campo da página, com o tipo do
+                documento de origem, e ``data``, a do cadastramento. As falhas
+                saem também num ``UserWarning``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjmg = jus.scraper("tjmg")
+            >>> df = tjmg.vinculos("5000344-57.2025.8.13.0461")
+            >>> df[["sentido", "tipo", "id_vinculado", "classe"]]
+        """
+        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        # Pelo repr: a entrada inválida da coleção pode ser de qualquer tipo.
+        numeros = list({repr(numero): numero for numero in map(cnj_da_entrada, inp.processos)}.values())
+        sem_consulta = 0
+
+        def baixar(pasta: Retomada | None) -> list[dict]:
+            nonlocal sem_consulta
+            itens, sem_consulta = baixar_numeros(
+                numeros,
+                self._request_with_retry,
+                sleep_time=self.sleep_time,
+                retomada=pasta,
+                consulta=_CONSULTA_VINCULOS,
+            )
+            return itens
+
+        tabela = tabela_da_retomada(
+            baixar_com_retomada(
+                inp, tribunal="TJMG", metodo="vinculos", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar
+            ),
+            lambda itens: juntar_tabelas(map(vinculos_do_item, itens), tabela_de_vinculos([])),
+            tribunal="TJMG",
+            metodo="vinculos",
+        )
+        avisar_falhas_do_lote(
+            falhas_da_tabela(tabela), sem_consulta, "TJMGScraper.vinculos", consulta=_CONSULTA_VINCULOS
+        )
+        return tabela
