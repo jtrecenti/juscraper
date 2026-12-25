@@ -91,57 +91,29 @@ def baixar_com_teto(
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
     """
     primeira, retomada = opcoes.primeira, opcoes.retomada
-    if (decidida := _decidida_na_pasta(busca, paginas, inicio, fim, opcoes)) is not None:  # [] também decide
-        return decidida
+    if retomada is not None:
+        if retomada.tem_divisao:
+            return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
+        if primeira is None and _laco_ja_completo(retomada, busca, paginas):
+            return []
 
     buscar = functools.partial(busca.buscar, inicio, fim)
-    intervalo = IntervaloEntrePedidos.depois_de(primeira)
+    laco = _LacoComum(busca, paginas, IntervaloEntrePedidos.depois_de(primeira))
     dividir = paginas is None and opcoes.auto_chunk
     recusar_alem_do_teto(paginas, busca.teto_do_laco, tribunal=busca.tribunal)  # antes de pedir a página 1 das listas
-    if not dividir and not _le_listas(busca, paginas, primeira):
-        return _LacoComum(busca, paginas, intervalo).baixar_lista(buscar, primeira, retomada)
+    le_listas = busca.listas_da_janela is not None and (primeira is not None or pagina_pedida(paginas, 1))
+    if not dividir and not le_listas:
+        return laco.baixar_lista(buscar, primeira, retomada)
     if primeira is None:
-        primeira = _abrir_busca(busca, buscar, intervalo, retomada, dividir=dividir)
+        primeira = _abrir_busca(busca, buscar, laco.intervalo, retomada, dividir=dividir)
     total = busca.contar_resultados(primeira)
     if dividir and total is not None and busca.passa_do_alcance(total):
         return _iniciar_divisao(busca, inicio, fim, primeira, retomada)
-    listas = _listas_da_busca(busca, primeira, intervalo)  # a recusa do portal precede o erro de contagem ausente
+    listas = laco.ler_listas(primeira)  # a recusa do portal precede o erro de contagem ausente
     if listas is None:
-        return _LacoComum(busca, paginas, intervalo).baixar_lista(buscar, primeira, retomada)
-    laco = _LacoComum(busca, paginas, intervalo, busca.exigir_total(total, "da busca"))
+        return laco.baixar_lista(buscar, primeira, retomada)
+    laco.total_do_indice = busca.exigir_total(total, "da busca")
     return laco.baixar_listas(listas, retomada)
-
-
-def _decidida_na_pasta(
-    busca: BuscaComTeto[_Pagina], paginas: Paginas | None, inicio: str | None, fim: str | None,
-    opcoes: OpcoesDaColeta[_Pagina],
-) -> list[_Pagina] | None:
-    """O que a pasta da retomada já decide: a divisão iniciada segue, e o laço comum completo volta vazio.
-
-    ``None`` sem pasta ou quando ela não decide: a página 1 escolhe entre a divisão e o laço comum.
-    """
-    if (retomada := opcoes.retomada) is None:
-        return None
-    if retomada.tem_divisao:
-        return baixar_dividindo_por_data(busca, inicio, fim, primeira=opcoes.primeira, retomada=retomada)
-    if opcoes.primeira is None and _laco_ja_completo(retomada, busca, paginas):
-        return []
-    return None
-
-
-def _le_listas(busca: BuscaComTeto, paginas: Paginas | None, primeira: object) -> bool:
-    """Se o laço comum passa a página 1 ao gancho de listas: a que quem chamou abriu, ou a que a seleção pede."""
-    return busca.listas_da_janela is not None and (primeira is not None or pagina_pedida(paginas, 1))
-
-
-def _listas_da_busca(
-    busca: BuscaComTeto[_Pagina], primeira: _Pagina, intervalo: IntervaloEntrePedidos
-) -> ListasDaJanela[_Pagina] | None:
-    """As listas que ``busca.listas_da_janela`` lê na página 1 da busca sem divisão; ``None`` sem gancho ou lista."""
-    if busca.listas_da_janela is None:
-        return None
-    pedir = functools.partial(intervalo.pedir, busca.sleep_time)
-    return busca.listas_da_janela(primeira, JanelaDaColeta(None, pedir))
 
 
 def _abrir_busca(
@@ -181,11 +153,7 @@ def _laco_ja_completo(retomada: Retomada, busca: BuscaComTeto, paginas: Paginas 
     filhas = retomada.filhas() if busca.listas_da_janela is not None else None
     if not filhas:
         return False
-    return all(
-        coleta_completa(retomada.parte(chave), paginas, teto)
-        for chave in filhas
-        if chave is not None
-    )
+    return all(coleta_completa(retomada.parte(chave), paginas, teto) for chave in filhas if chave is not None)
 
 
 @dataclass
@@ -248,49 +216,52 @@ class _LacoComum(Generic[_Pagina]):
             ),
         )
 
-    def baixar_listas(self, listas: ListasDaJanela[_Pagina], retomada: Retomada | None) -> list[_Pagina]:
-        if listas.fora:
-            raise ValueError(f"{self.busca.tribunal}: listas_da_janela devolveu 'fora' sem dia subdividido.")
-        if not listas.listas:
-            self._avisar_sem_lista()
-        for lista in listas_do_indice(self.busca, listas.listas, retomada):
-            parte = retomada.parte(lista.chave) if retomada is not None else None
-            self.baixadas.extend(self.baixar_do_indice(lista, parte, varias=len(listas.listas) > 1))
-        return self.baixadas
+    def ler_listas(self, primeira: _Pagina) -> ListasDaJanela[_Pagina] | None:
+        """As listas que ``busca.listas_da_janela`` lê na página 1 da busca; ``None`` sem gancho ou lista."""
+        busca = self.busca
+        if busca.listas_da_janela is None:
+            return None
+        pedir = functools.partial(self.intervalo.pedir, busca.sleep_time)
+        return busca.listas_da_janela(primeira, JanelaDaColeta(None, pedir))
 
-    def _avisar_sem_lista(self) -> None:
-        """Avisa quando o índice sem lista a pedir está no teto: as listas podem ter sido cortadas nele."""
+    def baixar_listas(self, listas: ListasDaJanela[_Pagina], retomada: Retomada | None) -> list[_Pagina]:
+        """As ``paginas`` de cada lista do índice, em sequência."""
         busca, total = self.busca, self.total_do_indice or 0
-        if busca.passa_do_alcance(total):
+        if listas.fora:
+            raise ValueError(f"{busca.tribunal}: listas_da_janela devolveu 'fora' sem dia subdividido.")
+        if not listas.listas and busca.passa_do_alcance(total):  # as listas podem ter sido cortadas no teto
             avisar(
                 f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e o portal só entrega os "
                 f"{busca.alcance} primeiros; nenhum deles está nas listas pedidas, e o resultado sai vazio. Com "
                 f"paginas=None e auto_chunk=True, a busca é dividida por {busca.rotulo} e baixada inteira."
             )
+        for lista in listas_do_indice(busca, listas.listas, retomada):
+            parte = retomada.parte(lista.chave) if retomada is not None else None
+            if not coleta_completa(parte, self.paginas, busca.teto_do_laco):
+                self.baixadas.extend(self.baixar_do_indice(lista, parte))
+        return self.baixadas
 
-    def baixar_do_indice(self, lista: Lista[_Pagina], parte: Retomada | None, *, varias: bool) -> list[_Pagina]:
+    def baixar_do_indice(self, lista: Lista[_Pagina], parte: Retomada | None) -> list[_Pagina]:
         """A página 1 conta a lista. Se falhar, preserva também as listas anteriores."""
         busca = self.busca
-        if parte is not None and coleta_completa(parte, self.paginas, busca.teto_do_laco):
-            return []
 
         def parcial(faltando: list[int], n_baixadas: int, exc: Exception) -> str:
-            return lista.contexto.mensagem(faltando[0], faltando, len(self.baixadas) + n_baixadas, exc)
+            return lista.mensagem(faltando[0], faltando, len(self.baixadas) + n_baixadas, exc)
 
         pagina = 1
         try:
             primeira = self.intervalo.pedir(busca.sleep_time, lista.buscar, 1)
             lida = self._contagem(primeira)
             pagina = menor_pagina(self.paginas)
-            return self.baixar_lista(lista.buscar, primeira, parte, parcial if varias else None, lida)
+            return self.baixar_lista(lista.buscar, primeira, parte, None if lista.unica else parcial, lida)
         except ColetaParcialError:
             raise
         except Exception as exc:
             if pagina == 1 and isinstance(exc, busca.recusas):
                 raise
             if parte is not None:
-                parte.levantar_parcial(exc, lambda: busca.parse([]), f"Parou na lista {lista.contexto.nome}.")
+                parte.levantar_parcial(exc, lambda: busca.parse([]), f"Parou na lista {lista.nome}.")
             else:
-                texto = functools.partial(lista.contexto.mensagem, pagina, None, len(self.baixadas), exc)
+                texto = functools.partial(lista.mensagem, pagina, None, len(self.baixadas), exc)
                 levantar_coleta_parcial(busca.parse, self.baixadas, exc, texto)
             raise
