@@ -66,7 +66,7 @@ MOTIVO_ENTRADA_INVALIDA = "entrada_invalida"
 """A linha de entrada não traz um valor utilizável (número CNJ, data, id de documento).
 
 Em geral, nada foi pedido à fonte; sai também quando é ela que recusa o formato
-do valor (o 400 do JusBR ao id de documento).
+do valor (o 400 da PDPJ ao id de documento).
 """
 
 MOTIVO_SEM_CONSULTA = "sem_consulta"
