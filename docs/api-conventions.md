@@ -2097,7 +2097,8 @@ URL com `casChecked=true`, que entrega o PDF de forma anônima. O método
 manda `casChecked=true` desde o começo, em todos os tribunais desse caminho;
 o TJCE entrega o PDF com ou sem ele.
 
-O `cd_acordao` já identifica um acórdão; por isso, não há escolha por data.
+O `cd_acordao` já identifica a decisão, acórdão ou monocrática; por isso, não
+há escolha por data. O PDF da monocrática também vai para `caminho_acordao`.
 Quando o tribunal responde com uma página HTML em vez do PDF ("Arquivo não
 localizado" para um código desconhecido, ou uma página de captcha ou de
 login), `baixar_acordao` levanta `DocumentoNaoPdfError`, de

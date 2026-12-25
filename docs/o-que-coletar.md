@@ -105,7 +105,7 @@ res = jus.cpopg(["1000149-71.2024.8.26.0346", "0800123-45.2023.4.05.8300"])
 
 A busca de jurisprudência traz a ementa, mas o texto completo (o **inteiro teor**) costuma estar num PDF à parte. Os métodos `baixar_*` baixam esses arquivos para uma pasta do seu computador.
 
-- `baixar_acordao` e `baixar_acordaos` baixam acórdãos (um ou vários).
+- `baixar_acordao` e `baixar_acordaos` baixam acórdãos (um ou vários) e, onde o `cjsg` as traz, decisões monocráticas.
 - `baixar_sentenca` e `baixar_sentencas` baixam sentenças.
 - `baixar_acordaos_por_processo` acha o acórdão ou a monocrática pelo número do processo e pelas datas da decisão.
 - `baixar_inteiro_teor`, no TSE e no STM.
