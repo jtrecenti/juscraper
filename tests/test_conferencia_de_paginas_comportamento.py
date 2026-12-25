@@ -59,6 +59,10 @@ EXCECOES_PAGINA_CHEIA = {
         "nas primeiras, 23/12/2026); o total de páginas é o da divisão, mas a página 1 não vem cheia"
     ),
     "stf": "laço próprio que confere cada página pelo número exato de itens (min(size, total - from)), mais forte",
+    "tjrj": (
+        "a página 1 pode trazer menos de 10 processos, se as 20 decisões da janela dela são de poucos; em toda "
+        "página, menos de 10 linhas com decisão da janela sem linha levanta, no lugar da regra da página cheia"
+    ),
     "tjrr": f"{_SEM_DIVISAO}: o paginador de cada tabela publica o total de páginas, \"(1 of N)\"",
 }
 
