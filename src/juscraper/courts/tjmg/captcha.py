@@ -31,9 +31,10 @@ from typing import TypeVar
 import requests
 
 from juscraper.core.captcha import decifrar_captcha, exigir_txtcaptcha
-from juscraper.core.exceptions import CaptchaEsgotadoError, PaginaInesperadaError
+from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import e_status
 from juscraper.core.http import RequestFn
+from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 
 logger = logging.getLogger("juscraper.tjmg")
 
@@ -45,6 +46,14 @@ STATUS_SESSAO_EXPIRADA = 401
 # Resposta do DWR à validação aceita, nas duas versões: ``('0','0',true)`` no
 # DWR 2 (``www5``) e ``("0","0",true)`` no DWR 3 (``www4``).
 _VALIDO_RE = re.compile(r"""\(\s*["']0["']\s*,\s*["']0["']\s*,\s*true\s*\)""")
+
+_IMAGEM = PaginaEsperada(
+    "TJMG",
+    "captcha",
+    lambda conteudo: not conteudo.lstrip().startswith(b"<"),
+    "a imagem do captcha",
+    "o portal respondeu com uma página no lugar dela",
+)
 
 
 @dataclass(frozen=True)
@@ -75,14 +84,9 @@ class PortalCaptcha:
 
 
 def _imagem(request_fn: RequestFn, portal: PortalCaptcha) -> bytes:
-    """Os bytes de uma imagem nova; a página HTML no lugar dela (portal em manutenção) levanta."""
-    imagem = request_fn("GET", f"{portal.imagem_url}?{time.time()}", perfil=portal.perfil).content
-    if imagem.lstrip().startswith(b"<"):
-        raise PaginaInesperadaError(
-            f"TJMG {portal.perfil}: o portal respondeu com uma página no lugar da imagem do captcha.",
-            tribunal="TJMG", etapa="captcha", url=portal.imagem_url,
-        )
-    return imagem
+    """Os bytes de uma imagem nova, conferidos por :data:`_IMAGEM`."""
+    resposta = request_fn("GET", f"{portal.imagem_url}?{time.time()}", perfil=portal.perfil)
+    return exigir_pagina(resposta.content, _IMAGEM, url=portal.imagem_url)
 
 
 def resolver_captcha(

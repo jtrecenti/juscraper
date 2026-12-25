@@ -88,7 +88,8 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
     raspador resolve de novo e repete o pedido. O ``baixar_acordaos`` e o
     ``baixar_sentencas`` não pedem captcha. Os perfis HTTP ``"cjsg"``,
     ``"cposg"`` e ``"acordao"`` repetem a requisição em timeout, conexão
-    derrubada e status 403, 429 e 5xx, que os portais dão de forma intermitente (#440); ajuste-os com ``politica=``.
+    derrubada e status 403, 429 e 5xx, que os portais dão de forma
+    intermitente (#440); ajuste-os com ``politica=``.
     """
 
     #: Leva a saída do ``cposg`` ao formato comum de ``jus.cposg`` (:mod:`juscraper.utils.consulta_padrao`).
