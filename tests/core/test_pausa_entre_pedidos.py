@@ -114,6 +114,7 @@ INTERVALOS_GUARDADOS: dict[tuple[str, str], str] = {
         "na classe, um por fonte e CAPTCHA: a nota do CAPTCHA e o bloqueio são do navegador e do IP"
     ),
     ("courts/stm/client.py", "_intervalo_inteiro_teor"): "o do inteiro teor, outro servidor (www2 e eproc)",
+    ("courts/tjpb/download.py", "_entre_registros"): "o de uma coleta: os registros pedidos depois de cada página",
     ("courts/tse/client.py", "_intervalo_inteiro_teor"): "na classe: o serviço limita todas as instâncias juntas",
 }
 
