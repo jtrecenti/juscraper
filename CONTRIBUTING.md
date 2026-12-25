@@ -154,6 +154,28 @@ Limites conhecidos:
 - o Chrome que o raspador deixa aberto no fim do processo é fechado sem espera, e a pasta temporária do perfil pode ficar no disco.
 - com a janela minimizada por mais de uns 10 minutos, o Chrome freia os timers da página e o token demora mais (no TJGO, em 24/12/2026, a mediana passou de 2,7 s a 5,1 s, longe da espera de 60 s). As flags `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` e `--disable-background-timer-throttling` evitam o freio, mas não entram enquanto nenhuma coleta perder token por ele: 132 de 132 tokens saíram, com e sem elas (`docs/captcha/tjgo_captcha.md`, "Medição (2026-12-24)").
 
+## Download do inteiro teor
+
+O `baixar_acordao(s)` novo (e o `baixar_inteiro_teor(es)`, o `baixar_sentenca(s)`, o `baixar_peca(s)`) segue o do TJSC (`courts/tjsc/client.py` e `acordao.py`). Está pronto quando:
+
+- [ ] o id da linha é conferido antes do pedido e levanta `EntradaInvalidaError` ou subclasse;
+- [ ] o arquivo vai para `<diretorio ou download_path>/acordaos/<id>.<extensão>`, com o id que distingue o documento também em disco que não separa maiúsculas (o TJPB acrescenta o CRC-32);
+- [ ] o download passa por `baixar_arquivo(destino, pedir)` ou, se só a resposta diz a extensão, por `baixar_com_extensao(pasta, nome, extensoes, pedir)`, de `core/download.py`. `pedir` faz o pedido com a pausa (`self.intervalo_entre_pedidos.pedido(...)`) e só devolve conteúdo conferido: outra resposta levanta erro, e nada é gravado;
+- [ ] o documento que o portal não tem levanta uma exceção com `motivo = MOTIVO_NAO_ENCONTRADO`; a resposta que devia ser PDF e não é, uma `RespostaSemPdfError`; o bloqueio, `BotChallengeBlockedError`;
+- [ ] o lote é um `baixar_em_lote` com o `DownloadEmLote` do tribunal, e os schemas herdam `InputBaixarDoCjsgBase` e `OutputBaixarAcordaosBase` (`schemas/lote.py`);
+- [ ] o contrato offline cobre o arquivo já baixado (sem pedido), cada motivo de falha e a `retomada`, e o método entra nos registros que os gates de `tests/schemas` e `tests/core/test_download_path.py` cobram e nas listas de `retomada` de `docs/api-conventions.md`.
+
+A guarda é `tests/core/test_download.py`: módulo que chama `gravar_arquivo` direto só passa em `GRAVACOES_DE_ARQUIVO`, com o motivo.
+
+Fica de fora, de propósito:
+
+- as exceções de documento não encontrado não têm base comum: cada uma guarda o id num atributo público de nome próprio (`uuid`, `hash`, `id_documento`), e a base só pouparia a linha do `motivo`. Para pegar todas, use `ErroComMotivo` e o `motivo`;
+- o `baixar_acordao_por_processo` do eSAJ confere o destino por conta própria, porque só avisa do empate entre incidentes quando acabou de gravar;
+- o PDF das monocráticas do TJRR leva o sha256 do conteúdo no nome, e não há destino a conferir antes do pedido;
+- as peças de um processo passam por `core/pecas.py`, que registra a falha de cada peça;
+- as entradas do TSE (lista de códigos), do `baixar_sentencas` (`cjpg`) e do `baixar_pecas` do STF (`pecas`) têm outro campo e não herdam `InputBaixarDoCjsgBase`;
+- a pasta e a pausa ficam no client: a pausa muda por tribunal (o TJTO espera 120 s ou mais) e a pasta é uma linha.
+
 ## Política de deprecação
 
 Estágios (por endpoint, parâmetro ou valor aceito; `stable` é o padrão): `experimental` pode mudar sem aviso, com registro no changelog; `stable` só quebra pelo fluxo abaixo; `superseded` tem alternativa recomendada mas segue suportado, sem aviso nem retirada prevista, e precisa passar a `deprecated` antes de sair; `deprecated` funciona e emite `DeprecationWarning` com a alternativa.

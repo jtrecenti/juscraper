@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from juscraper.common.cnj import cnj_da_entrada
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import baixar_pdf
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
 from juscraper.utils.lote import baixar_em_lote
@@ -238,7 +238,7 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 )
             return conteudo_do_pdf(resposta, chave)
 
-        return baixar_pdf(destino, pedir)
+        return baixar_arquivo(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

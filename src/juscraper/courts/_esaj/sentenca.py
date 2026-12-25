@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 
 import pandas as pd
 
-from ...core.download import baixar_pdf
+from ...core.download import baixar_arquivo
 from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
 from .acordao import codigo_da_linha, so_do_esaj
@@ -126,7 +126,7 @@ class EsajSentencaScraper(EsajSearchScraper):
             url = f"{self.BASE_URL}cjpg/obterArquivo.do?{consulta}"
             return pdf_pela_pasta(self._get_espacado, url, self.BASE_URL, codigos["cd_documento"])
 
-        return baixar_pdf(destino, pedir)
+        return baixar_arquivo(destino, pedir)
 
     def baixar_sentencas(
         self, cjpg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

@@ -10,7 +10,7 @@ import requests
 
 from juscraper.common.datas import ler_data_usuario
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
@@ -213,12 +213,13 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         """
         codigo = id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
-        destino = pasta / nome_do_arquivo(codigo)
-        if not arquivo_ja_baixado(destino):
+
+        def pedir() -> bytes:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resposta = self._request_with_retry("GET", url_do_documento(codigo), perfil=PERFIL_ACORDAO)
-            gravar_arquivo(html_do_documento(resposta, codigo).encode(), destino)
-        return str(destino)
+            return html_do_documento(resposta, codigo).encode()
+
+        return baixar_arquivo(pasta / nome_do_arquivo(codigo), pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
