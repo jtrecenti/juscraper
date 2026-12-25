@@ -128,7 +128,7 @@ class OutputCnjConsultaBase(BaseModel):
 
 
 class InputVinculos(RetomadaMixin):
-    """Filtros de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos`."""
+    """Filtros de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos` e do ``vinculos`` dos demais."""
 
     processos: Annotated[
         list[Any],
@@ -147,7 +147,7 @@ class InputVinculos(RetomadaMixin):
 
 
 class OutputVinculos(BaseModel):
-    """Colunas de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos`."""
+    """Colunas de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos` e do ``vinculos`` dos demais."""
 
     # A mesma tabela em todo tribunal: uma linha por processo ligado ao pedido ou, sem nenhum, uma por fonte.
     id_cnj: str | None  # None na linha entrada_invalida da célula vazia

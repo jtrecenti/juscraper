@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 
 import pandas as pd
 
-from ...common.cnj import split_cnj
+from ...common.cnj import comecou_no_tribunal, split_cnj
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.tabelas import juntar_tabelas
@@ -147,18 +147,9 @@ def _e_o_pedido(pagina: _Pagina, id_cnj: str) -> bool:
     """Se a página é a do próprio processo pedido, e não a de um recurso com o número dele."""
     return (
         pagina.numero == id_cnj
-        and _comecou_no_tribunal(id_cnj)
+        and comecou_no_tribunal(id_cnj)
         and id_cnj not in {numero for numero, _ in pagina.principais}
     )
-
-
-def _comecou_no_tribunal(id_cnj: str) -> bool:
-    """Se o número é de processo que começou no tribunal (unidade ``0000``) ou na turma recursal (``9...``).
-
-    É a regra da Resolução CNJ 65/2008 para o campo OOOO. O número dado no 1º grau acompanha o processo no recurso.
-    """
-    orgao: str = split_cnj(id_cnj)["orgao"]
-    return orgao == "0000" or orgao.startswith("9")
 
 
 def _da_busca(pagina: _Pagina, id_cnj: str) -> dict[str, Any]:
@@ -220,7 +211,7 @@ def _apontados(pagina: _Pagina, id_cnj: str) -> _Vinculos:
             {
                 # O número dado no 1º grau é o principal do recurso; os outros que a página lista ao lado dele, não.
                 "sentido": (
-                    "principal" if _comecou_no_tribunal(id_cnj) and _e_a_principal(origem, pagina.origens)
+                    "principal" if comecou_no_tribunal(id_cnj) and _e_a_principal(origem, pagina.origens)
                     else "relacionado"
                 ),
                 "processo_vinculado": origem.numero,

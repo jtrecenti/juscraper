@@ -59,3 +59,11 @@ def test_cpopg_junta_as_paginas_do_paginador_das_movimentacoes() -> None:
     assert len(movimentacoes) > 15
     # A movimentação mais antiga só vem na última página do paginador.
     assert movimentacoes[-1]["descricao"] == "Distribuído por sorteio"
+
+
+@pytest.mark.integration
+def test_vinculos_liga_a_execucao_e_os_embargos_nos_dois_sentidos() -> None:
+    execucao, embargos = "0000700-22.2024.8.17.3320", "0000001-94.2025.8.17.3320"
+    df = jus.scraper("tjpe", sleep_time=3).vinculos([execucao, embargos])
+    vinculos = set(df[["id_cnj", "sentido", "processo_vinculado"]].itertuples(index=False, name=None))
+    assert {(execucao, "derivado", embargos), (embargos, "principal", execucao)} <= vinculos
