@@ -131,7 +131,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJMG | Só acórdãos | 10 | Na ementa |
 | TJMT | Só acórdãos | 10 | No documento, sem sinônimos |
 | TJPA | Acórdãos e monocráticas do TJPA, sem turmas recursais | 100 | Palavras soltas: qualquer uma delas; `E` exige todas |
-| TJPB | Só acórdãos, das turmas recursais, do Pleno e das câmaras | 10 | Na ementa |
+| TJPB | Só acórdãos, das turmas recursais, do Pleno e das câmaras; `ementa` cortada em 500 caracteres | 10 | Na ementa |
 | TJPE | Só acórdãos | 100 | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres |
 | TJPI | Acórdãos, decisões terminativas, súmulas e teses | 25 | Sem regra documentada |
 | TJPR | Acórdãos e monocráticas, sem os precedentes da Corte IDH | até 50 | Sem regra documentada |
