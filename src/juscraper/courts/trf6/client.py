@@ -26,7 +26,7 @@ from ...core.failures import (
     avisar_falhas,
     avisar_falhas_de_processos,
     exemplos_do_aviso,
-    falha_de_processo,
+    falhas_de_processos,
     linha_com_colunas,
 )
 from ...core.pecas import avisar_falhas_da_tabela
@@ -182,6 +182,14 @@ class TRF6Scraper(BaseScraper):
             baixar=lambda retomada: self._baixar(cnjs, retomada, metodo),
         ))
 
+    def _coletar(self, inp: InputCpopgTRF6 | InputVinculos, cnjs: list[str], metodo: str) -> pd.DataFrame:
+        """A tabela de ``metodo`` (:data:`_TABELAS`) dos CNJs, pela pasta de ``inp.retomada``, se houver."""
+        tabela = _TABELAS[metodo]
+        if inp.retomada is None:
+            return tabela(self._baixar(cnjs, metodo=metodo), cnjs)
+        pasta = self._baixar_na_pasta(inp, cnjs, metodo)
+        return tabela_da_retomada(pasta, lambda _: tabela([], []), tribunal="TRF6", metodo=metodo)
+
     def _captcha_errando_sempre(self, consultas: list[_Consulta]) -> bool:
         """Se as últimas ``max_captcha_esgotado_seguidos`` consultas esgotaram o captcha."""
         limite = self.max_captcha_esgotado_seguidos
@@ -306,12 +314,7 @@ class TRF6Scraper(BaseScraper):
             >>> df = trf6.cpopg("0000000-00.0000.0.00.0000")
         """
         inp, cnjs = self._validar(id_cnj, "cpopg", **kwargs)
-        if inp.retomada is None:
-            df = _tabela(self._baixar(cnjs), cnjs)
-        else:
-            df = tabela_da_retomada(
-                self._baixar_na_pasta(inp, cnjs), lambda _: _tabela([], []), tribunal="TRF6", metodo="cpopg",
-            )
+        df = self._coletar(inp, cnjs, "cpopg")
         _avisar_tabela(df, "cpopg")
         return df
 
@@ -356,7 +359,8 @@ class TRF6Scraper(BaseScraper):
                 página omite a seção em vez de dizer que não há relacionados.
                 ``sentido`` é sempre ``relacionado``, porque a página não diz
                 qual dos dois é o principal, e ``relacao`` traz o texto dela
-                ("Dependente", "Relacionado no 2o. grau"). Com "Relacionado no
+                ("Dependente", "Relacionado no 2o. grau"), separado por "; " no
+                número que ela lista mais de uma vez. Com "Relacionado no
                 2o. grau", ``processo_vinculado`` pode ser o próprio número
                 pedido: é o registro dele no 2º grau. ``tipo`` é sempre
                 ``outro``, e ``classe`` e ``data`` ficam vazias, porque a página
@@ -371,16 +375,9 @@ class TRF6Scraper(BaseScraper):
         """
         inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
         cnjs = list(dict.fromkeys(cnj_da_entrada(processo) for processo in inp.processos))
-        if inp.retomada is None:
-            df = _tabela_de_vinculos(self._baixar(cnjs, metodo="vinculos"), cnjs)
-        else:
-            df = tabela_da_retomada(
-                self._baixar_na_pasta(inp, cnjs, "vinculos"),
-                lambda _: tabela_de_vinculos([]), tribunal="TRF6", metodo="vinculos",
-            )
-        falhas = df.loc[df[COLUNA_MOTIVO_FALHA].notna(), ["id_cnj", COLUNA_MOTIVO_FALHA]]
+        df = self._coletar(inp, cnjs, "vinculos")
         avisar_falhas(
-            [falha_de_processo(cnj, motivo) for cnj, motivo in falhas.itertuples(index=False, name=None)],
+            falhas_de_processos(df, "id_cnj"),
             "TRF6Scraper.vinculos",
             "consulta(s) de processo",
             f"Eles saem com situacao nao_informado, com o motivo em {COLUNA_MOTIVO_FALHA}.",
@@ -417,7 +414,7 @@ _TABELAS: dict[str, Callable[[list[_Consulta], list[str]], pd.DataFrame]] = {
     "cpopg": _tabela,
     "vinculos": _tabela_de_vinculos,
 }
-"""A tabela que cada método grava na pasta de ``retomada``."""
+"""A tabela de cada método, a mesma com e sem ``retomada``."""
 
 
 def _avisar_tabela(df: pd.DataFrame, metodo: str) -> None:

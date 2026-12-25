@@ -6,9 +6,10 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.common.cnj import clean_cnj
 from juscraper.schemas import OutputVinculos
-from tests._helpers import corpo_form_enviado, linhas_com_none, trocar
-from tests.trf6._mock import POST_URL, busca, detalhe, form
+from tests._helpers import linhas_com_none, trocar
+from tests.trf6._mock import POST_URL, busca, buscados, detalhe, form
 
 pytestmark = pytest.mark.usefixtures("pausas", "fake_captcha_solver")
 
@@ -29,12 +30,6 @@ def _linhas(tabela: pd.DataFrame, *colunas: str) -> list[list]:
     return [list(linha.values()) for linha in linhas_com_none(tabela[list(colunas)])]
 
 
-def _buscados() -> list[str]:
-    """Os números pedidos à busca, na ordem."""
-    corpos = [corpo_form_enviado(chamada.request) for chamada in responses.calls]
-    return [corpo["txtNumProcesso"] for corpo in corpos if "txtNumProcesso" in corpo]
-
-
 @pytest.mark.parametrize("sample", ["detail_normal.html", "detail_cumprimento_sentenca.html"])
 @responses.activate
 def test_pagina_com_relacionados(sample):
@@ -51,7 +46,7 @@ def test_pagina_com_relacionados(sample):
         [*fixo, COM_RELACIONADOS, None, None, NO_SEGUNDO_GRAU, None, None],
         [*fixo, SEM_RELACIONADOS, None, None, "Dependente", None, None],
     ]
-    assert _buscados() == [COM_RELACIONADOS]
+    assert buscados() == [clean_cnj(COM_RELACIONADOS)]
 
 
 @responses.activate
@@ -81,8 +76,28 @@ def test_numero_do_relacionado(numero, esperado):
 
 
 @responses.activate
-def test_tabela_que_mudou_sai_com_o_motivo():
-    _responder(trocar(detalhe("detail_normal.html"), ">Dependente</td>", ">Dependente</td><td>novo</td>"))
+def test_numero_repetido_sai_uma_vez_com_todas_as_relacoes():
+    _responder(trocar(detalhe("detail_normal.html"), SEM_RELACIONADOS, COM_RELACIONADOS))
+
+    df = jus.scraper("trf6").vinculos(COM_RELACIONADOS)
+
+    assert _linhas(df, "processo_vinculado", "relacao") == [
+        [AGRAVO, NO_SEGUNDO_GRAU],
+        [COM_RELACIONADOS, f"{NO_SEGUNDO_GRAU}; Dependente"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("antes", "depois"),
+    [
+        (">Dependente</td>", ">Dependente</td><td>novo</td>"),
+        ('<table id="tableRelacionado">', '<table id="outra">'),
+    ],
+    ids=["coluna_nova", "tabela_com_outro_id"],
+)
+@responses.activate
+def test_secao_que_mudou_sai_com_o_motivo(antes, depois):
+    _responder(trocar(detalhe("detail_normal.html"), antes, depois))
 
     with pytest.warns(UserWarning, match=rf"^TRF6Scraper\.vinculos: .*{COM_RELACIONADOS}: resposta_inesperada"):
         df = jus.scraper("trf6").vinculos(COM_RELACIONADOS)
@@ -117,7 +132,7 @@ def test_retomada_da_a_mesma_tabela_e_completa_nao_pede_nada(tmp_path):
     ]
     for tabela in da_pasta:
         assert _linhas(tabela, *direta.columns) == _linhas(direta, *direta.columns)
-    assert _buscados() == [AUSENTE, COM_RELACIONADOS, SEM_RELACIONADOS] * 2
+    assert buscados() == [clean_cnj(cnj) for cnj in (AUSENTE, COM_RELACIONADOS, SEM_RELACIONADOS)] * 2
 
 
 def test_lista_vazia_nao_pede_nada():

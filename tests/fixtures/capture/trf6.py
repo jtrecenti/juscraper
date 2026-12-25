@@ -96,6 +96,8 @@ def capturar_consulta(scraper: TRF6Scraper) -> dict[str, bytes]:
     if html is None:
         raise RuntimeError(f"[trf6] {FOUND_CNJ}: a busca não trouxe o detalhe (processo arquivado ou em sigilo?)")
     formulario, detalhe = _tentativa_aceita(FOUND_CNJ, respostas, DETALHE)
+    if "tableRelacionado" not in html:
+        raise RuntimeError(f"[trf6] {FOUND_CNJ}: o detalhe não traz mais relacionados; escolha outro processo")
     time.sleep(PAUSA)
 
     html, respostas = respostas_do_cpopg(scraper, MISSING_CNJ)
