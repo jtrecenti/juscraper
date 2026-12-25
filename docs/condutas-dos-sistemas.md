@@ -325,9 +325,35 @@ No TSE, a ordem por data da decisão, a do portal, também desempata a cada pedi
 
 **O efeito na pesquisa.** Decisões repetidas e decisões que faltam, com o número final "certo". É o erro mais difícil de achar, porque fecha a conta. Tirar as repetidas não basta: a planilha fica com menos linhas que o total, e quem confere só o total não vê a falta.
 
-No TJBA, em 16/12/2026, três coletas de "dano moral" publicadas em 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões, e no lugar delas vieram repetidas outras tantas. Com 50 por página, uma das três coletas perdeu 6. Na ordem por relevância, com 10 por página, duas das três perderam 1. Juntar duas coletas da mesma busca, sem as repetidas, recuperou de 517 a 520 decisões. Numa busca menor (82 decisões publicadas em 03 e 04/11/2025), quatro coletas trouxeram as mesmas decisões, com três delas em outra ordem. Em 14/03/2024, sem termo de busca (1.020 decisões, 10 por página), uma passada trouxe 996 decisões distintas e duas passadas, 1.016; mais duas passadas não trouxeram nenhuma outra. O portal informa 1.020 e serve 1.016: a diferença não vem por mais que se repita o pedido, e por isso o repasse para quando duas passadas seguidas não acrescentam nada.
+No TJBA, em 16/12/2026, três coletas de "dano moral" publicadas em 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões, e no lugar delas vieram repetidas outras tantas. Com 50 por página, uma das três coletas perdeu 6. Na ordem por relevância, com 10 por página, duas das três perderam 1. Juntar duas coletas da mesma busca, sem as repetidas, recuperou de 517 a 520 decisões. Numa busca menor (82 decisões publicadas em 03 e 04/11/2025), quatro coletas trouxeram as mesmas decisões, com três delas em outra ordem. Em 14/03/2024, sem termo de busca (1.020 decisões, 10 por página), uma passada trouxe 996 decisões distintas e duas passadas, 1.016; mais duas passadas não trouxeram nenhuma outra. Parecia que o portal deixava quatro decisões de fora. Em 25/12/2026, o dia inteiro pedido numa página só mostrou que não: os 1.020 resultados são 1.017 decisões, três delas guardadas duas vezes (a conta de antes tomava por uma só duas decisões sem código de identificação do mesmo processo; ver **A mesma decisão guardada duas vezes**). Como a diferença não vem por mais que se repita o pedido, o repasse para quando duas passadas seguidas não acrescentam nada.
 
-*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#1089](https://github.com/jtrecenti/juscraper/issues/1089) e o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que mediu a ordem instável do CJPG em novembro de 2026 (TJSP), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc), [#1116](https://github.com/jtrecenti/juscraper/pull/1116) (TJBA). No STF e no Falcão, o juscraper ordena a coleta completa por um critério estável (número do documento ou data). No eproc do TJSP, usa só a primeira página de cada busca e a parte até cada pedaço caber nela. No CJPG do TJSP e do TJMS, ele compara as sentenças diferentes com o total anunciado e, se faltam, percorre a busca de novo, até três vezes, e avisa quantas ainda faltam; a página com erro em todas as tentativas fica de fora das novas passadas e sobe no `ColetaParcialError`. Limite conhecido: com `paginas` ou `retomada`, não há novas passadas, e a sentença que a ordem instável deixar de fora não é procurada; as repetidas saem pelo `cd_documento`. No TJBA, a coleta completa (`paginas=None`) tira as decisões repetidas e repassa as páginas de cada janela até somar o total, com até 4 passadas extras; duas seguidas sem decisão nova a encerram, e o aviso diz quantas ficaram de fora. A coleta com `paginas=` explícito segue como o portal entrega, com `DecisoesRepetidasWarning` se vier repetida. No TSE, a coleta completa abaixo do teto de 10.000 faz o mesmo repasse, com até 4 passadas extras; com `paginas=` explícito, as páginas vêm como a API as serve ([#378](https://github.com/jtrecenti/juscraper/issues/378)).
+*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#1089](https://github.com/jtrecenti/juscraper/issues/1089) e o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que mediu a ordem instável do CJPG em novembro de 2026 (TJSP), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc), [#1116](https://github.com/jtrecenti/juscraper/pull/1116) (TJBA). No STF e no Falcão, o juscraper ordena a coleta completa por um critério estável (número do documento ou data). No eproc do TJSP, usa só a primeira página de cada busca e a parte até cada pedaço caber nela. No CJPG do TJSP e do TJMS, ele compara as sentenças diferentes com o total anunciado e, se faltam, percorre a busca de novo, até três vezes, e avisa quantas ainda faltam; a página com erro em todas as tentativas fica de fora das novas passadas e sobe no `ColetaParcialError`. Limite conhecido: com `paginas` ou `retomada`, não há novas passadas, e a sentença que a ordem instável deixar de fora não é procurada; as repetidas saem pelo `cd_documento`. No TJBA, a coleta completa (`paginas=None`) tira as decisões repetidas e repassa as páginas de cada janela até as distintas e as cópias da mesma página somarem o total, com até 4 passadas extras; duas seguidas sem decisão nova a encerram, e o aviso diz quantos resultados ficaram sem explicação. A coleta com `paginas=` explícito segue como o portal entrega, com `DecisoesRepetidasWarning` se vier repetida. No TSE, a coleta completa abaixo do teto de 10.000 faz o mesmo repasse, com até 4 passadas extras; com `paginas=` explícito, as páginas vêm como a API as serve ([#378](https://github.com/jtrecenti/juscraper/issues/378)).
+
+### A mesma decisão guardada duas vezes
+
+**O que o sistema faz.** A busca de jurisprudência do TJBA guarda muitas decisões em dobro e devolve as duas cópias, iguais em todos os campos. O total que ela informa conta as duas. Em 14/03/2018, as 514 decisões do SAJ, o sistema das Câmaras até 2022, são 257, cada uma duas vezes. Não é só no SAJ: também acontece no Projudi, o sistema das Turmas Recursais. Decisões publicadas num dia de cada ano, pedidas numa página só em 25/12/2026:
+
+| Dia de publicação | SAJ: linhas | SAJ: decisões | Projudi: linhas | Projudi: decisões |
+| --- | ---: | ---: | ---: | ---: |
+| 13/08/2014 | 197 | 197 | 207 | 207 |
+| 10/06/2015 | 652 | 326 | 918 | 497 |
+| 10/08/2016 | 276 | 138 | 1.081 | 550 |
+| 15/03/2017 | 978 | 489 | 780 | 387 |
+| 15/08/2018 | 578 | 289 | 1.674 | 843 |
+| 11/09/2019 | 482 | 241 | 1.120 | 563 |
+| 12/08/2020 | 102 | 51 | 766 | 313 |
+| 11/08/2021 | 30 | 15 | 373 | 188 |
+| 19/10/2022 | 0 | 0 | 1.639 | 855 |
+| 16/08/2023 | 0 | 0 | 1.127 | 870 |
+| 11/06/2025 | 0 | 0 | 70 | 70 |
+
+As decisões do PJe, o sistema atual, quase nunca vêm em dobro. É um dia por ano: a tabela mostra que o caso é comum de 2015 a 2023, e não a proporção exata de cada ano.
+
+**Por que passa despercebido.** As duas cópias não vêm juntas: entre elas há dezenas ou centenas de outras decisões do mesmo dia. Com 10 por página, caem quase sempre em páginas diferentes (em 150 linhas de 14/03/2018, só um par veio na mesma página), e parecem a troca de ordem da seção anterior.
+
+**O efeito na pesquisa.** A contagem do portal quase dobra nesses anos e volta ao normal depois: um gráfico de decisões por ano mostra uma queda que não houve. Em junho de 2016, os 6.044 resultados das Câmaras são 3.015 decisões. Quem calcula proporções dá peso dois às decisões repetidas.
+
+*Fonte:* sondagens de 25/12/2026, a partir do [#1411](https://github.com/jtrecenti/juscraper/pull/1411). A coleta completa do juscraper (`paginas=None`) já tira as cópias; com `paginas=`, elas ficam na tabela, e o aviso conta à parte as que vieram na mesma página. Com `tamanho_pagina=1000`, quase todas são reconhecidas, e a coleta não precisa repetir as páginas.
 
 ### Página que se repete
 
@@ -425,7 +451,7 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 ### Acórdão sem o voto, e acórdão com rótulo de monocrática
 
-**O que o sistema faz.** A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão "Inteiro Teor". Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como "decisão monocrática". Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador; em 25/12/2026, também as 74 olhadas de 2022. A mais recente que se achou saiu em 28/06/2022. Em 2016, o 2º grau aparece no portal com 78.868 "monocráticas" e nenhum acórdão.
+**O que o sistema faz.** A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão "Inteiro Teor". Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como "decisão monocrática". Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador; em 25/12/2026, também as 74 olhadas de 2022. A mais recente que se achou saiu em 28/06/2022. Em 2016, o 2º grau aparece no portal com 78.868 "monocráticas" e nenhum acórdão. Os totais desta seção são os do portal, que conta em dobro muitas decisões desses anos (ver **A mesma decisão guardada duas vezes**): em junho de 2016, as 6.044 "monocráticas" são 3.015 decisões.
 
 A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, o padrão do juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:
 
@@ -436,13 +462,13 @@ A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca
 | "dano moral" | 2016 | 9.446 | 396 | 9.842 |
 | "dano moral" | 2025 | 3.185 | 2.306 | 3.185 |
 
-Com as duas opções desligadas, o portal não devolve zero: ignora as duas e traz o mesmo que com as duas ligadas (os quatro totais da última coluna, em 25/12/2026).
+Com as duas opções desligadas, o portal não devolve zero: ignora as duas e traz o mesmo que com as duas ligadas (os quatro totais da última coluna, em 25/12/2026). Faz o mesmo com as duas instâncias, o 2º grau e as Turmas Recursais: com as duas desligadas, junho de 2025 dá as mesmas 34.961 decisões, e "dano moral", as mesmas 3.185. O TJRJ também: com as caixas de acórdão e de monocrática desmarcadas, "enfiteuse laudêmio" julgada em 2023 e 2024 trouxe os mesmos 60 documentos que com as duas marcadas.
 
 **Por que passa despercebido.** O campo se chama "ementa" nos três casos, e nada na resposta diz que o voto falta. O rótulo de monocrática vem preenchido em todas as linhas, como um dado qualquer.
 
 **O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos. Quem pede só os acórdãos perde os das Câmaras que vieram do SAJ: o 2º grau fica com zero em 2016 e com 11 em junho de 2019.
 
-*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ; as duas opções desligadas são recusadas.
+*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ. Os dois tipos desligados são recusados, no TJBA e no TJRJ, e as duas instâncias, no TJBA.
 
 ### Decisão contada, mas não listada
 
@@ -709,6 +735,20 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 **O efeito na pesquisa.** A taxa de recorribilidade sai menor do que é. Em 24/12/2026, conferimos quatro processos que tinham agravo de instrumento julgado: a página de 1º grau não mostrava o agravo em nenhum, e em três dizia que não havia recursos. Nos quatro, a consulta de 2º grau com o mesmo número trazia o agravo.
 
 *Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper consulta os dois graus no TJSP e diz em `fonte` de qual consulta veio cada resposta; `sem_vinculo` vale só para ela.
+
+**No TJMG, a ida e a volta não batem.** O agravo de instrumento traz, em "Documento Origem", o número do processo de 1º grau, mas a consulta de 2º grau por esse número pode responder "Nenhum processo encontrado". Foi o que vimos em 25/12/2026 num processo de 2022 com agravo de 2024. Em outro, que também tinha apelação, a consulta pelo número do processo trouxe a apelação, os embargos e os dois agravos. São dois casos só: a apelação, que corre com o número do processo, parece ser o que leva a consulta aos agravos.
+
+*Fonte:* [issue #1408](https://github.com/jtrecenti/juscraper/issues/1408).
+
+### O processo ligado que nem sempre aparece como ligado
+
+**O que o sistema faz.** O PJe tem um campo "Processo referência", em que os embargos à execução ou o cumprimento de sentença trazem o número do processo principal. A consulta pública do TRF5 e do TJPE também permite buscar por esse campo, e assim achar o que saiu de um processo. Só que o campo fica vazio em parte dos processos, e a busca mostra no máximo 30, sem segunda página. No TRF5, ela às vezes conta mais processos do que mostra.
+
+**Por que passa despercebido.** O campo vazio não aparece na página, como se o processo não tivesse principal. A busca que parou em 30 avisa no alto que "somente os 30 primeiros serão exibidos", mas a contagem embaixo diz "30 resultados encontrados", e nada informa o total. Quem lê só a tabela toma 30 pelo total.
+
+**O efeito na pesquisa.** Contar embargos ou cumprimentos por esse caminho dá um número menor do que o real, e a diferença é maior nas ações coletivas, que geram muitos cumprimentos. Em 25/12/2026, três de quatro embargos à execução fiscal do TRF5 não traziam o campo. No TJPE, dois processos com muitos cumprimentos deram exatamente 30 cada um. No TRF5, uma busca contava 30 processos e outra 18, e cada uma mostrava um só; não descobrimos o motivo.
+
+*Fonte:* [issue #1389](https://github.com/jtrecenti/juscraper/issues/1389). O `vinculos` do juscraper nunca registra "sem vínculo" nesses tribunais, e avisa quando a busca não mostrou tudo.
 
 ### A ligação que só um dos processos mostra
 

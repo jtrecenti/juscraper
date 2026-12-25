@@ -63,20 +63,27 @@ def _pares_em_negrito(value_el: HtmlElement) -> Iterator[tuple[str | None, str |
         yield rotulo, _norm_ws(" ".join(textos))
 
 
-def _parse_property_views(doc: HtmlElement) -> dict[str, str | None]:
-    """Pares ``rótulo -> valor`` dos painéis ``propertyView`` do topo."""
-    out: dict[str, str | None] = dict.fromkeys(_PROCESS_LABELS.values())
+def pares_do_detalhe(doc: HtmlElement) -> Iterator[tuple[str | None, str | None]]:
+    """Pares ``rótulo -> valor`` dos painéis ``propertyView`` do topo, com os rótulos como a página os mostra."""
     for div in css_select(doc, "div.propertyView"):
         label_el = css_first(div, ".name")
         value_el = css_first(div, ".value")
         if label_el is None or value_el is None:
             continue
         label = _norm_ws(element_text(label_el))
-        pares = [(label, _norm_ws(element_text(value_el, " ")))] if label else _pares_em_negrito(value_el)
-        for rotulo, valor in pares:
-            key = _chave_do_rotulo(rotulo)
-            if key:
-                out[key] = valor
+        if label:
+            yield label, _norm_ws(element_text(value_el, " "))
+        else:
+            yield from _pares_em_negrito(value_el)
+
+
+def _parse_property_views(doc: HtmlElement) -> dict[str, str | None]:
+    """As colunas de ``_PROCESS_LABELS``, dos painéis do topo."""
+    out: dict[str, str | None] = dict.fromkeys(_PROCESS_LABELS.values())
+    for rotulo, valor in pares_do_detalhe(doc):
+        key = _chave_do_rotulo(rotulo)
+        if key:
+            out[key] = valor
     return out
 
 

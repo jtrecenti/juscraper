@@ -49,6 +49,11 @@ def registrar_busca(base_url: str, endpoint: str, cenario: str, numero_processo:
     _pje_api.registrar_busca(_APLICACOES[base_url], SAMPLES / endpoint, cenario, numero_processo)
 
 
+def registrar_dados(base_url: str, endpoint: str, cenario: str) -> None:
+    """Registra a busca e o ``/dados`` do cenário na aplicação de ``base_url``."""
+    _pje_api.registrar_dados(_APLICACOES[base_url], SAMPLES / endpoint, cenario)
+
+
 def registrar_processo(
     base_url: str,
     endpoint: str,

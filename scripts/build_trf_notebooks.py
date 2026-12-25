@@ -57,6 +57,7 @@ and MS), through the JSON API behind the PJe public consultation apps:
 | cposg   | Yes       |
 | cjsg    | Yes       |
 | cjpg    | No        |
+| vinculos | Yes      |
 """
         ),
         md("## Looking up a single process"),
@@ -315,6 +316,7 @@ system at
 | cposg   | No        |
 | cjsg    | No        |
 | cjpg    | No        |
+| vinculos | Yes      |
 """
         ),
         md("## Looking up a single process"),

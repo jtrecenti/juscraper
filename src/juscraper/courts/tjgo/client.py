@@ -10,7 +10,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import baixar_pdf
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
@@ -202,7 +202,7 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 return self._request_with_retry("POST", SEARCH_URL, params=params, perfil="acordao")
 
         gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
-        return baixar_pdf(destino, lambda: baixar_inteiro_teor(codigo, pedir, gerar_token))
+        return baixar_arquivo(destino, lambda: baixar_inteiro_teor(codigo, pedir, gerar_token))
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

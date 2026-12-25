@@ -36,6 +36,7 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
 TipoDecisao = Literal["acordao", "monocratica"]
@@ -254,19 +255,8 @@ class OutputCJPGEsaj(OutputCJPGBase):
     model_config = ConfigDict(extra="allow")
 
 
-class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosEsaj(InputBaixarDoCjsgBase):
     """Filtros de :meth:`EsajAcordaoCjsgScraper.baixar_acordaos` e :meth:`baixar_acordaos_por_processo`."""
-
-    cjsg: pd.DataFrame
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosBase(BaseModel):
-    """Colunas que ``baixar_acordaos`` e ``baixar_acordaos_por_processo`` acrescentam às do ``cjsg``."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None
 
 
 class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
