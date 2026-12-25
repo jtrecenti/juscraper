@@ -1,9 +1,10 @@
 """Inteiro teor do documento do eproc, comum ao TJSC e ao TJSP: a rota, a forma do id e a conferência da resposta.
 
 ``download_inteiro_teor`` responde com uma página em ISO-8859-1, com um
-``<article>`` por documento do julgamento. O id que o portal não conhece volta
-HTTP 200 com a página "Falha no processamento da solicitação". O endereço, os
-bloqueios e as outras rotas ficam em cada tribunal.
+``<article>`` por documento do julgamento: o relatório com o voto, a ementa com
+o acórdão e, quando há, os outros votos e o extrato da ata. O id que o portal
+não conhece volta HTTP 200 com a página "Falha no processamento da
+solicitação". O endereço, os bloqueios e as outras rotas ficam em cada tribunal.
 """
 from __future__ import annotations
 

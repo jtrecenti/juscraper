@@ -6,11 +6,8 @@ mesmo endereço da busca. No portal da consulta pública
 redirecionam à página inicial, também num navegador, com a sessão da busca
 aberta. O ``eproc2g.tjsp.jus.br`` tem a mesma busca, também sem login nem
 CAPTCHA, e nele o mesmo link entrega o documento, do 2º grau e do Colégio
-Recursal (sondas de 25/12/2026).
-
-A resposta é uma página em ISO-8859-1, com um ``<article>`` por documento do
-julgamento: o relatório com o voto, a ementa com o acórdão e, quando há, os
-outros votos e o extrato da ata.
+Recursal (sondas de 25/12/2026). O formato da resposta está em
+:mod:`juscraper.courts._eproc`.
 """
 from __future__ import annotations
 

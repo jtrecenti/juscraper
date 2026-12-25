@@ -5,8 +5,7 @@ a origem do documento, e as duas devolvem HTML em ISO-8859-1 (sondas de
 24/12/2026):
 
 - ``download_inteiro_teor``, dos documentos do eproc, com id de 30 dígitos: a
-  página inteira, com um ``<article>`` por documento do julgamento (no
-  acórdão, o relatório com o voto, a ementa com o acórdão e o extrato da ata);
+  página inteira, no formato descrito em :mod:`juscraper.courts._eproc`;
 - ``tj_sc@jurisprudenciaInteiroTeor/inteiroTeor``, dos documentos dos sistemas
   anteriores e do Conselho da Magistratura, com id de 7 dígitos: um trecho de
   HTML, sem ``<html>``. O link do portal leva também o número do processo, que
