@@ -170,6 +170,32 @@ token, e o raspador espera até 60 s por um. Se uma coleta longa com a janela
 minimizada voltar a esgotar essa espera, elas são o primeiro passo, e cabem em
 `abrir_navegador` (`juscraper.core.navegador`).
 
+## Inteiro teor (2026-12-24)
+
+Testado a partir de um IP residencial no Brasil, no Chrome comum das sondagens
+anteriores. O botão "Baixar Inteiro teor" faz um POST em
+`ConsultaJurisprudencia?PaginaAtual=1&Id_Arquivo=<id>&g-recaptcha-response=<token>`,
+e a resposta é o PDF.
+
+| Tentativa | Resultado |
+| --- | --- |
+| Arquivo listado na busca, sem token, na sessão dela | PDF |
+| Arquivos das páginas 1, 2 e 3 da busca, sem token, depois de baixar as três | PDF nos três |
+| Arquivo de outra busca, sem token, na sessão autorizada | recusado |
+| Arquivo listado, sem token, depois dessa recusa | PDF: a recusa não desautoriza a sessão |
+| Sessão nova, sem token | recusado |
+| Sessão nova, com token | PDF |
+| Outros arquivos, sem token, depois desse, na mesma sessão | recusados: o token vale só para o arquivo |
+| O mesmo arquivo de novo, sem token, na sessão que o baixou com token | PDF |
+| Página 2 da busca, sem token, depois de baixar um arquivo dela | resultados |
+| Id inexistente (`1`), com token | HTTP 200, página "Erro, arquivo não disponível ou bloqueado." |
+| Recusa | HTTP 200, formulário com `mensagemErro` "Não foi possível confirmar a verificação de segurança. Refaça a consulta e tente baixar o arquivo novamente." |
+| 8 arquivos sem token, a 1 s de pausa | 8 PDFs, de 1,2 s a 1,5 s por arquivo |
+| 12 arquivos com um token cada (lotes de 8 e de 4) | 12 PDFs, de 11 s a 30 s por arquivo; o token levou de 7 s a 29 s nos 4 medidos |
+
+Por isso `TJGOScraper.baixar_acordaos` pede cada arquivo primeiro sem token e só
+gera um na recusa, no mesmo ritmo da busca (um token a cada 3 s, no máximo).
+
 ## Situação
 
 - **Raspador disponível:** 2026-04 a 2026-12-10 (o token não era conferido
@@ -178,7 +204,8 @@ minimizada voltar a esgotar essa espera, elas são o primeiro passo, e cabem em
 - **Tipo:** Cloudflare Turnstile (num navegador controlado por automação,
   pede o clique de uma pessoa; num Chrome comum, emite o token sem clique)
 - **Backend confere o token:** sim, desde 2026-11-12
-- **Decisão:** suportado com o extra `navegador`, num computador com tela.
+- **Decisão:** suportado com o extra `navegador`, num computador com tela; o
+  `baixar_acordaos` só precisa dos dois para o arquivo que a sessão não listou.
   `TJGOScraper.cjsg` levanta `TokenDoCaptchaError` se o Chrome não der o token
   e `TurnstileRecusadoError` se o Projudi recusar 3 tokens seguidos na mesma
   página.
