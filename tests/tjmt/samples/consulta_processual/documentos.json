@@ -15,9 +15,6 @@
     {
      "idDocumento": 84541950,
      "chaveAcesso": "PJEDBRDZVQYMM",
-     "nomeDocumento": "Decisão",
-     "tipoDocumento": "text/html",
-     "dataJuntada": "2021-04-26T00:00:00",
      "sigiloso": false
     }
    ]
@@ -87,9 +84,6 @@
     {
      "idDocumento": 56109114,
      "chaveAcesso": "PJEDBPHGRRSWY",
-     "nomeDocumento": "Sentença",
-     "tipoDocumento": "text/html",
-     "dataJuntada": "2020-07-17T00:00:00",
      "sigiloso": false
     }
    ]
@@ -99,9 +93,6 @@
     {
      "idDocumento": 56109992,
      "chaveAcesso": "PJEDBNLMJWYDF",
-     "nomeDocumento": "Sentença",
-     "tipoDocumento": "text/html",
-     "dataJuntada": "2020-03-30T00:00:00",
      "sigiloso": false
     }
    ]

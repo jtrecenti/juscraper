@@ -23,11 +23,12 @@ import requests
 from juscraper.common.celula import texto_da_celula
 from juscraper.common.cnj import clean_cnj, numero_de_processo_valido
 from juscraper.core.corpo_json import corpo_json
-from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
+from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, tem_cabecalho_pdf
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.pagination import RespostaJson
 
 logger = logging.getLogger("juscraper.tjmt")
 
@@ -36,6 +37,7 @@ CONSULTA_URL = "https://hellsgate.tjmt.jus.br/consultaprocessual"
 #: Autos por pedido. Um número tem poucos: os do 1º grau, os do 2º e os dos recursos. O firewall do portal
 #: recusa 100 (HTTP 403, "Acesso Negado") e aceita 20 (25/12/2026).
 AUTOS_POR_PEDIDO = 20
+_AUTOS = RespostaJson(("totalRegistros",), ("itens",), "codigoProcesso")
 _MARCA_DO_BLOQUEIO = b"TJMT - Acesso Negado"
 _SEGUNDO_GRAU = 2
 _ID = re.compile(r"[1-9][0-9]*")
@@ -119,10 +121,13 @@ def _pedir_objeto(request_fn: RequestFn, url: str, **kwargs: Any) -> dict[str, A
 
 
 def _objetos(corpo: dict[str, Any], chave: str, url: str) -> list[dict[str, Any]]:
-    """A lista de objetos em ``corpo[chave]``; vazia no ``null``, como a API grava a lista sem itens."""
-    valor = corpo.get(chave, ())
-    if valor is None:
+    """A lista de objetos em ``corpo[chave]``; vazia no ``null``, como a API grava a lista sem itens.
+
+    A chave ausente levanta: é resposta em outra forma, e não lista vazia.
+    """
+    if chave in corpo and corpo[chave] is None:
         return []
+    valor = corpo.get(chave)
     if not isinstance(valor, list) or not all(isinstance(item, dict) for item in valor):
         raise _resposta_inesperada(url, f"sem a lista {chave!r}")
     return valor
@@ -136,11 +141,23 @@ def _campo(item: dict[str, Any], chave: str, url: str) -> str:
     return str(valor)
 
 
-def _documentos(request_fn: RequestFn, numero: str, codigo: str) -> Iterator[dict[str, Any]]:
-    """Os documentos de todos os eventos dos autos."""
-    url = f"{CONSULTA_URL}/ProcessosJudiciais/{numero}/{codigo}"
-    for evento in _objetos(_pedir_objeto(request_fn, url), "eventos", url):
-        yield from _objetos(evento, "documentos", url)
+def _documentos(
+    request_fn: RequestFn, numero: str, itens: list[dict[str, Any]]
+) -> Iterator[tuple[str, dict[str, Any]]]:
+    """A pasta e cada documento dos autos de 2º grau de ``numero`` em ``itens``, com um pedido por autos.
+
+    Só os de 2º grau: o 1º é outra instalação do PJe, com a própria contagem
+    de ids, em que o mesmo id pode ser de outro documento.
+    """
+    for autos in itens:
+        if autos.get("idInstancia") != _SEGUNDO_GRAU or autos.get("numeroUnico") != numero:
+            continue
+        codigo = _campo(autos, "codigoProcesso", CONSULTA_URL)
+        url = f"{CONSULTA_URL}/ProcessosJudiciais/{numero}/{codigo}"
+        pasta = f"{CONSULTA_URL}/DocumentosProcessosJudiciais/{numero}/{codigo}/documentos"
+        for evento in _objetos(_pedir_objeto(request_fn, url), "eventos", url):
+            for documento in _objetos(evento, "documentos", url):
+                yield pasta, documento
 
 
 def url_do_documento(request_fn: RequestFn, numero: str, id_documento: str) -> str:
@@ -148,8 +165,6 @@ def url_do_documento(request_fn: RequestFn, numero: str, id_documento: str) -> s
 
     A API entrega o PDF pela chave mesmo com o número de outro processo, então
     a chave só sai do documento que tem o id pedido, nos autos do número pedido.
-    Só os de 2º grau: o 1º é outra instalação do PJe, com a própria contagem
-    de ids, em que o mesmo id pode ser de outro documento.
 
     Raises:
         DocumentoIndisponivelError: Nenhum dos autos traz o id, ou o documento é sigiloso.
@@ -159,27 +174,22 @@ def url_do_documento(request_fn: RequestFn, numero: str, id_documento: str) -> s
     url = f"{CONSULTA_URL}/ProcessosJudiciais/v2"
     busca = _pedir_objeto(request_fn, url, params={"Skip": 0, "Take": AUTOS_POR_PEDIDO, "numeroUnico": numero})
     itens = _objetos(busca, "itens", url)
-    for autos in itens:
-        if autos.get("idInstancia") != _SEGUNDO_GRAU or autos.get("numeroUnico") != numero:
-            continue
-        codigo = _campo(autos, "codigoProcesso", url)
-        for documento in _documentos(request_fn, numero, codigo):
-            if str(documento.get("idDocumento")) != id_documento:
-                continue
+    for pasta, documento in _documentos(request_fn, numero, itens):
+        if str(documento.get("idDocumento")) == id_documento:
             if documento.get("sigiloso"):
                 raise DocumentoIndisponivelError(numero, id_documento, sigiloso=True)
-            pasta = f"{CONSULTA_URL}/DocumentosProcessosJudiciais/{numero}/{codigo}/documentos"
             return f"{pasta}/{_campo(documento, 'chaveAcesso', pasta)}"
-    total = busca.get("totalRegistros")
+    total = _AUTOS.n_resultados(busca)
     if total is None or total > len(itens):
         raise _resposta_inesperada(url, f"{len(itens)} dos {total} autos do processo {numero}")
     raise DocumentoIndisponivelError(numero, id_documento)
 
 
 def conteudo_do_pdf(resposta: requests.Response) -> bytes:
-    """O PDF da resposta; levanta :class:`AcordaoNaoPdfError` com outro conteúdo."""
+    """O PDF da resposta; levanta :class:`AcordaoNaoPdfError`, sem citar o corpo, com outro conteúdo."""
     if not tem_cabecalho_pdf(resposta.content):
-        raise AcordaoNaoPdfError(mensagem_sem_pdf("TJMT: a Consulta Processual", resposta))
+        tipo = resposta.headers.get("Content-Type")
+        raise AcordaoNaoPdfError(f"TJMT: a Consulta Processual respondeu {tipo!r} sem PDF; nada foi gravado.")
     return resposta.content
 
 

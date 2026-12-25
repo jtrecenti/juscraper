@@ -24,7 +24,7 @@ from juscraper.courts.tjmt.acordao import (
     DocumentoIndisponivelError,
 )
 from juscraper.courts.tjmt.parse import cjsg_tabela
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, urls_enviadas
 from tests.tjmt._acordao_contract import (
     CHAVE,
     CODIGO_2G,
@@ -56,7 +56,7 @@ def test_pdf_e_o_do_documento_com_o_id_da_linha(tmp_path):
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{NUMERO}_{ID}.pdf"
     assert Path(caminho).read_bytes() == PDF
-    assert [str(call.request.url).removeprefix(CONSULTA_URL) for call in responses.calls] == [
+    assert [url.removeprefix(CONSULTA_URL) for url in urls_enviadas()] == [
         f"/ProcessosJudiciais/v2?Skip=0&Take=20&numeroUnico={NUMERO}",
         f"/ProcessosJudiciais/{NUMERO}/{CODIGO_2G}",
         f"/DocumentosProcessosJudiciais/{NUMERO}/{CODIGO_2G}/documentos/{CHAVE}",
@@ -198,12 +198,13 @@ def test_decisao_do_proteus_nao_e_pedida(tmp_path):
 def test_resposta_que_nao_e_pdf_nao_e_gravada(tmp_path):
     registrar_autos(sample("autos.json"))
     registrar_documentos(sample("documentos.json"))
-    registrar_pdf(b"<html><title>Erro</title></html>")
+    registrar_pdf(b"<html><title>FULANA DE TAL</title></html>")
 
-    with pytest.raises(AcordaoNaoPdfError, match="Erro") as erro:
+    with pytest.raises(AcordaoNaoPdfError, match="sem PDF") as erro:
         _tjmt().baixar_acordao(PROCESSO, ID, diretorio=tmp_path)
 
     assert erro.value.motivo == MOTIVO_NAO_PDF
+    assert "FULANA" not in str(erro.value)
     assert not (tmp_path / "acordaos").exists()
 
 
