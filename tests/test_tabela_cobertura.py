@@ -199,5 +199,6 @@ def test_json(capsys):
     ]
     assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
-    assert {"sigla": "trf3", "nome": "TRF3", "metodos": ["cpopg", "cposg", "cjsg"]} in saida["tribunais"]
+    metodos_trf3 = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]
+    assert {"sigla": "trf3", "nome": "TRF3", "metodos": metodos_trf3} in saida["tribunais"]
     assert {"sigla": "comunica_cnj", "nome": "ComunicaCNJ", "metodos": ["listar_comunicacoes"]} in saida["agregadores"]
