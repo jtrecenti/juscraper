@@ -7,7 +7,7 @@ linha ``entrada_invalida`` da consulta, sem pedido, e os demais seguem.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Annotated, Any
 
@@ -127,20 +127,15 @@ class OutputCnjConsultaBase(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
-PROCESSOS_DO_LOTE = IdsDoLote(
-    str,
-    recusa=Recusa("processos deve ser um número CNJ ou uma coleção deles", coluna="id_cnj"),
-    item=_sem_celula_vazia,
-)
-"""O :data:`IDS_CNJ_DO_LOTE` do parâmetro ``processos``, com o nome dele na mensagem de recusa."""
-
-
 class InputVinculos(RetomadaMixin):
     """Filtros de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos`."""
 
     processos: Annotated[
         list[Any],
-        PROCESSOS_DO_LOTE,
+        replace(
+            IDS_CNJ_DO_LOTE,
+            recusa=Recusa("processos deve ser um número CNJ ou uma coleção deles", coluna="id_cnj"),
+        ),
         NumeroDeProcessoConferido(),
         ImpressaoNaIdentidade(),
     ]

@@ -13,7 +13,7 @@ from typing import Any
 import pandas as pd
 
 from juscraper.common.texto import chave_de_comparacao
-from juscraper.core.failures import linha_com_colunas
+from juscraper.core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
 from juscraper.core.tabelas import coerce_br_date_columns, esvaziar_data_ausente
 from juscraper.schemas.consulta import OutputVinculos
 
@@ -90,11 +90,16 @@ def linhas_do_processo(consulta: dict[str, Any], vinculos: list[dict[str, Any]],
         sem_vinculo: A fonte declara que não há vínculo.
     """
     if not vinculos:
-        return [{**consulta, "situacao": "sem_vinculo" if sem_vinculo else "nao_informado"}]
+        return [{**consulta, "situacao": "sem_vinculo"} if sem_vinculo else linha_sem_informacao(consulta)]
     return [
         {**consulta, "situacao": "vinculado", "tipo": tipo_da_classe(vinculo.get("classe")), **vinculo}
         for vinculo in _sem_citacao_repetida(vinculos)
     ]
+
+
+def linha_sem_informacao(consulta: dict[str, Any], motivo: str | None = None) -> dict[str, Any]:
+    """A linha do processo de que não se sabe se há vínculo, com o ``motivo`` da falha, se houve."""
+    return {**consulta, "situacao": "nao_informado", COLUNA_MOTIVO_FALHA: motivo}
 
 
 def _sem_citacao_repetida(vinculos: list[dict[str, Any]]) -> list[dict[str, Any]]:

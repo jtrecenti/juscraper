@@ -15,9 +15,9 @@ from typing import Any, NamedTuple
 import pandas as pd
 
 from ...common.cnj import CNJ_FORMATADO_RE
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA
+from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...utils.vinculos import linhas_do_processo, tabela_de_vinculos
+from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos
 from .cpopg_parse import codigo_do_link, dados_da_pagina, incidentes_da_pagina, ler_arquivos, registros_da_tabela
 from .falhas_processo import cnj_da_pasta, numero_da_chave
 from .parse import DATA_AUSENTE
@@ -40,15 +40,12 @@ def vinculos_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str], trib
     """
     consulta = {"tribunal": tribunal, "fonte": "cpopg"}
     linhas = [
-        _sem_informacao({"id_cnj": numero_da_chave(chave), **consulta}, motivo) for chave, motivo in sem_arquivo.items()
+        linha_sem_informacao({"id_cnj": numero_da_chave(chave), **consulta}, motivo)
+        for chave, motivo in sem_arquivo.items()
     ]
     if arquivos:
         linhas += _linhas_das_paginas(arquivos, {"id_cnj": cnj_da_pasta(arquivos[0]), **consulta})
     return tabela_de_vinculos(linhas, DATA_AUSENTE)
-
-
-def _sem_informacao(consulta: dict[str, Any], motivo: str) -> dict[str, Any]:
-    return {**consulta, "situacao": "nao_informado", COLUNA_MOTIVO_FALHA: motivo}
 
 
 def _linhas_das_paginas(arquivos: list[Path], consulta: dict[str, Any]) -> list[dict[str, Any]]:
@@ -56,10 +53,10 @@ def _linhas_das_paginas(arquivos: list[Path], consulta: dict[str, Any]) -> list[
     paginas, recusadas = ler_arquivos(arquivos, partial(_ler_pagina, id_cnj=consulta["id_cnj"]))
     for arquivo, erro in recusadas:
         logger.warning("Página %s não lida: %s", arquivo.name, erro)
-    falhas = [_sem_informacao(consulta, MOTIVO_RESPOSTA_INESPERADA)] if recusadas else []
-    if paginas and not falhas and all(pagina.de_outro for pagina in paginas):
-        # A busca só listou processos de outro CNJ: o que a página do número pedido diz não se sabe.
-        falhas = [{**consulta, "situacao": "nao_informado"}]
+    falhas = []
+    # Se a busca só listou processos de outro CNJ, não se sabe o que a página do número pedido diz.
+    if recusadas or all(pagina.de_outro for pagina in paginas):
+        falhas = [linha_sem_informacao(consulta, MOTIVO_RESPOSTA_INESPERADA if recusadas else None)]
     # Os da busca por último: o processo que a página também aponta fica com o que ela diz dele.
     vinculos = [v for pagina in sorted(paginas, key=lambda pagina: pagina.de_outro) for v in pagina.vinculos]
     if falhas and not vinculos:
@@ -83,13 +80,10 @@ def _ler_pagina(arquivo: Path, id_cnj: str | None) -> _Pagina:
     if outro is not None:
         return _Pagina([outro], declara_que_nao_ha=False, de_outro=True)
     # A página do incidente numerado, de mesmo CNJ, aponta o próprio processo pedido.
-    pedido = {codigo_do_link(link) for link in _links_do_cabecalho(doc) if _cnj(element_text(link)) == id_cnj}
-    vinculos = [v for v in _vinculos_da_pagina(doc, dados, id_cnj) if v.get("id_vinculado") not in pedido - {None}]
-    return _Pagina(vinculos, _declara_que_nao_ha(doc))
-
-
-def _links_do_cabecalho(doc: HtmlElement) -> list[HtmlElement]:
-    return css_select(doc, "a.processoPrinc, a.processoPaiApenso")
+    links = css_select(doc, "a.processoPrinc, a.processoPaiApenso")
+    pedido = {codigo_do_link(link) for link in links if _cnj(element_text(link)) == id_cnj} - {None}
+    vinculos = [v for v in _vinculos_da_pagina(doc, dados, id_cnj) if v.get("id_vinculado") not in pedido]
+    return _Pagina(vinculos, declara_que_nao_ha=not vinculos and _declara_que_nao_ha(doc))
 
 
 def _outro_processo(
@@ -118,7 +112,7 @@ def _vinculos_da_pagina(doc: HtmlElement, dados: dict[str, Any], id_cnj: str | N
         *(
             {
                 "sentido": "derivado",
-                "processo_vinculado": incidente["id_incidente"] if incidente["id_incidente"] != id_cnj else None,
+                "processo_vinculado": _outro_cnj(incidente["id_incidente"], id_cnj),
                 "id_vinculado": incidente["cd_incidente"],
                 "classe": incidente["classe"],
                 "relacao": _INCIDENTES,

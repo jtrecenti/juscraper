@@ -30,7 +30,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import pandas as pd
 
-from ...common.cnj import clean_cnj, numero_de_processo_valido
 from ...core.download import gravar_arquivo, pdf_ja_baixado
 from ...core.tabelas import juntar_tabelas
 from ...schemas import InputVinculos, RetomadaMixin
@@ -52,6 +51,7 @@ from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_proces
 from .download import pasta_da_chamada
 from .falhas_processo import (
     NaRetomada,
+    arquivos_do_processo,
     avisar_falhas_da_pasta,
     avisar_falhas_de_processo,
     chave_do_registro,
@@ -400,13 +400,10 @@ class EsajCpopgScraper(EsajSearchScraper):
             return tabela_de_vinculos([])
         with pasta_da_chamada(self.download_path, "vinculos_composto") as pasta:
             falhas = self._baixar_cpopg(consulta, str(pasta))
-            tabelas = []
-            for numero in cnjs_unicos(consulta.id_cnj):
-                chave = chave_do_registro(numero)
-                if chave in falhas:
-                    tabelas.append(ler([], {chave: falhas[chave]}))
-                elif numero_de_processo_valido(numero):
-                    tabelas.append(ler(sorted((pasta / "cpopg" / clean_cnj(numero)).glob("*.html")), {}))
+            tabelas = [
+                ler(*arquivos_do_processo(pasta / "cpopg", numero, falhas.get(chave_do_registro(numero))))
+                for numero in cnjs_unicos(consulta.id_cnj)
+            ]
         shutil.rmtree(pasta)
         return juntar_tabelas(tabelas, tabela_de_vinculos([]))
 

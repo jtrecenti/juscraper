@@ -9,7 +9,6 @@ from datetime import date
 import pandas as pd
 import pytest
 import responses
-from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.schemas import OutputVinculos
@@ -20,10 +19,9 @@ from tests._esaj._cpopg_familia_contract import (
     registrar_busca,
     rotas_da_busca,
     trocar_o_recaptcha,
-    url_cpopg,
 )
-from tests._helpers import load_sample, load_sample_bytes, rotas_enviadas
-from tests.fixtures.capture._esaj_cpopg import cnj_ficticio, parametros_da_busca
+from tests._helpers import linhas_com_none, load_sample, load_sample_bytes, rotas_enviadas
+from tests.fixtures.capture._esaj_cpopg import cnj_ficticio
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -43,18 +41,12 @@ def _recaptcha_falso(mocker):
 
 def _linhas(tabela: pd.DataFrame, colunas: list[str]) -> list[list]:
     """As linhas de ``tabela``, com ``None`` na célula vazia."""
-    return tabela[colunas].astype(object).where(tabela[colunas].notna(), None).to_numpy().tolist()
+    return [list(linha.values()) for linha in linhas_com_none(tabela[colunas])]
 
 
 def _vinculos(sigla: str, cnj: str, sample: str, tmp_path, corpo: str | None = None) -> pd.DataFrame:
     """O ``vinculos`` de um CNJ cuja busca responde com ``sample`` ou com ``corpo``."""
-    if corpo is None:
-        registrar_busca(sigla, cnj, f"cpopg/{sample}")
-    else:
-        responses.add(
-            responses.GET, f"{url_cpopg(sigla)}search.do", body=corpo, content_type="text/html;charset=UTF-8",
-            match=[query_param_matcher(parametros_da_busca(cnj))],
-        )
+    registrar_busca(sigla, cnj, f"cpopg/{sample}", corpo=corpo)
     tabela: pd.DataFrame = jus.scraper(sigla, download_path=str(tmp_path)).vinculos(cnj)
     return tabela
 
@@ -274,7 +266,7 @@ def test_busca_que_lista_outro_processo_o_traz_como_relacionado(tmp_path):
 
     def responder(_pedido_http):
         # O primeiro ``show.do`` é o do número pedido; os demais, os do outro processo.
-        numero = pedido if len([c for c in rotas_enviadas() if c == "show.do"]) == 0 else outro
+        numero = pedido if "show.do" not in rotas_enviadas() else outro
         return 200, {"Content-Type": "text/html;charset=UTF-8"}, pagina.replace(SEM_INCIDENTES, numero)
 
     responses.add_callback(responses.GET, f"{base_url('tjsp')}cpopg/show.do", callback=responder)

@@ -41,7 +41,7 @@ from pydantic import BaseModel
 
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
 from juscraper.schemas.cjsg import OutputCJSGBase
-from juscraper.schemas.consulta import OutputCnjConsultaBase
+from juscraper.schemas.consulta import OutputCnjConsultaBase, OutputVinculos
 from juscraper.schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 from tests.schemas._registro import (
     INPUT_SCHEMAS,
@@ -61,6 +61,8 @@ BASES_CONTRATUAIS: tuple[type[BaseModel], ...] = (
     OutputCnjConsultaBase,
     OutputRelatoriaMixin,
     OutputDataPublicacaoMixin,
+    # As colunas saem deste schema (``utils/vinculos.py::tabela_de_vinculos``), e nao de cada parser.
+    OutputVinculos,
 )
 
 PARES = schemas_mapeados(OUTPUT_SCHEMAS)
@@ -107,8 +109,6 @@ def _parser_sources(par: SchemaMapeado) -> str:
       ``tjsp.eproc``, outra fonte do mesmo tribunal)
     - os modulos de :data:`MODULOS_DA_FAMILIA`, que acrescentam colunas fora
       do parser
-    - ``juscraper.utils.<endpoint>``, para a tabela montada igual em todo
-      tribunal (``utils.vinculos``)
     - ``<familia>.parse`` do pacote de familia em que o Output mora, para o
       raspador que delega o endpoint a outro, sem herdar dele (o ``cpopg`` do
       TJPE, que segue o ``OutputCpopgTRF`` de ``_trf``)
@@ -118,7 +118,6 @@ def _parser_sources(par: SchemaMapeado) -> str:
     """
     pacote = par.raspador.__module__.rpartition(".")[0]
     candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client", f"{pacote}.linhas"]
-    candidatos.append(f"juscraper.utils.{par.endpoint}")
     if par.endpoint.startswith("baixar_"):
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
     if par.endpoint.startswith("listar_"):
@@ -141,7 +140,7 @@ def _parser_sources(par: SchemaMapeado) -> str:
 def _own_fields(par: SchemaMapeado) -> set[str]:
     """Campos do Output menos os das bases contratuais no seu MRO e, no lote, os do Output da tabela de entrada."""
     descontadas = BASES_CONTRATUAIS + (OUTPUTS_MAPEADOS if _colunas_do_lote(par) else ())
-    herdados = {nome for base in par.schema.__mro__[1:] if base in descontadas for nome in base.model_fields}
+    herdados = {nome for base in par.schema.__mro__ if base in descontadas for nome in base.model_fields}
     return set(par.schema.model_fields) - herdados
 
 
@@ -149,8 +148,6 @@ def _faltando(par: SchemaMapeado) -> list[str]:
     source = _parser_sources(par)
     assert source, f"nenhum modulo de parser encontrado para {par.id}"
     do_lote = _colunas_do_lote(par)
-    if "COLUNA_MOTIVO_FALHA:" in source:  # a chave escrita pela constante
-        do_lote = do_lote | {COLUNA_MOTIVO_FALHA}
     return sorted(
         campo for campo in _own_fields(par)
         if campo not in do_lote and f'"{campo}"' not in source and f"'{campo}'" not in source
