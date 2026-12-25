@@ -287,6 +287,41 @@ class TestTextoEmLinhas:
         assert html_para_texto("<p>A.\u2029B.</p>") == "A. B."
 
 
+CONTROLES = "".join(map(chr, range(0x20)))
+
+
+class TestControles:
+    r"""Os controles C0 que o Excel recusa saem de todo leitor de texto; ``\t``, ``\n`` e ``\r`` são espaço."""
+
+    def test_quebra_de_pagina_e_de_linha_viram_linha_e_os_demais_saem(self):
+        assert normalizar_texto("A\fB\x0bC\tD\nE\rF\r\nG\x00\x01\x08\x0e\x1a\x1f.") == "A\nB\nC\tD\nE\nF\nG."
+
+    @pytest.mark.parametrize(
+        ("ler", "esperado"),
+        [
+            (clean_document_text, "VOTO\nFIM\nx"),
+            (texto_em_linhas, "VOTO\nFIM\nx"),
+            (html_para_texto, "VOTO FIM x"),
+            (clean_html, "VOTO FIM x"),
+        ],
+    )
+    def test_leitores_de_texto(self, ler, esperado):
+        assert ler("VO\x00\x02TO\fFIM\x0b\x13x\x15") == esperado
+
+    def test_html_que_preserva_quebras_separa_linhas(self):
+        assert html_para_texto("<b>A</b>\fB\x0bC", preservar_quebras=True) == "A\nB\nC"
+
+    def test_excel_aceita_o_texto(self, tmp_path):
+        bruto = pd.DataFrame({"texto": [f"a{CONTROLES}b"]})
+        with pytest.raises(Exception, match="cannot be used in worksheets"):
+            bruto.to_excel(tmp_path / "bruto.xlsx")
+
+        limpo = normalizar_colunas_texto(bruto.copy(), ["texto"])
+        limpo.to_excel(tmp_path / "limpo.xlsx", index=False)
+
+        assert pd.read_excel(tmp_path / "limpo.xlsx")["texto"].tolist() == limpo["texto"].tolist()
+
+
 class TestCampoDeTexto:
     @pytest.mark.parametrize("valor", [None, "", "EMENTA"], ids=["ausente", "vazio", "texto"])
     def test_texto_ou_ausente_passa_calado(self, valor, recwarn):
