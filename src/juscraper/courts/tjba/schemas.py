@@ -20,6 +20,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...schemas.cjsg import exigir_alguma_ligada
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
@@ -44,8 +45,15 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."
     )
-    segundo_grau: bool = True
-    turmas_recursais: bool = True
+    segundo_grau: bool = Field(
+        default=True,
+        description="``False`` deixa de fora as Câmaras. Com ``turmas_recursais=False``, levanta ``ValidationError``.",
+    )
+    turmas_recursais: bool = Field(
+        default=True,
+        description="``False`` deixa de fora as Turmas Recursais. Com ``segundo_grau=False``, levanta "
+        "``ValidationError``.",
+    )
     tipo_acordaos: bool = Field(
         default=True,
         description="``False`` traz só o que o portal rotula de ``DECISAO_MONOCRATICA`` em ``tipo_decisao``. O padrão "
@@ -65,14 +73,23 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     tamanho_pagina: TamanhoPagina = 10
 
     @model_validator(mode="after")
+    def _alguma_instancia(self) -> InputCJSGTJBA:
+        # Como nos tipos de decisao: em junho de 2025, as duas desligadas deram as mesmas 34.961 decisoes que as duas
+        # ligadas, e 3.185 com "dano moral" (25/12/2026).
+        exigir_alguma_ligada(
+            "as decisões das duas instâncias", segundo_grau=self.segundo_grau, turmas_recursais=self.turmas_recursais
+        )
+        return self
+
+    @model_validator(mode="after")
     def _algum_tipo_de_decisao(self) -> InputCJSGTJBA:
         # Com as duas opcoes desligadas, o portal ignora ambas e devolve o mesmo que com as duas ligadas: em junho de
         # 2016 e de 2025, com e sem termo, os totais foram iguais (25/12/2026).
-        if not self.tipo_acordaos and not self.tipo_decisoes_monocraticas:
-            raise ValueError(
-                "tipo_acordaos e tipo_decisoes_monocraticas nao podem ser False ao mesmo tempo: o portal ignoraria "
-                "os dois e devolveria acordaos e monocraticas."
-            )
+        exigir_alguma_ligada(
+            "acórdãos e monocráticas",
+            tipo_acordaos=self.tipo_acordaos,
+            tipo_decisoes_monocraticas=self.tipo_decisoes_monocraticas,
+        )
         return self
 
     @field_validator("relatores")

@@ -206,7 +206,7 @@ def test_retomada_da_divisao_tambem_repassa_cada_janela(tmp_path):
 
 
 class _PortalQueContaAMais(_Portal):
-    """Informa mais resultados do que serve, como o TJBA em 14/03/2024 (1.020 informados, 1.016 servidos)."""
+    """Informa um resultado a mais do que serve."""
 
     def buscar(self, inicio, fim, pagina):
         resposta = super().buscar(inicio, fim, pagina)
@@ -216,7 +216,7 @@ class _PortalQueContaAMais(_Portal):
 def test_passada_sem_item_novo_encerra_o_repasse_com_aviso():
     portal = _PortalQueContaAMais(_um_por_dia(19), teto=100)
 
-    with pytest.warns(UserWarning, match=r"3 passada\(s\) pelas páginas trouxeram 19 distintos"):
+    with pytest.warns(UserWarning, match=r"3 passada\(s\) pelas páginas trouxeram 19 distintos\. Os outros 1 podem"):
         ids = _em_memoria(portal)
 
     assert len(portal.pedidos) == 30  # a primeira passada e duas extras, as duas sem decisão nova
@@ -258,3 +258,52 @@ def test_retomada_depois_de_passadas_ganhas_continua_as_que_faltam(tmp_path, mon
     df = _na_pasta_repassando(portal, tmp_path)
 
     _sem_repeticao_e_completo(df["id"].tolist(), 60)
+
+
+def _em_dobro(itens: list[dict]) -> list[dict]:
+    """Cada item e a cópia dele, lado a lado: caem na mesma página de 2, como as decisões do SAJ no TJBA."""
+    return [copia for item in itens for copia in (item, dict(item))]
+
+
+def _no_mesmo_dia(n: int) -> list[dict]:
+    """``n`` itens de um dia só: a ordem da janela é a da lista."""
+    dia = _um_por_dia(1)[0]
+    return [{**dia, "id": numero} for numero in range(n)]
+
+
+@pytest.mark.parametrize("na_pasta", [False, True], ids=["memoria", "pasta"])
+def test_copia_na_mesma_pagina_explica_o_total_sem_passada_extra_nem_aviso(tmp_path, recwarn, na_pasta):
+    portal = _Portal(_em_dobro(_no_mesmo_dia(10)), teto=100)
+
+    ids = _na_pasta_repassando(portal, tmp_path)["id"].tolist() if na_pasta else _em_memoria(portal)
+
+    assert len(portal.pedidos) == 10
+    _sem_repeticao_e_completo(ids, 10)
+    assert not [aviso for aviso in recwarn if "distintos" in str(aviso.message)]
+    if na_pasta:  # a pasta completa pelas cópias não pede nada de novo
+        _na_pasta_repassando(portal, tmp_path)
+        assert len(portal.pedidos) == 10
+
+
+def test_copia_em_outra_pagina_e_dita_como_uma_das_duas_causas():
+    itens = _no_mesmo_dia(10)
+    # As cópias andam uma casa: nenhuma página traz um par, e nenhuma repete outra página inteira.
+    portal = _Portal([*itens, *itens[1:], itens[0]], teto=100)
+
+    with pytest.warns(UserWarning, match=r"10 distintos\. Os outros 10 podem ser cópias.* ou resultados que ficaram"):
+        ids = _em_memoria(portal)
+
+    assert len(portal.pedidos) == 30
+    _sem_repeticao_e_completo(ids, 10)
+
+
+def test_copia_na_mesma_pagina_nao_esconde_a_decisao_que_falta():
+    """Quatro pares, uma decisão sem cópia e outra que o portal conta e não entrega: o aviso conta só esta."""
+    itens = _no_mesmo_dia(5)
+    portal = _PortalQueContaAMais([*_em_dobro(itens[:4]), itens[4]], teto=100)
+
+    with pytest.warns(UserWarning, match=r"5 distintos e 4 cópia\(s\) deles na mesma página\. Os outros 1 podem"):
+        ids = _em_memoria(portal)
+
+    assert len(portal.pedidos) == 15
+    _sem_repeticao_e_completo(ids, 5)
