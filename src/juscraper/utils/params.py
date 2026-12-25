@@ -167,6 +167,20 @@ def fill_open_ended_dates(datas: dict, opcoes: OpcoesDeDatasAbertas | None = Non
         )
 
 
+def validar_entrada(schema: type[_Modelo], metodo: str, dados: Mapping[str, Any]) -> _Modelo:
+    """``schema`` validado com ``dados``; o kwarg desconhecido sai ``TypeError``, com a sugestão do nome certo.
+
+    ``metodo`` é o rótulo da mensagem, como ``"STMScraper.pautas_download()"``;
+    quando o usuário chamou o composto (``pautas``), a mensagem cita o composto.
+    """
+    try:
+        # Pelo construtor: o ``__init__`` de um schema pode trocar a exceção (o ``QueryTooLongError`` do TJSP).
+        return schema(**dados)
+    except ValidationError as exc:
+        raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(metodo), schema_cls=schema)
+        raise
+
+
 def raise_on_extra_kwargs(
     exc: ValidationError,
     method: str,
@@ -251,12 +265,7 @@ def _validate_pipeline_schema(
             )
         values.update(source)
 
-    try:
-        modelo: _Modelo = schema_cls(**values)
-    except ValidationError as exc:
-        raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(method_name), schema_cls=schema_cls)
-        raise
-    return modelo
+    return validar_entrada(schema_cls, method_name, values)
 
 
 def fins_da_retomada_ou_da_pasta(fins: Mapping[str, str] | None, kwargs: dict) -> Mapping[str, str]:
@@ -471,4 +480,5 @@ __all__ = [
     "normalize_pesquisa",
     "pop_datas_canonicas",
     "raise_on_extra_kwargs",
+    "validar_entrada",
 ]

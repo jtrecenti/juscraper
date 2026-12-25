@@ -129,10 +129,16 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             inp, tribunal=self.tribunal_name, metodo="cjsg", baixar=lambda retomada: self._baixar_cjsg(inp, retomada)
         )
 
-    def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
-        return self._cjsg_download(
-            inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+    def _com_pedidos(
+        self, baixar: Callable[..., list], *args: Any, **kwargs: Any
+    ) -> Callable[[Retomada | None], list]:
+        """``baixar`` com ``args``, ``kwargs``, o pedido HTTP e a pausa do raspador; falta só a ``retomada``."""
+        return lambda retomada: baixar(
+            *args, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada, **kwargs
         )
+
+    def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
+        return self._com_pedidos(self._cjsg_download, inp)(retomada)
 
 
 class CjsgScraper(CjsgDownloadScraper[_Entrada]):

@@ -27,7 +27,7 @@ BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
 RESULTS_PER_PAGE = 100
 
 # Filtro do método público -> parâmetro da coluna "Filtrar por" do portal.
-_FILTROS = {
+FILTROS_DO_CJSG = {
     "classe": "fq_classe",
     "relator": "fq_ministro_relator",
     "relator_acordao": "fq_ministro_relator_acordao",
@@ -178,7 +178,7 @@ def build_cjsg_params(
     params |= {"start": str((pagina - 1) * RESULTS_PER_PAGE), "rows": str(RESULTS_PER_PAGE)}
     for nome, valor in filtros.items():
         if valor:
-            params[_FILTROS[nome]] = valor_do_filtro(valor)
+            params[FILTROS_DO_CJSG[nome]] = valor_do_filtro(valor)
     return params
 
 
