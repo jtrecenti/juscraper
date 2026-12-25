@@ -111,19 +111,25 @@ _LISTA = PaginaEsperada(
 )
 
 
+def corpo_dwr2(servico: str, sessao: str, *parametros: str) -> str:
+    """Corpo DWR 2 da jurisprudência para ``servico`` (``Classe.metodo``); o ``httpSessionId`` é obrigatório."""
+    classe, metodo = servico.split(".")
+    return "\n".join([
+        "callCount=1",
+        "page=/jurisprudencia/captcha.do",
+        f"httpSessionId={sessao}",
+        "scriptSessionId=juscrapertjmgsession",
+        f"c0-scriptName={classe}",
+        f"c0-methodName={metodo}",
+        "c0-id=0",
+        *parametros,
+        "batchId=0\n",
+    ])
+
+
 def _corpo_dwr_cjsg(code: str, jsessionid: str) -> str:
-    """Corpo DWR 2 da validação do captcha na jurisprudência (``httpSessionId`` obrigatório)."""
-    return (
-        "callCount=1\n"
-        "page=/jurisprudencia/captcha.do\n"
-        f"httpSessionId={jsessionid}\n"
-        "scriptSessionId=juscrapertjmgsession\n"
-        "c0-scriptName=ValidacaoCaptchaAction\n"
-        "c0-methodName=isCaptchaValid\n"
-        "c0-id=0\n"
-        f"c0-param0=string:{code}\n"
-        "batchId=0\n"
-    )
+    """Corpo DWR 2 da validação do captcha na jurisprudência."""
+    return corpo_dwr2("ValidacaoCaptchaAction.isCaptchaValid", jsessionid, f"c0-param0=string:{code}")
 
 
 CAPTCHA_CJSG = PortalCaptcha(BASE, _corpo_dwr_cjsg, PERFIL_CJSG)
@@ -157,6 +163,15 @@ PREFIXO_DO_RELATOR = re.compile(r"^\s*des\.?\s*\(a\)\s*", re.IGNORECASE)
 SUFIXO_DO_JD = re.compile(r"\s*\(\s*jd\b[^)]*\)\s*$", re.IGNORECASE)
 
 
+def pares_da_caixa(form: HtmlElement, caixa: str) -> list[tuple[str, str]]:
+    """``(nome, código)`` de cada opção de ``caixa``; a de "Todos", sem código, fica de fora."""
+    pares = [
+        (" ".join(element_text(opcao, " ").split()), opcao.get("value") or "")
+        for opcao in css_select(form, f'select[name="{caixa}"] option')
+    ]
+    return [(nome, codigo) for nome, codigo in pares if nome and codigo]
+
+
 def _opcoes(form: HtmlElement, filtro: str, caixa: str) -> Opcoes[str]:
     """As opções de ``caixa`` no formulário, com o código de cada uma, pela regra de :class:`Opcoes`.
 
@@ -170,10 +185,7 @@ def _opcoes(form: HtmlElement, filtro: str, caixa: str) -> Opcoes[str]:
     sufixo leva só o dele.
     """
     opcoes = []
-    for opt in css_select(form, f'select[name="{caixa}"] option'):
-        nome, codigo = " ".join(element_text(opt, " ").split()), opt.get("value") or ""
-        if not (codigo and nome):
-            continue
+    for nome, codigo in pares_da_caixa(form, caixa):
         sem_sufixo = SUFIXO_DO_JD.sub("", nome) if filtro == "relator" else nome
         apelidos = (sem_sufixo,) if sem_sufixo != nome else ()
         atalhos = (nome.rsplit(">", 1)[-1],) if filtro == "assunto" and ">" in nome else ()

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import responses
 
-from juscraper.courts.tjmg.decisoes import ACERVOS
+from juscraper.courts.tjmg.acervos import ACERVOS
 from tests._helpers import load_sample_bytes, query_param_subset_matcher
 from tests.tjmg._helpers import BASE
 

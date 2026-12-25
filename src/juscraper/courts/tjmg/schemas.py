@@ -26,6 +26,7 @@ from ...schemas import (
 )
 from ...schemas.cjsg import exigir_algum_criterio, informado
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
+from .acervos import ACERVOS
 
 #: Tamanhos do numero do ``cposg``: o CNJ (20) e o numero interno do TJMG (17).
 DIGITOS_TJMG = (17, 20)
@@ -44,7 +45,7 @@ def _sem_branco(nome: str | None) -> str | None:
 UmNome = Annotated[str | None, AfterValidator(_sem_branco)]
 """O nome de um filtro que aceita um só; o texto em branco vale como ausente."""
 
-_BASES_COM_COMARCA = ("turmas_recursais", "turmas_recursais_pje")
+_BASES_COM_COMARCA = frozenset(base for base, acervo in ACERVOS.items() if acervo.acao_dwr)
 # Os filtros que só o formulário de acórdãos tem, fora do valor padrão.
 _SO_DOS_ACORDAOS = ("data_julgamento_inicio", "data_julgamento_fim", "classe", "assunto")
 
@@ -173,7 +174,9 @@ class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):
     modo_busca: ModoBusca = Field(
         default="todas", description="``todas`` as palavras, ``qualquer`` uma delas ou a ``frase`` exata."
     )
-    tamanho_pagina: Literal[10, 20, 50] = 10
+    tamanho_pagina: Literal[10, 20, 50] = Field(
+        default=10, description="``50`` pede menos páginas, e menos captchas, numa busca grande."
+    )
     comarca: UmNome = Field(default=None, description="Nome como no formulário, como ``Uberlândia``.")
     orgao_julgador: UmNome = Field(
         default=None, description="Nome da vara como no formulário, depois de escolhida a ``comarca``, que ele exige."

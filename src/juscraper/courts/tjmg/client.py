@@ -15,7 +15,7 @@ from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import arquivo_no_destino, baixar_pdf, gravar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.lote import baixar_em_lote, recusar_monocratica
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
@@ -23,13 +23,13 @@ from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_k
 from ...utils.consulta_padrao import Padronizar
 from ...utils.pagination.retomada import OpcoesDaPasta
 from .acordao import (
+    BASES_SEM_ACORDAO,
     INTEIRO_TEOR_URL,
     LOTE_ACORDAOS,
     PERFIL_ACORDAO,
     conteudo_do_pdf,
     id_da_linha,
     parametros_do_pdf,
-    recusar_monocratica,
 )
 from .cposg_download import PERFIL_CPOSG, avisar_falhas_do_lote, baixar_numeros, falhas_da_tabela
 from .cposg_download import cposg_download as _cposg_download
@@ -351,7 +351,11 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         inp = InputBaixarAcordaosTJMG(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             inp.cjsg,
-            recusar_monocratica(lambda linha: self.baixar_acordao(linha.id_acordao, inp.diretorio)),
+            recusar_monocratica(
+                lambda linha: self.baixar_acordao(linha.id_acordao, inp.diretorio),
+                "TJMG",
+                BASES_SEM_ACORDAO.__contains__,
+            ),
             LOTE_ACORDAOS,
             Chamada("TJMG", "TJMGScraper.baixar_acordaos"),
             inp=inp,

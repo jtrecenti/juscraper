@@ -14,22 +14,13 @@ import pandas as pd
 from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
 from juscraper.common.texto import clean_html, html_para_texto
 from juscraper.core.html import HtmlElement, css_first, inner_html, parse_html
-from juscraper.core.tabelas import coerce_br_date_columns
+from juscraper.core.tabelas import coerce_br_date_columns, sem_repetidos
 from juscraper.utils.pagination.contagem import AvisoVazio
 
+from .acervos import ACERVOS
 from .parse import INICIO_DO_ACORDAO
 
-BASE_POR_ROTA = {
-    "decisaoResultado.do": "monocraticas",
-    "decisaoVice.do": "vice_presidencia",
-    "decisaoTurmaRecursal.do": "turmas_recursais",
-    "decisaoTurmaRecursalPJe.do": "turmas_recursais_pje",
-    "sentenca.do": "sentencas",
-}
-"""A base de cada lista, pela rota do formulário que a página traz."""
-
-BASES_QUE_REPETEM = frozenset({"turmas_recursais", "turmas_recursais_pje"})
-"""As bases em que o portal repete o mesmo documento em páginas diferentes."""
+_BASE_POR_ROTA = {acervo.rota: base for base, acervo in ACERVOS.items()}
 
 # O campo oculto do termo, que nem a lista de acórdãos nem o formulário dela têm.
 _MARCA = 'name="palavrasConsulta"'
@@ -67,7 +58,7 @@ def e_lista_de_decisoes(html: str) -> bool:
 
 def base_da_pagina(html: str) -> str | None:
     """A base da lista, pela rota do formulário da página; ``None`` se ela não traz nenhuma das conhecidas."""
-    rotas = (BASE_POR_ROTA.get(rota) for rota in _ROTA_RE.findall(html))
+    rotas = (_BASE_POR_ROTA.get(rota) for rota in _ROTA_RE.findall(html))
     return next((base for base in rotas if base), None)
 
 
@@ -184,12 +175,10 @@ def sentencas_parse(paginas: list[str]) -> pd.DataFrame:
 
 
 def sem_documento_repetido(df: pd.DataFrame) -> pd.DataFrame:
-    """``df`` sem as linhas repetidas das turmas recursais (:data:`BASES_QUE_REPETEM`).
+    """``df`` sem os documentos que o portal repete entre as páginas das turmas recursais.
 
     A mesma regra vale para as páginas em memória e para as tabelas da pasta
-    de ``retomada``, gravadas uma página por vez.
+    de ``retomada``, gravadas uma página por vez. A tabela de acórdãos, sem a
+    coluna ``base``, sai como veio.
     """
-    if "base" not in df:
-        return df
-    repetida = df["base"].isin(BASES_QUE_REPETEM) & df["id_acordao"].notna() & df["id_acordao"].duplicated()
-    return df[~repetida].reset_index(drop=True) if repetida.any() else df
+    return sem_repetidos(df, "id_acordao") if "base" in df else df

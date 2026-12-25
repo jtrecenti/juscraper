@@ -19,15 +19,14 @@ import re
 from dataclasses import dataclass
 from datetime import timedelta
 
-import pandas as pd
 import requests
 
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import ler_data_usuario, to_br_date
 from juscraper.common.opcoes import Opcao, Opcoes
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
-from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
+from juscraper.core.html import HtmlElement, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
@@ -43,6 +42,7 @@ from juscraper.utils.pagination import (
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.retomada import Retomada
 
+from .acervos import ACERVOS, SENTENCAS, Acervo
 from .decisoes_parse import (
     decisoes_parse,
     inicio_da_lista,
@@ -58,54 +58,14 @@ from .download import (
     PREFIXO_DO_RELATOR,
     SUFIXO_DO_JD,
     abrir_formulario,
+    corpo_dwr2,
     fetch_page_revalidating,
     jsessionid,
+    pares_da_caixa,
     validar_captcha,
 )
 from .parse import levantar_se_sem_lista
 from .schemas import InputCJPGTJMG, InputCJSGTJMG
-
-
-@dataclass(frozen=True)
-class Acervo:
-    """Uma das buscas: a rota do formulário e a da lista, e o que muda entre elas.
-
-    Attributes:
-        formulario: Rota do formulário, com as listas de relatores e de comarcas.
-        rota: Rota da lista de resultados, em todas as páginas.
-        relator: Campo do relator no formulário e na busca.
-        acao_dwr: Serviço DWR que lista os órgãos de uma comarca; ``None`` na base sem comarca.
-        repete: O portal repete documentos entre as páginas e o total não é confiável.
-        fim_exclusivo: A busca deixa de fora o dia final.
-    """
-
-    formulario: str
-    rota: str
-    relator: str = "codigoCompostoRelator"
-    acao_dwr: str | None = None
-    repete: bool = False
-    fim_exclusivo: bool = False
-
-
-SENTENCAS = "sentencas"
-
-ACERVOS = {
-    "monocraticas": Acervo("decisao.do", "decisaoResultado.do"),
-    "vice_presidencia": Acervo("decisaoVice.do", "decisaoVice.do"),
-    "turmas_recursais": Acervo(
-        "decisaoTurmaRecursal.do", "decisaoTurmaRecursal.do", acao_dwr="TurmaRecursalAction", repete=True
-    ),
-    "turmas_recursais_pje": Acervo(
-        "decisaoTurmaRecursalPJe.do",
-        "decisaoTurmaRecursalPJe.do",
-        relator="relator",
-        acao_dwr="TurmaRecursalPJeAction",
-        repete=True,
-        fim_exclusivo=True,
-    ),
-    SENTENCAS: Acervo("sentenca.do", "sentenca.do", acao_dwr="SentencaAction"),
-}
-"""As bases, pelo valor de ``base`` do ``cjsg``; as sentenças são o ``cjpg``."""
 
 _TIPO_DE_FILTRO = {"todas": "and", "qualquer": "or", "frase": "phrase"}
 # ``s1.nome="1\u00AA V CIVEL"``; o ``nomeCompleto`` de parte dos órgãos vem ``null``, sem aspas.
@@ -205,14 +165,6 @@ def _opcoes(pares: list[tuple[str, str]], filtro: str, rotulo: str, onde: str) -
     return Opcoes(opcoes, rotulo=rotulo, filtro=filtro, onde=onde)
 
 
-def _pares_da_caixa(form: HtmlElement, caixa: str) -> list[tuple[str, str]]:
-    pares = [
-        (" ".join(element_text(opcao, " ").split()), opcao.get("value") or "")
-        for opcao in css_select(form, f'select[name="{caixa}"] option')
-    ]
-    return [(PREFIXO_DO_RELATOR.sub("", nome), codigo) for nome, codigo in pares if nome and codigo]
-
-
 def _varas(resposta: str) -> list[Opcao[str]]:
     """Os órgãos da resposta DWR, pelo nome curto e pelo completo; "Selecione...", o primeiro, não tem código."""
     varas: dict[str, dict[str, str]] = {}
@@ -225,21 +177,6 @@ def _varas(resposta: str) -> list[Opcao[str]]:
     ]
 
 
-def _corpo_das_varas(acao: str, comarca: str, sessao: str) -> str:
-    return (
-        "callCount=1\n"
-        "page=/jurisprudencia/captcha.do\n"
-        f"httpSessionId={sessao}\n"
-        "scriptSessionId=juscrapertjmgsession\n"
-        f"c0-scriptName={acao}\n"
-        "c0-methodName=obtemVaras\n"
-        "c0-id=0\n"
-        f"c0-e1=string:{comarca}\n"
-        "c0-param0=Object_Object:{codigo:reference:c0-e1}\n"
-        "batchId=0\n"
-    )
-
-
 @dataclass(frozen=True)
 class _Portal:
     """Os pedidos de uma busca: a sessão, os filtros resolvidos e as páginas."""
@@ -248,12 +185,28 @@ class _Portal:
     request_fn: RequestFn
     session: requests.Session
 
+    def _codigo(self, form: HtmlElement, caixa: str, filtro: str, nome: str) -> str:
+        """O código de ``nome`` na ``caixa`` do formulário; o nome do relator, com ou sem ``Des.(a)``."""
+        pares = [(PREFIXO_DO_RELATOR.sub("", opcao), codigo) for opcao, codigo in pares_da_caixa(form, caixa)]
+        if not pares:
+            raise PaginaInesperadaError(
+                f"{self.consulta.rotulo}: o formulário veio sem a lista de {filtro}.",
+                tribunal="TJMG", etapa="formulário de busca", url=f"{BASE}/{self.consulta.acervo.formulario}",
+            )
+        opcoes = _opcoes(pares, filtro, self.consulta.rotulo, "no formulário")
+        return opcoes.valor(PREFIXO_DO_RELATOR.sub("", nome))
+
     def _codigo_do_orgao(self, comarca: str, nome: str) -> str:
         acao = self.consulta.acervo.acao_dwr
         resposta = self.request_fn(
             "POST",
             f"{BASE}/dwr/call/plaincall/{acao}.obtemVaras.dwr",
-            data=_corpo_das_varas(acao or "", comarca, jsessionid(self.session)),
+            data=corpo_dwr2(
+                f"{acao}.obtemVaras",
+                jsessionid(self.session),
+                f"c0-e1=string:{comarca}",
+                "c0-param0=Object_Object:{codigo:reference:c0-e1}",
+            ),
             headers={"Content-Type": "text/plain"},
             perfil=PERFIL_CJSG,
         )
@@ -271,24 +224,14 @@ class _Portal:
         consulta, acervo = self.consulta, self.consulta.acervo
         if not (consulta.relator or consulta.comarca):
             return {}
-        url = f"{BASE}/{acervo.formulario}"
-        resposta = self.request_fn("GET", url, perfil=PERFIL_CJSG)
+        resposta = self.request_fn("GET", f"{BASE}/{acervo.formulario}", perfil=PERFIL_CJSG)
         resposta.encoding = CODIFICACAO
         form = parse_html(resposta.text)
         filtros = {}
-        for nome, caixa, filtro in (
-            (consulta.relator, acervo.relator, "relator"),
-            (consulta.comarca, "codigoComarca", "comarca"),
-        ):
-            if not nome:
-                continue
-            if not (pares := _pares_da_caixa(form, caixa)):
-                raise PaginaInesperadaError(
-                    f"{consulta.rotulo}: o formulário veio sem a lista de {filtro}.",
-                    tribunal="TJMG", etapa="formulário de busca", url=url,
-                )
-            opcoes = _opcoes(pares, filtro, consulta.rotulo, "no formulário")
-            filtros[caixa] = opcoes.valor(PREFIXO_DO_RELATOR.sub("", nome) if filtro == "relator" else nome)
+        if consulta.relator:
+            filtros[acervo.relator] = self._codigo(form, acervo.relator, "relator", consulta.relator)
+        if consulta.comarca:
+            filtros["codigoComarca"] = self._codigo(form, "codigoComarca", "comarca", consulta.comarca)
         if consulta.orgao_julgador:
             filtros["codigoOrgaoJulgador"] = self._codigo_do_orgao(filtros["codigoComarca"], consulta.orgao_julgador)
         return filtros
@@ -334,10 +277,6 @@ def _itens_da_pagina(html: str, numero: int, consulta: Consulta) -> int:
     )
 
 
-def _parcial_sem_repetidos(parcial: ColetaParcialError) -> pd.DataFrame:
-    return sem_documento_repetido(parcial.resultado)
-
-
 def _baixar_ate_a_vazia(portal: _Portal, *, sleep_time: float, retomada: Retomada | None) -> list[str]:
     """As páginas das turmas recursais, até a vazia ou a última pedida.
 
@@ -363,11 +302,8 @@ def _baixar_ate_a_vazia(portal: _Portal, *, sleep_time: float, retomada: Retomad
             n_itens = _itens_da_pagina(html, numero, portal.consulta)
         except Exception as exc:
             if retomada is not None and (parcial := retomada.coleta_parcial(exc)):
-                raise ColetaParcialError(
-                    str(parcial),
-                    resultado=functools.partial(_parcial_sem_repetidos, parcial),
-                    falhas=parcial.falhas,
-                ) from exc
+                parcial.ajustar_resultado(sem_documento_repetido)
+                raise parcial from exc
             mensagem = (
                 f"{rotulo}: a página {numero} falhou ({descrever_erro(exc)}), e a busca parou. As páginas baixadas "
                 "antes estão, já lidas, no atributo .resultado do erro; com retomada=, repetir a chamada continua "
