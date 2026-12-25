@@ -96,14 +96,11 @@ def _extract_total(html: str) -> int | None:
 
 
 def _exigir_lista(html: str, page: int) -> None:
-    """Levanta se o portal conta decisões na busca e não lista nenhuma na página, com a saída que funciona.
-
-    O índice do Projudi conta decisões que a página não mostra. Em 25/12/2026, era assim com quase todas as
-    publicadas de 22/03/2021 a 27/10/2022, com qualquer termo, área, página e tamanho de período testados, e também
-    no formulário do portal.
-    """
+    """Levanta se o portal conta decisões na busca e não lista nenhuma na página, com a saída que funciona."""
+    if n_resultados(html):
+        return
     total = _extract_total(html)
-    if total and not n_resultados(html):
+    if total:
         raise PaginaInesperadaError(
             f"TJGO cjsg: o Projudi conta {total} resultados nesta busca, mas não listou nenhum na página {page}. "
             "Em 25/12/2026, isso acontecia com quase todas as decisões publicadas de 22/03/2021 a 27/10/2022, também "
@@ -193,7 +190,7 @@ def cjsg_download(
     first = busca.pagina(1)
     total = _extract_total(first)
     n_linhas = n_resultados(first)
-    if not total and not n_linhas:
+    if not n_linhas:
         # A busca sem resultado não traz o total: a recusa do token já ficou para trás em ``busca.pagina``.
         contagem: Contagem = Contagem(n_pags=1, n_resultados=0)
     else:
