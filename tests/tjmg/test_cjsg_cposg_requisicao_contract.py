@@ -96,7 +96,8 @@ def test_build_params_sem_palavras_vai_vazio():
 
 def _consultas() -> list[dict[str, list[str]]]:
     return [
-        parse_qs(urlparse(url).query, keep_blank_values=True) for url in urls_enviadas() if url.startswith(SEARCH_URL)
+        parse_qs(urlparse(url).query, keep_blank_values=True, encoding="iso-8859-1")
+        for url in urls_enviadas() if url.startswith(SEARCH_URL)
     ]
 
 
@@ -136,6 +137,29 @@ def test_cjsg_busca_enviada_por_inteiro_nas_duas_paginas(mocker):
     )
 
     assert _consultas() == [_busca_esperada("1", "1", "1"), _busca_esperada("11", "1905", "2")]
+
+
+@pytest.mark.parametrize(
+    ("pesquisa", "palavras"),
+    [
+        ("usucapião", "palavras=usucapi%E3o&"),
+        ("usucapião extraordinária", "palavras=usucapi%E3o+extraordin%E1ria&"),
+        ("usucapião “urbana”", "palavras=usucapi%E3o+%26%238220%3Burbana%26%238221%3B&"),
+    ],
+    ids=["acento", "duas-palavras", "fora-do-latin-1"],
+)
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_envia_o_acento_na_codificacao_do_portal(pesquisa, palavras):
+    """O portal lê a consulta em ISO-8859-1: em UTF-8, o termo com acento voltava com zero resultados."""
+    add_sessao()
+    add_busca("single_page.html")
+
+    jus.scraper("tjmg", sleep_time=0).cjsg_download(pesquisa, paginas=1, **_DATAS)
+
+    [busca] = [url for url in urls_enviadas() if url.startswith(SEARCH_URL)]
+    assert palavras in busca
+    assert "refer%EAncias" in busca
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
