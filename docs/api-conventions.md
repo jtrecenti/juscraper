@@ -2660,9 +2660,20 @@ aviso.
   `fonte`.
 - **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
   `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
-  `inteiro_teor`, também nas monocráticas, com um pedido a mais por página de
-  resultados (cerca de 1 MB). É a transcrição que o portal mostra, sem as
-  imagens e sem o voto vencido.
+  `inteiro_teor`, também nas monocráticas, sem pedido a mais: vem na mesma
+  página das ementas completas (cerca de 1 MB). É a transcrição que o portal
+  mostra, sem as imagens e sem o voto vencido.
+- **São 2 pedidos por página.** A lista corta as ementas longas em "Leia
+  mais..", e um segundo pedido traz todas as da página inteiras. Se uma não
+  casa com o trecho da lista, é pedida sozinha. Com `incluir_corte_idh=True`,
+  os precedentes também são pedidos um a um, até 10 por página.
+- **Ritmo e bloqueio.** O portal bloqueia por IP (HTTP 403 do CloudFront).
+  Com o `sleep_time` padrão, de 1 s entre os pedidos, 300 páginas seguidas
+  (601 pedidos em 19 minutos) vieram sem bloqueio em 24/12/2026; nesse
+  ritmo, 1.000 páginas levam pouco mais de uma hora. No bloqueio, a coleta
+  para com `BotChallengeBlockedError`, ou com `ColetaParcialError` e as
+  páginas já baixadas. Numa coleta grande, use `retomada=`: repetir a
+  chamada, depois de alguns minutos, continua da página em que parou.
 - **O arquivo da decisão.** `baixar_acordaos(df)` baixa o documento original
   de cada linha, em dois pedidos por decisão: um PDF ou, nas mais novas, um
   ZIP com um ou mais PDFs. As antigas não têm arquivo, só o texto.

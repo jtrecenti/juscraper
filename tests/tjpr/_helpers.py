@@ -5,6 +5,7 @@ ementas completas (``add_ementa_completa``) são as mesmas em todos os contratos
 """
 from __future__ import annotations
 
+import itertools
 from typing import Any
 from urllib.parse import urlencode
 
@@ -12,10 +13,12 @@ import responses
 from responses.matchers import body_matcher
 
 from juscraper.courts.tjpr.download import BASE_URL, SEARCH_URL, VISUALIZAR_URL, build_cjsg_form_body
+from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, query_param_subset_matcher
+from tests.tjpr._inteiro_teor_contract import add_selecionadas, ids_pedidos, pagina_das_selecionadas
 
-__all__ = ["SEARCH_URL", "add_ementa_completa", "add_home", "add_search_page"]
+__all__ = ["SEARCH_URL", "add_busca_que_falha_na_pagina_2", "add_ementa_completa", "add_home", "add_search_page"]
 
 
 def add_home() -> None:
@@ -55,16 +58,19 @@ def add_search_page(
     )
 
 
-def add_ementa_completa(*, cidh: bool = False) -> None:
-    """Resposta única para todo GET ``visualizarDecisao.do?actionType=exibirTextoCompleto``.
+def add_ementa_completa(*, cidh: bool = False, selecionadas: bool = True) -> None:
+    """As ementas completas: a página das selecionadas (salvo ``selecionadas=False``) e o GET individual.
 
-    Resposta real do id 2100000037600201 (primeira linha truncada de
+    O GET ``visualizarDecisao.do?actionType=exibirTextoCompleto`` tem uma resposta
+    única, a real do id 2100000037600201 (primeira linha truncada de
     ``results_normal_page_01.html``, busca "dano moral"), reaproveitada para
     todos os ids. Traz o destaque no meio da palavra:
     ``<span class='high'>DANO</span>S MORAIS``. Com ``cidh``, também a do
     ``exibirTextoCompletoCidh``: a do caso 120 (Comunidades Quilombolas de
     Alcântara), reaproveitada para todos os ids.
     """
+    if selecionadas:
+        add_selecionadas()
     responses.add(
         responses.GET,
         VISUALIZAR_URL,
@@ -82,6 +88,21 @@ def add_ementa_completa(*, cidh: bool = False) -> None:
             content_type="text/html; charset=UTF-8",
             match=[query_param_subset_matcher({"actionType": "exibirTextoCompletoCidh"})],
         )
+
+
+def add_busca_que_falha_na_pagina_2(status: int, headers: dict[str, str]) -> None:
+    """Duas páginas da busca; o pedido das ementas da segunda recebe ``status``."""
+    add_home()
+    add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
+    add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
+    n_pedidos = itertools.count(1)
+
+    def responder(request):
+        if next(n_pedidos) == 1:
+            return 200, {}, pagina_das_selecionadas(ids_pedidos(request))
+        return status, headers, "<html>erro</html>"
+
+    responses.add_callback(responses.POST, SELECIONADAS_URL, responder, content_type="text/html; charset=UTF-8")
 
 
 def corpo_da_busca(**campos: str) -> dict[str, str]:
