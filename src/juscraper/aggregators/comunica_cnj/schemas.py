@@ -9,10 +9,17 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import Field, StringConstraints, model_validator
 
 from ...common.cnj import clean_cnj
-from ...schemas import AutoChunkMixin, DataConvertida, PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...schemas import (
+    AutoChunkMixin,
+    DataConvertida,
+    PaginasMixin,
+    RetomadaMixin,
+    SaidaAberta,
+    TamanhoPagina,
+)
 from ...schemas.cjsg import informado
 
 
@@ -47,11 +54,6 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
         default=100, ge=5, le=100, description="Abaixo de 5, a API serve 5 por página assim mesmo."
     )
 
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
-
     @model_validator(mode="after")
     def _exige_pesquisa_ou_numero(self) -> InputListarComunicacoesComunicaCNJ:
         """Recusa a busca sem termo e sem número, que a API atenderia sem filtro.
@@ -66,11 +68,11 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
         return self
 
 
-class OutputListarComunicacoesComunicaCNJ(BaseModel):
+class OutputListarComunicacoesComunicaCNJ(SaidaAberta):
     """Colunas de :meth:`ComunicaCNJScraper.listar_comunicacoes`."""
 
     processo: str  # o ``numero_processo`` da API, no formato CNJ
     classe: str | None = None  # o ``nomeClasse`` da API
     orgao_julgador: str | None = None  # o ``nomeOrgao`` da API
 
-    model_config = ConfigDict(extra="allow")  # as demais chaves de ``items`` passam como vieram
+    # As demais chaves de ``items`` passam como vieram.

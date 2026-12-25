@@ -22,11 +22,6 @@ class SearchBase(PaginasMixin):
 
     pesquisa: str
 
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
-
 
 class OutputCJSGBase(BaseModel):
     """Colunas comuns a todo ``cjsg``."""

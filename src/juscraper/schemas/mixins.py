@@ -40,6 +40,21 @@ from ..common.avisos import avisar
 from ..common.selecao import selecao_de_paginas
 from .types import DataConvertida, InteiroSemBool, PaginasNormalizadas
 
+_ESTRITA = ConfigDict(extra="forbid", arbitrary_types_allowed=True)  # ``range`` e ``DataFrame``
+
+
+class EntradaEstrita(BaseModel):
+    """Entrada de método público: recusa o parâmetro que o schema não declara."""
+
+    # A entrada com ``PaginasMixin`` ou ``RetomadaMixin`` já é estrita por eles.
+    model_config = _ESTRITA
+
+
+class SaidaAberta(BaseModel):
+    """Saída cujas colunas fora das declaradas passam como vieram da fonte."""
+
+    model_config = ConfigDict(extra="allow")
+
 
 class PaginasMixin(BaseModel):
     """Filtro ``paginas``, com o contrato único de todos os raspadores (refs #118)."""
@@ -57,7 +72,7 @@ class PaginasMixin(BaseModel):
     # ``InteiroSemBool``: sem ele o pydantic coage ``True`` para a pagina 1.
     paginas: InteiroSemBool | range | list[InteiroSemBool] | None = None
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)  # ``range`` não é tipo nativo do pydantic
+    model_config = _ESTRITA
 
     @property
     def paginas_normalizadas(self) -> PaginasNormalizadas:
@@ -209,6 +224,8 @@ class RetomadaMixin(BaseModel):
         "a chamada baixa só o que falta.",
     )
     _fins_abertos: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    model_config = _ESTRITA
 
     @property
     def fins_abertos(self) -> dict[str, str]:

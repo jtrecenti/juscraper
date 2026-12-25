@@ -10,7 +10,7 @@ from typing import Annotated, Any, ClassVar
 
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
@@ -22,6 +22,7 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    SaidaAberta,
     SearchBase,
     TamanhoPagina,
 )
@@ -164,14 +165,10 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
         ),
     ] = Field(exclude=True)
 
-    model_config = ConfigDict(extra="forbid")
 
-
-class OutputBaixarInteirosTeoresTSE(BaseModel):
+class OutputBaixarInteirosTeoresTSE(SaidaAberta):
     """Colunas de :meth:`TSEScraper.baixar_inteiros_teores`; com o DataFrame do ``cjsg``, também as dele."""
 
     codigo_decisao: Any
     caminho_inteiro_teor: str | None = None
     motivo_falha: str | None = None
-
-    model_config = ConfigDict(extra="allow")

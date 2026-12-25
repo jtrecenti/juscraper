@@ -26,7 +26,7 @@ from types import GenericAlias
 from typing import Any
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
+from pydantic import BaseModel, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
 
@@ -137,8 +137,6 @@ class BaixarDoCjsgBase(DiretorioMixin, RetomadaMixin):
     """Filtros dos downloads em lote que partem da tabela do ``cjsg`` (``baixar_acordaos`` e afins)."""
 
     cjsg: pd.DataFrame
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
 
 class AcordaoBaixadoMixin(BaseModel):

@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, ClassVar
 
-from pydantic import ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -123,11 +123,6 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         "``dataFim`` sozinho; fim anterior a essa data é recusado.",
     )
 
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
-
     @field_validator("colecao")
     @classmethod
     def _validar_colecao(cls, v: str) -> str:
@@ -210,4 +205,4 @@ class OutputListarDecisoesFalcao(OutputCJSGBase):
     data_juntada: date | None = None
     inteiro_teor: str | None = None
 
-    model_config = ConfigDict(extra="allow")  # os demais campos brutos da coleção, salvo os ``highlight*``
+    # Os demais campos brutos da coleção, salvo os ``highlight*``.

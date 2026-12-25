@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from ...common.celula import celula_vazia
 from ...common.datas import FORMATO_DATA_BR, converter_intervalo_usuario
 from ...common.identidade import ImpressaoNaIdentidade
-from ...schemas import OutputCJSGBase, SearchBase
+from ...schemas import EntradaEstrita, OutputCJSGBase, SaidaAberta, SearchBase
 from ...schemas.lote import BaixarDoCjsgBase, IdsDoLote, Recusa
 from ...schemas.mixins import (
     DataJulgamentoMixin,
@@ -69,7 +69,7 @@ class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
     motivo_falha: str | None = None
 
 
-class AcordaoComModais(BaseModel):
+class AcordaoComModais(EntradaEstrita):
     """Um acórdão da entrada de :meth:`STMScraper.baixar_modais`."""
 
     # ``id_documento`` vem como na entrada, sem os espaços das pontas, e a célula
@@ -80,8 +80,6 @@ class AcordaoComModais(BaseModel):
 
     id_documento: Any
     modais: list[str] | None = None
-
-    model_config = ConfigDict(extra="forbid")
 
 
 def _modais_da_celula(valor: object) -> list[str] | None:
@@ -144,8 +142,6 @@ class InputBaixarModaisSTM(RetomadaMixin):
     ]
     tipos: list[TipoModal] | None = None
 
-    model_config = ConfigDict(extra="forbid")
-
     @field_validator("tipos")
     @classmethod
     def _normalizar_tipos(cls, valor: list[TipoModal] | None) -> list[TipoModal] | None:
@@ -158,7 +154,7 @@ class InputBaixarModaisSTM(RetomadaMixin):
         return None if len(tipos) == len(TIPOS_MODAL) else tipos
 
 
-class OutputBaixarModaisSTM(BaseModel):
+class OutputBaixarModaisSTM(SaidaAberta):
     """Colunas de :meth:`STMScraper.baixar_modais`."""
 
     id_documento: Any
@@ -167,8 +163,6 @@ class OutputBaixarModaisSTM(BaseModel):
     html: str | None = None
     vazio: bool | None = None
     motivo_falha: str | None = None
-
-    model_config = ConfigDict(extra="allow")
 
 
 class InputListarProcessosSTM(SearchBase, RetomadaMixin):
@@ -229,10 +223,8 @@ class InputMovimentacoesSTM(RetomadaMixin):
 
     id_processo: Annotated[list[Any], _ids_do_portal("id_processo", "listar_processos"), ImpressaoNaIdentidade()]
 
-    model_config = ConfigDict(extra="forbid")
 
-
-class OutputMovimentacoesSTM(BaseModel):
+class OutputMovimentacoesSTM(SaidaAberta):
     """Colunas de :meth:`STMScraper.movimentacoes`."""
 
     id_processo: Any
@@ -245,15 +237,11 @@ class OutputMovimentacoesSTM(BaseModel):
     vazio: bool = False
     motivo_falha: str | None = None
 
-    model_config = ConfigDict(extra="allow")
-
 
 class InputListarSessoesSTM(PaginasMixin, DataJulgamentoMixin, RetomadaMixin):
     """Filtros de :meth:`STMScraper.listar_sessoes`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = FORMATO_DATA_BR
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
     @model_validator(mode="before")
     @classmethod
@@ -300,8 +288,6 @@ class InputPautasSTM(RetomadaMixin):
     """Filtros de :meth:`STMScraper.pautas`."""
 
     id_sessao: Annotated[list[Any], _ids_do_portal("id_sessao", "listar_sessoes"), ImpressaoNaIdentidade()]
-
-    model_config = ConfigDict(extra="forbid")
 
 
 class OutputPautasSTM(BaseModel):
