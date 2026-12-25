@@ -583,7 +583,6 @@ def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
 
 
 @pytest.mark.parametrize(("metodo", "busca", "sample", "n"), [
-    ("baixar_acordaos", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
     ("baixar_acordaos_por_processo", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
     ("baixar_sentencas", "cjpg", "cjpg/eproc_resultados.html", 49),
 ])

@@ -36,7 +36,7 @@ from juscraper.schemas.lote import InputBaixarDoCjsgBase
 from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 
 CASOS = sorted(
-    (sigla, endpoint, lote.origem, lote.colunas)
+    (sigla, endpoint, lote.origem, (*lote.colunas, *lote.opcionais))
     for sigla, endpoint in OUTPUT_SCHEMAS
     if (lote := lote_do_endpoint(raspadores()[sigla], endpoint)) and lote.origem in ("cjsg", "cjpg")
 )
