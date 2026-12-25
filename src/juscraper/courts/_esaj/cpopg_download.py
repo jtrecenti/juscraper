@@ -25,7 +25,7 @@ import requests
 from ...common.avisos import avisar
 from ...common.caminhos import safe_path_component
 from ...common.cnj import clean_cnj, format_cnj, split_cnj
-from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
+from ...core.download import baixar_arquivo, erro_de_gravacao, gravar_textos, pdf_ja_baixado
 from ...core.exceptions import CaptchaEsgotadoError, PaginaInesperadaError
 from ...core.failures import (
     MOTIVOS_DEFINITIVOS,
@@ -246,7 +246,7 @@ class _PecasPublicas:
             chave = f"{id_limpo}/{documento.cd_documento}"
             pedir = partial(pdf_pela_pasta, get, f"{url_base}{documento.url}", url_base, documento.cd_documento)
             try:
-                baixar_pdf(destino, pedir)
+                baixar_arquivo(destino, pedir)
             except Exception as erro:
                 # A falha do documento fica no documento; a que encerra ou propaga sobe ao processo.
                 if not falha_vira_linha(erro):
