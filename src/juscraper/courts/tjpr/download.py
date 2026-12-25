@@ -9,7 +9,15 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.core.html import HtmlElement, css_first, css_select, element_text, fragmentos_html, parse_html
+from juscraper.core.html import (
+    HtmlElement,
+    anexar_json,
+    css_first,
+    css_select,
+    element_text,
+    fragmentos_html,
+    parse_html,
+)
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
@@ -24,7 +32,7 @@ from juscraper.utils.pagination import (
 
 from ...utils.pagination.laco import OpcoesDoLaco
 from .inteiro_teor import escapar_soltos, ler_textos, pedir_selecionadas
-from .parse import ID_DAS_EMENTAS, ID_DOS_TEXTOS, PAGINA_DE_RESULTADOS, EmentaCortada, anotar, ementas_cortadas
+from .parse import ID_DAS_EMENTAS, ID_DOS_TEXTOS, PAGINA_DE_RESULTADOS, EmentaCortada, ementas_cortadas
 from .schemas import InputCJSGTJPR
 
 BASE_URL = "https://portal.tjpr.jus.br/jurisprudencia/"
@@ -217,10 +225,10 @@ def completar_pagina(
         ids = [cortada.id_registro for cortada in cortadas if not cortada.corte_idh]
     selecionadas = pedir_selecionadas(request_fn, ids, exigir_todas=incluir_inteiro_teor) if ids else ""
     if incluir_inteiro_teor:
-        html = anotar(html, ID_DOS_TEXTOS, ler_textos(selecionadas))
+        html = anexar_json(html, ID_DOS_TEXTOS, ler_textos(selecionadas))
     if not cortadas:
         return html
-    return anotar(html, ID_DAS_EMENTAS, _ementas_completas(cortadas, selecionadas, request_fn, criterio))
+    return anexar_json(html, ID_DAS_EMENTAS, _ementas_completas(cortadas, selecionadas, request_fn, criterio))
 
 
 # Aspas curvas e travessão estão fora do ISO-8859-1: iriam como "?", que o portal ignora, e a busca entre

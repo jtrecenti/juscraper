@@ -1,5 +1,4 @@
 """Lê o HTML da pesquisa de jurisprudência do TJRR."""
-import json
 import re
 
 import lxml.html
@@ -8,7 +7,7 @@ import pandas as pd
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
 from juscraper.common.texto import html_para_texto, normalizar_texto
-from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, ler_json_anexado, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 
 # A página de resultados tem duas tabelas: ``dataTablePesquisa`` (acórdãos) e
@@ -37,16 +36,6 @@ def linha_da_tabela(div: HtmlElement) -> tuple[str, str] | None:
 # falha de cada uma pelo índice da linha (:func:`linha_da_tabela`). Assim a
 # página continua uma string, e a retomada grava a tabela já com os caminhos.
 ID_DOS_PDFS = "juscraper-pdfs"
-# Lido no texto, e não no HTML montado: depois do ``</html>`` da página 1, o
-# parser de HTML descarta o ``script``. O JSON escreve ``</`` como ``<\/``.
-_PDFS_RE = re.compile(rf'<script type="application/json" id="{ID_DOS_PDFS}">(.*?)</script>', re.DOTALL)
-
-
-def _pdfs_da_pagina(html: str) -> dict[str, dict] | None:
-    """O que o download anotou dos PDFs das monocráticas da página; ``None`` sem ``diretorio``."""
-    anotados = _PDFS_RE.search(html)
-    return None if anotados is None else json.loads(anotados.group(1))
-
 
 # Trecho do título do campo (em maiúsculas) e a coluna dele. Vale o primeiro
 # trecho, nesta ordem, que aparece no título: "ÓRGÃO JULGADOR" é
@@ -160,7 +149,7 @@ _COLUNAS = [
 def _ler_pagina(html: str) -> tuple[list[dict], int]:
     """Os resultados de uma página e quantos são acórdãos fora de segredo de justiça sem ``inteiro_teor``."""
     registros, sem_texto = [], 0
-    pdfs = _pdfs_da_pagina(html)
+    pdfs = ler_json_anexado(html, ID_DOS_PDFS)
     for div in css_select(parse_html(html), 'div[id^="resultados"]'):
         registro = _parse_result_div(div)
         if registro:
@@ -192,7 +181,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     if not registros:
         # Com ``diretorio``, a busca sem resultado também traz as colunas do PDF.
-        com_pdfs = any(_PDFS_RE.search(html) for html in resultados_brutos)
+        com_pdfs = any(ler_json_anexado(html, ID_DOS_PDFS) is not None for html in resultados_brutos)
         return pd.DataFrame(columns=[*_COLUNAS, "caminho_inteiro_teor", "motivo_falha"] if com_pdfs else _COLUNAS)
     df = pd.DataFrame(registros)
 
