@@ -18,7 +18,7 @@ from juscraper.courts.tjmg.decisoes_parse import decisoes_parse, sentencas_parse
 from juscraper.courts.tjmg.schemas import InputCJPGTJMG, InputCJSGTJMG
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
 from tests.tjmg._decisoes_contract import ID_PJE, ID_SENTENCA, add_pagina
-from tests.tjmg._helpers import BASE, add_captcha, add_dwr, add_form, add_sessao
+from tests.tjmg._helpers import BASE, add_captcha, add_dwr, add_sessao
 
 pytestmark = pytest.mark.usefixtures("txtcaptcha_falso", "pausas")
 
@@ -148,7 +148,7 @@ def test_monocraticas_manda_os_filtros_e_abre_uma_sessao_so():
         "tipoFiltro": "phrase", "dataInicial": "01/06/2023", "dataFinal": "30/06/2023",
         "resultPagina": "10", "pesquisar": "Pesquisar", "pg": "0",
     }
-    assert len(responses.calls) == 4  # formulário, captcha, validação e a página
+    assert len(responses.calls) == 3  # captcha, validação e a página
 
 
 @responses.activate
@@ -286,7 +286,6 @@ def test_falha_de_rede_na_segunda_pagina_guarda_a_primeira():
 
 @responses.activate
 def test_nome_de_juiz_com_dois_codigos_levanta_com_os_dois_antes_do_captcha():
-    add_form()
     _add_formulario()
 
     with pytest.raises(ValueError, match=r"ABILIO LEITE BARBOSA FILHO \(20887596\)") as erro:
@@ -298,7 +297,6 @@ def test_nome_de_juiz_com_dois_codigos_levanta_com_os_dois_antes_do_captcha():
 
 @responses.activate
 def test_relator_e_comarca_viram_os_codigos_do_formulario():
-    add_form()
     _add_formulario()
     add_captcha()
     add_dwr()
@@ -312,7 +310,6 @@ def test_relator_e_comarca_viram_os_codigos_do_formulario():
 
 @responses.activate
 def test_orgao_sai_da_lista_da_comarca():
-    add_form()
     add_captcha()
     add_dwr()
     formulario = load_sample_bytes("tjmg", "cjsg/form_turmas_recursais.html")  # as mesmas caixas das sentenças
@@ -352,7 +349,6 @@ def test_nome_com_e_sem_o_sufixo_do_juiz_convocado_e_ambiguo():
 
 @responses.activate
 def test_lista_de_orgaos_vazia_e_falha_do_portal():
-    add_form()
     responses.add(
         responses.GET, f"{BASE}/sentenca.do", body=load_sample_bytes("tjmg", "cjsg/form_turmas_recursais.html")
     )
@@ -364,11 +360,19 @@ def test_lista_de_orgaos_vazia_e_falha_do_portal():
 
 @responses.activate
 def test_formulario_sem_a_lista_de_relatores_levanta():
-    add_form()
     responses.add(responses.GET, f"{BASE}/decisao.do", body=b"<html>em manuten\xe7\xe3o</html>")
 
     with pytest.raises(PaginaInesperadaError, match="sem a lista de relator"):
         _tjmg().cjsg("dano moral", 1, base="monocraticas", relator="Fulano")
+
+
+@responses.activate
+def test_pagina_no_lugar_da_imagem_do_captcha_levanta():
+    """O portal em manutenção: a página não vai ao leitor de captcha."""
+    responses.add(responses.GET, f"{BASE}/captcha.svl", body=b"\r\n<html>em manuten\xe7\xe3o</html>")
+
+    with pytest.raises(PaginaInesperadaError, match="no lugar da imagem do captcha"):
+        _tjmg().cjsg("dano moral", 1, base="monocraticas")
 
 
 # --- entrada
@@ -385,6 +389,7 @@ def test_formulario_sem_a_lista_de_relatores_levanta():
         ({"base": "monocraticas", "classe": "Apelação Cível"}, "não tem classe"),
         ({"base": "monocraticas", "pesquisar_por": "acordao"}, "não tem pesquisar_por"),
         ({"base": "monocraticas", "order_by": 1}, "não tem order_by"),
+        ({"base": "turmas_recursais", "auto_chunk": False}, "não tem auto_chunk"),
         ({"base": "monocraticas", "relator": ["A", "B"]}, "um nome só em relator"),
         ({"base": "turmas_recursais", "orgao_julgador": "1ª Turma"}, "exige comarca"),
         ({"base": "turmas_recursais_pje", "modo_busca": "qualquer"}, "não tem modo_busca='qualquer'"),

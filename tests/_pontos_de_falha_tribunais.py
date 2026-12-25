@@ -245,7 +245,6 @@ def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
 def _turmas_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """As turmas recursais: a 1ª página chega, e o pedido da 2ª levanta ``exc``."""
     html = load_sample("tjmg", "cjsg/turmas_recursais_page_01.html", encoding="iso-8859-1")
-    monkeypatch.setattr(tjmg_decisoes, "abrir_formulario", Mock())
     monkeypatch.setattr(tjmg_decisoes, "validar_captcha", Mock())
     monkeypatch.setattr(tjmg_decisoes, "fetch_page_revalidating", Mock(side_effect=[html, exc]))
     scraper = jus.scraper("tjmg", sleep_time=0)

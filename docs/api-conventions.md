@@ -1647,6 +1647,13 @@ resultados foram listados, e 5.023 foram recusados; `N` é o total real.
   `ValueError`, e a mensagem dá o total.
 - Cada pedido ao TJMG leva de alguns segundos a mais de um minuto. Por isso,
   dividir a busca de um termo amplo é uma coleta longa.
+- O teto é só da busca de acórdãos. Nas outras (`base` diferente de
+  `"acordaos"` e o `cjpg`), não há divisão, e `auto_chunk=False` é recusado
+  no `cjsg`. Em 25/12/2026, o portal listou a última página de "dano moral" nas
+  sentenças de 2016 (71.112), nas monocráticas (11.736) e na Vice-Presidência
+  (9.102). As turmas recursais têm outro limite: o portal repete documentos,
+  e a coleta pode não trazer todos (ver
+  [Página que se repete](condutas-dos-sistemas.md#pagina-que-se-repete)).
 
 **TJPE.** O `cjsg` do TJPE (a API +Jurisprudência, desde dezembro de 2026)
 entrega no máximo 10.000 decisões por busca, e a contagem para aí. Com

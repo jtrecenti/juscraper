@@ -2,7 +2,7 @@
 
 Cada base tem o seu formulário, e a busca é um ``GET`` com os mesmos nomes de
 parâmetro. A sessão e o captcha são os da busca de acórdãos (:mod:`.download`):
-uma validação serve a todas as bases e expira depois de umas dez páginas.
+uma validação serve a todas as bases e vale para 15 páginas.
 
 Condutas medidas em 24 e 25/12/2026:
 
@@ -57,7 +57,6 @@ from .download import (
     PERFIL_CJSG,
     PREFIXO_DO_RELATOR,
     SUFIXO_DO_JD,
-    abrir_formulario,
     corpo_dwr2,
     fetch_page_revalidating,
     jsessionid,
@@ -238,8 +237,7 @@ class _Portal:
 
     @functools.cached_property
     def filtros(self) -> dict[str, str]:
-        """Abre a sessão, resolve os nomes e só então valida o captcha: o nome errado não o gasta."""
-        abrir_formulario(self.request_fn)
+        """Resolve os nomes e só então valida o captcha: o nome errado não o gasta."""
         filtros = self._filtros()
         validar_captcha(self.request_fn, self.session)
         return filtros
