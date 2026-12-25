@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from ...core.download import gravar_arquivo
+from ...core.download import arquivo_no_destino, gravar_arquivo
 from ...core.http import RequestPolicy
 from ...utils.lote import baixar_em_lote
 from ...utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -30,14 +30,13 @@ from .acordao import (
     LISTA_URL,
     LOTE_ACORDAOS,
     PERFIL_ACORDAO,
-    abrir_sessao,
-    acordao_no_destino,
     extensao_do_documento,
     numero_da_linha,
     publicacao_da_linha,
+    recusar_monocratica,
     url_do_documento,
 )
-from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
+from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager, nota_sem_tls
 from .cjsg_parse import cjsg_parse_manager
 from .cjsg_schemas import InputBaixarAcordaosTRF3, InputCJSGTRF3
 from .schemas import InputCpopgTRF3, InputCposgTRF3
@@ -256,6 +255,8 @@ class TRF3Scraper(PJeAPIScraper):
             PaginaInesperadaError: O portal respondeu com outra página, ou
                 lista mais de um acórdão na data.
             BotChallengeBlockedError: 403 do Akamai.
+            requests.Timeout: O portal não respondeu. Sem o extra
+                ``juscraper[tls]``, o erro diz como instalá-lo.
 
         Returns:
             Caminho do arquivo gravado.
@@ -267,10 +268,10 @@ class TRF3Scraper(PJeAPIScraper):
         """
         numero, publicacao = numero_da_linha(processo), publicacao_da_linha(data_publicacao)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
-        base = pasta / f"{numero}_{publicacao.isoformat()}"
-        if (gravado := acordao_no_destino(base)) is not None:
+        nome = f"{numero}_{publicacao.isoformat()}"
+        if (gravado := arquivo_no_destino(pasta, nome, (".html", ".pdf"))) is not None:
             return str(gravado)
-        with abrir_sessao() as session:
+        with build_cjsg_session() as session, nota_sem_tls(session, LISTA_URL):
 
             def pedir(url: str, **params: str) -> requests.Response:
                 with self.intervalo_entre_pedidos.pedido(self.sleep_time):
@@ -285,7 +286,7 @@ class TRF3Scraper(PJeAPIScraper):
 
             url = url_do_documento(pedir(LISTA_URL, processo=numero), numero, publicacao)
             documento = pedir(url)
-        destino = base.with_name(base.name + extensao_do_documento(documento, url, numero))
+        destino = pasta / f"{nome}{extensao_do_documento(documento, url, numero)}"
         return str(gravar_arquivo(documento.content, destino))
 
     def baixar_acordaos(
@@ -297,11 +298,13 @@ class TRF3Scraper(PJeAPIScraper):
         está em ``diretorio`` não faz pedido, e a falha de uma linha não
         interrompe o lote. As monocráticas não estão nesse acervo, nem parte
         dos acórdãos das Turmas Recursais; o texto dos dois já vem inteiro no
-        ``inteiro_teor`` da busca.
+        ``inteiro_teor`` da busca. Sem o extra ``juscraper[tls]``, o portal pode
+        não responder, e cada linha espera o tempo limite.
 
         Args:
             cjsg: Saída de :meth:`cjsg`, ou tabela com as colunas ``processo``
-                e ``data_publicacao``.
+                e ``data_publicacao``. Com a coluna ``base``, a linha de
+                monocrática sai ``sem_acordao``, sem pedido.
             diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
@@ -317,7 +320,7 @@ class TRF3Scraper(PJeAPIScraper):
             As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
                 ``motivo_falha``: ``entrada_invalida``, ``nao_encontrado`` (o
                 portal não lista acórdão do processo), ``sem_acordao`` (só
-                lista os de outras datas), ``resposta_inesperada`` ou um motivo
+                lista os de outras datas, ou a linha é de monocrática), ``resposta_inesperada`` ou um motivo
                 de rede de :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
                 ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
                 ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
@@ -331,9 +334,12 @@ class TRF3Scraper(PJeAPIScraper):
             >>> df = trf3.baixar_acordaos(df, diretorio="trf3", retomada="trf3_acordaos")
         """
         inp = InputBaixarAcordaosTRF3(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+
         return baixar_em_lote(
             inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.processo, linha.data_publicacao, inp.diretorio),
+            recusar_monocratica(
+                lambda linha: self.baixar_acordao(linha.processo, linha.data_publicacao, inp.diretorio)
+            ),
             LOTE_ACORDAOS,
             Chamada("TRF3", "TRF3Scraper.baixar_acordaos"),
             inp=inp,

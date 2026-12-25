@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import requests
 import responses
 
 import juscraper as jus
@@ -24,6 +25,7 @@ from juscraper.core.failures import (
     EntradaInvalidaError,
 )
 from juscraper.courts.trf3.acordao import AcordaoDeOutraDataError, ProcessoSemAcordaoError
+from juscraper.courts.trf3.cjsg_download import NOTA_SEM_TLS
 from tests._helpers import AKAMAI_SENSOR_403, load_sample, load_sample_bytes, trocar_todas
 from tests.trf3._acordao_contract import (
     PROCESSO,
@@ -197,7 +199,10 @@ def test_documento_do_pje_de_outro_processo_levanta(tmp_path):
 
 @pytest.mark.parametrize(
     ("processo", "publicacao"),
-    [(None, PUBLICACAO), ("", PUBLICACAO), ("123", PUBLICACAO), (PROCESSO, None), (PROCESSO, pd.NaT), (PROCESSO, "x")],
+    [
+        (None, PUBLICACAO), ("", PUBLICACAO), ("123", PUBLICACAO), (f"{PROCESSO}x", PUBLICACAO),
+        (PROCESSO, None), (PROCESSO, pd.NaT), (PROCESSO, "x"),
+    ],
 )
 @responses.activate
 def test_entrada_invalida_levanta_sem_pedido(tmp_path, processo, publicacao):
@@ -263,3 +268,31 @@ def test_lote_le_a_saida_do_cjsg(tmp_path):
 
     assert list(df.columns) == [*cjsg.columns, "caminho_acordao", "motivo_falha"]
     assert df["motivo_falha"].isna().all()
+
+
+@responses.activate
+def test_lote_monocratica_sai_sem_acordao_e_sem_pedido(tmp_path):
+    """O processo pode ter acórdão publicado no mesmo dia, e ele não é a decisão da linha."""
+    registrar_acordao()
+    linhas = tabela(*[(PROCESSO, PUBLICACAO)] * 3).assign(
+        base=["monocraticas", "monocraticas_turmas_recursais", "acordaos"]
+    )
+
+    with pytest.warns(UserWarning, match="2 download"):
+        df = _trf3().baixar_acordaos(linhas, diretorio=tmp_path)
+
+    assert list(df["motivo_falha"]) == [MOTIVO_SEM_ACORDAO, MOTIVO_SEM_ACORDAO, None]
+    assert len(responses.calls) == 2
+
+
+@pytest.mark.usefixtures("tls_real")
+@pytest.mark.parametrize("com_tls", [False, True])
+def test_timeout_sem_o_tls_de_navegador_diz_como_instalar_o_extra(mocker, tmp_path, com_tls):
+    mocker.patch("juscraper.courts.trf3.cjsg_download.tls_navegador_disponivel", return_value=com_tls)
+    trf3 = _trf3()
+    mocker.patch.object(trf3, "_request_with_retry", side_effect=requests.Timeout("sem resposta"))
+
+    with pytest.raises(requests.Timeout) as info:
+        trf3.baixar_acordao(PROCESSO, PUBLICACAO, diretorio=tmp_path)
+
+    assert getattr(info.value, "__notes__", []) == ([] if com_tls else [NOTA_SEM_TLS])

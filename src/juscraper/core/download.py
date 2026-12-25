@@ -111,6 +111,12 @@ def arquivo_ja_baixado(destino: Path) -> bool:
     return stat.S_ISREG(info.st_mode) and info.st_size > 0
 
 
+def arquivo_no_destino(pasta: Path, nome: str, extensoes: tuple[str, ...]) -> Path | None:
+    """O arquivo ``nome`` já baixado em ``pasta``, com qualquer das ``extensoes``, quando só a resposta a diz."""
+    candidatos = (pasta / f"{nome}{extensao}" for extensao in extensoes)
+    return next((destino for destino in candidatos if arquivo_ja_baixado(destino)), None)
+
+
 def baixar_pdf(destino: Path, pedir: Callable[[], bytes]) -> str:
     """O caminho de ``destino``, com o PDF que ``pedir`` devolve gravado nele, se ainda não estiver lá.
 

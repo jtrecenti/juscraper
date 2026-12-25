@@ -53,7 +53,7 @@ from datetime import date
 from pathlib import Path
 
 import juscraper as jus
-from juscraper.courts.trf3.acordao import ACORDAOS_URL, LISTA_URL, PERFIL_ACORDAO, abrir_sessao, url_do_documento
+from juscraper.courts.trf3.acordao import ACORDAOS_URL, LISTA_URL, PERFIL_ACORDAO, url_do_documento
 from juscraper.courts.trf3.cjsg_download import BASES, INDEX_URL, PERFIL_CJSG, build_cjsg_session
 
 from ._pseudonimizar import hash_do_nome, lote_pseudonimizado
@@ -117,7 +117,7 @@ def _nomes_do_cabecalho(html: str) -> tuple[list[str], list[str]]:
 
 
 def _acordao(scraper, dest: Path) -> None:
-    session = abrir_sessao()
+    session = build_cjsg_session()
 
     def pedir(url: str, **params: str):
         time.sleep(1.0)

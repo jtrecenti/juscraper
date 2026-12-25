@@ -20,34 +20,34 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from datetime import date
-from pathlib import Path
+from typing import Any
 
 import requests
 
 from ...common.celula import texto_da_celula
-from ...common.cnj import clean_cnj
+from ...common.cnj import clean_cnj, numero_de_processo_valido
 from ...common.datas import ler_data_br, ler_data_usuario
 from ...common.texto import html_para_texto
-from ...core.download import COLUNA_CAMINHO_ACORDAO, arquivo_ja_baixado, tem_cabecalho_pdf
+from ...core.download import COLUNA_CAMINHO_ACORDAO, tem_cabecalho_pdf
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_ACORDAO, EntradaInvalidaError, ErroComMotivo
 from ...core.html import css_first, css_select, element_text, parse_html
-from ...core.tls import montar_tls_navegador, tls_navegador_disponivel
 from ...utils.lote import DownloadEmLote, rotulo_da_linha
 from ...utils.pagination import AvisoVazio
-from .cjsg_download import build_cjsg_session
+from .cjsg_download import PORTAL_URL
 
 logger = logging.getLogger("juscraper.trf3.acordao")
 
-ACORDAOS_URL = "https://web.trf3.jus.br/acordaos/"
+ACORDAOS_URL = PORTAL_URL + "acordaos/"
 LISTA_URL = ACORDAOS_URL + "Acordao/PesquisarDocumento"
 
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP da lista e do documento, declarado em ``TRF3Scraper.perfis_http``."""
 
 # O CNJ (20 dígitos) e os números anteriores a ele: 2001.03.99.008673-4 e 89.03.011120-6.
-_NUMERO = re.compile(r"[0-9]{20}|[0-9]{15}|[0-9]{11}")
+_DIGITOS = (20, 15, 11)
 _LINK = re.compile(r"/acordaos/Acordao/(BuscarDocumento[A-Za-z]+/([0-9]+))")
 _GEDPRO = "BuscarDocumentoGedpro/"
 _NENHUM_ACORDAO = AvisoVazio(("fieldset",), ("Nenhum acórdão foi encontrado",))
@@ -82,12 +82,31 @@ class AcordaoDeOutraDataError(_RecriaSemInit, ErroComMotivo):
         )
 
 
-def abrir_sessao() -> requests.Session:
-    """A sessão dos cabeçalhos de navegador da busca, com o TLS de navegador também em ``/acordaos/``."""
-    session = build_cjsg_session()
-    if tls_navegador_disponivel():
-        montar_tls_navegador(session, [ACORDAOS_URL])
-    return session
+class MonocraticaSemAcordaoError(ErroComMotivo):
+    """A linha da busca é de decisão monocrática, que não tem acórdão; no lote, ``sem_acordao``."""
+
+    motivo = MOTIVO_SEM_ACORDAO
+
+
+def recusar_monocratica(baixar: Callable[[Any], str]) -> Callable[[object], str]:
+    """``baixar`` só para as linhas de acórdão, pela coluna ``base`` do ``cjsg``, quando a tabela a tem.
+
+    O processo da monocrática pode ter acórdão publicado no mesmo dia, e ele
+    não é a decisão da linha.
+
+    Raises:
+        MonocraticaSemAcordaoError: A ``base`` da linha é de monocráticas.
+    """
+
+    def baixar_acordao(linha: object) -> str:
+        base = texto_da_celula(getattr(linha, "base", None)) or ""
+        if base.startswith("monocraticas"):
+            raise MonocraticaSemAcordaoError(
+                f"TRF3: linha da base {base!r}, sem acórdão; o texto da decisão está no inteiro_teor da busca."
+            )
+        return baixar(linha)
+
+    return baixar_acordao
 
 
 def numero_da_linha(valor: object) -> str:
@@ -96,10 +115,10 @@ def numero_da_linha(valor: object) -> str:
     Raises:
         EntradaInvalidaError: Célula vazia ou que não é um número do TRF3.
     """
-    numero = clean_cnj(texto_da_celula(valor) or "")
-    if not _NUMERO.fullmatch(numero):
+    texto = texto_da_celula(valor)
+    if not numero_de_processo_valido(texto, _DIGITOS):
         raise EntradaInvalidaError(f"TRF3: processo {valor!r} não é um número de processo do tribunal.")
-    return numero
+    return clean_cnj(texto)
 
 
 def publicacao_da_linha(valor: object) -> date:
@@ -108,12 +127,6 @@ def publicacao_da_linha(valor: object) -> date:
     if data is None:
         raise EntradaInvalidaError(f"TRF3: data_publicacao {valor!r} não é uma data.")
     return data
-
-
-def acordao_no_destino(base: Path) -> Path | None:
-    """O PDF ou HTML do acórdão já baixado, a partir de ``base``, o caminho sem extensão."""
-    candidatos = (base.with_name(f"{base.name}{extensao}") for extensao in (".html", ".pdf"))
-    return next((destino for destino in candidatos if arquivo_ja_baixado(destino)), None)
 
 
 def _inesperada(resposta: requests.Response, problema: str) -> PaginaInesperadaError:
