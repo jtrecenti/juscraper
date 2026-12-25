@@ -122,7 +122,7 @@ A coluna `situacao` separa três respostas:
 
 - `vinculado`: a página aponta o outro processo.
 - `sem_vinculo`: a página diz, por escrito, que não há incidentes, recursos nem execuções de sentença.
-- `nao_informado`: não dá para saber. A consulta falhou (o motivo fica em `motivo_falha`), o processo não está nesse sistema, ou a página não trouxe essa parte.
+- `nao_informado`: não dá para saber. A consulta falhou (o motivo fica em `motivo_falha`), o processo não está nesse sistema, a página não trouxe essa parte, ou a busca só listou processos de outro número (que saem em linhas próprias).
 
 :::{warning}
 `sem_vinculo` vale só para a consulta de 1º grau. A apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau, e a página do processo pode dizer que não há recursos quando há. Não conte `sem_vinculo` como "processo sem recurso".

@@ -353,12 +353,13 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``sem_vinculo``, quando a página declara que não há, o que
                 vale só para a consulta de ``fonte`` (``cpopg``); ou
                 ``nao_informado``, quando a consulta não respondeu (o motivo
-                fica em ``motivo_falha``) ou a página não traz a seção.
+                fica em ``motivo_falha``), a página não traz a seção ou a busca
+                só listou processos de outro número, que saem ao lado.
                 ``sentido`` é o que o outro processo é para o pedido:
                 ``derivado``, ``principal`` ou ``relacionado``, quando a página
                 não diz qual é o principal (apensos, distribuição por
                 dependência, "Outros números" e o outro processo que a busca do
-                número lista). ``tipo`` é ``cumprimento``, ``recurso`` ou
+                número lista, sem apontar o pedido como principal). ``tipo`` é ``cumprimento``, ``recurso`` ou
                 ``outro``, só pelo nome da classe. ``processo_vinculado`` é o
                 CNJ do outro processo, vazio no incidente numerado ("Progressão
                 de Regime - 00001"), que tem só o código do eSAJ em

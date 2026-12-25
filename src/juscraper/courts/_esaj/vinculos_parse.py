@@ -1,8 +1,9 @@
 """Leitura dos vínculos de um processo nas páginas do ``cpopg`` do eSAJ, para o ``vinculos`` da família.
 
-A página do processo aponta outros processos em cinco lugares: o link "Processo principal" do cabeçalho, a
-seção dos incidentes, recursos e execuções de sentença, a dos apensos, a distribuição por dependência e o
-campo "Outros números". As duas seções dizem por escrito quando não há nada nelas ("Não há incidentes...").
+A página do processo aponta outros processos em seis lugares: os links "Processo principal" e "Apensado ao" do
+cabeçalho, a seção dos incidentes, recursos e execuções de sentença, a dos apensos, a distribuição por
+dependência e o campo "Outros números". As duas seções dizem por escrito quando não há nada nelas ("Não há
+incidentes...").
 """
 from __future__ import annotations
 
@@ -56,6 +57,9 @@ def _linhas_das_paginas(arquivos: list[Path], consulta: dict[str, Any]) -> list[
     for arquivo, erro in recusadas:
         logger.warning("Página %s não lida: %s", arquivo.name, erro)
     falhas = [_sem_informacao(consulta, MOTIVO_RESPOSTA_INESPERADA)] if recusadas else []
+    if paginas and not falhas and all(pagina.de_outro for pagina in paginas):
+        # A busca só listou processos de outro CNJ: o que a página do número pedido diz não se sabe.
+        falhas = [{**consulta, "situacao": "nao_informado"}]
     # Os da busca por último: o processo que a página também aponta fica com o que ela diz dele.
     vinculos = [v for pagina in sorted(paginas, key=lambda pagina: pagina.de_outro) for v in pagina.vinculos]
     if falhas and not vinculos:
@@ -75,20 +79,30 @@ class _Pagina(NamedTuple):
 def _ler_pagina(arquivo: Path, id_cnj: str | None) -> _Pagina:
     doc = parse_html(arquivo.read_text(encoding="utf-8"))
     dados = dados_da_pagina(doc, str(arquivo))
-    outro = _outro_processo(dados, arquivo, id_cnj)
+    outro = _outro_processo(doc, dados, arquivo, id_cnj)
     if outro is not None:
         return _Pagina([outro], declara_que_nao_ha=False, de_outro=True)
-    return _Pagina(_vinculos_da_pagina(doc, dados, id_cnj), _declara_que_nao_ha(doc))
+    # A página do incidente numerado, de mesmo CNJ, aponta o próprio processo pedido.
+    pedido = {codigo_do_link(link) for link in _links_do_cabecalho(doc) if _cnj(element_text(link)) == id_cnj}
+    vinculos = [v for v in _vinculos_da_pagina(doc, dados, id_cnj) if v.get("id_vinculado") not in pedido - {None}]
+    return _Pagina(vinculos, _declara_que_nao_ha(doc))
 
 
-def _outro_processo(dados: dict[str, Any], arquivo: Path, id_cnj: str | None) -> dict[str, Any] | None:
+def _links_do_cabecalho(doc: HtmlElement) -> list[HtmlElement]:
+    return css_select(doc, "a.processoPrinc, a.processoPaiApenso")
+
+
+def _outro_processo(
+    doc: HtmlElement, dados: dict[str, Any], arquivo: Path, id_cnj: str | None
+) -> dict[str, Any] | None:
     """O vínculo com o processo de outro CNJ que a busca do número listou; ``None`` na página do próprio número."""
-    numero = CNJ_FORMATADO_RE.search(dados["processo"] or "")
-    if numero is None or numero.group(0) == id_cnj:
+    numero = _outro_cnj(dados["processo"], id_cnj)
+    if numero is None:
         return None
+    principais = {_cnj(element_text(link)) for link in css_select(doc, "a.processoPrinc")}
     return {
-        "sentido": "relacionado",
-        "processo_vinculado": numero.group(0),
+        "sentido": "derivado" if id_cnj in principais else "relacionado",
+        "processo_vinculado": numero,
         # O nome do arquivo é ``<cnj limpo>_<processo.codigo>.html``.
         "id_vinculado": arquivo.stem.partition("_")[2] or None,
         "classe": dados["classe"],
@@ -99,11 +113,12 @@ def _outro_processo(dados: dict[str, Any], arquivo: Path, id_cnj: str | None) ->
 def _vinculos_da_pagina(doc: HtmlElement, dados: dict[str, Any], id_cnj: str | None) -> _Vinculos:
     """O que a página do processo aponta, do lugar que diz o sentido do vínculo para o que não diz."""
     return [
-        *_principal(doc, id_cnj),
+        *_do_cabecalho(doc, "a.processoPrinc", "principal", "Processo principal", id_cnj),
+        *_do_cabecalho(doc, "a.processoPaiApenso", "relacionado", "Apensado ao", id_cnj),
         *(
             {
                 "sentido": "derivado",
-                "processo_vinculado": incidente["id_incidente"],
+                "processo_vinculado": incidente["id_incidente"] if incidente["id_incidente"] != id_cnj else None,
                 "id_vinculado": incidente["cd_incidente"],
                 "classe": incidente["classe"],
                 "relacao": _INCIDENTES,
@@ -116,17 +131,17 @@ def _vinculos_da_pagina(doc: HtmlElement, dados: dict[str, Any], id_cnj: str | N
     ]
 
 
-def _principal(doc: HtmlElement, id_cnj: str | None) -> _Vinculos:
-    """O processo do link "Processo principal", menos na página do incidente numerado, que tem o mesmo CNJ dele."""
+def _do_cabecalho(doc: HtmlElement, seletor: str, sentido: str, relacao: str, id_cnj: str | None) -> _Vinculos:
+    """O processo do link do cabeçalho, menos na página do incidente numerado, que tem o mesmo CNJ dele."""
     vinculos = []
-    for link in css_select(doc, "a.processoPrinc"):
-        numero = _outro_cnj(element_text(link, strip=True), id_cnj)
+    for link in css_select(doc, seletor):
+        numero = _outro_cnj(element_text(link), id_cnj)
         if numero is not None:
             vinculos.append({
-                "sentido": "principal",
+                "sentido": sentido,
                 "processo_vinculado": numero,
                 "id_vinculado": codigo_do_link(link),
-                "relacao": "Processo principal",
+                "relacao": relacao,
             })
     return vinculos
 
@@ -161,10 +176,15 @@ def _relacionados_do_cabecalho(dados: dict[str, Any], id_cnj: str | None) -> _Vi
     ]
 
 
+def _cnj(texto: str | None) -> str | None:
+    numero = CNJ_FORMATADO_RE.search(texto or "")
+    return numero.group(0) if numero is not None else None
+
+
 def _outro_cnj(texto: str | None, id_cnj: str | None) -> str | None:
     """O CNJ de ``texto``, ou ``None`` sem ele e quando é o do próprio processo."""
-    numero = CNJ_FORMATADO_RE.search(texto or "")
-    return numero.group(0) if numero is not None and numero.group(0) != id_cnj else None
+    numero = _cnj(texto)
+    return numero if numero != id_cnj else None
 
 
 def _declara_que_nao_ha(doc: HtmlElement) -> bool:

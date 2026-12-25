@@ -89,6 +89,51 @@ def test_cumprimento_volta_ao_principal(tmp_path):
 
 
 @responses.activate
+def test_apensado_ao_se_soma_ao_principal_quando_e_outro_processo(tmp_path):
+    """O cabeçalho repete o processo em "Processo principal" e "Apensado ao"; o repetido sai uma vez."""
+    corpo = load_sample("tjsp", "cpopg/show_incidente.html")
+    principal = '<a class="processoPrinc" href="/cpopg/show.do?processo.foro=68&processo.codigo=1W001CGQR0000">'
+    mesmo = principal.replace("processoPrinc", "processoPaiApenso") + "1013762-56.2023.8.26.0068</a>"
+    outro = mesmo.replace("1W001CGQR0000", "1W00OUTRO0000").replace("1013762-56.2023.8.26.0068", SEM_INCIDENTES)
+    assert principal in corpo
+
+    df = _vinculos("tjsp", CUMPRIMENTO, "", tmp_path, corpo.replace(principal, mesmo + outro + principal))
+
+    assert _linhas(df, ["sentido", "processo_vinculado", "id_vinculado", "relacao"]) == [
+        ["principal", "1013762-56.2023.8.26.0068", "1W001CGQR0000", "Processo principal"],
+        ["relacionado", SEM_INCIDENTES, "1W00OUTRO0000", "Apensado ao"],
+    ]
+
+
+@responses.activate
+def test_pagina_do_incidente_numerado_nao_liga_o_processo_a_ele_mesmo(tmp_path):
+    """O cabeçalho do incidente de mesmo CNJ leva ao processo pedido, que os apensos também listam."""
+    corpo = load_sample("tjsp", "cpopg/show_execucao.html").replace("<body", (
+        '<a class="processoPrinc" href="/cpopg/show.do?processo.codigo=150003YWW0000">' + EXECUCAO_PENAL + "</a><body"
+    ), 1)
+
+    df = _vinculos("tjsp", EXECUCAO_PENAL, "", tmp_path, corpo)
+
+    assert "150003YWW0000" not in df["id_vinculado"].tolist()
+    assert "150001RIT0001" in df["id_vinculado"].tolist()
+
+
+@pytest.mark.parametrize(("pedido", "sentido"), [
+    ("1013762-56.2023.8.26.0068", "derivado"),
+    (cnj_ficticio(1, 2025, "26", "0001"), "relacionado"),
+])
+@responses.activate
+def test_busca_que_so_traz_outro_numero_nao_responde_pelo_pedido(pedido, sentido, tmp_path):
+    """O outro processo sai com o sentido que a página dele diz, ao lado do que não se sabe do pedido."""
+    df = _vinculos("tjsp", pedido, "show_incidente.html", tmp_path)
+
+    assert _linhas(df, ["situacao", "sentido", "processo_vinculado", "motivo_falha"]) == [
+        ["vinculado", sentido, CUMPRIMENTO, None],
+        ["nao_informado", None, None, None],
+    ]
+
+
+@responses.activate
 def test_incidente_numerado_sai_so_com_o_codigo_e_o_apenso_ja_citado_nao_se_repete(tmp_path):
     """Os dois apensos da execução penal são os mesmos processos da seção dos incidentes, que diz o sentido."""
     df = _vinculos("tjsp", EXECUCAO_PENAL, "show_execucao.html", tmp_path)
@@ -266,7 +311,10 @@ def test_tipo_sai_so_da_classe(classe, tipo):
 
 def test_citacao_com_codigo_completa_a_anterior_que_so_tinha_o_numero():
     """O processo da distribuição por dependência que a busca também lista sai numa linha, com a classe dele."""
-    citado = {"sentido": "relacionado", "processo_vinculado": COM_CUMPRIMENTOS, "relacao": "Dependência"}
+    citado = {
+        "sentido": "relacionado", "processo_vinculado": COM_CUMPRIMENTOS, "id_vinculado": None,
+        "relacao": "Dependência",
+    }
     listado = {**citado, "relacao": "Resultado da busca pelo número", "id_vinculado": "1", "classe": "Apelação Cível"}
 
     linhas = linhas_do_processo({"id_cnj": CUMPRIMENTO}, [citado, listado, listado], sem_vinculo=False)

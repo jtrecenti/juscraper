@@ -22,6 +22,7 @@ COLUNAS_VINCULOS: tuple[str, ...] = tuple(OutputVinculos.model_fields)
 CLASSES_DE_CUMPRIMENTO: frozenset[str] = frozenset({
     "cumprimento de sentenca",
     "cumprimento de sentenca contra a fazenda publica",
+    "cumprimento de sentenca de acoes coletivas",
     "cumprimento de sentenca de obrigacao de prestar alimentos",
     "cumprimento provisorio de decisao",
     "cumprimento provisorio de sentenca",
@@ -44,6 +45,7 @@ CLASSES_DE_RECURSO: frozenset[str] = frozenset({
     "agravo regimental civel",
     "agravo regimental criminal",
     "apelacao",
+    "apelacao / reexame necessario",
     "apelacao / remessa necessaria",
     "apelacao civel",
     "apelacao criminal",
@@ -53,6 +55,7 @@ CLASSES_DE_RECURSO: frozenset[str] = frozenset({
     "embargos de divergencia",
     "embargos infringentes",
     "embargos infringentes e de nulidade",
+    "embargos infringentes na execucao fiscal",
     "recurso em sentido estrito",
     "recurso especial",
     "recurso extraordinario",
@@ -82,7 +85,8 @@ def linhas_do_processo(consulta: dict[str, Any], vinculos: list[dict[str, Any]],
     Args:
         consulta: ``id_cnj``, ``tribunal`` e ``fonte`` da consulta.
         vinculos: As colunas do outro processo de cada vínculo, na ordem de preferência: o processo que a
-            fonte cita de novo (o mesmo ``id_vinculado`` ou, sem ele, o mesmo número) fica com a primeira.
+            fonte cita de novo (o mesmo ``id_vinculado`` ou, sem ele em um dos dois, o mesmo número) fica com a
+            primeira.
         sem_vinculo: A fonte declara que não há vínculo.
     """
     if not vinculos:
@@ -94,28 +98,24 @@ def linhas_do_processo(consulta: dict[str, Any], vinculos: list[dict[str, Any]],
 
 
 def _sem_citacao_repetida(vinculos: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Os ``vinculos`` sem o processo já citado antes.
-
-    O que foi citado antes só pelo número recebe da citação com código as colunas que não tinha.
-    """
-    codigos: set[str] = set()
-    numeros: set[str] = set()
-    sem_codigo: dict[str, dict[str, Any]] = {}
-    unicos = []
-    for vinculo in map(dict, vinculos):
-        codigo, numero = vinculo.get("id_vinculado"), vinculo.get("processo_vinculado")
-        if codigo in codigos if codigo else numero in numeros:
+    """Os ``vinculos`` sem o processo já citado antes, que só recebe da nova citação o código e a classe que faltem."""
+    unicos: list[dict[str, Any]] = []
+    for vinculo in vinculos:
+        anterior = next((unico for unico in unicos if _mesmo_processo(unico, vinculo)), None)
+        if anterior is None:
+            unicos.append(dict(vinculo))
             continue
-        codigos.update([codigo] if codigo else [])
-        numeros.update([numero] if numero else [])
-        if codigo and numero in sem_codigo:
-            anterior = sem_codigo.pop(numero)
-            anterior.update({**vinculo, **anterior})
-            continue
-        if numero and not codigo:
-            sem_codigo[numero] = vinculo
-        unicos.append(vinculo)
+        for coluna in ("id_vinculado", "classe"):
+            anterior[coluna] = anterior.get(coluna) or vinculo.get(coluna)
     return unicos
+
+
+def _mesmo_processo(um: dict[str, Any], outro: dict[str, Any]) -> bool:
+    """O mesmo código ou, se um dos dois veio sem ele, o mesmo número."""
+    if um.get("id_vinculado") and outro.get("id_vinculado"):
+        return bool(um["id_vinculado"] == outro["id_vinculado"])
+    numero = um.get("processo_vinculado")
+    return numero is not None and numero == outro.get("processo_vinculado")
 
 
 def tabela_de_vinculos(linhas: list[dict[str, Any]], data_ausente: date | None = None) -> pd.DataFrame:
