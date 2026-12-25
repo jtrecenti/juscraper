@@ -1,0 +1,728 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+
+ 
+ 
+ 
+ 
+ 
+
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+    <head>
+        <meta http-equiv="X-UA-Compatible" content="IE=EmulateIE7; IE=9" >
+        <meta http-equiv="Pragma" content="no-cache"/>
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+        <meta http-equiv="Expires" content="0" />    
+        <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
+        <link href="css/sistema_antigo.css" rel="stylesheet" type="text/css" />
+        <title>TJMG - Pesquisa por Jurisprud&ecirc;ncia</title>
+        <script language="JavaScript" src="/js/tjmg_ui.js"></script>
+        <script language="JavaScript" src="/js/tjmg.js"></script>
+        <script language="JavaScript" src="js/valida_dv_nu.js"></script>
+        <script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
+                
+        <link title="geral" rel="stylesheet" type="text/css" href="/portaltjmg/css/screen.css" media="screen" />        
+        <link title="alternativo" rel="stylesheet" type="text/css" href="/portaltjmg/css/alternativo.css" media="screen" />   
+        
+    </head>
+    
+        <style type="text/css" media="screen">
+            a:link.linkListaEspelhoAcordaos {color: #990000;}
+            a:visited.linkListaEspelhoAcordaos {color: #2F2F0F;}
+
+            .cabecalho
+            {
+                width: 99%;                   
+                border: solid #CCCCCC 1px;
+                background-color:#DFDFDF;                
+                color: #880000;
+                height: 18px;                    
+                font-family: Verdana, Arial, Helvetica, sans-serif;
+                font-size: 9pt;
+                font-weight: bold;
+                font-style: normal;                
+            }
+
+            .caixa_processo
+            {
+                    width: 99%;                   
+                    margin-top: 20px;
+                    -webkit-border-radius: 5px;
+                    -moz-border-radius: 5px;
+                    border-radius: 5px;
+                    border: solid #CCCCCC 1px;
+                    background-color:#DFDFDF;
+                    text-indent: 5px;
+                    padding: 5px;
+            }
+
+            .corpo 
+            {
+                color: #333333;
+            }           
+            
+        </style>        
+    
+    <style type="text/css" media="print">        
+        td.leftRight
+        {
+            margin: 0;                
+        }
+
+        span#tabelaEspelho
+        {
+            width: 100%;    
+            margin-right: 0;
+        }
+
+        body
+        {
+            margin: 0;
+        }
+
+        img#logoTJ
+        {
+            visibility: visible;
+        }
+
+        img#imgBotao1
+        {
+            visibility: visible;
+        }
+
+        table#tabelaInformacoesAcordaos
+        {
+            margin-left: 0;
+        }
+
+        td.rightTop
+        {
+            visibility: hidden;
+        }
+
+        img#AWMEL3_4
+        {
+            visibility: hidden;
+        }
+
+        div#menutop
+        {
+            visibility: hidden;
+        }
+
+        img
+        {
+            visibility: hidden;
+        }
+
+        div.tabbar
+        {
+            visibility: hidden;
+        }
+
+        div#caminho
+        {
+            visibility: hidden;
+        }            
+
+        div#botaoImprimirInteiroTeor
+        {
+            visibility: hidden;
+        } 
+
+        div#panel2
+        {
+            visibility: hidden;
+        }   
+
+        div#botoesEspelho
+        {
+            visibility: hidden;
+        }        
+
+        div#cabecalhoMenu
+        {
+            visibility: hidden;
+            display: none;
+        }
+
+        td#curvaBotton
+        {
+            visibility: hidden;
+        }
+
+        div.menuPortal
+        {
+            visibility: hidden;                    
+        }        
+    </style>
+        
+    <script>
+    if (navigator.userAgent.toLowerCase().indexOf("msie 7") != -1)
+    {
+        //Comentado, pois alguns navegadores IE 8 estão emulando o IE 7
+        //alert("ATENÇÃO: A versão do seu navegador é Internet Explorer 7.\nA Consulta à Jurisprudência está homologada para Internet Explorer 8 ou versão superior. Favor atualizar a versão do seu navegador.");
+    }
+    </script>
+        
+        <body onload="if (document.getElementById('panel2').style.display == 'none' && (document.getElementById('siglaLegislativa').value != '' || document.getElementById('observacoes').value != '')) mostrarOcultarPanel(2);" onkeydown="if (capturaCtrlP(event)) { return false;}" onkeyup="if (capturaCtrlP(event)) {imprimirEspelho(); return false;}">        
+        	
+            <div id="cabecalhoMenu"><style type="text/css">
+    header .wrapper-header
+    {
+        background: #7e1819;
+        color: white;
+        padding: 0px 0 0px 0;
+    }
+</style>
+
+<header role="banner">             
+    <div class="wrapper-header">
+        <a target="_blank" title="Link para Portal TJMG" 
+        aria-label="Logo do Tribunal de Justiça do Estado de Minas Gerais" class="brand-logo logo-tjmg" 
+        href="http://www.tjmg.jus.br">
+        <img src="imagens/logo_tjmg.png"/>
+        </a>
+    </div>
+</header>  </div>
+            
+            <br />
+            
+            <div id="sistema">
+                <div class="containerSis" style="width: 1200px">
+    
+                
+                <table align="center" width="90%" border="0" cellspacing="0" cellpadding="0">                       
+                      
+                <tr>
+                    <td colspan="4" align="left" valign="top" class="leftRight" bgcolor="#FFFFFF">
+
+                        
+                        <h1>
+                            Espelho do Acórdão
+                        </h1>
+
+                        <div class="textoUmaColuna" >
+                            <div class="tabbar" align="left">
+  <a href="formEspelhoAcordao.do" class="tabact">Ac&oacute;rd&atilde;os</a>
+  <a href="decisao.do">Decis&otilde;es Monocr&aacute;ticas</a>
+  <a href="decisaoVice.do">Decis&otilde;es da 1&ordf; e 3&ordf; Vice-Presid&ecirc;ncia</a>   
+  <a href="sumulas.do">S&uacute;mulas</a>
+  <a href="decisaoTurmaRecursal.do">Decis&otilde;es de Turma Recursal</a>
+  <a href="decisaoTurmaRecursalPJe.do">Decis&otilde;es de Turma Recursal - PJe</a>
+  <a href="sentenca.do">Senten&ccedil;as</a>
+  <a href="ajuda.do">Ajuda</a>
+</div>
+
+<div class="tabbar" align="left">
+  <a class="tabact">Espelho do Ac&oacute;rd&atilde;o</a>
+</div>
+
+                        </div>
+                        <br />
+                        <div align="left"><div class="textoUmaColuna">
+
+
+
+
+
+
+
+
+  <p class="info">
+	
+		Foram encontrados 1.905 Espelhos de Acórdãos com os critérios utilizados
+		<br>
+	
+		Palavras: dano E moral
+		<br>
+	
+		Utiliza termos relacionados: NÃO
+		<br>
+	
+		Data de julgamento inicial: 01/01/2025
+		<br>
+	
+		Data de julgamento final: 31/01/2025
+		<br>
+	
+  </p>
+
+
+
+
+
+
+
+
+<!-- Mensagem de erro geral do Struts (Validate por Ex) -->
+
+
+<!-- Mensagem geral do Struts  -->
+
+
+</div></div>
+
+                        
+
+
+
+
+
+ 
+	
+
+
+
+
+
+
+
+<script type='text/javascript' src='dwr/engine.js'></script>
+<script type='text/javascript' src='dwr/util.js'></script>
+<script type='text/javascript' src='dwr/interface/ValidacaoCaptchaAction.js'></script>
+
+
+<input type="hidden" id="listaSequenciais" value="">
+
+<table align="center" border="0" id="tabelaInformacoesAcordaos">
+    <tr><td class="corpo">
+                            <div>
+                                <a href="javascript: void(0);" onclick="ts('textoUmaColuna',+1);"><img src="imagens/aumentarFonte.jpg" border="0" title="Aumentar fonte"/></a>&nbsp;&nbsp;<a href="javascript: void(0);" onclick="ts('textoUmaColuna',-1);"><img src="imagens/diminuirFonte.jpg" border="0" title="Diminuir fonte"/></a>
+                            </div>
+            
+            <div class="textoUmaColuna" id="textoUmaColuna">
+
+                
+
+                <br>
+                
+
+
+                
+
+
+
+<script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
+
+<script>
+    function voltarParaLista()
+    {
+        if (getBrowser() == 'safari' || getBrowser() == 'opera')
+        {
+            event.initEvent('click', true, true); 
+            document.getElementById('voltarLista').dispatchEvent(event);
+        }
+        else
+        {            
+            document.getElementById('voltarLista').click();               
+        }
+    }
+</script>
+
+<table width="100%" border="0" cellspacing="0" cellpadding="0">
+    <tr>
+        <td height="25" colspan="2" align="center">Espelho 1 de 1905 encontrados</td>
+    <br>
+    
+    </tr>
+    
+    <tr>
+        
+        
+        <td align="right" colspan="2">
+            <div  id="botoesEspelho">
+            
+                <a id="voltarLista" name="voltarLista" href="pesquisaPalavrasEspelhoAcordao.do?linhasPorPagina=10&paginaNumero=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=01/01/2025&dataJulgamentoFinal=31/01/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃƒÂªncias cadastradas...&pesquisaPalavras=Pesquisar&" onclick="return validaPesquisa();"></a>
+
+                <input type="button" class="botao_vinho" value="Imprimir" id="btImprimirEspelho" onclick="imprimirEspelho()"/>
+                
+                    <input type="button" class="botao_vinho" value="Voltar para a lista" onclick="voltarParaLista();" />
+                
+
+                <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="ementaSemFormatacao();" />
+
+                <input type="button" value="Nova pesquisa" name="novaPesquisa" onclick="document.location.href='formEspelhoAcordao.do'" class="botao_vinho"/>
+            
+            </div>
+        </td>
+    </tr>   
+    
+    <tr>
+        <td colspan="2">&nbsp</td>        
+    </tr>
+        
+    <tr>
+        <td align="left">
+            <table border="0" cellspacing="0" cellpadding="0">
+                <tr>
+                    <td valign="top">
+                        
+                            
+                                <img src="imagens/navPrimeiroDis.gif" alt="Primeiro espelho" border="0" title="Primeiro espelho">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td valign="top">
+                        
+                            
+                                <img src="imagens/navAnteriorDis.gif" alt="Espelho anterior" border="0" title="Espelho anterior">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td>
+                        
+                            
+                            
+                                <a href="pesquisaPalavrasEspelhoAcordao.do?paginaNumero=2&linhasPorPagina=1&numeroRegistro=2&totalLinhas=1905&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=01/01/2025&dataJulgamentoFinal=31/01/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃƒÂªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Pr&oacute;ximo espelho" onclick="return validaPesquisa();">
+                                    <img src="imagens/navProximo.gif" alt="Pr&oacute;ximo espelho" border="0" title="Pr&oacute;ximo espelho">
+                                </a>
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td>
+                        
+                            
+                            
+                                <a href="pesquisaPalavrasEspelhoAcordao.do?paginaNumero=1905&linhasPorPagina=1&numeroRegistro=1905&totalLinhas=1905&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=01/01/2025&dataJulgamentoFinal=31/01/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃƒÂªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="&Uacute;ltimo espelho" onclick="return validaPesquisa();">
+                                    <img src="imagens/navUltimo.gif" alt="&Uacute;ltimo espelho" border="0" title="&Uacute;ltimo espelho">
+                                </a>
+                            
+                        
+                    </td>
+                </tr>
+            </table>
+        </td>
+
+
+    </tr>
+</table>
+
+
+                <span id="tabelaEspelho"> 
+                    
+                     
+                         
+                        <input type="hidden" name="sequencial" value=""/>
+                        <br>
+                        <div class="cabecalho">Processo</div>
+                        <div>
+                            
+                                
+                                    Apelação Cível
+                                
+                                
+                                
+
+
+                            
+                            
+                            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000245060959001" title="Abrir Andamento Processual" class="linkListaEspelhoAcordaos" target="_blank">1.0000.24.506095-9/001</a>
+                            
+                                &nbsp;&nbsp;&nbsp;&nbsp;
+                                
+                                <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000245060959001" title="Abrir Andamento Processual" class="linkListaEspelhoAcordaos" target="_blank">0042948-04.2016.8.13.0407 (1)</a>
+                            
+                        </div>
+
+                        <br>
+                        <div class="cabecalho">Relator(a)</div>
+                        <div>Des.(a) Newton Teixeira Carvalho</div>
+
+                        
+                            
+                        
+
+                        
+                            <br>
+                            <div class="cabecalho">&Oacute;rg&atilde;o Julgador / C&acirc;mara</div>
+                            <div>Câmaras Cíveis / 13ª CÂMARA CÍVEL</div>
+                        
+
+                        
+                            <br>
+
+                            <div class="cabecalho">S&uacute;mula</div>
+
+                            <div>
+                                NEGARAM PROVIMENTO AO RECURSO
+                            </div>
+                        
+
+                        
+
+                        
+                            <br>
+                            <div class="cabecalho">Data de Julgamento</div>
+                            <div>31/01/2025</div>
+                        
+
+                        
+                            <br>
+                            <div class="cabecalho">Data da publica&ccedil;&atilde;o da s&uacute;mula</div>
+                            <div>11/02/2025</div>
+                        
+
+                        
+
+
+                        
+                            <br>
+                            <div class="cabecalho">Ementa</div>
+                            <div id="ementa" style="text-align: justify;">
+                                
+
+
+
+
+
+
+<br />EMENTA: DIREITO CIVIL. APELAÇÃO CÍVEL. AÇÃO ORDINÁRIA DE REPARAÇÃO POR <font color="#FF0000"><b>DANOS</b></font> MATERIAIS E <font color="#FF0000"><b>DANOS</b></font> <font color="#FF0000"><b>MORAIS</b></font>. INFRAÇÃO DE TRÂNSITO. AGRAVAMENTO INTENCIONAL DO RISCO NÃO CONFIGURADO. RECURSO DESPROVIDO. A conversão proibida constitui infração administrativa, mas não representa, por si só, o agravamento intencional do risco necessário para a exclusão da cobertura securitária (art. 768 do CC). Ausência de prova de dolo ou culpa grave diretamente relacionados ao sinistro. Jurisprudência do STJ e TJMG reafirma a necessidade de dolo ou agravamento intencional do risco para exclusão da cobertura.
+                                
+                            </div>
+                                
+                            <div id="ementaSemFormatacao" style="display: none;">
+                                
+
+
+
+
+
+
+<br />EMENTA: DIREITO CIVIL. APELAÇÃO CÍVEL. AÇÃO ORDINÁRIA DE REPARAÇÃO POR DANOS MATERIAIS E DANOS MORAIS. INFRAÇÃO DE TRÂNSITO. AGRAVAMENTO INTENCIONAL DO RISCO NÃO CONFIGURADO. RECURSO DESPROVIDO. A conversão proibida constitui infração administrativa, mas não representa, por si só, o agravamento intencional do risco necessário para a exclusão da cobertura securitária (art. 768 do CC). Ausência de prova de dolo ou culpa grave diretamente relacionados ao sinistro. Jurisprudência do STJ e TJMG reafirma a necessidade de dolo ou agravamento intencional do risco para exclusão da cobertura.
+                                
+                            </div>
+                                
+                        
+
+                        
+
+                        
+
+
+                        
+
+                        <br>
+
+                        
+                            
+                            
+                            
+                            
+                        
+
+                        
+
+                        
+
+                        
+
+                        
+
+                        
+
+
+                        
+                            <br>
+                            <div class="cabecalho">
+                                <a href="javascript:mostrarOcultarPanel(1); mostrarOcultarPanel(2);"><img id="imgBotao1" border="0" src="imagens/bot-expandir.gif" alt="expandir/retrair" /></a>
+                                <span onmouseover="mostrarOcultarPanel(1); mostrarOcultarPanel(2);">Inteiro Teor</span>
+                            </div>
+                            
+                            <div id="panel2" style="display:none;">
+                                <a href="javascript: void(0);" onclick="ts('panel1',+1);"><img src="imagens/aumentarFonte.jpg" border="0" title="Aumentar fonte"/></a>&nbsp;&nbsp;<a href="javascript: void(0);" onclick="ts('panel1',-1);"><img src="imagens/diminuirFonte.jpg" border="0" title="Diminuir fonte"/></a>
+                            </div>
+                            
+                            <div id="panel1" style="display:none; font-size: 14px;">
+                                <br/>                                
+                                <div style="text-align: right;" id="botaoImprimirInteiroTeor">
+                                    <input type="button" class="botao_vinho" value="Inteiro Teor PDF" title="Gera um arquivo PDF com o Inteiro Teor do Ac&oacute;rd&atilde;o" name="inteiroTeorPDF" onclick="document.location.href='relatorioEspelhoAcordao.do?inteiroTeor=true&ano=24&ttriCodigo=1&codigoOrigem=0&numero=506095&sequencial=1&sequencialAcordao=0'"/>
+                                </div>
+                                
+                                    
+                                        
+                                
+                                <div style="text-align: justify;">
+                                    
+
+
+
+
+
+
+<br/><br/>EMENTA: DIREITO CIVIL. APELAÇÃO CÍVEL. AÇÃO ORDINÁRIA DE REPARAÇÃO POR DANOS MATERIAIS E DANOS MORAIS. INFRAÇÃO DE TRÂNSITO. AGRAVAMENTO INTENCIONAL DO RISCO NÃO CONFIGURADO. RECURSO DESPROVIDO. A conversão proibida constitui infração administrativa, mas não representa, por si só, o agravamento intencional do risco necessário para a exclusão da cobertura securitária (art. 768 do CC). Ausência de prova de dolo ou culpa grave diretamente relacionados ao sinistro. Jurisprudência do STJ e TJMG reafirma a necessidade de dolo ou agravamento intencional do risco para exclusão da cobertura.<br/><br/>APELAÇÃO CÍVEL Nº 1.0000.24.506095-9/001 - COMARCA DE JUATUBA - APELANTE: ASSOCIACAO DE PROTECAO VEICULAR E Parte Ficticia 1 - APELADO(: Parte Ficticia 3.<br/><br/>A C Ó R D Ã O<br/><br/>      Acorda  a 13ª CÂMARA CÍVEL deste Tribunal de Justiça do Estado de Minas Gerais, na conformidade da ata dos julgamentos, em NEGAR PROVIMENTO AO RECURSO. <br/><br/>DES. NEWTON TEIXEIRA CARVALHO <br/><br/>RELATOR<br/><br/>      <br/><br/>	<br/><br/>DES. NEWTON TEIXEIRA CARVALHO (RELATOR)<br/><br/>               <br/><br/>V O T O<br/><br/>      Trata-se de apelação interposta por ASSOCIAÇÃO DE PROTEÇÃO VEICULAR E Parte Ficticia 1, contra sentença proferida pelo douto juiz da Vara Única da Comarca Juatuba, nos autos da AÇÃO ORDINÁRIA DE REPARAÇÃO POR DANOS MATERIAIS C/C DANOS MORAIS, ajuizada por Parte Ficticia 3, que julgou parcialmente procedente os pedidos iniciais, nos seguintes termos:<br/><br/>      <br/><br/>Ante o exposto, JULGO PARCIALMENTE PROCEDENTE os pedidos iniciais, com resolução de mérito de acordo com o art. 487, I do CPC para:<br/><br/>1. Condenar a parte ré a pagar a parte autora o valor de R$ 20.331,00 (vinte mil, trezentos e trinta e um reais), a título de indenização por danos materiais relativos ao valor da tabela FIPE do veículo na época do evento danoso (ID 3441591486, pág.67), que deverá ser corrigido monetariamente por índice adotado pela corregedoria de Justiça do Estado de Minas Gerais, a partir da data de prolação da sentença acrescida de juros de mora de 1% ao mês, a partir da data do evento danoso, (12/05/2016- data da negativa da cobertura do sinistro - ID 3441591486, pág.61), nos termos dos verbetes 54 e 43 das Súmulas do STJ que determinam que os juros moratórios fluem a partir do evento danoso ou da data do efetivo prejuízo, supedaneado no art. 398 do Código Civil; 2. Fica autorizado o abatimento do valor de R$ 800,00 (oitocentos reais) da condenação referente à COTA DE PARTICIPAÇÃO, conforme requerimento da parte ré e termo de adesão, devendo incidir atualização monetária pelos índices da Corregedoria Geral de Justiça do TJMG, devidamente acrescida de juros de mora de 1% (um por cento) ao mês a partir da citação.<br/><br/>JULGO improcedente o pedido de danos morais, pelas razões expostas.<br/><br/>Deverá o autor, por seu turno, cumprir sua obrigação de transferir o veículo à parte ré, sendo que caso haja qualquer impossibilidade ou impedimento, o requerente deverá adotar as providências administrativas ou judiciais cabíveis.<br/><br/>Em face da sucumbência recíproca, condeno as partes ao pagamento das custas e despesas processuais, bem como dos honorários advocatícios que arbitro em 10% sobre o valor da condenação, na proporção de 70% para a parte ré, e 30% para a parte autora, atento ao disposto no art. 85, §2º e 86, caput, do Código de Processo Civil. Entretanto, suspendo a exigibilidade de tais parcelas em relação à parte autora, por ser esta beneficiária da justiça gratuita, em conformidade com o art. 98, §3º, também do CPC.<br/><br/>      Alega a apelante que o Programa de Proteção Veicular não é incondicional e a Associação jamais se comprometeu a ressarcir todo e qualquer prejuízo padecido pelo associado, eis que tal medida seria uma onerosidade excessiva à associação e um claro e nefasto desequilíbrio contratual, ao passo que qualquer conduta do associado, mesmo que manifestamente ilegal e, até criminosa, estaria sujeita à proteção veicular.<br/><br/>      Afirma que no caso em tela, não há responsabilidade de indenizar da parte apelante, porque essa tão somente seguiu à risca as disposições do seu regulamento, haja vista que a apelada, agindo com imprudência, realizou conversão proibida e colidiu com veículo de terceiro que, por sua vez, acarretou nos prejuízos reclamados nos autos. <br/><br/>      Aduz que todas estas circunstâncias narradas são condições regulamentares taxativamente previstas de exclusão de ressarcimento, requerendo seja a sentença reformada.<br/><br/>      Contrarrazões apresentadas á ordem 90.<br/><br/>      Autos distribuídos em 28/11/2024. Voto proferido em 28/11/2024.<br/><br/>      É o relatório. Decidimos.<br/><br/>      Conhecemos do recurso, vez que preenchidos os requisitos de admissibilidade.<br/><br/>      A controvérsia a ser dirimida reside em aferir se é devida a cobertura securitária dos danos causados no veículo do autor, ora apelado, em razão de acidente de trânsito.<br/><br/>      A relação jurídica presente nos autos deve ser analisada à luz do Código de Defesa do Consumidor, sobretudo porque a identificação dos conceitos de fornecedor e consumidor está bem definida.<br/><br/>      Ressaltamos que o regulamento do programa de proteção veicular firmado entre as partes, contém em seu regulamento interno, a cláusula 12, que relaciona os prejuízos não amparados. No caso, a apelante recusou o pagamento dos danos, com base no que consta dos subitens 12.4 (eventos danosos decorrentes da inobservância das leis em vigor) e 12.6 (realizar conversões ou manobras onde a sinalização não permite se comprovado não estar dirigindo de acordo com a sinalização).<br/><br/>      Cabe salientar que é incontroverso nos autos que a parte autora convergiu na via, de forma proibida. Contudo, esse fato, por si só, não tem o condão de se considerar como agravação do risco, e tampouco infração deliberada de norma do trânsito, por constituir-se a conversão proibida, infração de trânsito, que não tem qualquer importância para afastar a cobertura do seguro contratado, porque a excludente contratual é despida de higidez legislativa.<br/><br/>      Desta forma, se a agravação do dano tiver como premissa o fato de o condutor do veículo segurado, na sua condução, agir com imprudência, negligência ou imperícia, como ocorreu no caso, se estará frustrando a própria finalidade do seguro ou serviço de proteção automotiva. Isso porque, a infração administrativa tipificada no Código Brasileiro de Trânsito não configura, por si só, o agravamento intencional do risco do contrato.<br/><br/>      <br/><br/>      Assim, "a exoneração do dever da seguradora do pagamento da indenização somente ocorrerá se a conduta direta do segurado configurar efetivo agravamento (culposo ou doloso) do risco objeto da cobertura contratada, consubstanciando causa determinante para a ocorrência do sinistro". (AgRg no AREsp 450.149/DF)<br/><br/>      Conforme compreendeu o juízo de 1º grau, o fato de o apelado ter feito uma conversão proibida, não implica na perca do direito à garantia, pois o art. 768 do Código Civil é expresso ao dispor, in verbis: "O segurado perderá o direito à garantia se agravar intencionalmente o risco objeto do contrato".<br/><br/>      De salientar que as leis não contêm palavras inúteis. Portanto, a expressão intencionalmente deve ser utilizada para aferir se, de fato, o a conversão proibida ocorreu de forma intencional. É dizer. Necessário provar que o segurado teve a intensão deliberada de atravessar o carro na frente do outro, para fim de receber a indenização do seguro.<br/><br/>      Sobre o tema, lecionam José Miguel Garcia Medina e Fábio Caldas de Araújo:<br/><br/>      <br/><br/>Ponderação sobre o agravamento. O agravamento das condições do contrato de seguro deve ser examinado com extrema cautela e ponderação, para evitar situação de cancelamento indevido do contrato de seguro. Como essa interpretação é realizada de modo unilateral pela seguradora, é comum a busca de tutela jurisdicional para a correção dessas situações. Ainda que alguma informação prestada pelo segurado tenha sido inexata, é necessário observar se ela constitui causa efetiva de agravamento do risco: "As declarações inexatas ou omissões no questionário de risco em contrato de seguro de veículo automotor não autorizam, automaticamente, a perda da indenização securitária. É preciso que tais inexatidões ou omissões tenham acarretado concretamente o agravamento do risco contratado e decorram de ato intencional do segurado. Interpretação sistemática dos arts. 766, 768 e 769 do CC/2002. 'No contrato de seguro, o juiz deve proceder com equilíbrio, atentando às circunstâncias reais, e não a probabilidades infundadas, quanto à agravação dos riscos' (Enunciado 374 da IV Jornada de Direito Civil do STJ). (Medina, José Miguel Garcia Código Civil Comentado [livro eletrônico] / José Miguel Garcia Medina, Fábio Caldas de Araújo. -- 4. ed. -- São Paulo : Thomson Reuters Brasil, 2022. Destaque nosso)<br/><br/>      <br/><br/>      Nesse sentido, guardadas a devidas proporções, já decidiu o c. STJ:<br/><br/>      <br/><br/>AGRAVO REGIMENTAL NO RECURSO ESPECIAL. FALTA DE HABILITAÇÃO. MERA INFRAÇÃO. COBERTURA SECURITÁRIA. OBRIGATORIEDADE. TRANSFERÊNCIA DOS SALVADOS. CONSEQUÊNCIA LÓGICA. PARCIAL PROVIMENTO. 1. Nos termos da jurisprudência desta Corte, a falta de habilitação para dirigir veículos caracteriza-se como mera infração administrativa não configurando, por si só, o agravamento intencional do risco por parte do segurado apto a afastar a obrigação de indenizar da seguradora. Precedentes. 2. Na execução deverá ser obedecido o estabelecido na apólice em relação ao procedimento de transferência ou dedução do valor dos salvados. 3. Agravo regimental parcialmente provido. (AgRg no REsp n. 1.193.207/RS, relatora Ministra Maria Isabel Gallotti, Quarta Turma, julgado em 1/9/2015, DJe de 9/9/2015.)<br/><br/>DIREITO CIVIL. AÇÃO DE COBRANÇA. SEGURO DE VIDA. CARTEIRA NACIONAL DE HABILITAÇÃO SUSPENSA. VELOCIDADE ACIMA DA PERMITIDA. ART. 768 DO CC/02. DOLO OU CULPA GRAVE. NEXO CAUSAL. NÃO COMPROVAÇÃO. AGRAVAMENTO DO RISCO NÃO CONFIGURADO. EXCLUDENTE DA COBERTURA DO SEGURO. NÃO CARACTERIZADA. 1. Para a configuração da hipótese de exclusão da cobertura securitária prevista no art. 768 do CC/02, exige-se que a conduta direta do segurado importe num agravamento, por culpa grave ou dolo, do risco objeto do contrato. 2. A não discussão, pelo acórdão recorrido, da questão concernente à condução com carteira de motorista suspensa, impossibilita sua análise nas vias estreitas do recurso especial. 3. Para livrar-se da obrigação securitária, a seguradora deve provar que a condução em alta velocidade teria sido, efetivamente, a causa determinante do sinistro e que o segurado tenha direta e intencionalmente agido de forma a aumentar o risco. 4. Recurso especial não provido. (REsp 1.175.577/PR, Relatora a Ministra NANCY ANDRIGHI, TERCEIRA TURMA, julgado em 18/11/2010, DJe 29/11/2010- destaque nosso)<br/><br/>      <br/><br/>      Na mesma linha de compreensão tem decidido este eg. TJMG:<br/><br/>      <br/><br/>APELAÇÃO CÍVEL - AÇÃO DE INDENIZAÇÃO - SEGURO - ACIDENTE DE TRÂNSITO - AGRAVAMENTO DO RISCO PELO SEGURADO - NÃO CONFIGURAÇÃO. - Para que a seguradora exonere-se do pagamento, nos termos do art. 768 do Código Civil, há de haver conduta que importe no voluntário e consciente agravamento do risco por parte do segurado para receber a quantia indenizatória acordada, ou seja, não basta que a conduta tenha sido praticada voluntariamente pelo segurado, ainda que com culpa grave, é preciso que haja a intenção preordenada de obtenção do capital em favor do beneficiário e que essa conduta tenha, nessa medida, dado ensejo ao incremento do risco segurado. (TJMG - Apelação Cível 1.0000.22.002784-1/001, Relator (a): Des.(a) Evandro Lopes da Costa Teixeira, 17ª CÂMARA CÍVEL, julgamento em 25/05/2022, publicação da súmula em 26/ 05/ 2022 - destaque nosso)<br/><br/>APELAÇÃO CÍVEL - AÇÃO DE COBRANÇA DE SEGURO - ASSOCIAÇÃO DE PROTEÇÃO VEICULAR - CÓDIGO DE DEFESA DO CONSUMIDOR - APLICABILIDADE - ACIDENTE DE TRÂNSITO - AVANÇO DA PARADA OBRIGATÓRIA - CONDUTA IMPRUDENTE - AUSÊNCIA DE PROVA DO AGRAVAMENTO DO RISCO - INDENIZAÇÃO SECURITÁRIA DEVIDA - DANOS MATERIAIS PARCIALMENTE COMPROVADOS - REDUÇÃO DO QUANTUM INDENIZATÓRIO - SENTENÇA PARCIALMENTE REFORMADA. 1. Sendo a requerida uma pessoa jurídica de direito privado e prestadora de serviços securitários, mediante pagamento de contribuição (prêmio), aplicam-se as normas previstas no Código de Defesa do Consumidor em suas relações, a teor do disposto no artigo 3º, § 2º do referido diploma consumerista. 2. Embora a condutora do veículo tenha agido de forma imprudente ao avançar o sinal de parada obrigatória, não há provas nos autos de que sua conduta contribuiu intencionalmente para o agravamento do risco do objeto contratual, pelo que não há falar-se em perda do direito à indenização securitária. 3. A indenização securitária deve ficar limitada aos danos efetivamente comprovados pelo associado. (TJMG - Apelação Cível 1.0000.20.454 865-5/00, Relator (a): Des.(a) Shirley Fenzi Bertão, 11ª CÂMARA CÍVEL, julgamento em 26/08/2020, publicação da súmula em 27/ 08/ 2020 - destaque nosso).<br/><br/>      Desta forma, a mantença da sentença que julgou parcialmente procedente os pedidos da exordial é medida que se impõe.<br/><br/>      Isso posto, NEGAMOS PROVIMENTO AO RECURSO.<br/><br/>      Face o desprovimento do recurso, majoramos os honorários arbitrados na sentença para 20% (vinte por cento) sobre o valor da condenação, mantido a proporção fixada na sentença para o apelante.<br/><br/>      <br/><br/>      <br/><br/>DES. FERRARA MARCOLINO - De acordo com o(a) Relator(a).<br/><br/>DESA. MARIA LUÍZA SANTANA ASSUNÇÃO - De acordo com o(a) Relator(a).<br/><br/>              <br/><br/>              SÚMULA: "NEGARAM PROVIMENTO AO RECURSO"<br/><br/>
+                                </div>
+                                
+                            </div>
+                            
+
+                    </span> 
+
+                
+
+                
+
+
+
+<script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
+
+<script>
+    function voltarParaLista()
+    {
+        if (getBrowser() == 'safari' || getBrowser() == 'opera')
+        {
+            event.initEvent('click', true, true); 
+            document.getElementById('voltarLista').dispatchEvent(event);
+        }
+        else
+        {            
+            document.getElementById('voltarLista').click();               
+        }
+    }
+</script>
+
+<table width="100%" border="0" cellspacing="0" cellpadding="0">
+    <tr>
+        <td height="25" colspan="2" align="center">Espelho 1 de 1905 encontrados</td>
+    <br>
+    
+    </tr>
+    
+    <tr>
+        
+        
+        <td align="right" colspan="2">
+            <div  id="botoesEspelho">
+            
+                <a id="voltarLista" name="voltarLista" href="pesquisaPalavrasEspelhoAcordao.do?linhasPorPagina=10&paginaNumero=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=01/01/2025&dataJulgamentoFinal=31/01/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃƒÂªncias cadastradas...&pesquisaPalavras=Pesquisar&" onclick="return validaPesquisa();"></a>
+
+                <input type="button" class="botao_vinho" value="Imprimir" id="btImprimirEspelho" onclick="imprimirEspelho()"/>
+                
+                    <input type="button" class="botao_vinho" value="Voltar para a lista" onclick="voltarParaLista();" />
+                
+
+                <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="ementaSemFormatacao();" />
+
+                <input type="button" value="Nova pesquisa" name="novaPesquisa" onclick="document.location.href='formEspelhoAcordao.do'" class="botao_vinho"/>
+            
+            </div>
+        </td>
+    </tr>   
+    
+    <tr>
+        <td colspan="2">&nbsp</td>        
+    </tr>
+        
+    <tr>
+        <td align="left">
+            <table border="0" cellspacing="0" cellpadding="0">
+                <tr>
+                    <td valign="top">
+                        
+                            
+                                <img src="imagens/navPrimeiroDis.gif" alt="Primeiro espelho" border="0" title="Primeiro espelho">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td valign="top">
+                        
+                            
+                                <img src="imagens/navAnteriorDis.gif" alt="Espelho anterior" border="0" title="Espelho anterior">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td>
+                        
+                            
+                            
+                                <a href="pesquisaPalavrasEspelhoAcordao.do?paginaNumero=2&linhasPorPagina=1&numeroRegistro=2&totalLinhas=1905&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=01/01/2025&dataJulgamentoFinal=31/01/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃƒÂªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Pr&oacute;ximo espelho" onclick="return validaPesquisa();">
+                                    <img src="imagens/navProximo.gif" alt="Pr&oacute;ximo espelho" border="0" title="Pr&oacute;ximo espelho">
+                                </a>
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td>
+                        
+                            
+                            
+                                <a href="pesquisaPalavrasEspelhoAcordao.do?paginaNumero=1905&linhasPorPagina=1&numeroRegistro=1905&totalLinhas=1905&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=01/01/2025&dataJulgamentoFinal=31/01/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃƒÂªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="&Uacute;ltimo espelho" onclick="return validaPesquisa();">
+                                    <img src="imagens/navUltimo.gif" alt="&Uacute;ltimo espelho" border="0" title="&Uacute;ltimo espelho">
+                                </a>
+                            
+                        
+                    </td>
+                </tr>
+            </table>
+        </td>
+
+
+    </tr>
+</table>
+                        
+
+            </div>
+        </td></tr>
+</table>
+
+<div id="resumoEmentaSemFormatacao" style="display: none;">
+    &nbsp;(TJMG&nbsp;-&nbsp;
+    
+        
+            Apelação Cível
+        
+        
+      
+    &nbsp;1.0000.24.506095-9/001, Relator(a): Des.(a) Newton Teixeira Carvalho
+    
+
+    
+    , 13ª CÂMARA CÍVEL, julgamento em 31/01/2025, publicação da s&uacute;mula em 11/02/2025)
+</div>
+
+ 
+	<br>
+<div style="margin:0px auto" style="width:90%">
+    <p class="info">
+        Em caso de d&uacute;vidas, fale conosco: <a href="mailto:cojur@tjmg.jus.br"  class="LinkCinza">Coordena&ccedil;&atilde;o de Jurisprud&ecirc;ncia e Publica&ccedil;&otilde;es T&eacute;cnicas - cojur@tjmg.jus.br</a>
+    </p>
+ </div>
+
+
+
+                        
+
+                    </td>
+                </tr>
+
+            </table>
+            <br /><br />
+            </div>
+            </div>
+                        
+            
+
+             
+
+
+
+
+
+        
+        
+
+    </body>    
+        
+        
+</html>
+
