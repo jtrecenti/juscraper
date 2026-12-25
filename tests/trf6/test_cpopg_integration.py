@@ -35,6 +35,21 @@ def test_cpopg_lookup_returns_real_data() -> None:
 
 
 @pytest.mark.integration
+def test_vinculos_do_processo_com_relacionados() -> None:
+    """O processo traz o registro dele no 2º grau e um dependente, cuja página não traz relacionados."""
+    dependente = "1002345-87.2022.4.06.3801"
+    scraper = jus.scraper("trf6", sleep_time=2.0, max_captcha_attempts=5)
+
+    df = scraper.vinculos([_KNOWN_GOOD_CNJ, dependente])
+
+    lidas = set(df[["id_cnj", "situacao", "processo_vinculado", "relacao"]].itertuples(index=False, name=None))
+    pedido = "1005229-55.2023.4.06.3801"
+    assert (pedido, "vinculado", pedido, "Relacionado no 2o. grau") in lidas
+    assert (pedido, "vinculado", dependente, "Dependente") in lidas
+    assert set(df.loc[df["id_cnj"] == dependente, "situacao"]) == {"nao_informado"}
+
+
+@pytest.mark.integration
 def test_cpopg_missing_process_yields_id_only_row() -> None:
     """A CNJ the public portal does not surface yields a row with only ``id_cnj``."""
     missing_cnj = "00000000020994060000"

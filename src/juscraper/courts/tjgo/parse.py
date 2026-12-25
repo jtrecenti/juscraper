@@ -5,7 +5,8 @@ import re
 
 import pandas as pd
 
-from juscraper.common.cnj import CNJ_FORMATADO_RE
+from juscraper.common.avisos import avisar
+from juscraper.common.cnj import format_cnj, numero_de_processo_valido
 from juscraper.common.datas import ler_data_br
 from juscraper.common.texto import html_para_texto
 
@@ -18,6 +19,10 @@ _RESULT_OPEN_RE = re.compile(
     r'<div class="search-result"'
     r"""(?:\s+[\w-]+(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?)*\s*>"""
 )
+# O número que identifica a decisão abre o ``<h4>`` do bloco; o resto do bloco (a ementa, os trechos do inteiro
+# teor) pode citar outros processos. As decisões até maio de 2020, ao menos, o trazem com ponto no
+# lugar do hífen (``5447441.46.2017.8.09.0051``); as de agosto de 2020 em diante, com hífen (25/12/2026).
+_TITULO_RE = re.compile(r"\s*<h4>\s*([^<]*?)\s*<")
 _ID_ARQUIVO_RE = re.compile(
     r"abrirArquivo\('ConsultaJurisprudencia',\s*'(\d+)'\)"
 )
@@ -64,8 +69,9 @@ def _split_blocks(html: str) -> list:
 
 
 def _parse_block(block: str) -> dict:
-    proc_match = CNJ_FORMATADO_RE.search(block)
-    processo = proc_match.group(0) if proc_match else None
+    titulo_match = _TITULO_RE.match(block)
+    titulo = titulo_match.group(1) if titulo_match else None
+    processo = format_cnj(titulo) if numero_de_processo_valido(titulo) else None
 
     id_arquivo_match = _ID_ARQUIVO_RE.search(block)
     id_arquivo = id_arquivo_match.group(1) if id_arquivo_match else None
@@ -122,4 +128,11 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
         if not html:
             continue
         rows.extend(_parse_block(block) for block in _split_blocks(html))
+    sem_processo = [row["id_arquivo"] for row in rows if row["processo"] is None]
+    if sem_processo:
+        avisar(
+            f"TJGO cjsg: {len(sem_processo)} de {len(rows)} decisão(ões) sem número de processo reconhecível no título "
+            "do resultado, que o portal pode ter mudado; nessas linhas, processo sai None. "
+            f"A primeira: id_arquivo {sem_processo[0]}."
+        )
     return pd.DataFrame(rows, columns=_COLUNAS)

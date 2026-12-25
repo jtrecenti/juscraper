@@ -8,6 +8,9 @@ from juscraper.common.texto import normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 
+#: O link de cada decisão, ``/jurisprudences/<id>/public``.
+_LINK_DA_DECISAO = re.compile(r"/jurisprudences/(\d+)/public")
+
 
 def _extrair_campos_inteiro_teor(full_text: str) -> dict:
     campos: dict = {"inteiro_teor": full_text}
@@ -35,6 +38,12 @@ def _texto_visivel(div: HtmlElement) -> str:
             break
         partes += (element_text(filho), filho.tail or "")
     return _RETICENCIAS_DO_TRECHO.sub(" ...", "".join(partes).strip())
+
+
+def _id_documento(item_div: HtmlElement) -> dict:
+    """``{"id_documento": <id>}``, do link da decisão; vazio sem ele."""
+    links = (_LINK_DA_DECISAO.search(a.get("href") or "") for a in item_div.iter("a"))
+    return next(({"id_documento": link.group(1)} for link in links if link), {})
 
 
 def _parse_item(item_div: HtmlElement) -> dict:
@@ -66,14 +75,14 @@ def _parse_item(item_div: HtmlElement) -> dict:
     if h5 is not None and (cnj := CNJ_FORMATADO_RE.search(element_text(h5))):
         result["processo"] = cnj.group()
 
-    return result
+    return result | _id_documento(item_div)
 
 
 # Colunas da busca sem resultado, as mesmas da busca com resultados. Com
 # resultados, as colunas saem dos rótulos que cada decisão traz.
 _COLUNAS = [
     "processo", "tipo", "classe", "assunto", "data_publicacao", "ementa", "resumo",
-    "inteiro_teor",
+    "inteiro_teor", "id_documento",
 ]
 
 
