@@ -265,7 +265,7 @@ cenario = "Linux local, rede residencial; jus.scraper('tjes').cjpg(pesquisa='dan
 sigla = "tjgo"
 nome = "TJGO"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [[fontes]]
 sigla = "tjmg"

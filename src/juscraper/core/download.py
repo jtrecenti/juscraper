@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
 """Coluna do caminho do inteiro teor baixado (STM, TJRR, TSE)."""
 COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna do caminho do acórdão baixado (eSAJ, TJPB, TJPR, TJRJ, TJSC, TJTO)."""
+"""Coluna do caminho do acórdão baixado (eSAJ, TJGO, TJPB, TJPR, TJRJ, TJSC, TJTO)."""
 
 INICIO_DO_PDF = b"%PDF-"
 """O cabeçalho com que todo PDF começa (``%PDF-1.4``, ``%PDF-1.7``)."""

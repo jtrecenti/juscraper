@@ -26,7 +26,7 @@ from tests.tjgo._helpers import formularios, paginas_pedidas, responder, tokens_
 
 pytestmark = pytest.mark.usefixtures("pausas", "tokens")
 
-CJSG_FIELDS = {"processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto"}
+CJSG_FIELDS = {"processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto", "ementa"}
 PAGINA_1 = "results_normal_page_01.html"
 PAGINA_2 = "results_normal_page_02.html"
 
@@ -48,6 +48,13 @@ def test_a_primeira_pagina_leva_o_token_e_a_seguinte_vai_sem_ele(tokens):
     # O formulário manda o token também em ``cf-turnstile-response``.
     assert [f["cf-turnstile-response"] for f in formularios()] == ["token-1", ""]
     assert tokens == [None]
+
+
+def test_ementa_e_texto_trazem_a_mesma_ementa():
+    df = cjsg_parse([_sample(PAGINA_1)])
+
+    assert df["ementa"].str.len().min() > 0
+    assert (df["ementa"] == df["texto"]).all()
 
 
 @responses.activate
@@ -234,9 +241,9 @@ def test_cjsg_parse_sem_paginas_traz_as_colunas():
 
 
 def test_cjsg_colunas_sao_as_do_output():
-    """As colunas são ``processo``, ``data_julgamento`` e os campos próprios de ``OutputCJSGTJGO``."""
+    """As colunas são ``processo``, ``data_julgamento``, ``ementa`` e os campos próprios de ``OutputCJSGTJGO``."""
     proprios = set(OutputCJSGTJGO.model_fields) - set(OutputCJSGBase.model_fields)
-    assert {"processo", "data_julgamento"} | proprios == CJSG_FIELDS
+    assert {"processo", "data_julgamento", "ementa"} | proprios == CJSG_FIELDS
 
 
 def test_a_primeira_decisao_da_pagina():
