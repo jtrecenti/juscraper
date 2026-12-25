@@ -53,21 +53,18 @@ class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
     tamanho_pagina: TamanhoPagina = Field(
         default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA, description="O máximo é o limite da API."
     )
-    # Desligado por padrão: em 24/12/2026, três páginas de 250 acórdãos passaram de 1,7 a 2,4 MB para 10 a 16 MB.
     incluir_inteiro_teor: StrictBool = Field(
-        default=False,
-        description="Traz o texto inteiro de cada acórdão na coluna ``inteiro_teor``, com os mesmos pedidos e "
-        "respostas cerca de seis vezes maiores. Só com ``base='acordaos'``: o das monocráticas já vem em "
-        "``decisao_texto``.",
+        default=True,
+        description="Traz o texto inteiro de cada acórdão na coluna ``inteiro_teor``. ``False`` o deixa de fora, com "
+        "os mesmos pedidos e respostas cerca de seis vezes menores. Não muda nada com ``base='decisoes'``: o texto "
+        "das monocráticas já vem em ``decisao_texto``.",
     )
 
     @model_validator(mode="after")
     def _inteiro_teor_so_dos_acordaos(self) -> Self:
-        if self.incluir_inteiro_teor and self.base != "acordaos":
-            raise ValueError(
-                "incluir_inteiro_teor=True só vale com base='acordaos'; o texto inteiro das decisões monocráticas "
-                "já vem na coluna decisao_texto."
-            )
+        # O valor sem efeito não pode separar as pastas de ``retomada`` das monocráticas.
+        if self.base != "acordaos":
+            self.incluir_inteiro_teor = False
         return self
 
 

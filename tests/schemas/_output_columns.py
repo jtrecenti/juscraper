@@ -317,7 +317,12 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "movimentacoes_pagina_*.html": "página extra de movimentações, juntada no download",
         },
     ),
-    ("tjba", "cjsg"): _PAGINAS,
+    ("tjba", "cjsg"): Leitura(
+        ignorar={
+            "documento_*.html": "inteiro teor de uma decisão, que o baixar_acordao grava como veio",
+            "relatores.json": "lista de relatores, lida no download",
+        }
+    ),
     ("tjdft", "cjsg"): Leitura(_registros_tjdft, tabela_tjdft),
     ("tse", "cjsg"): Leitura(
         _registros_tse,
@@ -345,6 +350,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "form_acordao.html": "formulário de busca, não chega ao parser",
             "captcha.png": "imagem do captcha, resolvida no download",
             "dwr_validate.txt": "resposta DWR da validação do captcha, lida no download",
+            "espelho_acordao.html": "página de um acórdão, com o botão que leva ao PDF de baixar_acordao",
+            "acordao_nao_encontrado.html": "resposta de baixar_acordao à chave que o portal não conhece",
         },
     ),
     ("tjmg", "cposg"): Leitura(
@@ -448,7 +455,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("trf3", "cjsg"): Leitura(
-        ignorar={"index_*.html": "página inicial da pesquisa, não chega ao parser"},
+        ignorar={
+            "index_*.html": "página inicial da pesquisa, não chega ao parser",
+            "acordao_*.html": "lista de acórdãos ou documento do baixar_acordao, não chega ao parser",
+        },
     ),
     ("trf1", "cpopg"): _leitura_pje_api(
         {"*.html": "página do portal JSF antigo, que a consulta pela API não pede, não chega ao parser"},

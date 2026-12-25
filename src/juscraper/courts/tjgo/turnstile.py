@@ -10,8 +10,9 @@ O token é de uso único e autoriza a sessão para as páginas seguintes do mesm
 termo; a recusa volta com o aviso :data:`MENSAGEM_DA_RECUSA` e desautoriza a
 sessão. Por isso a primeira página de cada busca leva um token novo, pedido a
 :data:`INTERVALO_ENTRE_TOKENS` ou mais do anterior, as seguintes vão sem
-token, e a recusa é tentada de novo com outro token. As medições (23/12/2026)
-estão em ``docs/captcha/tjgo_captcha.md``, na seção "Sondagem".
+token, e a recusa é tentada de novo com outro token. O inteiro teor segue
+outra regra, em :mod:`juscraper.courts.tjgo.acordao`. As medições
+estão em ``docs/captcha/tjgo_captcha.md``, nas seções "Sondagem" e "Inteiro teor".
 """
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ INTERVALO_ENTRE_TOKENS = 3.0
 
 # O aviso com que o Projudi recusa o token ausente, inválido ou já usado.
 MENSAGEM_DA_RECUSA = "O sistema de proteção identificou um comportamento incomum"
+# O aviso da recusa no download do inteiro teor (24/12/2026).
+MENSAGEM_DA_RECUSA_DO_ARQUIVO = "Não foi possível confirmar a verificação de segurança"
 
 _WIDGET = "#widget-container"
 
@@ -56,7 +59,7 @@ _EXECUTAR = f"""async (ms) => {{
 TURNSTILE_DO_TJGO = CaptchaNaPagina(
     fonte="TJGO",
     captcha="Turnstile",
-    uso="a busca de jurisprudência do TJGO",
+    uso="a jurisprudência do TJGO",
     parametro='jus.scraper("tjgo", navegador=...)',
     url=SEARCH_URL,
     pronto=_PRONTO,
@@ -68,5 +71,5 @@ TURNSTILE_DO_TJGO = CaptchaNaPagina(
 
 
 def recusou(html: str) -> bool:
-    """Diz se a busca voltou com o aviso da recusa do token, e não com a busca, vazia ou não."""
-    return MENSAGEM_DA_RECUSA in html
+    """Diz se a página traz o aviso da recusa do token, na busca ou no download do inteiro teor."""
+    return MENSAGEM_DA_RECUSA in html or MENSAGEM_DA_RECUSA_DO_ARQUIVO in html

@@ -142,7 +142,7 @@ def test_linha_recusada_do_download_em_lote_sai_sem_pedido_nem_espera(caso: Linh
 
 
 def test_tse_codigo_recusado_sai_sem_pedido_nem_espera(mocker, tmp_path):
-    """O TSE recebe a lista de códigos, e não uma tabela: o mesmo estado do download em lote."""
+    """O TSE recebe também a lista de códigos, e não só a tabela: o mesmo estado do download em lote."""
     pausas = relogio_do_intervalo(mocker)
 
     with responses.RequestsMock() as rsps, pytest.warns(UserWarning, match="entrada_invalida"):

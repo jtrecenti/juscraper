@@ -1,5 +1,6 @@
 """Integration tests for the TJMG jurisprudence scraper."""
 import importlib.util
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -169,3 +170,26 @@ def test_cjsg_relator_sem_palavras():
     df = jus.scraper("tjmg").cjsg(pesquisa="", relator="Newton Teixeira Carvalho", **_QUINZENA)
     assert len(df) > 0
     assert set(df["relator"]) == {"Des.(a) Newton Teixeira Carvalho"}
+
+
+@pytest.mark.integration
+def test_baixar_acordaos_da_busca(tmp_path):
+    """O inteiro teor das duas primeiras linhas chega inteiro: do ``%PDF-`` ao ``%%EOF``."""
+    tjmg = jus.scraper("tjmg")
+    df = tjmg.cjsg(pesquisa="dano moral", **_QUINZENA).head(2)
+    baixados = tjmg.baixar_acordaos(df, diretorio=tmp_path)
+    assert baixados["motivo_falha"].isna().all()
+    for caminho in baixados["caminho_acordao"]:
+        pdf = Path(caminho).read_bytes()
+        assert pdf.startswith(b"%PDF-")
+        assert b"%%EOF" in pdf[-1024:]
+
+
+@pytest.mark.integration
+def test_baixar_acordao_separa_os_do_mesmo_recurso(tmp_path):
+    """O recurso 1.0024.09.755692-2/001 tem dois acórdãos, que só o último número do ``id_acordao`` separa."""
+    tjmg = jus.scraper("tjmg")
+    um, outro = (
+        Path(tjmg.baixar_acordao(f"9-1-24-755692-1-{n}", diretorio=tmp_path)).read_bytes() for n in (0, 1)
+    )
+    assert um != outro

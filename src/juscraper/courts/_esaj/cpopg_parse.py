@@ -1,7 +1,8 @@
 """Leitura dos arquivos baixados da consulta de primeiro grau (CPOPG) do eSAJ."""
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
+from typing import TypeVar
 from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
@@ -31,6 +32,8 @@ from .secoes import (
     tabela_das_audiencias,
     tabela_do_historico_de_classes,
 )
+
+_T = TypeVar('_T')
 
 # Mapping from normalized dt/dd labels to canonical dados keys
 _CANONICAL_KEYS = {
@@ -147,7 +150,7 @@ def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.Da
         root = root / 'cpopg'
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
     with tqdm(files, desc="Processando documentos") as barra:
-        parsed, falhas = _ler_arquivos(barra)
+        parsed, falhas = ler_arquivos(barra, _tabelas_do_arquivo)
     if not parsed and not sem_arquivo:
         raise nenhum_arquivo_lido(root, len(files), falhas)
     result = _com_falhas(parsed, falhas, sem_arquivo)
@@ -167,7 +170,7 @@ def tabelas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> di
     arquivo que o parser recusa vira a linha ``resposta_inesperada`` de
     ``basicos``, como em :func:`cpopg_parse_manager`.
     """
-    return _com_falhas(*_ler_arquivos(arquivos), sem_arquivo)
+    return _com_falhas(*ler_arquivos(arquivos, _tabelas_do_arquivo), sem_arquivo)
 
 
 def _com_falhas(
@@ -191,21 +194,24 @@ def _com_falhas(
     return result
 
 
-def _ler_arquivos(files: Iterable[Path]) -> tuple[list[dict], list[tuple[Path, Exception]]]:
-    """As tabelas de cada arquivo lido e o erro de cada arquivo que o parser recusou."""
-    parsed = []
+def ler_arquivos(files: Iterable[Path], ler: Callable[[Path], _T]) -> tuple[list[_T], list[tuple[Path, Exception]]]:
+    """O que ``ler`` tira de cada arquivo e o erro de cada arquivo que o parser recusou."""
+    lidos = []
     falhas: list[tuple[Path, Exception]] = []
     for file in files:
         try:
-            single_result = cpopg_parse_single(str(file))
+            lido = ler(file)
         except Exception as error:
             if not falha_vira_linha(error):
                 raise
             falhas.append((file, error))
             continue
-        if single_result:
-            parsed.append(single_result)
-    return parsed, falhas
+        lidos.append(lido)
+    return lidos, falhas
+
+
+def _tabelas_do_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
+    return cpopg_parse_single(str(arquivo))
 
 
 def arquivos_candidatos(root: Path) -> list[Path]:
@@ -536,17 +542,18 @@ def _separar_distribuicao(data_distribuicao: str | None) -> tuple[str | None, st
     return _AS_RE.sub(' ', data_e_hora).strip() or None, tipo.strip() or None
 
 
-def _table_records(table: HtmlElement | None, path: str, nome: str) -> list[tuple[dict, HtmlElement]]:
+def registros_da_tabela(
+    table: HtmlElement | None, path: str, nome: str, esperadas: tuple[str, ...],
+) -> list[tuple[dict, HtmlElement]]:
     """Cada linha de ``table`` como ``{coluna: texto}``, pelos rótulos do cabeçalho, e a própria linha.
 
     A linha com outro número de células, como a "Não há ... vinculados a este
     processo" (uma célula só, com ``colspan``), fica de fora. O rótulo que não
-    é uma das colunas da tabela ``nome`` do ``cpopg`` sai num ``UserWarning``:
+    é uma das colunas ``esperadas`` da tabela ``nome`` sai num ``UserWarning``:
     sem ele, a coluna viria vazia sem aviso.
     """
     if table is None:
         return []
-    esperadas = _TABELAS_DO_PROCESSO[nome]
     columns = [
         _COLUNA_DO_ROTULO.get(name, name)
         for name in map(_normalize_field_name, cabecalho_da_tabela(table))
@@ -563,37 +570,47 @@ def _table_records(table: HtmlElement | None, path: str, nome: str) -> list[tupl
     ]
 
 
-def _extract_incidents(doc: HtmlElement, path: str) -> list[dict]:
+def codigo_do_link(link: HtmlElement | None) -> str | None:
+    """O ``processo.codigo`` do link para a página de um processo; ``None`` sem o link ou sem o código."""
+    href = link.get('href', '') if link is not None else ''
+    return (parse_qs(urlparse(href).query).get('processo.codigo') or [''])[0] or None
+
+
+def incidentes_da_pagina(doc: HtmlElement, path: str) -> list[dict]:
     """Incidentes, ações incidentais, recursos e execuções: classe, CNJ e código de cada um.
 
     A célula da classe traz "Classe (CNJ)" num link para a página do incidente;
     ``cd_incidente`` é o ``processo.codigo`` desse link.
     """
     incidents = []
-    for record, row in _table_records(tabela_da_secao(doc, 'Incidentes'), path, 'incidentes'):
+    for record, row in registros_da_tabela(
+        tabela_da_secao(doc, 'Incidentes'), path, 'incidentes', _INCIDENT_COLUMNS,
+    ):
         record['id_incidente'], record['classe'] = split_incident_header(record.get('classe') or '')
-        link = css_first(row, "a[href*='processo.codigo=']")
-        href = link.get('href', '') if link is not None else ''
-        record['cd_incidente'] = (parse_qs(urlparse(href).query).get('processo.codigo') or [''])[0] or None
+        record['cd_incidente'] = codigo_do_link(css_first(row, "a[href*='processo.codigo=']"))
         incidents.append(record)
     return incidents
 
 
 def _records(table: HtmlElement | None, path: str, nome: str) -> list[dict]:
     """As linhas de ``table`` lidas pelo cabeçalho, com as colunas da tabela ``nome`` do ``cpopg``."""
-    return [record for record, _ in _table_records(table, path, nome)]
+    return [record for record, _ in registros_da_tabela(table, path, nome, _TABELAS_DO_PROCESSO[nome])]
+
+
+def dados_da_pagina(doc: HtmlElement, path: str) -> dict:
+    """O cabeçalho do processo (a linha de ``basicos``), com a data e o tipo da distribuição separados."""
+    dados = _extract_basic_data(doc, path)
+    _fill_incident_header(doc, dados)
+    _fill_extra_fields(doc, dados)
+    dados['data_distribuicao'], dados['tipo_distribuicao'] = _separar_distribuicao(dados['data_distribuicao'])
+    return dados
 
 
 def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     """Lê um HTML baixado da consulta CPOPG do eSAJ."""
     doc = parse_html(Path(path).read_text(encoding='utf-8'))
 
-    basic_data = _extract_basic_data(doc, path)
-    _fill_incident_header(doc, basic_data)
-    _fill_extra_fields(doc, basic_data)
-    basic_data['data_distribuicao'], basic_data['tipo_distribuicao'] = _separar_distribuicao(
-        basic_data['data_distribuicao']
-    )
+    basic_data = dados_da_pagina(doc, path)
 
     rows = {
         'partes': _extract_parties(doc, path),
@@ -601,7 +618,7 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
         'peticoes_diversas': _records(tabela_da_secao(doc, 'Petições diversas'), path, 'peticoes_diversas'),
         'audiencias': _records(tabela_das_audiencias(doc), path, 'audiencias'),
         'historico_classes': _records(tabela_do_historico_de_classes(doc), path, 'historico_classes'),
-        'incidentes': _extract_incidents(doc, path),
+        'incidentes': incidentes_da_pagina(doc, path),
         'delegacia': _records(tabela_da_delegacia(doc), path, 'delegacia'),
     }
     tabelas = {

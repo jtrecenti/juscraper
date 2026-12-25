@@ -43,6 +43,7 @@ ESAJ_COLUMNS = (
     "orgao_julgador",
     "data_julgamento",
     "data_publicacao",
+    "tipo_decisao",
     "ementa",
 )
 
@@ -231,6 +232,18 @@ class TestCJSGNResults:
         assert len(df) == expected_rows
         assert tuple(df.columns) == ESAJ_COLUMNS
         assert df.iloc[0]["processo"] == first_process
+
+    @pytest.mark.parametrize("court", ["tjac", "tjal", "tjam", "tjce", "tjms", "tjsp"])
+    @pytest.mark.parametrize(
+        ("sample", "tipo"),
+        [("results_normal_page_01.html", "acordao"), ("results_normal_page_02.html", "acordao"),
+         ("monocratica_single_page.html", "monocratica")],
+    )
+    def test_tipo_decisao_e_a_aba_da_pagina(self, court, sample, tipo):
+        df = cjsg_parse_single_page(str(caminho_do_sample(court, f"cjsg/{sample}")))
+
+        assert len(df)
+        assert set(df["tipo_decisao"]) == {tipo}
 
 
 class TestCJSGNResultsInputDeclarado:
@@ -469,6 +482,7 @@ class TestCJSGParseSinglePage:
             "orgao_julgador": "8ª Câmara de Direito Privado",
             "data_julgamento": date(2026, 4, 15),
             "data_publicacao": date(2026, 4, 15),
+            "tipo_decisao": "acordao",
         }
         assert df["ementa"].notna().all()
 
@@ -538,6 +552,7 @@ class TestCJSGParseSinglePage:
             "campo_especial",
             "data_publicacao",
             "orgao_julgador",
+            "tipo_decisao",
             "ementa",
         )
         assert df.iloc[0].to_dict() == {
@@ -551,6 +566,7 @@ class TestCJSGParseSinglePage:
             "campo_especial": "valor dinamico",
             "data_publicacao": date(2024, 2, 1),
             "orgao_julgador": "Camara Especial",
+            "tipo_decisao": None,  # a página sem o input do total não diz a aba
             "ementa": "texto oculto.",
         }
         assert df.iloc[1]["ementa"] == "fallback oculto."

@@ -22,11 +22,13 @@ from __future__ import annotations
 import itertools
 import re
 from collections.abc import Callable, Iterable, Iterator
+from datetime import date
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import parse_qs, urlparse
 
 from ...common.caminhos import safe_path_component
 from ...common.cnj import format_cnj, split_cnj
+from ...common.datas import ler_data_br
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...utils.pagination import PaginaEsperada, exigir_pagina
@@ -75,6 +77,25 @@ def mensagem_do_esaj(soup: HtmlElement) -> str | None:
     """Texto de ``#mensagemRetorno``, o aviso que o eSAJ põe no lugar do resultado; ``None`` sem ele."""
     no = css_first(soup, "#mensagemRetorno")
     return element_text(no, " ", strip=True) if no is not None else None
+
+
+def datas_dos_julgamentos(html: str) -> list[date]:
+    """As datas da tabela "Julgamentos" da página do processo de 2º grau em que a situação é "Julgado...".
+
+    A linha de pauta ("Adiado", "Retirado de pauta") não conta. A página sem a
+    tabela (o processo ainda não julgado) devolve a lista vazia.
+    """
+    doc = parse_html(html)
+    titulo = next((h2 for h2 in css_select(doc, "h2") if element_text(h2, strip=True) == "Julgamentos"), None)
+    if titulo is None:
+        return []
+    datas = []
+    for linha in titulo.xpath("following::tr[count(td) = 3]"):
+        celulas = [element_text(celula, " ", strip=True) for celula in linha.iterchildren("td")]
+        data = ler_data_br(celulas[0])
+        if data is not None and celulas[1].startswith("Julgado"):
+            datas.append(data)
+    return datas
 
 
 def parse_cd_processo(html: str) -> str | None:

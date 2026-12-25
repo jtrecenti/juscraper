@@ -9,6 +9,7 @@ import numbers
 from typing import Annotated, Any, ClassVar
 
 import numpy as np
+import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
@@ -123,6 +124,9 @@ class OutputCJSGTSE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMi
     assunto: str | None = None
     tipo_decisao: str | None = None
     decisao: str | None = None
+    """O texto inteiro, nas monocráticas e nas sentenças; nos acórdãos e nas resoluções, só o resultado."""
+    inteiro_teor: str | None = None
+    """O mesmo texto de ``decisao``, só nas decisões monocráticas e nas sentenças."""
     codigo_decisao: int | str | None = None
 
 
@@ -130,6 +134,15 @@ def _dica_do_codigo_solto(valor: object) -> str:
     """A dica do código solto (texto, bytes ou número), que tem método próprio."""
     solto = isinstance(valor, (str, numbers.Real, *NAO_SAO_COLECAO))  # a tabela e o dicionário têm a dica da coluna
     return "; para um código só, use baixar_inteiro_teor()" if solto else ""
+
+
+def _codigos_da_tabela(tabela: pd.DataFrame) -> list[Any]:
+    """Os códigos do DataFrame do ``cjsg``, a coluna ``codigo_decisao``."""
+    if tabela.shape == (0, 0):
+        return []
+    if "codigo_decisao" not in tabela.columns:
+        raise ValueError("O DataFrame de baixar_inteiros_teores precisa da coluna codigo_decisao (a do cjsg).")
+    return list(tabela["codigo_decisao"])
 
 
 class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
@@ -142,11 +155,12 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
         IdsDoLote(
             int | np.integer | float | str,
             recusa=Recusa(
-                "codigos_decisao deve ser uma coleção de códigos",
+                "codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos",
                 coluna="codigo_decisao",
                 dica=_dica_do_codigo_solto,
             ),
             id_solto=False,
+            tabela=_codigos_da_tabela,
         ),
     ] = Field(exclude=True)
 
@@ -154,7 +168,7 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
 
 
 class OutputBaixarInteirosTeoresTSE(BaseModel):
-    """Colunas de :meth:`TSEScraper.baixar_inteiros_teores`."""
+    """Colunas de :meth:`TSEScraper.baixar_inteiros_teores`; com o DataFrame do ``cjsg``, também as dele."""
 
     codigo_decisao: Any
     caminho_inteiro_teor: str | None = None

@@ -5,7 +5,7 @@ Estas tabelas reúnem os últimos testes de cada consulta. Os [relatos dos teste
 <!-- status:inicio -->
 Cada resultado vale para a consulta e a data indicadas. Após 30 dias, a próxima atualização marca a consulta como não verificada e preserva o resultado anterior entre parênteses. Um traço na coluna de verificação indica que ainda não há teste registrado.
 
-Tabelas geradas em 2026-12-24.
+Tabelas geradas em 2026-12-25.
 
 ## Tribunais
 
@@ -28,25 +28,35 @@ Tabelas geradas em 2026-12-24.
 | TJAC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAC | `baixar_acordao_por_processo` | Não verificado | - | - |
 | TJAC | `baixar_acordaos_por_processo` | Não verificado | - | - |
+| TJAC | `vinculos` | Não verificado | - | - |
 | TJAL | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `cjsg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `baixar_acordao_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `baixar_acordaos_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
+| TJAL | `vinculos` | Não verificado | - | - |
 | TJAM | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAM | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJAM | `baixar_acordao_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJAM | `baixar_acordaos_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
+| TJAM | `vinculos` | Não verificado | - | - |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJBA | `baixar_acordao` | Não verificado | - | - |
+| TJBA | `baixar_acordaos` | Não verificado | - | - |
 | TJCE | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `baixar_acordao` | Não verificado | - | - |
 | TJCE | `baixar_acordaos` | Não verificado | - | - |
+| TJCE | `vinculos` | Não verificado | - | - |
 | TJDFT | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJES | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJES | `cjpg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJGO | `cjsg` | Não verificado | - | - |
+| TJGO | `baixar_acordao` | Não verificado | - | - |
+| TJGO | `baixar_acordaos` | Não verificado | - | - |
 | TJMG | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMG | `cposg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJMG | `baixar_acordao` | Não verificado | - | - |
+| TJMG | `baixar_acordaos` | Não verificado | - | - |
 | TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjpg` | Não verificado | - | - |
 | TJMS | `cpopg` | Não verificado | - | - |
@@ -54,6 +64,7 @@ Tabelas geradas em 2026-12-24.
 | TJMS | `baixar_acordaos` | Não verificado | - | - |
 | TJMS | `baixar_sentenca` | Não verificado | - | - |
 | TJMS | `baixar_sentencas` | Não verificado | - | - |
+| TJMS | `vinculos` | Não verificado | - | - |
 | TJMT | `cjsg` | Não verificado (último: Funcionando) | 2026-11-14 | 2026-12-14 |
 | TJPA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPB | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -83,6 +94,7 @@ Tabelas geradas em 2026-12-24.
 | TJSP | `baixar_acordaos_por_processo` | Não verificado | - | - |
 | TJSP | `baixar_sentenca` | Não verificado | - | - |
 | TJSP | `baixar_sentencas` | Não verificado | - | - |
+| TJSP | `vinculos` | Não verificado | - | - |
 | TJTO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjpg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjsg_ementa` | Não verificado | - | - |
@@ -93,6 +105,8 @@ Tabelas geradas em 2026-12-24.
 | TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |
 | TRF3 | `cposg` | Não verificado | - | - |
 | TRF3 | `cjsg` | Não verificado | - | - |
+| TRF3 | `baixar_acordao` | Não verificado | - | - |
+| TRF3 | `baixar_acordaos` | Não verificado | - | - |
 | TRF5 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-14 | 2026-11-13 |
 | TRF6 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TSE | `baixar_inteiro_teor` | Não verificado | - | - |

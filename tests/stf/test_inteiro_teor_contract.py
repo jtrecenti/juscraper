@@ -4,7 +4,6 @@ from typing import Any
 import pandas as pd
 import pytest
 import responses
-from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
@@ -26,7 +25,7 @@ def _acordaos() -> dict[str, dict[Any, Any]]:
         incluir_inteiro_teor=True,
     )
     df = jus.scraper("stf").listar_decisoes(
-        PESQUISA_DOS_ACORDAOS, base="acordaos", paginas=1, tamanho_pagina=2, incluir_inteiro_teor=True
+        PESQUISA_DOS_ACORDAOS, base="acordaos", paginas=1, tamanho_pagina=2
     )
     return {linha["id"]: linha for linha in df.to_dict("records")}
 
@@ -62,7 +61,7 @@ def _acordaos_ficticios(count: int, **campos: Any) -> list[dict[str, Any]]:
 def test_outros_caracteres_de_controle_saem():
     Source(_acordaos_ficticios(1, inteiro_teor_texto="V\x0bO\x02TO\fFIM\x1f")).install()
 
-    [texto] = jus.scraper("stf").listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True)["inteiro_teor"]
+    [texto] = jus.scraper("stf").listar_decisoes("x", base="acordaos")["inteiro_teor"]
 
     assert texto == "VOTO\nFIM"
 
@@ -72,7 +71,7 @@ def test_texto_que_nao_e_texto_sai_vazio_com_aviso():
     Source(_acordaos_ficticios(1, inteiro_teor_texto=["VOTO"])).install()
 
     with pytest.warns(UserWarning, match="inteiro_teor_texto do registro doc-0 veio como list"):
-        df = jus.scraper("stf").listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True)
+        df = jus.scraper("stf").listar_decisoes("x", base="acordaos")
     assert df["inteiro_teor"].isna().all()
 
 
@@ -83,7 +82,7 @@ def test_api_que_deixa_de_mandar_o_campo_avisa_e_mantem_a_coluna(com_retomada, t
 
     with pytest.warns(UserWarning, match="não devolveu o campo inteiro_teor_texto"):
         df = jus.scraper("stf").listar_decisoes(
-            "x", base="acordaos", incluir_inteiro_teor=True, retomada=tmp_path if com_retomada else None
+            "x", base="acordaos", retomada=tmp_path if com_retomada else None
         )
     assert list(df["inteiro_teor"].isna()) == [True, True]
 
@@ -111,20 +110,20 @@ def test_decisao_texto_da_monocratica_e_a_decisao_inteira():
 
 
 @responses.activate
-def test_sem_a_opcao_o_texto_nao_e_pedido_nem_sai():
-    source = Source(make_rows(1)).install()
+def test_sem_o_texto_ele_nao_e_pedido_nem_sai():
+    source = Source(_acordaos_ficticios(1)).install()
 
-    df = jus.scraper("stf").listar_decisoes("pejotização")
+    df = jus.scraper("stf").listar_decisoes("pejotização", base="acordaos", incluir_inteiro_teor=False)
 
     assert "inteiro_teor" not in df.columns
     assert not any("inteiro_teor_texto" in corpo["_source"] for corpo in source.payloads)
 
 
 @responses.activate
-def test_com_a_opcao_o_texto_e_pedido_em_toda_pagina():
+def test_por_padrao_o_texto_e_pedido_em_toda_pagina():
     source = Source(_acordaos_ficticios(3, inteiro_teor_texto="VOTO")).install()
 
-    df = jus.scraper("stf").listar_decisoes("x", base="acordaos", tamanho_pagina=2, incluir_inteiro_teor=True)
+    df = jus.scraper("stf").listar_decisoes("x", base="acordaos", tamanho_pagina=2)
 
     paginas = data_payloads(source)
     assert len(paginas) == 2
@@ -133,18 +132,27 @@ def test_com_a_opcao_o_texto_e_pedido_em_toda_pagina():
 
 
 @responses.activate
-def test_busca_vazia_traz_a_coluna_so_com_a_opcao():
+def test_busca_vazia_traz_a_coluna_salvo_sem_o_texto():
     Source([]).install()
     stf = jus.scraper("stf")
 
-    assert "inteiro_teor" in stf.listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True).columns
-    assert "inteiro_teor" not in stf.listar_decisoes("x", base="acordaos").columns
+    assert "inteiro_teor" in stf.listar_decisoes("x", base="acordaos").columns
+    assert "inteiro_teor" not in stf.listar_decisoes("x", base="acordaos", incluir_inteiro_teor=False).columns
 
 
 @responses.activate
-def test_monocraticas_recusam_a_opcao_antes_do_pedido():
-    with pytest.raises(ValidationError, match="já vem na coluna decisao_texto"):
-        jus.scraper("stf").listar_decisoes("x", incluir_inteiro_teor=True)
+def test_monocraticas_nao_pedem_o_campo_com_nenhum_valor(tmp_path):
+    """O parâmetro sem efeito também não separa as pastas de ``retomada``."""
+    source = Source(make_rows(2)).install()
+    stf = jus.scraper("stf")
+
+    df = stf.listar_decisoes("x", retomada=tmp_path)
+
+    assert "inteiro_teor" not in df.columns
+    assert not any("inteiro_teor_texto" in corpo["_source"] for corpo in source.payloads)
+    responses.calls.reset()
+    for valor in (True, False):
+        pd.testing.assert_frame_equal(stf.listar_decisoes("x", incluir_inteiro_teor=valor, retomada=tmp_path), df)
     assert not responses.calls
 
 
@@ -153,28 +161,35 @@ def test_retomada_guarda_o_texto_e_separa_as_duas_buscas(tmp_path):
     Source(_acordaos_ficticios(2, inteiro_teor_texto="VOTO")).install()
     stf = jus.scraper("stf")
     com_texto, sem_texto = tmp_path / "com", tmp_path / "sem"
-    completa = stf.listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True, retomada=com_texto)
-    stf.listar_decisoes("x", base="acordaos", retomada=sem_texto)
+    completa = stf.listar_decisoes("x", base="acordaos", retomada=com_texto)
+    stf.listar_decisoes("x", base="acordaos", incluir_inteiro_teor=False, retomada=sem_texto)
     responses.calls.reset()
 
-    relida = stf.listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True, retomada=com_texto)
+    relida = stf.listar_decisoes("x", base="acordaos", retomada=com_texto)
 
     pd.testing.assert_frame_equal(relida, completa)
     with pytest.raises(PastaRecusadaError, match="incluir_inteiro_teor"):
-        stf.listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True, retomada=sem_texto)
+        stf.listar_decisoes("x", base="acordaos", retomada=sem_texto)
     assert not responses.calls
 
 
+@pytest.mark.parametrize("base", ["decisoes", "acordaos"])
 @responses.activate
-def test_pasta_de_antes_da_opcao_continua(tmp_path):
+def test_pasta_de_antes_do_texto_continua_sem_ele(base, tmp_path):
     """A pasta gravada sem ``incluir_inteiro_teor`` na identidade é a da busca sem o texto."""
-    Source(make_rows(2)).install()
+    Source([dict(linha, base=base) for linha in make_rows(2)]).install()
     stf = jus.scraper("stf")
-    completa = stf.listar_decisoes("x", retomada=tmp_path)
+    completa = stf.listar_decisoes("x", base=base, incluir_inteiro_teor=False, retomada=tmp_path)
     identidade = meta_da_retomada(tmp_path, "identidade")
     assert identidade["busca"].pop("incluir_inteiro_teor") is False
     gravar_meta_da_retomada(tmp_path, "identidade", identidade)
     responses.calls.reset()
 
-    pd.testing.assert_frame_equal(stf.listar_decisoes("x", retomada=tmp_path), completa)
+    relida = stf.listar_decisoes("x", base=base, incluir_inteiro_teor=False, retomada=tmp_path)
+    pd.testing.assert_frame_equal(relida, completa)
+    if base == "decisoes":  # o padrão continua a mesma pasta
+        pd.testing.assert_frame_equal(stf.listar_decisoes("x", retomada=tmp_path), completa)
+    else:
+        with pytest.raises(PastaRecusadaError, match="incluir_inteiro_teor"):
+            stf.listar_decisoes("x", base=base, retomada=tmp_path)
     assert not responses.calls

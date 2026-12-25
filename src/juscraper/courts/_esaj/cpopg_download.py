@@ -333,7 +333,7 @@ def _baixar_lote(inp: InputCPOPGDownloadEsaj, lote: DownloadDoCpopg, na_retomada
                 f"{tribunal}Scraper.cpopg_download: a consulta pública pede a senha do processo em "
                 f"{', '.join(pedem_senha)}. O processo existe, mas é restrito (segredo de justiça) e só abre "
                 "com a senha que o cartório dá às partes; ele fica fora das tabelas, e o CNJ sem outro "
-                "processo na busca sai na tabela basicos com motivo_falha nao_encontrado, sem dados."
+                "processo na busca sai com motivo_falha nao_encontrado, sem dados."
             )
         # Também quando um erro do raspador encerra o lote: a falha do
         # documento não fica registrada em outro lugar.
