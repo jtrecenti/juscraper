@@ -31,7 +31,8 @@ LISTAS = _listas()
 
 
 def test_ha_listas_para_conferir():
-    assert "tjpb" in LISTAS
+    # Quem muda a frase de um destes notebooks o tira da conferência; quem a põe em outro, acrescenta a sigla.
+    assert set(LISTAS) == {"tjes", "tjpb", "tjpi", "tjrn", "tjro", "tjrr", "tjsc"}
 
 
 @pytest.mark.parametrize("sigla", LISTAS)

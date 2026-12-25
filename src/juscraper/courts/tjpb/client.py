@@ -45,7 +45,7 @@ def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: obje
     A coluna é a ``dt_ementa``. O backend filtra por ela só na busca com termo;
     sem termo, filtra por ``dt_teor``, a data do documento, que a busca não
     traz, e volta linhas com ``dt_ementa`` fora da janela ou vazia (medição em
-    ``PISO_DATA_JULGAMENTO``, em ``download.py``). Os limites abertos
+    :func:`~juscraper.courts.tjpb.download.build_cjsg_payload`). Os limites abertos
     (``date.min``/``date.max``) mantêm o filtro quando só um lado da janela foi
     passado (refs #195).
     """
@@ -117,9 +117,9 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         Com ``pesquisa``, o portal aplica ``data_julgamento_*`` à data da
         coluna ``data_julgamento``. Sem ``pesquisa``, aplica-o à data do próprio
         documento, que a busca não traz, e o ``cjsg`` descarta as linhas com
-        ``data_julgamento`` fora da janela ou vazia: em páginas sorteadas em
-        25/12/2026, 119 de 120 monocráticas e 69 de 120 acórdãos. Com data e
-        sem ``pesquisa``, portanto, a tabela vem incompleta: faltam as linhas
+        ``data_julgamento`` fora da janela ou vazia, que são quase todas as
+        monocráticas. Com data e sem ``pesquisa``, portanto, a tabela vem
+        incompleta: faltam as linhas
         descartadas e as decisões com ``data_julgamento`` na janela e documento
         de fora dela. :meth:`cjsg_download` com :meth:`cjsg_parse` traz todas as
         da janela pela data do documento.

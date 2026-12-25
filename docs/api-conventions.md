@@ -1541,11 +1541,10 @@ baixada. A data usada muda por portal:
 - data de julgamento no TJPA e no TJRO;
 - data de disponibilização no ComunicaCNJ;
 - data de juntada (`data_juntada`) no Falcão;
-- no TJPB, a data que o servidor filtra em `data_julgamento_*`: na busca com
-  termo, o `dt_ementa`, que é a coluna `data_julgamento`; sem termo, o
-  `dt_teor`, a data do documento, que a busca não traz. Sem termo, portanto,
-  uma janela pode devolver linhas cuja `data_julgamento` cai fora dela ou vem
-  vazia, e o filtro local do `cjsg` as descarta quando você passa datas.
+- no TJPB, a data que o servidor filtra em `data_julgamento_*`: a da coluna
+  `data_julgamento` na busca com termo e a do documento, que a busca não traz,
+  na busca sem termo (veja
+  [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.md)).
 
 A divisão segue a contagem que o portal informa, e por isso não é preciso
 adivinhar o tamanho das janelas.
