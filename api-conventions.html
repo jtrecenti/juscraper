@@ -582,7 +582,9 @@ dele oferece.</p></li>
 <li><p>No STF, no TJDFT e no TSE, <code class="docutils literal notranslate"><span class="pre">&quot;inteiro_teor&quot;</span></code> acrescenta o texto completo aos campos
 da busca padrão, como faz a opção do portal. Essa busca padrão já vai além
 da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes;
-no TJDFT, o <em>espelho</em> do acórdão.</p></li>
+no TJDFT, o <em>espelho</em> do acórdão. O STF só tem o texto completo, em regra,
+dos acórdãos julgados de 2012 em diante (ver
+<a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>).</p></li>
 <li><p>No TJRS, <code class="docutils literal notranslate"><span class="pre">&quot;inteiro_teor&quot;</span></code> não acha as decisões do eproc, o sistema em que o
 tribunal passou a julgar a partir de 2019, e a busca que chega a esse
 período emite um <code class="docutils literal notranslate"><span class="pre">SemInteiroTeorDoEprocWarning</span></code> (ver
@@ -3483,6 +3485,17 @@ quantas decisões o portal nunca entregou (em 14/03/2024, ele informa
 </li>
 </ul>
 </section>
+<section id="stf-listar-decisoes">
+<h3>STF <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code><a class="headerlink" href="#stf-listar-decisoes" title="Link para este cabeçalho">¶</a></h3>
+<ul class="simple">
+<li><p><strong>O texto dos acórdãos vem por padrão.</strong> Com <code class="docutils literal notranslate"><span class="pre">base=&quot;acordaos&quot;</span></code>, a coluna
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro. <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=False</span></code> o deixa de
+fora, com os mesmos pedidos e respostas cerca de seis vezes menores. Quase
+todos os julgados até 2011 vêm sem ele, com <code class="docutils literal notranslate"><span class="pre">None</span></code>. O das monocráticas já vem
+em <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code>, e com <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code> o parâmetro não muda nada (ver a
+<a class="reference internal" href="stf.html"><span class="std std-doc">página do STF</span></a>).</p></li>
+</ul>
+</section>
 <section id="tjpr-cjsg">
 <h3>TJPR <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjpr-cjsg" title="Link para este cabeçalho">¶</a></h3>
 <ul class="simple">
@@ -3822,6 +3835,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#comportamentos-do-portal-que-parecem-erros">Comportamentos do portal que parecem erros</a><ul>
 <li><a class="reference internal" href="#esaj-cjsg-tjsp-e-os-demais-tribunais-do-esaj">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> (TJSP e os demais tribunais do eSAJ)</a></li>
 <li><a class="reference internal" href="#tjba-cjsg">TJBA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#stf-listar-decisoes">STF <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code></a></li>
 <li><a class="reference internal" href="#tjpr-cjsg">TJPR <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
 <li><a class="reference internal" href="#tjpe-cjsg">TJPE <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
 <li><a class="reference internal" href="#tjdft-cjsg">TJDFT <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>

@@ -546,8 +546,12 @@ se a contagem mudou, recomeça na página 1 com <code class="docutils literal no
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por documento. A <code class="docutils literal notranslate"><span class="pre">ementa</span></code> só vem nos acórdãos; o texto</dt><dd><p>das monocráticas sai em <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code>. O restante do
-<code class="docutils literal notranslate"><span class="pre">_source</span></code> da API sai com o nome dela.</p>
+<dt>Uma linha por documento. A <code class="docutils literal notranslate"><span class="pre">ementa</span></code> só vem nos acórdãos; o texto</dt><dd><p>inteiro das monocráticas sai em <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code>. O dos acórdãos
+(ementa, relatório, votos e extrato de ata) sai em
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, salvo com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=False</span></code>; é
+<code class="docutils literal notranslate"><span class="pre">None</span></code> em quase todos os julgados até 2011, de que o índice do
+STF não tem o texto. O restante do <code class="docutils literal notranslate"><span class="pre">_source</span></code> da API sai com o
+nome dela.</p>
 </dd>
 </dl>
 </p>
@@ -568,6 +572,8 @@ se a contagem mudou, recomeça na página 1 com <code class="docutils literal no
 <span class="gp">&gt;&gt;&gt; </span><span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">classe</span><span class="o">=</span><span class="s2">"Rcl"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span>                         <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"20/08/2023"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">acordaos</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"acordaos"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="gp">... </span>                               <span class="n">tamanho_pagina</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -825,8 +831,21 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 250</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fc1c8b0afc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fd04f3f6fc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarDecisoesSTF.incluir_inteiro_teor">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">incluir_inteiro_teor</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">StrictBool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarDecisoesSTF.incluir_inteiro_teor" title="Link para esta definição">¶</a></dt>
+<dd><p>Traz o texto inteiro de cada acórdão na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>. <code class="docutils literal notranslate"><span class="pre">False</span></code> o deixa de fora, com os mesmos pedidos e respostas cerca de seis vezes menores. Não muda nada com <code class="docutils literal notranslate"><span class="pre">base='decisoes'</span></code>: o texto das monocráticas já vem em <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>strict</strong> = True</p></li>
 </ul>
 </dd>
 </dl>
@@ -871,7 +890,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = str | int | None</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=&lt;function _dica_do_incidente_solto at 0x7fc1c80f6ca0&gt;)</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=&lt;function _dica_do_incidente_solto at 0x7fd04e2e2e80&gt;)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
 </ul>
 </dd>
@@ -1005,6 +1024,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarDecisoesSTF"><code class="docutils literal notranslate"><span class="pre">InputListarDecisoesSTF</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarDecisoesSTF.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputListarDecisoesSTF.tamanho_pagina</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarDecisoesSTF.incluir_inteiro_teor"><code class="docutils literal notranslate"><span class="pre">InputListarDecisoesSTF.incluir_inteiro_teor</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarDecisoesSTF.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputListarDecisoesSTF.model_post_init()</span></code></a></li>
 </ul>
 </li>

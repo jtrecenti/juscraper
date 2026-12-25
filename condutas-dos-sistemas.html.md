@@ -578,6 +578,29 @@ Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 
 
 *Fonte:* [#1301](https://github.com/jtrecenti/juscraper/pull/1301) (medição de 23/12/2026) e [#1325](https://github.com/jtrecenti/juscraper/issues/1325) (o texto das decisões do eproc, 24/12/2026). O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna `inteiro_teor`.
 
+### Busca no inteiro teor que só alcança os acórdãos recentes
+
+**O que o sistema faz.** A busca de jurisprudência do STF tem a opção de pesquisar no inteiro teor. Ela só acha a palavra nos acórdãos cujo texto está na base do portal, e isso quase só acontece nos julgados de 2012 em diante. Em 24/12/2026, tinham o texto 119.630 dos 119.658 acórdãos julgados desde 2012, e 2.657 dos 254.810 anteriores (1%). Parte desses antigos vem de documento digitalizado, com palavras fora de ordem ou faltando. As 767.825 decisões monocráticas tinham todas o texto, que já entra na busca comum.
+
+**Por que passa despercebido.** Os acórdãos antigos estão na base, com ementa e ata, e aparecem na busca comum. O portal não avisa que, neles, a opção não tem onde procurar.
+
+**O efeito na pesquisa.** A série por ano cresce por causa do acervo, e não do tribunal. Acórdãos com a palavra “terceirização”, medidos em 24/12/2026:
+
+|   Julgados em |   Busca comum |   Com o inteiro teor |
+|---------------|---------------|----------------------|
+|          2006 |             1 |                    1 |
+|          2008 |             0 |                    0 |
+|          2010 |             5 |                    5 |
+|          2011 |             3 |                    7 |
+|          2012 |             7 |                   11 |
+|          2014 |            17 |                   47 |
+|          2018 |            28 |                   53 |
+|          2024 |           457 |                  630 |
+
+Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o resultado. Quem compara os dois períodos com a opção ligada compara buscas diferentes.
+
+*Fonte:* [#1337](https://github.com/jtrecenti/juscraper/issues/1337) (medições de 24/12/2026). O juscraper procura no inteiro teor com `buscar_em="inteiro_teor"` e traz o texto dos acórdãos na coluna `inteiro_teor`, que sai vazia quando o STF não tem o texto.
+
 ### Decisões que a busca na ementa não mostra
 
 **O que o sistema faz.** O formulário de jurisprudência do TJSC deixa escolher entre procurar na ementa e procurar no inteiro teor, e tem um filtro com 11 tipos de documento, de acórdãos a sentenças. As decisões monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa. Na busca pela ementa, eles não aparecem, mesmo quando o tipo é escolhido no filtro.

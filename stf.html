@@ -534,6 +534,37 @@ original em <code class="docutils literal notranslate"><span class="pre">__cause
 pasta com a coleta toda concluída devolve as linhas salvas, sem consultar a
 fonte de novo. Para observar a base de novo, use uma pasta nova.</p>
 </section>
+<section id="o-texto-inteiro-das-decisoes">
+<h2>O texto inteiro das decisões<a class="headerlink" href="#o-texto-inteiro-das-decisoes" title="Link para este cabeçalho">¶</a></h2>
+<p>Nas monocráticas (<code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>, o padrão), a coluna <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code> já traz
+a decisão inteira, até a assinatura, sem o cabeçalho com as partes, que saem em
+<code class="docutils literal notranslate"><span class="pre">partes_lista_texto</span></code>.</p>
+<p>Nos acórdãos (<code class="docutils literal notranslate"><span class="pre">base=&quot;acordaos&quot;</span></code>), a busca traz a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e a ata
+(<code class="docutils literal notranslate"><span class="pre">acordao_ata</span></code>). O texto inteiro, com a ementa, o relatório, os votos e o extrato
+de ata, vem na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"acordaos"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"stf-acordaos"</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>O texto pesa.</strong> O número de pedidos é o mesmo com ou sem ele, mas cada resposta
+fica cerca de seis vezes maior: em 24/12/2026, três páginas de 250 acórdãos de “dano
+moral” passaram de 1,7 a 2,4 MB para 10 a 16 MB, e de 4 a 5 segundos para 4 a 8.
+Se você não precisa do texto, passe <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=False</span></code>. Numa coleta
+grande, conte antes com <code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code> e use <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
+<li><p><strong>Quase não há texto antes de 2012.</strong> Em 24/12/2026, o STF tinha o texto de
+119.630 dos 119.658 acórdãos julgados de 2012 em diante e de só 2.657 dos
+254.810 anteriores. Nos demais, <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> sai <code class="docutils literal notranslate"><span class="pre">None</span></code>. Parte dos antigos que
+têm texto vem de documento digitalizado, com palavras trocadas de ordem ou
+faltando.</p></li>
+<li><p><strong>O texto é o do PDF.</strong> Cada página repete o cabeçalho, com o número da página,
+e o rodapé da assinatura digital, e as linhas quebram onde quebram no PDF.</p></li>
+<li><p><strong>O PDF.</strong> A coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor_url</span></code> leva ao arquivo. Nos acórdãos, o endereço
+passa pelo AWS WAF, e o juscraper não o baixa.</p></li>
+<li><p><strong>Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>,</strong> a pasta de uma busca sem o texto, como as de acórdãos começadas
+até a versão 0.7.0, não serve à busca com ele: use uma pasta nova ou, para
+continuar aquela, passe <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=False</span></code>.</p></li>
+</ul>
+</section>
 <section id="buscas-acima-do-limite-da-api">
 <h2>Buscas acima do limite da API<a class="headerlink" href="#buscas-acima-do-limite-da-api" title="Link para este cabeçalho">¶</a></h2>
 <p>A API do STF entrega no máximo 10.000 registros por busca e 250 por página.
@@ -695,6 +726,7 @@ cada um. <code class="docutils literal notranslate"><span class="pre">sleep_time
             <ul>
 <li><a class="reference internal" href="#">Coleta no STF e retomada</a><ul>
 <li><a class="reference internal" href="#coletar-e-retomar">Coletar e retomar</a></li>
+<li><a class="reference internal" href="#o-texto-inteiro-das-decisoes">O texto inteiro das decisões</a></li>
 <li><a class="reference internal" href="#buscas-acima-do-limite-da-api">Buscas acima do limite da API</a></li>
 <li><a class="reference internal" href="#o-que-as-conferencias-garantem">O que as conferências garantem</a></li>
 <li><a class="reference internal" href="#pecas-dos-autos-eletronicos">Peças dos autos eletrônicos</a></li>

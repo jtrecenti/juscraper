@@ -71,8 +71,12 @@ se a contagem mudou, recomeça na página 1 com `UserWarning`.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafia e o Playwright não está instalado.
 * **Retorna:**
   Uma linha por documento. A `ementa` só vem nos acórdãos; o texto
-  : das monocráticas sai em `decisao_texto`. O restante do
-    `_source` da API sai com o nome dela.
+  : inteiro das monocráticas sai em `decisao_texto`. O dos acórdãos
+    (ementa, relatório, votos e extrato de ata) sai em
+    `inteiro_teor`, salvo com `incluir_inteiro_teor=False`; é
+    `None` em quase todos os julgados até 2011, de que o índice do
+    STF não tem o texto. O restante do `_source` da API sai com o
+    nome dela.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -87,6 +91,8 @@ se a contagem mudou, recomeça na página 1 com `UserWarning`.
 >>> stf = jus.scraper("stf")
 >>> df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=1,
 ...                          data_publicacao_fim="20/08/2023")
+>>> acordaos = stf.listar_decisoes("pejotização", base="acordaos", paginas=1,
+...                                tamanho_pagina=50)
 ```
 
 #### contar_decisoes(pesquisa=None, \*\*kwargs)
@@ -293,8 +299,15 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f0f50cf9440>
+  - **func** = <function \_reject_bool at 0x7fe25f105440>
   - **json_schema_input_type** = PydanticUndefined
+
+#### *field* incluir_inteiro_teor *: StrictBool* *= True*
+
+Traz o texto inteiro de cada acórdão na coluna `inteiro_teor`. `False` o deixa de fora, com os mesmos pedidos e respostas cerca de seis vezes menores. Não muda nada com `base='decisoes'`: o texto das monocráticas já vem em `decisao_texto`.
+
+* **Constraints:**
+  - **strict** = True
 
 #### model_post_init(context, `/`)
 
@@ -324,7 +337,7 @@ Filtros de `STFScraper.listar_pecas()`.
 
 * **Constraints:**
   - **tipo_do_item** = str | int | None
-  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f0f500602c0>)
+  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7fe25e668400>)
   - **id_solto** = True
 
 #### model_post_init(context, `/`)
