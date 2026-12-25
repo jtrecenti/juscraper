@@ -201,7 +201,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 Além da última página, o portal responde com erro do servidor (HTTP 500), e não com página vazia. O tamanho da página é fixo: o parâmetro que parece mudá-lo não tem efeito.
 
-*Fonte:* sondagens de 25/12/2026. O juscraper lê em cada página as decisões que ela olhou, segue até a última e entrega cada processo uma vez. Com `paginas=None`, conferiu 58 de 58 e 60 de 60 processos em "enfiteuse laudêmio" e 47 de 47 numa busca da Turma Recursal. As decisões do processo estão na coluna `decisoes`, cada uma com o tipo e a data.
+*Fonte:* sondagens de 25/12/2026. O juscraper lê em cada página as decisões que ela olhou, segue até ter todos os processos do total, ou até a última página, e entrega cada processo uma vez. Com `paginas=None`, conferiu 58 de 58 e 60 de 60 processos em "enfiteuse laudêmio" e 47 de 47 numa busca da Turma Recursal. As decisões do processo estão na coluna `decisoes`, cada uma com o tipo e a data.
 
 ### Um "saldo" de consultas que não avisa do bloqueio
 

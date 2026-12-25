@@ -389,11 +389,12 @@ levanta `ValueError` antes de qualquer pedido.
 
 - O TJRJ entrega as 20.000 primeiras decisões, em 1.999 páginas. O total
   dele conta processos, e não decisões, e por isso não diz quantas páginas a
-  busca tem: a coleta segue até a página que se mostra a última, e um
-  `range` maior que a busca para nela. Além da última, o portal responde com
-  HTTP 500: a página avulsa, como `paginas=[50]` numa busca de 7, custa esse
-  pedido e mais um, que confirma que o portal está no ar, e a coleta para com
-  um `UserWarning`. A página além do teto só levanta `ValueError` quando o total
+  busca tem: com `paginas=None`, a coleta segue até ter todos os processos ou
+  até a página que se mostra a última, e um `range` maior que a busca para
+  nela. Além da última, o portal responde com HTTP 500: a página avulsa, como
+  `paginas=[50]` numa busca de 7, custa as três tentativas desse pedido e mais
+  um, que confirma que o portal está no ar, e a coleta para com um
+  `UserWarning`. A página além do teto só levanta `ValueError` quando o total
   mostra que ela existe, depois do pedido da página 1. O processo que o
   portal repete em mais de uma página sai uma vez na tabela.
 - Com `paginas=None`, o download para no teto com um `UserWarning` (um

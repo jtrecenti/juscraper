@@ -4,6 +4,10 @@ O total informado vale como o mínimo de páginas, e cada página diz se vem out
 :class:`~juscraper.utils.pagination.laco.OpcoesDoLaco`). Na pasta de ``retomada=``, a página grava no ``cursor`` a
 seguinte, ou :data:`SEM_SEGUINTE` na última. A gravada antes de isso existir não tem ``cursor``: a que o total dava
 por última, ou alguma depois dela, é pedida de novo, e é ela que diz se a busca continua.
+
+O portal que responde com erro à página além da última não tem página para ler: quem busca levanta
+:class:`PaginaAlemDaUltima`, e a coleta segue sem ela e sem as maiores. Nada disso vai para a pasta: repetida a
+chamada, a página é pedida de novo.
 """
 from __future__ import annotations
 
@@ -20,6 +24,10 @@ _Pagina = TypeVar("_Pagina")
 SEM_SEGUINTE = 0
 
 
+class PaginaAlemDaUltima(Exception):
+    """A página pedida vem depois da última da busca."""
+
+
 @dataclass
 class FimDaBusca(Generic[_Pagina]):
     """A última página da busca, conhecida quando uma página lida ou gravada diz que não vem outra."""
@@ -33,6 +41,10 @@ class FimDaBusca(Generic[_Pagina]):
             return pagina + 1
         self.ultima = pagina
         return SEM_SEGUINTE
+
+    def parar_antes_de(self, pagina: int) -> None:
+        """A ``pagina`` vem depois da última (:class:`PaginaAlemDaUltima`): as maiores que ela também."""
+        self.ultima = pagina - 1
 
     def passou(self, pagina: int) -> bool:
         """Se a ``pagina`` vem depois da última conhecida."""

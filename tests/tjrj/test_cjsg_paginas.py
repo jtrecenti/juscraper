@@ -81,27 +81,37 @@ _PROCESSOS = {f"proc-{p}" for p in range(1, 17)}
 
 
 def _achadas_que_o_total_corta() -> list[int]:
-    """40 decisões de 20 processos, as duas de cada um seguidas: 4 páginas, e os 5 últimos só da terceira em diante."""
+    """40 decisões de 20 processos, as duas de cada um seguidas: 4 páginas, e os 5 últimos processos só na terceira."""
     return [10 * p + d for p in range(1, 21) for d in (1, 2)]
 
 
 def test_busca_inteira_passa_do_total_dividido_por_dez():
-    """O total de 20 processos dá 2 páginas, e a busca tem 4; além da última, o portal responde 500."""
+    """O total de 20 processos dá 2 páginas, e os últimos só vêm na 3; a 4 só os repetiria, e não é pedida."""
     portal = PortalFalso(_achadas_que_o_total_corta())
 
     df = _buscar(portal)
 
-    assert portal.pedidas == [1, 2, 3, 4]
+    assert portal.pedidas == [1, 2, 3]
     assert list(df["processo"]) == [f"proc-{p}" for p in range(1, 21)]
 
 
-def test_processo_repetido_entre_paginas_sai_uma_vez():
+def test_ultima_pagina_com_processo_que_nenhuma_outra_mostrou():
+    """21 decisões de 12 processos: a janela da página 2 chega ao fim da lista, mas as 10 linhas deixam um de fora."""
+    portal = PortalFalso([10 + d for d in range(10)] + [10 * p for p in range(2, 13)])
+
+    df = _buscar(portal)
+
+    assert portal.pedidas == [1, 2, 3]
+    assert list(df["processo"]) == [f"proc-{p}" for p in range(1, 13)]
+
+
+def test_busca_que_ja_trouxe_todos_os_processos_para():
+    """A lista tem 4 páginas, e as 2 primeiras já mostram os 16 processos do total."""
     portal = PortalFalso(_ACHADAS)
 
     df = _buscar(portal)
 
-    assert portal.pedidas == [1, 2, 3, 4]
-    assert len(df) == 16
+    assert portal.pedidas == [1, 2]
     assert set(df["processo"]) == _PROCESSOS
 
 
@@ -162,6 +172,16 @@ def test_pagina_alem_da_ultima_que_ninguem_anunciou_encerra_com_aviso(paginas, p
     assert len(df) == n_processos
 
 
+def test_pagina_alem_da_ultima_nao_impede_a_menor_pedida_depois():
+    portal = PortalFalso(_ACHADAS)
+
+    with pytest.warns(UserWarning, match="à página 50 com HTTP 500"):
+        df = _buscar(portal, paginas=[50, 60, 3])
+
+    assert portal.pedidas == [1, 50, 2, 3]
+    assert len(df) == 10
+
+
 def test_falha_da_pagina_que_a_minima_anuncia_sobe():
     with pytest.raises(RetryExhaustedError):
         _buscar(PortalFalso(_ACHADAS, falhar_na=3), paginas=[3])
@@ -177,7 +197,7 @@ def test_pagina_anunciada_que_vem_vazia_levanta():
     portal.pagina = pagina_4_vazia  # type: ignore[method-assign]  # troca a resposta de uma página só
 
     with pytest.raises(ColetaParcialError) as erro:
-        _buscar(portal)
+        _buscar(portal, paginas=[3, 4])
 
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
 
@@ -217,13 +237,13 @@ def test_pagina_que_existe_alem_do_teto_e_recusada(monkeypatch):
 
 
 def test_falha_no_meio_devolve_o_que_veio_sem_repetidos():
-    portal = PortalFalso(_ACHADAS, falhar_na=4)
+    portal = PortalFalso(_achadas_que_o_total_corta(), falhar_na=3)
 
     with pytest.raises(ColetaParcialError) as erro:
         _buscar(portal)
 
     assert erro.value.resultado["cod_documento"].is_unique
-    assert "faltam as páginas range(4, 2000)" in str(erro.value)
+    assert "faltam as páginas range(3, 2000)" in str(erro.value)
     assert "O portal não diz quantas páginas a busca tem" in str(erro.value)
 
 
@@ -233,16 +253,15 @@ def test_falha_no_meio_devolve_o_que_veio_sem_repetidos():
 def test_retomada_continua_ate_a_ultima_pagina_e_completa_nao_pede_nada(tmp_path: Path):
     pasta = tmp_path / "pasta"
     with pytest.raises(ColetaParcialError) as erro:
-        _buscar(PortalFalso(_ACHADAS, falhar_na=3), retomada=pasta)
+        _buscar(PortalFalso(_achadas_que_o_total_corta(), falhar_na=3), retomada=pasta)
     assert erro.value.resultado["cod_documento"].is_unique
 
-    segunda = PortalFalso(_ACHADAS)
+    segunda = PortalFalso(_achadas_que_o_total_corta())
     df = _buscar(segunda, retomada=pasta)
-    assert segunda.pedidas == [1, 3, 4]
-    assert len(df) == 16
-    assert set(df["processo"]) == _PROCESSOS
+    assert segunda.pedidas == [1, 3]
+    assert list(df["processo"]) == [f"proc-{p}" for p in range(1, 21)]
 
-    terceira = PortalFalso(_ACHADAS)
+    terceira = PortalFalso(_achadas_que_o_total_corta())
     assert _buscar(terceira, retomada=pasta).equals(df)
     assert terceira.pedidas == []
 
@@ -262,19 +281,28 @@ def test_pasta_dada_por_completa_pela_versao_anterior_se_completa(tmp_path: Path
     portal = PortalFalso(_achadas_que_o_total_corta())
     df = _buscar(portal, retomada=pasta)
 
-    assert portal.pedidas == [1, 2, 3, 4]  # a 2, a última pelo total, é pedida de novo para dizer se vem outra
+    assert portal.pedidas == [1, 2, 3]  # a 2, a última pelo total, é pedida de novo para dizer se vem outra
     assert df.equals(completa)
 
 
 def test_pasta_da_versao_anterior_com_as_paginas_pedidas_esta_completa(tmp_path: Path):
     pasta = tmp_path / "pasta"
-    _buscar(PortalFalso(_ACHADAS), paginas=[1], retomada=pasta)
+    _buscar(PortalFalso(_ACHADAS), paginas=[1, 2], retomada=pasta)
     _como_a_versao_anterior(pasta, 2)
 
     portal = PortalFalso(_ACHADAS)
-    _buscar(portal, paginas=[1], retomada=pasta)
+    _buscar(portal, paginas=[1, 2], retomada=pasta)
 
     assert portal.pedidas == []
+
+
+def test_retomada_pede_de_novo_a_pagina_que_passou_por_alem_da_ultima(tmp_path: Path):
+    """O 500 da página 4, que existe, era passageiro: a pasta não guarda o fim da busca que ele fez supor."""
+    pasta = tmp_path / "pasta"
+    with pytest.warns(UserWarning, match="à página 4 com HTTP 500"):
+        assert _buscar(PortalFalso(_ACHADAS, falhar_na=4), paginas=[4], retomada=pasta).empty
+
+    assert not _buscar(PortalFalso(_ACHADAS), paginas=[4], retomada=pasta).empty
 
 
 def test_pasta_com_paginas_alem_do_teto_nao_passa_por_completa(tmp_path: Path, monkeypatch):

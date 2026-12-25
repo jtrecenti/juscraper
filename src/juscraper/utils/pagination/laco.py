@@ -22,7 +22,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from .chaves import chaves_canonicas
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .contagem import Contagem
-from .fim import FimDaBusca, com_a_seguinte_conhecida, ultima_gravada
+from .fim import FimDaBusca, PaginaAlemDaUltima, com_a_seguinte_conhecida, ultima_gravada
 from .parcial import levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .repasse import PlanoDeRepasse, Repasse, TarefaDePagina, repasse_pendente
 from .retomada import ExtrasDaUnidade
@@ -47,7 +47,8 @@ def recusar_alem_do_teto(paginas: Paginas | None, teto: int, *, tribunal: str) -
     TJPA, TJPB, TJPE, TJRO e Falcão): erro antes de qualquer requisição, porque o portal
     responde com erro ou repete a última página. ``range`` crescente não é
     percorrido. Com ``paginas=None``, quem baixa avisa e para no teto (ver o
-    ``teto`` de :func:`baixar_paginas_pedidas`).
+    ``teto`` de :func:`baixar_paginas_pedidas`). No portal cujo total não dá o número de páginas (TJRJ), só passa
+    por aqui a página que o total diz existir, depois de lida a página 1 (``ha_mais``, nas :class:`OpcoesDoLaco`).
 
     Raises:
         ValueError: Quando a maior página pedida passa de ``teto``.
@@ -181,7 +182,9 @@ def coleta_completa_ate_o_fim(retomada: Retomada | None, paginas: Paginas | None
     if retomada is None or retomada.totais is None:
         return False
     n_pags = retomada.totais[0]
-    gravadas = com_a_seguinte_conhecida(retomada.gravadas(), n_pags)
+    gravadas = retomada.gravadas()
+    if paginas is None:
+        gravadas = com_a_seguinte_conhecida(gravadas, n_pags)
     limite = ultima_gravada(gravadas) or (teto if paginas is None else max(teto, n_pags))
     pedidas = paginas_no_intervalo(paginas, limite, tribunal=retomada.tribunal, avisar=False)
     return all(pagina in gravadas for pagina in pedidas)
@@ -216,6 +219,8 @@ def _pedir_com_retomada(
 ) -> _Pagina:
     try:
         return pedir(pagina)
+    except PaginaAlemDaUltima:
+        raise
     except Exception as exc:
         if retomada is not None:
             retomada.levantar_parcial(exc, lambda: ler_parcial([]))
@@ -293,7 +298,8 @@ class OpcoesDoLaco(Generic[_Pagina]):
         ha_mais: Diz se vem outra página depois desta, no portal cujo total de resultados não dá o número de páginas
             (o TJRJ, que conta processos e pagina decisões). O total vale como o mínimo de páginas, e a busca vai até
             a página que responde ``False`` ou até o ``teto`` (:mod:`~juscraper.utils.pagination.fim`). A página
-            pedida além do mínimo é tentada; a que passa do ``teto`` só é recusada se o total diz que ela existe.
+            pedida além do mínimo é tentada, e a busca acaba nela se ``buscar`` levanta ``PaginaAlemDaUltima``; a que
+            passa do ``teto`` só é recusada se o total diz que ela existe.
             Exige ``teto``, ``pagina_1`` e ``itens_da_pagina``, e não vale com ``repasse`` nem com ``refazer``. Quem
             confere a pasta antes usa :func:`coleta_completa_ate_o_fim`.
     """
@@ -383,7 +389,9 @@ def _baixar_ate_o_fim(
     if opcoes.repasse is not None or opcoes.refazer is not None:
         raise TypeError("baixar_paginas_pedidas: 'ha_mais' não vale com 'repasse' nem com 'refazer'.")
     lida = _ler_contagem(contagem, first)
-    _recusar_existentes_alem_do_teto(paginas, lida.n_pags, teto, tribunal=tribunal)
+    existentes = paginas_no_intervalo(paginas, lida.n_pags, tribunal=tribunal, avisar=False)
+    if paginas is not None and existentes:
+        recusar_alem_do_teto(Paginas(tuple(existentes)), teto, tribunal=tribunal)
     n_pags = _limitar_ao_teto(paginas, lida.n_pags, teto, tribunal=tribunal)
     gravadas: dict[int, PaginaGravada] = {}
     if retomada is not None and not _observar(retomada, lida):
@@ -399,18 +407,9 @@ def _baixar_ate_o_fim(
     pedir = _espacado(buscar, _preparar_intervalo(opcoes.intervalo, first), opcoes.sleep_time)
     laco = _Laco(validas, 1, first, pedir, conferencia, opcoes.itens_da_pagina, tribunal, fim=fim)
     resultados = _executar(laco, gravadas, opcoes)
-    if paginas is not None:
-        # Só pelo aviso das páginas de fora: a última só é conhecida depois de lida.
-        paginas_no_intervalo(paginas, fim.ultima or teto, tribunal=tribunal)
+    # Só pelo aviso das páginas de fora: a última só é conhecida depois de lida.
+    paginas_no_intervalo(paginas, fim.ultima or teto, tribunal=tribunal)
     return resultados
-
-
-def _recusar_existentes_alem_do_teto(paginas: Paginas | None, n_pags: int, teto: int, *, tribunal: str) -> None:
-    """:func:`recusar_alem_do_teto` só das páginas que o total (``n_pags``) diz existir."""
-    if paginas is None or n_pags <= teto:
-        return
-    if existentes := paginas_no_intervalo(paginas, n_pags, tribunal=tribunal, avisar=False):
-        recusar_alem_do_teto(Paginas(tuple(existentes)), teto, tribunal=tribunal)
 
 
 def _executar(
@@ -464,6 +463,9 @@ def _executar_em_memoria(laco: _Laco[_Pagina], parcial: _Parcial[_Pagina]) -> li
         for posicao, tarefa in enumerate(tarefas):
             try:
                 conteudo = _pagina_em_memoria(laco, tarefa)
+            except PaginaAlemDaUltima:
+                _parar_antes_de(laco, tarefa.pagina)
+                continue
             except Exception as exc:
                 parcial.levantar(resultados, validas[posicao:] if tarefa.passada == 0 else [], exc, plano)
                 raise
@@ -471,6 +473,12 @@ def _executar_em_memoria(laco: _Laco[_Pagina], parcial: _Parcial[_Pagina]) -> li
                 laco.fim.ler(tarefa.pagina, conteudo)
             resultados.append(conteudo)
     return resultados
+
+
+def _parar_antes_de(laco: _Laco[_Pagina], pagina: int) -> None:
+    if laco.fim is None:
+        raise TypeError("baixar_paginas_pedidas: 'PaginaAlemDaUltima' só vale com 'ha_mais'.")
+    laco.fim.parar_antes_de(pagina)
 
 
 def _tarefas(
@@ -481,11 +489,11 @@ def _tarefas(
     Quem percorre fecha o gerador na saída (``closing``), e com ele as barras, também quando uma falha sobe
     (ver ``tests/test_barras_de_progresso.py``).
     """
-    fim, total = laco.fim, len(paginas)
+    fim, total = laco.fim, len(paginas) or None
     percorridas: Iterable[int] = paginas
     if fim is not None:
-        # O mínimo garantido pelo total: o número certo só se sabe na última.
-        total = sum(pagina <= (laco.conferencia.n_pags or 0) for pagina in paginas) or total
+        # As garantidas pelo total: o número certo só se sabe na última.
+        total = sum(pagina <= (laco.conferencia.n_pags or 0) for pagina in paginas) or None
         percorridas = (pagina for pagina in paginas if not fim.passou(pagina))
     with tqdm(percorridas, desc=f"Baixando páginas {laco.tribunal}", total=total, disable=len(paginas) <= 1) as barra:
         for pagina in barra:
@@ -543,7 +551,11 @@ def _executar_na_retomada(
             if tarefa.passada == 0 and tarefa.pagina == laco.inicial:
                 conteudo = laco.first
             else:
-                conteudo = _pedir_com_retomada(laco.pedir, tarefa.pagina, retomada, ler_parcial)
+                try:
+                    conteudo = _pedir_com_retomada(laco.pedir, tarefa.pagina, retomada, ler_parcial)
+                except PaginaAlemDaUltima:
+                    _parar_antes_de(laco, tarefa.pagina)
+                    continue
             try:
                 _gravar_pagina(laco, retomada, ler_parcial, tarefa, conteudo)
             except Exception as exc:

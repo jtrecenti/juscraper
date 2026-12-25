@@ -114,10 +114,10 @@ def sem_processos_repetidos(tabela: pd.DataFrame) -> pd.DataFrame:
 
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
-    """O DataFrame do ``cjsg``, uma linha por processo das páginas JSON."""
+    """O DataFrame do ``cjsg``, uma linha por processo de cada página JSON; os repetidos entre elas ficam."""
     rows: list = []
     for page in raw_pages:
         if not page:
             continue
         rows.extend(_linha(doc) for doc in page.get("DocumentosConsulta", []) or [])
-    return sem_processos_repetidos(pd.DataFrame(rows, columns=_COLUNAS))
+    return pd.DataFrame(rows, columns=_COLUNAS)
