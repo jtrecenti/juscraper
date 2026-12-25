@@ -59,6 +59,29 @@ if any(nome.startswith("GIT_") for nome in os.environ):
 # (``encoding="utf-8"``); no Windows, o padrão do pipe é a página de código.
 os.environ["PYTHONIOENCODING"] = "utf-8"
 
+_LIVRE_NA_MEMORIA = 1 << 30
+
+
+def _raiz_em_memoria() -> str | None:
+    """``/dev/shm`` quando serve de raiz das pastas temporárias do pytest; ``None`` fora disso.
+
+    Cada pasta de retomada abre e fecha um SQLite, com vários ``fsync``: 10 ms por pasta no disco (mais, com os
+    workers disputando a fila dele) e 0,6 ms em memória. Fica no disco sem o ``/dev/shm`` (Windows, macOS),
+    com ele pequeno (os 64 MB do Docker) ou montado com ``noexec`` (há teste que roda script da pasta temporária), e
+    quando quem chama já escolheu a pasta (``TMPDIR``, ``PYTEST_DEBUG_TEMPROOT``, ``--basetemp``).
+    """
+    raiz = "/dev/shm"
+    if sys.platform != "linux" or not os.access(raiz, os.W_OK | os.X_OK):
+        return None
+    montagem = os.statvfs(raiz)
+    if montagem.f_flag & os.ST_NOEXEC or montagem.f_bavail * montagem.f_frsize < _LIVRE_NA_MEMORIA:
+        return None
+    return raiz
+
+
+if not {"TMPDIR", "PYTEST_DEBUG_TEMPROOT"} & os.environ.keys() and (_raiz := _raiz_em_memoria()) is not None:
+    os.environ["PYTEST_DEBUG_TEMPROOT"] = _raiz
+
 
 def pytest_collection_modifyitems(config, items):
     """Dá a cada teste ``integration`` sem prazo próprio o prazo ``PRAZO_INTEGRACAO`` (pytest-timeout).
