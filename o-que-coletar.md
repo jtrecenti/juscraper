@@ -29,7 +29,7 @@ Um processo judicial costuma passar por mais de uma **instância** (ou **grau**)
 O formulário de busca de jurisprudência do TJSP. O `cjsg` preenche estes campos, percorre todas as páginas de resultado e devolve uma tabela.
 ```
 
-**O que volta:** uma tabela com uma linha por decisão. As colunas variam um pouco de tribunal para tribunal, mas quase sempre trazem o número do processo, a classe, o relator, o órgão julgador, as datas e a ementa (o resumo da decisão). Algumas buscas trazem o texto inteiro.
+**O que volta:** uma tabela com uma linha por decisão. As colunas variam um pouco de tribunal para tribunal, mas quase sempre trazem o número do processo, a classe, o relator, o órgão julgador, as datas e a ementa (o resumo da decisão). Várias buscas trazem também o texto inteiro (ver a [seção 3]()).
 
 ```python
 acordaos = tjsp.cjsg("dano moral", data_julgamento_inicio="01/03/2024", data_julgamento_fim="31/03/2024")
@@ -100,14 +100,21 @@ A coluna `situacao` separa três respostas:
 
 O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame `vinculos` de novo com o número dele.
 
-### 3. Baixar o texto das decisões
+### 3. Obter o texto das decisões
 
-A busca de jurisprudência traz a ementa, mas o texto completo (o **inteiro teor**) costuma estar num PDF à parte. Os métodos `baixar_*` baixam esses arquivos para uma pasta do seu computador.
+O texto completo da decisão (o **inteiro teor**) chega de dois jeitos, conforme o tribunal e o tipo de decisão:
+
+- **Na própria busca.** Vários tribunais já o mandam com o resultado, e ele sai numa coluna da tabela, quase sempre `inteiro_teor`. Não é preciso baixar mais nada.
+- **Num arquivo à parte.** Em outros, a busca traz só a ementa ou o resultado do julgamento, e o texto está num arquivo, quase sempre PDF, às vezes HTML. Os métodos `baixar_*` baixam esses arquivos para uma pasta do seu computador.
+
+A tabela [Onde está o texto inteiro das decisões](tribunais.md#onde-esta-o-texto-inteiro-das-decisoes) diz qual é o caso de cada tribunal, para acórdãos, monocráticas e sentenças, e onde ainda não há como obtê-lo.
+
+Os métodos que baixam arquivos:
 
 - `baixar_acordao` e `baixar_acordaos` baixam acórdãos (um ou vários) e, onde o `cjsg` as traz, decisões monocráticas.
 - `baixar_sentenca` e `baixar_sentencas` baixam sentenças.
 - `baixar_acordaos_por_processo` acha o acórdão ou a monocrática pelo número do processo e pelas datas da decisão.
-- `baixar_inteiro_teor`, no TSE e no STM.
+- `baixar_inteiro_teor` e `baixar_inteiros_teores` baixam as decisões do TSE e do STM.
 
 **O que volta:** os arquivos numa pasta e uma tabela que diz, para cada decisão, onde o arquivo foi salvo (por exemplo, na coluna `caminho_acordao`) ou, na coluna `motivo_falha`, por que não deu para baixar.
 

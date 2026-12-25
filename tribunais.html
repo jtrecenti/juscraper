@@ -689,6 +689,344 @@
 <p>Os agregadores: o DataJud é a API pública de metadados processuais do CNJ; o ComunicaCNJ, a API de comunicações processuais do CNJ; o Falcão, a jurisprudência nacional da Justiça do Trabalho (TST e TRTs); o JusBR e o PDPJ, a consulta processual da Plataforma Digital do Poder Judiciário, que exige <a class="reference internal" href="setup.html#login-no-jusbr-e-no-pdpj"><span class="std std-ref">login no gov.br</span></a>.</p>
 </section>
 </section>
+<section id="onde-esta-o-texto-inteiro-das-decisoes">
+<h2>Onde está o texto inteiro das decisões<a class="headerlink" href="#onde-esta-o-texto-inteiro-das-decisoes" title="Link para este cabeçalho">¶</a></h2>
+<p>Em muitos tribunais, a busca já traz o texto inteiro da decisão (o <strong>inteiro teor</strong>). Em outros, ela traz só a ementa, e o texto vem num arquivo, que um método <code class="docutils literal notranslate"><span class="pre">baixar_*</span></code> baixa a partir da tabela da busca. A tabela diz o caso de cada tipo de decisão que a busca traz. “Resultado” é só a proclamação do julgamento (“negaram provimento ao recurso, por unanimidade”), sem o relatório e o voto.</p>
+<p>As colunas são as do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, salvo quando a tabela diz outra consulta. Os raspadores que não aparecem não têm busca de jurisprudência.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Raspador</p></th>
+<th class="head"><p>Decisão</p></th>
+<th class="head"><p>O que a busca traz</p></th>
+<th class="head"><p>Como ter o texto inteiro</p></th>
+<th class="head"><p>Limites</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>STF</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>, em texto</p></td>
+<td><p>Vazia em quase todos os julgados até 2011. <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=False</span></code> a deixa de fora.</p></td>
+</tr>
+<tr class="row-odd"><td><p>STF</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code> do <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>, em texto</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>TSE</p></td>
+<td><p>Acórdão e resolução (TSE e TREs)</p></td>
+<td><p>Ementa e resultado, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code>, em PDF</p></td>
+<td><p>10 s por decisão. <code class="docutils literal notranslate"><span class="pre">temInteiroTeorPDF</span></code> diz se há PDF.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TSE</p></td>
+<td><p>Monocrática e sentença</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Só vêm com <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code>, em PDF, pela <code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code></p></td>
+<td><p>PDFs antigos são imagem digitalizada, sem texto.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAC, TJAL, TJAM</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, em PDF</p></td>
+<td><p>Vários pedidos por decisão. A linha sem documento público que corresponda sai <code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAC, TJAL, TJAM</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Quase sempre nenhum texto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, em PDF</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;monocratica&quot;</span></code>. Os mesmos do acórdão.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJBA</p></td>
+<td><p>Acórdão do PJe</p></td>
+<td><p>Ementa e acórdão, sem o relatório e o voto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em HTML</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>TJBA</p></td>
+<td><p>Decisão do Projudi (Turmas Recursais) e acórdão do SAJ</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto; o arquivo, por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (HTML, PDF ou DOC)</p></td>
+<td><p>O portal marca os acórdãos do SAJ como monocráticas.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJBA</p></td>
+<td><p>Monocrática do PJe</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Sem <code class="docutils literal notranslate"><span class="pre">hash</span></code>, não há arquivo para baixar.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJCE</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF</p></td>
+<td><p>Em 24 e 25/12/2026, o portal não entregava nenhum PDF.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJCE</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Quase sempre nenhum texto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF (não verificado)</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;monocratica&quot;</span></code>. A conferência espera o portal voltar (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1413">#1413</a>).</p></td>
+</tr>
+<tr class="row-even"><td><p>TJDFT</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o resultado. Falta o texto no acórdão que o portal marca como sem inteiro teor.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJDFT</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Vem numa linha só, sem os parágrafos.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJES</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">acordao</span></code>, em texto</p></td>
+<td><p>Na base antiga da Turma Recursal (<code class="docutils literal notranslate"><span class="pre">core=&quot;turma_recursal_legado&quot;</span></code>), o texto vem em <code class="docutils literal notranslate"><span class="pre">ementa</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJES</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">core=&quot;pje2g_mono&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJES</p></td>
+<td><p>Sentença</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, em texto</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJGO</p></td>
+<td><p>Decisão de 2º grau e de Turma Recursal</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF</p></td>
+<td><p>A tabela não diz se é acórdão ou monocrática. Fora da busca do mesmo raspador, cada arquivo pede um token do Chrome.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMG</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF</p></td>
+<td><p>A busca só traz acórdãos.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMS</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>TJMS</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Quase sempre nenhum texto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;monocratica&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMS</p></td>
+<td><p>Sentença</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, em texto; o PDF, por <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>TJMT</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMT</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Parte das do PJe vem sem texto, e não há outra rota conhecida.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPA</p></td>
+<td><p>Acórdão e monocrática</p></td>
+<td><p>Ementa nos acórdãos; nenhum texto nas monocráticas</p></td>
+<td><p>Sem rota na biblioteca</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPB</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa, cortada em 500 caracteres</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em HTML</p></td>
+<td><p>Em parte dos acórdãos, a ementa e a data são as de outro julgamento do mesmo processo.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPB</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Ementa do acórdão do processo, e não a da monocrática</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em HTML</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">decisoes=True</span></code>. A data também é a do acórdão.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPE</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Texto inteiro; ementa, quando há</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">acordao</span></code>, em texto</p></td>
+<td><p>Nos processos físicos, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só a certidão do julgamento.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPE</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, em texto</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPI</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Só a ementa, também em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code></p></td>
+<td><p>Página da decisão no portal, pelo <code class="docutils literal notranslate"><span class="pre">id_documento</span></code></p></td>
+<td><p>O juscraper não baixa a página: o endereço está na documentação do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPI</p></td>
+<td><p>Decisão terminativa (monocrática)</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPR</p></td>
+<td><p>Acórdão e monocrática</p></td>
+<td><p>Ementa nos acórdãos; nenhum texto nas monocráticas</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto, com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=True</span></code>; o arquivo, por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (PDF ou ZIP)</p></td>
+<td><p>Segredo de justiça vem sem texto e sem arquivo. As antigas podem não ter arquivo.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRJ</p></td>
+<td><p>Acórdão e monocrática</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF, pela <code class="docutils literal notranslate"><span class="pre">arq_ged</span></code></p></td>
+<td><p>Segredo de justiça e Tribunais de Alçada não têm o documento. Na Turma Recursal, o PDF é o do voto. PDFs antigos podem ser imagem, sem texto.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRN</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Nos do SAJ, a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vem cortada em 2.000 caracteres.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRN</p></td>
+<td><p>Monocrática e sentença</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Em geral sem ementa: busque com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRO</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e texto inteiro, em linhas separadas</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> das linhas de <code class="docutils literal notranslate"><span class="pre">tipo</span></code> <code class="docutils literal notranslate"><span class="pre">ACÓRDÃO</span></code>, em texto</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>TJRO</p></td>
+<td><p>Monocrática, sentença e voto</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">tipo=[&quot;DECISÃO&quot;]</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo=[&quot;SENTENÇA&quot;]</span></code> ou <code class="docutils literal notranslate"><span class="pre">tipo=[&quot;VOTO&quot;]</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRR</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Segredo de justiça vem sem o texto.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRR</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Nenhum texto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> com <code class="docutils literal notranslate"><span class="pre">diretorio=</span></code>, em PDF, na coluna <code class="docutils literal notranslate"><span class="pre">caminho_inteiro_teor</span></code></p></td>
+<td><p>O PDF só pode ser baixado durante a busca.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRS</p></td>
+<td><p>Acórdão e monocrática</p></td>
+<td><p>Ementa e texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p>Vazia nas decisões de 1998 vistas.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSC</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e resultado, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em HTML</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSC</p></td>
+<td><p>Monocrática, sentença e despacho</p></td>
+<td><p>Texto da decisão</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, em texto; o documento, por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (HTML)</p></td>
+<td><p>Quase nunca têm ementa: busque com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP (eSAJ)</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP (eSAJ)</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Quase sempre nenhum texto</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em PDF</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;monocratica&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP (eSAJ)</p></td>
+<td><p>Sentença</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, em texto; o PDF, por <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP (eproc)</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e resultado, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code></p></td>
+<td><p>Sem rota na biblioteca</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code>, como as duas linhas seguintes.</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP (eproc)</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, em texto</p></td>
+<td><p>Em 25/12/2026, as do 2º grau paravam em 13/11/2026.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP (eproc)</p></td>
+<td><p>Sentença</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, em texto</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>TJTO</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, em HTML</p></td>
+<td><p>120 s por documento, por causa do bloqueio do portal.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJTO</p></td>
+<td><p>Monocrática e sentença</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> ou do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, em texto</p></td>
+<td><p>Pede <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;decisoes&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;sentencas&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF3</p></td>
+<td><p>Acórdão</p></td>
+<td><p>Ementa e, nos processos do PJe, texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto; quando ela vem vazia, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (HTML ou PDF)</p></td>
+<td><p>Vazia em quase todos os julgados até 2016 e em parte dos de 2017 a 2023, em que só vem o resultado, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code>. Até 2002, o PDF é imagem, sem texto.</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF3</p></td>
+<td><p>Monocrática</p></td>
+<td><p>Texto inteiro</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>Falcão (TST e TRTs)</p></td>
+<td><p>Acórdão, monocrática, sentença e recurso de revista</p></td>
+<td><p>Texto inteiro; ementa, quando há</p></td>
+<td><p>Coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>, em texto</p></td>
+<td><p>Com <code class="docutils literal notranslate"><span class="pre">colecao=&quot;precedentes&quot;</span></code>, vêm enunciados, sem essa coluna.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>O que o portal faz em cada caso, com as medições, está em <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>.</p>
+</section>
 <section id="portais-com-bloqueio">
 <h2>Portais com bloqueio<a class="headerlink" href="#portais-com-bloqueio" title="Link para este cabeçalho">¶</a></h2>
 <p>Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, com as exceções que o raspador levanta, está em <a class="reference internal" href="setup.html#portais-bloqueados"><span class="std std-ref">Portais bloqueados</span></a>.</p>
@@ -789,6 +1127,7 @@
 <li><a class="reference internal" href="#agregadores-disponiveis">Agregadores Disponíveis</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#onde-esta-o-texto-inteiro-das-decisoes">Onde está o texto inteiro das decisões</a></li>
 <li><a class="reference internal" href="#portais-com-bloqueio">Portais com bloqueio</a></li>
 </ul>
 </li>

@@ -518,7 +518,7 @@
 <p><span class="caption-text">O formulário de busca de jurisprudência do TJSP. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> preenche estes campos, percorre todas as páginas de resultado e devolve uma tabela.</span><a class="headerlink" href="#id1" title="Link para esta imagem">¶</a></p>
 </figcaption>
 </figure>
-<p><strong>O que volta:</strong> uma tabela com uma linha por decisão. As colunas variam um pouco de tribunal para tribunal, mas quase sempre trazem o número do processo, a classe, o relator, o órgão julgador, as datas e a ementa (o resumo da decisão). Algumas buscas trazem o texto inteiro.</p>
+<p><strong>O que volta:</strong> uma tabela com uma linha por decisão. As colunas variam um pouco de tribunal para tribunal, mas quase sempre trazem o número do processo, a classe, o relator, o órgão julgador, as datas e a ementa (o resumo da decisão). Várias buscas trazem também o texto inteiro (ver a <a class="reference internal" href="#obter-o-texto-das-decisoes">seção 3</a>).</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">acordaos</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2024"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2024"</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -623,14 +623,20 @@
 <p>O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> de novo com o número dele.</p>
 </section>
 </section>
-<section id="baixar-o-texto-das-decisoes">
-<span id="3-baixar-o-texto-das-decisoes"></span><h3>3. Baixar o texto das decisões<a class="headerlink" href="#baixar-o-texto-das-decisoes" title="Link para este cabeçalho">¶</a></h3>
-<p>A busca de jurisprudência traz a ementa, mas o texto completo (o <strong>inteiro teor</strong>) costuma estar num PDF à parte. Os métodos <code class="docutils literal notranslate"><span class="pre">baixar_*</span></code> baixam esses arquivos para uma pasta do seu computador.</p>
+<section id="obter-o-texto-das-decisoes">
+<span id="3-obter-o-texto-das-decisoes"></span><h3>3. Obter o texto das decisões<a class="headerlink" href="#obter-o-texto-das-decisoes" title="Link para este cabeçalho">¶</a></h3>
+<p>O texto completo da decisão (o <strong>inteiro teor</strong>) chega de dois jeitos, conforme o tribunal e o tipo de decisão:</p>
+<ul class="simple">
+<li><p><strong>Na própria busca.</strong> Vários tribunais já o mandam com o resultado, e ele sai numa coluna da tabela, quase sempre <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>. Não é preciso baixar mais nada.</p></li>
+<li><p><strong>Num arquivo à parte.</strong> Em outros, a busca traz só a ementa ou o resultado do julgamento, e o texto está num arquivo, quase sempre PDF, às vezes HTML. Os métodos <code class="docutils literal notranslate"><span class="pre">baixar_*</span></code> baixam esses arquivos para uma pasta do seu computador.</p></li>
+</ul>
+<p>A tabela <a class="reference internal" href="tribunais.html#onde-esta-o-texto-inteiro-das-decisoes"><span class="std std-ref">Onde está o texto inteiro das decisões</span></a> diz qual é o caso de cada tribunal, para acórdãos, monocráticas e sentenças, e onde ainda não há como obtê-lo.</p>
+<p>Os métodos que baixam arquivos:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixam acórdãos (um ou vários) e, onde o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> as traz, decisões monocráticas.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> baixam sentenças.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> acha o acórdão ou a monocrática pelo número do processo e pelas datas da decisão.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code>, no TSE e no STM.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> baixam as decisões do TSE e do STM.</p></li>
 </ul>
 <p><strong>O que volta:</strong> os arquivos numa pasta e uma tabela que diz, para cada decisão, onde o arquivo foi salvo (por exemplo, na coluna <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code>) ou, na coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, por que não deu para baixar.</p>
 </section>
@@ -734,7 +740,7 @@
 <li><a class="reference internal" href="#do-processo-aos-recursos-e-cumprimentos-de-sentenca">Do processo aos recursos e cumprimentos de sentença</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#baixar-o-texto-das-decisoes">3. Baixar o texto das decisões</a></li>
+<li><a class="reference internal" href="#obter-o-texto-das-decisoes">3. Obter o texto das decisões</a></li>
 <li><a class="reference internal" href="#bases-nacionais-agregadores">4. Bases nacionais (agregadores)</a></li>
 </ul>
 </li>
