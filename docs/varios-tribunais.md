@@ -124,7 +124,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJAM | Como TJAC | 10 | Como TJAC |
 | TJMS | Como TJAC | 100 | Como TJAC |
 | TJSP | Só acórdãos de 2º grau, sem o Colégio Recursal, só do eSAJ (`fonte`, `baixar_sg`) | 20 | No acórdão e na ementa, até 120 caracteres |
-| TJBA | Acórdãos do 2º grau e das turmas recursais, inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False` | 10 | Sem regra documentada |
+| TJBA | Acórdãos do 2º grau e das turmas recursais, inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False` | 250 | Sem regra documentada |
 | TJDFT | Acórdãos e monocráticas | 10 | Na ementa, com sinônimos |
 | TJES | Só acórdãos do PJe de 2º grau (`core`) | 20 | Busca do Solr; `busca_exata` põe aspas |
 | TJGO | Todas as instâncias do seletor, com as turmas recursais | 10 | Aspas buscam a frase exata |

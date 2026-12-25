@@ -152,9 +152,10 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
         Com ``paginas=None``, a coleta tira as repetidas e pede as páginas de
         cada janela de novo, até 4 vezes, até as decisões distintas e as cópias
         da mesma página somarem o total; duas passadas seguidas sem decisão nova
-        a encerram, com ``UserWarning``. Nesses anos, ``tamanho_pagina=1000``
-        poupa pedidos: com 10, as cópias caem em páginas diferentes, não se
-        distinguem da troca de ordem, e cada página é pedida três vezes. Com
+        a encerram, com ``UserWarning``. Nesses anos, o dia com mais de 250
+        decisões se parte em páginas, as cópias separadas não se distinguem da
+        troca de ordem, e cada página é pedida três vezes; ``tamanho_pagina``
+        maior, com um período curto, evita isso. Com
         ``paginas`` explícito, a tabela fica como o portal entrega, e a decisão
         repetida sai em :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
 
