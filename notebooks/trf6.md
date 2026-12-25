@@ -7,6 +7,7 @@ O formulário é protegido por um captcha (um teste para barrar robôs) de image
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
 | cpopg            | Sim          |
+| vinculos         | Sim          |
 | cposg            | Não          |
 | cjsg             | Não          |
 | cjpg             | Não          |

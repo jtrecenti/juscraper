@@ -1299,6 +1299,13 @@
 <p><strong>O efeito na pesquisa.</strong> A taxa de recorribilidade sai menor do que é. Em 24/12/2026, conferimos quatro processos que tinham agravo de instrumento julgado: a página de 1º grau não mostrava o agravo em nenhum, e em três dizia que não havia recursos. Nos quatro, a consulta de 2º grau com o mesmo número trazia o agravo.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1383">issue #1383</a>. O <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do juscraper consulta os dois graus no TJSP e diz em <code class="docutils literal notranslate"><span class="pre">fonte</span></code> de qual consulta veio cada resposta; <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> vale só para ela.</p>
 </section>
+<section id="a-ligacao-que-so-um-dos-processos-mostra">
+<h3>A ligação que só um dos processos mostra<a class="headerlink" href="#a-ligacao-que-so-um-dos-processos-mostra" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> No eproc do TRF6, a página do processo de 1º grau pode trazer a lista “Processos relacionados”. Quando não há nada a listar, essa parte some da página, sem nenhum aviso. E a ligação pode aparecer num processo e faltar no outro: em 25/12/2026, o 1005229-55.2023.4.06.3801 listava o 1002345-87.2022.4.06.3801 como “Dependente”, e a página deste não listava processo nenhum.</p>
+<p><strong>Por que passa despercebido.</strong> A página sem a lista parece a de um processo sem relacionados.</p>
+<p><strong>O efeito na pesquisa.</strong> Quem parte só de um dos lados perde a ligação. A ausência da lista não prova que o processo não tem outro ligado a ele.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1386">issue #1386</a>, um caso. O <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do juscraper devolve <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>, e não <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>, para a página sem a lista.</p>
+</section>
 </section>
 <section id="perguntas-para-fazer-a-qualquer-base-de-dados-judiciais">
 <h2>Perguntas para fazer a qualquer base de dados judiciais<a class="headerlink" href="#perguntas-para-fazer-a-qualquer-base-de-dados-judiciais" title="Link para este cabeçalho">¶</a></h2>
@@ -1445,6 +1452,7 @@
 <li><a class="reference internal" href="#o-que-e-publico-no-processo-nao-e-aleatorio">O que é público no processo não é aleatório</a></li>
 <li><a class="reference internal" href="#processo-que-aparece-na-busca-e-so-abre-com-senha">Processo que aparece na busca e só abre com senha</a></li>
 <li><a class="reference internal" href="#a-pagina-que-diz-nao-haver-recursos-quando-ha">A página que diz não haver recursos quando há</a></li>
+<li><a class="reference internal" href="#a-ligacao-que-so-um-dos-processos-mostra">A ligação que só um dos processos mostra</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#perguntas-para-fazer-a-qualquer-base-de-dados-judiciais">Perguntas para fazer a qualquer base de dados judiciais</a></li>

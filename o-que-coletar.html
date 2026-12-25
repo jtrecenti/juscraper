@@ -621,6 +621,55 @@
 <p><code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> vale só para a consulta da coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code>. A página de 1º grau pode dizer que não há recursos quando há, porque a apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau. No TJSP, veja a linha do <code class="docutils literal notranslate"><span class="pre">cposg</span></code>: <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> em <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> quer dizer que a consulta pública de 2º grau não mostra o número, porque não há recurso ou porque ele corre em segredo de justiça. No TJAC, TJAL, TJAM, TJCE e TJMS, <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> só consulta o 1º grau: não conte <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> como “processo sem recurso”.</p>
 </div>
 <p>O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> de novo com o número dele.</p>
+<p>O TRF6 também tem <code class="docutils literal notranslate"><span class="pre">vinculos</span></code>, com a mesma tabela, lida dos “Processos relacionados” da página de 1º grau:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"trf6"</span><span class="p">)</span><span class="o">.</span><span class="n">vinculos</span><span class="p">([</span><span class="s2">"1005229-55.2023.4.06.3801"</span><span class="p">,</span> <span class="s2">"1002345-87.2022.4.06.3801"</span><span class="p">])</span>
+<span class="n">df</span><span class="p">[[</span><span class="s2">"id_cnj"</span><span class="p">,</span> <span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">,</span> <span class="s2">"relacao"</span><span class="p">]]</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>id_cnj</p></th>
+<th class="head"><p>situacao</p></th>
+<th class="head"><p>sentido</p></th>
+<th class="head"><p>processo_vinculado</p></th>
+<th class="head"><p>relacao</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1005229-55.2023.4.06.3801</p></td>
+<td><p>vinculado</p></td>
+<td><p>relacionado</p></td>
+<td><p>1004217-60.2023.4.06.0000</p></td>
+<td><p>Relacionado no 2o. grau</p></td>
+</tr>
+<tr class="row-odd"><td><p>1005229-55.2023.4.06.3801</p></td>
+<td><p>vinculado</p></td>
+<td><p>relacionado</p></td>
+<td><p>1005229-55.2023.4.06.3801</p></td>
+<td><p>Relacionado no 2o. grau</p></td>
+</tr>
+<tr class="row-even"><td><p>1005229-55.2023.4.06.3801</p></td>
+<td><p>vinculado</p></td>
+<td><p>relacionado</p></td>
+<td><p>1002345-87.2022.4.06.3801</p></td>
+<td><p>Dependente</p></td>
+</tr>
+<tr class="row-odd"><td><p>1002345-87.2022.4.06.3801</p></td>
+<td><p>nao_informado</p></td>
+<td><p></p></td>
+<td><p></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>No TRF6:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">sentido</span></code> é sempre <code class="docutils literal notranslate"><span class="pre">relacionado</span></code> e <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, sempre <code class="docutils literal notranslate"><span class="pre">outro</span></code>: a página não diz qual dos dois é o principal nem a classe do outro. O texto dela fica em <code class="docutils literal notranslate"><span class="pre">relacao</span></code>.</p></li>
+<li><p>Como na apelação do TJSP, o próprio número pedido pode aparecer em <code class="docutils literal notranslate"><span class="pre">processo_vinculado</span></code>, com “Relacionado no 2o. grau”. É o registro do mesmo processo no 2º grau, que mantém o número.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> nunca aparece. Quando não há relacionados, a página omite essa parte, sem dizer que não há, e o número sai <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>.</p></li>
+</ul>
 </section>
 </section>
 <section id="obter-o-texto-das-decisoes">

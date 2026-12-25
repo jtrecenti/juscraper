@@ -1,6 +1,6 @@
 # TRF6: Tribunal Regional Federal da 6ª Região
 
-O que o juscraper coleta do TRF6: processo de 1ª instância. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TRF6: processo de 1ª instância e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,9 +14,10 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                | O que faz                                       |
-|-------------------------------------------------------------------------------------------------------|-------------------------------------------------|
-| [`cpopg`](../reference/trf6.md#juscraper.courts.trf6.client.TRF6Scraper.cpopg) | Consulta processos de 1º grau no eproc do TRF6. |
+| Método                                                                                                      | O que faz                                                                        |
+|-------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`cpopg`](../reference/trf6.md#juscraper.courts.trf6.client.TRF6Scraper.cpopg)       | Consulta processos de 1º grau no eproc do TRF6.                                  |
+| [`vinculos`](../reference/trf6.md#juscraper.courts.trf6.client.TRF6Scraper.vinculos) | Lista os processos relacionados a cada número, como a página de 1º grau os traz. |
 
 ## O site que o juscraper consulta
 

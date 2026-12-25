@@ -102,9 +102,95 @@ Consulta processos de 1º grau no eproc do TRF6.
 >>> df = trf6.cpopg("0000000-00.0000.0.00.0000")
 ```
 
+#### vinculos(processos, `*`, retomada=None)
+
+Lista os processos relacionados a cada número, como a página de 1º grau os traz.
+
+Lê os “Processos relacionados” da capa, com os mesmos pedidos do
+[`cpopg()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg). Nada é inferido por partes ou assunto. Segue um nível só:
+para os relacionados do processo encontrado, chame de novo com o número dele.
+
+* **Parâmetros:**
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, com ou sem máscara. O
+    repetido é consultado uma vez.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, como no [`cpopg()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `processos` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * **pydantic.ValidationError** – Quando o número solto é inválido, antes
+        de qualquer pedido.
+  * [**TxtcaptchaAusenteError**](excecoes.md#juscraper.core.exceptions.TxtcaptchaAusenteError) – O pacote opcional `txtcaptcha`, que
+        resolve o captcha, não está instalado.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
+        corrompida, tem arquivos alheios ou é usada por outra
+        execução, antes de qualquer pedido. Subclasse de `ValueError`.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
+        processo gravado; `.resultado` traz a tabela da pasta.
+* **Retorna:**
+  Uma linha por processo relacionado, com as colunas do `vinculos`
+  : dos outros tribunais; o número sem relacionados sai numa linha
+    só, e todo número pedido aparece. `situacao` é `vinculado`
+    ou `nao_informado`, quando a página não traz relacionados ou
+    a consulta falhou (o motivo fica em `motivo_falha`;
+    `nao_encontrado`, quando o processo não está na consulta
+    pública ou está sob sigilo). Nunca é `sem_vinculo`, porque a
+    página omite a seção em vez de dizer que não há relacionados.
+    `sentido` é sempre `relacionado`, porque a página não diz
+    qual dos dois é o principal, e `relacao` traz o texto dela
+    (“Dependente”, “Relacionado no 2o. grau”), separado por “; “ no
+    número que ela lista mais de uma vez. Com “Relacionado no
+    2o. grau”, `processo_vinculado` pode ser o próprio número
+    pedido: é o registro dele no 2º grau. `tipo` é sempre
+    `outro`, e `classe` e `data` ficam vazias, porque a página
+    não as informa. `id_vinculado` só traz o número que não está
+    no formato CNJ. As falhas saem também num `UserWarning`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> trf6 = jus.scraper("trf6")
+>>> df = trf6.vinculos("1005229-55.2023.4.06.3801")
+>>> df[["processo_vinculado", "relacao"]]
+```
+
 ## Schemas de entrada
 
 Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+### *pydantic model* juscraper.schemas.consulta.InputVinculos
+
+Base: `RetomadaMixin`
+
+Filtros de `vinculos()`.
+
+#### *field* processos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], replace(IDS_CNJ_DO_LOTE, recusa=Recusa('processos deve ser um número CNJ ou uma coleção deles', coluna='id_cnj')), NumeroDeProcessoConferido(), ImpressaoNaIdentidade()]* *[Required]*
+
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7f20e3b3c040>
+  - **digitos** = (20,)
+  - **na_lista** = False
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ### *pydantic model* juscraper.courts.trf6.schemas.InputCpopgTRF6
 
