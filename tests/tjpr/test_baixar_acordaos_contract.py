@@ -33,6 +33,7 @@ from tests.tjpr._inteiro_teor_contract import (
     MONOCRATICA,
     add_arquivo,
     add_decisao,
+    add_selecionadas,
     tabela,
 )
 
@@ -198,6 +199,7 @@ def test_lote_le_a_saida_do_cjsg(tmp_path):
 def test_arquivo_logo_depois_da_busca_espera_o_intervalo(pausas, tmp_path):
     add_home()
     add_search_page("quilombola", 1, "cjsg/single_page.html")
+    add_selecionadas()
     add_decisao()
     add_arquivo()
     tjpr = jus.scraper("tjpr", sleep_time=2)
@@ -205,7 +207,8 @@ def test_arquivo_logo_depois_da_busca_espera_o_intervalo(pausas, tmp_path):
     tjpr.cjsg_download("quilombola", paginas=1)
     tjpr.baixar_acordao(MONOCRATICA, diretorio=tmp_path)
 
-    assert pausas == [2, 2]
+    # Antes da busca (depois da home), das ementas, da página da decisão e do arquivo.
+    assert pausas == [2] * 4
 
 
 def test_endereco_da_decisao_tem_algo_depois_do_id():
