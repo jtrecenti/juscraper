@@ -28,8 +28,17 @@ def _inteiro_teor(decisao: dict) -> str | None:
     if campo is None:
         return None
     texto = campo_de_texto(decisao, campo, decisao.get("numeroProcesso")) or ""
-    # O SAJ grava as aspas e os travessões do windows-1252 como controles C1.
     return texto_em_linhas(traduzir_c1_cp1252(texto)) or None
+
+
+def _ementa(decisao: dict) -> str | None:
+    r"""A ementa, com as aspas e os travessões do windows-1252 no lugar dos controles C1 (``\x96`` vira ``–``).
+
+    Em 25/12/2026, numa amostra de decisões publicadas em março de vários anos, vinham assim 117 de 381 ementas do SAJ
+    e 4 de 797 do Projudi. Os códigos sem caractere no windows-1252, como o ``\x81``, ficam como vieram.
+    """
+    texto = campo_de_texto(decisao, "ementa", decisao.get("numeroProcesso"))
+    return texto and traduzir_c1_cp1252(normalizar_texto(texto))
 
 
 def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
@@ -57,7 +66,7 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
                 "classe_id": classe.get("id"),
                 "tipo_decisao": d.get("tipoDecisao"),
                 "data_publicacao": d.get("dataPublicacao"),
-                "ementa": normalizar_texto(d.get("ementa")),
+                "ementa": _ementa(d),
                 "hash": d.get("hash"),
                 "inteiro_teor": _inteiro_teor(d),
             })
