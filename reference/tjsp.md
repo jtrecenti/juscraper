@@ -6,12 +6,15 @@ Referência completa do raspador do TJSP. Para uma visão geral, com exemplos e 
 
 Base: `EprocTJSPMixin`, `EsajCpopgScraper`, `EsajCjpgScraper`, `EsajAcordaoCjsgScraper`, `EsajAcordaoScraper`
 
-Raspador principal do TJSP, pelas páginas do eSAJ e, no `cjpg` e no `cjsg`, também pelo eproc.
+Raspador principal do TJSP, pelas páginas do eSAJ e, no `cjpg`, no `cjsg` e no acórdão, também pelo eproc.
 
-O inteiro teor do acórdão sai por duas rotas: `baixar_acordao`, pelo
+O inteiro teor do acórdão do eSAJ sai por duas rotas: `baixar_acordao`, pelo
 `cd_acordao` do cjsg, num pedido (`juscraper.courts._esaj.acordao_cjsg`),
 e `baixar_acordao_por_processo`, pela movimentação do processo, para quem
 só tem o número e a data de julgamento (`juscraper.courts._esaj.acordao`).
+O do eproc sai por `baixar_acordao_eproc`, pelo `id_jurisprudencia`
+(`juscraper.courts.tjsp.eproc.acordao`). `baixar_acordaos` escolhe entre
+o `cd_acordao` e o `id_jurisprudencia` pela `fonte` de cada linha.
 O `fonte` do `cjpg` e do `cjsg` escolhe o eSAJ, o eproc
 (`juscraper.courts.tjsp.eproc`) ou os dois.
 
@@ -150,8 +153,7 @@ Os filtros `assunto_eproc`, `classe_eproc`,
     Nelas, `decisao` traz a decisão inteira nas monocráticas, que
     não têm ementa, e só o resultado do julgamento nos acórdãos
     (“decidiu, por unanimidade, negar provimento…”): o relatório
-    e o voto não vêm na busca, e o [`baixar_acordaos()`](#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos) só
-    atende às linhas do eSAJ.
+    e o voto não vêm na busca, e saem pelo [`baixar_acordaos()`](#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos).
     As datas vêm em `date` nas duas fontes; a que falta, e a que o
     eSAJ grava como 30/12/1899 no lugar dela, sai vazia (`NaT`).
 
@@ -167,6 +169,55 @@ Os filtros `assunto_eproc`, `classe_eproc`,
 ...                data_julgamento_inicio="01/11/2026",
 ...                data_julgamento_fim="30/11/2026")
 >>> n = tjsp.cjsg("dano moral", count_only=True)
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o inteiro teor de cada linha do cjsg, acórdão ou monocrática, do eSAJ ou do eproc.
+
+A coluna `fonte`, que o [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg) preenche, escolhe a rota de cada
+linha: `"eproc"` vai pelo [`baixar_acordao_eproc()`](#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_eproc), que grava um
+HTML; as demais, e a tabela sem a coluna, pelo [`baixar_acordao()`](#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao),
+que grava um PDF. Um pedido por linha, na ordem da tabela, a 3 s ou mais
+do anterior nas do eproc.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg), ou tabela com `cd_acordao` e
+    `cd_foro` nas linhas do eSAJ e `id_jurisprudencia` e
+    `fonte` nas do eproc. Ao ler a tabela de um CSV, use
+    `dtype={"id_jurisprudencia": str}`: como número, o id perde
+    dígitos.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino. Default [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Com ela, cada linha vai para a
+    pasta assim que baixada, e repetir a chamada com a mesma tabela e
+    a mesma pasta baixa só as que faltam, que falharam por motivo
+    passageiro ou cujo arquivo não está mais no caminho gravado. A
+    pasta com outra tabela levanta `PastaRecusadaError` antes de
+    qualquer pedido. Ver `docs/api-conventions.md` > “Coleta retomável”.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Tabela sem as colunas da rota de alguma linha.
+* **Retorna:**
+  As linhas de entrada com `caminho_acordao` (`None` quando
+  : falhou) e `motivo_falha`: `entrada_invalida`, `nao_pdf` (no
+    eSAJ), `resposta_inesperada` (no eproc, também para o id que o
+    portal não conhece) ou um motivo de rede de
+    `MOTIVOS_FALHA`; as falhas saem
+    também num único `UserWarning` ao fim. O primeiro
+    `bloqueio_anti_bot` ou `erro_de_gravacao` encerra o lote, e
+    as linhas seguintes, das duas fontes, saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsp = jus.scraper("tjsp")
+>>> df = tjsp.cjsg("usucapião", fonte="ambos", data_julgamento_inicio="01/12/2026",
+...                data_julgamento_fim="01/12/2026")
+>>> df = tjsp.baixar_acordaos(df, diretorio="acordaos")
 ```
 
 #### cjsg_download(pesquisa='', paginas=None, diretorio=None, \*\*kwargs)
@@ -434,6 +485,46 @@ baixado outra vez.
 >>> caminho = tjms.baixar_acordao(df.cd_acordao[0], df.cd_foro[0])
 ```
 
+#### baixar_acordao_eproc(id_jurisprudencia, diretorio=None)
+
+Baixa o inteiro teor de uma decisão do eproc, em HTML, como o portal o serve.
+
+Nos acórdãos, o [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg) com `fonte="eproc"` traz só a ementa e o
+resultado; aqui vêm também o relatório, os votos e, quando há, o
+extrato da ata. Vale também para as monocráticas, cujo texto a busca
+já traz. O portal entrega uma página HTML (ISO-8859-1), e não um PDF, com
+os nomes de pessoas físicas ocultados por ele. O arquivo é gravado como
+veio; o texto sai, por exemplo, com
+`juscraper.common.texto.html_para_texto`.
+
+Um pedido por documento, a 3 s ou mais do anterior (`sleep_time`, se
+maior). O arquivo que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **id_jurisprudencia** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_jurisprudencia` do [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg), em
+    texto: são 30 dígitos, que um número arredonda.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path). O
+    HTML vai para `<diretorio>/acordaos/<id_jurisprudencia>.html`.
+* **Levanta:**
+  * **EntradaInvalidaError** – `id_jurisprudencia` vazio ou sem os 30
+        dígitos; antes do pedido. Subclasse de `ValueError`.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu com outra página, como a
+        de erro, que ele dá ao id que não conhece; nada é gravado.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O portal bloqueou o IP.
+* **Retorna:**
+  Caminho do HTML gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsp = jus.scraper("tjsp")
+>>> df = tjsp.cjsg("usucapião", fonte="eproc", paginas=1)
+>>> caminho = tjsp.baixar_acordao_eproc(df["id_jurisprudencia"].iloc[0])
+```
+
 #### baixar_acordao_por_processo(processo, data_julgamento, diretorio=None, `*`, data_publicacao=None, tipo_decisao=None)
 
 Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.
@@ -496,49 +587,6 @@ decisão do eproc (`fonte="eproc"` no cjsg) não está na consulta de
 >>> import juscraper as jus
 >>> tjsp = jus.scraper("tjsp")
 >>> caminho = tjsp.baixar_acordao_por_processo("1001667-32.2025.8.26.0356", "13/10/2026")
-```
-
-#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
-
-Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver [`baixar_acordao()`](#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao).
-
-* **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de `cjsg`, ou qualquer tabela com as
-    colunas `cd_acordao` e `cd_foro`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino. Default [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
-  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Com ela, cada linha vai para a
-    pasta assim que baixada, e repetir a chamada com a mesma tabela e
-    a mesma pasta baixa só as que faltam, que falharam por motivo
-    passageiro, inclusive `nao_pdf` (a de `entrada_invalida` fica), ou
-    cujo PDF não está mais no caminho gravado; a
-    tabela devolvida é a da pasta, com índice novo. A pasta com
-    outra tabela levanta `PastaRecusadaError` antes de qualquer
-    pedido. Ver `docs/api-conventions.md` > “Coleta retomável”.
-* **Levanta:**
-  **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
-      `diretorio` ou `retomada` de tipo errado; nada é pedido.
-* **Retorna:**
-  As linhas de entrada com `caminho_acordao` (`None` quando
-  : falhou) e `motivo_falha`. O motivo é `entrada_invalida`,
-    `nao_pdf` ou um motivo de rede de
-    `MOTIVOS_FALHA`; as falhas saem
-    também num único `UserWarning` ao fim. O primeiro
-    `bloqueio_anti_bot` encerra o lote: as linhas seguintes saem
-    com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
-    o `erro_de_gravacao`, do PDF que chegou e não pôde ser
-    gravado (disco cheio, pasta sem permissão). No TJSP, a linha
-    que veio do eproc (`fonte="eproc"`) sai com
-    `entrada_invalida`, sem pedido.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjms = jus.scraper("tjms")  # ou outro tribunal com esta rota
->>> cjsg = tjms.cjsg("dano moral", paginas=1)
->>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
 ```
 
 #### baixar_acordaos_por_processo(cjsg, diretorio=None, `*`, retomada=None)
@@ -1295,7 +1343,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f54c7524360>
   - **digitos** = (20,)
   - **na_lista** = False
 

@@ -472,6 +472,7 @@
 <li><p><strong>CPOPG</strong>: Consulta Processual de Primeiro Grau</p></li>
 <li><p><strong>CPOSG</strong>: Consulta Processual de Segundo Grau</p></li>
 <li><p><strong>baixar_acordao / baixar_acordaos</strong>: PDF do inteiro teor dos acórdãos do CJSG, pelo <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code></p></li>
+<li><p><strong>baixar_acordao_eproc / baixar_acordaos</strong>: o inteiro teor dos acórdãos do eproc, em HTML, pelo <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code></p></li>
 <li><p><strong>baixar_acordao_por_processo / baixar_acordaos_por_processo</strong>: o mesmo PDF pela movimentação do processo, com o número e a data de julgamento</p></li>
 <li><p><strong>baixar_sentenca / baixar_sentencas</strong>: PDF das sentenças do CJPG</p></li>
 </ul>
@@ -645,6 +646,76 @@ Name: count, dtype: int64
       <td>ARMANDO PEREIRA DA SILVA JUNIOR</td>
       <td>2026-11-03</td>
       <td>eproc</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="o-inteiro-teor-dos-acordaos-do-eproc">
+<h3>O inteiro teor dos acórdãos do eproc<a class="headerlink" href="#o-inteiro-teor-dos-acordaos-do-eproc" title="Link para este cabeçalho">¶</a></h3>
+<p>Na busca do eproc, a coluna <code class="docutils literal notranslate"><span class="pre">decisao</span></code> traz só o resultado do julgamento. O texto inteiro (relatório, votos e acórdão) vem por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, que recebe a tabela do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e grava um HTML por acórdão, do 2º grau e do Colégio Recursal. A coluna <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> diz onde o arquivo ficou, e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, por que uma linha não baixou.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">juscraper.common.texto</span><span class="w"> </span><span class="kn">import</span> <span class="n">html_para_texto</span>
+
+<span class="n">acordaos</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"golpe do pix"</span><span class="p">,</span> <span class="n">fonte</span><span class="o">=</span><span class="s2">"eproc"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+                     <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/11/2026"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"07/11/2026"</span><span class="p">)</span>
+<span class="n">baixados</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">acordaos</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"acordaos_tjsp"</span><span class="p">)</span>
+<span class="n">baixados</span> <span class="o">=</span> <span class="n">baixados</span><span class="p">[</span><span class="n">baixados</span><span class="p">[</span><span class="s2">"motivo_falha"</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()]</span>
+<span class="n">baixados</span><span class="p">[</span><span class="s2">"texto"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">html_para_texto</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">caminho</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"latin-1"</span><span class="p">))</span>
+                     <span class="k">for</span> <span class="n">caminho</span> <span class="ow">in</span> <span class="n">baixados</span><span class="p">[</span><span class="s2">"caminho_acordao"</span><span class="p">]]</span>
+
+<span class="c1"># tamanho do resultado que a busca traz e do texto inteiro, em caracteres</span>
+<span class="n">baixados</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"decisao"</span><span class="p">,</span> <span class="s2">"texto"</span><span class="p">]]</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">decisao</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="s2">"decisao"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">len</span><span class="p">(),</span>
+                                                  <span class="n">texto</span><span class="o">=</span><span class="k">lambda</span> <span class="n">t</span><span class="p">:</span> <span class="n">t</span><span class="p">[</span><span class="s2">"texto"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">len</span><span class="p">())</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>decisao</th>
+      <th>texto</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>4146571-61.2026.8.26.0000</td>
+      <td>318</td>
+      <td>10834</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>4006224-94.2025.8.26.0005</td>
+      <td>327</td>
+      <td>12362</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>1011861-83.2025.8.26.0003</td>
+      <td>324</td>
+      <td>19463</td>
     </tr>
   </tbody>
 </table>
@@ -1541,6 +1612,7 @@ Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 
 <li><a class="reference internal" href="#o-raspador">O raspador</a></li>
 <li><a class="reference internal" href="#decisoes-que-o-esaj-nao-traz-o-eproc">Decisões que o eSAJ não traz: o eproc</a><ul>
 <li><a class="reference internal" href="#buscar-no-eproc-com-fonte">Buscar no eproc com <code class="docutils literal notranslate"><span class="pre">fonte</span></code></a></li>
+<li><a class="reference internal" href="#o-inteiro-teor-dos-acordaos-do-eproc">O inteiro teor dos acórdãos do eproc</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#cjpg-consulta-de-julgados-de-primeiro-grau">CJPG: Consulta de Julgados de Primeiro Grau</a><ul>

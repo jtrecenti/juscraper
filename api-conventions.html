@@ -2974,6 +2974,34 @@ login), <code class="docutils literal notranslate"><span class="pre">baixar_acor
 linha recebe <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>. Um código vazio ou que não tem só dígitos levanta
 <code class="docutils literal notranslate"><span class="pre">EntradaInvalidaError</span></code> (<code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>) antes de qualquer pedido.</p>
 </section>
+<section id="acordaos-do-eproc-tjsp">
+<h3>Acórdãos do eproc (TJSP)<a class="headerlink" href="#acordaos-do-eproc-tjsp" title="Link para este cabeçalho">¶</a></h3>
+<p>O acórdão do eproc não está no eSAJ. Em <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, a coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code>,
+que o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSP preenche, escolhe a rota de cada linha: a de
+<code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> é baixada pelo <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, e as demais, pelo
+<code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code>. A mesma chamada serve à tabela de <code class="docutils literal notranslate"><span class="pre">fonte=&quot;ambos&quot;</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"usucapião"</span><span class="p">,</span> <span class="n">fonte</span><span class="o">=</span><span class="s2">"ambos"</span><span class="p">,</span>
+               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/12/2026"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"01/12/2026"</span><span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>O que volta.</strong> Uma página HTML (ISO-8859-1), e não um PDF, gravada como
+veio em <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_jurisprudencia&gt;.html</span></code>, com o relatório, os
+votos, a ementa, o acórdão e, quando há, o extrato da ata.
+<code class="docutils literal notranslate"><span class="pre">juscraper.common.texto.html_para_texto</span></code> tira o texto dela.</p></li>
+<li><p><strong>Um documento só.</strong> <code class="docutils literal notranslate"><span class="pre">baixar_acordao_eproc(id_jurisprudencia)</span></code>.</p></li>
+<li><p><strong>Pausa.</strong> 3 s ou mais entre dois pedidos ao eproc, mesmo com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code>
+menor. O bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
+o outro, passe só as linhas dele.</p></li>
+<li><p><strong>Tabela lida de CSV.</strong> Use <code class="docutils literal notranslate"><span class="pre">dtype={&quot;id_jurisprudencia&quot;:</span> <span class="pre">str}</span></code>: o id tem 30
+dígitos, e como número perde os últimos (<code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>).</p></li>
+<li><p><strong>Erros.</strong> O id que o portal não conhece recebe <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code>
+(<code class="docutils literal notranslate"><span class="pre">PaginaInesperadaError</span></code> em <code class="docutils literal notranslate"><span class="pre">baixar_acordao_eproc</span></code>).</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> continuam só do eSAJ: neles,
+a linha do eproc sai com <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, sem pedido.</p>
+</section>
 <section id="pelas-movimentacoes-do-processo-tjac-tjal-tjam-e-tjsp">
 <h3>Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)<a class="headerlink" href="#pelas-movimentacoes-do-processo-tjac-tjal-tjam-e-tjsp" title="Link para este cabeçalho">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo(processo,</span> <span class="pre">data_julgamento)</span></code> segue as
@@ -3912,6 +3940,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#contagem-antes-da-coleta-count-only">Contagem antes da coleta (<code class="docutils literal notranslate"><span class="pre">count_only</span></code>)</a></li>
 <li><a class="reference internal" href="#inteiro-teor-dos-acordaos-esaj">Inteiro teor dos acórdãos (eSAJ)</a><ul>
 <li><a class="reference internal" href="#direto-pelo-cd-acordao-tjce-tjms-e-tjsp">Direto pelo <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> (TJCE, TJMS e TJSP)</a></li>
+<li><a class="reference internal" href="#acordaos-do-eproc-tjsp">Acórdãos do eproc (TJSP)</a></li>
 <li><a class="reference internal" href="#pelas-movimentacoes-do-processo-tjac-tjal-tjam-e-tjsp">Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)</a></li>
 </ul>
 </li>

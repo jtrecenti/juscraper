@@ -11,6 +11,7 @@ O `juscraper` para o TJSP oferece acesso a:
 - **CPOPG**: Consulta Processual de Primeiro Grau
 - **CPOSG**: Consulta Processual de Segundo Grau
 - **baixar_acordao / baixar_acordaos**: PDF do inteiro teor dos acórdãos do CJSG, pelo `cd_acordao`
+- **baixar_acordao_eproc / baixar_acordaos**: o inteiro teor dos acórdãos do eproc, em HTML, pelo `id_jurisprudencia`
 - **baixar_acordao_por_processo / baixar_acordaos_por_processo**: o mesmo PDF pela movimentação do processo, com o número e a data de julgamento
 - **baixar_sentenca / baixar_sentencas**: PDF das sentenças do CJPG
 
@@ -85,6 +86,27 @@ sentencas[["processo", "classe", "orgao_julgador", "relator", "data_julgamento",
 
 ```myst-ansi
 111
+```
+
+### O inteiro teor dos acórdãos do eproc
+
+Na busca do eproc, a coluna `decisao` traz só o resultado do julgamento. O texto inteiro (relatório, votos e acórdão) vem por `baixar_acordaos`, que recebe a tabela do `cjsg` e grava um HTML por acórdão, do 2º grau e do Colégio Recursal. A coluna `caminho_acordao` diz onde o arquivo ficou, e `motivo_falha`, por que uma linha não baixou.
+
+```ipython3
+from pathlib import Path
+
+from juscraper.common.texto import html_para_texto
+
+acordaos = tjsp.cjsg("golpe do pix", fonte="eproc", paginas=1,
+                     data_julgamento_inicio="01/11/2026", data_julgamento_fim="07/11/2026")
+baixados = tjsp.baixar_acordaos(acordaos.head(3), diretorio="acordaos_tjsp")
+baixados = baixados[baixados["motivo_falha"].isna()]
+baixados["texto"] = [html_para_texto(Path(caminho).read_text(encoding="latin-1"))
+                     for caminho in baixados["caminho_acordao"]]
+
+# tamanho do resultado que a busca traz e do texto inteiro, em caracteres
+baixados[["processo", "decisao", "texto"]].assign(decisao=lambda t: t["decisao"].str.len(),
+                                                  texto=lambda t: t["texto"].str.len())
 ```
 
 ## CJPG: Consulta de Julgados de Primeiro Grau
