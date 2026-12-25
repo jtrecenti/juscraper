@@ -14,19 +14,22 @@ from typing import Any
 
 import pandas as pd
 
-from ...common.cnj import clean_cnj, cnj_formatado, format_cnj
-from ...common.texto import chave_de_comparacao
+from ...common.cnj import clean_cnj, cnj_formatado, format_cnj, numero_de_processo_valido
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos, tipo_da_classe
 from .cposg_parse import format_numero_tjmg, parse_resultado
 
+_Origens = list[tuple[dict[str, Any], str | None]]
+
+_DIGITOS_DO_CNJ, _DIGITOS_DO_NUMERO_TJMG, _DIGITOS_DO_NUMERO_ANTIGO = 20, 17, 13
 _DA_BUSCA = "Resultado da busca pelo número"
 _SUFIXO_DA_CLASSE = re.compile(r"\s*-?\s*\bC[rv]$")
 _CLASSES_ABREVIADAS = {
-    "agravo em resp": "Agravo em Recurso Especial",
-    "cumprimento prov.sentenca": "Cumprimento Provisório de Sentença",
-    "emb infring e de nulidade": "Embargos Infringentes e de Nulidade",
-    "rec em sentido estrito": "Recurso em Sentido Estrito",
-    "rext com agravo": "Agravo em Recurso Extraordinário",
+    "Ap Cível/Rem Necessária": "Apelação / Remessa Necessária",
+    "Agravo em Resp": "Agravo em Recurso Especial",
+    "Cumprimento Prov.Sentença": "Cumprimento Provisório de Sentença",
+    "Emb Infring e de Nulidade": "Embargos Infringentes e de Nulidade",
+    "Rec em Sentido Estrito": "Recurso em Sentido Estrito",
+    "RExt com Agravo": "Agravo em Recurso Extraordinário",
 }
 """As classes que o TJMG abrevia, da lista do formulário do ``cjsg``, no nome que ``tipo_da_classe`` conhece."""
 
@@ -42,63 +45,80 @@ def vinculos_do_item(item: dict[str, Any]) -> pd.DataFrame:
 
 
 def _vinculos_da_pagina(recursos: list[dict[str, Any]], id_cnj: str) -> list[dict[str, Any]]:
-    """O principal do número pedido, se ele nasceu no 2º grau, e os recursos que a busca lista."""
-    cnjs = {recurso["processo"] for recurso in recursos} | {id_cnj}
-    proprios = [recurso for recurso in recursos if recurso["processo"] == id_cnj]
-    principais = [
-        {
-            "sentido": "principal",
-            "tipo": "outro",
-            "processo_vinculado": numero,
-            "id_vinculado": None if numero else recurso["documento_origem"],
-            "relacao": _relacao(recurso),
-        }
-        for recurso in proprios
-        if _nasceu_no_segundo_grau(id_cnj) and _origem_fora_do_tribunal(recurso)
-        and (numero := _cnj_da_origem(recurso, cnjs)) != id_cnj
-    ]
-    numeros_dos_principais: set[str] = {numero for p in principais if (numero := p["processo_vinculado"])}
-    return [
-        *principais,
-        *(_recurso(recurso, "derivado", None) for recurso in proprios if _e_recurso_do_numero(recurso, id_cnj)),
-        *_de_outros_numeros(recursos, id_cnj, cnjs | numeros_dos_principais, numeros_dos_principais),
-    ]
-
-
-def _e_recurso_do_numero(recurso: dict[str, Any], id_cnj: str) -> bool:
-    """Se o recurso de mesmo CNJ é outro processo, e não o próprio pedido.
+    """O processo de que o número pedido veio, se ele nasceu no 2º grau, e os recursos que vieram dele, num nível só.
 
     O número de 1º grau é do processo, e todo recurso com ele é um derivado. O que nasceu no tribunal é do próprio
-    recurso (o agravo de instrumento): só é derivado o que vem de outro recurso (os embargos do agravo).
+    recurso (o agravo de instrumento): só é derivado o que vem dele (os embargos do agravo).
     """
-    return not _nasceu_no_segundo_grau(id_cnj) or _recurso_de_origem(recurso) is not None
+    origens = _origens(recursos, id_cnj)
+    proprios = [(recurso, origem) for recurso, origem in origens if recurso["processo"] == id_cnj]
+    no_segundo_grau = _nasceu_no_segundo_grau(id_cnj)
+    principais = {origem: recurso for recurso, origem in proprios if no_segundo_grau and origem and origem != id_cnj}
+    return [
+        *(_principal(recurso, origem) for origem, recurso in principais.items()),
+        *(_recurso(recurso, "derivado") for recurso, origem in proprios if not no_segundo_grau or origem == id_cnj),
+        *_de_outros_numeros(origens, id_cnj, set(principais)),
+    ]
 
 
-def _de_outros_numeros(
-    recursos: list[dict[str, Any]], id_cnj: str, cnjs: set[str], principais: set[str]
-) -> list[dict[str, Any]]:
-    """Os vínculos com os recursos de outro CNJ que a busca listou, num nível só.
+def _de_outros_numeros(origens: _Origens, id_cnj: str, principais: set[str]) -> list[dict[str, Any]]:
+    """Os vínculos com os recursos de outro CNJ que a busca listou.
 
     Ficam de fora os recursos do principal (inclusive o outro agravo contra o mesmo processo) e o que vem de outro
     recurso listado (os embargos do agravo): saem na consulta do número de que vêm.
     """
-    por_interno = {recurso["processo_interno"]: recurso["processo"] for recurso in recursos}
+    da_pagina = {recurso["processo"] for recurso, _ in origens}
     vinculos = []
-    for recurso in recursos:
+    for recurso, origem in origens:
         numero = recurso["processo"]
-        origem = por_interno.get(_recurso_de_origem(recurso)) or _cnj_da_origem(recurso, cnjs)
-        de_outro_da_pagina = origem in cnjs - {id_cnj} and (origem != numero or _recurso_de_origem(recurso) is not None)
-        if numero == id_cnj or numero in principais or de_outro_da_pagina:
+        if numero == id_cnj or numero in principais or origem in principais:
             continue
-        vinculos.append(_recurso(recurso, "derivado" if origem == id_cnj else "relacionado", numero))
+        # A apelação também tem o próprio número na origem, o do processo; os embargos, o do recurso embargado.
+        um_nivel_abaixo = origem in da_pagina and (origem != numero or _recurso_de_origem(recurso) is not None)
+        if origem == id_cnj:
+            vinculos.append(_recurso(recurso, "derivado", numero))
+        elif not um_nivel_abaixo:
+            vinculos.append(_recurso(recurso, "relacionado", numero))
     return vinculos
 
 
-def _recurso(recurso: dict[str, Any], sentido: str, numero: str | None) -> dict[str, Any]:
+def _origens(recursos: list[dict[str, Any]], id_cnj: str) -> _Origens:
+    """Cada recurso com o número do processo de que veio, lido de "Documento Origem".
+
+    É o CNJ, também quando a página traz o número TJMG de um recurso listado ou o número antigo do pedido ou de um
+    processo listado. Sem o CNJ na página, é o número como ela o traz. ``None`` sem número de processo no campo.
+    """
+    por_interno: dict[str | None, str] = {recurso["processo_interno"]: recurso["processo"] for recurso in recursos}
+    por_antigo = {_numero_antigo(cnj): cnj for cnj in [*(recurso["processo"] for recurso in recursos), id_cnj]}
+
+    def origem(recurso: dict[str, Any]) -> str | None:
+        escrito = recurso["documento_origem"] or ""
+        digitos = clean_cnj(escrito)
+        if len(digitos) == _DIGITOS_DO_CNJ:
+            return format_cnj(digitos)
+        if (interno := _recurso_de_origem(recurso)) is not None:
+            return por_interno.get(interno, interno)
+        return por_antigo.get(digitos, escrito) if len(digitos) == _DIGITOS_DO_NUMERO_ANTIGO else None
+
+    return [(recurso, origem(recurso)) for recurso in recursos]
+
+
+def _principal(recurso: dict[str, Any], origem: str) -> dict[str, Any]:
+    e_cnj = numero_de_processo_valido(origem)
+    return {
+        "sentido": "principal",
+        "tipo": "outro",
+        "processo_vinculado": origem if e_cnj else None,
+        "id_vinculado": None if e_cnj else origem,
+        "relacao": _relacao(recurso),
+    }
+
+
+def _recurso(recurso: dict[str, Any], sentido: str, numero: str | None = None) -> dict[str, Any]:
     classe = _SUFIXO_DA_CLASSE.sub("", recurso["classe"] or "")
     return {
         "sentido": sentido,
-        "tipo": tipo_da_classe(_CLASSES_ABREVIADAS.get(chave_de_comparacao(classe), classe)),
+        "tipo": tipo_da_classe(_CLASSES_ABREVIADAS.get(classe, classe)),
         "processo_vinculado": numero,
         "id_vinculado": recurso["processo_interno"],
         "classe": recurso["classe"] or None,
@@ -120,26 +140,10 @@ def _nasceu_no_segundo_grau(id_cnj: str) -> bool:
     return id_cnj.endswith(".0000")
 
 
-def _digitos_da_origem(recurso: dict[str, Any]) -> str:
-    return clean_cnj(recurso["documento_origem"] or "")
-
-
 def _recurso_de_origem(recurso: dict[str, Any]) -> str | None:
     """O número TJMG (``1.0000.26.149284-7/001``) do recurso de que este vem; ``None`` quando a origem é outra."""
-    digitos = _digitos_da_origem(recurso)
-    return format_numero_tjmg(digitos) if len(digitos) == 17 else None
-
-
-def _origem_fora_do_tribunal(recurso: dict[str, Any]) -> bool:
-    return bool(_digitos_da_origem(recurso)) and _recurso_de_origem(recurso) is None
-
-
-def _cnj_da_origem(recurso: dict[str, Any], cnjs: set[str]) -> str | None:
-    """O CNJ do documento de origem: o que a página traz ou, no número antigo, o dos ``cnjs`` que corresponde a ele."""
-    digitos = _digitos_da_origem(recurso)
-    if len(digitos) == 20:
-        return format_cnj(digitos)
-    return next((cnj for cnj in sorted(cnjs) if digitos and digitos == _numero_antigo(cnj)), None)
+    digitos = clean_cnj(recurso["documento_origem"] or "")
+    return format_numero_tjmg(digitos) if len(digitos) == _DIGITOS_DO_NUMERO_TJMG else None
 
 
 def _numero_antigo(cnj: str) -> str:

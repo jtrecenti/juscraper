@@ -106,11 +106,45 @@ def test_embargos_do_agravo_so_saem_na_consulta_do_agravo():
 
 
 def test_principal_antigo_fora_da_pagina_sai_com_o_numero_da_fonte():
-    html = trocar_todas(_html("baixado"), ANTIGO, "0099999-99.2010.8.13.0439")
+    """O outro recurso com a mesma origem é do principal, e fica para a consulta dele."""
+    html = trocar_todas(_html("baixado"), ANTIGO, AGRAVO_2)
 
-    assert _da_pagina(AGRAVO_ANTIGO, html)[0] == [
-        "vinculado", "principal", "outro", None, "043910003705-0", INICIAL
+    assert _da_pagina(AGRAVO_ANTIGO, html) == [
+        ["vinculado", "principal", "outro", None, "043910003705-0", INICIAL]
     ]
+
+
+def test_processo_do_tribunal_que_veio_de_um_recurso_tem_o_numero_dele_como_principal():
+    """O /004 da página dos agravos com número próprio: ele vem do /003, que tem o número do processo."""
+    antes, embargos = _html("agravos").rsplit("1.0000.21.077223-2/004", 1)
+    proprio = "0000001-11.2021.8.13.0000"
+    html = f"{antes}1.0000.21.077223-2/004{trocar(embargos, COM_AGRAVOS, proprio)}"
+
+    assert _da_pagina(proprio, html) == [
+        ["vinculado", "principal", "outro", COM_AGRAVOS, None, "Documento Origem (Embargos de Declaração)"]
+    ]
+    assert _da_pagina(COM_AGRAVOS, html)[-1][1:5] == ["derivado", "recurso", proprio, "1.0000.21.077223-2/004"]
+
+
+def test_recurso_sem_numero_tjmg_na_pagina_nao_vira_origem_dos_outros():
+    """O bloco em segredo sem o número TJMG nem o link das partes não muda os vínculos dos demais."""
+    bloco = (
+        '<table width="100%" class="tabela_formulario"><tr><td><b>NUMERAÇÃO ÚNICA: 0000001-11.2021.8.13.0000</b>'
+        "</td></tr></table><p>Processo em segredo de Justiça</p>"
+    )
+    html = _html("baixado")
+
+    assert _da_pagina(ANTIGO, html + bloco) == [
+        *_da_pagina(ANTIGO, html),
+        ["vinculado", "relacionado", "outro", "0000001-11.2021.8.13.0000", None, DA_BUSCA],
+    ]
+
+
+@pytest.mark.parametrize("origem", ["APF 123/2024", "0"])
+def test_origem_que_nao_e_numero_de_processo_nao_vira_principal(origem):
+    html = trocar_todas(_html("single"), "0000359-79.2020.8.13.0205", AGRAVO_1)
+
+    assert _da_pagina(AGRAVO_1, trocar(html, "00003597920208130205</td>", f"{origem}</td>"))[0][0] == "nao_informado"
 
 
 def test_processo_do_tribunal_sem_origem_na_pagina_nao_vira_sem_vinculo():
@@ -125,6 +159,7 @@ def test_processo_do_tribunal_sem_origem_na_pagina_nao_vira_sem_vinculo():
     [
         ("Agravo Interno Cr", "recurso"),
         ("Agravo em Resp", "recurso"),
+        ("Ap Cível/Rem Necessária", "recurso"),
         ("Rec em Sentido Estrito", "recurso"),
         ("Cumprimento Prov.Sentença", "cumprimento"),
         ("Embargos de Terceiro - Cr", "outro"),

@@ -439,6 +439,8 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
                 corrompida, tem arquivos alheios ou é usada por outra
                 execução, antes de qualquer pedido. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando um bloqueio para o lote
+                com número por consultar; ``.resultado`` traz a tabela da pasta.
             TxtcaptchaAusenteError: O portal pede o captcha e o ``txtcaptcha``
                 não está instalado.
 

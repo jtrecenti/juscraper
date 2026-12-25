@@ -161,7 +161,7 @@ def test_check_reprova_tabela_desatualizada(tmp_path, monkeypatch):
     texto = arquivo.read_text(encoding="utf-8")
     assert texto.startswith("antes\n")
     assert texto.endswith("\ndepois\n")
-    assert "| TJMG     | cposg, cjsg, baixar_acordao, baixar_acordaos |" in texto
+    assert "| TJMG     | cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos |" in texto
     resumo = readme.read_text(encoding="utf-8")
     assert resumo.startswith("antes\n")
     assert resumo.endswith("\ndepois\n")

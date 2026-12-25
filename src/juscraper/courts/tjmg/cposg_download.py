@@ -125,7 +125,7 @@ class _Lote:
 
     request_fn: RequestFn
     sleep_time: float
-    com_partes: bool = True
+    metodo: Literal["cposg", "vinculos"] = "cposg"
     falhas_de_captcha_seguidas: int = 0
     sem_consulta: int = 0
     intervalo: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
@@ -141,7 +141,7 @@ class _Lote:
         resultado, motivo = self.pagina(RESULTADO_URL, numero)
         if resultado is not None:
             motivo = motivo_do_resultado(resultado)
-            for n in extract_partes_ids(resultado) if self.com_partes else ():
+            for n in extract_partes_ids(resultado) if self.metodo == "cposg" else ():
                 partes[n], motivos_partes[n] = self.pagina(PARTES_URL, n)
         return _Consulta({
             "id_cnj": numero,
@@ -174,7 +174,7 @@ class _Lote:
                 html = _get(self.request_fn, url, numero)
             self.falhas_de_captcha_seguidas = 0
             return html, None
-        logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, falha.exc)
+        logger.warning("TJMG %s: falha ao consultar %s: %s", self.metodo, numero, falha.exc)
         self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(falha.exc) else 0
         return None, falha.motivo
 
@@ -330,7 +330,7 @@ def baixar_numeros(
     pedido nem espera. O ``vinculos`` lê só a página de resultado, e as de
     partes não são pedidas.
     """
-    lote = _Lote(request_fn, sleep_time, com_partes=metodo == "cposg")
+    lote = _Lote(request_fn, sleep_time, metodo)
     consultas = consultar_em_lote(
         numeros,
         LoteDeItens(
