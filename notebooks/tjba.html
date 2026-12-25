@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tjba.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Raspador da busca de jurisprudência do TJBA ( cjsg). Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros por data e por tipo de decisão e o download separado da l..." />
-<meta name="description" content="Raspador da busca de jurisprudência do TJBA ( cjsg). Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros por data e por tipo de decisão e o download separado da l..." />
+<meta property="og:description" content="Raspador da busca de jurisprudência do TJBA ( cjsg). Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros por data e por tipo de decisão, o inteiro teor e o downlo..." />
+<meta name="description" content="Raspador da busca de jurisprudência do TJBA ( cjsg). Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros por data e por tipo de decisão, o inteiro teor e o downlo..." />
 
 <link rel="alternate" type="text/markdown" href="tjba.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJCE: Tribunal de Justiça do Ceará" href="../tribunais/tjce.html"><link rel="prev" title="TJBA: Tribunal de Justiça da Bahia" href="../tribunais/tjba.html">
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjba-tribunal-de-justica-do-estado-da-bahia">
 <h1>TJBA: Tribunal de Justiça do Estado da Bahia<a class="headerlink" href="#tjba-tribunal-de-justica-do-estado-da-bahia" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador da busca de jurisprudência do TJBA (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>). Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros por data e por tipo de decisão e o download separado da leitura.</p>
+<p>Raspador da busca de jurisprudência do TJBA (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>). Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros por data e por tipo de decisão, o inteiro teor e o download separado da leitura.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -474,10 +474,13 @@
 <tr class="row-even"><td><p>cjsg</p></td>
 <td><p>Sim</p></td>
 </tr>
-<tr class="row-odd"><td><p>cpopg</p></td>
+<tr class="row-odd"><td><p>baixar_acordaos</p></td>
+<td><p>Sim</p></td>
+</tr>
+<tr class="row-even"><td><p>cpopg</p></td>
 <td><p>Não</p></td>
 </tr>
-<tr class="row-even"><td><p>cposg</p></td>
+<tr class="row-odd"><td><p>cposg</p></td>
 <td><p>Não</p></td>
 </tr>
 </tbody>
@@ -498,10 +501,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 11)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando paginas TJBA: 100%|██████████| 1/1 [00:00&lt;00:00,  1.15it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 12)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -533,50 +533,54 @@
       <th>relator_id</th>
       <th>orgao_julgador_id</th>
       <th>classe_id</th>
+      <th>inteiro_teor</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
-      <td>8000948-61.2020.8.05.0041</td>
-      <td>ALBERTO RAIMUNDO GOMES DOS SANTOS</td>
-      <td>TERCEIRA CAMARA CÍVEL</td>
-      <td>Apelação</td>
+      <td>8004290-05.2025.8.05.0074</td>
+      <td>MARCON ROUBERT DA SILVA</td>
+      <td>SEXTA TURMA RECURSAL</td>
+      <td>Recurso Inominado</td>
       <td>ACORDAO</td>
-      <td>2025-12-30</td>
-      <td>PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTAD...</td>
-      <td>99a2592c-871d-3616-94b9-06726f04a507</td>
-      <td>137</td>
-      <td>9</td>
-      <td>198</td>
+      <td>2026-10-08</td>
+      <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
+      <td>02319b06-6ace-3fa8-9779-52e7e00ade46</td>
+      <td>236</td>
+      <td>11</td>
+      <td>460</td>
+      <td>None</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0008415-21.2025.8.05.0150</td>
-      <td>IVANA CARVALHO SILVA FERNANDES</td>
-      <td>TERCEIRA TURMA RECURSAL</td>
+      <td>8002101-84.2025.8.05.0064</td>
+      <td>MARCON ROUBERT DA SILVA</td>
+      <td>SEXTA TURMA RECURSAL</td>
       <td>Recurso Inominado</td>
       <td>ACORDAO</td>
-      <td>2025-12-29</td>
-      <td>Tribunal de Justiça do Estado da Bahia PODER...</td>
-      <td>cc24fd37-c6f7-3287-aca3-583708bf3a10</td>
-      <td>76</td>
-      <td>4</td>
+      <td>2026-10-08</td>
+      <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
+      <td>c50706fb-9fa6-3fa9-a784-040836777782</td>
+      <td>236</td>
+      <td>11</td>
       <td>460</td>
+      <td>None</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0162755-79.2025.8.05.0001</td>
-      <td>IVANA CARVALHO SILVA FERNANDES</td>
-      <td>TERCEIRA TURMA RECURSAL</td>
+      <td>8001776-20.2023.8.05.0181</td>
+      <td>MARCON ROUBERT DA SILVA</td>
+      <td>SEXTA TURMA RECURSAL</td>
       <td>Recurso Inominado</td>
       <td>ACORDAO</td>
-      <td>2025-12-29</td>
-      <td>Tribunal de Justiça do Estado da Bahia PODER...</td>
-      <td>f82db94e-1dd1-37fa-8a43-e4c662b5ad99</td>
-      <td>76</td>
-      <td>4</td>
+      <td>2026-10-08</td>
+      <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
+      <td>0f01c0e8-7aa6-3663-8f3f-c05c50187912</td>
+      <td>236</td>
+      <td>11</td>
       <td>460</td>
+      <td>None</td>
     </tr>
   </tbody>
 </table>
@@ -602,7 +606,8 @@
  'hash',
  'relator_id',
  'orgao_julgador_id',
- 'classe_id']
+ 'classe_id',
+ 'inteiro_teor']
 </pre></div>
 </div>
 </div>
@@ -612,12 +617,12 @@
 <h2>Ver uma ementa<a class="headerlink" href="#ver-uma-ementa" title="Link para este cabeçalho">¶</a></h2>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">300</span><span class="p">])</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">120</span><span class="p">])</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTADO DA BAHIA   Terceira Câmara Cível  Processo: APELAÇÃO CÍVEL n. 8000948-61.2020.8.05.0041 Órgão Julgador: Terceira Câmara Cível APELANTE: EVERISSIMO FRANCISCO DA GAMA Advogado(s): MICHELLE GODINHO DOS SANTOS, MICHEL GODINHO DOS SANTOS, CAROLINA RODRIGUES
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTADO DA BAHIA   6ª Turma Recursal  Processo: RECURSO INOMINADO CÍVEL n. 800
 </pre></div>
 </div>
 </div>
@@ -640,10 +645,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 11)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando paginas TJBA: 100%|██████████| 1/1 [00:00&lt;00:00,  5.64it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 12)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -675,6 +677,7 @@
       <th>relator_id</th>
       <th>orgao_julgador_id</th>
       <th>classe_id</th>
+      <th>inteiro_teor</th>
     </tr>
   </thead>
   <tbody>
@@ -686,28 +689,15 @@
       <td>Apelação</td>
       <td>ACORDAO</td>
       <td>2024-06-30</td>
-      <td>PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTAD...</td>
+      <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO ESTAD...</td>
       <td>2f3f5732-ff28-37ea-981c-c8dcae2ba224</td>
       <td>196</td>
       <td>9</td>
       <td>198</td>
+      <td>None</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0533133-36.2015.8.05.0001</td>
-      <td>LICIA PINTO FRAGOSO MODESTO</td>
-      <td>TERCEIRA CAMARA CÍVEL</td>
-      <td>Apelação</td>
-      <td>ACORDAO</td>
-      <td>2024-06-30</td>
-      <td>PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTAD...</td>
-      <td>9ef8e2e2-7167-3094-9e19-47d76ee586dc</td>
-      <td>224</td>
-      <td>9</td>
-      <td>198</td>
-    </tr>
-    <tr>
-      <th>2</th>
       <td>0033597-05.2024.8.05.0001</td>
       <td>MARTHA CAVALCANTI SILVA DE OLIVEIRA</td>
       <td>QUARTA TURMA RECURSAL</td>
@@ -719,6 +709,22 @@
       <td>2</td>
       <td>2</td>
       <td>460</td>
+      <td>Tribunal de Justiça do Estado da Bahia PODER J...</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>0006114-95.2023.8.05.0110</td>
+      <td>MARTHA CAVALCANTI SILVA DE OLIVEIRA</td>
+      <td>QUARTA TURMA RECURSAL</td>
+      <td>Recurso Inominado</td>
+      <td>ACORDAO</td>
+      <td>2024-06-30</td>
+      <td>Tribunal de Justiça do Estado da Bahia PODER...</td>
+      <td>8e42f313-1dce-3c01-8ea9-7ea58d4690eb</td>
+      <td>2</td>
+      <td>2</td>
+      <td>460</td>
+      <td>Tribunal de Justiça do Estado da Bahia PODER J...</td>
     </tr>
   </tbody>
 </table>
@@ -744,10 +750,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 11)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando paginas TJBA: 100%|██████████| 1/1 [00:00&lt;00:00,  4.20it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 12)
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>tipo_decisao
@@ -756,6 +759,61 @@ Name: count, dtype: int64
 </pre></div>
 </div>
 </div>
+</div>
+</section>
+<section id="inteiro-teor">
+<h2>Inteiro teor<a class="headerlink" href="#inteiro-teor" title="Link para este cabeçalho">¶</a></h2>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro onde a busca o entrega: nas decisões do Projudi (Turmas Recursais), do SAJ (Câmaras, até 2021) e nas monocráticas do PJe. Nos acórdãos do PJe, ela vem vazia, porque a busca só traz o cabeçalho, a ementa e o acórdão. O relatório e o voto vêm por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, que grava um arquivo por decisão.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+
+<span class="n">sem_texto</span> <span class="o">=</span> <span class="n">df_acordaos</span><span class="p">[</span><span class="n">df_acordaos</span><span class="p">[</span><span class="s1">'inteiro_teor'</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">baixados</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">sem_texto</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">())</span>
+<span class="n">baixados</span><span class="p">[[</span><span class="s1">'processo'</span><span class="p">,</span> <span class="s1">'motivo_falha'</span><span class="p">]]</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">arquivo</span><span class="o">=</span><span class="n">baixados</span><span class="p">[</span><span class="s1">'caminho_acordao'</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>motivo_falha</th>
+      <th>arquivo</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>8045103-73.2023.8.05.0000</td>
+      <td>None</td>
+      <td>4f4ab04c-8957-3fec-bc4c-2eb329e1b1fd.html</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>8019537-54.2025.8.05.0000</td>
+      <td>None</td>
+      <td>fd7e5a46-ee12-34c6-9c0e-e62a056cd5f5.html</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
 </div>
 </section>
 <section id="baixar-e-ler-em-etapas-separadas">
@@ -778,9 +836,6 @@ Name: count, dtype: int64
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;class 'list'&gt; 1
 dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount'])
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando paginas TJBA: 100%|██████████| 1/1 [00:00&lt;00:00,  1.03it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -812,50 +867,54 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
       <th>relator_id</th>
       <th>orgao_julgador_id</th>
       <th>classe_id</th>
+      <th>inteiro_teor</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
-      <td>0088402-40.2003.8.05.0001</td>
-      <td>ALBERTO RAIMUNDO GOMES DOS SANTOS</td>
-      <td>TERCEIRA CAMARA CÍVEL</td>
-      <td>Apelação</td>
+      <td>8045103-73.2023.8.05.0000</td>
+      <td>FRANCISCO DE OLIVEIRA BISPO</td>
+      <td>SECAO CÍVEL DE DIREITO PUBLICO</td>
+      <td>Cumprimento de Sentença</td>
       <td>ACORDAO</td>
-      <td>2025-12-30</td>
-      <td>PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTAD...</td>
-      <td>2b58835f-7b6a-332c-b8cd-8aebe0658c8a</td>
-      <td>137</td>
-      <td>9</td>
-      <td>198</td>
+      <td>2026-10-27</td>
+      <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO ESTAD...</td>
+      <td>4f4ab04c-8957-3fec-bc4c-2eb329e1b1fd</td>
+      <td>172</td>
+      <td>15</td>
+      <td>156</td>
+      <td>None</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>8000948-61.2020.8.05.0041</td>
-      <td>ALBERTO RAIMUNDO GOMES DOS SANTOS</td>
-      <td>TERCEIRA CAMARA CÍVEL</td>
-      <td>Apelação</td>
+      <td>8002101-84.2025.8.05.0064</td>
+      <td>MARCON ROUBERT DA SILVA</td>
+      <td>SEXTA TURMA RECURSAL</td>
+      <td>Recurso Inominado</td>
       <td>ACORDAO</td>
-      <td>2025-12-30</td>
-      <td>PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTAD...</td>
-      <td>99a2592c-871d-3616-94b9-06726f04a507</td>
-      <td>137</td>
-      <td>9</td>
-      <td>198</td>
+      <td>2026-10-08</td>
+      <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
+      <td>c50706fb-9fa6-3fa9-a784-040836777782</td>
+      <td>236</td>
+      <td>11</td>
+      <td>460</td>
+      <td>None</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0094763-04.2025.8.05.0001</td>
-      <td>IVANA CARVALHO SILVA FERNANDES</td>
-      <td>TERCEIRA TURMA RECURSAL</td>
+      <td>8001776-20.2023.8.05.0181</td>
+      <td>MARCON ROUBERT DA SILVA</td>
+      <td>SEXTA TURMA RECURSAL</td>
       <td>Recurso Inominado</td>
       <td>ACORDAO</td>
-      <td>2025-12-29</td>
-      <td>Tribunal de Justiça do Estado da Bahia PODER...</td>
-      <td>13c495ef-fd0c-39d6-b65f-0b38d08061e7</td>
-      <td>76</td>
-      <td>4</td>
+      <td>2026-10-08</td>
+      <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
+      <td>0f01c0e8-7aa6-3663-8f3f-c05c50187912</td>
+      <td>236</td>
+      <td>11</td>
       <td>460</td>
+      <td>None</td>
     </tr>
   </tbody>
 </table>
@@ -928,6 +987,7 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
 <li><a class="reference internal" href="#ver-uma-ementa">Ver uma ementa</a></li>
 <li><a class="reference internal" href="#filtros">Filtros</a></li>
 <li><a class="reference internal" href="#filtro-por-tipo-de-decisao">Filtro por tipo de decisão</a></li>
+<li><a class="reference internal" href="#inteiro-teor">Inteiro teor</a></li>
 <li><a class="reference internal" href="#baixar-e-ler-em-etapas-separadas">Baixar e ler em etapas separadas</a></li>
 </ul>
 </li>

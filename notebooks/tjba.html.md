@@ -1,10 +1,11 @@
 # TJBA: Tribunal de Justiça do Estado da Bahia
 
-Raspador da busca de jurisprudência do TJBA (`cjsg`). Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros por data e por tipo de decisão e o download separado da leitura.
+Raspador da busca de jurisprudência do TJBA (`cjsg`). Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros por data e por tipo de decisão, o inteiro teor e o download separado da leitura.
 
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
 | cjsg             | Sim          |
+| baixar_acordaos  | Sim          |
 | cpopg            | Não          |
 | cposg            | Não          |
 
@@ -21,11 +22,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(10, 11)
-```
-
-```myst-ansi
-Baixando paginas TJBA: 100%|██████████| 1/1 [00:00<00:00,  1.15it/s]
+(10, 12)
 ```
 
 ## Colunas disponíveis
@@ -37,11 +34,11 @@ df.columns.tolist()
 ## Ver uma ementa
 
 ```ipython3
-print(df['ementa'].iloc[0][:300])
+print(df['ementa'].iloc[0][:120])
 ```
 
 ```myst-ansi
-PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTADO DA BAHIA   Terceira Câmara Cível  Processo: APELAÇÃO CÍVEL n. 8000948-61.2020.8.05.0041 Órgão Julgador: Terceira Câmara Cível APELANTE: EVERISSIMO FRANCISCO DA GAMA Advogado(s): MICHELLE GODINHO DOS SANTOS, MICHEL GODINHO DOS SANTOS, CAROLINA RODRIGUES
+  PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTADO DA BAHIA   6ª Turma Recursal  Processo: RECURSO INOMINADO CÍVEL n. 800
 ```
 
 ## Filtros
@@ -60,11 +57,7 @@ df_filtrado.head(3)
 ```
 
 ```myst-ansi
-(10, 11)
-```
-
-```myst-ansi
-Baixando paginas TJBA: 100%|██████████| 1/1 [00:00<00:00,  5.64it/s]
+(10, 12)
 ```
 
 ## Filtro por tipo de decisão
@@ -85,11 +78,19 @@ df_acordaos['tipo_decisao'].value_counts()
 ```
 
 ```myst-ansi
-(10, 11)
+(10, 12)
 ```
 
-```myst-ansi
-Baixando paginas TJBA: 100%|██████████| 1/1 [00:00<00:00,  4.20it/s]
+## Inteiro teor
+
+A coluna `inteiro_teor` traz o texto inteiro onde a busca o entrega: nas decisões do Projudi (Turmas Recursais), do SAJ (Câmaras, até 2021) e nas monocráticas do PJe. Nos acórdãos do PJe, ela vem vazia, porque a busca só traz o cabeçalho, a ementa e o acórdão. O relatório e o voto vêm por `baixar_acordaos`, que grava um arquivo por decisão.
+
+```ipython3
+import tempfile
+
+sem_texto = df_acordaos[df_acordaos['inteiro_teor'].isna()].head(2)
+baixados = tjba.baixar_acordaos(sem_texto, diretorio=tempfile.mkdtemp())
+baixados[['processo', 'motivo_falha']].assign(arquivo=baixados['caminho_acordao'].str.split('/').str[-1])
 ```
 
 ## Baixar e ler em etapas separadas
@@ -110,8 +111,4 @@ df_parsed.head(3)
 ```myst-ansi
 <class 'list'> 1
 dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount'])
-```
-
-```myst-ansi
-Baixando paginas TJBA: 100%|██████████| 1/1 [00:00<00:00,  1.03it/s]
 ```

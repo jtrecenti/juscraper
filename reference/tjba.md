@@ -4,7 +4,7 @@ Referência completa do raspador do TJBA. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjba.client.TJBAScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJBA`](#juscraper.courts.tjba.schemas.InputCJSGTJBA)]
+Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJBA`](#juscraper.courts.tjba.schemas.InputCJSGTJBA)]
 
 Raspador do Tribunal de Justiça do Estado da Bahia.
 
@@ -24,13 +24,15 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJBA`](#juscraper.courts.tjba.schemas.InputCJSGTJBA)
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Cria o raspador.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador (ver
     `RequestPolicy`), por exemplo
     `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
@@ -125,10 +127,17 @@ validade: para a lista nova, crie outro raspador.
   * **aproximado de requisições, e, com \`\`auto_chunk=False\`\`, quando a**
   * **coleta para no teto.**
 * **Retorna:**
-  Uma linha por decisão. A `ementa` é o campo que a API chama assim,
-  : e costuma ser a decisão inteira, com cabeçalho, partes e às vezes
-    o relatório (mediana de cerca de 8.300 caracteres em 30/11/2026);
-    procure a ementa dentro dele se a análise precisar só dela.
+  Uma linha por decisão. `inteiro_teor` traz o texto inteiro, um
+  : parágrafo por linha, onde a API o entrega: nas decisões do
+    Projudi (Turmas Recursais), do SAJ (Câmaras, até 2021) e nas
+    monocráticas do PJe. Nos acórdãos do PJe, das Câmaras e das
+    Turmas, sai `None`, porque a API só traz o cabeçalho, a ementa
+    e o acórdão; o relatório e o voto vêm por [`baixar_acordaos()`](#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos).
+    `ementa` é o campo que a API chama assim: no Projudi e nas
+    monocráticas do PJe, a decisão inteira; nos acórdãos do PJe, o
+    cabeçalho, a ementa e o acórdão; no SAJ, só a ementa.
+    `hash` é o código que [`baixar_acordaos()`](#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos) recebe, calculado
+    do texto; nas monocráticas do PJe, vem vazio.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -143,6 +152,86 @@ validade: para a lista nova, crie outro raspador.
 >>> tjba = jus.scraper("tjba")
 >>> df = tjba.cjsg("dano moral", paginas=1,
 ...                data_publicacao_inicio="2024-01-01")
+```
+
+#### baixar_acordao(hash_decisao, diretorio=None)
+
+Baixa o inteiro teor de uma decisão da busca, no formato em que o portal o serve.
+
+É o arquivo do botão “Inteiro Teor”: HTML nos acórdãos do PJe, com o
+relatório, o voto, a ementa e o acórdão; HTML, PDF ou DOC nas decisões
+do Projudi; PDF nas do SAJ. É gravado como veio. O HTML do Projudi pode
+estar em Windows-1252, sem o declarar; o texto sai, por exemplo, com
+`juscraper.common.texto.html_para_texto`.
+
+Um pedido por documento, a `sleep_time` segundos ou mais do anterior.
+O arquivo que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **hash_decisao** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `hash` do [`cjsg()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjba.client.TJBAScraper.download_path). O
+    arquivo vai para `<diretorio>/acordaos/<hash>`, com a extensão
+    `.html`, `.pdf` ou `.doc`.
+* **Levanta:**
+  * **EntradaInvalidaError** – `hash_decisao` vazio, como nas monocráticas do PJe,
+        ou fora da forma do portal; antes do pedido. Subclasse de
+        `ValueError`.
+  * **DocumentoNaoEncontradoError** – O portal não tem o documento (HTTP 404).
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – A resposta não é HTML, PDF nem DOC, ou é
+        outra página; nada é gravado.
+* **Retorna:**
+  Caminho do arquivo gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjba = jus.scraper("tjba")
+>>> df = tjba.cjsg("dano moral", paginas=1, turmas_recursais=False)
+>>> caminho = tjba.baixar_acordao(df["hash"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o inteiro teor de cada linha da busca; ver [`baixar_acordao()`](#juscraper.courts.tjba.client.TJBAScraper.baixar_acordao).
+
+Um pedido por linha, na ordem da tabela, salvo a linha cujo arquivo já
+está em `diretorio`, como a que repete um `hash` já baixado. A falha
+de uma linha não interrompe o lote. As decisões que já trazem o texto em `inteiro_teor` dispensam
+o download; para só as outras, passe
+`df[df["inteiro_teor"].isna()]`.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg), ou tabela com a coluna `hash`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjba.client.TJBAScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (também nas monocráticas
+    do PJe, sem `hash`), `nao_encontrado`,
+    `resposta_inesperada` ou um motivo de rede de
+    `MOTIVOS_FALHA`, num
+    `UserWarning` ao fim. O primeiro `erro_de_gravacao`
+    encerra o lote, e as linhas seguintes saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjba = jus.scraper("tjba")
+>>> df = tjba.cjsg("dano moral", paginas=1, turmas_recursais=False)
+>>> df = tjba.baixar_acordaos(df, diretorio="tjba", retomada="tjba_acordaos")
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -172,12 +261,34 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjba.client.TJBAScr
 >>> paginas = tjba.cjsg_download("dano moral", paginas=1)
 ```
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -200,7 +311,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f71b80e1300>
+  - **func** = <function \_sem_item_vazio at 0x7fb576bfd300>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -208,7 +319,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f71b80e1300>
+  - **func** = <function \_sem_item_vazio at 0x7fb576bfd300>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -216,7 +327,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f71b80e1300>
+  - **func** = <function \_sem_item_vazio at 0x7fb576bfd300>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -225,7 +336,7 @@ Ids de classe, como na coluna `classe_id`.
 
 #### *field* tipo_acordaos *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-`False` traz só as decisões monocráticas, que o portal não mistura aos acórdãos.
+`False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
 
 #### *field* ordenado_por *: OrdenadoPor* *= 'dataPublicacao'*
 
@@ -233,8 +344,28 @@ Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f71b80e1440>
+  - **func** = <function \_reject_bool at 0x7fb576bfd440>
   - **json_schema_input_type** = PydanticUndefined
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjba.schemas.InputBaixarAcordaosTJBA
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJBAScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 

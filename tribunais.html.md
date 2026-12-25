@@ -73,7 +73,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJAC       | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                  |
 | TJAL       | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                  |
 | TJAM       | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                  |
-| TJBA       | cjsg                                                                                                                                                              |
+| TJBA       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                             |
 | TJCE       | cpopg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                            |
 | TJDFT      | cjsg                                                                                                                                                              |
 | TJES       | cjsg, cjpg                                                                                                                                                        |

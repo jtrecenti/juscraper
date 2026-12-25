@@ -2088,7 +2088,7 @@ servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 <tbody>
 <tr class="row-even"><td><p>TJBA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code> traz só as monocráticas; o padrão traz só os acórdãos</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code> traz só o que o portal rotula de monocrática; o padrão traz os acórdãos e as decisões do SAJ e, sem termo de busca, também as monocráticas do PJe</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJPA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">buscar_em</span></code></p></td>
@@ -2676,8 +2676,8 @@ número de processo e os downloads de documentos também aceitam
 <li><p>no eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (TJSP, TJMS, TJCE),
 <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> (TJSP, TJAC, TJAL, TJAM) e
 <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> (TJSP, TJMS);</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJGO, do TJMG, do TJPR, do TJRJ, do TJSC, do TJTO e
-do TRF3;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPR, do TJRJ, do
+TJSC, do TJTO e do TRF3;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pautas</span></code> do STM;</p></li>
@@ -2708,7 +2708,7 @@ itens restantes sem consulta;</p></li>
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>);</p></li>
 <li><p>os downloads do eSAJ devolvem a tabela com um índice novo (<code class="docutils literal notranslate"><span class="pre">0..n-1</span></code>);</p></li>
 <li><p>nos downloads em lote (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>
-e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJGO, do TJMG, do TJPR,
+e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPR,
 do TJRJ, do TJSC, do TJTO e do TRF3,
 <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF),
 a linha gravada sem falha cujo arquivo não está mais no caminho gravado
@@ -3106,7 +3106,7 @@ lido). Isso vale para:</p>
 <li><p>o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TRF1, TRF3, TRF5, TRF6 e TJPE, e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1, TRF3 e
 TJMG;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> nos
-tribunais do eSAJ, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> no TJGO, no TJMG, no TJPR,
+tribunais do eSAJ, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> no TJBA, no TJGO, no TJMG, no TJPR,
 no TJRJ, no TJSC, no TJTO e no TRF3;</p></li>
 <li><p>os métodos em lote do JusBR e do PDPJ.</p></li>
 </ul>
@@ -3375,7 +3375,7 @@ Um termo amplo repetido por muitas páginas chega a ele primeiro.</p></li>
 </section>
 <section id="tjba-cjsg">
 <h3>TJBA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjba-cjsg" title="Link para este cabeçalho">¶</a></h3>
-<ul class="simple">
+<ul>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">ementa</span></code> traz o texto que a API chama de ementa, que muitas vezes é a
 decisão inteira.</strong> O juscraper copia o campo da API sem mudança. Medido em
 30/11/2026 (<code class="docutils literal notranslate"><span class="pre">cjsg('&quot;apostas</span> <span class="pre">online&quot;')</span></code>, 12 acórdãos): mediana de cerca de
@@ -3383,12 +3383,54 @@ decisão inteira.</strong> O juscraper copia o campo da API sem mudança. Medido
 seus advogados, e metade deles com o relatório. Trate a coluna como o
 texto da decisão e procure a ementa dentro dela se a análise precisar só
 dessa parte. Os filtros de data são de publicação (<code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> só vem preenchida quando a API entrega o texto inteiro.</strong>
+O critério é o sistema de onde a decisão veio (o campo <code class="docutils literal notranslate"><span class="pre">source</span></code> da API),
+conferido em 24/12/2026 contra o documento que o portal serve:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Sistema</p></th>
+<th class="head"><p>Decisões</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Projudi</p></td>
+<td><p>Turmas Recursais</p></td>
+<td><p>a decisão inteira</p></td>
+<td><p>a decisão inteira</p></td>
+</tr>
+<tr class="row-odd"><td><p>SAJ</p></td>
+<td><p>Câmaras, até 2021</p></td>
+<td><p>só a ementa</p></td>
+<td><p>a decisão inteira</p></td>
+</tr>
+<tr class="row-even"><td><p>PJe, monocráticas</p></td>
+<td><p>desde 2020</p></td>
+<td><p>a decisão inteira</p></td>
+<td><p>a decisão inteira</p></td>
+</tr>
+<tr class="row-odd"><td><p>PJe, acórdãos</p></td>
+<td><p>Câmaras e, em 2026, Turmas Recursais</p></td>
+<td><p>cabeçalho, ementa e acórdão</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Para os acórdãos do PJe, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos(df)</span></code> baixa o documento com o
+relatório e o voto: <code class="docutils literal notranslate"><span class="pre">df[df[&quot;inteiro_teor&quot;].isna()]</span></code> são as linhas que
+precisam dele. O arquivo é HTML no PJe, HTML, PDF ou DOC no Projudi e PDF
+no SAJ. As monocráticas do PJe não têm <code class="docutils literal notranslate"><span class="pre">hash</span></code> nem arquivo, e saem com
+<code class="docutils literal notranslate"><span class="pre">motivo_falha=&quot;entrada_invalida&quot;</span></code>.</p>
+</li>
 <li><p><strong>A mesma decisão duas vezes, e outra faltando.</strong> O portal desempata de
 um jeito diferente a cada pedido as decisões publicadas no mesmo dia, e
 não aceita outra ordenação além de <code class="docutils literal notranslate"><span class="pre">dataPublicacao</span></code> e <code class="docutils literal notranslate"><span class="pre">relevancia</span></code>. A
 paginação pode então repetir uma decisão em duas páginas e pular outra,
 com o número de linhas ainda batendo com o total.</p>
-<ul>
+<ul class="simple">
 <li><p>Medido em 16/12/2026: três coletas de “dano moral” publicadas em
 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões;
 <code class="docutils literal notranslate"><span class="pre">relevancia</span></code> perdeu 1 em duas de três.</p></li>

@@ -1,6 +1,6 @@
 # TJBA: Tribunal de Justiça da Bahia
 
-O que o juscraper coleta do TJBA: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJBA: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,9 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](../reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.cjsg) | Busca jurisprudência no TJBA. |
+| Método                                                                                                                    | O que faz                                                                         |
+|---------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.cjsg)                       | Busca jurisprudência no TJBA.                                                     |
+| [`baixar_acordao`](../reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, no formato em que o portal o serve. |
+| [`baixar_acordaos`](../reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca; ver `baixar_acordao`.                |
 
 ## O site que o juscraper consulta
 

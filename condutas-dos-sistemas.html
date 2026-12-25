@@ -744,7 +744,7 @@
 <li><p><strong>TJMG:</strong> o formulário tem, para o órgão julgador, o relator, a classe e o assunto, uma caixa onde se escolhe a opção e uma lista para onde ela é copiada, e só a lista filtra. O código enviado na caixa é ignorado: em 18/12/2026, “dano moral” de 01 a 15/03/2024 trazia os mesmos 2.226 acórdãos com e sem o relator, a classe, o órgão ou o assunto na caixa; na lista, 33 acórdãos, todos do relator, 1.939 de Apelação Cível, 24 da 1ª Câmara Cível e 11 do assunto. Várias opções na mesma lista somam (24 da 1ª Câmara Cível, 41 com a 2ª). Com o órgão julgador ou o relator na lista, a busca sem palavras é listada. O juscraper envia os filtros nas listas.</p></li>
 <li><p><strong>Falcão (Justiça do Trabalho):</strong> o filtro “tem ementa” só aceita <code class="docutils literal notranslate"><span class="pre">S</span></code> ou <code class="docutils literal notranslate"><span class="pre">N</span></code>; “verdadeiro” (<code class="docutils literal notranslate"><span class="pre">true</span></code>) dá zero. A busca só nas ementas também dá zero se não vier junto com “tem ementa = S”, como o site a envia (17/12/2026: 0 contra 6.282). O juscraper envia os dois como o site.</p></li>
 <li><p><strong>DataJud:</strong> o nome do órgão julgador casa com qualquer palavra do nome. “Vara Unica de Rodrigues Alves”, no TJAC, em março de 2024, trazia 4.629 dos 5.595 processos do mês, de vários órgãos; pedido como expressão, 60, todos do órgão (17/12/2026). O juscraper pede o nome como expressão.</p></li>
-<li><p><strong>Campos que o servidor ignora:</strong> no TJBA, o campo das decisões monocráticas (com ele desligado, vinham os mesmos 7.912 resultados; as monocráticas só vêm desligando os acórdãos); no TJPA, o tipo de busca e o campo onde procurar (qualquer valor, até um inventado, dá o mesmo total, e o termo é procurado na ementa e no inteiro teor); no TJRR, a espécie da decisão, que o formulário não tem mais; e, no TJES, a jurisdição na busca de 1º grau, que a base das sentenças não tem e que vira busca no texto (17/12/2026). O juscraper não oferece esses filtros.</p></li>
+<li><p><strong>Campos que o servidor ignora:</strong> no TJPA, o tipo de busca e o campo onde procurar (qualquer valor, até um inventado, dá o mesmo total, e o termo é procurado na ementa e no inteiro teor); no TJRR, a espécie da decisão, que o formulário não tem mais; e, no TJES, a jurisdição na busca de 1º grau, que a base das sentenças não tem e que vira busca no texto (17/12/2026). O juscraper não oferece esses filtros.</p></li>
 <li><p><strong>TSE:</strong> o pedido da busca traz um campo <code class="docutils literal notranslate"><span class="pre">tribunais</span></code>, que o próprio formulário preenche, mas o servidor o ignora: em 22/12/2026, na busca dos TREs, “propaganda antecipada” com <code class="docutils literal notranslate"><span class="pre">tribunais</span></code> só do TRE-SP trazia as mesmas 55.774 decisões dos 27 TREs; filtrada pela sigla do tribunal dentro da consulta, como o formulário faz ao escolher o tribunal na lista de refinamento, 6.574, todas do TRE-SP. O formulário também marca, por padrão, só acórdãos, resoluções e decisões sem resolução: quem não abre a busca avançada fica sem as decisões monocráticas e as sentenças, sem aviso. O juscraper filtra o TRE pela sigla, usa os tipos do formulário como padrão e aceita os demais em <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/378">#378</a>). O campo do texto da decisão também muda de conteúdo conforme o tipo, sem aviso: em 24/12/2026, nas 170 decisões monocráticas (100 do TSE e 70 de 17 TREs) e nas 50 sentenças conferidas, trazia a decisão inteira; nos acórdãos, nas resoluções e nas decisões sem resolução, só o resultado do julgamento (“O Tribunal, por unanimidade, …”). O texto inteiro desses está num PDF, que as monocráticas e as sentenças não têm. No juscraper, só elas saem com a coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> preenchida (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1343">#1343</a>).</p></li>
 <li><p><strong>TJRR:</strong> o servidor só guarda o relator escolhido quando a escolha chega pela chamada que o formulário faz a cada clique na caixa do relator, antes da busca. O relator enviado só com a busca é ignorado: em 17/12/2026, “dano moral” no 1º semestre de 2025 trazia as mesmas 54 páginas de acórdãos com e sem o relator, 3 de 20 linhas dele na primeira página; com a chamada antes, 7 páginas, 20 de 20 linhas dele. O juscraper faz essa chamada antes da busca. O formulário tem três caixas de relatores (2º grau, Turma Recursal e magistrados aposentados e ex-convocados), cada uma com a sua chamada, e a escolha numa soma-se à das outras. O intervalo de datas do formulário vale para a data escolhida no campo “Procedimento”; no padrão, “Todos”, vale para o julgamento e a publicação ao mesmo tempo, e fica de fora o que foi julgado no intervalo e publicado depois (junho de 2025: 58 páginas de acórdãos, contra 73 com “Julgamento”, em 18/12/2026). O juscraper manda “Julgamento” ou “Publicação”, conforme a data pedida.</p></li>
 </ul>
@@ -835,6 +835,52 @@
 <p><strong>Por que passa despercebido.</strong> A linha traz processo, classe, relator, órgão julgador e datas, como as demais, e entra na contagem.</p>
 <p><strong>O efeito na pesquisa.</strong> Quem classifica as monocráticas pelo texto perde parte delas sem saber o que decidiram. Quem procura um termo não as acha, e a busca com termo conta menos decisões que a busca sem termo do mesmo período.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1328">#1328</a> (sondagens de 24/12/2026). O juscraper entrega essas linhas com a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vazia e o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> nulo.</p>
+</section>
+<section id="acordao-sem-o-voto-e-acordao-com-rotulo-de-monocratica">
+<h3>Acórdão sem o voto, e acórdão com rótulo de monocrática<a class="headerlink" href="#acordao-sem-o-voto-e-acordao-com-rotulo-de-monocratica" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão “Inteiro Teor”. Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como “decisão monocrática”. Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador. Em 2016, o 2º grau aparece no portal com 78.868 “monocráticas” e nenhum acórdão.</p>
+<p>A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, como no juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Busca</p></th>
+<th class="head"><p>Ano</p></th>
+<th class="head text-right"><p>Só acórdãos</p></th>
+<th class="head text-right"><p>Só monocráticas</p></th>
+<th class="head text-right"><p>As duas opções ligadas</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>sem termo</p></td>
+<td><p>2016</p></td>
+<td class="text-right"><p>19.265</p></td>
+<td class="text-right"><p>6.044</p></td>
+<td class="text-right"><p>25.309</p></td>
+</tr>
+<tr class="row-odd"><td><p>sem termo</p></td>
+<td><p>2025</p></td>
+<td class="text-right"><p>17.177</p></td>
+<td class="text-right"><p>17.784</p></td>
+<td class="text-right"><p>34.961</p></td>
+</tr>
+<tr class="row-even"><td><p>“dano moral”</p></td>
+<td><p>2016</p></td>
+<td class="text-right"><p>9.446</p></td>
+<td class="text-right"><p>396</p></td>
+<td class="text-right"><p>9.842</p></td>
+</tr>
+<tr class="row-odd"><td><p>“dano moral”</p></td>
+<td><p>2025</p></td>
+<td class="text-right"><p>3.185</p></td>
+<td class="text-right"><p>2.306</p></td>
+<td class="text-right"><p>3.185</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Por que passa despercebido.</strong> O campo se chama “ementa” nos três casos, e nada na resposta diz que o voto falta. O rótulo de monocrática vem preenchido em todas as linhas, como um dado qualquer.</p>
+<p><strong>O efeito na pesquisa.</strong> Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1338">#1338</a> (sondagens de 24/12/2026). O juscraper só preenche <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> quando o texto vem inteiro, baixa o documento do botão com <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> e mantém o rótulo do portal em <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>.</p>
 </section>
 <section id="decisao-na-lista-sem-o-texto-e-sem-o-arquivo">
 <h3>Decisão na lista, sem o texto e sem o arquivo<a class="headerlink" href="#decisao-na-lista-sem-o-texto-e-sem-o-arquivo" title="Link para este cabeçalho">¶</a></h3>
@@ -1305,6 +1351,7 @@
 <li><a class="reference internal" href="#linha-de-sentenca-sem-a-sentenca">Linha de sentença sem a sentença</a></li>
 <li><a class="reference internal" href="#ementa-pendente-de-liberacao-no-lugar-do-texto">Ementa “pendente de liberação” no lugar do texto</a></li>
 <li><a class="reference internal" href="#decisao-monocratica-sem-o-texto">Decisão monocrática sem o texto</a></li>
+<li><a class="reference internal" href="#acordao-sem-o-voto-e-acordao-com-rotulo-de-monocratica">Acórdão sem o voto, e acórdão com rótulo de monocrática</a></li>
 <li><a class="reference internal" href="#decisao-na-lista-sem-o-texto-e-sem-o-arquivo">Decisão na lista, sem o texto e sem o arquivo</a></li>
 <li><a class="reference internal" href="#inteiro-teor-que-e-so-o-resultado-do-julgamento">“Inteiro teor” que é só o resultado do julgamento</a></li>
 <li><a class="reference internal" href="#movimentacoes-atras-de-um-botao">Movimentações atrás de um botão</a></li>

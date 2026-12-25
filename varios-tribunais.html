@@ -532,7 +532,7 @@
 </table>
 </div>
 <p>Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz uma delas fica com ela vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>, ou <code class="docutils literal notranslate"><span class="pre">NaT</span></code> nas datas). Depois delas vêm as colunas próprias de cada tribunal, vazias nas linhas dos outros: nada do que o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do tribunal devolve se perde.</p>
-<p>Mesmo nome não quer dizer mesmo valor. A classe sai “Apelação Cível” num tribunal, “APELAÇÃO CÍVEL” em outro e “AC - Apelação Cível” num terceiro, e a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> de alguns portais traz a decisão inteira (o TJBA, por exemplo). Confira os valores antes de comparar tribunais.</p>
+<p>Mesmo nome não quer dizer mesmo valor. A classe sai “Apelação Cível” num tribunal, “APELAÇÃO CÍVEL” em outro e “AC - Apelação Cível” num terceiro, e a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> de alguns portais traz a decisão inteira (o do TJBA, nas Turmas Recursais, por exemplo). Confira os valores antes de comparar tribunais.</p>
 <p>No TJRS, a sigla cobre três origens, que a coluna <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>, a mesma do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRS, separa: “Tribunal de Justiça do RS”, “Turmas Recursais” e “Tribunal de Alçada do RS”, o tribunal extinto em 1998. Numa busca por “dano” sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span> <span class="pre">==</span> <span class="pre">&quot;Tribunal</span> <span class="pre">de</span> <span class="pre">Justiça</span> <span class="pre">do</span> <span class="pre">RS&quot;</span></code>.</p>
 </section>
 <section id="os-parametros">
@@ -624,7 +624,7 @@
 <td><p>No acórdão e na ementa, até 120 caracteres</p></td>
 </tr>
 <tr class="row-even"><td><p>TJBA</p></td>
-<td><p>Acórdãos do 2º grau e das turmas recursais; as monocráticas só com <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code></p></td>
+<td><p>Acórdãos do 2º grau e das turmas recursais, inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code></p></td>
 <td><p>10</p></td>
 <td><p>Sem regra documentada</p></td>
 </tr>
