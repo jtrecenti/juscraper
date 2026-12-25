@@ -12,14 +12,20 @@ import re
 from pathlib import Path
 
 from juscraper.core.failures import MOTIVOS_FALHA
-from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, endpoints_publicos, raspadores, resolve
+from tests.schemas._registro import (
+    INPUT_SCHEMAS,
+    OUTPUT_SCHEMAS,
+    endpoints_publicos,
+    lote_do_endpoint,
+    raspadores,
+    schemas_mapeados,
+)
 
 PAGINA = Path(__file__).resolve().parents[1] / "docs" / "tribunais.md"
 TITULO = "## Onde está o texto inteiro das decisões\n"
 BUSCAS = {"cjsg", "cjpg", "listar_decisoes"}
-#: Os lotes que baixam o texto das decisões. O ``baixar_acordaos_por_processo`` só conta onde não há o
-#: ``baixar_acordaos``.
-LOTES = {"baixar_acordaos", "baixar_sentencas", "baixar_inteiros_teores"}
+#: Downloads em lote de peças do processo, e não do texto das decisões.
+FORA_DO_TEXTO = {"stf": {"baixar_pecas"}}
 #: Colunas que a API entrega com o nome dela e que o ``Output`` não declara.
 REPASSADAS = {"tjdft": {"decisao"}}
 _SIGLA = re.compile(r"\b(?:STF|STM|TSE|TJ[A-Z]+|TRF\d|Falcão)")
@@ -38,7 +44,19 @@ def _citados() -> dict[str, set[str]]:
 
 def _campos(sigla: str, registro: dict[tuple[str, str], tuple[str, str]]) -> set[str]:
     """Os campos de todos os schemas do raspador em ``registro``."""
-    return {campo for (dono, _), schema in registro.items() if dono == sigla for campo in resolve(*schema).model_fields}
+    return {campo for par in schemas_mapeados(registro) if par.sigla == sigla for campo in par.schema.model_fields}
+
+
+def _com_busca() -> dict[str, type]:
+    """Os raspadores com busca de jurisprudência."""
+    return {sigla: classe for sigla, classe in raspadores().items() if BUSCAS & set(endpoints_publicos(classe))}
+
+
+def _lotes(sigla: str, classe: type) -> set[str]:
+    """Os downloads em lote do texto; o ``baixar_acordaos_por_processo`` só conta sem o ``baixar_acordaos``."""
+    lotes = {metodo for metodo in endpoints_publicos(classe) if lote_do_endpoint(classe, metodo)}
+    lotes -= FORA_DO_TEXTO.get(sigla, set())
+    return lotes - {"baixar_acordaos_por_processo"} if "baixar_acordaos" in lotes else lotes
 
 
 def _existentes(sigla: str, classe: type) -> set[str]:
@@ -49,8 +67,7 @@ def _existentes(sigla: str, classe: type) -> set[str]:
 
 
 def test_todo_raspador_com_busca_tem_linha():
-    com_busca = {sigla for sigla, classe in raspadores().items() if BUSCAS & set(endpoints_publicos(classe))}
-    assert set(_citados()) == com_busca
+    assert set(_citados()) == set(_com_busca())
 
 
 def test_nomes_da_tabela_existem():
@@ -64,13 +81,10 @@ def test_nomes_da_tabela_existem():
 
 
 def test_tabela_cita_o_que_leva_ao_texto_inteiro():
+    citados = _citados()
     faltam = {}
-    for sigla, classe in raspadores().items():
-        metodos = set(endpoints_publicos(classe))
-        if not BUSCAS & metodos:
-            continue
-        rotas = metodos & LOTES or metodos & {"baixar_acordaos_por_processo"}
-        rotas |= _campos(sigla, OUTPUT_SCHEMAS) & {"inteiro_teor"}
-        if sobra := rotas - _citados().get(sigla, set()):
+    for sigla, classe in _com_busca().items():
+        rotas = _lotes(sigla, classe) | (_campos(sigla, OUTPUT_SCHEMAS) & {"inteiro_teor"})
+        if sobra := rotas - citados.get(sigla, set()):
             faltam[sigla] = sobra
     assert not faltam, f"docs/tribunais.md, {TITULO.strip()!r}: atualize as linhas de {faltam}"
