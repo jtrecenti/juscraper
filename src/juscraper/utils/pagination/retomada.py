@@ -440,11 +440,11 @@ class OpcoesDaPasta:
 
 @contextmanager
 def abrir_retomada(
-    inp: BaseModel, *, tribunal: str, metodo: str, unidade: str = "pagina", identidade: dict[str, Any] | None = None
+    inp: BaseModel | None, *, tribunal: str, metodo: str, unidade: str = "pagina",
+    identidade: dict[str, Any] | None = None,
 ) -> Generator[Retomada | None, None, None]:
     """Abre a pasta ``inp.retomada`` para o ``*_download``; devolve ``None`` sem ela."""
-    pasta = getattr(inp, "retomada", None)
-    if pasta is None:
+    if inp is None or (pasta := getattr(inp, "retomada", None)) is None:
         yield None
         return
     retomada = Retomada(
@@ -496,7 +496,7 @@ def recusar_diretorio_com_retomada(diretorio: str | Path | None, retomada: str |
 
 
 def baixar_com_retomada(
-    inp: BaseModel,
+    inp: BaseModel | None,
     *,
     tribunal: str,
     metodo: str,
