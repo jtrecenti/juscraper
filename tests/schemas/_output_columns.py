@@ -317,7 +317,12 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "movimentacoes_pagina_*.html": "página extra de movimentações, juntada no download",
         },
     ),
-    ("tjba", "cjsg"): _PAGINAS,
+    ("tjba", "cjsg"): Leitura(
+        ignorar={
+            "documento_*.html": "inteiro teor de uma decisão, que o baixar_acordao grava como veio",
+            "relatores.json": "lista de relatores, lida no download",
+        }
+    ),
     ("tjdft", "cjsg"): Leitura(_registros_tjdft, tabela_tjdft),
     ("tse", "cjsg"): Leitura(
         _registros_tse,

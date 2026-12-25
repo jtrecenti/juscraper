@@ -193,7 +193,7 @@ cenario = "Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper
 sigla = "tjba"
 nome = "TJBA"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"

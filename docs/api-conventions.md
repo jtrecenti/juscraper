@@ -797,6 +797,42 @@ antes da mudança, elas continuam com `decisao`, e só as páginas novas trazem
 `inteiro_teor`: colete numa pasta nova ou junte as duas colunas como acima. A
 subpasta `eproc` é relida a cada vez e sai já com `inteiro_teor`.
 
+### TRF3 `cjsg`: o resultado dos acórdãos antigos em `decisao` (depois da 0.7.0)
+
+Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o
+portal do TRF3 só manda na busca o parágrafo do resultado ("decide a Egrégia
+Terceira Turma..., por unanimidade, negar provimento"), no campo em que os
+outros trazem o acórdão inteiro. Esse parágrafo sai agora na coluna nova
+`decisao`, e `inteiro_teor` fica vazio (`None`) nessas linhas. O documento
+completo vem por `baixar_acordaos` (#1344).
+
+```python
+trf3 = jus.scraper("trf3")
+df = trf3.cjsg("medicamento", data_julgamento_inicio="2012-01-01", data_julgamento_fim="2012-12-31")
+
+# Antes
+df["inteiro_teor"]  # "Vistos e relatados estes autos..., decide a Egrégia Terceira Turma..."
+
+# Depois
+df["decisao"]
+baixados = trf3.baixar_acordaos(df[df["inteiro_teor"].isna()])
+
+# DataFrames do cjsg do TRF3 gravados antes da mudança: o acórdão inteiro cita o próprio número
+so_resultado = [
+    base == "acordaos" and isinstance(texto, str) and isinstance(processo, str) and processo not in texto
+    for base, processo, texto in zip(df["base"], df["processo"], df["inteiro_teor"])
+]
+# decisao já existe na retomada com páginas de antes e de depois da mudança
+df["decisao"] = df["decisao"].astype(object) if "decisao" in df else None
+df.loc[so_resultado, "decisao"] = df.loc[so_resultado, "inteiro_teor"]
+df.loc[so_resultado, "inteiro_teor"] = None
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com o parágrafo em `inteiro_teor`: colete numa pasta
+nova ou use a receita acima, que serve também à tabela com páginas dos dois
+tipos.
+
 ### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
 
 O filtro `tipo` do TJRO escolhe os documentos: `EMENTA`, `ACÓRDÃO`,
@@ -1307,7 +1343,7 @@ servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 
 | Tribunal | Filtro removido | O que fazer |
 | --- | --- | --- |
-| TJBA `cjsg` | `tipo_decisoes_monocraticas` | `tipo_acordaos=False` traz só as monocráticas; o padrão traz só os acórdãos |
+| TJBA `cjsg` | `tipo_decisoes_monocraticas` | `tipo_acordaos=False` traz só o que o portal rotula de monocrática; o padrão traz os acórdãos e as decisões do SAJ e, sem termo de busca, também as monocráticas do PJe |
 | TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
 | TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
 | TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
@@ -1869,8 +1905,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
-  - `baixar_acordaos` do TJGO, do TJMG, do TJPR, do TJRJ, do TJSC, do TJTO e
-    do TRF3;
+  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPR, do TJRJ, do
+    TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -1903,7 +1939,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJGO, do TJMG, do TJPR,
+    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPR,
     do TJRJ, do TJSC, do TJTO e do TRF3,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
@@ -2311,7 +2347,7 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, e `baixar_acordaos` no TJGO, no TJMG, no TJPR,
+  tribunais do eSAJ, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPR,
   no TJRJ, no TJSC, no TJTO e no TRF3;
 - os métodos em lote do JusBR e do PDPJ.
 
@@ -2549,6 +2585,22 @@ aviso.
   seus advogados, e metade deles com o relatório. Trate a coluna como o
   texto da decisão e procure a ementa dentro dela se a análise precisar só
   dessa parte. Os filtros de data são de publicação (`data_publicacao_*`).
+- **`inteiro_teor` só vem preenchida quando a API entrega o texto inteiro.**
+  O critério é o sistema de onde a decisão veio (o campo `source` da API),
+  conferido em 24/12/2026 contra o documento que o portal serve:
+
+  | Sistema | Decisões | `ementa` | `inteiro_teor` |
+  | --- | --- | --- | --- |
+  | Projudi | Turmas Recursais | a decisão inteira | a decisão inteira |
+  | SAJ | Câmaras, até 2021 | só a ementa | a decisão inteira |
+  | PJe, monocráticas | desde 2020 | a decisão inteira | a decisão inteira |
+  | PJe, acórdãos | Câmaras e, em 2026, Turmas Recursais | cabeçalho, ementa e acórdão | `None` |
+
+  Para os acórdãos do PJe, `baixar_acordaos(df)` baixa o documento com o
+  relatório e o voto: `df[df["inteiro_teor"].isna()]` são as linhas que
+  precisam dele. O arquivo é HTML no PJe, HTML, PDF ou DOC no Projudi e PDF
+  no SAJ. As monocráticas do PJe não têm `hash` nem arquivo, e saem com
+  `motivo_falha="entrada_invalida"`.
 - **A mesma decisão duas vezes, e outra faltando.** O portal desempata de
   um jeito diferente a cada pedido as decisões publicadas no mesmo dia, e
   não aceita outra ordenação além de `dataPublicacao` e `relevancia`. A

@@ -3,12 +3,14 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import Field, field_validator
+import pandas as pd
+from pydantic import ConfigDict, Field, field_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -46,7 +48,9 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     turmas_recursais: bool = True
     tipo_acordaos: bool = Field(
         default=True,
-        description="``False`` traz só as decisões monocráticas, que o portal não mistura aos acórdãos.",
+        description="``False`` traz só o que o portal rotula de ``DECISAO_MONOCRATICA`` em ``tipo_decisao``. O padrão "
+        "traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, "
+        "também as monocráticas do PJe.",
     )
     # Valores do seletor "Ordenar por" do portal; outro valor dá erro interno no GraphQL.
     ordenado_por: OrdenadoPor = "dataPublicacao"
@@ -73,3 +77,19 @@ class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe_id: str | int | None = None
     tipo_decisao: str | None = None
     hash: str | None = None
+    inteiro_teor: str | None = None
+
+
+class InputBaixarAcordaosTJBA(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJBAScraper.baixar_acordaos`."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosTJBA(OutputCJSGTJBA):
+    """Colunas de :meth:`TJBAScraper.baixar_acordaos`: as do :class:`OutputCJSGTJBA`, o arquivo e o motivo."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None

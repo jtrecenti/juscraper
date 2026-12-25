@@ -3,13 +3,21 @@
 Run from repo root::
 
     python -m tests.fixtures.capture.tjba
+
+Só as decisões inteiras, sem corte, e os documentos do ``baixar_acordao``::
+
+    python -m tests.fixtures.capture.tjba --inteiro-teor
 """
 import logging
+import sys
+import time
 
 import requests
 
+from juscraper.courts.tjba.acordao import INTEIRO_TEOR_URL
 from juscraper.courts.tjba.download import FILTER_QUERY, RELATORES_QUERY
 
+from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
@@ -17,7 +25,7 @@ logger = logging.getLogger(__name__)
 BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
 
-def _payload(pesquisa: str, page_number: int, items_per_page: int = 10) -> dict:
+def _payload(pesquisa: str, page_number: int, items_per_page: int = 10, **filtros: object) -> dict:
     return {
         "operationName": "filter",
         "variables": {
@@ -32,6 +40,7 @@ def _payload(pesquisa: str, page_number: int, items_per_page: int = 10) -> dict:
                 "tipoAcordaos": True,
                 "tipoDecisoesMonocraticas": True,
                 "ordenadoPor": "dataPublicacao",
+                **filtros,
             },
             "pageNumber": page_number,
             "itemsPerPage": items_per_page,
@@ -52,6 +61,40 @@ def capture_relatores(session: requests.Session, dest) -> None:
     _capture(session, dest, {"query": RELATORES_QUERY}, "relatores.json")
 
 
+#: Uma decisão de cada sistema de origem (``source``): arquivo -> número do processo (24/12/2026).
+DECISOES = {
+    # PJe: a API só traz a ementa e o acórdão.
+    "decisao_pje.json": "0087073-90.2003.8.05.0001",
+    # Projudi, Turma Recursal.
+    "decisao_projudi.json": "0178822-32.2019.8.05.0001",
+    # SAJ: acórdão de Câmara que o portal rotula de monocrática.
+    "decisao_saj.json": "0000725-61.2008.8.05.0141/50000",
+    # Monocrática do PJe, sem ``hash``.
+    "decisao_pje_mono.json": "8000359-92.2017.8.05.0035",
+}
+#: Os documentos do botão "Inteiro Teor": arquivo -> ``hash``.
+DOCUMENTOS = {
+    "documento_pje.html": "d564449a-8d42-3a18-aede-2112a7559e7a",
+    "documento_projudi.html": "0302ca2c-71b9-3f29-bb3e-ded801720fea",
+}
+
+
+def capturar_inteiro_teor(session: requests.Session, dest) -> None:
+    """Grava as buscas de :data:`DECISOES` e os documentos de :data:`DOCUMENTOS`, sem corte."""
+    for filename, processo in DECISOES.items():
+        # O acórdão do SAJ escreve "MUNICIPÍO DE JEQUIÉ", que o extrator não reconhece como ente público.
+        with lote_pseudonimizado(ignorar=("MUNICIPÍO", "JEQUIÉ")):
+            # Sem termo, a busca traz também a monocrática do PJe.
+            _capture(session, dest, _payload("", 0, numeroRecurso=processo), filename)
+        time.sleep(1)
+    for filename, hash_ in DOCUMENTOS.items():
+        response = session.get(f"{INTEIRO_TEOR_URL}{hash_}", timeout=60)
+        response.raise_for_status()
+        dump(dest / filename, response.content)
+        logger.info("[tjba] wrote %s (bytes=%s)", filename, len(response.content))
+        time.sleep(1)
+
+
 def main() -> None:
     """Capture cjsg GraphQL samples for TJBA."""
     dest = samples_dir_for("tjba", "cjsg")
@@ -65,8 +108,12 @@ def main() -> None:
     # pageNumber 900 de uma busca com 65 páginas: além do total, dentro do teto de 10.000.
     _capture(session, dest, _payload("enfiteuse laudêmio", 900), "alem_do_total.json")
     capture_relatores(session, dest)
+    capturar_inteiro_teor(session, dest)
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if "--inteiro-teor" in sys.argv[1:]:
+        capturar_inteiro_teor(sessao_de_captura(), samples_dir_for("tjba", "cjsg"))
+    else:
+        main()

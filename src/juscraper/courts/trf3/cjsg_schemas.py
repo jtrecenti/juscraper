@@ -201,6 +201,7 @@ class OutputCJSGTRF3(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     relator_acordao: str | None = None
     meio_publicacao: str | None = None
+    decisao: str | None = None
     inteiro_teor: str | None = None
     url_inteiro_teor: str | None = None
     base: str | None = None
