@@ -33,7 +33,17 @@ from juscraper.core.exceptions import (
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RequestPolicy
 from tests._helpers import avisos_de_falha, load_sample, perfis_efetivos, timeout_enviado, urls_enviadas
-from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, OUTRO_CNJ, PROC, PROC_CNJ, _mk_scraper
+from tests.pdpj._raspador import (
+    ID_INVALIDO,
+    METODOS_DE_LISTA,
+    OUTRO,
+    OUTRO_CNJ,
+    PROC,
+    PROC_CNJ,
+    PROCESSO_INEXISTENTE,
+    SEM_REGISTROS,
+    _mk_scraper,
+)
 
 
 def _mock(path: str, status: int = 200, body: str | bytes | Exception = "", content_type: str = "application/json"):
@@ -654,6 +664,41 @@ def test_texto_e_binario_falhando_com_motivos_diferentes():
     assert "2 download(s) de documento falharam" in mensagem
     assert "doc-a, texto: http_404" in mensagem
     assert "doc-a, binario: retry_esgotado_500" in mensagem
+
+
+@pytest.mark.parametrize(
+    ("status", "corpo", "motivo"),
+    [
+        (404, SEM_REGISTROS, "nao_encontrado"),
+        (404, PROCESSO_INEXISTENTE, "nao_encontrado"),
+        (404, "<html>Not Found</html>", "http_404"),
+        (400, ID_INVALIDO, "entrada_invalida"),
+        (400, json.dumps({"code": 400, "message": "Requisição inválida"}), "http_400"),
+    ],
+    ids=["sem_registros", "processo_inexistente", "404_sem_mensagem", "id_invalido", "400_com_outra_mensagem"],
+)
+@responses.activate
+def test_motivo_do_documento_sai_do_corpo(status, corpo, motivo):
+    _mock(f"/processos/{PROC}/documentos/doc-a/texto", status=status, body=corpo)
+    _mock(f"/processos/{PROC}/documentos/doc-a/binario", status=status, body=corpo)
+
+    with pytest.warns(UserWarning, match=f"texto: {motivo}.*binario: {motivo}") as avisos:
+        out = _mk_scraper().download_documents(_docs_df(), with_binary=True)
+
+    assert out.iloc[0]["motivo_falha"] == motivo
+    sinal = "nao_encontrado: a API respondeu 404 com a mensagem de que não há registro do documento ou "
+    assert (sinal in str(avisos[0].message)) is (motivo == "nao_encontrado")
+
+
+@responses.activate
+def test_falha_passageira_do_binario_vence_o_texto_nao_encontrado():
+    _mock(f"/processos/{PROC}/documentos/doc-a/texto", status=404, body=SEM_REGISTROS)
+    _mock(f"/processos/{PROC}/documentos/doc-a/binario", status=403)
+
+    with pytest.warns(UserWarning, match="texto: nao_encontrado.*binario: http_403"):
+        out = _mk_scraper().download_documents(_docs_df(), with_binary=True)
+
+    assert out.iloc[0]["motivo_falha"] == "http_403"
 
 
 @responses.activate

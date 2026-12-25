@@ -59,7 +59,7 @@ from .falhas_processo import (
 )
 from .padrao import padronizar_cpopg
 from .schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj
-from .vinculos_parse import vinculos_do_processo
+from .vinculos_parse import linhas_das_paginas_do_cpopg, vinculos_do_processo
 
 if TYPE_CHECKING:
     from .recaptcha import RecaptchaDoCpopg
@@ -385,7 +385,11 @@ class EsajCpopgScraper(EsajSearchScraper):
         # Os vínculos estão na página do processo; as movimentações custariam pedidos a mais.
         consulta = InputCPOPGDownloadEsaj(id_cnj=inp.processos, baixar_movimentacoes=False)
         return self._vinculos_do_grau(
-            inp, "cpopg", functools.partial(vinculos_do_processo, tribunal=self.TRIBUNAL_NAME),
+            inp, "cpopg",
+            functools.partial(
+                vinculos_do_processo, tribunal=self.TRIBUNAL_NAME, fonte="cpopg",
+                linhas_das_paginas=linhas_das_paginas_do_cpopg,
+            ),
             lambda pasta, na_retomada: self._baixar_cpopg(consulta, pasta, na_retomada=na_retomada),
         )
 

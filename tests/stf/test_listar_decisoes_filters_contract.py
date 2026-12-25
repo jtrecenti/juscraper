@@ -32,7 +32,13 @@ def stf():
 @responses.activate
 def test_todos_os_filtros_chegam_ao_corpo(stf, mocker):
     mocker.patch("time.sleep")
-    _add_no_results(pesquisa=PESQUISA, pagina=1, tamanho_pagina=100, **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD})
+    _add_no_results(
+        pesquisa=PESQUISA,
+        pagina=1,
+        tamanho_pagina=100,
+        incluir_inteiro_teor=True,
+        **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD},
+    )
 
     stf.listar_decisoes(PESQUISA, paginas=1, tamanho_pagina=100, **TODOS_OS_FILTROS)
 

@@ -12,11 +12,10 @@ import numpy as np
 import pandas as pd
 
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
-from ...core.failures import descrever_erro
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...schemas import InputVinculos
 from ...utils.consulta_padrao import Padronizar
-from ...utils.pagination import e_pasta_de_retomada, levantar_coleta_parcial, tabela_da_retomada
+from ...utils.pagination import e_pasta_de_retomada, tabela_da_retomada
 from ...utils.pagination.retomada import (
     Retomada,
     recusar_diretorio_com_retomada,
@@ -40,9 +39,10 @@ from .._esaj.schemas import InputCJSGEsajBase
 from .._esaj.vinculos_parse import vinculos_do_processo
 from .cposg_download import baixar_cposg
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
+from .duas_consultas import somar_a_segunda, subpasta
 from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
 from .eproc.parse import Endpoint
-from .eproc.raspador import ChamadaPublica, EprocTJSPMixin, subpasta
+from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
 from .padrao import padronizar_cposg
 from .schemas import InputCJPGTJSP, InputCJSGTJSP, InputCPOSGTJSP
@@ -796,21 +796,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         try:
             cpopg = self._vinculos_do_cpopg(cpopg_inp)
         except ColetaParcialError as erro:
-            erro.ajustar_resultado(lambda linhas: juntar_graus(inp.processos, linhas, _gravados(cposg_inp.retomada)))
+            erro.ajustar_resultado(lambda linhas: juntar_graus(inp.processos, linhas, self._gravados(cposg_inp)))
             raise
-        try:
-            cposg = self._vinculos_do_cposg(cposg_inp)
-        except ColetaParcialError as erro:
-            erro.ajustar_resultado(lambda linhas: juntar_graus(inp.processos, cpopg, linhas))
-            raise
-        except Exception as exc:
-            mensagem = (
-                f"TJSP: a consulta de 1º grau do vinculos terminou, e a de 2º parou ({descrever_erro(exc)}). As linhas "
-                "do 1º grau vão no atributo .resultado; com retomada=, a repetição consulta só o que falta."
-            )
-            levantar_coleta_parcial(lambda _: cpopg, [cpopg], exc, lambda: mensagem)
-            raise
-        return juntar_graus(inp.processos, cpopg, cposg)
+        return somar_a_segunda(
+            cpopg, lambda: self._vinculos_do_cposg(cposg_inp), lambda cposg: juntar_graus(inp.processos, cpopg, cposg),
+            "a consulta de 1º grau do vinculos terminou, e a de 2º parou", "1º grau",
+        )
 
     def _vinculos_do_cposg(self, inp: InputVinculos) -> pd.DataFrame:
         """A tabela do :meth:`vinculos` com o que a consulta de 2º grau traz."""
@@ -824,12 +815,13 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             ),
         )
 
-
-def _gravados(pasta: str | Path | None) -> pd.DataFrame:
-    """As linhas do ``vinculos`` que uma chamada anterior deixou na subpasta de um grau; vazia sem ela."""
-    if pasta is None or not e_pasta_de_retomada(pasta):
-        return tabela_de_vinculos([])
-    return tabela_da_retomada(str(pasta), lambda _: tabela_de_vinculos([]), tribunal="TJSP", metodo="vinculos")
+    def _gravados(self, inp: InputVinculos) -> pd.DataFrame:
+        """As linhas que uma chamada anterior deixou na pasta de um grau; vazia sem ela."""
+        if inp.retomada is None or not e_pasta_de_retomada(inp.retomada):
+            return tabela_de_vinculos([])
+        return tabela_da_retomada(
+            str(inp.retomada), lambda _: tabela_de_vinculos([]), tribunal=self.TRIBUNAL_NAME, metodo="vinculos",
+        )
 
 
 __all__ = ["QueryTooLongError", "TJSPScraper"]

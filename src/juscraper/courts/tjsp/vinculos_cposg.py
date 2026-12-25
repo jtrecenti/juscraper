@@ -20,7 +20,7 @@ from ...core.tabelas import juntar_tabelas
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo
 from .._esaj.cpopg_parse import codigo_do_link, registros_da_tabela
 from .._esaj.falhas_processo import chave_do_registro, cnjs_unicos
-from .._esaj.secoes import tabela_da_secao
+from .._esaj.secoes import tabela_da_secao, texto_da_celula
 from .._esaj.vinculos_parse import RESULTADO_DA_BUSCA, cnj_do_texto, diz_que_nao_ha, ler_paginas
 from .cposg_parse import cabecalho_da_pagina, linhas_da_primeira_instancia, tabelas_de_detalhe
 
@@ -65,8 +65,9 @@ def juntar_graus(processos: list, cpopg: pd.DataFrame, cposg: pd.DataFrame) -> p
     """As linhas dos dois graus na ordem de ``processos``, as do ``cpopg`` antes das do ``cposg`` em cada número."""
     ordem = {chave_do_registro(numero): posicao for posicao, numero in enumerate(cnjs_unicos(processos))}
     tabela = juntar_tabelas([cpopg, cposg], cpopg)
-    posicoes = [ordem[chave_do_registro(numero)] for numero in tabela["id_cnj"]]
-    return tabela.iloc[sorted(range(len(posicoes)), key=posicoes.__getitem__)].reset_index(drop=True)
+    return tabela.sort_values(
+        "id_cnj", key=lambda numeros: numeros.map(chave_do_registro).map(ordem), kind="stable", ignore_index=True,
+    )
 
 
 def falhas_dos_graus(tabela: pd.DataFrame) -> dict[str, str]:
@@ -93,11 +94,9 @@ def linhas_das_paginas(arquivos: list[Path], consulta: dict[str, Any]) -> list[d
     """As linhas de um número, das páginas que a busca do ``cposg`` trouxe, para ``vinculos_do_processo``."""
     paginas, recusadas = ler_paginas(arquivos, _ler_pagina)
     vinculos = _vinculos_das_paginas(paginas, consulta["id_cnj"])
-    falhas = [linha_sem_informacao(consulta, MOTIVO_RESPOSTA_INESPERADA)] if recusadas else []
-    if falhas and not vinculos:
-        return falhas
-    nao_ha = all(_declara_que_nao_ha(pagina.doc) for pagina in paginas)
-    return linhas_do_processo(consulta, vinculos, sem_vinculo=nao_ha) + falhas
+    nao_ha = not vinculos and all(_declara_que_nao_ha(pagina.doc) for pagina in paginas)
+    falha = linha_sem_informacao(consulta, MOTIVO_RESPOSTA_INESPERADA) if recusadas else None
+    return linhas_do_processo(consulta, vinculos, sem_vinculo=nao_ha, falha=falha)
 
 
 def _ler_pagina(arquivo: Path) -> _Pagina:
@@ -117,12 +116,17 @@ def _ler_pagina(arquivo: Path) -> _Pagina:
 def _origens(doc: HtmlElement) -> list[_Origem]:
     origens = []
     for celula, *_ in linhas_da_primeira_instancia(tabelas_de_detalhe(doc)):
-        texto = " ".join(element_text(celula, " ").split())
-        numero = cnj_do_texto(texto) or texto.replace(_MARCA_DE_PRINCIPAL, "").strip(" -")
+        texto = texto_da_celula(celula)
+        numero = _numero_da_celula(texto)
         if numero:
             codigo = codigo_do_link(css_first(celula, _LINK_DO_PROCESSO))
             origens.append(_Origem(numero, codigo, _MARCA_DE_PRINCIPAL in texto))
     return origens
+
+
+def _numero_da_celula(texto: str) -> str:
+    """O CNJ de ``texto`` ou, sem ele, o número antigo como a página o escreve; vazio sem nenhum."""
+    return cnj_do_texto(texto) or texto.replace(_MARCA_DE_PRINCIPAL, "").strip(" -")
 
 
 def _vinculos_das_paginas(paginas: list[_Pagina], id_cnj: str) -> _Vinculos:
@@ -159,23 +163,25 @@ def _comecou_no_tribunal(id_cnj: str) -> bool:
 
 def _da_busca(pagina: _Pagina, id_cnj: str) -> dict[str, Any]:
     """O recurso que a busca do número trouxe."""
-    principais = {numero for numero, _ in pagina.principais} - {None}
-    if principais:
-        # O incidente de outro recurso (os embargos de um agravo) é dele, mesmo com o pedido na 1ª instância.
-        aponta_o_pedido = id_cnj in principais or pagina.numero == id_cnj
-    else:
-        aponta_o_pedido = pagina.numero == id_cnj or any(
-            _mesmo_numero(origem.numero, id_cnj) and _e_a_principal(origem, pagina.origens)
-            for origem in pagina.origens
-        )
     return {
-        "sentido": "derivado" if aponta_o_pedido else "relacionado",
+        "sentido": "derivado" if pagina.numero == id_cnj or _aponta(pagina, id_cnj) else "relacionado",
         "processo_vinculado": pagina.numero,
         # O nome do arquivo é ``<cnj limpo>_cd_processo_<cdProcesso>.html``.
         "id_vinculado": pagina.arquivo.stem.partition("_cd_processo_")[2] or None,
         "classe": pagina.classe,
         "relacao": RESULTADO_DA_BUSCA,
     }
+
+
+def _aponta(pagina: _Pagina, id_cnj: str) -> bool:
+    """Se a página dá ``id_cnj`` como o principal dela."""
+    principais = {numero for numero, _ in pagina.principais} - {None}
+    if principais:
+        # O incidente de outro recurso (os embargos de um agravo) é dele, mesmo com o pedido na 1ª instância.
+        return id_cnj in principais
+    return any(
+        _mesmo_numero(origem.numero, id_cnj) and _e_a_principal(origem, pagina.origens) for origem in pagina.origens
+    )
 
 
 def _e_a_principal(origem: _Origem, origens: list[_Origem]) -> bool:
@@ -251,8 +257,7 @@ def _apensos(pagina: _Pagina, id_cnj: str) -> _Vinculos:
     registros = registros_da_tabela(tabela_da_secao(pagina.doc, _APENSOS), str(pagina.arquivo), "apensos", colunas)
     vinculos = []
     for registro, linha in registros:
-        texto = registro.get("n_processo") or ""
-        numero = cnj_do_texto(texto) or texto.strip(" -")
+        numero = _numero_da_celula(registro.get("n_processo") or "")
         if numero and not _mesmo_numero(numero, id_cnj):
             vinculos.append({
                 "sentido": "relacionado",

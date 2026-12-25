@@ -414,5 +414,5 @@ PONTOS: dict[str, Ponto] = {
     "courts/tjrr/download.py:_BaixarPdfs.__call__": Ponto(esperado_sem_encerramento, _pdf_da_monocratica_do_tjrr),
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
     "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),
-    "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._juntar_com_o_esaj": Ponto(esperado_na_pagina, _ambos_no_tjsp),
+    "courts/tjsp/duas_consultas.py:somar_a_segunda": Ponto(esperado_na_pagina, _ambos_no_tjsp),
 }
