@@ -14,15 +14,18 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
+from typing import Any
 
 import requests
 
 from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
-from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
+from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_ACORDAO, EntradaInvalidaError, ErroComMotivo
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
 
+from .documento import pedido_do_documento
 from .download import BASE
 
 logger = logging.getLogger("juscraper.tjmg")
@@ -55,6 +58,33 @@ class AcordaoNaoEncontradoError(InteiroTeorIndisponivelError):
     motivo = MOTIVO_NAO_ENCONTRADO
 
 
+class MonocraticaSemAcordaoError(ErroComMotivo):
+    """A linha da busca é de decisão monocrática, que não tem acórdão; no lote, ``sem_acordao``."""
+
+    motivo = MOTIVO_SEM_ACORDAO
+
+
+_BASES_SEM_ACORDAO = ("monocraticas", "vice_presidencia")
+
+
+def recusar_monocratica(baixar: Callable[[Any], str]) -> Callable[[object], str]:
+    """``baixar`` só para as linhas com arquivo, pela coluna ``base`` do ``cjsg``, quando a tabela a tem.
+
+    Raises:
+        MonocraticaSemAcordaoError: A linha é das monocráticas ou da Vice-Presidência.
+    """
+
+    def baixar_acordao(linha: object) -> str:
+        base = texto_da_celula(getattr(linha, "base", None))
+        if base in _BASES_SEM_ACORDAO:
+            raise MonocraticaSemAcordaoError(
+                f"TJMG: linha da base {base!r}, sem acórdão; o texto da decisão está no inteiro_teor da busca."
+            )
+        return baixar(linha)
+
+    return baixar_acordao
+
+
 def id_da_linha(valor: object) -> str:
     """O ``id_acordao`` da busca, conferido.
 
@@ -62,10 +92,11 @@ def id_da_linha(valor: object) -> str:
         EntradaInvalidaError: Célula vazia ou fora da forma da coluna.
     """
     texto = texto_da_celula(valor)
-    if texto is None or not _ID.fullmatch(texto):
+    if texto is None or not (_ID.fullmatch(texto) or pedido_do_documento(texto)):
         raise EntradaInvalidaError(
             f"TJMG: id_acordao {valor!r} fora da forma da coluna id_acordao do cjsg (seis números separados por "
-            "hífen, como 24-1-0-506095-1-0). O número do processo não serve."
+            "hífen, como 24-1-0-506095-1-0, ou o código do arquivo das turmas recursais). O número do processo não "
+            "serve."
         )
     return texto
 
@@ -98,4 +129,5 @@ LOTE_ACORDAOS = DownloadEmLote(
     # O id antes do processo, que é o mesmo nos acórdãos de um recurso.
     rotulo=lambda linha: rotulo_da_linha(linha, "id_acordao", "processo"),
     sinal_nao_encontrado=_SEM_ACORDAO,
+    opcionais=("base",),
 )

@@ -11,7 +11,7 @@ import shutil
 import tempfile
 import warnings
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from numbers import Number
 from pathlib import Path
 from typing import Any
@@ -352,8 +352,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "dwr_validate.txt": "resposta DWR da validação do captcha, lida no download",
             "espelho_acordao.html": "página de um acórdão, com o botão que leva ao PDF de baixar_acordao",
             "acordao_nao_encontrado.html": "resposta de baixar_acordao à chave que o portal não conhece",
+            "form_turmas_recursais.html": "formulário de busca, não chega ao parser",
         },
     ),
+    ("tjmg", "cjpg"): Leitura(ignorar={"dwr_varas.txt": "resposta DWR com os órgãos de uma comarca, lida no download"}),
     ("tjmg", "cposg"): Leitura(
         _resultado_tjmg,
         ignorar={
@@ -564,6 +566,15 @@ LEITURAS |= {
     for sigla, endpoint in OUTPUT_SCHEMAS
     if (lote := lote_do_endpoint(raspadores()[sigla], endpoint)) and (sigla, lote.origem) in LEITURAS
 }
+
+_SEM_ACORDAO = "decisão com o texto já na busca: a linha sai com sem_acordao e um aviso"
+_TJMG_ACORDAOS = LEITURAS[("tjmg", "baixar_acordaos")]
+LEITURAS[("tjmg", "baixar_acordaos")] = replace(
+    _TJMG_ACORDAOS,
+    ignorar={
+        **_TJMG_ACORDAOS.ignorar, "monocraticas.html": _SEM_ACORDAO, "vice_presidencia.html": _SEM_ACORDAO,
+    },
+)
 
 # Sem a conferência 2 (toda coluna declarada). Motivo obrigatório.
 SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {

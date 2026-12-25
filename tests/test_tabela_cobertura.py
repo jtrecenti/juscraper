@@ -138,7 +138,9 @@ def test_heranca_e_stubs_na_cobertura():
         "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJMG implementa cposg; o cpopg dele é stub.
-    assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]
+    assert grupos["tribunais"]["tjmg"] == [
+        "cposg", "cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas",
+    ]
     # TRF1 recebe o cpopg e o cposg da base ``_pje_api``.
     assert grupos["tribunais"]["trf1"] == ["cpopg", "cposg"]
     assert set(grupos["tribunais"]) | set(grupos["agregadores"]) == set(tabela_cobertura.REGISTRO)
@@ -161,7 +163,8 @@ def test_check_reprova_tabela_desatualizada(tmp_path, monkeypatch):
     texto = arquivo.read_text(encoding="utf-8")
     assert texto.startswith("antes\n")
     assert texto.endswith("\ndepois\n")
-    assert "| TJMG     | cposg, cjsg, baixar_acordao, baixar_acordaos |" in texto
+    baixados = "baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas"
+    assert f"| TJMG     | cposg, cjsg, cjpg, {baixados} |" in texto
     resumo = readme.read_text(encoding="utf-8")
     assert resumo.startswith("antes\n")
     assert resumo.endswith("\ndepois\n")

@@ -1,11 +1,11 @@
-"""Schemas do ``cjsg``, do ``baixar_acordaos`` e do ``cposg`` do TJMG."""
+"""Schemas do ``cjsg``, do ``cjpg``, dos downloads em lote e do ``cposg`` do TJMG."""
 from __future__ import annotations
 
 import datetime
 from typing import Annotated, Any, Literal
 
 import pandas as pd
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import AfterValidator, ConfigDict, Field, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
@@ -16,22 +16,65 @@ from ...schemas import (
     DiretorioMixin,
     NomeOuLista,
     NumeroDeProcessoConferido,
+    OutputCJPGBase,
     OutputCJSGBase,
     OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
     RetomadaMixin,
     SearchBase,
+    UmaDataSoMixin,
 )
-from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.cjsg import exigir_algum_criterio, informado
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
 
 #: Tamanhos do numero do ``cposg``: o CNJ (20) e o numero interno do TJMG (17).
 DIGITOS_TJMG = (17, 20)
 
+ModoBusca = Literal["todas", "qualquer", "frase"]
+"""Como o portal junta as palavras fora dos acórdãos: o "E", o "OU" e a "Frase exata" do formulário."""
+
+BaseCJSG = Literal["acordaos", "monocraticas", "vice_presidencia", "turmas_recursais", "turmas_recursais_pje"]
+"""As buscas de 2º grau e de turma recursal do portal, uma por formulário."""
+
+
+def _sem_branco(nome: str | None) -> str | None:
+    return nome if informado(nome) else None
+
+
+UmNome = Annotated[str | None, AfterValidator(_sem_branco)]
+"""O nome de um filtro que aceita um só; o texto em branco vale como ausente."""
+
+_BASES_COM_COMARCA = ("turmas_recursais", "turmas_recursais_pje")
+# Os filtros que só o formulário de acórdãos tem, fora do valor padrão.
+_SO_DOS_ACORDAOS = ("data_julgamento_inicio", "data_julgamento_fim", "classe", "assunto")
+
+
+def _exigir_termo(rotulo: str, pesquisa: str) -> None:
+    exigir_algum_criterio(rotulo, 'O portal recusa a busca sem termo ("Informe o(a) Palavra.").', pesquisa=pesquisa)
+
+
+def _exigir_comarca_do_orgao(orgao_julgador: object, comarca: object) -> None:
+    if informado(orgao_julgador) and not informado(comarca):
+        raise ValueError("orgao_julgador exige comarca: o portal só lista os órgãos depois de escolhida a comarca.")
+
 
 class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Filtros de :meth:`TJMGScraper.cjsg`; o download troca os nomes pelos códigos do formulário."""
 
+    base: BaseCJSG = Field(
+        default="acordaos",
+        description="Qual busca do portal: os acórdãos do 2º grau, as decisões monocráticas, as decisões da "
+        "Vice-Presidência, as das turmas recursais (quase nada desde 2023) ou as das turmas recursais no PJe. "
+        "Cada uma tem os seus filtros; o que ela não tem é recusado.",
+    )
+    modo_busca: ModoBusca = Field(
+        default="todas",
+        description="Fora dos acórdãos: ``todas`` as palavras, ``qualquer`` uma delas (não no PJe) ou a ``frase`` "
+        "exata.",
+    )
+    comarca: UmNome = Field(
+        default=None, description="Só nas turmas recursais: nome como no formulário, como ``Uberlândia``."
+    )
     pesquisar_por: Literal["ementa", "acordao"] = Field(
         default="ementa", description="``acordao`` busca no inteiro teor."
     )
@@ -41,12 +84,14 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     tamanho_pagina: Literal[10, 20, 50] = 10
     orgao_julgador: NomeOuLista = Field(
         default=None,
-        description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um.",
+        description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um. "
+        "Nas turmas recursais, um só, da ``comarca`` informada; as outras bases não o têm.",
     )
     relator: NomeOuLista = Field(
         default=None,
         description="Nome como no formulário ou na coluna ``relator``, com ou sem ``Des.(a)``, como "
-        "``Newton Teixeira Carvalho``; sem ``(JD Convocado)``, traz também a opção com ele.",
+        "``Newton Teixeira Carvalho``; sem ``(JD Convocado)``, traz também a opção com ele. "
+        "Fora dos acórdãos, um só, e o nome com mais de uma opção é recusado.",
     )
     classe: NomeOuLista = Field(
         default=None, description="Nome como no formulário e na coluna ``tipo_ato``, como ``Apelação Cível``."
@@ -58,7 +103,16 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     )
 
     @model_validator(mode="after")
-    def _exige_palavras(self) -> InputCJSGTJMG:
+    def _filtros_da_base(self) -> InputCJSGTJMG:
+        if self.base == "acordaos":
+            self._conferir_acordaos()
+        else:
+            self._conferir_outra_base()
+        return self
+
+    def _conferir_acordaos(self) -> None:
+        if informado(self.comarca) or self.modo_busca != "todas":
+            raise ValueError("comarca e modo_busca não existem na busca de acórdãos; veja base=.")
         # Sondagem de 30/11/2026: sem palavras, o captcha valida e a busca volta
         # ao formulario com "Informe o(a) Criterio de pesquisa "palavras". ...
         # * pelo menos um dos campos e obrigatorio."; as datas nao estao no grupo.
@@ -72,7 +126,31 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
             orgao_julgador=self.orgao_julgador,
             relator=self.relator,
         )
-        return self
+
+    def _filtros_que_a_base_nao_tem(self) -> list[str]:
+        ausentes = _SO_DOS_ACORDAOS + (() if self.base in _BASES_COM_COMARCA else ("comarca", "orgao_julgador"))
+        fora_do_padrao = [
+            nome
+            for nome, padrao in (("pesquisar_por", "ementa"), ("order_by", "2"))
+            if str(getattr(self, nome)) != padrao
+        ]
+        return [nome for nome in ausentes if informado(getattr(self, nome))] + fora_do_padrao
+
+    def _conferir_outra_base(self) -> None:
+        base = self.base
+        _exigir_termo(f"TJMG cjsg, base={base!r}", self.pesquisa)
+        if recusados := self._filtros_que_a_base_nao_tem():
+            datas = " A data que o portal filtra nela é a de publicação: use data_publicacao_*."
+            raise ValueError(
+                f"a busca de base={base!r} não tem {', '.join(recusados)}."
+                + (datas if any(nome.startswith("data_") for nome in recusados) else "")
+            )
+        varios = [nome for nome in ("relator", "orgao_julgador") if len(getattr(self, nome) or ()) > 1]
+        if varios:
+            raise ValueError(f"a busca de base={base!r} aceita um nome só em {', '.join(varios)}.")
+        _exigir_comarca_do_orgao(self.orgao_julgador, self.comarca)
+        if base == "turmas_recursais_pje" and self.modo_busca == "qualquer":
+            raise ValueError("a busca das turmas recursais no PJe não tem modo_busca='qualquer'.")
 
 
 class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
@@ -84,6 +162,52 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     proc_ano: str | None = None
     proc_numero: str | None = None
     id_acordao: str | None = None
+    inteiro_teor: str | None = None
+    tipo_documento: str | None = None
+    base: str | None = None
+
+
+class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):
+    """Filtros de :meth:`TJMGScraper.cjpg`; as duas datas filtram a publicação, a única que o portal filtra."""
+
+    modo_busca: ModoBusca = Field(
+        default="todas", description="``todas`` as palavras, ``qualquer`` uma delas ou a ``frase`` exata."
+    )
+    tamanho_pagina: Literal[10, 20, 50] = 10
+    comarca: UmNome = Field(default=None, description="Nome como no formulário, como ``Uberlândia``.")
+    orgao_julgador: UmNome = Field(
+        default=None, description="Nome da vara como no formulário, depois de escolhida a ``comarca``, que ele exige."
+    )
+    relator: UmNome = Field(default=None, description="Nome do juiz como no formulário ou na coluna ``relator``.")
+
+    @model_validator(mode="after")
+    def _criterios(self) -> InputCJPGTJMG:
+        _exigir_termo("TJMG cjpg", self.pesquisa)
+        _exigir_comarca_do_orgao(self.orgao_julgador, self.comarca)
+        return self
+
+
+class OutputCJPGTJMG(OutputCJPGBase, OutputDataPublicacaoMixin):
+    """Colunas de :meth:`TJMGScraper.cjpg`; a lista do portal não traz o texto, a classe, o assunto nem a vara."""
+
+    processo_interno: str | None = None
+    tipo_documento: str | None = None
+    id_sentenca: str | None = None
+
+
+class InputBaixarSentencasTJMG(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJMGScraper.baixar_sentencas`."""
+
+    cjpg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarSentencasTJMG(OutputCJPGTJMG):
+    """Colunas de :meth:`TJMGScraper.baixar_sentencas`: as do :class:`OutputCJPGTJMG`, o arquivo e o motivo."""
+
+    caminho_sentenca: str | None = None
+    motivo_falha: str | None = None
 
 
 class InputBaixarAcordaosTJMG(DiretorioMixin, RetomadaMixin):

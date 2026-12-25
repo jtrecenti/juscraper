@@ -130,7 +130,7 @@ CAPTCHA_CJSG = PortalCaptcha(BASE, _corpo_dwr_cjsg, PERFIL_CJSG)
 """Captcha da jurisprudência (``www5``), validado por DWR 2."""
 
 
-def _jsessionid(session: requests.Session) -> str:
+def jsessionid(session: requests.Session) -> str:
     """``JSESSIONID`` da jurisprudência, que o DWR 2 do ``www5`` exige no corpo.
 
     Lido pelo domínio: depois de um ``cposg``, a sessão guarda também o
@@ -152,9 +152,9 @@ _LISTAS_DO_FORMULARIO = {
     "assunto": ("listaAssunto", "assunto"),
 }
 # O prefixo com que a coluna ``relator`` traz o nome ("Des.(a) Newton Teixeira Carvalho").
-_PREFIXO_DO_RELATOR = re.compile(r"^\s*des\.?\s*\(a\)\s*", re.IGNORECASE)
+PREFIXO_DO_RELATOR = re.compile(r"^\s*des\.?\s*\(a\)\s*", re.IGNORECASE)
 # O sufixo do juiz de direito no nome do relator: "(JD)", "(JD Convocado)", "(JD 2G)".
-_SUFIXO_DO_JD = re.compile(r"\s*\(\s*jd\b[^)]*\)\s*$", re.IGNORECASE)
+SUFIXO_DO_JD = re.compile(r"\s*\(\s*jd\b[^)]*\)\s*$", re.IGNORECASE)
 
 
 def _opcoes(form: HtmlElement, filtro: str, caixa: str) -> Opcoes[str]:
@@ -174,7 +174,7 @@ def _opcoes(form: HtmlElement, filtro: str, caixa: str) -> Opcoes[str]:
         nome, codigo = " ".join(element_text(opt, " ").split()), opt.get("value") or ""
         if not (codigo and nome):
             continue
-        sem_sufixo = _SUFIXO_DO_JD.sub("", nome) if filtro == "relator" else nome
+        sem_sufixo = SUFIXO_DO_JD.sub("", nome) if filtro == "relator" else nome
         apelidos = (sem_sufixo,) if sem_sufixo != nome else ()
         atalhos = (nome.rsplit(">", 1)[-1],) if filtro == "assunto" and ">" in nome else ()
         opcoes.append(Opcao(nome, codigo, apelidos=apelidos, atalhos=atalhos))
@@ -184,7 +184,7 @@ def _opcoes(form: HtmlElement, filtro: str, caixa: str) -> Opcoes[str]:
 def _codigos(filtro: str, nomes: list[str], opcoes: Opcoes[str]) -> list[str]:
     """Os códigos das opções de ``nomes``; no ``relator``, o ``"Des.(a)"`` da coluna sai do nome."""
     if filtro == "relator":
-        nomes = [_PREFIXO_DO_RELATOR.sub("", nome) for nome in nomes]
+        nomes = [PREFIXO_DO_RELATOR.sub("", nome) for nome in nomes]
     return opcoes.valores(nomes)
 
 
@@ -263,8 +263,8 @@ def _na_codificacao_do_portal(params: Mapping[str, Parametro]) -> dict[str, byte
     }
 
 
-def _fetch_page(request_fn: RequestFn, params: dict) -> str:
-    resp = request_fn("GET", SEARCH_URL, params=_na_codificacao_do_portal(params), perfil=PERFIL_CJSG)
+def _fetch_page(request_fn: RequestFn, params: dict, *, url: str = SEARCH_URL) -> str:
+    resp = request_fn("GET", url, params=_na_codificacao_do_portal(params), perfil=PERFIL_CJSG)
     resp.encoding = CODIFICACAO
     return resp.text
 
@@ -277,34 +277,36 @@ def _validate_session(
     """Open the search form and validate the captcha in the current session.
 
     Usado quando a validacao expira no meio da paginacao (HTTP 401). A
-    abertura do ``cjsg`` faz os mesmos dois passos (:func:`_abrir_formulario`
-    e :func:`_validar_captcha`), com os nomes dos filtros resolvidos entre eles.
+    abertura do ``cjsg`` faz os mesmos dois passos (:func:`abrir_formulario`
+    e :func:`validar_captcha`), com os nomes dos filtros resolvidos entre eles.
     """
-    _abrir_formulario(request_fn)
-    _validar_captcha(request_fn, session, max_attempts=max_attempts)
+    abrir_formulario(request_fn)
+    validar_captcha(request_fn, session, max_attempts=max_attempts)
 
 
-def _validar_captcha(request_fn: RequestFn, session: requests.Session, max_attempts: int = 3) -> None:
+def validar_captcha(request_fn: RequestFn, session: requests.Session, max_attempts: int = 3) -> None:
     """Valida o captcha na sessão aberta pelo formulário.
 
     Raises:
         CaptchaEsgotadoError: O portal recusou o captcha nas ``max_attempts``
             tentativas (motivo ``captcha_esgotado``).
     """
-    exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=_jsessionid(session), max_attempts=max_attempts)
+    exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=jsessionid(session), max_attempts=max_attempts)
 
 
-def _abrir_formulario(request_fn: RequestFn) -> str:
+def abrir_formulario(request_fn: RequestFn) -> str:
     """Abre o formulário de busca, que abre a sessão do captcha, e devolve o HTML dele."""
     resp = exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
     resp.encoding = CODIFICACAO
     return resp.text
 
 
-def _fetch_page_revalidating(
+def fetch_page_revalidating(
     request_fn: RequestFn,
     session: requests.Session,
     params: dict,
+    *,
+    url: str = SEARCH_URL,
 ) -> str:
     """Fetch a result page, re-solving the captcha when the session expires.
 
@@ -313,7 +315,7 @@ def _fetch_page_revalidating(
     revalidamos o captcha na mesma sessao e repetimos a pagina.
     """
     return repetir_revalidando(
-        lambda: _fetch_page(request_fn, params),
+        lambda: _fetch_page(request_fn, params, url=url),
         lambda: _validate_session(request_fn, session),
     )
 
@@ -354,13 +356,13 @@ def cjsg_download(
     # Os nomes são resolvidos antes do captcha: o nome que não está no formulário não gasta a validação.
     @functools.cache
     def abrir_a_sessao() -> dict[str, list[str]]:
-        selecoes = _selecoes_dos_filtros(inp, _abrir_formulario(request_fn))
-        _validar_captcha(request_fn, session)
+        selecoes = _selecoes_dos_filtros(inp, abrir_formulario(request_fn))
+        validar_captcha(request_fn, session)
         return selecoes
 
     def pedir(pagina: int, total: int, extra: Mapping[str, Parametro]) -> str:
         params = {**_build_params(inp, pagina, total, abrir_a_sessao()), **extra}
-        return _fetch_page_revalidating(request_fn, session, params)
+        return fetch_page_revalidating(request_fn, session, params)
 
     @functools.cache
     def base() -> dict:

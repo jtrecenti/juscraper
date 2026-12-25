@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 
 import pandas as pd
 
-from ...core.download import baixar_pdf
+from ...core.download import COLUNA_CAMINHO_SENTENCA, baixar_pdf
 from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
 from .acordao import codigo_da_linha, so_do_esaj
@@ -25,9 +25,6 @@ from .pasta import pdf_pela_pasta
 from .schemas import InputBaixarSentencasEsaj
 
 logger = logging.getLogger("juscraper._esaj.sentenca")
-
-COLUNA_CAMINHO_SENTENCA = "caminho_sentenca"
-"""Coluna que :meth:`EsajSentencaScraper.baixar_sentencas` acrescenta."""
 
 COLUNAS_CODIGOS_SENTENCA = ("cd_processo", "cd_foro", "nm_alias", "cd_documento")
 """Colunas do cjpg que :meth:`EsajSentencaScraper.baixar_sentencas` lê, na ordem do atributo ``name``."""

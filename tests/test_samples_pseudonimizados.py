@@ -72,7 +72,7 @@ SEM_PESSOAS = {
     "tests/tj[a-z][a-z]/samples/documentos/redirecionamentos.json": "endereços da pasta digital",
     "tests/tjrj/samples/inteiro_teor/*.html": "páginas de erro do gedcacheweb",
     "tests/tjmg/samples/*/*.png": "imagem do captcha",
-    "tests/tjmg/samples/*/dwr_validate.txt": "resposta do captcha",
+    "tests/tjmg/samples/*/dwr_*.txt": "resposta do captcha e nomes das varas de uma comarca",
     "tests/tj[a-z][a-z]/samples/arvore/*.html": "árvores de classes, assuntos e varas",
     "tests/tj[a-z][a-z]/samples/pessoas/*.html": "listas de relatores e juízes do eSAJ, agentes públicos",
     "tests/tjgo/samples/inteiro_teor/*.html": "páginas de recusa e de erro do Projudi, sem dados de processo",

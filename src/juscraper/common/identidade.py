@@ -101,6 +101,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJRR", "cjsg"): {"diretorio": None},
     # O texto das decisões do TJPR, que entrou depois da 0.7.0.
     ("TJPR", "cjsg"): {"incluir_inteiro_teor": False},
+    # As outras buscas do TJMG, que só tinha a de acórdãos na 0.7.0.
+    ("TJMG", "cjsg"): {"base": "acordaos", "modo_busca": "todas", "comarca": None},
 }
 
 
