@@ -466,13 +466,14 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjmg.client.</span></span><span class="sig-name descname"><span class="pre">TJMGScraper</span></span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgDownloadScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG" title="juscraper.courts.tjmg.schemas.InputCJSGTJMG"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJMG</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgDownloadScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG" title="juscraper.courts.tjmg.schemas.InputCJSGTJMG"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJMG</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça de Minas Gerais.</p>
 <p>A busca de jurisprudência pede um captcha de 5 dígitos, que o raspador
 resolve com o <a class="reference external" href="https://github.com/jtrecenti/txtcaptcha">txtcaptcha</a>
 uma vez por sessão; o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> pede o mesmo captcha em parte do dia.
 Quando a validação expira (HTTP 401), o raspador resolve de novo e repete
-o pedido. Os perfis HTTP <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;cposg&quot;</span></code> repetem a requisição em
+o pedido. O <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> não pede captcha. Os perfis HTTP
+<code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cposg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> repetem a requisição em
 timeout, conexão derrubada e status 403, 429 e 5xx, que os portais dão de
 forma intermitente (#440); ajuste-os com <code class="docutils literal notranslate"><span class="pre">politica=</span></code>.</p>
 <dl class="py attribute">
@@ -509,21 +510,23 @@ forma intermitente (#440); ajuste-os com <code class="docutils literal notransla
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.perfis_http">
-<span class="sig-name descname"><span class="pre">perfis_http</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">RequestPolicy</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cjsg':</span> <span class="pre">RequestPolicy(timeout=(10,</span> <span class="pre">120),</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=True,</span> <span class="pre">retry_on_connection_error=True,</span> <span class="pre">expect_json=False),</span> <span class="pre">'cposg':</span> <span class="pre">RequestPolicy(timeout=(10,</span> <span class="pre">30),</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=True,</span> <span class="pre">retry_on_connection_error=True,</span> <span class="pre">expect_json=False)}</span></span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.perfis_http" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">perfis_http</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">RequestPolicy</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'acordao':</span> <span class="pre">RequestPolicy(timeout=(10,</span> <span class="pre">60),</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=True,</span> <span class="pre">retry_on_connection_error=True,</span> <span class="pre">expect_json=False),</span> <span class="pre">'cjsg':</span> <span class="pre">RequestPolicy(timeout=(10,</span> <span class="pre">120),</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=True,</span> <span class="pre">retry_on_connection_error=True,</span> <span class="pre">expect_json=False),</span> <span class="pre">'cposg':</span> <span class="pre">RequestPolicy(timeout=(10,</span> <span class="pre">30),</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=True,</span> <span class="pre">retry_on_connection_error=True,</span> <span class="pre">expect_json=False)}</span></span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.perfis_http" title="Link para esta definição">¶</a></dt>
 <dd><p>Prazo de conexao curto para o portal fora do ar falhar logo; leitura
 longa porque a busca do cjsg chega a demorar mais de um minuto.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.__init__" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.__init__" title="Link para esta definição">¶</a></dt>
 <dd><p>Cria o raspador.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, entre páginas do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e entre
-requisições do <code class="docutils literal notranslate"><span class="pre">cposg</span></code>.</p></li>
-<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;cposg&quot;</span></code>
+<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, entre páginas do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, entre
+requisições do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> e entre dois inteiros teores.</p></li>
+<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta de <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa um
+diretório temporário.</p></li>
+<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cposg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>
 (<code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>), como
 <code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">180,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
 </ul>
@@ -613,7 +616,9 @@ a sessão do captcha e pede a página 1.</p>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
 <dt>Uma linha por acórdão. O portal não traz o órgão julgador nem o assunto;</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo_interno</span></code>, <code class="docutils literal notranslate"><span class="pre">proc_ano</span></code> e <code class="docutils literal notranslate"><span class="pre">proc_numero</span></code> são números do
-sistema interno do TJMG.</p>
+sistema interno do TJMG. <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> é a chave do acórdão, que
+<a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a> recebe para baixar o inteiro teor: a busca só
+traz a <code class="docutils literal notranslate"><span class="pre">ementa</span></code>.</p>
 </dd>
 </dl>
 </p>
@@ -634,6 +639,100 @@ sistema interno do TJMG.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tjmg</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjmg"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2024-01-01"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao">
+<span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_acordao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o PDF do inteiro teor de um acórdão da busca.</p>
+<p>É o arquivo do botão “Inteiro Teor PDF” da página do acórdão, com a
+ementa, o relatório, os votos e a súmula, num pedido só e sem captcha. O
+PDF que já está no destino volta sem pedido.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>id_acordao</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> do <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>. O número do
+processo não serve: um recurso pode ter mais de um acórdão.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path" title="juscraper.courts.tjmg.client.TJMGScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
+PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_acordao&gt;.pdf</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> vazio ou fora da forma da
+    coluna; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+<li><p><strong>InteiroTeorIndisponivelError</strong> – O portal respondeu sem PDF; nada é
+    gravado. <code class="docutils literal notranslate"><span class="pre">AcordaoNaoEncontradoError</span></code>, a subclasse, quando ele
+    responde “Acórdão não encontrado.”.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Caminho do PDF gravado.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjmg</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjmg"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2025-01-01"</span><span class="p">,</span>
+<span class="gp">... </span>               <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"2025-01-31"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">baixar_acordao</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"id_acordao"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos">
+<span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o PDF do inteiro teor de cada linha da busca; ver <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
+<p>Um pedido por linha, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais do anterior. A
+falha de uma linha não interrompe o lote. A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> do
+<a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> começada antes de a coluna <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> existir não a
+traz nas páginas já gravadas: refaça a busca numa pasta nova.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code>.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path" title="juscraper.courts.tjmg.client.TJMGScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
+que baixada, e repetir a chamada pede só as que faltam, que
+falharam por motivo passageiro ou cujo arquivo não está mais no
+caminho gravado.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>pydantic.ValidationError</strong> – <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> que não é <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>, ou
+    <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de tipo errado; nada é pedido.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de outra tabela.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>As linhas da entrada com <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na falha) e</dt><dd><p><code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> (sem pedido),
+<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code> ou um motivo de rede de
+<code class="xref py py-data docutils literal notranslate"><span class="pre">MOTIVOS_FALHA</span></code>, num
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim. O primeiro <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> encerra o lote, e as linhas seguintes saem
+com ele, sem pedido.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjmg</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjmg"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2025-01-01"</span><span class="p">,</span>
+<span class="gp">... </span>               <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"2025-01-31"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"tjmg"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"tjmg_acordaos"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -780,11 +879,38 @@ falhando; sem motivo, está em segredo de justiça
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.download_path">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path" title="Link para esta definição">¶</a></dt>
+<dd><p>Diretório de download; sem caminho informado, um temporário criado na primeira leitura.</p>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.intervalo_entre_pedidos">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
 <dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
 <p>Um por instância, compartilhado entre threads; usado em
 <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.set_download_path">
+<span class="sig-name descname"><span class="pre">set_download_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.set_download_path" title="Link para esta definição">¶</a></dt>
+<dd><p>Define a pasta dos downloads.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta onde os <code class="docutils literal notranslate"><span class="pre">*_download</span></code> gravam os arquivos; com <code class="docutils literal notranslate"><span class="pre">None</span></code>,
+uma pasta temporária é criada no primeiro uso.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tse</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tse"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tse</span><span class="o">.</span><span class="n">set_download_path</span><span class="p">(</span><span class="s2">"dados/tse"</span><span class="p">)</span>
+</pre></div>
+</div>
 </dd></dl>
 
 </dd></dl>
@@ -821,7 +947,7 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f508420ec00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f8801e1ec00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -835,7 +961,7 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f508420ec00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f8801e1ec00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -849,7 +975,7 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f508420ec00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f8801e1ec00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -863,7 +989,7 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f508420ec00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f8801e1ec00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -873,6 +999,36 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.schemas.InputCJSGTJMG.model_post_init">
 <span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.model_post_init" title="Link para esta definição">¶</a></dt>
+<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
+<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
+<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjmg.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarAcordaosTJMG</span></span><a class="headerlink" href="#juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJMGScraper.baixar_acordaos()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG.cjsg">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pd.DataFrame</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG.cjsg" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG.model_post_init">
+<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG.model_post_init" title="Link para esta definição">¶</a></dt>
 <dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
 <p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
 <dl class="field-list simple">
@@ -904,7 +1060,7 @@ falhando; sem motivo, está em segredo de justiça
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f508423d8a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f8801e4d8a0&gt;</p></li>
 <li><p><strong>digitos</strong> = (17, 20)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1002,11 +1158,15 @@ falhando; sem motivo, está em segredo de justiça
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cjsg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.baixar_acordao()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.baixar_acordaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg_download"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cposg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cposg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cposg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cjsg_download()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.intervalo_entre_pedidos</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.set_download_path()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
@@ -1019,6 +1179,11 @@ falhando; sem motivo, está em segredo de justiça
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.classe"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.classe</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.assunto"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.assunto</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.model_post_init()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJMG</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJMG.cjsg</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJMG.model_post_init()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCPOSGTJMG"><code class="docutils literal notranslate"><span class="pre">InputCPOSGTJMG</span></code></a><ul>

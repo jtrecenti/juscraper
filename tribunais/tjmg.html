@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/tjmg.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TJMG: processo de 2ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador: O que dá..." />
-<meta name="description" content="O que o juscraper coleta do TJMG: processo de 2ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador: O que dá..." />
+<meta property="og:description" content="O que o juscraper coleta do TJMG: processo de 2ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado..." />
+<meta name="description" content="O que o juscraper coleta do TJMG: processo de 2ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado..." />
 
 <link rel="alternate" type="text/markdown" href="tjmg.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJMG: Tribunal de Justiça de Minas Gerais" href="../notebooks/tjmg.html"><link rel="prev" title="TJGO: Tribunal de Justiça de Goiás" href="../notebooks/tjgo.html">
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjmg-tribunal-de-justica-de-minas-gerais">
 <h1>TJMG: Tribunal de Justiça de Minas Gerais<a class="headerlink" href="#tjmg-tribunal-de-justica-de-minas-gerais" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJMG: processo de 2ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJMG: processo de 2ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjmg</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjmg"</span><span class="p">)</span>
@@ -486,8 +486,17 @@
   end
   S --&gt; G_processo
   G_processo --&gt; O_processo[/&quot;Tabela com os dados dos processos&quot;/]
+  subgraph G_arquivo[&quot;Baixar arquivos&quot;]
+    direction LR
+    M_baixar_acordao[&quot;&lt;b&gt;baixar_acordao&lt;/b&gt;&lt;br/&gt;PDF de um acórdão&quot;]
+    M_baixar_acordaos[&quot;&lt;b&gt;baixar_acordaos&lt;/b&gt;&lt;br/&gt;PDFs de acórdãos&quot;]
+  end
+  S --&gt; G_arquivo
+  G_arquivo --&gt; O_arquivo[/&quot;Arquivos (PDF ou HTML) numa pasta&quot;/]
   click M_cjsg &quot;../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg&quot; &quot;Abrir cjsg na referência&quot;
   click M_cposg &quot;../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.cposg&quot; &quot;Abrir cposg na referência&quot;
+  click M_baixar_acordao &quot;../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao&quot; &quot;Abrir baixar_acordao na referência&quot;
+  click M_baixar_acordaos &quot;../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos&quot; &quot;Abrir baixar_acordaos na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -501,6 +510,12 @@
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg</span></code></a></p></td>
 <td><p>Busca acórdãos no TJMG.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao</span></code></a></p></td>
+<td><p>Baixa o PDF do inteiro teor de um acórdão da busca.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></a></p></td>
+<td><p>Baixa o PDF do inteiro teor de cada linha da busca; ver <code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code>.</p></td>
 </tr>
 </tbody>
 </table>

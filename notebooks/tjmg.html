@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjmg-tribunal-de-justica-de-minas-gerais">
 <h1>TJMG: Tribunal de Justiça de Minas Gerais<a class="headerlink" href="#tjmg-tribunal-de-justica-de-minas-gerais" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador da busca de jurisprudência do TJMG, em <code class="docutils literal notranslate"><span class="pre">www5.tjmg.jus.br/jurisprudencia</span></code>. A página usa um captcha (um teste para barrar robôs) de imagem com 5 dígitos, que o raspador resolve sozinho com o <a class="reference external" href="https://github.com/jtrecenti/txtcaptcha">txtcaptcha</a>. Este notebook mostra a busca de acórdãos (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), as colunas, as opções de busca e o download separado da leitura.</p>
+<p>Raspador da busca de jurisprudência do TJMG, em <code class="docutils literal notranslate"><span class="pre">www5.tjmg.jus.br/jurisprudencia</span></code>. A página usa um captcha (um teste para barrar robôs) de imagem com 5 dígitos, que o raspador resolve sozinho com o <a class="reference external" href="https://github.com/jtrecenti/txtcaptcha">txtcaptcha</a>. Este notebook mostra a busca de acórdãos (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), as colunas, as opções de busca, o inteiro teor (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>) e o download separado da leitura.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -477,10 +477,13 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> (acórdãos)</p></td>
 <td><p>Sim</p></td>
 </tr>
-<tr class="row-even"><td><p>Filtros de data</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (inteiro teor, em PDF)</p></td>
+<td><p>Sim</p></td>
+</tr>
+<tr class="row-odd"><td><p>Filtros de data</p></td>
 <td><p>Sim (julgamento e publicação)</p></td>
 </tr>
-<tr class="row-odd"><td><p>Captcha</p></td>
+<tr class="row-even"><td><p>Captcha</p></td>
 <td><p>Resolvido automaticamente (txtcaptcha)</p></td>
 </tr>
 </tbody>
@@ -512,7 +515,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 9)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 10)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -542,6 +545,7 @@
       <th>ementa</th>
       <th>proc_ano</th>
       <th>proc_numero</th>
+      <th>id_acordao</th>
     </tr>
   </thead>
   <tbody>
@@ -556,6 +560,7 @@
       <td>APELAÇÃO CÍVEL - AÇÃO DECLARATÓRIA E INDENIZAT...</td>
       <td>24</td>
       <td>466814</td>
+      <td>24-1-0-466814-1-0</td>
     </tr>
     <tr>
       <th>1</th>
@@ -568,6 +573,7 @@
       <td>APELAÇÃO CÍVEL. DIREITO CIVIL E PROCESSUAL CIV...</td>
       <td>25</td>
       <td>35103</td>
+      <td>25-1-0-35103-1-0</td>
     </tr>
     <tr>
       <th>2</th>
@@ -580,6 +586,7 @@
       <td>APELAÇÃO CÍVEL - AÇÃO DECLARATÓRIA E INDENIZAT...</td>
       <td>24</td>
       <td>455545</td>
+      <td>24-1-0-455545-1-0</td>
     </tr>
   </tbody>
 </table>
@@ -603,7 +610,8 @@
  'data_publicacao',
  'ementa',
  'proc_ano',
- 'proc_numero']
+ 'proc_numero',
+ 'id_acordao']
 </pre></div>
 </div>
 </div>
@@ -623,6 +631,64 @@
 </pre></div>
 </div>
 </div>
+</div>
+</section>
+<section id="baixar-o-inteiro-teor">
+<h2>Baixar o inteiro teor<a class="headerlink" href="#baixar-o-inteiro-teor" title="Link para este cabeçalho">¶</a></h2>
+<p>A busca só traz a ementa. O <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> recebe a tabela da busca e baixa o PDF de cada acórdão, com o relatório e os votos, pela coluna <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code>. A tabela volta com o caminho do arquivo em <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> e, na linha que falhou, o motivo em <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. O captcha não é pedido aqui. Sem <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, os PDFs vão para uma pasta temporária.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">baixados</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">([</span><span class="n">Path</span><span class="p">(</span><span class="n">caminho</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">caminho</span> <span class="ow">in</span> <span class="n">baixados</span><span class="p">[</span><span class="s1">'caminho_acordao'</span><span class="p">]])</span>
+<span class="n">baixados</span><span class="p">[[</span><span class="s1">'processo'</span><span class="p">,</span> <span class="s1">'id_acordao'</span><span class="p">,</span> <span class="s1">'motivo_falha'</span><span class="p">]]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>['24-1-0-466814-1-0.pdf', '25-1-0-35103-1-0.pdf']
+</pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>id_acordao</th>
+      <th>motivo_falha</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>5002746-88.2023.8.13.0556</td>
+      <td>24-1-0-466814-1-0</td>
+      <td>None</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>5006195-84.2023.8.13.0352</td>
+      <td>25-1-0-35103-1-0</td>
+      <td>None</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
 </div>
 </section>
 <section id="opcoes-de-busca">
@@ -727,9 +793,6 @@
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;class 'list'&gt; 1 chars in page 1: 59211
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TJMG captcha attempt 1 failed (code=14114)
-</pre></div>
-</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -757,6 +820,7 @@
       <th>ementa</th>
       <th>proc_ano</th>
       <th>proc_numero</th>
+      <th>id_acordao</th>
     </tr>
   </thead>
   <tbody>
@@ -771,6 +835,7 @@
       <td>APELAÇÃO CÍVEL - AÇÃO DECLARATÓRIA E INDENIZAT...</td>
       <td>24</td>
       <td>466814</td>
+      <td>24-1-0-466814-1-0</td>
     </tr>
     <tr>
       <th>1</th>
@@ -783,6 +848,7 @@
       <td>APELAÇÃO CÍVEL. DIREITO CIVIL E PROCESSUAL CIV...</td>
       <td>25</td>
       <td>35103</td>
+      <td>25-1-0-35103-1-0</td>
     </tr>
     <tr>
       <th>2</th>
@@ -795,6 +861,7 @@
       <td>APELAÇÃO CÍVEL - AÇÃO DECLARATÓRIA E INDENIZAT...</td>
       <td>24</td>
       <td>455545</td>
+      <td>24-1-0-455545-1-0</td>
     </tr>
   </tbody>
 </table>
@@ -865,6 +932,7 @@
 <li><a class="reference internal" href="#busca-basica">Busca básica</a></li>
 <li><a class="reference internal" href="#colunas-disponiveis">Colunas disponíveis</a></li>
 <li><a class="reference internal" href="#ver-uma-ementa">Ver uma ementa</a></li>
+<li><a class="reference internal" href="#baixar-o-inteiro-teor">Baixar o inteiro teor</a></li>
 <li><a class="reference internal" href="#opcoes-de-busca">Opções de busca</a></li>
 <li><a class="reference internal" href="#baixar-e-ler-em-etapas-separadas">Baixar e ler em etapas separadas</a></li>
 </ul>

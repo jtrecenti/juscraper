@@ -1,6 +1,6 @@
 # TJMG: Tribunal de Justiça de Minas Gerais
 
-O que o juscraper coleta do TJMG: processo de 2ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJMG: processo de 2ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,10 +14,12 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                | O que faz                                                                             |
-|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`cposg`](../reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cposg) | Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso. |
-| [`cjsg`](../reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cjsg)   | Busca acórdãos no TJMG.                                                               |
+| Método                                                                                                                    | O que faz                                                                             |
+|---------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`cposg`](../reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cposg)                     | Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso. |
+| [`cjsg`](../reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cjsg)                       | Busca acórdãos no TJMG.                                                               |
+| [`baixar_acordao`](../reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de um acórdão da busca.                                   |
+| [`baixar_acordaos`](../reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.             |
 
 ## O site que o juscraper consulta
 

@@ -4,7 +4,7 @@ Referência completa do raspador do TJMG. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjmg.client.TJMGScraper
 
-Base: `CjsgDownloadScraper`[[`InputCJSGTJMG`](#juscraper.courts.tjmg.schemas.InputCJSGTJMG)]
+Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`[[`InputCJSGTJMG`](#juscraper.courts.tjmg.schemas.InputCJSGTJMG)]
 
 Raspador do Tribunal de Justiça de Minas Gerais.
 
@@ -12,7 +12,8 @@ A busca de jurisprudência pede um captcha de 5 dígitos, que o raspador
 resolve com o [txtcaptcha](https://github.com/jtrecenti/txtcaptcha)
 uma vez por sessão; o `cposg` pede o mesmo captcha em parte do dia.
 Quando a validação expira (HTTP 401), o raspador resolve de novo e repete
-o pedido. Os perfis HTTP `"cjsg"` e `"cposg"` repetem a requisição em
+o pedido. O `baixar_acordaos` não pede captcha. Os perfis HTTP
+`"cjsg"`, `"cposg"` e `"acordao"` repetem a requisição em
 timeout, conexão derrubada e status 403, 429 e 5xx, que os portais dão de
 forma intermitente (#440); ajuste-os com `politica=`.
 
@@ -36,19 +37,21 @@ Consulta processual de primeiro grau não implementada.
 
 apelido de [`InputCJSGTJMG`](#juscraper.courts.tjmg.schemas.InputCJSGTJMG)
 
-#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'cjsg': RequestPolicy(timeout=(10, 120), max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'cposg': RequestPolicy(timeout=(10, 30), max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False)}*
+#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=(10, 60), max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'cjsg': RequestPolicy(timeout=(10, 120), max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'cposg': RequestPolicy(timeout=(10, 30), max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False)}*
 
 Prazo de conexao curto para o portal fora do ar falhar logo; leitura
 longa porque a busca do cjsg chega a demorar mais de um minuto.
 
-#### \_\_init_\_(sleep_time=1.0, `*`, politica=None)
+#### \_\_init_\_(sleep_time=1.0, `*`, download_path=None, politica=None)
 
 Cria o raspador.
 
 * **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre páginas do `cjsg` e entre
-    requisições do `cposg`.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP `"cjsg"` e `"cposg"`
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre páginas do `cjsg`, entre
+    requisições do `cposg` e entre dois inteiros teores.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP `"cjsg"`, `"cposg"` e `"acordao"`
     (`RequestPolicy`), como
     `{"cjsg": {"timeout": 180, "max_retries": 5}}`.
 * **Tipo de retorno:**
@@ -117,7 +120,9 @@ a sessão do captcha e pede a página 1.
 * **Retorna:**
   Uma linha por acórdão. O portal não traz o órgão julgador nem o assunto;
   : `processo_interno`, `proc_ano` e `proc_numero` são números do
-    sistema interno do TJMG.
+    sistema interno do TJMG. `id_acordao` é a chave do acórdão, que
+    [`baixar_acordaos()`](#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos) recebe para baixar o inteiro teor: a busca só
+    traz a `ementa`.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -132,6 +137,81 @@ a sessão do captcha e pede a página 1.
 >>> tjmg = jus.scraper("tjmg")
 >>> df = tjmg.cjsg("dano moral", paginas=1,
 ...                data_julgamento_inicio="2024-01-01")
+```
+
+#### baixar_acordao(id_acordao, diretorio=None)
+
+Baixa o PDF do inteiro teor de um acórdão da busca.
+
+É o arquivo do botão “Inteiro Teor PDF” da página do acórdão, com a
+ementa, o relatório, os votos e a súmula, num pedido só e sem captcha. O
+PDF que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **id_acordao** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_acordao` do [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg). O número do
+    processo não serve: um recurso pode ter mais de um acórdão.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjmg.client.TJMGScraper.download_path). O
+    PDF vai para `<diretorio>/acordaos/<id_acordao>.pdf`.
+* **Levanta:**
+  * **EntradaInvalidaError** – `id_acordao` vazio ou fora da forma da
+        coluna; antes do pedido. Subclasse de `ValueError`.
+  * **InteiroTeorIndisponivelError** – O portal respondeu sem PDF; nada é
+        gravado. `AcordaoNaoEncontradoError`, a subclasse, quando ele
+        responde “Acórdão não encontrado.”.
+* **Retorna:**
+  Caminho do PDF gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjmg = jus.scraper("tjmg")
+>>> df = tjmg.cjsg("dano moral", paginas=1, data_julgamento_inicio="2025-01-01",
+...                data_julgamento_fim="2025-01-31")
+>>> caminho = tjmg.baixar_acordao(df["id_acordao"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o PDF do inteiro teor de cada linha da busca; ver [`baixar_acordao()`](#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao).
+
+Um pedido por linha, a `sleep_time` segundos ou mais do anterior. A
+falha de uma linha não interrompe o lote. A pasta de `retomada` do
+[`cjsg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg) começada antes de a coluna `id_acordao` existir não a
+traz nas páginas já gravadas: refaça a busca numa pasta nova.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg), ou tabela com a coluna `id_acordao`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjmg.client.TJMGScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (sem pedido),
+    `nao_encontrado`, `nao_pdf` ou um motivo de rede de
+    `MOTIVOS_FALHA`, num
+    `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
+    `erro_de_gravacao` encerra o lote, e as linhas seguintes saem
+    com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjmg = jus.scraper("tjmg")
+>>> df = tjmg.cjsg("dano moral", paginas=1, data_julgamento_inicio="2025-01-01",
+...                data_julgamento_fim="2025-01-31")
+>>> df = tjmg.baixar_acordaos(df, diretorio="tjmg", retomada="tjmg_acordaos")
 ```
 
 #### cposg_download(id_cnj, \*\*kwargs)
@@ -236,12 +316,34 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScr
 >>> paginas = tjba.cjsg_download("dano moral", paginas=1)
 ```
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -268,7 +370,7 @@ Filtros de `TJMGScraper.cjsg()`; o download troca os nomes pelos códigos do for
 Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f9706ced120>
+  - **func** = <function \_sem_item_vazio at 0x7fc3139cd120>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -276,7 +378,7 @@ Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer
 Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f9706ced120>
+  - **func** = <function \_sem_item_vazio at 0x7fc3139cd120>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -284,7 +386,7 @@ Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `New
 Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f9706ced120>
+  - **func** = <function \_sem_item_vazio at 0x7fc3139cd120>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -292,8 +394,28 @@ Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f9706ced120>
+  - **func** = <function \_sem_item_vazio at 0x7fc3139cd120>
   - **json_schema_input_type** = PydanticUndefined
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJMGScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 
@@ -319,7 +441,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f9706cefb00>
+  - **item** = <function \_sem_celula_vazia at 0x7fc3139cfb00>
   - **digitos** = (17, 20)
   - **na_lista** = False
 

@@ -1,6 +1,6 @@
 # TJMG: Tribunal de Justiça de Minas Gerais
 
-O que o juscraper coleta do TJMG: processo de 2ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJMG: processo de 2ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -27,14 +27,25 @@ flowchart LR
   end
   S --> G_processo
   G_processo --> O_processo[/"Tabela com os dados dos processos"/]
+  subgraph G_arquivo["Baixar arquivos"]
+    direction LR
+    M_baixar_acordao["<b>baixar_acordao</b><br/>PDF de um acórdão"]
+    M_baixar_acordaos["<b>baixar_acordaos</b><br/>PDFs de acórdãos"]
+  end
+  S --> G_arquivo
+  G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
   click M_cjsg "../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.cjsg" "Abrir cjsg na referência"
   click M_cposg "../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.cposg" "Abrir cposg na referência"
+  click M_baixar_acordao "../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao" "Abrir baixar_acordao na referência"
+  click M_baixar_acordaos "../reference/tjmg.html#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos" "Abrir baixar_acordaos na referência"
 ```
 
 | Método | O que faz |
 | --- | --- |
 | {py:meth}`cposg <juscraper.courts.tjmg.client.TJMGScraper.cposg>` | Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso. |
 | {py:meth}`cjsg <juscraper.courts.tjmg.client.TJMGScraper.cjsg>` | Busca acórdãos no TJMG. |
+| {py:meth}`baixar_acordao <juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao>` | Baixa o PDF do inteiro teor de um acórdão da busca. |
+| {py:meth}`baixar_acordaos <juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos>` | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`. |
 
 ## O site que o juscraper consulta
 
