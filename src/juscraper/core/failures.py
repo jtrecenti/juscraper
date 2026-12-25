@@ -63,7 +63,11 @@ para que a linha siga no lote em vez de derrubá-lo.
 """
 
 MOTIVO_ENTRADA_INVALIDA = "entrada_invalida"
-"""A linha de entrada não traz um valor utilizável (número CNJ, data); nada foi pedido à fonte."""
+"""A linha de entrada não traz um valor utilizável (número CNJ, data, id de documento).
+
+Em geral, nada foi pedido à fonte; sai também quando é ela que recusa o formato
+do valor (o 400 do JusBR ao id de documento).
+"""
 
 MOTIVO_SEM_CONSULTA = "sem_consulta"
 """O tribunal do número não tem a consulta no juscraper (``jus.cpopg`` e ``jus.cposg``); nada foi pedido."""

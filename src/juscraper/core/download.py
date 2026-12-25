@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
 """Coluna do caminho do inteiro teor baixado (STM, TJRR, TSE)."""
 COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna do caminho do acórdão baixado (eSAJ, TJPR, TJRJ, TJSC, TJTO)."""
+"""Coluna do caminho do acórdão baixado (eSAJ, TJGO, TJPR, TJRJ, TJSC, TJTO, TRF3)."""
 
 INICIO_DO_PDF = b"%PDF-"
 """O cabeçalho com que todo PDF começa (``%PDF-1.4``, ``%PDF-1.7``)."""
@@ -109,6 +109,12 @@ def arquivo_ja_baixado(destino: Path) -> bool:
     except OSError:
         return False
     return stat.S_ISREG(info.st_mode) and info.st_size > 0
+
+
+def arquivo_no_destino(pasta: Path, nome: str, extensoes: tuple[str, ...]) -> Path | None:
+    """O arquivo ``nome`` já baixado em ``pasta``, com qualquer das ``extensoes``, quando só a resposta a diz."""
+    candidatos = (pasta / f"{nome}{extensao}" for extensao in extensoes)
+    return next((destino for destino in candidatos if arquivo_ja_baixado(destino)), None)
 
 
 def baixar_pdf(destino: Path, pedir: Callable[[], bytes]) -> str:

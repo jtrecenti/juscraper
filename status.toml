@@ -265,7 +265,7 @@ cenario = "Linux local, rede residencial; jus.scraper('tjes').cjpg(pesquisa='dan
 sigla = "tjgo"
 nome = "TJGO"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [[fontes]]
 sigla = "tjmg"
@@ -559,7 +559,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf1').cpopg(id_cnj='1
 sigla = "trf3"
 nome = "TRF3"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg"]
+endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [fontes.observacoes.cpopg]
 estado = "nao_verificado"
