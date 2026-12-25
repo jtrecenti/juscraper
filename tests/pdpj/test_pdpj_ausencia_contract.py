@@ -1,12 +1,16 @@
 """Como o PDPJ diz "não há registro", e como o raspador lê cada forma.
 
 Medido em campo, com token válido: a página seguinte à última da ``pesquisa``
-vem como 404 com ``{code, message}``; o processo que não está no índice do
-data lake responde 500 nos endpoints por processo (``/processos/{n}``,
-``/documentos``, ``/movimentos``, ``/partes``) e 404 na ``pesquisa`` por
-``numeroProcesso``; o processo inexistente responde 404 na listagem de
-documentos. O 500 sozinho não distingue ausência de pane, por isso o raspador
-só marca o processo como ausente com os dois sinais juntos.
+vem como 404 com ``{code, message}``. O CNJ inexistente responde 404 com
+"Processo informado não existe no ambiente consultado." em todos os endpoints
+por processo (``/processos/{n}``, ``/existe``, ``/documentos``, ``/movimentos``,
+``/partes``), nunca 401, e 404 com "Não foram encontrados registros" na
+``pesquisa`` por ``numeroProcesso`` (@jtrecenti, 25/12/2026, #1393).
+
+Em setembro de 2026, o processo fora do índice do data lake respondia 500 nos
+endpoints por processo e 404 na ``pesquisa``; esse caso não foi medido de novo.
+O 500 sozinho não distingue ausência de pane, por isso o raspador só marca o
+processo como ausente com os dois sinais juntos.
 """
 from __future__ import annotations
 
@@ -21,10 +25,17 @@ from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.core.failures import MOTIVOS_FALHA
 from tests._helpers import chamadas_para, load_sample, url_enviada
-from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, OUTRO_CNJ, PROC, _mk_scraper
+from tests.pdpj._raspador import (
+    METODOS_DE_LISTA,
+    OUTRO,
+    OUTRO_CNJ,
+    PROC,
+    PROCESSO_INEXISTENTE,
+    SEM_REGISTROS,
+    _mk_scraper,
+)
 
 PESQUISA = f"{BASE_URL}/processos"
-SEM_REGISTROS = json.dumps({"code": 404, "message": "Não foram encontrados registros"})
 
 
 def _mock(url: str, status: int = 200, body: str = "") -> None:
@@ -98,8 +109,21 @@ def test_pesquisa_401_na_pagina_2_propaga():
 
 
 # ---------------------------------------------------------------------
-# processo ausente: 500 confirmado pela pesquisa
+# processo ausente: 404 do CNJ inexistente, ou 500 confirmado pela pesquisa
 # ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("metodo", [*METODOS_DE_LISTA, "existe"])
+@responses.activate
+def test_404_do_cnj_inexistente_sai_nao_encontrado_sem_pesquisa(metodo):
+    sufixo = "/existe" if metodo == "existe" else METODOS_DE_LISTA[metodo][0]
+    _mock(f"{BASE_URL}/processos/{OUTRO}{sufixo}", status=404, body=PROCESSO_INEXISTENTE)
+
+    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: nao_encontrado"):
+        df = getattr(_mk_scraper(), metodo)([OUTRO])
+
+    assert len(responses.calls) == 1
+    assert df["motivo_falha"].tolist() == ["nao_encontrado"]
+
 
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
 @responses.activate

@@ -268,6 +268,7 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 - **TJRN:** a data em formato diferente é descartada, e um termo de busca feito só de preposições conta como busca vazia, que traz tudo.
 - **TRF3:** o servidor ignora o código da opção escolhida na lista do formulário e pesquisa só o texto que o formulário copia para um campo escondido. Quem envia só o código recebe a busca sem aquele filtro.
+- **TJMG:** a jurisprudência lê o termo de busca em ISO-8859-1, uma codificação antiga de texto. O termo com acento enviado em UTF-8, o padrão dos programas de hoje, dá zero resultados, sem erro: em 24/12/2026, na busca de setembro de 2024, "usucapião" dava 0 em UTF-8 e 158 em ISO-8859-1, os mesmos 158 de "usucapiao" sem acento. O juscraper envia na codificação do portal.
 - **TJRJ:** trocar a origem e o ano na mesma consulta faz o ano voltar para o corrente.
 - **TJRJ:** com os acórdãos desmarcados, sobram alguns documentos que a lista rotula como "Acórdão". Em 18/12/2026, na busca criminal de "dano moral" em 2025, os 3.665 resultados caíam para 2, os dois rotulados "Acórdão"; na busca cível de 2024, dos 6.365 que sobravam dos 78.523, a primeira página trazia um acórdão. Quem separa acórdãos de monocráticas pelo filtro e quem separa pela coluna do tipo chegam a números um pouco diferentes. O juscraper entrega o tipo como o portal o rotula.
 - **eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS):** na jurisprudência de 2º grau, o servidor ignora a caixa onde se digita o código da comarca e filtra só pela comarca que o formulário guarda num campo escondido quando ela é escolhida na lista. Quem envia só a caixa recebe o tribunal inteiro: em 17/12/2026, no TJSP, a busca por um assunto com julgamento em 2025 trouxe os mesmos 38.829 acórdãos com e sem a comarca de Campinas, 17 comarcas diferentes já na primeira página; pelo campo escondido, vieram 1.020, todos de Campinas. Os outros cinco tribunais nem mostram a comarca no formulário, mas o servidor filtra pelo mesmo campo escondido. O juscraper envia a comarca nesse campo. O relator e o juiz prolator da jurisprudência de 2º grau, e o magistrado da de 1º grau, seguem a mesma regra: só filtra a pessoa escolhida na lista, e não a caixa de digitação. No 2º grau, a pessoa tem um código para o Tribunal e outro para o Colégio Recursal, e cada busca lê só o da sua origem: em 17/12/2026, no TJSP, o código de uma relatora no campo do Colégio Recursal deu zero acórdãos na busca do Tribunal, onde o outro código deu 12. O juscraper envia a pessoa no campo da lista, com os dois códigos.
@@ -413,9 +414,9 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 ### Acórdão sem o voto, e acórdão com rótulo de monocrática
 
-**O que o sistema faz.** A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão "Inteiro Teor". Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como "decisão monocrática". Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador. Em 2016, o 2º grau aparece no portal com 78.868 "monocráticas" e nenhum acórdão.
+**O que o sistema faz.** A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão "Inteiro Teor". Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como "decisão monocrática". Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador; em 25/12/2026, também as 74 olhadas de 2022. A mais recente que se achou saiu em 28/06/2022. Em 2016, o 2º grau aparece no portal com 78.868 "monocráticas" e nenhum acórdão.
 
-A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, como no juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:
+A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, o padrão do juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:
 
 | Busca | Ano | Só acórdãos | Só monocráticas | As duas opções ligadas |
 | --- | --- | ---: | ---: | ---: |
@@ -424,11 +425,13 @@ A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca
 | "dano moral" | 2016 | 9.446 | 396 | 9.842 |
 | "dano moral" | 2025 | 3.185 | 2.306 | 3.185 |
 
+Com as duas opções desligadas, o portal não devolve zero: ignora as duas e traz o mesmo que com as duas ligadas (os quatro totais da última coluna, em 25/12/2026).
+
 **Por que passa despercebido.** O campo se chama "ementa" nos três casos, e nada na resposta diz que o voto falta. O rótulo de monocrática vem preenchido em todas as linhas, como um dado qualquer.
 
-**O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos.
+**O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos. Quem pede só os acórdãos perde os das Câmaras que vieram do SAJ: o 2º grau fica com zero em 2016 e com 11 em junho de 2019.
 
-*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`.
+*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ; as duas opções desligadas são recusadas.
 
 ### Decisão na lista, sem o texto e sem o arquivo
 
@@ -576,6 +579,29 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.
 
 *Fonte:* [#1301](https://github.com/jtrecenti/juscraper/pull/1301) (medição de 23/12/2026) e [#1325](https://github.com/jtrecenti/juscraper/issues/1325) (o texto das decisões do eproc, 24/12/2026). O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna `inteiro_teor`.
+
+### Busca no inteiro teor que só alcança os acórdãos recentes
+
+**O que o sistema faz.** A busca de jurisprudência do STF tem a opção de pesquisar no inteiro teor. Ela só acha a palavra nos acórdãos cujo texto está na base do portal, e isso quase só acontece nos julgados de 2012 em diante. Em 24/12/2026, tinham o texto 119.630 dos 119.658 acórdãos julgados desde 2012, e 2.657 dos 254.810 anteriores (1%). Parte desses antigos vem de documento digitalizado, com palavras fora de ordem ou faltando. As 767.825 decisões monocráticas tinham todas o texto, que já entra na busca comum.
+
+**Por que passa despercebido.** Os acórdãos antigos estão na base, com ementa e ata, e aparecem na busca comum. O portal não avisa que, neles, a opção não tem onde procurar.
+
+**O efeito na pesquisa.** A série por ano cresce por causa do acervo, e não do tribunal. Acórdãos com a palavra "terceirização", medidos em 24/12/2026:
+
+| Julgados em | Busca comum | Com o inteiro teor |
+| --- | ---: | ---: |
+| 2006 | 1 | 1 |
+| 2008 | 0 | 0 |
+| 2010 | 5 | 5 |
+| 2011 | 3 | 7 |
+| 2012 | 7 | 11 |
+| 2014 | 17 | 47 |
+| 2018 | 28 | 53 |
+| 2024 | 457 | 630 |
+
+Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o resultado. Quem compara os dois períodos com a opção ligada compara buscas diferentes.
+
+*Fonte:* [#1337](https://github.com/jtrecenti/juscraper/issues/1337) (medições de 24/12/2026). O juscraper procura no inteiro teor com `buscar_em="inteiro_teor"` e traz o texto dos acórdãos na coluna `inteiro_teor`, que sai vazia quando o STF não tem o texto.
 
 ### Decisões que a busca na ementa não mostra
 
