@@ -4,12 +4,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import Field, ValidationInfo, field_validator
+import pandas as pd
+from pydantic import ConfigDict, Field, ValidationInfo, field_validator
 
 from ...common.texto import sem_acento
 from ...schemas import (
     AutoChunkMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -148,3 +150,18 @@ class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     origem: str | None = None
     julgamento: str | None = None
     uuid: str | None = None
+
+
+class InputBaixarAcordaosTJMT(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJMTScraper.baixar_acordaos`."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosTJMT(OutputCJSGTJMT):
+    """Colunas de :meth:`TJMTScraper.baixar_acordaos`: as do :class:`OutputCJSGTJMT`, o arquivo e o motivo."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None

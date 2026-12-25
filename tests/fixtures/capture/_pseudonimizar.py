@@ -1813,6 +1813,7 @@ PDFS_DE_PROCESSO = (
     "tests/stm/samples/inteiro_teor/*.pdf",
     "tests/tjgo/samples/inteiro_teor/*.pdf",
     "tests/tjmg/samples/inteiro_teor/*.pdf",
+    "tests/tjmt/samples/consulta_processual/*.pdf",
     "tests/tjrj/samples/inteiro_teor/*.pdf",
     "tests/tse/samples/inteiro_teor/*.bin",
 )

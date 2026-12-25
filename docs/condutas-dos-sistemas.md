@@ -414,13 +414,13 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 ### Decisão monocrática sem o texto
 
-**O que o sistema faz.** Na busca de jurisprudência do TJMT, parte das decisões monocráticas do PJe, o sistema atual do tribunal, vem sem texto nenhum: os dois campos de texto da resposta, o da ementa e o do inteiro teor, vêm vazios. Nas demais monocráticas, o campo da ementa traz a decisão inteira. O site não tem outro caminho para o texto, porque a página da busca só consulta essa mesma resposta, e procurar no inteiro teor ou em todos os campos não muda nada. Em 24/12/2026, vinham assim as 3.451 monocráticas com a data de publicação 01/01/0001 (ver "Datas impossíveis", acima). Das 5.802 monocráticas publicadas em março de 2024, as 20 primeiras da busca sem termo vinham sem texto; a busca por "decisão" no mesmo mês achava 4.822, todas com o texto. Até 980 (17%) ficavam, então, sem ele.
+**O que o sistema faz.** Na busca de jurisprudência do TJMT, parte das decisões monocráticas do PJe, o sistema atual do tribunal, vem sem texto nenhum: os dois campos de texto da resposta, o da ementa e o do inteiro teor, vêm vazios. Nas demais monocráticas, o campo da ementa traz a decisão inteira. A página da busca não tem outro caminho para o texto, e procurar no inteiro teor ou em todos os campos não muda nada. O texto está em outro site do tribunal, a Consulta Processual: em 25/12/2026, ela tinha o PDF das 25 decisões sem texto procuradas, 5 sem data de publicação e 20 publicadas em março de 2024. Em 24/12/2026, vinham assim as 3.451 monocráticas com a data de publicação 01/01/0001 (ver "Datas impossíveis", acima). Das 5.802 monocráticas publicadas em março de 2024, as 20 primeiras da busca sem termo vinham sem texto; a busca por "decisão" no mesmo mês achava 4.822, todas com o texto. Até 980 (17%) ficavam, então, sem ele.
 
 **Por que passa despercebido.** A linha traz processo, classe, relator, órgão julgador e datas, como as demais, e entra na contagem.
 
 **O efeito na pesquisa.** Quem classifica as monocráticas pelo texto perde parte delas sem saber o que decidiram. Quem procura um termo não as acha, e a busca com termo conta menos decisões que a busca sem termo do mesmo período.
 
-*Fonte:* [#1328](https://github.com/jtrecenti/juscraper/issues/1328) (sondagens de 24/12/2026). O juscraper entrega essas linhas com a `ementa` vazia e o `inteiro_teor` nulo.
+*Fonte:* [#1328](https://github.com/jtrecenti/juscraper/issues/1328) (sondagens de 24 e 25/12/2026). O juscraper entrega essas linhas com a `ementa` vazia e o `inteiro_teor` nulo; `baixar_acordaos` baixa o PDF delas da Consulta Processual.
 
 ### Acórdão sem o voto, e acórdão com rótulo de monocrática
 

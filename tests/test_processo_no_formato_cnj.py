@@ -73,6 +73,9 @@ _TJPR = (
     ),
 )
 
+_PROTEUS_DO_TJMT = (
+    Excecao(r"\d+/\d{4}", f"número da Turma Recursal no sistema Proteus, anterior ao CNJ (396/2007); {_SEM_CNJ}"),
+)
 _TURMAS_DO_TJSC = (
     Excecao(
         r"\d{4}\.\d{2}\.\d{2}\.\d{6}-\d",
@@ -115,11 +118,8 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
             "turma_recursal_legado: CNJ sem os zeros à esquerda com o dígito verificador errado na fonte",
         ),
     ),
-    ("tjmt", "cjsg"): (
-        Excecao(
-            r"\d+/\d{4}", f"número da Turma Recursal no sistema Proteus, anterior ao CNJ (396/2007); {_SEM_CNJ}"
-        ),
-    ),
+    ("tjmt", "cjsg"): _PROTEUS_DO_TJMT,
+    ("tjmt", "baixar_acordaos"): _PROTEUS_DO_TJMT,
     ("tjpr", "cjsg"): _TJPR,
     ("tjpr", "baixar_acordaos"): _TJPR,
     ("tjrn", "cjsg"): (

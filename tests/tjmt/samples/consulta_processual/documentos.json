@@ -1,0 +1,101 @@
+{
+ "codigoProcesso": 2290382,
+ "eventos": [
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": [
+    {
+     "idDocumento": 84541950,
+     "chaveAcesso": "PJEDBRDZVQYMM",
+     "sigiloso": false
+    }
+   ]
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": []
+  },
+  {
+   "documentos": [
+    {
+     "idDocumento": 56109114,
+     "chaveAcesso": "PJEDBPHGRRSWY",
+     "sigiloso": false
+    }
+   ]
+  },
+  {
+   "documentos": [
+    {
+     "idDocumento": 56109992,
+     "chaveAcesso": "PJEDBNLMJWYDF",
+     "sigiloso": false
+    }
+   ]
+  }
+ ]
+}

@@ -49,7 +49,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJGO     | cjsg, baixar_acordao, baixar_acordaos |
 | TJMG     | cposg, cjsg, baixar_acordao, baixar_acordaos |
 | TJMS     | cpopg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos |
-| TJMT     | cjsg |
+| TJMT     | cjsg, baixar_acordao, baixar_acordaos |
 | TJPA     | cjsg |
 | TJPB     | cjsg, baixar_acordao, baixar_acordaos |
 | TJPE     | cpopg, cjsg |

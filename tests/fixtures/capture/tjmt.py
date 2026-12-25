@@ -2,17 +2,22 @@
 
 Run from repo root::
 
-    python -m tests.fixtures.capture.tjmt
+    python -m tests.fixtures.capture.tjmt                         # tudo
+    python -m tests.fixtures.capture.tjmt consulta_processual     # só a Consulta Processual
 """
 import json
 import logging
+import sys
+import time
 
 import requests
 
+from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.courts.tjmt.acordao import AUTOS_POR_PEDIDO, CONSULTA_URL
 from juscraper.courts.tjmt.download import PRODUCTION_API_URL, _build_params, _filtros_da_api, _to_end_of_day
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
-from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
+from ._util import dump, request_fn_da_sessao, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +176,63 @@ def capturar_publicacao_sem_data(session: requests.Session, dest) -> None:
     )
 
 
+# A primeira monocrática de ``cjsg/monocraticas_publicacao_0001.json``, que a jurisprudência manda sem texto.
+PROCESSO_DA_CONSULTA = "10148777820198110001"
+ID_DA_CONSULTA = 84541950
+
+# O que o raspador lê das respostas. O resto fica de fora do sample: traz CPF, filiação e nascimento das partes.
+_CAMPOS_DOS_AUTOS = ("numeroUnico", "codigoProcesso", "idInstancia")
+_CAMPOS_DO_DOCUMENTO = ("idDocumento", "chaveAcesso", "sigiloso")
+
+
+def _so(item: dict, campos: tuple[str, ...]) -> dict:
+    return {campo: item[campo] for campo in campos}
+
+
+def capturar_consulta_processual() -> None:
+    """Grava ``consulta_processual/``: os autos, os documentos, o PDF (fictício), a chave inexistente e o bloqueio."""
+    dest = samples_dir_for("tjmt", "consulta_processual")
+    session = sessao_de_captura()
+    request_fn = request_fn_da_sessao(session)
+
+    def pedir(caminho: str, **params: str | int) -> requests.Response:
+        time.sleep(1)
+        return request_fn("GET", f"{CONSULTA_URL}/{caminho}", params=params)
+
+    def gravar_json(nome: str, corpo: dict) -> None:
+        dump(dest / nome, json.dumps(corpo, ensure_ascii=False, indent=1).encode("utf-8"))
+
+    busca = {"Skip": 0, "Take": AUTOS_POR_PEDIDO}
+    autos = pedir("ProcessosJudiciais/v2", **busca, numeroUnico=PROCESSO_DA_CONSULTA).json()
+    autos["itens"] = [_so(item, _CAMPOS_DOS_AUTOS) for item in autos["itens"]]
+    gravar_json("autos.json", autos)
+    gravar_json("autos_inexistentes.json", pedir("ProcessosJudiciais/v2", **busca, numeroUnico="0" * 20).json())
+
+    codigo = next(item["codigoProcesso"] for item in autos["itens"] if item["idInstancia"] == 2)
+    detalhe = pedir(f"ProcessosJudiciais/{PROCESSO_DA_CONSULTA}/{codigo}").json()
+    eventos = [
+        {"documentos": [_so(documento, _CAMPOS_DO_DOCUMENTO) for documento in evento["documentos"] or []]}
+        for evento in detalhe["eventos"]
+    ]
+    gravar_json("documentos.json", {"codigoProcesso": codigo, "eventos": eventos})
+
+    chave = next(d["chaveAcesso"] for e in eventos for d in e["documentos"] if d["idDocumento"] == ID_DA_CONSULTA)
+    pasta = f"DocumentosProcessosJudiciais/{PROCESSO_DA_CONSULTA}/{codigo}/documentos"
+    pdf = pedir(f"{pasta}/{chave}").content
+    if not tem_cabecalho_pdf(pdf):
+        raise RuntimeError(f"consulta_processual/decisao.pdf: a resposta mudou ({pdf[:60]!r})")
+    dump(dest / "decisao.pdf", pdf)
+    # O firewall do portal recusa 100 autos por pedido com a página "Acesso Negado".
+    time.sleep(1)
+    cem_autos: dict[str, str | int] = {"Skip": 0, "Take": 100, "numeroUnico": PROCESSO_DA_CONSULTA}
+    negado = session.get(f"{CONSULTA_URL}/ProcessosJudiciais/v2", params=cem_autos, timeout=60)
+    if negado.status_code != 403:
+        raise RuntimeError(f"consulta_processual/acesso_negado.html: HTTP {negado.status_code}, e não 403")
+    dump(dest / "acesso_negado.html", negado.content)
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if sys.argv[1:] != ["consulta_processual"]:
+        main()
+    capturar_consulta_processual()
