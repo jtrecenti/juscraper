@@ -217,46 +217,19 @@ def raise_on_extra_kwargs(
         raise TypeError(mensagem_de_kwargs_inesperados(method, parts)) from exc
 
 
-def _reinject_nominal_dates(
-    kwargs: dict,
-    nominal_dates: dict[str, Any],
-) -> None:
-    """Merge named date arguments sequentially into the caller's ``kwargs``."""
-    for date_key, date_value in nominal_dates.items():
-        if date_value is None:
+def _juntar_datas(kwargs: dict, **nominais: Any) -> dict[str, Any]:
+    """As datas canônicas, tiradas de ``kwargs``, com as ``nominais`` informadas; levanta a que vem das duas formas."""
+    datas = normalize_datas(**kwargs)
+    pop_datas_canonicas(kwargs)
+    for nome, valor in nominais.items():
+        if valor is None:
             continue
-        if date_key in kwargs and kwargs[date_key] is not None:
+        if datas[nome] is not None:
             raise ValueError(
-                f"'{date_key}' foi passado como argumento nominal e via "
-                f"kwargs ao mesmo tempo. Use apenas uma das formas."
+                f"'{nome}' foi passado como argumento nominal e via kwargs ao mesmo tempo. Use apenas uma das formas."
             )
-        kwargs[date_key] = date_value
-
-
-def _validate_pipeline_schema(
-    schema_cls: type[_Modelo],
-    method_name: str,
-    sources: tuple[dict[str, Any], ...],
-) -> _Modelo:
-    """Merge unique pipeline sources, instantiate, and translate unknown fields."""
-    values: dict[str, Any] = {}
-    for source in sources:
-        duplicate = next((name for name in source if name in values), None)
-        if duplicate is not None:
-            # Reproduz o texto que o Python emite em ``schema_cls(**a, **b)``,
-            # para que a mensagem seja a mesma de antes do merge explícito.
-            raise TypeError(
-                f"{schema_cls.__module__}.{schema_cls.__qualname__}() "
-                f"got multiple values for keyword argument '{duplicate}'"
-            )
-        values.update(source)
-
-    try:
-        modelo: _Modelo = schema_cls(**values)
-    except ValidationError as exc:
-        raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(method_name), schema_cls=schema_cls)
-        raise
-    return modelo
+        datas[nome] = valor
+    return datas
 
 
 def fins_da_retomada_ou_da_pasta(fins: Mapping[str, str] | None, kwargs: dict) -> Mapping[str, str]:
@@ -394,20 +367,14 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     if conferir_pesquisa:
         pesquisa = (pesquisa or "") if nullable_pesquisa else normalize_pesquisa(pesquisa)
 
-    _reinject_nominal_dates(
+    datas = _juntar_datas(
         kwargs,
-        {
-            "data_julgamento_inicio": data_julgamento_inicio,
-            "data_julgamento_fim": data_julgamento_fim,
-            "data_publicacao_inicio": data_publicacao_inicio,
-            "data_publicacao_fim": data_publicacao_fim,
-        },
+        data_julgamento_inicio=data_julgamento_inicio,
+        data_julgamento_fim=data_julgamento_fim,
+        data_publicacao_inicio=data_publicacao_inicio,
+        data_publicacao_fim=data_publicacao_fim,
     )
-
     paginas_norm = normalize_paginas(paginas)
-    datas = normalize_datas(**kwargs)
-    pop_datas_canonicas(kwargs)
-
     date_format = getattr(schema_cls, "BACKEND_DATE_FORMAT", FORMATO_DATA_BR)
     piso = getattr(schema_cls, "PISO_DA_DATA", None)
     # Só os pares que o schema declara: os demais saem como ``extra_forbidden`` adiante, e
@@ -444,13 +411,12 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
             ),
         )
 
-    schema_sources = (
-        {"pesquisa": pesquisa, "paginas": paginas_norm},
-        {key: value for key, value in datas.items() if value is not None},
-        canonical_filters,
-        kwargs,
-    )
-    modelo = _validate_pipeline_schema(schema_cls, method_name, schema_sources)
+    informadas = {nome: valor for nome, valor in datas.items() if valor is not None}
+    try:
+        modelo = schema_cls(pesquisa=pesquisa, paginas=paginas_norm, **informadas, **canonical_filters, **kwargs)
+    except ValidationError as exc:
+        raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(method_name), schema_cls=schema_cls)
+        raise
     if fins_abertos and callable(registrar := getattr(modelo, "registrar_fins_abertos", None)):
         registrar(fins_abertos)  # o RetomadaMixin leva os fins preenchidos ao manifesto da pasta
     return modelo
