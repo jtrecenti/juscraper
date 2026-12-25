@@ -53,7 +53,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJPA     | cjsg |
 | TJPB     | cjsg, baixar_acordao, baixar_acordaos |
 | TJPE     | cpopg, cjsg, vinculos |
-| TJPI     | cjsg |
+| TJPI     | cjsg, baixar_acordao, baixar_acordaos |
 | TJPR     | cjsg, baixar_acordao, baixar_acordaos |
 | TJRJ     | cjsg, baixar_acordao, baixar_acordaos |
 | TJRN     | cjsg |
@@ -61,7 +61,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJRR     | cjsg |
 | TJRS     | cjsg |
 | TJSC     | cjsg, baixar_acordao, baixar_acordaos |
-| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos |
+| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos |
 | TJTO     | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa |
 | TRF1     | cpopg, cposg, vinculos |
 | TRF3     | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos |
@@ -119,8 +119,9 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJPB | Monocrática | Ementa do acórdão do processo, e não a da monocrática | `baixar_acordaos`, em HTML | Pede `decisoes=True`. A data também é a do acórdão. |
 | TJPE | Acórdão | Texto inteiro; ementa, quando há | Coluna `acordao`, em texto | Nos processos físicos, `decisao` é só a certidão do julgamento. |
 | TJPE | Monocrática | Texto inteiro | Coluna `decisao`, em texto |  |
-| TJPI | Acórdão | Só a ementa, também em `inteiro_teor` | Página da decisão no portal, pelo `id_documento` | O juscraper não baixa a página: o endereço está na documentação do `cjsg`. |
-| TJPI | Decisão terminativa (monocrática) | Texto inteiro | Coluna `inteiro_teor`, em texto |  |
+| TJPI | Acórdão | Só a ementa | `baixar_acordaos`, em HTML |  |
+| TJPI | Decisão terminativa (monocrática) e tese de uniformização | Texto inteiro | Coluna `inteiro_teor`, em texto; a página da decisão, por `baixar_acordaos` (HTML) |  |
+| TJPI | Súmula | Texto inteiro | Coluna `inteiro_teor`, em texto | O portal não abre a página das súmulas, e `baixar_acordaos` não as baixa. |
 | TJPR | Acórdão e monocrática | Ementa nos acórdãos; nenhum texto nas monocráticas | Coluna `inteiro_teor`, em texto, com `incluir_inteiro_teor=True`; o arquivo, por `baixar_acordaos` (PDF ou ZIP) | Segredo de justiça vem sem texto e sem arquivo. As antigas podem não ter arquivo. |
 | TJRJ | Acórdão e monocrática | Ementa | `baixar_acordaos`, em PDF, pela `arq_ged` | Segredo de justiça e Tribunais de Alçada não têm o documento. Na Turma Recursal, o PDF é o do voto. PDFs antigos podem ser imagem, sem texto. |
 | TJRN | Acórdão | Ementa e texto inteiro | Coluna `inteiro_teor`, em texto | Nos do SAJ, a `ementa` vem cortada em 2.000 caracteres. |
@@ -135,7 +136,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJSP (eSAJ) | Acórdão | Ementa | `baixar_acordaos`, em PDF |  |
 | TJSP (eSAJ) | Monocrática | Quase sempre nenhum texto | `baixar_acordaos`, em PDF | Pede `tipo_decisao="monocratica"`. |
 | TJSP (eSAJ) | Sentença | Texto inteiro | Coluna `inteiro_teor` do `cjpg`, em texto; o PDF, por `baixar_sentencas` |  |
-| TJSP (eproc) | Acórdão | Ementa e resultado, em `decisao` | Sem rota na biblioteca | Pede `fonte="eproc"`, como as duas linhas seguintes. |
+| TJSP (eproc) | Acórdão | Ementa e resultado, em `decisao` | `baixar_acordaos`, em HTML | Pede `fonte="eproc"`, como as duas linhas seguintes. |
 | TJSP (eproc) | Monocrática | Texto inteiro | Coluna `decisao`, em texto | Em 25/12/2026, as do 2º grau paravam em 13/11/2026. |
 | TJSP (eproc) | Sentença | Texto inteiro | Coluna `inteiro_teor` do `cjpg`, em texto |  |
 | TJTO | Acórdão | Ementa | `baixar_acordaos`, em HTML | 120 s por documento, por causa do bloqueio do portal. |

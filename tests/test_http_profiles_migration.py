@@ -31,6 +31,7 @@ from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
         ('courts.tjpe', 'TJPEScraper', 'cjsg', 30),
         ('courts.tjpe', 'TJPEScraper', 'cpopg', 30),
         ('courts.tjpi', 'TJPIScraper', 'cjsg', 30),
+        ('courts.tjpi', 'TJPIScraper', 'acordao', 60),
         ('courts.tjpr', 'TJPRScraper', 'cjsg', 60),
         ('courts.tjpr', 'TJPRScraper', 'ementa', 30),
         ('courts.tjpr', 'TJPRScraper', 'inteiro_teor', 60),
