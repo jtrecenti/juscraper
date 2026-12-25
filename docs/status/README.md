@@ -112,6 +112,7 @@ Tabelas geradas em 2026-12-25.
 | TRF3 | `baixar_acordaos` | Não verificado | - | - |
 | TRF5 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-14 | 2026-11-13 |
 | TRF6 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TRF6 | `vinculos` | Não verificado | - | - |
 | TSE | `baixar_inteiro_teor` | Não verificado | - | - |
 | TSE | `baixar_inteiros_teores` | Não verificado | - | - |
 | TSE | `cjsg` | Não verificado | - | - |

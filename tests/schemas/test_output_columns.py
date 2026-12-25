@@ -96,6 +96,7 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
     ("tjmg", "vinculos"): (
         "lê os samples do cposg com o CNJ pedido; colunas conferidas em tests/tjmg/test_vinculos_contract.py"
     ),
+    ("trf6", "vinculos"): "lê os samples do cpopg; colunas conferidas em tests/trf6/test_vinculos_contract.py",
 }
 
 
