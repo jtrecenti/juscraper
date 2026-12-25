@@ -23,7 +23,6 @@ from urllib.parse import urljoin
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.download import (
     COLUNA_CAMINHO_ACORDAO,
@@ -34,7 +33,7 @@ from juscraper.core.download import (
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 
 logger = logging.getLogger("juscraper.tjpr")
 
@@ -173,13 +172,11 @@ class ArquivoInesperadoError(RespostaSemPdfError):
 
 def id_da_linha(valor: object) -> str:
     """O ``id_documento`` em texto; levanta :class:`IdDocumentoInvalidoError` quando não é só dígitos."""
-    texto = texto_da_celula(valor) or ""
-    if not _ID.fullmatch(texto):
-        raise IdDocumentoInvalidoError(
-            f"TJPR: id_documento {valor!r} não é um id do portal, só com dígitos. Ao ler a tabela de um "
-            'CSV, use dtype={"id_documento": str}: como número decimal, o id longo perde os últimos dígitos.'
-        )
-    return texto
+    erro = IdDocumentoInvalidoError(
+        f"TJPR: id_documento {valor!r} não é um id do portal, só com dígitos. Ao ler a tabela de um "
+        'CSV, use dtype={"id_documento": str}: como número decimal, o id longo perde os últimos dígitos.'
+    )
+    return codigo_da_celula(valor, _ID.fullmatch, erro)
 
 
 def url_do_arquivo(resp: requests.Response, id_documento: str) -> str:

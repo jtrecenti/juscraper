@@ -2,21 +2,28 @@
 from __future__ import annotations
 
 import re
-from functools import partial
+from collections.abc import Hashable, Sequence
+from dataclasses import replace
 from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
+from juscraper.common.avisos import avisar
 from juscraper.core.corpo_json import corpo_json_objeto
+from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
+    Contagem,
     PaginaEsperada,
     RespostaJson,
     Retomada,
     baixar_paginas_pedidas,
-    coleta_completa,
+    coleta_completa_ate_o_fim,
     exigir_pagina,
+    mensagem_de_coleta_parcial,
 )
 
+from ...utils.pagination.fim import PaginaAlemDaUltima
 from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJRJ
@@ -27,6 +34,9 @@ RESULT_URL = (
     "/ExecutarConsultarJurisprudencia"
 )
 RESULTS_PER_PAGE = 10
+# A última página que o portal entrega: da 2000 em diante, HTTP 500, mesmo com mais decisões (25/12/2026, "dano moral"
+# de 2024 e "recurso" criminal de 2023). São as 20.000 primeiras decisões, que a janela da página 1999 completa.
+TETO_PAGINAS = 1999
 
 _FIELD_PREFIX = "ctl00$ContentPlaceHolder1$"
 _BLOCKED_WORDS_FIELD = f"{_FIELD_PREFIX}hfListaPalavrasBloqueadas"
@@ -65,13 +75,55 @@ _FORMULARIO = PaginaEsperada(
 )
 # Onde a página (o objeto ``d`` do JSON) traz o total de documentos, os documentos e o id de cada um.
 _RESPOSTA = RespostaJson(("TotalDocs",), ("DocumentosConsulta",), "CodDoc")
+# A janela de decisões achadas que a página lê (:func:`_ha_mais`).
+_JANELA = RespostaJson(("TotalDocs",), ("ResultConsulta",), "CodDoc")
+
+
+def _tem_decisao_sem_linha(dados: dict[str, Any]) -> bool:
+    """Se alguma decisão da janela da página (``ResultConsulta``) não está no processo de nenhuma linha dela."""
+    nas_linhas = {
+        _RESPOSTA.chave_de(decisao) for doc in _RESPOSTA.lista(dados) or [] for decisao in doc.get("Decisoes") or []
+    }
+    return any(_JANELA.chave_de(achada) not in nas_linhas for achada in _JANELA.lista(dados) or [])
+
+
+def _e_a_pagina_inteira(dados: dict[str, Any]) -> bool:
+    """Se a página traz a janela e as linhas dela: 10, ou menos, quando poucos processos têm todas as decisões."""
+    n_linhas = _RESPOSTA.n_itens(dados)
+    if n_linhas is None or not _JANELA.tem_lista(dados):
+        return False
+    return n_linhas >= RESULTS_PER_PAGE or not _tem_decisao_sem_linha(dados)
+
+
+def _ha_mais(dados: dict[str, Any]) -> bool:
+    """Se vem outra página depois desta.
+
+    O portal pagina as decisões achadas, e não as linhas: a página ``p`` lê uma janela de 20 decisões
+    (``ResultConsulta``) a partir da ``10 * (p - 1)`` e mostra, um por linha, os 10 primeiros processos dela.
+    ``TotalDocs`` conta processos; com mais de uma decisão achada por processo, as páginas passam de
+    ``TotalDocs / 10``, e o processo reaparece em cada página cuja janela tem decisão dele (medido em 25/12/2026, ver
+    ``docs/condutas-dos-sistemas.md``). A janela de menos de 20 chegou ao fim da lista; se as linhas mostram todas as
+    decisões dela, a página é a última.
+    """
+    return len(_JANELA.lista(dados) or []) >= 2 * RESULTS_PER_PAGE or _tem_decisao_sem_linha(dados)
+
+
 _RESULTADOS = PaginaEsperada(
     "TJRJ",
     "cjsg",
-    _RESPOSTA.tem_lista,
-    "a página de resultados (DocumentosConsulta)",
-    "o portal respondeu sem a lista de documentos; a busca pode ter se perdido na sessão",
+    _e_a_pagina_inteira,
+    "a página de resultados inteira (DocumentosConsulta e ResultConsulta)",
+    "o portal respondeu sem a lista de documentos ou com documentos a menos; a busca pode ter se perdido na sessão",
 )
+
+
+def _contagem(dados: dict[str, Any]) -> Contagem[int]:
+    """Os processos da busca e o mínimo de páginas.
+
+    A página 1 pode vir com menos de 10 linhas: quem a confere é :func:`_e_a_pagina_inteira`.
+    """
+    contagem = _RESPOSTA.contagem(dados, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRJ")
+    return replace(contagem, resultados_por_pagina=None)
 
 
 def _select_block(html: str, campo: str) -> str | None:
@@ -281,6 +333,100 @@ def _fetch_page(request_fn: RequestFn, num_pagina_0: int, page_seq: str) -> dict
     return cast("dict[str, Any]", exigir_pagina(dados, _RESULTADOS, pagina=num_pagina_0 + 1, url=RESULT_URL))
 
 
+def _itens_da_pagina(dados: dict[str, Any]) -> tuple[int, list[Hashable]] | None:
+    """Quantas linhas a página tem e as decisões da janela dela.
+
+    A repetição se confere pela janela: duas páginas seguidas podem mostrar os mesmos processos, se cada um tem muitas
+    decisões, mas nunca lêem as mesmas decisões.
+    """
+    n_linhas, janela = _RESPOSTA.n_itens(dados), _JANELA.itens_da_pagina(dados)
+    return None if n_linhas is None or janela is None else (n_linhas, janela[1])
+
+
+class _PaginasDaBusca:
+    """As páginas de uma busca, com o que já se sabe dela: os processos que vieram e até que página ela vai.
+
+    O portal responde HTTP 500 à página além da última, como a qualquer falha. A página que o total garante ou que
+    outra anunciou existe, e o erro dela sobe. Nas outras (``paginas=[50]``, ``range(1, 100, 10)``), o erro só vale
+    como fim da busca se o portal ainda responde à última que o total garante.
+    """
+
+    def __init__(self, request_fn: RequestFn, page_seq: str, sleep_time: float, retomada: Retomada | None) -> None:
+        self._request_fn = request_fn
+        self._page_seq = page_seq
+        self._sleep_time = sleep_time
+        self.primeira = _fetch_page(request_fn, 0, page_seq)
+        self.contagem = _contagem(self.primeira)
+        self.total: int = self.primeira["TotalDocs"]
+        self.processos: set[Hashable] = set()
+        gravadas = {} if retomada is None else retomada.gravadas()
+        self._existem_ate = max(
+            [self.contagem.n_pags, *(g.cursor for g in gravadas.values() if isinstance(g.cursor, int))]
+        )
+        self._ler(1, self.primeira)
+
+    def _ler(self, pagina: int, dados: dict[str, Any]) -> None:
+        self.processos.update(_RESPOSTA.chave_de(doc) for doc in _RESPOSTA.lista(dados) or [])
+        if _ha_mais(dados):
+            self._existem_ate = max(self._existem_ate, pagina + 1)
+
+    def falta_processo(self, dados: dict[str, Any]) -> bool:
+        """Se vem outra página depois desta e ela ainda pode trazer processo novo.
+
+        Com todos os processos do total já lidos, as páginas que restam só repetem os mesmos.
+        """
+        return len(self.processos) < self.total and _ha_mais(dados)
+
+    def buscar(self, pagina: int) -> dict[str, Any]:
+        """A página ``pagina``; se ela vem depois da última da busca, avisa e levanta ``PaginaAlemDaUltima``."""
+        existe = pagina <= self._existem_ate
+        try:
+            dados = _fetch_page(self._request_fn, pagina - 1, self._page_seq)
+        except RetryExhaustedError as erro:
+            if existe or erro.status_code != 500:
+                raise
+            intervalo = IntervaloEntrePedidos()
+            intervalo.marcar_pedido()  # o que acabou de falhar
+            with intervalo.pedido(self._sleep_time):
+                self.buscar(self.contagem.n_pags)  # existe: a falha dela sobe, e ela pode anunciar a ``pagina``
+            if pagina <= self._existem_ate:
+                raise
+            avisar(
+                f"TJRJ: o portal respondeu à página {pagina} com HTTP 500, como faz com as que passam da última, e "
+                "continua respondendo às outras: ela e as maiores ficaram de fora. Se a busca as tem, repita a chamada."
+            )
+            raise PaginaAlemDaUltima from erro
+        if existe and not _JANELA.lista(dados):
+            raise PaginaInesperadaError(
+                f"TJRJ: a página {pagina} da busca veio sem processos, mas deveria trazer processos, porque a anterior "
+                "ou o total diz que ela existe.",
+                tribunal="TJRJ", etapa="paginação", pagina=pagina, url=RESULT_URL,
+            )
+        self._ler(pagina, dados)
+        return dados
+
+
+def _mensagem_parcial(faltando: Sequence[int], n_baixadas: int, exc: Exception) -> str:
+    return (
+        f"{mensagem_de_coleta_parcial('TJRJ', faltando, n_baixadas, exc)} O portal não diz quantas páginas a busca "
+        f"tem: {TETO_PAGINAS} é o máximo que ele entrega, e a coleta para antes, na última."
+    )
+
+
+def _avisar_se_faltou(busca: _PaginasDaBusca, retomada: Retomada | None) -> None:
+    """Avisa se a busca inteira trouxe menos processos que o total do portal."""
+    processos = busca.processos
+    if retomada is not None and len(processos) < busca.total:  # outras sessões gravaram parte das páginas
+        gravados = (retomada.valores_gravados(numero, "cod_documento") for numero in retomada.gravadas())
+        processos = {codigo for da_pagina in gravados for codigo in da_pagina}
+    if len(processos) < busca.total:
+        avisar(
+            f"TJRJ: a busca informou {busca.total} processos, e as páginas que o portal entrega trouxeram "
+            f"{len(processos)}. Restrinja a busca para alcançar os demais, ou repita-a, se o portal mudou durante a "
+            "coleta."
+        )
+
+
 def cjsg_download(
     inp: InputCJSGTJRJ,
     *,
@@ -297,23 +443,29 @@ def cjsg_download(
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta.
     """
-    if coleta_completa(retomada, inp.paginas_normalizadas, None):
+    if coleta_completa_ate_o_fim(retomada, inp.paginas_normalizadas, TETO_PAGINAS):
         return []
-    page_seq = _init_session(request_fn, inp)
     # A sessão abre na página 1 (``numPagina`` 0), que traz o total; ela vai
     # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
-    first = _fetch_page(request_fn, 0, page_seq)
-    return baixar_paginas_pedidas(
+    busca = _PaginasDaBusca(request_fn, _init_session(request_fn, inp), sleep_time, retomada)
+    inteira = inp.paginas_normalizadas is None
+    resultados = baixar_paginas_pedidas(
         inp.paginas_normalizadas,
-        lambda pagina: _fetch_page(request_fn, pagina - 1, page_seq),
-        partial(_RESPOSTA.contagem, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRJ"),
+        busca.buscar,
+        busca.contagem,
         OpcoesDoLaco(
             tribunal="TJRJ",
             ler_parcial=cjsg_parse,
             sleep_time=sleep_time,
-            pagina_1=first,
-            itens_da_pagina=_RESPOSTA.itens_da_pagina,
-            itens="documentos",
+            teto=TETO_PAGINAS,
+            pagina_1=busca.primeira,
+            mensagem_parcial=_mensagem_parcial,
+            itens_da_pagina=_itens_da_pagina,
+            itens="processos",
             retomada=retomada,
+            ha_mais=busca.falta_processo if inteira else _ha_mais,
         ),
     )
+    if inteira and busca.contagem.n_pags <= TETO_PAGINAS:  # acima dele, o laço já avisou do corte
+        _avisar_se_faltou(busca, retomada)
+    return resultados

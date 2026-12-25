@@ -23,7 +23,6 @@ import re
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
 from juscraper.core.exceptions import BotChallengeBlockedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
@@ -34,7 +33,7 @@ from juscraper.courts._eproc import (
     erro_de_id,
     erro_sem_documento,
 )
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 
 from .download import CONTROLADOR_URL
 
@@ -76,10 +75,8 @@ def id_da_linha(valor: object) -> str:
         EntradaInvalidaError: Célula vazia ou fora da forma do portal, como o
             id de 30 dígitos que virou número ao voltar de um CSV.
     """
-    texto = texto_da_celula(valor)
-    if texto is None or not (e_id_do_eproc(texto) or _ID_ANTERIOR.fullmatch(texto)):
-        raise erro_de_id("TJSC", valor, "30 dígitos, ou até 10 nos documentos antigos")
-    return texto
+    erro = erro_de_id("TJSC", valor, "30 dígitos, ou até 10 nos documentos antigos")
+    return codigo_da_celula(valor, lambda texto: e_id_do_eproc(texto) or _ID_ANTERIOR.fullmatch(texto), erro)
 
 
 def url_do_documento(id_jurisprudencia: str) -> str:

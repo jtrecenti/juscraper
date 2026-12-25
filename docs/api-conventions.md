@@ -387,6 +387,16 @@ uma busca: 10.000 no TJBA, no TJMT, no TJPA, no TJPB, no TJPE e no TJRO; 200
 no Falcão, para quem não fez login. Neles, uma página pedida além desse teto
 levanta `ValueError` antes de qualquer pedido.
 
+- O TJRJ entrega as 20.000 primeiras decisões, em 1.999 páginas. O total
+  dele conta processos, e não decisões, e por isso não diz quantas páginas a
+  busca tem: com `paginas=None`, a coleta segue até ter todos os processos ou
+  até a página que se mostra a última, e um `range` maior que a busca para
+  nela. Além da última, o portal responde com HTTP 500: a página avulsa, como
+  `paginas=[50]` numa busca de 7, custa as três tentativas desse pedido e mais
+  um, que confirma que o portal está no ar, e a coleta para com um
+  `UserWarning`. A página além do teto só levanta `ValueError` quando o total
+  mostra que ela existe, depois do pedido da página 1. O processo que o
+  portal repete em mais de uma página sai uma vez na tabela.
 - Com `paginas=None`, o download para no teto com um `UserWarning` (um
   aviso do Python). A exceção é onde `auto_chunk` divide a busca por data
   (TJBA, TJMT, TJPA, TJPB, TJPE, TJRO, ComunicaCNJ e Falcão; ver
@@ -1754,9 +1764,10 @@ O que esperar de uma busca dividida:
 - **Total que cresce.** O portal continua indexando durante uma coleta
   longa; por isso, o número de linhas pode passar do total que a primeira
   página informou.
-- **Tempo e memória.** A coleta é lenta e fica toda na memória: um pedido
-  por segundo, 10 resultados por página no TJRO (10.000 resultados levam
-  cerca de 17 minutos; "dano moral", com mais de 120.000, leva horas). No
+- **Tempo e memória.** A coleta é lenta e fica toda na memória: no TJRO,
+  com 100 decisões por página, 10.000 resultados são 100 pedidos, de uns 4 a
+  12 segundos cada (25/12/2026), com 1 segundo de pausa entre eles; "dano
+  moral", com mais de 120.000, leva horas. No
   TJBA e no TJMT, `tamanho_pagina` reduz o número de pedidos. Estreite a
   busca por data quando não precisar de tudo: uma decisão do TJBA ocupa
   cerca de 35 KB de memória com o texto completo (medido em 1.299

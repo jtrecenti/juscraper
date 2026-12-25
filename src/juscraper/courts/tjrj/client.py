@@ -12,6 +12,7 @@ import requests
 
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_em_lote
@@ -20,6 +21,7 @@ from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, tabel
 from .acordao import INTEIRO_TEOR_URL, LOTE_ACORDAOS, arq_ged_da_linha, conteudo_do_pdf
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
+from .parse import sem_processos_repetidos
 from .schemas import InputBaixarAcordaosTJRJ, InputCJSGTJRJ
 
 logger = logging.getLogger("juscraper.tjrj")
@@ -76,7 +78,11 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
     def _baixar_cjsg(self, inp: InputCJSGTJRJ, retomada: Retomada | None) -> list:
         # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return super()._baixar_cjsg(inp, retomada)
+            try:
+                return super()._baixar_cjsg(inp, retomada)
+            except ColetaParcialError as erro:
+                erro.ajustar_resultado(sem_processos_repetidos)  # a pasta guarda cada página como veio
+                raise
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.
@@ -85,9 +91,9 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
             raw_pages: Lista de :meth:`cjsg_download`, ou a pasta de ``retomada``.
 
         Returns:
-            Uma linha por decisão, como em :meth:`cjsg`.
+            Uma linha por processo, como em :meth:`cjsg`.
         """
-        return tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJRJ", metodo="cjsg")
+        return sem_processos_repetidos(tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJRJ", metodo="cjsg"))
 
     def cjsg(
         self,
@@ -99,7 +105,11 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
 
         Args:
             pesquisa: Termo de busca livre; obrigatório.
-            paginas: Páginas 1-based; ``None`` baixa todas.
+            paginas: Páginas 1-based; ``None`` baixa todas, até a 1.999, a
+                última que o portal entrega. Elas andam pelas decisões
+                encontradas, e não pelos processos: um processo pode estar em
+                mais de uma (na tabela, sai uma vez), e a busca pode ter mais
+                páginas que o total dividido por 10.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRJ) de :class:`InputCJSGTJRJ`.
 
         Raises:
@@ -112,11 +122,13 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
                 formulário da ``origem`` não oferece (como ``ano_inicio=2020``
                 com ``origem="2"``), que o portal responderia com HTTP 500.
             PaginaInesperadaError: Formulário sem ``__VIEWSTATE``, página sem
-                ``DocumentosConsulta``, primeira sem ``TotalDocs``, ou página
-                dentro do total vazia ou repetida.
+                ``DocumentosConsulta`` ou ``ResultConsulta``, primeira sem
+                ``TotalDocs``, ou página dentro do total vazia, incompleta ou
+                repetida.
 
         Returns:
-            Uma linha por decisão; ``cod_documento`` é a chave do portal, e
+            Uma linha por processo, com a primeira decisão dele;
+                ``cod_documento`` é a chave dela no portal, e
                 ``numero_antigo``, o número anterior ao CNJ. ``ementa`` não é o
                 texto inteiro, que :meth:`baixar_acordaos` baixa em PDF pela
                 coluna ``arq_ged``. Ela vem vazia em segredo de justiça
@@ -129,7 +141,8 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
                 ``data_julgamento``, ``data_publicacao``, ``ementa`` e
                 ``arq_ged``. A que casou com a busca pode ser outra que não a
                 da linha: por isso a busca de 2024 pode trazer um acórdão de
-                2022.
+                2022, e a busca só de acórdãos, uma linha com
+                ``tipo_documento`` de monocrática.
 
         Examples: Exemplo
             >>> import juscraper as jus
