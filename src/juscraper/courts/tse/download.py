@@ -24,6 +24,8 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
+import pandas as pd
 import requests
 
 from juscraper.common.celula import texto_da_celula
@@ -117,6 +119,8 @@ CATALOGO_BODY: list[Any] = []
 INTERVALO_INTEIRO_TEOR = 10.0
 
 EXCESSO_DE_REQUISICOES = "Excesso de requisições"
+
+COLUNA_TEM_PDF = "temInteiroTeorPDF"
 
 
 class _ErroDaDecisao(_RecriaSemInit, ErroComMotivo):
@@ -358,6 +362,19 @@ def normalizar_codigo_decisao(codigo_decisao: object) -> str:
     raise CodigoInvalidoError(
         f"codigo_decisao deve ser um inteiro ou um texto só de dígitos, recebido {codigo_decisao!r}."
     )
+
+
+def sem_pdf_na_busca(tabela: pd.DataFrame) -> np.ndarray:
+    """As linhas da tabela do ``cjsg`` que a busca marca como sem PDF, num vetor de ``bool``.
+
+    A marca é a coluna ``temInteiroTeorPDF``, a chave da API com o nome
+    dela. A API manda o texto ``"false"``, que volta de CSV como ``False``; a
+    coluna ausente ou a célula vazia não diz que falta o PDF. Ao pedido do PDF
+    de uma decisão marcada, o serviço responde "Falha ao recuperar arquivo do
+    SitDoc" (6 de 6, em 24/12/2026).
+    """
+    marcas = tabela[COLUNA_TEM_PDF] if COLUNA_TEM_PDF in tabela.columns else [None] * len(tabela)
+    return np.array([str(marca).strip().lower() == "false" for marca in marcas], dtype=bool)
 
 
 def extrair_pdf(corpo: bytes) -> bytes | None:

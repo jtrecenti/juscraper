@@ -6,8 +6,8 @@ e o ``baixar_inteiros_teores`` do STM (``InputBaixarInteirosTeoresSTM``). Antes,
 o schema só era montado com ``retomada``: a tabela que não é ``DataFrame``
 levantava ``AttributeError`` ao ler as colunas, e ``diretorio`` como ``Path``
 passava sem ``retomada`` e era recusado com ela. Os casos saem do registro,
-como em ``test_lote_tabela_vazia.py``; o TSE, cuja entrada é uma lista de
-códigos, fica em ``tests/tse/test_inteiro_teor_schema.py``.
+como em ``test_lote_tabela_vazia.py``; o TSE, cuja entrada é também uma
+lista de códigos, fica em ``tests/tse/test_inteiro_teor_schema.py``.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.courts._esaj.schemas import InputBaixarAcordaosEsaj, InputBaixarSentencasEsaj
 from juscraper.courts.stm.schemas import InputBaixarInteirosTeoresSTM
+from juscraper.courts.tjgo.schemas import InputBaixarAcordaosTJGO
 from juscraper.courts.tjpr.schemas import InputBaixarAcordaosTJPR
 from juscraper.courts.tjrj.schemas import InputBaixarAcordaosTJRJ
 from juscraper.courts.tjsc.schemas import InputBaixarAcordaosTJSC
@@ -42,13 +43,15 @@ SCHEMAS = pytest.mark.parametrize(
         (InputBaixarAcordaosEsaj, "cjsg"),
         (InputBaixarSentencasEsaj, "cjpg"),
         (InputBaixarInteirosTeoresSTM, "cjsg"),
+        (InputBaixarAcordaosTJGO, "cjsg"),
         (InputBaixarAcordaosTJRJ, "cjsg"),
         (InputBaixarAcordaosTJSC, "cjsg"),
         (InputBaixarAcordaosTJTO, "cjsg"),
         (InputBaixarAcordaosTJPR, "cjsg"),
     ],
     ids=[
-        "esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjrj-acordaos", "tjsc-acordaos", "tjto-acordaos",
+        "esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjgo-acordaos", "tjrj-acordaos",
+        "tjsc-acordaos", "tjto-acordaos",
         "tjpr-acordaos",
     ],
 )
@@ -62,6 +65,7 @@ def test_schemas_cobrem_os_casos():
             InputBaixarSentencasEsaj,
             InputBaixarInteirosTeoresSTM,
             InputBaixarAcordaosTJPR,
+            InputBaixarAcordaosTJGO,
             InputBaixarAcordaosTJRJ,
             InputBaixarAcordaosTJSC,
             InputBaixarAcordaosTJTO,
