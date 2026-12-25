@@ -19,6 +19,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from typing import Any
 
 import requests
@@ -98,7 +99,7 @@ def _documentos_do_jusbr(dado: Any) -> Iterator[dict[str, Any]]:
 
 
 def _medir_documento(
-    medicao: Medicao, nome: str, buscar: Callable[..., Any], controle: tuple[str, str], base_url: str,
+    medicao: Medicao, nome: str, buscar: Callable[..., Any], controle: tuple[str, str],
 ) -> None:
     """O pedido de ``controle`` (processo e documento reais) e os quatro casos de documento de um endpoint."""
     processo, documento = controle
@@ -109,7 +110,7 @@ def _medir_documento(
         ("documento real, CNJ inexistente", CNJ_INEXISTENTE, documento),
     ]
     for caso, cnj, id_documento in casos:
-        medicao.pedir(f"{nome}: {caso}", lambda pedir, c=cnj, d=id_documento: buscar(pedir, c, d, base_url))
+        medicao.pedir(f"{nome}: {caso}", buscar, cnj, id_documento)
 
 
 def medir_pdpj() -> list[str]:
@@ -125,16 +126,12 @@ def medir_pdpj() -> list[str]:
     if com_arquivo is None:
         return [*medicao.linhas, "| PDPJ: sem documento de controle; a medição parou | | | |"]
 
-    def texto(pedir: Any, cnj: str, id_documento: str, base_url: str) -> str:
-        return pdpj.fetch_documento_texto(pedir, cnj, id_documento, base_url=base_url)
-
-    def binario(pedir: Any, cnj: str, id_documento: str, base_url: str) -> bytes:
-        return pdpj.fetch_documento_binario(pedir, cnj, id_documento, base_url=base_url)
-
-    _medir_documento(medicao, "PDPJ texto", texto, (processo, com_arquivo), base)
-    _medir_documento(medicao, "PDPJ binário", binario, (processo, com_arquivo), base)
+    texto = partial(pdpj.fetch_documento_texto, base_url=base)
+    binario = partial(pdpj.fetch_documento_binario, base_url=base)
+    _medir_documento(medicao, "PDPJ texto", texto, (processo, com_arquivo))
+    _medir_documento(medicao, "PDPJ binário", binario, (processo, com_arquivo))
     if sem_arquivo is not None:
-        medicao.pedir("PDPJ texto: documento sem arquivo", texto, processo, sem_arquivo, base)
+        medicao.pedir("PDPJ texto: documento sem arquivo", texto, processo, sem_arquivo)
     for nome, buscar in (
         ("existe", pdpj.fetch_processo_existe),
         ("detalhes", pdpj.fetch_processo_detalhes),
@@ -168,8 +165,10 @@ def medir_jusbr() -> list[str]:
     if controle is None:
         return [*medicao.linhas, "| JusBR: sem documento de controle; a medição parou | | | |"]
     medicao.ids_reais.add(controle[1])
-    _medir_documento(medicao, "JusBR texto", jusbr.fetch_document_text, controle, raspador.BASE_API_URL_V1_DOCS)
-    _medir_documento(medicao, "JusBR binário", jusbr.fetch_document_binary, controle, base)
+    texto = partial(jusbr.fetch_document_text, base_api_url_docs=raspador.BASE_API_URL_V1_DOCS)
+    binario = partial(jusbr.fetch_document_binary, base_api_url_docs=base)
+    _medir_documento(medicao, "JusBR texto", texto, controle)
+    _medir_documento(medicao, "JusBR binário", binario, controle)
     medicao.pedir("JusBR listagem: CNJ inexistente", jusbr.fetch_process_list, CNJ_INEXISTENTE, base)
     medicao.pedir("JusBR detalhes: CNJ inexistente", jusbr.fetch_process_details, CNJ_INEXISTENTE, base)
 

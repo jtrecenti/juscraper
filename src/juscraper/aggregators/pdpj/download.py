@@ -318,12 +318,12 @@ def paginar_pesquisa(
 
 # Em setembro de 2026, o data lake respondia 500, e não 404, nos endpoints por
 # processo quando o processo não estava no índice dele; a ``pesquisa`` por
-# ``numeroProcesso`` respondia 404 ao mesmo processo. Em 25/12/2026 (#1393), um
-# CNJ inexistente deu 404 em todos eles; não se mediu de novo um processo real
-# fora do índice, e o 500 segue conferido. Medido em campo nas duas direções: todo
-# processo que deu 404 na ``pesquisa`` deu 500 nos endpoints, e nenhum que deu
-# 200 na ``pesquisa`` ficou sem resposta. O 500 sozinho não distingue ausência
-# de pane, e a ``pesquisa`` sozinha nunca marca ausência.
+# ``numeroProcesso`` respondia 404 ao mesmo processo. Medido em campo nas duas
+# direções: todo processo que deu 404 na ``pesquisa`` deu 500 nos endpoints, e
+# nenhum que deu 200 na ``pesquisa`` ficou sem resposta. O 500 sozinho não
+# distingue ausência de pane, e a ``pesquisa`` sozinha nunca marca ausência.
+# Em 25/12/2026 (#1393), um CNJ inexistente deu 404 em todos os endpoints; um
+# processo real fora do índice não foi medido de novo, e o 500 segue conferido.
 _STATUS_A_CONFIRMAR = 500
 
 

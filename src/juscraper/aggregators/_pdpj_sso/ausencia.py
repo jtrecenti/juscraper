@@ -30,9 +30,10 @@ def motivo_do_documento(exc: BaseException) -> str:
 
     Medido num processo real, com as mesmas mensagens no JusBR (24/12/2026, #1030) e no PDPJ (25/12/2026, #1393):
     o id de documento inexistente dá 404 com "Não foram encontrados registros" (``nao_encontrado``), e o fora do
-    formato, 400 com "Filtro Id do Documento inválido" (``entrada_invalida``). Sem essas mensagens, saem ``http_404`` e ``http_400``, inclusive o 404 de "Processo
-    informado não existe no ambiente consultado.", que no JusBR contradiz a listagem de onde o processo veio.
-    O corpo do 404 ao documento sem arquivo não foi medido. A falha que interrompe o lote sobe, como em :func:`~juscraper.core.failures.motivo_do_item`.
+    formato, 400 com "Filtro Id do Documento inválido" (``entrada_invalida``). Sem essas mensagens, saem
+    ``http_404`` e ``http_400``, inclusive o 404 de "Processo informado não existe no ambiente consultado.", que
+    no JusBR contradiz a listagem de onde o processo veio. A falha que interrompe o lote sobe, como em
+    :func:`~juscraper.core.failures.motivo_do_item`.
     """
     motivo = motivo_do_item(exc)
     if e_sem_registro(exc):

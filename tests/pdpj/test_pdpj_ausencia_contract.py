@@ -25,13 +25,17 @@ from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.core.failures import MOTIVOS_FALHA
 from tests._helpers import chamadas_para, load_sample, url_enviada
-from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, OUTRO_CNJ, PROC, _mk_scraper
+from tests.pdpj._raspador import (
+    METODOS_DE_LISTA,
+    OUTRO,
+    OUTRO_CNJ,
+    PROC,
+    PROCESSO_INEXISTENTE,
+    SEM_REGISTROS,
+    _mk_scraper,
+)
 
 PESQUISA = f"{BASE_URL}/processos"
-SEM_REGISTROS = json.dumps({"code": 404, "message": "Não foram encontrados registros"})
-PROCESSO_INEXISTENTE = json.dumps(
-    {"code": 404, "message": "Processo informado não existe no ambiente consultado."}
-)
 
 
 def _mock(url: str, status: int = 200, body: str = "") -> None:
