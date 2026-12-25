@@ -20,7 +20,6 @@ import json
 import logging
 import re
 from collections.abc import Collection
-from pathlib import Path
 from urllib.parse import urljoin
 
 import requests
@@ -30,7 +29,6 @@ from juscraper.common.texto import html_para_texto
 from juscraper.core.download import (
     COLUNA_CAMINHO_ACORDAO,
     RespostaSemPdfError,
-    arquivo_ja_baixado,
     mensagem_sem_pdf,
     tem_cabecalho_pdf,
 )
@@ -181,12 +179,6 @@ def id_da_linha(valor: object) -> str:
             'CSV, use dtype={"id_documento": str}: como número decimal, o id longo perde os últimos dígitos.'
         )
     return texto
-
-
-def arquivo_no_destino(pasta: Path, id_documento: str) -> Path | None:
-    """O PDF ou ZIP da decisão já baixado em ``pasta``."""
-    candidatos = (pasta / f"{id_documento}{extensao}" for extensao in (".pdf", ".zip"))
-    return next((destino for destino in candidatos if arquivo_ja_baixado(destino)), None)
 
 
 def url_do_arquivo(resp: requests.Response, id_documento: str) -> str:

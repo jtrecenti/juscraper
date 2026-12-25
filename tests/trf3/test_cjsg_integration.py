@@ -7,6 +7,7 @@ turns that block into xfail (environmental failure, not a regression).
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -145,3 +146,14 @@ def test_cjsg_filtro_indexacao(trf3: TRF3Scraper) -> None:
     sem = trf3.cjsg_download("medicamento", paginas=1)
     com = trf3.cjsg_download("medicamento", indexacao="SAÚDE", paginas=1)
     assert 0 < total_da_pagina_1(cjsg_n_results, com) < total_da_pagina_1(cjsg_n_results, sem)
+
+
+@pytest.mark.parametrize(("ano", "extensao"), [(1995, ".pdf"), (2006, ".pdf"), (2012, ".html"), (2026, ".html")])
+def test_baixar_acordaos_de_cada_acervo(trf3: TRF3Scraper, tmp_path: Path, ano: int, extensao: str) -> None:
+    """Um ano de cada acervo (Ita, Sita, Gedpro e PJe): as duas primeiras linhas da busca, com o documento."""
+    df = trf3.cjsg(paginas=1, data_julgamento_inicio=f"{ano}-05-02", data_julgamento_fim=f"{ano}-05-31").head(2)
+    caminho = trf3.baixar_acordao(df["processo"].iloc[0], df["data_publicacao"].iloc[0], diretorio=tmp_path)
+    baixados = trf3.baixar_acordaos(df, diretorio=tmp_path)
+    assert baixados["caminho_acordao"].iloc[0] == caminho
+    assert baixados["motivo_falha"].isna().all()
+    assert baixados["caminho_acordao"].str.endswith(extensao).all()

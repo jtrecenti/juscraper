@@ -81,6 +81,7 @@ from tests.tjsp import _sentenca_contract as tjsp_sentenca
 from tests.tjto import _acordao_contract as tjto_acordao
 from tests.tjto._cjsg_contract import _add_post as tjto_add_post
 from tests.trf1 import _cposg_contract as trf1_cposg
+from tests.trf3 import _acordao_contract as trf3_acordao
 from tests.trf3 import _api as trf3_api
 from tests.trf3._cjsg_contract import SEMESTRE, _semestre
 from tests.trf3._cjsg_mock import add_page as trf3_add_page
@@ -131,6 +132,15 @@ def _tjsc_baixar_acordaos(_mocker) -> Chamada:
     cjsg = tjsc_acordao.tabela(tjsc_acordao.ID_ACORDAO)
     # O destino fica fora da pasta: o HTML já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
     return lambda pasta: jus.scraper("tjsc", sleep_time=0).baixar_acordaos(
+        cjsg, pasta.parent / "destino", retomada=pasta
+    )
+
+
+def _trf3_baixar_acordaos(_mocker) -> Chamada:
+    trf3_acordao.registrar_acordao()
+    cjsg = trf3_acordao.tabela((trf3_acordao.PROCESSO, trf3_acordao.PUBLICACAO))
+    # O destino fica fora da pasta: o HTML já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
+    return lambda pasta: jus.scraper("trf3", sleep_time=0).baixar_acordaos(
         cjsg, pasta.parent / "destino", retomada=pasta
     )
 
@@ -219,6 +229,7 @@ DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("tjsc", "baixar_acordaos"): _tjsc_baixar_acordaos,
     ("tjto", "baixar_acordaos"): _tjto_baixar_acordaos,
     ("tjpr", "baixar_acordaos"): _tjpr_baixar_acordaos,
+    ("trf3", "baixar_acordaos"): _trf3_baixar_acordaos,
     ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
         "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
     ),

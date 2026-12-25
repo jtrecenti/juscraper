@@ -97,6 +97,8 @@ Tabelas geradas em 2026-12-24.
 | TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |
 | TRF3 | `cposg` | Não verificado | - | - |
 | TRF3 | `cjsg` | Não verificado | - | - |
+| TRF3 | `baixar_acordao` | Não verificado | - | - |
+| TRF3 | `baixar_acordaos` | Não verificado | - | - |
 | TRF5 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-14 | 2026-11-13 |
 | TRF6 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TSE | `baixar_inteiro_teor` | Não verificado | - | - |
