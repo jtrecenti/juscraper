@@ -267,17 +267,19 @@ pedidos por número em cada grau.
   : o grau sem vínculo a mostrar sai numa linha só, e todo número
     pedido aparece nos dois. `situacao` é `vinculado` ou
     `nao_informado`; nunca `sem_vinculo`, porque a API não
-    declara que não há. `motivo_falha` diz por que a consulta não
-    respondeu e fica vazio quando ela respondeu sem vínculo ou sem
-    o processo (inexistente ou em segredo de justiça). `sentido`
-    é o que o outro processo é para o pedido: `derivado` (o
-    recurso) ou `principal` (o processo referência). `tipo` é
-    `cumprimento`, `recurso` ou `outro`, só pelo nome da
-    classe, que a API não dá para o principal.
+    declara que não há. `motivo_falha` fica vazio quando o grau
+    tem o processo e não mostra vínculo; sai `nao_encontrado`
+    quando ele não tem o número (que não existe, está em segredo de
+    justiça ou só corre no outro grau), e o motivo da falha quando
+    a consulta não respondeu. `sentido` é o que o outro processo
+    é para o pedido: `derivado` (o recurso) ou `principal` (o
+    processo referência). `tipo` é `cumprimento`, `recurso`
+    ou `outro`, só pelo nome da classe, que a API não dá para o
+    principal.
     `processo_vinculado` do recurso é o próprio número pedido.
     `id_vinculado` sai vazio: o código da API muda a cada busca.
     `data` é a da distribuição do recurso. As falhas saem também
-    num `UserWarning`.
+    num `UserWarning`, menos o `nao_encontrado` num grau só.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -306,7 +308,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f1f3311c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f9e27614360>
   - **digitos** = (20,)
   - **na_lista** = False
 

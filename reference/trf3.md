@@ -472,17 +472,19 @@ pedidos por número em cada grau.
   : o grau sem vínculo a mostrar sai numa linha só, e todo número
     pedido aparece nos dois. `situacao` é `vinculado` ou
     `nao_informado`; nunca `sem_vinculo`, porque a API não
-    declara que não há. `motivo_falha` diz por que a consulta não
-    respondeu e fica vazio quando ela respondeu sem vínculo ou sem
-    o processo (inexistente ou em segredo de justiça). `sentido`
-    é o que o outro processo é para o pedido: `derivado` (o
-    recurso) ou `principal` (o processo referência). `tipo` é
-    `cumprimento`, `recurso` ou `outro`, só pelo nome da
-    classe, que a API não dá para o principal.
+    declara que não há. `motivo_falha` fica vazio quando o grau
+    tem o processo e não mostra vínculo; sai `nao_encontrado`
+    quando ele não tem o número (que não existe, está em segredo de
+    justiça ou só corre no outro grau), e o motivo da falha quando
+    a consulta não respondeu. `sentido` é o que o outro processo
+    é para o pedido: `derivado` (o recurso) ou `principal` (o
+    processo referência). `tipo` é `cumprimento`, `recurso`
+    ou `outro`, só pelo nome da classe, que a API não dá para o
+    principal.
     `processo_vinculado` do recurso é o próprio número pedido.
     `id_vinculado` sai vazio: o código da API muda a cada busca.
     `data` é a da distribuição do recurso. As falhas saem também
-    num `UserWarning`.
+    num `UserWarning`, menos o `nao_encontrado` num grau só.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -511,7 +513,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f1f3311c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f9e27614360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -612,8 +614,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7f1f327e8a40>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f1f332dd800>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f9e26cdcb80>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f9e277d5800>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

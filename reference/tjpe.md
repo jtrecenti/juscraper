@@ -217,7 +217,8 @@ ficam no 2º grau, não aparecem.
   : `processo_vinculado`, `id_vinculado`, `classe`,
     `relacao` e `motivo_falha`, como no TRF5; todo número
     pedido aparece. `situacao` nunca é `sem_vinculo`, porque
-    parte dos derivados não preenche o campo.
+    parte dos derivados não preenche o campo. O número que a
+    consulta não tem sai com `motivo_falha` `nao_encontrado`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `processos` não é texto nem coleção, ou é a
         tabela inteira, um dicionário ou `bytes`.
@@ -342,7 +343,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f1f3311c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f9e27614360>
   - **digitos** = (20,)
   - **na_lista** = False
 

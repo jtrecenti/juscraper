@@ -192,13 +192,16 @@ tabelas, e mais um por número.
   : a mostrar sai numa linha só, e todo número pedido aparece.
     `situacao` é `vinculado` ou `nao_informado`; nunca
     `sem_vinculo`, porque parte dos derivados não preenche o
-    campo. `motivo_falha` diz por que a consulta não respondeu e
-    fica vazio quando ela respondeu sem vínculo. `sentido` é o
-    que o outro processo é para o pedido: `principal` ou
-    `derivado`. `tipo` é `cumprimento`, `recurso` ou
-    `outro`, só pelo nome da classe, que o PJe não dá para o
-    principal. `id_vinculado` é o código do derivado no PJe, e
-    `data` sai vazia. As falhas saem também num `UserWarning`.
+    campo. `motivo_falha` fica vazio quando a consulta tem o
+    processo e não mostra vínculo; sai `nao_encontrado` quando
+    ela não tem o número (que não existe ou está em segredo de
+    justiça), numa linha a mais se ainda assim houver derivados, e
+    o motivo da falha quando não respondeu. `sentido` é o que o
+    outro processo é para o pedido: `principal` ou `derivado`.
+    `tipo` é `cumprimento`, `recurso` ou `outro`, só pelo
+    nome da classe, que o PJe não dá para o principal.
+    `id_vinculado` é o código do derivado no PJe, e `data` sai
+    vazia. As falhas saem também num `UserWarning`.
 * **Avisos:**
   **\`\`UserWarning\`\`** – a busca não mostrou todos os derivados. Ela para em
   30 processos, sem paginador, e às vezes conta mais do que
@@ -232,7 +235,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f1f3311c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f9e27614360>
   - **digitos** = (20,)
   - **na_lista** = False
 

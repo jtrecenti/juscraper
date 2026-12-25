@@ -1081,17 +1081,19 @@ o que falhou em cada um.</p></li>
 <dt>Uma linha por vínculo em cada <code class="docutils literal notranslate"><span class="pre">fonte</span></code>, na ordem de <code class="docutils literal notranslate"><span class="pre">processos</span></code>;</dt><dd><p>o grau sem vínculo a mostrar sai numa linha só, e todo número
 pedido aparece nos dois. <code class="docutils literal notranslate"><span class="pre">situacao</span></code> é <code class="docutils literal notranslate"><span class="pre">vinculado</span></code> ou
 <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>; nunca <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>, porque a API não
-declara que não há. <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> diz por que a consulta não
-respondeu e fica vazio quando ela respondeu sem vínculo ou sem
-o processo (inexistente ou em segredo de justiça). <code class="docutils literal notranslate"><span class="pre">sentido</span></code>
-é o que o outro processo é para o pedido: <code class="docutils literal notranslate"><span class="pre">derivado</span></code> (o
-recurso) ou <code class="docutils literal notranslate"><span class="pre">principal</span></code> (o processo referência). <code class="docutils literal notranslate"><span class="pre">tipo</span></code> é
-<code class="docutils literal notranslate"><span class="pre">cumprimento</span></code>, <code class="docutils literal notranslate"><span class="pre">recurso</span></code> ou <code class="docutils literal notranslate"><span class="pre">outro</span></code>, só pelo nome da
-classe, que a API não dá para o principal.
+declara que não há. <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> fica vazio quando o grau
+tem o processo e não mostra vínculo; sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>
+quando ele não tem o número (que não existe, está em segredo de
+justiça ou só corre no outro grau), e o motivo da falha quando
+a consulta não respondeu. <code class="docutils literal notranslate"><span class="pre">sentido</span></code> é o que o outro processo
+é para o pedido: <code class="docutils literal notranslate"><span class="pre">derivado</span></code> (o recurso) ou <code class="docutils literal notranslate"><span class="pre">principal</span></code> (o
+processo referência). <code class="docutils literal notranslate"><span class="pre">tipo</span></code> é <code class="docutils literal notranslate"><span class="pre">cumprimento</span></code>, <code class="docutils literal notranslate"><span class="pre">recurso</span></code>
+ou <code class="docutils literal notranslate"><span class="pre">outro</span></code>, só pelo nome da classe, que a API não dá para o
+principal.
 <code class="docutils literal notranslate"><span class="pre">processo_vinculado</span></code> do recurso é o próprio número pedido.
 <code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code> sai vazio: o código da API muda a cada busca.
 <code class="docutils literal notranslate"><span class="pre">data</span></code> é a da distribuição do recurso. As falhas saem também
-num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p>
+num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, menos o <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> num grau só.</p>
 </dd>
 </dl>
 </p>
@@ -1128,7 +1130,7 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fbba9a36160&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f5799512160&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1277,8 +1279,8 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fbba8f6f420&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fbba9a0b380&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7f5798a57560&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7f5799beb380&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>

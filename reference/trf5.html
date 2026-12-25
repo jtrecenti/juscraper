@@ -720,13 +720,16 @@ tabelas, e mais um por número.</p>
 <dt>Uma linha por vínculo, com <code class="docutils literal notranslate"><span class="pre">fonte</span></code> <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>; o número sem vínculo</dt><dd><p>a mostrar sai numa linha só, e todo número pedido aparece.
 <code class="docutils literal notranslate"><span class="pre">situacao</span></code> é <code class="docutils literal notranslate"><span class="pre">vinculado</span></code> ou <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>; nunca
 <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>, porque parte dos derivados não preenche o
-campo. <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> diz por que a consulta não respondeu e
-fica vazio quando ela respondeu sem vínculo. <code class="docutils literal notranslate"><span class="pre">sentido</span></code> é o
-que o outro processo é para o pedido: <code class="docutils literal notranslate"><span class="pre">principal</span></code> ou
-<code class="docutils literal notranslate"><span class="pre">derivado</span></code>. <code class="docutils literal notranslate"><span class="pre">tipo</span></code> é <code class="docutils literal notranslate"><span class="pre">cumprimento</span></code>, <code class="docutils literal notranslate"><span class="pre">recurso</span></code> ou
-<code class="docutils literal notranslate"><span class="pre">outro</span></code>, só pelo nome da classe, que o PJe não dá para o
-principal. <code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code> é o código do derivado no PJe, e
-<code class="docutils literal notranslate"><span class="pre">data</span></code> sai vazia. As falhas saem também num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p>
+campo. <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> fica vazio quando a consulta tem o
+processo e não mostra vínculo; sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> quando
+ela não tem o número (que não existe ou está em segredo de
+justiça), numa linha a mais se ainda assim houver derivados, e
+o motivo da falha quando não respondeu. <code class="docutils literal notranslate"><span class="pre">sentido</span></code> é o que o
+outro processo é para o pedido: <code class="docutils literal notranslate"><span class="pre">principal</span></code> ou <code class="docutils literal notranslate"><span class="pre">derivado</span></code>.
+<code class="docutils literal notranslate"><span class="pre">tipo</span></code> é <code class="docutils literal notranslate"><span class="pre">cumprimento</span></code>, <code class="docutils literal notranslate"><span class="pre">recurso</span></code> ou <code class="docutils literal notranslate"><span class="pre">outro</span></code>, só pelo
+nome da classe, que o PJe não dá para o principal.
+<code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code> é o código do derivado no PJe, e <code class="docutils literal notranslate"><span class="pre">data</span></code> sai
+vazia. As falhas saem também num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p>
 </dd>
 </dl>
 </p>
@@ -769,7 +772,7 @@ linha <code class="docutils literal notranslate"><span class="pre">nao_informado
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fbba9a36160&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f5799512160&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
