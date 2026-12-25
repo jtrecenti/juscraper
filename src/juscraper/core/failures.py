@@ -47,7 +47,10 @@ confundiria com processo sem peças.
 """
 
 MOTIVO_SEM_ACORDAO = "sem_acordao"
-"""Processo encontrado, mas sem acórdão acessível na data pedida (inteiro teor pela movimentação do eSAJ)."""
+"""Processo encontrado, mas sem documento acessível que corresponda à decisão da linha, acórdão ou monocrática.
+
+É do inteiro teor pela movimentação do eSAJ.
+"""
 
 MOTIVO_NAO_PDF = "nao_pdf"
 """O servidor respondeu ao pedido de PDF com outra coisa; nada foi gravado."""

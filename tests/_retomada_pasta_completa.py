@@ -466,14 +466,15 @@ def _trf3_processual(metodo: str, base_url: str, cnj: str) -> Callable[[Any], Ch
     return registrar
 
 
-def _cpopg(sigla: str) -> Callable[[Any], Chamada]:
-    """O ``cpopg`` dos eSAJ de ``tests/_esaj/test_cpopg_familia_contract.py``: a busca pelo CNJ cai no processo."""
+def _cpopg(sigla: str, metodo: str = "cpopg") -> Callable[[Any], Chamada]:
+    """O ``cpopg`` e o ``vinculos`` da família eSAJ (``test_cpopg_familia_contract.py``): a busca cai no processo."""
+    cnj = {**CNJ_DO_CPOPG, "tjsp": "1000149-71.2024.8.26.0346"}[sigla]
 
     def registrar(mocker) -> Chamada:
         trocar_o_recaptcha(mocker)
-        esaj_registrar_busca(sigla, CNJ_DO_CPOPG[sigla])
+        esaj_registrar_busca(sigla, cnj)
         raspador = jus.scraper(sigla, sleep_time=0)
-        return lambda pasta: raspador.cpopg(CNJ_DO_CPOPG[sigla], retomada=pasta)
+        return lambda pasta: getattr(raspador, metodo)(cnj, retomada=pasta)
 
     return registrar
 
@@ -554,6 +555,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf5", "cpopg"): _trf5,
     ("tjpe", "cpopg"): _tjpe,
     **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
+    **{(sigla, "vinculos"): _cpopg(sigla, "vinculos") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")},
     **{(sigla, "cjpg"): _esaj_cjpg(sigla) for sigla in ("tjms", "tjsp")},
     ("tjmt", "cjsg"): _tjmt,
     **{("tjto", metodo): _tjto(metodo) for metodo in ("cjsg", "cjpg")},

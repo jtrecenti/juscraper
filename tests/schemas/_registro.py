@@ -86,6 +86,10 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjce", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjms", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjsp", "cposg"): ("juscraper.courts.tjsp.schemas", "InputCPOSGTJSP"),
+    **{
+        (sigla, "vinculos"): ("juscraper.schemas.consulta", "InputVinculos")
+        for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
+    },
     # TJMS herda o cjpg do TJSP (``_esaj/cjpg.py``), com o mesmo schema (#487).
     ("tjms", "cjpg"): ("juscraper.courts._esaj.schemas", "InputCJPGEsaj"),
     # Demais tribunais
@@ -219,6 +223,10 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjce", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjms", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjsp", "cposg"): ("juscraper.courts.tjsp.schemas", "OutputCPOSGTJSP"),
+    **{
+        (sigla, "vinculos"): ("juscraper.schemas.consulta", "OutputVinculos")
+        for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
+    },
     ("tjms", "cjpg"): ("juscraper.courts._esaj.schemas", "OutputCJPGEsaj"),
     ("tjba", "cjsg"): ("juscraper.courts.tjba.schemas", "OutputCJSGTJBA"),
     ("tjba", "baixar_acordaos"): ("juscraper.courts.tjba.schemas", "OutputBaixarAcordaosTJBA"),

@@ -127,15 +127,15 @@ def test_heranca_e_stubs_na_cobertura():
     grupos = tabela_cobertura.cobertura()
     # TJAC herda o cpopg do mixin eSAJ, o cjsg da base eSAJ e o download de acórdão da base de movimentação.
     assert grupos["tribunais"]["tjac"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJAL, idem, com a consulta de 2º grau em cposg5/ (#467).
     assert grupos["tribunais"]["tjal"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJAM, idem, com a consulta de 2º grau em cposgcr/ (#468).
     assert grupos["tribunais"]["tjam"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJMG implementa cposg; o cpopg dele é stub.
     assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]

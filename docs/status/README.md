@@ -28,14 +28,17 @@ Tabelas geradas em 2026-12-25.
 | TJAC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAC | `baixar_acordao_por_processo` | Não verificado | - | - |
 | TJAC | `baixar_acordaos_por_processo` | Não verificado | - | - |
+| TJAC | `vinculos` | Não verificado | - | - |
 | TJAL | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `cjsg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `baixar_acordao_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `baixar_acordaos_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
+| TJAL | `vinculos` | Não verificado | - | - |
 | TJAM | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAM | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJAM | `baixar_acordao_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJAM | `baixar_acordaos_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
+| TJAM | `vinculos` | Não verificado | - | - |
 | TJBA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJBA | `baixar_acordao` | Não verificado | - | - |
 | TJBA | `baixar_acordaos` | Não verificado | - | - |
@@ -43,6 +46,7 @@ Tabelas geradas em 2026-12-25.
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `baixar_acordao` | Não verificado | - | - |
 | TJCE | `baixar_acordaos` | Não verificado | - | - |
+| TJCE | `vinculos` | Não verificado | - | - |
 | TJDFT | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJES | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJES | `cjpg` | Funcionando | 2026-12-16 | 2027-01-15 |
@@ -60,6 +64,7 @@ Tabelas geradas em 2026-12-25.
 | TJMS | `baixar_acordaos` | Não verificado | - | - |
 | TJMS | `baixar_sentenca` | Não verificado | - | - |
 | TJMS | `baixar_sentencas` | Não verificado | - | - |
+| TJMS | `vinculos` | Não verificado | - | - |
 | TJMT | `cjsg` | Não verificado (último: Funcionando) | 2026-11-14 | 2026-12-14 |
 | TJPA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPB | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -89,6 +94,7 @@ Tabelas geradas em 2026-12-25.
 | TJSP | `baixar_acordaos_por_processo` | Não verificado | - | - |
 | TJSP | `baixar_sentenca` | Não verificado | - | - |
 | TJSP | `baixar_sentencas` | Não verificado | - | - |
+| TJSP | `vinculos` | Não verificado | - | - |
 | TJTO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjpg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjsg_ementa` | Não verificado | - | - |
