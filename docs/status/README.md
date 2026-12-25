@@ -66,6 +66,8 @@ Tabelas geradas em 2026-12-25.
 | TJMS | `baixar_sentencas` | Não verificado | - | - |
 | TJMS | `vinculos` | Não verificado | - | - |
 | TJMT | `cjsg` | Não verificado (último: Funcionando) | 2026-11-14 | 2026-12-14 |
+| TJMT | `baixar_acordao` | Não verificado | - | - |
+| TJMT | `baixar_acordaos` | Não verificado | - | - |
 | TJPA | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPB | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
