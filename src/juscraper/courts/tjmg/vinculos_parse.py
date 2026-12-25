@@ -14,7 +14,7 @@ from typing import Any
 
 import pandas as pd
 
-from ...common.cnj import clean_cnj, cnj_formatado, format_cnj, numero_de_processo_valido, split_cnj
+from ...common.cnj import clean_cnj, cnj_formatado, format_cnj, split_cnj
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos, tipo_da_classe
 from .cposg_parse import format_numero_tjmg, parse_resultado
 
@@ -74,10 +74,10 @@ def _de_outros_numeros(origens: _Origens, id_cnj: str, principais: set[str]) -> 
         if numero == id_cnj or numero in principais or origem in principais:
             continue
         if origem == id_cnj:
-            vinculos.append(_recurso(recurso, "derivado", numero))
+            vinculos.append(_recurso(recurso, "derivado"))
         # A apelação também tem o próprio número na origem, o do processo; os embargos, o do recurso embargado.
         elif origem not in da_pagina or (origem == numero and _recurso_de_origem(recurso) is None):
-            vinculos.append(_recurso(recurso, "relacionado", numero))
+            vinculos.append(_recurso(recurso, "relacionado"))
     return vinculos
 
 
@@ -103,21 +103,22 @@ def _origens(recursos: list[dict[str, Any]], id_cnj: str) -> _Origens:
 
 
 def _principal(recurso: dict[str, Any], origem: str) -> dict[str, Any]:
-    e_cnj = numero_de_processo_valido(origem)
+    # O recurso que a página cita sem listar: só se sabe o número TJMG dele.
+    so_o_interno = origem == _recurso_de_origem(recurso)
     return {
         "sentido": "principal",
-        "processo_vinculado": origem if e_cnj else None,
-        "id_vinculado": None if e_cnj else origem,
+        "processo_vinculado": None if so_o_interno else origem,
+        "id_vinculado": origem if so_o_interno else None,
         "relacao": _relacao(recurso),
     }
 
 
-def _recurso(recurso: dict[str, Any], sentido: str, numero: str | None = None) -> dict[str, Any]:
+def _recurso(recurso: dict[str, Any], sentido: str) -> dict[str, Any]:
     classe = _SUFIXO_DA_CLASSE.sub("", recurso["classe"] or "")
     return {
         "sentido": sentido,
         "tipo": tipo_da_classe(_CLASSES_ABREVIADAS.get(classe, classe)),
-        "processo_vinculado": numero,
+        "processo_vinculado": recurso["processo"],
         "id_vinculado": recurso["processo_interno"],
         "classe": recurso["classe"] or None,
         "relacao": _relacao(recurso),

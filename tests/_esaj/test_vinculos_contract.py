@@ -1,6 +1,8 @@
 """Contratos offline do ``vinculos`` da família eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS).
 
-A busca de cada CNJ responde com um sample da página do processo, que já traz os vínculos: nenhum pedido a mais.
+A busca de cada CNJ responde com um sample da página do processo, que já traz os vínculos: nenhum pedido a mais. O
+TJSP consulta também o 2º grau, que aqui não tem o número; o que ele acrescenta está em
+``tests/tjsp/test_vinculos_contract.py``.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from tests._esaj._cpopg_familia_contract import (
 )
 from tests._helpers import linhas_com_none, load_sample, load_sample_bytes, rotas_enviadas
 from tests.fixtures.capture._esaj_cpopg import cnj_ficticio
+from tests.tjsp._cposg_contract import registrar_busca_do_cposg
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -45,10 +48,19 @@ def _linhas(tabela: pd.DataFrame, colunas: list[str]) -> list[list]:
 
 
 def _vinculos(sigla: str, cnj: str, sample: str, tmp_path, corpo: str | None = None) -> pd.DataFrame:
-    """O ``vinculos`` de um CNJ cuja busca responde com ``sample`` ou com ``corpo``."""
+    """As linhas do 1º grau do ``vinculos`` de um CNJ cuja busca responde com ``sample`` ou com ``corpo``."""
     registrar_busca(sigla, cnj, f"cpopg/{sample}", corpo=corpo)
-    tabela: pd.DataFrame = jus.scraper(sigla, download_path=str(tmp_path)).vinculos(cnj)
-    return tabela
+    if sigla == "tjsp":
+        _fora_do_segundo_grau(cnj)
+    return _do_primeiro_grau(jus.scraper(sigla, download_path=str(tmp_path)).vinculos(cnj))
+
+
+def _fora_do_segundo_grau(cnj: str) -> None:
+    registrar_busca_do_cposg(cnj, load_sample_bytes("tjsp", "cposg/search_sem_informacoes.html"))
+
+
+def _do_primeiro_grau(tabela: pd.DataFrame) -> pd.DataFrame:
+    return tabela[tabela["fonte"] == "cpopg"].reset_index(drop=True)
 
 
 @responses.activate
@@ -66,7 +78,7 @@ def test_principal_aponta_os_cumprimentos_sem_pedido_a_mais(tmp_path):
         ["0000586-95.2025.8.26.0346", "9M0002NDZ0000", date(2025, 7, 14)],
         ["0000788-72.2025.8.26.0346", "9M0002THU0000", date(2025, 9, 9)],
     ]
-    assert rotas_enviadas() == ["search.do"]
+    assert rotas_enviadas() == ["search.do", "open.do", "search.do"]
     assert not list(tmp_path.rglob("*.html"))
 
 
@@ -208,6 +220,8 @@ def test_lote_traz_todo_numero_pedido_na_ordem_e_separa_a_falha(tmp_path):
     registrar_busca("tjsp", COM_CUMPRIMENTOS)
     registrar_busca("tjsp", ausente, "cpopg/search_sem_informacoes.html")
     registrar_busca("tjsp", SEM_INCIDENTES, "cpopg/show_outros_assuntos.html")
+    for cnj in (COM_CUMPRIMENTOS, ausente, SEM_INCIDENTES):
+        _fora_do_segundo_grau(cnj)
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path / "download"))
     pedidos: list = [ausente, "123", SEM_INCIDENTES, None, COM_CUMPRIMENTOS, SEM_INCIDENTES]
 
@@ -224,7 +238,7 @@ def test_lote_traz_todo_numero_pedido_na_ordem_e_separa_a_falha(tmp_path):
         [COM_CUMPRIMENTOS, "vinculado", None],
         [COM_CUMPRIMENTOS, "vinculado", None],
     ]
-    assert _linhas(df, ["id_cnj", "situacao", "motivo_falha"]) == esperado
+    assert _linhas(_do_primeiro_grau(df), ["id_cnj", "situacao", "motivo_falha"]) == esperado
     assert _linhas(retomado, list(df.columns)) == _linhas(df, list(df.columns))
 
 
@@ -249,7 +263,7 @@ def test_processo_com_senha_sai_nao_informado(tmp_path):
 def test_pagina_que_o_parser_recusa_nao_vira_sem_vinculo(tmp_path, mocker):
     mocker.patch("juscraper.courts._esaj.vinculos_parse.dados_da_pagina", side_effect=AttributeError("página mudou"))
 
-    with pytest.warns(UserWarning, match=rf"^TJSPScraper\.vinculos: .*{SEM_INCIDENTES}: resposta_inesperada"):
+    with pytest.warns(UserWarning, match=rf"^TJSPScraper\.vinculos: .*{SEM_INCIDENTES} \(cpopg\): resposta_inesperada"):
         df = _vinculos("tjsp", SEM_INCIDENTES, "show_outros_assuntos.html", tmp_path)
 
     assert _linhas(df, ["id_cnj", "situacao", "motivo_falha"]) == [
@@ -271,7 +285,9 @@ def test_busca_que_lista_outro_processo_o_traz_como_relacionado(tmp_path):
 
     responses.add_callback(responses.GET, f"{base_url('tjsp')}cpopg/show.do", callback=responder)
 
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).vinculos(pedido)
+    _fora_do_segundo_grau(pedido)
+
+    df = _do_primeiro_grau(jus.scraper("tjsp", download_path=str(tmp_path)).vinculos(pedido))
 
     assert set(map(tuple, _linhas(df, ["sentido", "processo_vinculado", "relacao"]))) == {
         ("relacionado", outro, "Resultado da busca pelo número")

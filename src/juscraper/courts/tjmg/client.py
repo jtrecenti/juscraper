@@ -464,11 +464,11 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 tribunal; ou ``relacionado``, quando a busca lista o processo de
                 outro número sem dizer a origem (o segredo de justiça).
                 ``tipo`` é ``recurso``, ``cumprimento`` ou ``outro``, só pela
-                classe. ``processo_vinculado`` é o CNJ do outro processo, vazio
-                no recurso com o número pedido, que se distingue por
+                classe. ``processo_vinculado`` é o CNJ do outro processo, ou o
+                número antigo do principal, se a página só traz esse. O recurso
+                com o número pedido traz esse mesmo número e se distingue por
                 ``id_vinculado``, o número TJMG (``1.0000.26.149284-7/001``).
-                Sem o CNJ do principal na página, ``id_vinculado`` traz o número
-                antigo dele. ``relacao`` é o campo da página, com o tipo do
+                ``relacao`` é o campo da página, com o tipo do
                 documento de origem, e ``data``, a do cadastramento. As falhas
                 saem também num ``UserWarning``.
 

@@ -103,34 +103,38 @@ res = jus.cpopg(["1000149-71.2024.8.26.0346", "0800123-45.2023.4.05.8300"])
 
 #### Do processo aos recursos e cumprimentos de sentença
 
-Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` lista os que a página de 1º grau aponta (no TJMG, os da consulta de 2º grau, como se explica adiante), e também volta do cumprimento ao processo principal:
+Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` lista os que a página de 1º grau aponta, e também volta do cumprimento ao processo principal. No TJSP, ele consulta também o 2º grau, onde estão a apelação e o agravo de instrumento:
 
 ```python
 df = tjsp.vinculos(["1000149-71.2024.8.26.0346", "0000564-95.2025.8.26.0068"])
-df[["id_cnj", "situacao", "sentido", "tipo", "processo_vinculado"]]
+df[["id_cnj", "fonte", "situacao", "sentido", "tipo", "processo_vinculado"]]
 ```
 
-| id_cnj | situacao | sentido | tipo | processo_vinculado |
-| --- | --- | --- | --- | --- |
-| 1000149-71.2024.8.26.0346 | vinculado | derivado | cumprimento | 0000586-95.2025.8.26.0346 |
-| 1000149-71.2024.8.26.0346 | vinculado | derivado | cumprimento | 0000788-72.2025.8.26.0346 |
-| 0000564-95.2025.8.26.0068 | vinculado | principal | outro | 1013762-56.2023.8.26.0068 |
+| id_cnj | fonte | situacao | sentido | tipo | processo_vinculado |
+| --- | --- | --- | --- | --- | --- |
+| 1000149-71.2024.8.26.0346 | cpopg | vinculado | derivado | cumprimento | 0000586-95.2025.8.26.0346 |
+| 1000149-71.2024.8.26.0346 | cpopg | vinculado | derivado | cumprimento | 0000788-72.2025.8.26.0346 |
+| 1000149-71.2024.8.26.0346 | cposg | vinculado | derivado | recurso | 1000149-71.2024.8.26.0346 |
+| 0000564-95.2025.8.26.0068 | cpopg | vinculado | principal | outro | 1013762-56.2023.8.26.0068 |
+| 0000564-95.2025.8.26.0068 | cposg | nao_informado |  |  |  |
+
+A coluna `fonte` diz de qual consulta veio a linha: `cpopg` é a de 1º grau, e `cposg`, a de 2º. A apelação tem o mesmo número do processo, como na terceira linha; o agravo de instrumento tem número próprio, e quem pede `vinculos` do agravo recebe o processo principal. Quando dois processos têm o mesmo número, o código do portal em `id_vinculado` os separa.
 
 A coluna `sentido` diz o que o outro processo é para o número pedido. Ela traz `relacionado` quando a página cita o outro processo sem dizer qual dos dois é o principal, como nos apensos e em "Outros números".
 
 A coluna `situacao` separa três respostas:
 
 - `vinculado`: a página aponta o outro processo.
-- `sem_vinculo`: a página diz, por escrito, que não há incidentes, recursos nem execuções de sentença.
+- `sem_vinculo`: a página diz, por escrito, que não há nada ligado ao processo.
 - `nao_informado`: não dá para saber. A consulta falhou (o motivo fica em `motivo_falha`), o processo não está nesse sistema, a página não trouxe essa parte, ou a busca só listou processos de outro número (que saem em linhas próprias).
 
 :::{warning}
-`sem_vinculo` vale só para a consulta de 1º grau. A apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau, e a página do processo pode dizer que não há recursos quando há. Não conte `sem_vinculo` como "processo sem recurso".
+`sem_vinculo` vale só para a consulta da coluna `fonte`. A página de 1º grau pode dizer que não há recursos quando há, porque a apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau. No TJSP, veja a linha do `cposg`: `nao_encontrado` em `motivo_falha` quer dizer que a consulta pública de 2º grau não mostra o número, porque não há recurso ou porque ele corre em segredo de justiça. No TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` só consulta o 1º grau: não conte `sem_vinculo` como "processo sem recurso".
 :::
 
-O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, chame `vinculos` de novo com o número dele.
+O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame `vinculos` de novo com o número dele.
 
-No TJMG, `vinculos` lê a consulta de 2º grau (`fonte` é `cposg`). Ele traz os recursos e, quando o número pedido é o de um agravo de instrumento, o processo de onde o agravo saiu:
+No TJMG, `vinculos` lê só a consulta de 2º grau (`fonte` é `cposg`). Ele traz os recursos e, quando o número pedido é o de um agravo de instrumento, o processo de onde o agravo saiu:
 
 ```python
 df = tjmg.vinculos(["5000090-53.2021.8.13.0064", "0772240-74.2021.8.13.0000"])
@@ -139,13 +143,13 @@ df[["id_cnj", "sentido", "classe", "processo_vinculado", "id_vinculado"]]
 
 | id_cnj | sentido | classe | processo_vinculado | id_vinculado |
 | --- | --- | --- | --- | --- |
-| 5000090-53.2021.8.13.0064 | derivado | Apelação Cível | | 1.0000.21.077223-2/003 |
-| 5000090-53.2021.8.13.0064 | derivado | Embargos de Declaração-Cv | | 1.0000.21.077223-2/004 |
+| 5000090-53.2021.8.13.0064 | derivado | Apelação Cível | 5000090-53.2021.8.13.0064 | 1.0000.21.077223-2/003 |
+| 5000090-53.2021.8.13.0064 | derivado | Embargos de Declaração-Cv | 5000090-53.2021.8.13.0064 | 1.0000.21.077223-2/004 |
 | 5000090-53.2021.8.13.0064 | derivado | Agravo de Instrumento-Cv | 0772240-74.2021.8.13.0000 | 1.0000.21.077223-2/001 |
 | 5000090-53.2021.8.13.0064 | derivado | Agravo de Instrumento-Cv | 1076781-77.2021.8.13.0000 | 1.0000.21.077223-2/002 |
 | 0772240-74.2021.8.13.0000 | principal | | 5000090-53.2021.8.13.0064 | |
 
-A apelação e os embargos correm com o número do processo. Por isso, `processo_vinculado` fica vazio, e o que os distingue é o número do TJMG, em `id_vinculado`. O cumprimento de sentença, que corre no 1º grau, não aparece.
+A apelação e os embargos correm com o número do processo, e o que os distingue é o número do TJMG, em `id_vinculado`. O cumprimento de sentença, que corre no 1º grau, não aparece.
 
 :::{warning}
 No TJMG, `nao_encontrado` não quer dizer que o processo não teve recurso. Se ele só teve agravo de instrumento, que tem número próprio, a consulta pelo número do processo pode não achar nada, embora a consulta pelo número do agravo aponte o processo. A saída nunca traz `sem_vinculo`, porque o portal não declara isso.

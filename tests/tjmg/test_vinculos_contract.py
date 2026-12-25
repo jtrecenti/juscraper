@@ -42,7 +42,7 @@ def test_recursos_de_mesmo_numero_sem_pedir_as_partes():
 
     df = jus.scraper("tjmg", sleep_time=0).vinculos(DO_PROCESSO)
 
-    comum = [DO_PROCESSO, "TJMG", "cposg", "vinculado", "derivado", "recurso", None]
+    comum = [DO_PROCESSO, "TJMG", "cposg", "vinculado", "derivado", "recurso", DO_PROCESSO]
     assert list(df.columns) == list(OutputVinculos.model_fields)
     assert _linhas(df, list(df.columns)) == [
         [*comum, "1.0000.26.149284-7/001", "Apelação Cível", INICIAL, date(2026, 3, 31), None],
@@ -56,8 +56,8 @@ def test_recursos_de_mesmo_numero_sem_pedir_as_partes():
     ("cnj", "sample", "esperado"),
     [
         pytest.param(COM_AGRAVOS, "agravos", [
-            ["vinculado", "derivado", "recurso", None, "1.0000.21.077223-2/003", INICIAL],
-            ["vinculado", "derivado", "recurso", None, "1.0000.21.077223-2/004",
+            ["vinculado", "derivado", "recurso", COM_AGRAVOS, "1.0000.21.077223-2/003", INICIAL],
+            ["vinculado", "derivado", "recurso", COM_AGRAVOS, "1.0000.21.077223-2/004",
              "Documento Origem (Embargos de Declaração)"],
             ["vinculado", "derivado", "recurso", AGRAVO_1, "1.0000.21.077223-2/001", INICIAL],
             ["vinculado", "derivado", "recurso", AGRAVO_2, "1.0000.21.077223-2/002", INICIAL],
@@ -67,7 +67,7 @@ def test_recursos_de_mesmo_numero_sem_pedir_as_partes():
             AGRAVO_1, "agravos", [["vinculado", "principal", "outro", COM_AGRAVOS, None, INICIAL]], id="agravo",
         ),
         pytest.param(ANTIGO, "baixado", [
-            ["vinculado", "derivado", "recurso", None, "1.0439.10.003705-0/002", "Documento Origem (PROCESSO)"],
+            ["vinculado", "derivado", "recurso", ANTIGO, "1.0439.10.003705-0/002", "Documento Origem (PROCESSO)"],
             ["vinculado", "derivado", "recurso", AGRAVO_ANTIGO, "1.0439.10.003705-0/001", INICIAL],
         ], id="origem-com-o-numero-antigo"),
         pytest.param(
@@ -75,8 +75,8 @@ def test_recursos_de_mesmo_numero_sem_pedir_as_partes():
             id="agravo-com-o-numero-antigo",
         ),
         pytest.param(SEGREDO, "segredo", [
-            ["vinculado", "derivado", "outro", None, "1.0000.24.221223-1/003", DA_BUSCA],
-            ["vinculado", "derivado", "outro", None, "1.0000.24.221223-1/004", DA_BUSCA],
+            ["vinculado", "derivado", "outro", SEGREDO, "1.0000.24.221223-1/003", DA_BUSCA],
+            ["vinculado", "derivado", "outro", SEGREDO, "1.0000.24.221223-1/004", DA_BUSCA],
             ["vinculado", "relacionado", "outro", AGRAVO_EM_SEGREDO, "1.0000.24.221223-1/001", DA_BUSCA],
             ["vinculado", "relacionado", "outro", AGRAVO_EM_SEGREDO, "1.0000.24.221223-1/002", DA_BUSCA],
         ], id="segredo"),
@@ -99,7 +99,7 @@ def test_embargos_do_agravo_so_saem_na_consulta_do_agravo():
 
     assert _da_pagina(AGRAVO_1, html) == [
         ["vinculado", "principal", "outro", COM_AGRAVOS, None, INICIAL],
-        ["vinculado", "derivado", "recurso", None, "1.0000.21.077223-2/004",
+        ["vinculado", "derivado", "recurso", AGRAVO_1, "1.0000.21.077223-2/004",
          "Documento Origem (Embargos de Declaração)"],
     ]
     assert [linha[4][-3:] for linha in _da_pagina(COM_AGRAVOS, html)] == ["003", "001", "002"]
@@ -110,7 +110,7 @@ def test_principal_antigo_fora_da_pagina_sai_com_o_numero_da_fonte():
     html = trocar_todas(_html("baixado"), ANTIGO, AGRAVO_2)
 
     assert _da_pagina(AGRAVO_ANTIGO, html) == [
-        ["vinculado", "principal", "outro", None, "043910003705-0", INICIAL]
+        ["vinculado", "principal", "outro", "043910003705-0", None, INICIAL]
     ]
 
 

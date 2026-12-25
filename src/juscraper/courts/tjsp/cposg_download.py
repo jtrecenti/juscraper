@@ -51,6 +51,7 @@ def baixar_cposg(
     download_path: str,
     *,
     na_retomada: NaRetomada | None = None,
+    baixar_movimentacoes: bool = True,
 ) -> dict[str, str]:
     """Downloads the HTML of one or more processes from the CPOSG.
 
@@ -59,7 +60,8 @@ def baixar_cposg(
     ``na_retomada.tabela_do_processo`` (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`).
     Cada processo começa a ``sleep_time`` ou mais do fim do anterior pelo
     ``intervalo_entre_pedidos`` do raspador, que separa também as chamadas
-    seguidas.
+    seguidas. Com ``baixar_movimentacoes=False``, a página fica como a busca a
+    traz, sem os pedidos da lista de movimentações.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -84,7 +86,7 @@ def baixar_cposg(
         # Entre um processo e o seguinte, também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
         with raspador.intervalo_entre_pedidos.pedido(sleep_time):
             return _baixar_um_cposg(
-                id_cnj, raspador.session, raspador.u_base, download_path, sleep_time,
+                id_cnj, raspador, download_path, baixar_movimentacoes=baixar_movimentacoes,
             ) is not None
 
     return baixar_processos(
@@ -93,7 +95,7 @@ def baixar_cposg(
 
 
 def _baixar_um_cposg(
-    id_cnj: str, session: requests.Session, u_base: str, download_path: str | Path, sleep_time: float,
+    id_cnj: str, raspador: _RaspadorCposg, download_path: str | Path, *, baixar_movimentacoes: bool,
 ) -> str | None:
     """Baixa um processo, refazendo a busca na falha passageira; ``None`` quando a consulta não o encontra.
 
@@ -101,6 +103,7 @@ def _baixar_um_cposg(
     que já tem as movimentações não as pede de novo na tentativa seguinte.
     """
     id_clean = clean_cnj(id_cnj)
+    session, u_base = raspador.session, raspador.u_base
     get = partial(_get, session)
     url_movimentacoes = f"{u_base}cposg/carregarMovimentacoesAjax.do"
     # Documentos completos de uma tentativa que falhou depois deles.
@@ -114,10 +117,12 @@ def _baixar_um_cposg(
             return None
         for cd, html in paginas:
             if cd not in concluidos:
-                concluidos[cd] = _incluir_movimentacoes(html, cd, get, url_movimentacoes)
+                concluidos[cd] = (
+                    _incluir_movimentacoes(html, cd, get, url_movimentacoes) if baixar_movimentacoes else html
+                )
         return {cd: concluidos[cd] for cd, _ in paginas}
 
-    documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
+    documentos = com_novas_tentativas(baixar, id_clean, raspador.sleep_time, logger)
     if documentos is None:
         return None
     # Os arquivos só são gravados depois do último documento, e juntos: a

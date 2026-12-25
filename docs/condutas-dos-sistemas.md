@@ -679,7 +679,7 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 **O efeito na pesquisa.** A taxa de recorribilidade sai menor do que é. Em 24/12/2026, conferimos quatro processos que tinham agravo de instrumento julgado: a página de 1º grau não mostrava o agravo em nenhum, e em três dizia que não havia recursos. Nos quatro, a consulta de 2º grau com o mesmo número trazia o agravo.
 
-*Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper diz em `fonte` de qual consulta veio cada resposta, e a documentação avisa que `sem_vinculo` vale só para ela.
+*Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper consulta os dois graus no TJSP e diz em `fonte` de qual consulta veio cada resposta; `sem_vinculo` vale só para ela.
 
 **No TJMG, a ida e a volta não batem.** O agravo de instrumento traz, em "Documento Origem", o número do processo de 1º grau, mas a consulta de 2º grau por esse número pode responder "Nenhum processo encontrado". Foi o que vimos em 25/12/2026 num processo de 2022 com agravo de 2024. Em outro, que também tinha apelação, a consulta pelo número do processo trouxe a apelação, os embargos e os dois agravos. São dois casos só: a apelação, que corre com o número do processo, parece ser o que leva a consulta aos agravos.
 

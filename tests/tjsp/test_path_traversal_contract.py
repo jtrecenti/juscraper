@@ -167,7 +167,7 @@ def test_cposg_html_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper, str(tmp_path), baixar_movimentacoes=True)
 
     # nenhum HTML de processo gravado
     assert not list(tmp_path.rglob("*.html"))
@@ -188,7 +188,7 @@ def test_cposg_html_modal_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper, str(tmp_path), baixar_movimentacoes=True)
 
     assert not list(tmp_path.rglob("*.html"))
 
@@ -208,7 +208,7 @@ def test_cposg_html_simples_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match="cdProcesso"):
-        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper, str(tmp_path), baixar_movimentacoes=True)
 
     assert not list(tmp_path.rglob("*.html"))
 
