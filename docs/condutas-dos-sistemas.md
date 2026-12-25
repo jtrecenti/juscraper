@@ -149,13 +149,14 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **TJRS.** O número vem só com os dígitos, sem pontos nem traços (`50517078820228210001`, que é `5051707-88.2022.8.21.0001`). Eram assim todas as 40 decisões das buscas gravadas para os testes do juscraper e as 20 das duas primeiras páginas de "dano moral" consultadas ao vivo em dezembro de 2026.
 - **TJES, base antiga do Tribunal.** O campo do número junta, separados por uma barra vertical, o número anterior ao CNJ e o CNJ (`024.08.040308-2 | 0040308-32.2008.8.08.0024`) e, em parte das decisões, outros números: um segundo CNJ, o do inquérito, o de origem ou um número sem formato reconhecível (`0008914-90.2016.8.08.0035 | 2333`). Em 21/12/2026, das 326.849 decisões da base, 175.684 traziam só o CNJ, 147.875 o número antigo e o CNJ, e 3.290 outras combinações; todas traziam ao menos um CNJ, e 74 traziam dois.
 - **TJES, base antiga da Turma Recursal.** O número do processo vem só com dígitos e sem os zeros à esquerda (`145275020158080545`, que é `0014527-50.2015.8.08.0545`), misturado a números antigos dos Juizados, de 14 dígitos e sem CNJ (`17320118831275`), e a números com o dígito verificador errado. Passa despercebido porque o número parece completo; na pesquisa, o cruzamento pelo número com outras tabelas perde a linha, sem erro. Em 18/12/2026, de 2.355 números distintos em buscas com 16 termos, 2.013 eram CNJ sem os zeros (de 14 a 19 dígitos), 333 eram números antigos e 9 traziam o dígito errado. O juscraper completa os zeros só quando o número completado é do TJES (`8.08`) e o dígito verificador confere; os demais saem como vieram ([#1147](https://github.com/jtrecenti/juscraper/pull/1147)).
+- **TJGO.** Nas decisões mais antigas da busca de jurisprudência, o número vem com ponto no lugar do hífen (`5447441.46.2017.8.09.0051`, que é `5447441-46.2017.8.09.0051`). Em 25/12/2026, na busca por "recurso", eram assim as 197 decisões conferidas, cíveis e criminais, publicadas em junho e dezembro de 2019 e em maio de 2020; nas conferidas de agosto de 2020 em diante, o número vinha com hífen. A busca não trouxe nenhuma decisão anterior a junho de 2019.
 - **Decisões anteriores ao CNJ.** No STM, no TJDFT, no TJMT (Turmas Recursais), no TJPR, no TJRN e no TJSC (Turmas de Recursos), decisões antigas vêm só com o número que o processo tinha antes do padrão, como `2008.01.034516-7` (STM), `20151010074516APC` (TJDFT, com a sigla da classe), `396/2007` (TJMT) e `20120028287` (TJRN), sem o CNJ em nenhum outro campo. O TJPR chega a encaixar o número antigo `1196654-2/01` na máscara do CNJ, como `0000000-01.1966.5.4-.2/01`.
 
 **Por que passa despercebido.** O número aparece, e parece completo.
 
 **O efeito na pesquisa.** Quem cruza tabelas de fontes diferentes pelo número do processo perde, sem erro, as linhas em que o número veio em outro formato; quem procura um processo pelo número formatado não o acha. O juscraper entrega o número no formato CNJ quando o sistema traz o CNJ (no TJRS, só com os dígitos; na base antiga do TJES, junto de outros números, que vão para uma coluna à parte, `numero_antigo`) e o número anterior ao CNJ como o sistema o manda.
 
-*Fontes:* [#1146](https://github.com/jtrecenti/juscraper/pull/1146) (TJRS), [#1147](https://github.com/jtrecenti/juscraper/pull/1147) (Turma Recursal do TJES) e [#1200](https://github.com/jtrecenti/juscraper/pull/1200) (base antiga do Tribunal do TJES e as decisões anteriores ao CNJ).
+*Fontes:* [#1146](https://github.com/jtrecenti/juscraper/pull/1146) (TJRS), [#1147](https://github.com/jtrecenti/juscraper/pull/1147) (Turma Recursal do TJES), [#1200](https://github.com/jtrecenti/juscraper/pull/1200) (base antiga do Tribunal do TJES e as decisões anteriores ao CNJ) e [#1421](https://github.com/jtrecenti/juscraper/pull/1421) (TJGO).
 
 ## 2. Números que não são o que parecem
 
@@ -506,6 +507,14 @@ Os 2.690 do PJe traziam o texto inteiro, com 13.632 caracteres na mediana. Dos 4
 
 *Fonte:* [#1344](https://github.com/jtrecenti/juscraper/issues/1344) (medição de 24/12/2026). O juscraper entrega o resultado na coluna `decisao` e deixa `inteiro_teor` vazio nessas linhas; o que as separa é o texto inteiro citar o número do próprio processo. O acórdão completo está em outra página do portal, que o `baixar_acordaos` do TRF3 lê: de 96 acórdãos do sistema anterior, julgados entre 1989 e 2022, 94 estavam lá com a data de publicação da busca. Até 2002, o documento é uma imagem digitalizada, que só vira texto com OCR.
 
+No buscador de jurisprudência do eproc do TJSP, o campo "DECISÃO" muda de sentido conforme o tipo da decisão. Nas sentenças e nas monocráticas, traz a decisão inteira. Nos acórdãos, traz só o resultado ("decidiu, por unanimidade, negar provimento ao recurso, nos termos do relatório, votos e notas de julgamento que ficam fazendo parte integrante do presente julgado"), e o relatório e o voto não aparecem na busca. Em 25/12/2026, foi assim nos 138 acórdãos olhados, julgados de 1 a 5 de dezembro: 100 do 2º grau, com 330 caracteres na mediana, e 38 do Colégio Recursal, com 256. As 100 monocráticas do 2º grau e as 5 do Colégio Recursal olhadas no mesmo dia traziam o texto da decisão. No mesmo dia, os botões "Exibir inteiro teor do documento" e "Gerar PDF para impressão" levavam à página inicial da consulta processual, sem o documento, quando pedidos fora do navegador; não se conferiu se abrem num navegador.
+
+*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). O juscraper entrega o campo na coluna `decisao` do `cjsg` com `fonte="eproc"`, como o portal o manda.
+
+Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado também muda conforme o tipo. Nas decisões terminativas, é a decisão inteira; nos acórdãos, é a ementa com a citação no fim, sem o relatório e o voto, que só aparecem na página da decisão. Em 25/12/2026, em quatro acórdãos comparados, o texto da busca tinha de 2.527 a 5.390 caracteres, e o da página, de 13.141 a 52.411.
+
+*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). O juscraper entrega o texto da busca em `inteiro_teor`, e o `id_documento` leva à página da decisão.
+
 ### Movimentações atrás de um botão
 
 **O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.
@@ -592,6 +601,16 @@ A soma dos dois buscadores volta perto do nível de 2025: quem pesquisa só no e
 As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc, de seis dias entre outubro e dezembro de 2026 (72 de primeiro grau, 36 do Colégio Recursal e 36 de segundo grau), nenhuma estava no eSAJ. Dos 25 processos antigos levados ao eproc (com número anterior a ele), 4 ainda tinham no eSAJ alguma decisão anterior à migração, de 2021 a 2025, e nenhuma posterior. Como controle, 45 decisões do eSAJ do mesmo período, buscadas do mesmo modo, foram todas encontradas. Os dois buscadores podem não contar do mesmo modo (o do eproc conta documentos), por isso a comparação de volumes é aproximada.
 
 *Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O `cjpg` e o `cjsg` do TJSP buscam também no eproc, com `fonte="eproc"` (só nele) ou `fonte="ambos"` (nos dois, somados). O padrão continua `fonte="esaj"`, e a busca só no eSAJ avisa quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
+
+### Decisões monocráticas que param numa data
+
+**O que o sistema faz.** No buscador de jurisprudência do eproc do TJSP, as decisões monocráticas do 2º grau param em 13/11/2026. Em 25/12/2026, a busca por "recurso" achava 10.722 monocráticas julgadas de 14/10 a 13/11/2026 e nenhuma de 14/11 a 25/12/2026. Os acórdãos do mesmo grau continuavam entrando: 48.385 no segundo período. Não se sabe se o tribunal deixou de publicá-las ali ou se a carga está atrasada.
+
+**Por que passa despercebido.** A busca do período sem decisões responde "0 documentos encontrados", como a de um termo que não existe.
+
+**O efeito na pesquisa.** Uma série mensal de monocráticas cai em novembro e vai a zero em dezembro, sem que os desembargadores tenham deixado de decidir sozinhos.
+
+*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (contagens de 25/12/2026).
 
 ### Busca no inteiro teor que não lê as decisões do sistema novo
 

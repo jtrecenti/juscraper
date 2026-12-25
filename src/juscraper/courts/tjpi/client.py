@@ -65,7 +65,11 @@ class TJPIScraper(CjsgScraper[InputCJSGTJPI]):
 
         Returns:
             Uma linha por decisão, com ``data_publicacao``; o portal não mostra a
-                data de julgamento.
+                data de julgamento. ``inteiro_teor`` é o texto que o portal dá para copiar,
+                com a citação no fim: a decisão inteira nas decisões terminativas, e
+                só a ementa nos acórdãos. O acórdão com o relatório e o voto está na
+                página da decisão no portal, pelo ``id_documento``:
+                ``https://jurisprudencia.tjpi.jus.br/jurisprudences/<id_documento>/public``.
 
         Examples: Exemplo
             >>> import juscraper as jus
