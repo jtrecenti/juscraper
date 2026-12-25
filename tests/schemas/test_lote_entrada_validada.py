@@ -32,7 +32,7 @@ from juscraper.courts.tjsc.schemas import InputBaixarAcordaosTJSC
 from juscraper.courts.tjto.schemas import InputBaixarAcordaosTJTO
 from juscraper.courts.trf3.cjsg_schemas import InputBaixarAcordaosTRF3
 from juscraper.schemas.lote import InputBaixarDoCjsgBase
-from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
+from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 
 CASOS = sorted(
     (sigla, endpoint, lote.origem, lote.colunas)
@@ -86,9 +86,9 @@ def test_schemas_cobrem_os_casos():
     }
 
 
-@SCHEMAS
-def test_schema_do_lote_sobre_o_cjsg_herda_a_base(schema, tabela):
-    assert tabela != "cjsg" or issubclass(schema, InputBaixarDoCjsgBase)
+def test_schema_do_lote_sobre_o_cjsg_herda_a_base():
+    sobre_o_cjsg = [INPUT_SCHEMAS[sigla, endpoint] for sigla, endpoint, origem, _ in CASOS if origem == "cjsg"]
+    assert [entrada for entrada in sobre_o_cjsg if not issubclass(resolve(*entrada), InputBaixarDoCjsgBase)] == []
 
 
 @SCHEMAS

@@ -509,7 +509,10 @@ def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
 GRAVACOES_DE_ARQUIVO = {
     "core/download.py": "baixar_arquivo e baixar_com_extensao, que conferem o destino antes de pedir",
     "core/pecas.py": "baixar_pecas, que confere o destino (arquivo_ja_baixado) antes de pedir a peça",
-    "courts/_esaj/acordao.py": "o destino só se conhece no meio do fluxo, e pdf_ja_baixado vem antes dos pedidos",
+    "courts/_esaj/acordao.py": (
+        "baixar_acordao_por_processo, que confere o destino (pdf_ja_baixado) e só avisa do empate entre "
+        "incidentes quando acabou de gravar"
+    ),
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
     "courts/_esaj/download.py": "as páginas do cjsg, em pasta nova a cada chamada (pasta_da_chamada)",
     "courts/_esaj/cjpg_download.py": "o HTML de depuração da contagem que falha, na pasta do download",
