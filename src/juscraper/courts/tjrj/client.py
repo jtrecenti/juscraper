@@ -11,7 +11,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import baixar_pdf
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_em_lote
@@ -189,7 +189,7 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
                 )
             return conteudo_do_pdf(resposta, chave)
 
-        return baixar_pdf(destino, pedir)
+        return baixar_arquivo(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
