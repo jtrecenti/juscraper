@@ -546,9 +546,10 @@ timeout de leitura de 60 s e 4 tentativas.</p>
 <dd><p>Pesquisa jurisprudência no portal do TRF3 (<code class="docutils literal notranslate"><span class="pre">web.trf3.jus.br/jurisprudencia</span></code>).</p>
 <p>A lista resumida já traz a ementa e o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; a busca custa
 três requisições e mais uma por página. Nos acórdãos que não saíram do
-PJe (quase todos até 2016 e parte dos de 2017 a 2023), o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do portal é só o parágrafo do
-resultado (“decide a Egrégia Turma…”), sem o relatório e o voto: o
-documento completo vem por <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos" title="juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. Instale o extra <code class="docutils literal notranslate"><span class="pre">juscraper[tls]</span></code>:
+PJe (quase todos até 2016 e parte dos de 2017 a 2023), o portal só
+manda o parágrafo do resultado (“decide a Egrégia Turma…”), sem o
+relatório e o voto: ele sai em <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> fica
+vazio. O documento completo vem por <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos" title="juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. Instale o extra <code class="docutils literal notranslate"><span class="pre">juscraper[tls]</span></code>:
 sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
 resposta até o timeout.</p>
 <dl class="field-list simple">
@@ -587,7 +588,9 @@ todas. Páginas além do total são ignoradas sem requisição.</p></li>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (vazio nas monocráticas), <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">relator_acordao</span></code>,
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, <code class="docutils literal notranslate"><span class="pre">meio_publicacao</span></code>,
-<code class="docutils literal notranslate"><span class="pre">ementa</span></code> (nas monocráticas, o texto da decisão), <code class="docutils literal notranslate"><span class="pre">base</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ementa</span></code> (nas monocráticas, o texto da decisão), <code class="docutils literal notranslate"><span class="pre">decisao</span></code>
+(o resultado do julgamento, só nos acórdãos sem o texto
+inteiro na busca; nos mais antigos, também pode faltar), <code class="docutils literal notranslate"><span class="pre">base</span></code>,
 <code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code> (vazio nas monocráticas; nos acórdãos, a
 página que lista os acórdãos do processo) e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>
 (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas
@@ -660,8 +663,8 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao">
 <span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_publicacao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
 <dd><p>Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.</p>
-<p>Serve sobretudo aos acórdãos que não saíram do PJe, em que a busca só
-traz o resultado do julgamento. O arquivo é gravado como o portal o
+<p>Serve sobretudo aos acórdãos que não saíram do PJe, que na busca vêm
+com <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> vazio e só o resultado do julgamento, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code>. O arquivo é gravado como o portal o
 serve, e o formato depende da data de publicação: PDF digitalizado, sem
 texto, até 2002; PDF com texto, de 2003 ao começo de 2010; e HTML
 (UTF-8), com a ementa, o relatório e o voto, daí em diante.</p>
@@ -1156,8 +1159,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fb810d3dc60&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fb811816fc0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fa6ce009d00&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fa6cefeafc0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>

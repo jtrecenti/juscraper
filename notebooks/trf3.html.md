@@ -158,7 +158,7 @@ TRF3 cpopg: 100%|██████████| 1/1 [00:12<00:00, 12.44s/it]
 | `"monocraticas"`                  | decisões monocráticas (de um só juiz) do TRF3                       |
 | `"monocraticas_turmas_recursais"` | decisões monocráticas das turmas recursais                          |
 
-Cada chamada abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo de cada documento. O custo é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com `sleep_time` entre as páginas.
+Cada chamada abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo (`inteiro_teor`) de quase todos os documentos recentes. Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o portal só manda o parágrafo do resultado: ele sai em `decisao`, `inteiro_teor` fica vazio, e `baixar_acordaos` baixa o documento completo. O custo é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com `sleep_time` entre as páginas.
 
 ```ipython3
 df_cjsg = trf3.cjsg(
@@ -172,7 +172,7 @@ df_cjsg[["processo", "classe", "orgao_julgador", "relator", "data_julgamento", "
 ```
 
 ```myst-ansi
-(20, 12)
+(20, 13)
 ```
 
 ```myst-ansi
@@ -198,9 +198,9 @@ for base in ["turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"
 ```
 
 ```myst-ansi
-turmas_recursais (10, 12) Juíza Federal MAIRA FELIPE LOURENCO
-monocraticas (10, 12) Desembargadora Federal GISELLE DE AMARO E FRANCA
-monocraticas_turmas_recursais (10, 12) Juíza Federal LIN PEI JENG
+turmas_recursais (10, 13) Juíza Federal MAIRA FELIPE LOURENCO
+monocraticas (10, 13) Desembargadora Federal GISELLE DE AMARO E FRANCA
+monocraticas_turmas_recursais (10, 13) Juíza Federal LIN PEI JENG
 ```
 
 ### Filtros

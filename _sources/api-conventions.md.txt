@@ -797,6 +797,42 @@ antes da mudança, elas continuam com `decisao`, e só as páginas novas trazem
 `inteiro_teor`: colete numa pasta nova ou junte as duas colunas como acima. A
 subpasta `eproc` é relida a cada vez e sai já com `inteiro_teor`.
 
+### TRF3 `cjsg`: o resultado dos acórdãos antigos em `decisao` (depois da 0.7.0)
+
+Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o
+portal do TRF3 só manda na busca o parágrafo do resultado ("decide a Egrégia
+Terceira Turma..., por unanimidade, negar provimento"), no campo em que os
+outros trazem o acórdão inteiro. Esse parágrafo sai agora na coluna nova
+`decisao`, e `inteiro_teor` fica vazio (`None`) nessas linhas. O documento
+completo vem por `baixar_acordaos` (#1344).
+
+```python
+trf3 = jus.scraper("trf3")
+df = trf3.cjsg("medicamento", data_julgamento_inicio="2012-01-01", data_julgamento_fim="2012-12-31")
+
+# Antes
+df["inteiro_teor"]  # "Vistos e relatados estes autos..., decide a Egrégia Terceira Turma..."
+
+# Depois
+df["decisao"]
+baixados = trf3.baixar_acordaos(df[df["inteiro_teor"].isna()])
+
+# DataFrames do cjsg do TRF3 gravados antes da mudança: o acórdão inteiro cita o próprio número
+so_resultado = [
+    base == "acordaos" and isinstance(texto, str) and isinstance(processo, str) and processo not in texto
+    for base, processo, texto in zip(df["base"], df["processo"], df["inteiro_teor"])
+]
+# decisao já existe na retomada com páginas de antes e de depois da mudança
+df["decisao"] = df["decisao"].astype(object) if "decisao" in df else None
+df.loc[so_resultado, "decisao"] = df.loc[so_resultado, "inteiro_teor"]
+df.loc[so_resultado, "inteiro_teor"] = None
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com o parágrafo em `inteiro_teor`: colete numa pasta
+nova ou use a receita acima, que serve também à tabela com páginas dos dois
+tipos.
+
 ### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
 
 O filtro `tipo` do TJRO escolhe os documentos: `EMENTA`, `ACÓRDÃO`,

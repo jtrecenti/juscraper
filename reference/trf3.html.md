@@ -66,9 +66,10 @@ Pesquisa jurisprudência no portal do TRF3 (`web.trf3.jus.br/jurisprudencia`).
 
 A lista resumida já traz a ementa e o `inteiro_teor`; a busca custa
 três requisições e mais uma por página. Nos acórdãos que não saíram do
-PJe (quase todos até 2016 e parte dos de 2017 a 2023), o `inteiro_teor` do portal é só o parágrafo do
-resultado (“decide a Egrégia Turma…”), sem o relatório e o voto: o
-documento completo vem por [`baixar_acordaos()`](#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos). Instale o extra `juscraper[tls]`:
+PJe (quase todos até 2016 e parte dos de 2017 a 2023), o portal só
+manda o parágrafo do resultado (“decide a Egrégia Turma…”), sem o
+relatório e o voto: ele sai em `decisao`, e `inteiro_teor` fica
+vazio. O documento completo vem por [`baixar_acordaos()`](#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos). Instale o extra `juscraper[tls]`:
 sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
 resposta até o timeout.
 
@@ -101,7 +102,9 @@ resposta até o timeout.
   Uma linha por documento, com `processo`, `classe`,
   : `orgao_julgador` (vazio nas monocráticas), `relator`, `relator_acordao`,
     `data_julgamento`, `data_publicacao`, `meio_publicacao`,
-    `ementa` (nas monocráticas, o texto da decisão), `base`,
+    `ementa` (nas monocráticas, o texto da decisão), `decisao`
+    (o resultado do julgamento, só nos acórdãos sem o texto
+    inteiro na busca; nos mais antigos, também pode faltar), `base`,
     `url_inteiro_teor` (vazio nas monocráticas; nos acórdãos, a
     página que lista os acórdãos do processo) e `inteiro_teor`
     (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas
@@ -153,8 +156,8 @@ Converte as páginas de [`cjsg_download()`](#juscraper.courts.trf3.client.TRF3Sc
 
 Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.
 
-Serve sobretudo aos acórdãos que não saíram do PJe, em que a busca só
-traz o resultado do julgamento. O arquivo é gravado como o portal o
+Serve sobretudo aos acórdãos que não saíram do PJe, que na busca vêm
+com `inteiro_teor` vazio e só o resultado do julgamento, em `decisao`. O arquivo é gravado como o portal o
 serve, e o formato depende da data de publicação: PDF digitalizado, sem
 texto, até 2002; PDF com texto, de 2003 ao começo de 2010; e HTML
 (UTF-8), com a ementa, o relatório e o voto, daí em diante.
@@ -518,8 +521,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7fb5760777e0>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7fb576bfd440>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f2ae657f880>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f2ae6f05440>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

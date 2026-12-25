@@ -834,7 +834,7 @@ polo_passivo
 </tbody>
 </table>
 </div>
-<p>Cada chamada abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo de cada documento. O custo é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> entre as páginas.</p>
+<p>Cada chamada abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo (<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>) de quase todos os documentos recentes. Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o portal só manda o parágrafo do resultado: ele sai em <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> fica vazio, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixa o documento completo. O custo é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> entre as páginas.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df_cjsg</span> <span class="o">=</span> <span class="n">trf3</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
@@ -849,7 +849,7 @@ polo_passivo
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 12)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 13)
 </pre></div>
 </div>
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TRF3: 100%|██████████| 2/2 [00:01&lt;00:00,  1.46it/s]
@@ -950,9 +950,9 @@ polo_passivo
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>turmas_recursais (10, 12) Juíza Federal MAIRA FELIPE LOURENCO
-monocraticas (10, 12) Desembargadora Federal GISELLE DE AMARO E FRANCA
-monocraticas_turmas_recursais (10, 12) Juíza Federal LIN PEI JENG
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>turmas_recursais (10, 13) Juíza Federal MAIRA FELIPE LOURENCO
+monocraticas (10, 13) Desembargadora Federal GISELLE DE AMARO E FRANCA
+monocraticas_turmas_recursais (10, 13) Juíza Federal LIN PEI JENG
 </pre></div>
 </div>
 </div>
