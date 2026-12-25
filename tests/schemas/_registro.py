@@ -96,6 +96,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjgo", "cjsg"): ("juscraper.courts.tjgo.schemas", "InputCJSGTJGO"),
     ("tjgo", "baixar_acordaos"): ("juscraper.courts.tjgo.schemas", "InputBaixarAcordaosTJGO"),
     ("tjmg", "cjsg"): ("juscraper.courts.tjmg.schemas", "InputCJSGTJMG"),
+    ("tjmg", "baixar_acordaos"): ("juscraper.courts.tjmg.schemas", "InputBaixarAcordaosTJMG"),
     ("tjmg", "cposg"): ("juscraper.courts.tjmg.schemas", "InputCPOSGTJMG"),
     ("tjmt", "cjsg"): ("juscraper.courts.tjmt.schemas", "InputCJSGTJMT"),
     ("tjpa", "cjsg"): ("juscraper.courts.tjpa.schemas", "InputCJSGTJPA"),
@@ -135,6 +136,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("trf3", "cposg"): ("juscraper.courts.trf3.schemas", "InputCposgTRF3"),
     # Busca de jurisprudência do TRF3 (portal próprio, fora do PJe).
     ("trf3", "cjsg"): ("juscraper.courts.trf3.cjsg_schemas", "InputCJSGTRF3"),
+    ("trf3", "baixar_acordaos"): ("juscraper.courts.trf3.cjsg_schemas", "InputBaixarAcordaosTRF3"),
     # TJPE 1º grau roda o mesmo PJe ConsultaPública dos TRFs.
     ("tjpe", "cpopg"): ("juscraper.courts._trf.schemas", "InputCpopgTRF"),
     # eproc consulta pública (TRF6) — captcha-gated.
@@ -224,6 +226,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjgo", "cjsg"): ("juscraper.courts.tjgo.schemas", "OutputCJSGTJGO"),
     ("tjgo", "baixar_acordaos"): ("juscraper.courts.tjgo.schemas", "OutputBaixarAcordaosTJGO"),
     ("tjmg", "cjsg"): ("juscraper.courts.tjmg.schemas", "OutputCJSGTJMG"),
+    ("tjmg", "baixar_acordaos"): ("juscraper.courts.tjmg.schemas", "OutputBaixarAcordaosTJMG"),
     ("tjmg", "cposg"): ("juscraper.courts.tjmg.schemas", "OutputCPOSGTJMG"),
     ("tjmt", "cjsg"): ("juscraper.courts.tjmt.schemas", "OutputCJSGTJMT"),
     ("tjpa", "cjsg"): ("juscraper.courts.tjpa.schemas", "OutputCJSGTJPA"),
@@ -255,6 +258,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("trf3", "cpopg"): ("juscraper.courts.trf3.schemas", "OutputCpopgTRF3"),
     ("trf3", "cposg"): ("juscraper.courts.trf3.schemas", "OutputCposgTRF3"),
     ("trf3", "cjsg"): ("juscraper.courts.trf3.cjsg_schemas", "OutputCJSGTRF3"),
+    ("trf3", "baixar_acordaos"): ("juscraper.courts.trf3.cjsg_schemas", "OutputBaixarAcordaosTRF3"),
     ("trf5", "cpopg"): ("juscraper.courts._trf.schemas", "OutputCpopgTRF"),
     # TJPE 1º grau roda o mesmo PJe ConsultaPública dos TRFs.
     ("tjpe", "cpopg"): ("juscraper.courts._trf.schemas", "OutputCpopgTRF"),

@@ -1,10 +1,11 @@
-"""Schemas do ``cjsg`` e do ``cposg`` do TJMG."""
+"""Schemas do ``cjsg``, do ``baixar_acordaos`` e do ``cposg`` do TJMG."""
 from __future__ import annotations
 
 import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, model_validator
+import pandas as pd
+from pydantic import ConfigDict, Field, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
@@ -12,6 +13,7 @@ from ...schemas import (
     CnjInputBase,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     NomeOuLista,
     NumeroDeProcessoConferido,
     OutputCJSGBase,
@@ -81,6 +83,22 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     relator: str | None = None
     proc_ano: str | None = None
     proc_numero: str | None = None
+    id_acordao: str | None = None
+
+
+class InputBaixarAcordaosTJMG(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJMGScraper.baixar_acordaos`."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosTJMG(OutputCJSGTJMG):
+    """Colunas de :meth:`TJMGScraper.baixar_acordaos`: as do :class:`OutputCJSGTJMG`, o PDF e o motivo."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None
 
 
 class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):

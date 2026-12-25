@@ -41,10 +41,12 @@ def test_casos_cobrem_os_lotes_sobre_cjsg_e_cjpg():
         *((sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS),
         ("stm", "baixar_inteiros_teores"),
         ("tjgo", "baixar_acordaos"),
+        ("tjmg", "baixar_acordaos"),
         ("tjrj", "baixar_acordaos"),
         ("tjsc", "baixar_acordaos"),
         ("tjto", "baixar_acordaos"),
         ("tjpr", "baixar_acordaos"),
+        ("trf3", "baixar_acordaos"),
     }
 
 

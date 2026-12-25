@@ -192,6 +192,16 @@ def id_do_acordao(bloco: str) -> str | None:
     return m.group(0) if m else None
 
 
+def id_acordao(bloco: str) -> str | None:
+    """A coluna ``id_acordao``: os números de :data:`_PROC_ID_RE`, na ordem, com hífen (``24-1-0-506095-1-0``).
+
+    :func:`id_do_acordao` tem os mesmos números na forma do portal, que as
+    pastas de ``retomada`` já guardam e por isso não muda.
+    """
+    m = _PROC_ID_RE.search(bloco)
+    return "-".join(m.groups()) if m else None
+
+
 def data_de_julgamento(bloco: str) -> date | None:
     """A data de julgamento de um acórdão da lista; ``None`` quando o trecho não a traz."""
     m = _DJULG_RE.search(bloco)
@@ -231,13 +241,14 @@ def _parse_block(block: str) -> dict:
         "ementa": ementa,
         "proc_ano": proc_id_match.group(1) if proc_id_match else None,
         "proc_numero": proc_id_match.group(4) if proc_id_match else None,
+        "id_acordao": id_acordao(block),
     }
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "processo_interno", "tipo_ato", "relator", "data_julgamento",
-    "data_publicacao", "ementa", "proc_ano", "proc_numero",
+    "data_publicacao", "ementa", "proc_ano", "proc_numero", "id_acordao",
 ]
 
 

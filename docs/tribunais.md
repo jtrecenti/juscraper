@@ -47,7 +47,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJDFT    | cjsg |
 | TJES     | cjsg, cjpg |
 | TJGO     | cjsg, baixar_acordao, baixar_acordaos |
-| TJMG     | cposg, cjsg |
+| TJMG     | cposg, cjsg, baixar_acordao, baixar_acordaos |
 | TJMS     | cpopg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
 | TJMT     | cjsg |
 | TJPA     | cjsg |
@@ -64,7 +64,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas |
 | TJTO     | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa |
 | TRF1     | cpopg, cposg |
-| TRF3     | cpopg, cposg, cjsg |
+| TRF3     | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos |
 | TRF5     | cpopg |
 | TRF6     | cpopg |
 

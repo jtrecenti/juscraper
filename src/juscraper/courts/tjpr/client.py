@@ -10,7 +10,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import gravar_arquivo
+from juscraper.core.download import arquivo_no_destino, gravar_arquivo
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
@@ -28,7 +28,6 @@ from juscraper.utils.params import normalize_pesquisa
 from .download import baixar_paginas, completar_pagina
 from .inteiro_teor import (
     LOTE_ACORDAOS,
-    arquivo_no_destino,
     conferir_bloqueio,
     extensao_do_arquivo,
     id_da_linha,
@@ -333,7 +332,7 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         """
         codigo = id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
-        baixado = arquivo_no_destino(pasta, codigo)
+        baixado = arquivo_no_destino(pasta, codigo, (".pdf", ".zip"))
         if baixado is not None:
             return str(baixado)
         pagina = self._pedir("GET", url_da_decisao(codigo), perfil="inteiro_teor")
