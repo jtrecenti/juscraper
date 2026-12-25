@@ -4,7 +4,7 @@ Referência completa do raspador do TJPI. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpi.client.TJPIScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
+Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
 
 Raspador do Tribunal de Justiça do Piauí (TJPI).
 
@@ -39,14 +39,16 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Configura o raspador.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes do perfil HTTP `cjsg`.
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `cjsg` e `acordao`.
 * **Tipo de retorno:**
   None
 
@@ -66,11 +68,13 @@ Busca jurisprudência no TJPI.
         páginas (casos em `juscraper.utils.pagination.resolve_total_pages()`).
 * **Retorna:**
   Uma linha por decisão, com `data_publicacao`; o portal não mostra a
-  : data de julgamento. `inteiro_teor` é o texto que o portal dá para copiar,
-    com a citação no fim: a decisão inteira nas decisões terminativas, e
-    só a ementa nos acórdãos. O acórdão com o relatório e o voto está na
-    página da decisão no portal, pelo `id_documento`:
-    `https://jurisprudencia.tjpi.jus.br/jurisprudences/<id_documento>/public`.
+  : data de julgamento. Nos acórdãos, a busca só traz a ementa, que sai inteira
+    em `ementa`, e `inteiro_teor` fica vazio: o acórdão com o relatório
+    e o voto vem por [`baixar_acordaos()`](#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos), pelo `id_documento`. Nos
+    demais tipos, `inteiro_teor` é o texto que o portal dá para copiar
+    (nas decisões terminativas, a decisão inteira), com a citação no fim.
+    `relator` e `orgao_julgador` vêm dessa citação, como a
+    `classe`; nas súmulas, saem vazios.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -81,6 +85,88 @@ Busca jurisprudência no TJPI.
 >>> tjpi = jus.scraper("tjpi")
 >>> df = tjpi.cjsg("dano moral", paginas=1,
 ...                data_julgamento_inicio="2024-01-01")
+```
+
+#### baixar_acordao(id_documento, diretorio=None)
+
+Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.
+
+No acórdão, a página traz a ementa e o acórdão, com o relatório e o
+voto. Serve também às decisões terminativas e às teses de
+uniformização, cujo texto a busca já traz em `inteiro_teor`. O portal
+não abre a página das súmulas, que a busca traz inteiras (erro HTTP 500
+em 25/12/2026).
+
+O arquivo é a página inteira, como veio, com o cabeçalho do portal e o
+quadro “Detalhes” (órgão, relator, classe e partes); o texto puro sai,
+por exemplo, com `juscraper.common.texto.html_para_texto`.
+
+Um pedido por decisão, a `sleep_time` segundos ou mais do anterior.
+O arquivo que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **id_documento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_documento` do [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpi.client.TJPIScraper.download_path). O
+    HTML vai para `<diretorio>/acordaos/<id_documento>.html`.
+* **Levanta:**
+  * **EntradaInvalidaError** – `id_documento` vazio ou fora da forma do
+        portal; antes do pedido. Subclasse de `ValueError`.
+  * **DocumentoIndisponivelError** – O portal não conhece o id, ou a página
+        dele vem sem o texto; nada é gravado.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta que não é a página da decisão.
+  * [**RetryExhaustedError**](excecoes.html.md#juscraper.core.exceptions.RetryExhaustedError) – Erro do portal depois das tentativas do perfil
+        `"acordao"`, como nas súmulas.
+* **Retorna:**
+  Caminho do HTML gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpi = jus.scraper("tjpi")
+>>> df = tjpi.cjsg("dano moral", paginas=1)
+>>> caminho = tjpi.baixar_acordao(df["id_documento"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao).
+
+Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
+em `diretorio` não faz pedido, e a falha de uma linha não interrompe
+o lote.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg), ou tabela com a coluna `id_documento`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpi.client.TJPIScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida`, `nao_encontrado` (o
+    portal não tem o texto), `resposta_inesperada` ou um motivo de
+    rede de `MOTIVOS_FALHA`, como
+    `retry_esgotado_500` nas súmulas, num `UserWarning` ao fim. O primeiro
+    `bloqueio_anti_bot` ou `erro_de_gravacao` encerra o lote, e
+    as linhas seguintes saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpi = jus.scraper("tjpi")
+>>> df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
+>>> df = tjpi.baixar_acordaos(df, diretorio="tjpi", retomada="tjpi_acordaos")
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -122,12 +208,34 @@ Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjpi.client.TJPI
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -156,6 +264,24 @@ Nome exato, como na lista do formulário.
 #### *field* orgao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Órgão julgador, com o nome exato da lista do formulário.
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjpi.schemas.InputBaixarAcordaosTJPI
+
+Base: `InputBaixarDoCjsgBase`
+
+Filtros de `TJPIScraper.baixar_acordaos()`.
 
 #### model_post_init(context, `/`)
 

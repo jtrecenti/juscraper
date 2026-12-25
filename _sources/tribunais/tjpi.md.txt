@@ -1,6 +1,6 @@
 # TJPI: Tribunal de Justiça do Piauí
 
-O que o juscraper coleta do TJPI: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJPI: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -21,12 +21,23 @@ flowchart LR
   end
   S --> G_busca
   G_busca --> O_busca[/"Tabela com os resultados"/]
+  subgraph G_arquivo["Baixar arquivos"]
+    direction LR
+    M_baixar_acordao["<b>baixar_acordao</b><br/>PDF de um acórdão"]
+    M_baixar_acordaos["<b>baixar_acordaos</b><br/>PDFs de acórdãos"]
+  end
+  S --> G_arquivo
+  G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
   click M_cjsg "../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.cjsg" "Abrir cjsg na referência"
+  click M_baixar_acordao "../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao" "Abrir baixar_acordao na referência"
+  click M_baixar_acordaos "../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos" "Abrir baixar_acordaos na referência"
 ```
 
 | Método | O que faz |
 | --- | --- |
 | {py:meth}`cjsg <juscraper.courts.tjpi.client.TJPIScraper.cjsg>` | Busca jurisprudência no TJPI. |
+| {py:meth}`baixar_acordao <juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao>` | Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal. |
+| {py:meth}`baixar_acordaos <juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos>` | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`. |
 
 ## O site que o juscraper consulta
 

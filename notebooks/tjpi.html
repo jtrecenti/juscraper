@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tjpi.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca ( cjsg), as colunas, uma ementa (o resumo da decisão) e os filtros.,, Funcionalidade, Disponível,..." />
-<meta name="description" content="Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca ( cjsg), as colunas, uma ementa (o resumo da decisão) e os filtros.,, Funcionalidade, Disponível,..." />
+<meta property="og:description" content="Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca ( cjsg), as colunas, uma ementa (o resumo da decisão), os filtros e o inteiro teor.,, Funcionalid..." />
+<meta name="description" content="Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca ( cjsg), as colunas, uma ementa (o resumo da decisão), os filtros e o inteiro teor.,, Funcionalid..." />
 
 <link rel="alternate" type="text/markdown" href="tjpi.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJPR: Tribunal de Justiça do Paraná" href="../tribunais/tjpr.html"><link rel="prev" title="TJPI: Tribunal de Justiça do Piauí" href="../tribunais/tjpi.html">
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjpi-tribunal-de-justica-do-piaui">
 <h1>TJPI: Tribunal de Justiça do Piauí<a class="headerlink" href="#tjpi-tribunal-de-justica-do-piaui" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), as colunas, uma ementa (o resumo da decisão) e os filtros.</p>
+<p>Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), as colunas, uma ementa (o resumo da decisão), os filtros e o inteiro teor.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -472,6 +472,9 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>cjsg</p></td>
+<td><p>Sim</p></td>
+</tr>
+<tr class="row-odd"><td><p>baixar_acordaos</p></td>
 <td><p>Sim</p></td>
 </tr>
 </tbody>
@@ -498,10 +501,10 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(50, 9)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(50, 11)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJPI: 100%|██████████| 2/2 [00:02&lt;00:00,  1.47s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJPI: 100%|██████████| 2/2 [00:03&lt;00:00,  1.60s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -526,6 +529,8 @@
       <th>tipo</th>
       <th>classe</th>
       <th>assunto</th>
+      <th>relator</th>
+      <th>orgao_julgador</th>
       <th>data_publicacao</th>
       <th>ementa</th>
       <th>resumo</th>
@@ -538,36 +543,42 @@
       <th>0</th>
       <td>0800346-03.2026.8.18.0042</td>
       <td>Acórdão de 2º Grau</td>
+      <td>APELAÇÃO CÍVEL</td>
       <td>None</td>
-      <td>None</td>
+      <td>AGRIMAR RODRIGUES DE ARAUJO</td>
+      <td>3ª Câmara Especializada Cível</td>
       <td>2026-12-16</td>
+      <td>DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO CÍVEL....</td>
       <td>AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONT...</td>
-      <td>AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONT...</td>
-      <td>EMENTA DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO...</td>
+      <td>None</td>
       <td>38928512</td>
     </tr>
     <tr>
       <th>1</th>
       <td>0803164-73.2026.8.18.0026</td>
       <td>Acórdão de 2º Grau</td>
+      <td>RECURSO INOMINADO CÍVEL</td>
       <td>None</td>
-      <td>None</td>
+      <td>MARCELO MESQUITA SILVA</td>
+      <td>3ª Turma Recursal</td>
       <td>2026-12-11</td>
-      <td>AÇÃO DECLARATÓRIA DE INEXISTÊNCIA CONTRATUAL C...</td>
-      <td>AÇÃO DECLARATÓRIA DE INEXISTÊNCIA CONTRATUAL C...</td>
       <td>RECURSO INOMINADO. DIREITO DO CONSUMIDOR. AÇÃO...</td>
+      <td>AÇÃO DECLARATÓRIA DE INEXISTÊNCIA CONTRATUAL C...</td>
+      <td>None</td>
       <td>38808193</td>
     </tr>
     <tr>
       <th>2</th>
       <td>0800136-97.2023.8.18.0060</td>
       <td>Acórdão de 2º Grau</td>
+      <td>RECURSO INOMINADO CÍVEL</td>
       <td>None</td>
-      <td>None</td>
+      <td>KELSON CARVALHO LOPES DA SILVA</td>
+      <td>2ª Turma Recursal</td>
       <td>2026-12-11</td>
-      <td>DANO MORAL CONFIGURADO. RECURSO IMPROVIDO. I. ...</td>
-      <td>DANO MORAL CONFIGURADO. RECURSO IMPROVIDO. I. ...</td>
       <td>DIREITO DO CONSUMIDOR. RECURSO INOMINADO. EMPR...</td>
+      <td>DANO MORAL CONFIGURADO. RECURSO IMPROVIDO. I. ...</td>
+      <td>None</td>
       <td>38803966</td>
     </tr>
   </tbody>
@@ -588,7 +599,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(25, 9)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(25, 11)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -613,6 +624,8 @@
       <th>tipo</th>
       <th>classe</th>
       <th>assunto</th>
+      <th>relator</th>
+      <th>orgao_julgador</th>
       <th>data_publicacao</th>
       <th>ementa</th>
       <th>resumo</th>
@@ -625,36 +638,42 @@
       <th>0</th>
       <td>0800346-03.2026.8.18.0042</td>
       <td>Acórdão de 2º Grau</td>
+      <td>APELAÇÃO CÍVEL</td>
       <td>None</td>
-      <td>None</td>
+      <td>AGRIMAR RODRIGUES DE ARAUJO</td>
+      <td>3ª Câmara Especializada Cível</td>
       <td>2026-12-16</td>
+      <td>DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO CÍVEL....</td>
       <td>AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONT...</td>
-      <td>AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONT...</td>
-      <td>EMENTA DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO...</td>
+      <td>None</td>
       <td>38928512</td>
     </tr>
     <tr>
       <th>1</th>
       <td>0803164-73.2026.8.18.0026</td>
       <td>Acórdão de 2º Grau</td>
+      <td>RECURSO INOMINADO CÍVEL</td>
       <td>None</td>
-      <td>None</td>
+      <td>MARCELO MESQUITA SILVA</td>
+      <td>3ª Turma Recursal</td>
       <td>2026-12-11</td>
-      <td>AÇÃO DECLARATÓRIA DE INEXISTÊNCIA CONTRATUAL C...</td>
-      <td>AÇÃO DECLARATÓRIA DE INEXISTÊNCIA CONTRATUAL C...</td>
       <td>RECURSO INOMINADO. DIREITO DO CONSUMIDOR. AÇÃO...</td>
+      <td>AÇÃO DECLARATÓRIA DE INEXISTÊNCIA CONTRATUAL C...</td>
+      <td>None</td>
       <td>38808193</td>
     </tr>
     <tr>
       <th>2</th>
       <td>0800136-97.2023.8.18.0060</td>
       <td>Acórdão de 2º Grau</td>
+      <td>RECURSO INOMINADO CÍVEL</td>
       <td>None</td>
-      <td>None</td>
+      <td>KELSON CARVALHO LOPES DA SILVA</td>
+      <td>2ª Turma Recursal</td>
       <td>2026-12-11</td>
-      <td>DANO MORAL CONFIGURADO. RECURSO IMPROVIDO. I. ...</td>
-      <td>DANO MORAL CONFIGURADO. RECURSO IMPROVIDO. I. ...</td>
       <td>DIREITO DO CONSUMIDOR. RECURSO INOMINADO. EMPR...</td>
+      <td>DANO MORAL CONFIGURADO. RECURSO IMPROVIDO. I. ...</td>
+      <td>None</td>
       <td>38803966</td>
     </tr>
   </tbody>
@@ -671,7 +690,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONTRATUAL C/C REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. ENCARGOS DE LIMITE DE CRÉDITO. AUSÊNCIA DE COMPROVAÇÃO DA CONTRATAÇÃO. DESCONTOS INDEVIDOS. RESTITUIÇÃO EM DOBRO. DANOS MORAIS CONFIGURADOS. QUANTUM INDENIZATÓRIO. RAZOABILIDADE E PROPORCIO
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO CÍVEL. AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONTRATUAL C/C REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. ENCARGOS DE LIMITE DE CRÉDITO. AUSÊNCIA DE COMPROVAÇÃO DA CONTRATAÇÃO. DESCONTOS INDEVIDOS. RESTITUIÇÃO EM DOBRO. DANOS MORAIS CONFIGURADOS. Q
 </pre></div>
 </div>
 </div>
@@ -690,7 +709,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(25, 7)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(25, 10)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -713,6 +732,9 @@
       <th></th>
       <th>processo</th>
       <th>tipo</th>
+      <th>classe</th>
+      <th>relator</th>
+      <th>orgao_julgador</th>
       <th>data_publicacao</th>
       <th>ementa</th>
       <th>resumo</th>
@@ -725,31 +747,94 @@
       <th>0</th>
       <td>0801330-50.2017.8.18.0026</td>
       <td>Acórdão de 2º Grau</td>
+      <td>APELAÇÃO CÍVEL</td>
+      <td>AGRIMAR RODRIGUES DE ARAUJO</td>
+      <td>3ª Câmara de Direito Público</td>
       <td>2026-12-19</td>
       <td>DIREITO ADMINISTRATIVO E PROCESSUAL CIVIL. APE...</td>
       <td>DIREITO ADMINISTRATIVO E PROCESSUAL CIVIL. APE...</td>
-      <td>DIREITO ADMINISTRATIVO E PROCESSUAL CIVIL. APE...</td>
+      <td>None</td>
       <td>39024529</td>
     </tr>
     <tr>
       <th>1</th>
       <td>0766518-79.2025.8.18.0000</td>
       <td>Acórdão de 2º Grau</td>
+      <td>AGRAVO DE INSTRUMENTO</td>
+      <td>AGRIMAR RODRIGUES DE ARAUJO</td>
+      <td>3ª Câmara Especializada Cível</td>
       <td>2026-12-18</td>
       <td>DIREITO CIVIL E PROCESSUAL CIVIL. AGRAVO DE IN...</td>
       <td>DIREITO CIVIL E PROCESSUAL CIVIL. AGRAVO DE IN...</td>
-      <td>DIREITO CIVIL E PROCESSUAL CIVIL. AGRAVO DE IN...</td>
+      <td>None</td>
       <td>39020785</td>
     </tr>
     <tr>
       <th>2</th>
       <td>0800346-03.2026.8.18.0042</td>
       <td>Acórdão de 2º Grau</td>
+      <td>APELAÇÃO CÍVEL</td>
+      <td>AGRIMAR RODRIGUES DE ARAUJO</td>
+      <td>3ª Câmara Especializada Cível</td>
       <td>2026-12-16</td>
+      <td>DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO CÍVEL....</td>
       <td>EMENTA DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO...</td>
-      <td>EMENTA DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO...</td>
-      <td>EMENTA DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO...</td>
+      <td>None</td>
       <td>38928512</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="inteiro-teor">
+<h2>Inteiro teor<a class="headerlink" href="#inteiro-teor" title="Link para este cabeçalho">¶</a></h2>
+<p>Nas decisões terminativas, isto é, de um só juiz, a coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro. Nos acórdãos, ela vem vazia, porque a busca só traz a ementa. O relatório e o voto vêm por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, que grava a página de cada decisão em HTML.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+
+<span class="n">baixados</span> <span class="o">=</span> <span class="n">tjpi</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df_filtered</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">diretorio</span><span class="o">=</span><span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">())</span>
+<span class="n">baixados</span><span class="p">[[</span><span class="s1">'processo'</span><span class="p">,</span> <span class="s1">'motivo_falha'</span><span class="p">]]</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">arquivo</span><span class="o">=</span><span class="n">baixados</span><span class="p">[</span><span class="s1">'caminho_acordao'</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>motivo_falha</th>
+      <th>arquivo</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>0801330-50.2017.8.18.0026</td>
+      <td>None</td>
+      <td>39024529.html</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>0766518-79.2025.8.18.0000</td>
+      <td>None</td>
+      <td>39020785.html</td>
     </tr>
   </tbody>
 </table>
@@ -821,6 +906,7 @@
 <li><a class="reference internal" href="#colunas-disponiveis">Colunas disponíveis</a></li>
 <li><a class="reference internal" href="#ver-uma-ementa">Ver uma ementa</a></li>
 <li><a class="reference internal" href="#filtros">Filtros</a></li>
+<li><a class="reference internal" href="#inteiro-teor">Inteiro teor</a></li>
 </ul>
 </li>
 </ul>

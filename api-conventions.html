@@ -2019,6 +2019,41 @@ colete numa pasta nova. Para só juntar as duas colunas:</p>
 </pre></div>
 </div>
 </section>
+<section id="tjpi-cjsg-inteiro-teor-vazio-nos-acordaos-depois-da-0-7-0">
+<h3>TJPI <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> vazio nos acórdãos (depois da 0.7.0)<a class="headerlink" href="#tjpi-cjsg-inteiro-teor-vazio-nos-acordaos-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>Nos acórdãos, a busca do TJPI só dá a ementa, com uma citação no fim (classe,
+número, relator, órgão e data). O texto saía em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, como se fosse
+a decisão, e <code class="docutils literal notranslate"><span class="pre">ementa</span></code> trazia só o começo dele. Agora, nas linhas de acórdão:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code> traz a ementa inteira;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> fica vazio (<code class="docutils literal notranslate"><span class="pre">None</span></code>);</p></li>
+<li><p>a classe, o relator e o órgão da citação saem em <code class="docutils literal notranslate"><span class="pre">classe</span></code> e nas colunas
+novas <code class="docutils literal notranslate"><span class="pre">relator</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, também nas decisões terminativas.</p></li>
+</ul>
+<p>O acórdão com o relatório e o voto vem por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>. Nas decisões
+terminativas, nas súmulas e nas teses, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> não mudam.
+Não há ciclo de deprecação: a coluna não tem como avisar quem a lê, e manter a
+ementa nas duas duplicaria o dado.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tjpi</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjpi"</span><span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjpi</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="s2">"Acórdão"</span><span class="p">)</span>
+
+<span class="c1"># Antes: a ementa inteira, com a citação</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span>
+
+<span class="c1"># Depois: a ementa inteira</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"ementa"</span><span class="p">]</span>
+
+<span class="c1"># O acórdão com o relatório e o voto, em HTML</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjpi</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"tjpi"</span><span class="p">)</span>
+
+<span class="c1"># Para voltar a ter o texto de todos os tipos numa coluna só</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"texto"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"ementa"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> cortada, com o texto em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> e
+sem as colunas novas: colete numa pasta nova.</p>
+</section>
 <section id="tjpe-cjsg-o-novo-sistema-de-busca-jurisprudencia">
 <h3>TJPE <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o novo sistema de busca (+Jurisprudência)<a class="headerlink" href="#tjpe-cjsg-o-novo-sistema-de-busca-jurisprudencia" title="Link para este cabeçalho">¶</a></h3>
 <p>Em dezembro de 2026, o TJPE passou a sua busca de jurisprudência para o
@@ -2709,8 +2744,8 @@ número de processo e os downloads de documentos também aceitam
 <li><p>no eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (TJSP, TJMS, TJCE),
 <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> (TJSP, TJAC, TJAL, TJAM) e
 <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> (TJSP, TJMS);</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPB, do TJPR, do TJRJ, do
-TJSC, do TJTO e do TRF3;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
+do TJRJ, do TJSC, do TJTO e do TRF3;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pautas</span></code> do STM;</p></li>
@@ -2741,8 +2776,8 @@ itens restantes sem consulta;</p></li>
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>);</p></li>
 <li><p>os downloads do eSAJ devolvem a tabela com um índice novo (<code class="docutils literal notranslate"><span class="pre">0..n-1</span></code>);</p></li>
 <li><p>nos downloads em lote (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>
-e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPB, do TJPR,
-do TJRJ, do TJSC, do TJTO e do TRF3,
+e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
+do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
 <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF),
 a linha gravada sem falha cujo arquivo não está mais no caminho gravado
 (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -3139,8 +3174,8 @@ lido). Isso vale para:</p>
 <li><p>o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TRF1, TRF3, TRF5, TRF6 e TJPE, e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1, TRF3 e
 TJMG;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> nos
-tribunais do eSAJ, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> no TJBA, no TJGO, no TJMG, no TJPB, no TJPR,
-no TJRJ, no TJSC, no TJTO e no TRF3;</p></li>
+tribunais do eSAJ, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
+no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;</p></li>
 <li><p>os métodos em lote do JusBR e do PDPJ.</p></li>
 </ul>
 <p>As falhas de uma chamada vão para um único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> no fim:</p>
@@ -3862,6 +3897,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#esaj-cjsg-esaj-cjpg-e-trf6-cpopg-de-relatora-magistrado-para-relator">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, eSAJ <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e TRF6 <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>: de <code class="docutils literal notranslate"><span class="pre">relatora</span></code>/<code class="docutils literal notranslate"><span class="pre">magistrado</span></code> para <code class="docutils literal notranslate"><span class="pre">relator</span></code></a></li>
 <li><a class="reference internal" href="#tjdft-cjsg-dos-nomes-de-coluna-da-api-para-os-nomes-canonicos">TJDFT <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: dos nomes de coluna da API para os nomes canônicos</a></li>
 <li><a class="reference internal" href="#tjdft-cjsg-o-texto-inteiro-em-inteiro-teor-depois-da-0-7-0">TJDFT <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o texto inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#tjpi-cjsg-inteiro-teor-vazio-nos-acordaos-depois-da-0-7-0">TJPI <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> vazio nos acórdãos (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjpe-cjsg-o-novo-sistema-de-busca-jurisprudencia">TJPE <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o novo sistema de busca (+Jurisprudência)</a></li>
 <li><a class="reference internal" href="#tjes-tjpb-tjpe-tjrn-e-tjro-filtros-renomeados-removidos">TJES, TJPB, TJPE, TJRN e TJRO: filtros renomeados removidos</a></li>
 <li><a class="reference internal" href="#tjba-tjpa-tjrr-tjes-e-tjrn-filtros-ignorados-e-nomes-id-removidos">TJBA, TJPA, TJRR, TJES e TJRN: filtros ignorados e nomes <code class="docutils literal notranslate"><span class="pre">id_*</span></code> removidos</a></li>

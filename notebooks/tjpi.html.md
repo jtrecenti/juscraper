@@ -1,10 +1,11 @@
 # TJPI: Tribunal de Justiça do Piauí
 
-Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca (`cjsg`), as colunas, uma ementa (o resumo da decisão) e os filtros.
+Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca (`cjsg`), as colunas, uma ementa (o resumo da decisão), os filtros e o inteiro teor.
 
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
 | cjsg             | Sim          |
+| baixar_acordaos  | Sim          |
 ```ipython3
 import juscraper as jus
 
@@ -21,11 +22,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(50, 9)
+(50, 11)
 ```
 
 ```myst-ansi
-Baixando páginas TJPI: 100%|██████████| 2/2 [00:02<00:00,  1.47s/it]
+Baixando páginas TJPI: 100%|██████████| 2/2 [00:03<00:00,  1.60s/it]
 ```
 
 ## Colunas disponíveis
@@ -39,7 +40,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(25, 9)
+(25, 11)
 ```
 
 ## Ver uma ementa
@@ -49,7 +50,7 @@ print(df['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONTRATUAL C/C REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. ENCARGOS DE LIMITE DE CRÉDITO. AUSÊNCIA DE COMPROVAÇÃO DA CONTRATAÇÃO. DESCONTOS INDEVIDOS. RESTITUIÇÃO EM DOBRO. DANOS MORAIS CONFIGURADOS. QUANTUM INDENIZATÓRIO. RAZOABILIDADE E PROPORCIO
+DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO CÍVEL. AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONTRATUAL C/C REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. ENCARGOS DE LIMITE DE CRÉDITO. AUSÊNCIA DE COMPROVAÇÃO DA CONTRATAÇÃO. DESCONTOS INDEVIDOS. RESTITUIÇÃO EM DOBRO. DANOS MORAIS CONFIGURADOS. Q
 ```
 
 ## Filtros
@@ -64,5 +65,16 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(25, 7)
+(25, 10)
+```
+
+## Inteiro teor
+
+Nas decisões terminativas, isto é, de um só juiz, a coluna `inteiro_teor` traz o texto inteiro. Nos acórdãos, ela vem vazia, porque a busca só traz a ementa. O relatório e o voto vêm por `baixar_acordaos`, que grava a página de cada decisão em HTML.
+
+```ipython3
+import tempfile
+
+baixados = tjpi.baixar_acordaos(df_filtered.head(2), diretorio=tempfile.mkdtemp())
+baixados[['processo', 'motivo_falha']].assign(arquivo=baixados['caminho_acordao'].str.split('/').str[-1])
 ```

@@ -511,9 +511,9 @@ No buscador de jurisprudência do eproc do TJSP, o campo “DECISÃO” muda de 
 
 *Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). O juscraper entrega o campo na coluna `decisao` do `cjsg` com `fonte="eproc"`, como o portal o manda.
 
-Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado também muda conforme o tipo. Nas decisões terminativas, é a decisão inteira; nos acórdãos, é a ementa com a citação no fim, sem o relatório e o voto, que só aparecem na página da decisão. Em 25/12/2026, em quatro acórdãos comparados, o texto da busca tinha de 2.527 a 5.390 caracteres, e o da página, de 13.141 a 52.411.
+Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado também muda conforme o tipo. Nas decisões terminativas, é a decisão inteira; nos acórdãos, é a ementa com a citação no fim, sem o relatório e o voto, que só aparecem na página da decisão. Em 25/12/2026, em quatro acórdãos comparados, o texto da busca tinha de 2.527 a 5.390 caracteres, e o da página, de 13.141 a 52.411. No mesmo dia, foi assim em 233 acórdãos olhados, de 2018 a 2026: nenhum trazia o relatório e o voto na busca. As súmulas vêm inteiras na busca, mas o link delas leva a uma página de erro (3 de 3).
 
-*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). O juscraper entrega o texto da busca em `inteiro_teor`, e o `id_documento` leva à página da decisão.
+*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). Nos acórdãos, o juscraper entrega a ementa em `ementa` e deixa `inteiro_teor` vazio; o `baixar_acordaos` baixa a página da decisão, com o relatório e o voto.
 
 ### Movimentações atrás de um botão
 

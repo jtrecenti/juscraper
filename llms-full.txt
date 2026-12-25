@@ -1152,7 +1152,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJPA       | cjsg                                                                                                                                                              |
 | TJPB       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                             |
 | TJPE       | cpopg, cjsg, vinculos                                                                                                                                             |
-| TJPI       | cjsg                                                                                                                                                              |
+| TJPI       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                             |
 | TJPR       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                             |
 | TJRJ       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                             |
 | TJRN       | cjsg                                                                                                                                                              |
@@ -1185,61 +1185,62 @@ Em muitos tribunais, a busca já traz o texto inteiro da decisão (o **inteiro t
 
 As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspadores que não aparecem não têm busca de jurisprudência.
 
-| Raspador            | Decisão                                                | O que a busca traz                                    | Como ter o texto inteiro                                                                                        | Limites                                                                                                                                                |
-|---------------------|--------------------------------------------------------|-------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| STF                 | Acórdão                                                | Ementa e texto inteiro                                | Coluna `inteiro_teor` do `listar_decisoes`, em texto                                                            | Vazia em quase todos os julgados até 2011. `incluir_inteiro_teor=False` a deixa de fora.                                                               |
-| STF                 | Monocrática                                            | Texto inteiro                                         | Coluna `decisao_texto` do `listar_decisoes`, em texto                                                           | Pede `base="decisoes"`.                                                                                                                                |
-| TSE                 | Acórdão e resolução (TSE e TREs)                       | Ementa e resultado, em `decisao`                      | `baixar_inteiros_teores`, em PDF                                                                                | 10 s por decisão. `temInteiroTeorPDF` diz se há PDF.                                                                                                   |
-| TSE                 | Monocrática e sentença                                 | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Só vêm com `tipo_decisao`.                                                                                                                             |
-| STM                 | Acórdão                                                | Ementa                                                | `baixar_inteiros_teores`, em PDF, pela `url_inteiro_teor`                                                       | PDFs antigos são imagem digitalizada, sem texto.                                                                                                       |
-| TJAC, TJAL, TJAM    | Acórdão                                                | Ementa                                                | `baixar_acordaos_por_processo`, em PDF                                                                          | Vários pedidos por decisão. A linha sem documento público que corresponda sai `sem_acordao`.                                                           |
-| TJAC, TJAL, TJAM    | Monocrática                                            | Quase sempre nenhum texto                             | `baixar_acordaos_por_processo`, em PDF                                                                          | Pede `tipo_decisao="monocratica"`. Os mesmos do acórdão.                                                                                               |
-| TJBA                | Acórdão do PJe                                         | Ementa e acórdão, sem o relatório e o voto            | `baixar_acordaos`, em HTML                                                                                      |                                                                                                                                                        |
-| TJBA                | Decisão do Projudi (Turmas Recursais) e acórdão do SAJ | Texto inteiro                                         | Coluna `inteiro_teor`, em texto; o arquivo, por `baixar_acordaos` (HTML, PDF ou DOC)                            | O portal marca os acórdãos do SAJ como monocráticas.                                                                                                   |
-| TJBA                | Monocrática do PJe                                     | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Sem `hash`, não há arquivo para baixar.                                                                                                                |
-| TJCE                | Acórdão                                                | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       | Em 24 e 25/12/2026, o portal não entregava nenhum PDF.                                                                                                 |
-| TJCE                | Monocrática                                            | Quase sempre nenhum texto                             | `baixar_acordaos`, em PDF (não verificado)                                                                      | Pede `tipo_decisao="monocratica"`. A conferência espera o portal voltar ([#1413](https://github.com/jtrecenti/juscraper/issues/1413)).                 |
-| TJDFT               | Acórdão                                                | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 | `decisao` é só o resultado. Falta o texto no acórdão que o portal marca como sem inteiro teor.                                                         |
-| TJDFT               | Monocrática                                            | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Vem numa linha só, sem os parágrafos.                                                                                                                  |
-| TJES                | Acórdão                                                | Ementa e texto inteiro                                | Coluna `acordao`, em texto                                                                                      | Na base antiga da Turma Recursal (`core="turma_recursal_legado"`), o texto vem em `ementa`.                                                            |
-| TJES                | Monocrática                                            | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Pede `core="pje2g_mono"`.                                                                                                                              |
-| TJES                | Sentença                                               | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto                                                                       |                                                                                                                                                        |
-| TJGO                | Decisão de 2º grau e de Turma Recursal                 | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       | A tabela não diz se é acórdão ou monocrática. Fora da busca do mesmo raspador, cada arquivo pede um token do Chrome.                                   |
-| TJMG                | Acórdão                                                | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       | A busca só traz acórdãos.                                                                                                                              |
-| TJMS                | Acórdão                                                | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       |                                                                                                                                                        |
-| TJMS                | Monocrática                                            | Quase sempre nenhum texto                             | `baixar_acordaos`, em PDF                                                                                       | Pede `tipo_decisao="monocratica"`.                                                                                                                     |
-| TJMS                | Sentença                                               | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto; o PDF, por `baixar_sentencas`                                        |                                                                                                                                                        |
-| TJMT                | Acórdão                                                | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 |                                                                                                                                                        |
-| TJMT                | Monocrática                                            | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Parte das do PJe vem sem texto, e não há outra rota conhecida.                                                                                         |
-| TJPA                | Acórdão e monocrática                                  | Ementa nos acórdãos; nenhum texto nas monocráticas    | Sem rota na biblioteca                                                                                          |                                                                                                                                                        |
-| TJPB                | Acórdão                                                | Ementa, cortada em 500 caracteres                     | `baixar_acordaos`, em HTML                                                                                      | Em parte dos acórdãos, a ementa e a data são as de outro julgamento do mesmo processo.                                                                 |
-| TJPB                | Monocrática                                            | Ementa do acórdão do processo, e não a da monocrática | `baixar_acordaos`, em HTML                                                                                      | Pede `decisoes=True`. A data também é a do acórdão.                                                                                                    |
-| TJPE                | Acórdão                                                | Texto inteiro; ementa, quando há                      | Coluna `acordao`, em texto                                                                                      | Nos processos físicos, `decisao` é só a certidão do julgamento.                                                                                        |
-| TJPE                | Monocrática                                            | Texto inteiro                                         | Coluna `decisao`, em texto                                                                                      |                                                                                                                                                        |
-| TJPI                | Acórdão                                                | Só a ementa, também em `inteiro_teor`                 | Página da decisão no portal, pelo `id_documento`                                                                | O juscraper não baixa a página: o endereço está na documentação do `cjsg`.                                                                             |
-| TJPI                | Decisão terminativa (monocrática)                      | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 |                                                                                                                                                        |
-| TJPR                | Acórdão e monocrática                                  | Ementa nos acórdãos; nenhum texto nas monocráticas    | Coluna `inteiro_teor`, em texto, com `incluir_inteiro_teor=True`; o arquivo, por `baixar_acordaos` (PDF ou ZIP) | Segredo de justiça vem sem texto e sem arquivo. As antigas podem não ter arquivo.                                                                      |
-| TJRJ                | Acórdão e monocrática                                  | Ementa                                                | `baixar_acordaos`, em PDF, pela `arq_ged`                                                                       | Segredo de justiça e Tribunais de Alçada não têm o documento. Na Turma Recursal, o PDF é o do voto. PDFs antigos podem ser imagem, sem texto.          |
-| TJRN                | Acórdão                                                | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 | Nos do SAJ, a `ementa` vem cortada em 2.000 caracteres.                                                                                                |
-| TJRN                | Monocrática e sentença                                 | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Em geral sem ementa: busque com `buscar_em="inteiro_teor"`.                                                                                            |
-| TJRO                | Acórdão                                                | Ementa e texto inteiro, em linhas separadas           | Coluna `inteiro_teor` das linhas de `tipo` `ACÓRDÃO`, em texto                                                  |                                                                                                                                                        |
-| TJRO                | Monocrática, sentença e voto                           | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Pede `tipo=["DECISÃO"]`, `tipo=["SENTENÇA"]` ou `tipo=["VOTO"]`.                                                                                       |
-| TJRR                | Acórdão                                                | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 | Segredo de justiça vem sem o texto.                                                                                                                    |
-| TJRR                | Monocrática                                            | Nenhum texto                                          | `cjsg` com `diretorio=`, em PDF, na coluna `caminho_inteiro_teor`                                               | O PDF só pode ser baixado durante a busca.                                                                                                             |
-| TJRS                | Acórdão e monocrática                                  | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 | Vazia nas decisões de 1998 vistas.                                                                                                                     |
-| TJSC                | Acórdão                                                | Ementa e resultado, em `decisao`                      | `baixar_acordaos`, em HTML                                                                                      |                                                                                                                                                        |
-| TJSC                | Monocrática, sentença e despacho                       | Texto da decisão                                      | Coluna `decisao`, em texto; o documento, por `baixar_acordaos` (HTML)                                           | Quase nunca têm ementa: busque com `buscar_em="inteiro_teor"`.                                                                                         |
-| TJSP (eSAJ)         | Acórdão                                                | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       |                                                                                                                                                        |
-| TJSP (eSAJ)         | Monocrática                                            | Quase sempre nenhum texto                             | `baixar_acordaos`, em PDF                                                                                       | Pede `tipo_decisao="monocratica"`.                                                                                                                     |
-| TJSP (eSAJ)         | Sentença                                               | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto; o PDF, por `baixar_sentencas`                                        |                                                                                                                                                        |
-| TJSP (eproc)        | Acórdão                                                | Ementa e resultado, em `decisao`                      | Sem rota na biblioteca                                                                                          | Pede `fonte="eproc"`, como as duas linhas seguintes.                                                                                                   |
-| TJSP (eproc)        | Monocrática                                            | Texto inteiro                                         | Coluna `decisao`, em texto                                                                                      | Em 25/12/2026, as do 2º grau paravam em 13/11/2026.                                                                                                    |
-| TJSP (eproc)        | Sentença                                               | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto                                                                       |                                                                                                                                                        |
-| TJTO                | Acórdão                                                | Ementa                                                | `baixar_acordaos`, em HTML                                                                                      | 120 s por documento, por causa do bloqueio do portal.                                                                                                  |
-| TJTO                | Monocrática e sentença                                 | Texto inteiro                                         | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto                                                          | Pede `tipo_documento="decisoes"` ou `tipo_documento="sentencas"`.                                                                                      |
-| TRF3                | Acórdão                                                | Ementa e, nos processos do PJe, texto inteiro         | Coluna `inteiro_teor`, em texto; quando ela vem vazia, `baixar_acordaos` (HTML ou PDF)                          | Vazia em quase todos os julgados até 2016 e em parte dos de 2017 a 2023, em que só vem o resultado, em `decisao`. Até 2002, o PDF é imagem, sem texto. |
-| TRF3                | Monocrática                                            | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 |                                                                                                                                                        |
-| Falcão (TST e TRTs) | Acórdão, monocrática, sentença e recurso de revista    | Texto inteiro; ementa, quando há                      | Coluna `inteiro_teor` do `listar_decisoes`, em texto                                                            | Com `colecao="precedentes"`, vêm enunciados, sem essa coluna.                                                                                          |
+| Raspador            | Decisão                                                   | O que a busca traz                                    | Como ter o texto inteiro                                                                                        | Limites                                                                                                                                                |
+|---------------------|-----------------------------------------------------------|-------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| STF                 | Acórdão                                                   | Ementa e texto inteiro                                | Coluna `inteiro_teor` do `listar_decisoes`, em texto                                                            | Vazia em quase todos os julgados até 2011. `incluir_inteiro_teor=False` a deixa de fora.                                                               |
+| STF                 | Monocrática                                               | Texto inteiro                                         | Coluna `decisao_texto` do `listar_decisoes`, em texto                                                           | Pede `base="decisoes"`.                                                                                                                                |
+| TSE                 | Acórdão e resolução (TSE e TREs)                          | Ementa e resultado, em `decisao`                      | `baixar_inteiros_teores`, em PDF                                                                                | 10 s por decisão. `temInteiroTeorPDF` diz se há PDF.                                                                                                   |
+| TSE                 | Monocrática e sentença                                    | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Só vêm com `tipo_decisao`.                                                                                                                             |
+| STM                 | Acórdão                                                   | Ementa                                                | `baixar_inteiros_teores`, em PDF, pela `url_inteiro_teor`                                                       | PDFs antigos são imagem digitalizada, sem texto.                                                                                                       |
+| TJAC, TJAL, TJAM    | Acórdão                                                   | Ementa                                                | `baixar_acordaos_por_processo`, em PDF                                                                          | Vários pedidos por decisão. A linha sem documento público que corresponda sai `sem_acordao`.                                                           |
+| TJAC, TJAL, TJAM    | Monocrática                                               | Quase sempre nenhum texto                             | `baixar_acordaos_por_processo`, em PDF                                                                          | Pede `tipo_decisao="monocratica"`. Os mesmos do acórdão.                                                                                               |
+| TJBA                | Acórdão do PJe                                            | Ementa e acórdão, sem o relatório e o voto            | `baixar_acordaos`, em HTML                                                                                      |                                                                                                                                                        |
+| TJBA                | Decisão do Projudi (Turmas Recursais) e acórdão do SAJ    | Texto inteiro                                         | Coluna `inteiro_teor`, em texto; o arquivo, por `baixar_acordaos` (HTML, PDF ou DOC)                            | O portal marca os acórdãos do SAJ como monocráticas.                                                                                                   |
+| TJBA                | Monocrática do PJe                                        | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Sem `hash`, não há arquivo para baixar.                                                                                                                |
+| TJCE                | Acórdão                                                   | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       | Em 24 e 25/12/2026, o portal não entregava nenhum PDF.                                                                                                 |
+| TJCE                | Monocrática                                               | Quase sempre nenhum texto                             | `baixar_acordaos`, em PDF (não verificado)                                                                      | Pede `tipo_decisao="monocratica"`. A conferência espera o portal voltar ([#1413](https://github.com/jtrecenti/juscraper/issues/1413)).                 |
+| TJDFT               | Acórdão                                                   | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 | `decisao` é só o resultado. Falta o texto no acórdão que o portal marca como sem inteiro teor.                                                         |
+| TJDFT               | Monocrática                                               | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Vem numa linha só, sem os parágrafos.                                                                                                                  |
+| TJES                | Acórdão                                                   | Ementa e texto inteiro                                | Coluna `acordao`, em texto                                                                                      | Na base antiga da Turma Recursal (`core="turma_recursal_legado"`), o texto vem em `ementa`.                                                            |
+| TJES                | Monocrática                                               | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Pede `core="pje2g_mono"`.                                                                                                                              |
+| TJES                | Sentença                                                  | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto                                                                       |                                                                                                                                                        |
+| TJGO                | Decisão de 2º grau e de Turma Recursal                    | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       | A tabela não diz se é acórdão ou monocrática. Fora da busca do mesmo raspador, cada arquivo pede um token do Chrome.                                   |
+| TJMG                | Acórdão                                                   | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       | A busca só traz acórdãos.                                                                                                                              |
+| TJMS                | Acórdão                                                   | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       |                                                                                                                                                        |
+| TJMS                | Monocrática                                               | Quase sempre nenhum texto                             | `baixar_acordaos`, em PDF                                                                                       | Pede `tipo_decisao="monocratica"`.                                                                                                                     |
+| TJMS                | Sentença                                                  | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto; o PDF, por `baixar_sentencas`                                        |                                                                                                                                                        |
+| TJMT                | Acórdão                                                   | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 |                                                                                                                                                        |
+| TJMT                | Monocrática                                               | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Parte das do PJe vem sem texto, e não há outra rota conhecida.                                                                                         |
+| TJPA                | Acórdão e monocrática                                     | Ementa nos acórdãos; nenhum texto nas monocráticas    | Sem rota na biblioteca                                                                                          |                                                                                                                                                        |
+| TJPB                | Acórdão                                                   | Ementa, cortada em 500 caracteres                     | `baixar_acordaos`, em HTML                                                                                      | Em parte dos acórdãos, a ementa e a data são as de outro julgamento do mesmo processo.                                                                 |
+| TJPB                | Monocrática                                               | Ementa do acórdão do processo, e não a da monocrática | `baixar_acordaos`, em HTML                                                                                      | Pede `decisoes=True`. A data também é a do acórdão.                                                                                                    |
+| TJPE                | Acórdão                                                   | Texto inteiro; ementa, quando há                      | Coluna `acordao`, em texto                                                                                      | Nos processos físicos, `decisao` é só a certidão do julgamento.                                                                                        |
+| TJPE                | Monocrática                                               | Texto inteiro                                         | Coluna `decisao`, em texto                                                                                      |                                                                                                                                                        |
+| TJPI                | Acórdão                                                   | Só a ementa                                           | `baixar_acordaos`, em HTML                                                                                      |                                                                                                                                                        |
+| TJPI                | Decisão terminativa (monocrática) e tese de uniformização | Texto inteiro                                         | Coluna `inteiro_teor`, em texto; a página da decisão, por `baixar_acordaos` (HTML)                              |                                                                                                                                                        |
+| TJPI                | Súmula                                                    | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | O portal não abre a página das súmulas, e `baixar_acordaos` não as baixa.                                                                              |
+| TJPR                | Acórdão e monocrática                                     | Ementa nos acórdãos; nenhum texto nas monocráticas    | Coluna `inteiro_teor`, em texto, com `incluir_inteiro_teor=True`; o arquivo, por `baixar_acordaos` (PDF ou ZIP) | Segredo de justiça vem sem texto e sem arquivo. As antigas podem não ter arquivo.                                                                      |
+| TJRJ                | Acórdão e monocrática                                     | Ementa                                                | `baixar_acordaos`, em PDF, pela `arq_ged`                                                                       | Segredo de justiça e Tribunais de Alçada não têm o documento. Na Turma Recursal, o PDF é o do voto. PDFs antigos podem ser imagem, sem texto.          |
+| TJRN                | Acórdão                                                   | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 | Nos do SAJ, a `ementa` vem cortada em 2.000 caracteres.                                                                                                |
+| TJRN                | Monocrática e sentença                                    | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Em geral sem ementa: busque com `buscar_em="inteiro_teor"`.                                                                                            |
+| TJRO                | Acórdão                                                   | Ementa e texto inteiro, em linhas separadas           | Coluna `inteiro_teor` das linhas de `tipo` `ACÓRDÃO`, em texto                                                  |                                                                                                                                                        |
+| TJRO                | Monocrática, sentença e voto                              | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 | Pede `tipo=["DECISÃO"]`, `tipo=["SENTENÇA"]` ou `tipo=["VOTO"]`.                                                                                       |
+| TJRR                | Acórdão                                                   | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 | Segredo de justiça vem sem o texto.                                                                                                                    |
+| TJRR                | Monocrática                                               | Nenhum texto                                          | `cjsg` com `diretorio=`, em PDF, na coluna `caminho_inteiro_teor`                                               | O PDF só pode ser baixado durante a busca.                                                                                                             |
+| TJRS                | Acórdão e monocrática                                     | Ementa e texto inteiro                                | Coluna `inteiro_teor`, em texto                                                                                 | Vazia nas decisões de 1998 vistas.                                                                                                                     |
+| TJSC                | Acórdão                                                   | Ementa e resultado, em `decisao`                      | `baixar_acordaos`, em HTML                                                                                      |                                                                                                                                                        |
+| TJSC                | Monocrática, sentença e despacho                          | Texto da decisão                                      | Coluna `decisao`, em texto; o documento, por `baixar_acordaos` (HTML)                                           | Quase nunca têm ementa: busque com `buscar_em="inteiro_teor"`.                                                                                         |
+| TJSP (eSAJ)         | Acórdão                                                   | Ementa                                                | `baixar_acordaos`, em PDF                                                                                       |                                                                                                                                                        |
+| TJSP (eSAJ)         | Monocrática                                               | Quase sempre nenhum texto                             | `baixar_acordaos`, em PDF                                                                                       | Pede `tipo_decisao="monocratica"`.                                                                                                                     |
+| TJSP (eSAJ)         | Sentença                                                  | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto; o PDF, por `baixar_sentencas`                                        |                                                                                                                                                        |
+| TJSP (eproc)        | Acórdão                                                   | Ementa e resultado, em `decisao`                      | Sem rota na biblioteca                                                                                          | Pede `fonte="eproc"`, como as duas linhas seguintes.                                                                                                   |
+| TJSP (eproc)        | Monocrática                                               | Texto inteiro                                         | Coluna `decisao`, em texto                                                                                      | Em 25/12/2026, as do 2º grau paravam em 13/11/2026.                                                                                                    |
+| TJSP (eproc)        | Sentença                                                  | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto                                                                       |                                                                                                                                                        |
+| TJTO                | Acórdão                                                   | Ementa                                                | `baixar_acordaos`, em HTML                                                                                      | 120 s por documento, por causa do bloqueio do portal.                                                                                                  |
+| TJTO                | Monocrática e sentença                                    | Texto inteiro                                         | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto                                                          | Pede `tipo_documento="decisoes"` ou `tipo_documento="sentencas"`.                                                                                      |
+| TRF3                | Acórdão                                                   | Ementa e, nos processos do PJe, texto inteiro         | Coluna `inteiro_teor`, em texto; quando ela vem vazia, `baixar_acordaos` (HTML ou PDF)                          | Vazia em quase todos os julgados até 2016 e em parte dos de 2017 a 2023, em que só vem o resultado, em `decisao`. Até 2002, o PDF é imagem, sem texto. |
+| TRF3                | Monocrática                                               | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 |                                                                                                                                                        |
+| Falcão (TST e TRTs) | Acórdão, monocrática, sentença e recurso de revista       | Texto inteiro; ementa, quando há                      | Coluna `inteiro_teor` do `listar_decisoes`, em texto                                                            | Com `colecao="precedentes"`, vêm enunciados, sem essa coluna.                                                                                          |
 
 O que o portal faz em cada caso, com as medições, está em [Condutas dos sistemas](condutas-dos-sistemas.html.md).
 
@@ -4303,7 +4304,7 @@ Parsed 100 results
 
 # TJPI: Tribunal de Justiça do Piauí
 
-O que o juscraper coleta do TJPI: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJPI: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -4317,9 +4318,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.cjsg) | Busca jurisprudência no TJPI. |
+| Método                                                                                                                    | O que faz                                                                                |
+|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.cjsg)                       | Busca jurisprudência no TJPI.                                                            |
+| [`baixar_acordao`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal. |
+| [`baixar_acordaos`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.              |
 
 ## O site que o juscraper consulta
 
@@ -4344,11 +4347,12 @@ Formulário de busca de jurisprudência do TJPI (portal de jurisprudência), que
 
 # TJPI: Tribunal de Justiça do Piauí
 
-Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca (`cjsg`), as colunas, uma ementa (o resumo da decisão) e os filtros.
+Raspador de jurisprudência do TJPI, que lê o HTML da plataforma JusPI. Este notebook mostra a busca (`cjsg`), as colunas, uma ementa (o resumo da decisão), os filtros e o inteiro teor.
 
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
 | cjsg             | Sim          |
+| baixar_acordaos  | Sim          |
 ```ipython3
 import juscraper as jus
 
@@ -4365,11 +4369,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(50, 9)
+(50, 11)
 ```
 
 ```myst-ansi
-Baixando páginas TJPI: 100%|██████████| 2/2 [00:02<00:00,  1.47s/it]
+Baixando páginas TJPI: 100%|██████████| 2/2 [00:03<00:00,  1.60s/it]
 ```
 
 ## Colunas disponíveis
@@ -4383,7 +4387,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(25, 9)
+(25, 11)
 ```
 
 ## Ver uma ementa
@@ -4393,7 +4397,7 @@ print(df['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONTRATUAL C/C REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. ENCARGOS DE LIMITE DE CRÉDITO. AUSÊNCIA DE COMPROVAÇÃO DA CONTRATAÇÃO. DESCONTOS INDEVIDOS. RESTITUIÇÃO EM DOBRO. DANOS MORAIS CONFIGURADOS. QUANTUM INDENIZATÓRIO. RAZOABILIDADE E PROPORCIO
+DIREITO DO CONSUMIDOR E CIVIL. APELAÇÃO CÍVEL. AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONTRATUAL C/C REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. ENCARGOS DE LIMITE DE CRÉDITO. AUSÊNCIA DE COMPROVAÇÃO DA CONTRATAÇÃO. DESCONTOS INDEVIDOS. RESTITUIÇÃO EM DOBRO. DANOS MORAIS CONFIGURADOS. Q
 ```
 
 ## Filtros
@@ -4408,7 +4412,18 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(25, 7)
+(25, 10)
+```
+
+## Inteiro teor
+
+Nas decisões terminativas, isto é, de um só juiz, a coluna `inteiro_teor` traz o texto inteiro. Nos acórdãos, ela vem vazia, porque a busca só traz a ementa. O relatório e o voto vêm por `baixar_acordaos`, que grava a página de cada decisão em HTML.
+
+```ipython3
+import tempfile
+
+baixados = tjpi.baixar_acordaos(df_filtered.head(2), diretorio=tempfile.mkdtemp())
+baixados[['processo', 'motivo_falha']].assign(arquivo=baixados['caminho_acordao'].str.split('/').str[-1])
 ```
 
 
@@ -10423,6 +10438,43 @@ if "inteiroTeor" in df and "inteiro_teor" in df:  # páginas de antes e de depoi
     df["inteiro_teor"] = df["inteiro_teor"].fillna(df.pop("inteiroTeor"))
 ```
 
+### TJPI `cjsg`: `inteiro_teor` vazio nos acórdãos (depois da 0.7.0)
+
+Nos acórdãos, a busca do TJPI só dá a ementa, com uma citação no fim (classe,
+número, relator, órgão e data). O texto saía em `inteiro_teor`, como se fosse
+a decisão, e `ementa` trazia só o começo dele. Agora, nas linhas de acórdão:
+
+- `ementa` traz a ementa inteira;
+- `inteiro_teor` fica vazio (`None`);
+- a classe, o relator e o órgão da citação saem em `classe` e nas colunas
+  novas `relator` e `orgao_julgador`, também nas decisões terminativas.
+
+O acórdão com o relatório e o voto vem por `baixar_acordaos`. Nas decisões
+terminativas, nas súmulas e nas teses, `ementa` e `inteiro_teor` não mudam.
+Não há ciclo de deprecação: a coluna não tem como avisar quem a lê, e manter a
+ementa nas duas duplicaria o dado.
+
+```python
+tjpi = jus.scraper("tjpi")
+df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
+
+# Antes: a ementa inteira, com a citação
+df["inteiro_teor"]
+
+# Depois: a ementa inteira
+df["ementa"]
+
+# O acórdão com o relatório e o voto, em HTML
+df = tjpi.baixar_acordaos(df, diretorio="tjpi")
+
+# Para voltar a ter o texto de todos os tipos numa coluna só
+df["texto"] = df["inteiro_teor"].fillna(df["ementa"])
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com a `ementa` cortada, com o texto em `inteiro_teor` e
+sem as colunas novas: colete numa pasta nova.
+
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
 
 Em dezembro de 2026, o TJPE passou a sua busca de jurisprudência para o
@@ -11051,8 +11103,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
-  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR, do TJRJ, do
-    TJSC, do TJTO e do TRF3;
+  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
+    do TJRJ, do TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -11083,8 +11135,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR,
-    do TJRJ, do TJSC, do TJTO e do TRF3,
+    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
+    do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -11489,8 +11541,8 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPR,
-  no TJRJ, no TJSC, no TJTO e no TRF3;
+  tribunais do eSAJ, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
+  no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:
@@ -12494,9 +12546,9 @@ No buscador de jurisprudência do eproc do TJSP, o campo “DECISÃO” muda de 
 
 *Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). O juscraper entrega o campo na coluna `decisao` do `cjsg` com `fonte="eproc"`, como o portal o manda.
 
-Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado também muda conforme o tipo. Nas decisões terminativas, é a decisão inteira; nos acórdãos, é a ementa com a citação no fim, sem o relatório e o voto, que só aparecem na página da decisão. Em 25/12/2026, em quatro acórdãos comparados, o texto da busca tinha de 2.527 a 5.390 caracteres, e o da página, de 13.141 a 52.411.
+Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado também muda conforme o tipo. Nas decisões terminativas, é a decisão inteira; nos acórdãos, é a ementa com a citação no fim, sem o relatório e o voto, que só aparecem na página da decisão. Em 25/12/2026, em quatro acórdãos comparados, o texto da busca tinha de 2.527 a 5.390 caracteres, e o da página, de 13.141 a 52.411. No mesmo dia, foi assim em 233 acórdãos olhados, de 2018 a 2026: nenhum trazia o relatório e o voto na busca. As súmulas vêm inteiras na busca, mas o link delas leva a uma página de erro (3 de 3).
 
-*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). O juscraper entrega o texto da busca em `inteiro_teor`, e o `id_documento` leva à página da decisão.
+*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). Nos acórdãos, o juscraper entrega a ementa em `ementa` e deixa `inteiro_teor` vazio; o `baixar_acordaos` baixa a página da decisão, com o relatório e o voto.
 
 ### Movimentações atrás de um botão
 
@@ -13364,7 +13416,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* incluir_inteiro_teor *: StrictBool* *= True*
@@ -13402,7 +13454,7 @@ Filtros de `STFScraper.listar_pecas()`.
 
 * **Constraints:**
   - **tipo_do_item** = str | int | None
-  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7fa31b8994e0>)
+  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f7e99c9a7a0>)
   - **id_solto** = True
 
 #### model_post_init(context, `/`)
@@ -13867,9 +13919,9 @@ Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7fa31b8e14e0>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f7e99cd67a0>)
   - **id_solto** = False
-  - **tabela** = <function \_codigos_da_tabela at 0x7fa31b8e1da0>
+  - **tabela** = <function \_codigos_da_tabela at 0x7f7e99cd7060>
 
 #### model_post_init(context, `/`)
 
@@ -13900,7 +13952,7 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
@@ -13914,7 +13966,7 @@ Cada página pede um token do captcha; `None` usa o padrão.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -14551,8 +14603,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7fa31b72b060>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7fa31b72b100>
+  - **item** = <function \_acordao at 0x7f7e99b60360>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7f7e99b60400>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -14622,7 +14674,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7fa31b72afc0>
+  - **item** = <function \_celula at 0x7f7e99d0fec0>
 
 #### model_post_init(context, `/`)
 
@@ -14668,7 +14720,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7fa31b72afc0>
+  - **item** = <function \_celula at 0x7f7e99d0fec0>
 
 #### model_post_init(context, `/`)
 
@@ -15390,7 +15442,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -16112,7 +16164,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -16120,7 +16172,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -16140,7 +16192,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -16148,7 +16200,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -16181,7 +16233,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -16908,7 +16960,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -16916,7 +16968,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -16936,7 +16988,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -16944,7 +16996,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -16977,7 +17029,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -17340,7 +17392,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -17348,7 +17400,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -17356,7 +17408,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -17381,7 +17433,7 @@ Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -18068,7 +18120,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -18076,7 +18128,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -18096,7 +18148,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -18104,7 +18156,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -18137,7 +18189,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -18367,7 +18419,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -18990,7 +19042,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fa31c4ed620>
+  - **func** = <function \_id_como_texto at 0x7f7e9a8dd620>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -18998,7 +19050,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fa31c4ed620>
+  - **func** = <function \_id_como_texto at 0x7f7e9a8dd620>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -19006,7 +19058,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fa31c4ed620>
+  - **func** = <function \_id_como_texto at 0x7f7e9a8dd620>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -19019,7 +19071,7 @@ Itens por página (`qtdeItensPagina`).
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -19488,7 +19540,7 @@ Filtros de `TJMGScraper.cjsg()`; o download troca os nomes pelos códigos do for
 Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -19496,7 +19548,7 @@ Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer
 Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -19504,7 +19556,7 @@ Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `New
 Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -19512,7 +19564,7 @@ Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -19557,7 +19609,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (17, 20)
   - **na_lista** = False
 
@@ -19585,7 +19637,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -20516,7 +20568,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -20524,7 +20576,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -20544,7 +20596,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -20552,7 +20604,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -20585,7 +20637,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -20630,7 +20682,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fa31c4ed580>
+  - **func** = <function \_coerce_id_filtro at 0x7f7e9a8dd580>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -20638,7 +20690,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fa31c4ed580>
+  - **func** = <function \_coerce_id_filtro at 0x7f7e9a8dd580>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -20646,7 +20698,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fa31c4ed580>
+  - **func** = <function \_coerce_id_filtro at 0x7f7e9a8dd580>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -20654,7 +20706,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fa31c4ed580>
+  - **func** = <function \_coerce_id_filtro at 0x7f7e9a8dd580>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -20917,7 +20969,7 @@ Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVAD
 Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -20929,7 +20981,7 @@ Amplia a busca com sinônimos.
 * **Constraints:**
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -21152,7 +21204,7 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 `tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo *: NomeOuLista* *= None*
@@ -21160,7 +21212,7 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* sort_order *: Literal['asc', 'desc']* *= 'desc'*
@@ -21858,7 +21910,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -21941,7 +21993,7 @@ Referência completa do raspador do TJPI. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpi.client.TJPIScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJPI`](reference/tjpi.html.md#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
+Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJPI`](reference/tjpi.html.md#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
 
 Raspador do Tribunal de Justiça do Piauí (TJPI).
 
@@ -21976,14 +22028,16 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJPI`](reference/tjpi.html.md#juscraper.courts.tjpi.schemas.InputCJSGTJPI)
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Configura o raspador.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes do perfil HTTP `cjsg`.
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `cjsg` e `acordao`.
 * **Tipo de retorno:**
   None
 
@@ -22003,11 +22057,13 @@ Busca jurisprudência no TJPI.
         páginas (casos em `juscraper.utils.pagination.resolve_total_pages()`).
 * **Retorna:**
   Uma linha por decisão, com `data_publicacao`; o portal não mostra a
-  : data de julgamento. `inteiro_teor` é o texto que o portal dá para copiar,
-    com a citação no fim: a decisão inteira nas decisões terminativas, e
-    só a ementa nos acórdãos. O acórdão com o relatório e o voto está na
-    página da decisão no portal, pelo `id_documento`:
-    `https://jurisprudencia.tjpi.jus.br/jurisprudences/<id_documento>/public`.
+  : data de julgamento. Nos acórdãos, a busca só traz a ementa, que sai inteira
+    em `ementa`, e `inteiro_teor` fica vazio: o acórdão com o relatório
+    e o voto vem por [`baixar_acordaos()`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos), pelo `id_documento`. Nos
+    demais tipos, `inteiro_teor` é o texto que o portal dá para copiar
+    (nas decisões terminativas, a decisão inteira), com a citação no fim.
+    `relator` e `orgao_julgador` vêm dessa citação, como a
+    `classe`; nas súmulas, saem vazios.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -22018,6 +22074,88 @@ Busca jurisprudência no TJPI.
 >>> tjpi = jus.scraper("tjpi")
 >>> df = tjpi.cjsg("dano moral", paginas=1,
 ...                data_julgamento_inicio="2024-01-01")
+```
+
+#### baixar_acordao(id_documento, diretorio=None)
+
+Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.
+
+No acórdão, a página traz a ementa e o acórdão, com o relatório e o
+voto. Serve também às decisões terminativas e às teses de
+uniformização, cujo texto a busca já traz em `inteiro_teor`. O portal
+não abre a página das súmulas, que a busca traz inteiras (erro HTTP 500
+em 25/12/2026).
+
+O arquivo é a página inteira, como veio, com o cabeçalho do portal e o
+quadro “Detalhes” (órgão, relator, classe e partes); o texto puro sai,
+por exemplo, com `juscraper.common.texto.html_para_texto`.
+
+Um pedido por decisão, a `sleep_time` segundos ou mais do anterior.
+O arquivo que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **id_documento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_documento` do [`cjsg()`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.cjsg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.download_path). O
+    HTML vai para `<diretorio>/acordaos/<id_documento>.html`.
+* **Levanta:**
+  * **EntradaInvalidaError** – `id_documento` vazio ou fora da forma do
+        portal; antes do pedido. Subclasse de `ValueError`.
+  * **DocumentoIndisponivelError** – O portal não conhece o id, ou a página
+        dele vem sem o texto; nada é gravado.
+  * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta que não é a página da decisão.
+  * [**RetryExhaustedError**](reference/excecoes.html.md#juscraper.core.exceptions.RetryExhaustedError) – Erro do portal depois das tentativas do perfil
+        `"acordao"`, como nas súmulas.
+* **Retorna:**
+  Caminho do HTML gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpi = jus.scraper("tjpi")
+>>> df = tjpi.cjsg("dano moral", paginas=1)
+>>> caminho = tjpi.baixar_acordao(df["id_documento"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao).
+
+Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
+em `diretorio` não faz pedido, e a falha de uma linha não interrompe
+o lote.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.cjsg), ou tabela com a coluna `id_documento`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida`, `nao_encontrado` (o
+    portal não tem o texto), `resposta_inesperada` ou um motivo de
+    rede de `MOTIVOS_FALHA`, como
+    `retry_esgotado_500` nas súmulas, num `UserWarning` ao fim. O primeiro
+    `bloqueio_anti_bot` ou `erro_de_gravacao` encerra o lote, e
+    as linhas seguintes saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpi = jus.scraper("tjpi")
+>>> df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
+>>> df = tjpi.baixar_acordaos(df, diretorio="tjpi", retomada="tjpi_acordaos")
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -22059,12 +22197,34 @@ Converte os resultados de [`cjsg_download()`](reference/tjpi.html.md#juscraper.c
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -22093,6 +22253,24 @@ Nome exato, como na lista do formulário.
 #### *field* orgao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Órgão julgador, com o nome exato da lista do formulário.
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjpi.schemas.InputBaixarAcordaosTJPI
+
+Base: `InputBaixarDoCjsgBase`
+
+Filtros de `TJPIScraper.baixar_acordaos()`.
 
 #### model_post_init(context, `/`)
 
@@ -22740,7 +22918,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7fa31ba82c00>
+  - **func** = <function \_int_vira_texto at 0x7f7e99e7fec0>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
 #### *field* origem *: Annotated[Origem, BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt)]* *= '1'*
@@ -22748,7 +22926,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7fa31ba82c00>
+  - **func** = <function \_int_vira_texto at 0x7f7e99e7fec0>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5]]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -23230,7 +23408,7 @@ Filtros de `TJROScraper.cjsg()`.
 Tipos de documento, em maiúsculas e com acento: `EMENTA`, `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`; sem valor, `["EMENTA", "ACÓRDÃO"]`. `ACORDAO` ou `ementa` devolvem zero resultados. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`; só as ementas, `["EMENTA"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -23258,7 +23436,7 @@ Nome inteiro e com acento, como na coluna `classe`, como `APELAÇÃO CÍVEL`; ca
 Como `[2]` ou `[1, 2]`. Com o `tipo` padrão, só de 2º grau, `[1]` devolve zero resultados sem `SENTENÇA`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* termo_exato *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -23462,7 +23640,7 @@ Filtros de `TJRRScraper.cjsg()`; com `diretorio`, a pasta dos PDFs das decisões
 Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -23470,7 +23648,7 @@ Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as lis
 Códigos do órgão, como `["PRIMEIRA_TURMA_CIVEL"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -24010,7 +24188,7 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -25343,7 +25521,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -26149,7 +26327,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -26723,7 +26901,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -26824,8 +27002,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7fa31b9f0c20>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7fa31c4ed800>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f7e99de1ee0>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f7e9a8dd800>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -27103,7 +27281,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -27318,7 +27496,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -27474,7 +27652,7 @@ Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"T
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_disponibilizacao_fim *: DataConvertida* *= None*
@@ -27482,7 +27660,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* itens_por_pagina *: TamanhoPagina* *= 100*
@@ -27493,7 +27671,7 @@ Abaixo de 5, a API serve 5 por página assim mesmo.
   - **ge** = 5
   - **le** = 100
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -27695,7 +27873,7 @@ Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repe
   - **ge** = 10
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -27968,7 +28146,7 @@ Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursor
 Só `5` ou `10`, os tamanhos que o backend libera sem login.
 
 * **Constraints:**
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tribunais *: FiltroCsv* *= None*
@@ -27976,7 +28154,7 @@ Só `5` ou `10`, os tamanhos que o backend libera sem login.
 Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: FiltroCsv* *= None*
@@ -27984,7 +28162,7 @@ Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírg
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: FiltroCsv* *= None*
@@ -27992,7 +28170,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: FiltroCsv* *= None*
@@ -28000,7 +28178,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* fase_processual *: FiltroCsv* *= None*
@@ -28008,7 +28186,7 @@ Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* prioridade *: FiltroCsv* *= None*
@@ -28016,7 +28194,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fa31c4ed6c0>
+  - **func** = <function \_sem_item_vazio at 0x7f7e9a8dd6c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tem_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -28036,7 +28214,7 @@ Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recent
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_juntada_fim *: DataConvertida* *= None*
@@ -28044,7 +28222,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fa31c4eda80>
+  - **func** = <function \_ja_convertida at 0x7f7e9a8dda80>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### model_post_init(context, `/`)
@@ -28996,7 +29174,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa31c32c360>
+  - **item** = <function \_sem_celula_vazia at 0x7f7e9a71c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -29040,7 +29218,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fa31c4ed800>
+  - **func** = <function \_reject_bool at 0x7f7e9a8dd800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

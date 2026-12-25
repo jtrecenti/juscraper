@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/tjpi.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TJPI: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador: O que dá para coletar: Cada caixa d..." />
-<meta name="description" content="O que o juscraper coleta do TJPI: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador: O que dá para coletar: Cada caixa d..." />
+<meta property="og:description" content="O que o juscraper coleta do TJPI: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspado..." />
+<meta name="description" content="O que o juscraper coleta do TJPI: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspado..." />
 
 <link rel="alternate" type="text/markdown" href="tjpi.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJPI: Tribunal de Justiça do Piauí" href="../notebooks/tjpi.html"><link rel="prev" title="TJPE: Tribunal de Justiça de Pernambuco" href="../notebooks/tjpe.html">
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjpi-tribunal-de-justica-do-piaui">
 <h1>TJPI: Tribunal de Justiça do Piauí<a class="headerlink" href="#tjpi-tribunal-de-justica-do-piaui" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJPI: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJPI: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjpi</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjpi"</span><span class="p">)</span>
@@ -480,7 +480,16 @@
   end
   S --&gt; G_busca
   G_busca --&gt; O_busca[/&quot;Tabela com os resultados&quot;/]
+  subgraph G_arquivo[&quot;Baixar arquivos&quot;]
+    direction LR
+    M_baixar_acordao[&quot;&lt;b&gt;baixar_acordao&lt;/b&gt;&lt;br/&gt;PDF de um acórdão&quot;]
+    M_baixar_acordaos[&quot;&lt;b&gt;baixar_acordaos&lt;/b&gt;&lt;br/&gt;PDFs de acórdãos&quot;]
+  end
+  S --&gt; G_arquivo
+  G_arquivo --&gt; O_arquivo[/&quot;Arquivos (PDF ou HTML) numa pasta&quot;/]
   click M_cjsg &quot;../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.cjsg&quot; &quot;Abrir cjsg na referência&quot;
+  click M_baixar_acordao &quot;../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao&quot; &quot;Abrir baixar_acordao na referência&quot;
+  click M_baixar_acordaos &quot;../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos&quot; &quot;Abrir baixar_acordaos na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -491,6 +500,12 @@
 <tbody>
 <tr class="row-even"><td><p><a class="reference internal" href="../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.cjsg" title="juscraper.courts.tjpi.client.TJPIScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg</span></code></a></p></td>
 <td><p>Busca jurisprudência no TJPI.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao" title="juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao</span></code></a></p></td>
+<td><p>Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjpi.html#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos" title="juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></a></p></td>
+<td><p>Baixa o inteiro teor de cada linha da busca, em HTML; ver <code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code>.</p></td>
 </tr>
 </tbody>
 </table>
