@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjsp-tribunal-de-justica-de-sao-paulo">
 <h1>TJSP: Tribunal de Justiça de São Paulo<a class="headerlink" href="#tjsp-tribunal-de-justica-de-sao-paulo" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, acórdão pelo nº do processo, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDF de uma sentença e PDFs de sentenças. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, acórdão pelo nº do processo, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDF de uma sentença, PDFs de sentenças e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjsp</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">)</span>
@@ -485,6 +485,7 @@
     direction LR
     M_cpopg[&quot;&lt;b&gt;cpopg&lt;/b&gt;&lt;br/&gt;Processo de 1ª instância&quot;]
     M_cposg[&quot;&lt;b&gt;cposg&lt;/b&gt;&lt;br/&gt;Processo de 2ª instância&quot;]
+    M_vinculos[&quot;&lt;b&gt;vinculos&lt;/b&gt;&lt;br/&gt;Processos ligados (recursos, cumprimentos de sentença)&quot;]
   end
   S --&gt; G_processo
   G_processo --&gt; O_processo[/&quot;Tabela com os dados dos processos&quot;/]
@@ -503,6 +504,7 @@
   click M_cjpg &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg&quot; &quot;Abrir cjpg na referência&quot;
   click M_cpopg &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg&quot; &quot;Abrir cpopg na referência&quot;
   click M_cposg &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cposg&quot; &quot;Abrir cposg na referência&quot;
+  click M_vinculos &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.vinculos&quot; &quot;Abrir vinculos na referência&quot;
   click M_baixar_acordao &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao&quot; &quot;Abrir baixar_acordao na referência&quot;
   click M_baixar_acordao_por_processo &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo&quot; &quot;Abrir baixar_acordao_por_processo na referência&quot;
   click M_baixar_acordaos &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos&quot; &quot;Abrir baixar_acordaos na referência&quot;
@@ -546,6 +548,9 @@
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></a></p></td>
 <td><p>Baixa o PDF da sentença de cada linha do cjpg; ver <code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.vinculos" title="juscraper.courts.tjsp.client.TJSPScraper.vinculos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos</span></code></a></p></td>
+<td><p>Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos.</p></td>
 </tr>
 </tbody>
 </table>

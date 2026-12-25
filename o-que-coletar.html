@@ -551,6 +551,58 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">res</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cpopg</span><span class="p">([</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">,</span> <span class="s2">"0800123-45.2023.4.05.8300"</span><span class="p">])</span>
 </pre></div>
 </div>
+<section id="do-processo-aos-recursos-e-cumprimentos-de-sentenca">
+<h4>Do processo aos recursos e cumprimentos de sentença<a class="headerlink" href="#do-processo-aos-recursos-e-cumprimentos-de-sentenca" title="Link para este cabeçalho">¶</a></h4>
+<p>Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> lista os que a página de 1º grau aponta, e também volta do cumprimento ao processo principal:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">vinculos</span><span class="p">([</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">,</span> <span class="s2">"0000564-95.2025.8.26.0068"</span><span class="p">])</span>
+<span class="n">df</span><span class="p">[[</span><span class="s2">"id_cnj"</span><span class="p">,</span> <span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"tipo"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">]]</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>id_cnj</p></th>
+<th class="head"><p>situacao</p></th>
+<th class="head"><p>sentido</p></th>
+<th class="head"><p>tipo</p></th>
+<th class="head"><p>processo_vinculado</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1000149-71.2024.8.26.0346</p></td>
+<td><p>vinculado</p></td>
+<td><p>derivado</p></td>
+<td><p>cumprimento</p></td>
+<td><p>0000586-95.2025.8.26.0346</p></td>
+</tr>
+<tr class="row-odd"><td><p>1000149-71.2024.8.26.0346</p></td>
+<td><p>vinculado</p></td>
+<td><p>derivado</p></td>
+<td><p>cumprimento</p></td>
+<td><p>0000788-72.2025.8.26.0346</p></td>
+</tr>
+<tr class="row-even"><td><p>0000564-95.2025.8.26.0068</p></td>
+<td><p>vinculado</p></td>
+<td><p>principal</p></td>
+<td><p>outro</p></td>
+<td><p>1013762-56.2023.8.26.0068</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">sentido</span></code> diz o que o outro processo é para o número pedido. Ela traz <code class="docutils literal notranslate"><span class="pre">relacionado</span></code> quando a página cita o outro processo sem dizer qual dos dois é o principal, como nos apensos e em “Outros números”.</p>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">situacao</span></code> separa três respostas:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">vinculado</span></code>: a página aponta o outro processo.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>: a página diz, por escrito, que não há incidentes, recursos nem execuções de sentença.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>: não dá para saber. A consulta falhou (o motivo fica em <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>), o processo não está nesse sistema, a página não trouxe essa parte, ou a busca só listou processos de outro número (que saem em linhas próprias).</p></li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Aviso</p>
+<p><code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> vale só para a consulta de 1º grau. A apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau, e a página do processo pode dizer que não há recursos quando há. Não conte <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> como “processo sem recurso”.</p>
+</div>
+<p>O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, chame <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> de novo com o número dele.</p>
+</section>
 </section>
 <section id="baixar-o-texto-das-decisoes">
 <span id="3-baixar-o-texto-das-decisoes"></span><h3>3. Baixar o texto das decisões<a class="headerlink" href="#baixar-o-texto-das-decisoes" title="Link para este cabeçalho">¶</a></h3>
@@ -659,7 +711,10 @@
 <li><a class="reference internal" href="#primeiro-um-pouco-de-vocabulario">Primeiro, um pouco de vocabulário</a></li>
 <li><a class="reference internal" href="#os-quatro-tipos-de-consulta">Os quatro tipos de consulta</a><ul>
 <li><a class="reference internal" href="#buscar-decisoes-por-tema">1. Buscar decisões por tema</a></li>
-<li><a class="reference internal" href="#abrir-processos-pelo-numero">2. Abrir processos pelo número</a></li>
+<li><a class="reference internal" href="#abrir-processos-pelo-numero">2. Abrir processos pelo número</a><ul>
+<li><a class="reference internal" href="#do-processo-aos-recursos-e-cumprimentos-de-sentenca">Do processo aos recursos e cumprimentos de sentença</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#baixar-o-texto-das-decisoes">3. Baixar o texto das decisões</a></li>
 <li><a class="reference internal" href="#bases-nacionais-agregadores">4. Bases nacionais (agregadores)</a></li>
 </ul>

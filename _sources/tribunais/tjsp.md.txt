@@ -1,6 +1,6 @@
 # TJSP: Tribunal de Justiça de São Paulo
 
-O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, acórdão pelo nº do processo, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDF de uma sentença e PDFs de sentenças. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, acórdão pelo nº do processo, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDF de uma sentença, PDFs de sentenças e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -26,6 +26,7 @@ flowchart LR
     direction LR
     M_cpopg["<b>cpopg</b><br/>Processo de 1ª instância"]
     M_cposg["<b>cposg</b><br/>Processo de 2ª instância"]
+    M_vinculos["<b>vinculos</b><br/>Processos ligados (recursos, cumprimentos de sentença)"]
   end
   S --> G_processo
   G_processo --> O_processo[/"Tabela com os dados dos processos"/]
@@ -44,6 +45,7 @@ flowchart LR
   click M_cjpg "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg" "Abrir cjpg na referência"
   click M_cpopg "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg" "Abrir cpopg na referência"
   click M_cposg "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cposg" "Abrir cposg na referência"
+  click M_vinculos "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.vinculos" "Abrir vinculos na referência"
   click M_baixar_acordao "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao" "Abrir baixar_acordao na referência"
   click M_baixar_acordao_por_processo "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo" "Abrir baixar_acordao_por_processo na referência"
   click M_baixar_acordaos "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos" "Abrir baixar_acordaos na referência"
@@ -64,6 +66,7 @@ flowchart LR
 | {py:meth}`baixar_acordaos_por_processo <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo>` | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
 | {py:meth}`baixar_sentenca <juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca>` | Baixa o PDF da sentença de uma linha do cjpg. |
 | {py:meth}`baixar_sentencas <juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas>` | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`. |
+| {py:meth}`vinculos <juscraper.courts.tjsp.client.TJSPScraper.vinculos>` | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
 
 ## O site que o juscraper consulta
 

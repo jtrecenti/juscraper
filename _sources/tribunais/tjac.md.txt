@@ -1,6 +1,6 @@
 # TJAC: Tribunal de Justiça do Acre
 
-O que o juscraper coleta do TJAC: processo de 1ª instância, jurisprudência (acórdãos), acórdão pelo nº do processo e acórdãos pelos nºs dos processos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJAC: processo de 1ª instância, jurisprudência (acórdãos), acórdão pelo nº do processo, acórdãos pelos nºs dos processos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -24,6 +24,7 @@ flowchart LR
   subgraph G_processo["Abrir pelo número"]
     direction LR
     M_cpopg["<b>cpopg</b><br/>Processo de 1ª instância"]
+    M_vinculos["<b>vinculos</b><br/>Processos ligados (recursos, cumprimentos de sentença)"]
   end
   S --> G_processo
   G_processo --> O_processo[/"Tabela com os dados dos processos"/]
@@ -36,6 +37,7 @@ flowchart LR
   G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
   click M_cjsg "../reference/tjac.html#juscraper.courts.tjac.client.TJACScraper.cjsg" "Abrir cjsg na referência"
   click M_cpopg "../reference/tjac.html#juscraper.courts.tjac.client.TJACScraper.cpopg" "Abrir cpopg na referência"
+  click M_vinculos "../reference/tjac.html#juscraper.courts.tjac.client.TJACScraper.vinculos" "Abrir vinculos na referência"
   click M_baixar_acordao_por_processo "../reference/tjac.html#juscraper.courts.tjac.client.TJACScraper.baixar_acordao_por_processo" "Abrir baixar_acordao_por_processo na referência"
   click M_baixar_acordaos_por_processo "../reference/tjac.html#juscraper.courts.tjac.client.TJACScraper.baixar_acordaos_por_processo" "Abrir baixar_acordaos_por_processo na referência"
 ```
@@ -46,6 +48,7 @@ flowchart LR
 | {py:meth}`cjsg <juscraper.courts.tjac.client.TJACScraper.cjsg>` | Pesquisa jurisprudência de segundo grau do tribunal (CJSG). |
 | {py:meth}`baixar_acordao_por_processo <juscraper.courts.tjac.client.TJACScraper.baixar_acordao_por_processo>` | Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo. |
 | {py:meth}`baixar_acordaos_por_processo <juscraper.courts.tjac.client.TJACScraper.baixar_acordaos_por_processo>` | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
+| {py:meth}`vinculos <juscraper.courts.tjac.client.TJACScraper.vinculos>` | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
 
 ## O site que o juscraper consulta
 

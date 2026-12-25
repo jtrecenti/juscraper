@@ -1,6 +1,6 @@
 # TJSP: Tribunal de Justiça de São Paulo
 
-O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, acórdão pelo nº do processo, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDF de uma sentença e PDFs de sentenças. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, acórdão pelo nº do processo, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDF de uma sentença, PDFs de sentenças e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,18 +14,19 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                                              | O que faz                                                                        |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`cpopg`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.        |
-| [`cposg`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cposg)                                               | Consulta processos de segundo grau pelo número CNJ.                              |
-| [`cjsg`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjsg)                                                 | Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).    |
-| [`cjpg`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjpg)                                                 | Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).                         |
-| [`baixar_acordao`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao)                             | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.                     |
-| [`baixar_acordao_por_processo`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo)   | Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.       |
-| [`baixar_acordaos`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos)                           | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`.              |
-| [`baixar_acordaos_por_processo`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo) | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
-| [`baixar_sentenca`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca)                           | Baixa o PDF da sentença de uma linha do cjpg.                                    |
-| [`baixar_sentencas`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas)                         | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`.            |
+| Método                                                                                                                                              | O que faz                                                                                            |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`cpopg`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
+| [`cposg`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cposg)                                               | Consulta processos de segundo grau pelo número CNJ.                                                  |
+| [`cjsg`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjsg)                                                 | Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).                        |
+| [`cjpg`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjpg)                                                 | Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).                                             |
+| [`baixar_acordao`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao)                             | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.                                         |
+| [`baixar_acordao_por_processo`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo)   | Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.                           |
+| [`baixar_acordaos`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos)                           | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`.                                  |
+| [`baixar_acordaos_por_processo`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo) | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                     |
+| [`baixar_sentenca`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca)                           | Baixa o PDF da sentença de uma linha do cjpg.                                                        |
+| [`baixar_sentencas`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas)                         | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`.                                |
+| [`vinculos`](../reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.vinculos)                                         | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
 
 ## O site que o juscraper consulta
 

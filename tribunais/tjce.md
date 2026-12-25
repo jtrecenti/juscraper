@@ -1,6 +1,6 @@
 # TJCE: Tribunal de Justiça do Ceará
 
-O que o juscraper coleta do TJCE: processo de 1ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJCE: processo de 1ª instância, jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,12 +14,13 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                 |
-|---------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`cpopg`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.cpopg)                     | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas. |
-| [`cjsg`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.cjsg)                       | Pesquisa jurisprudência de segundo grau do tribunal (CJSG).               |
-| [`baixar_acordao`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao)   | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.              |
-| [`baixar_acordaos`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos) | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`.       |
+| Método                                                                                                                    | O que faz                                                                                            |
+|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`cpopg`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.cpopg)                     | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
+| [`cjsg`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.cjsg)                       | Pesquisa jurisprudência de segundo grau do tribunal (CJSG).                                          |
+| [`baixar_acordao`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao)   | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.                                         |
+| [`baixar_acordaos`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos) | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`.                                  |
+| [`vinculos`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.vinculos)               | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
 
 ## O site que o juscraper consulta
 

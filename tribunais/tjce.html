@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/tjce.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TJCE: processo de 1ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado..." />
-<meta name="description" content="O que o juscraper coleta do TJCE: processo de 1ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado..." />
+<meta property="og:description" content="O que o juscraper coleta do TJCE: processo de 1ª instância, jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no P..." />
+<meta name="description" content="O que o juscraper coleta do TJCE: processo de 1ª instância, jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no P..." />
 
 <link rel="alternate" type="text/markdown" href="tjce.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJCE: Tribunal de Justiça do Ceará" href="../notebooks/tjce.html"><link rel="prev" title="TJBA: Tribunal de Justiça do Estado da Bahia" href="../notebooks/tjba.html">
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjce-tribunal-de-justica-do-ceara">
 <h1>TJCE: Tribunal de Justiça do Ceará<a class="headerlink" href="#tjce-tribunal-de-justica-do-ceara" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJCE: processo de 1ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJCE: processo de 1ª instância, jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjce</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjce"</span><span class="p">)</span>
@@ -483,6 +483,7 @@
   subgraph G_processo[&quot;Abrir pelo número&quot;]
     direction LR
     M_cpopg[&quot;&lt;b&gt;cpopg&lt;/b&gt;&lt;br/&gt;Processo de 1ª instância&quot;]
+    M_vinculos[&quot;&lt;b&gt;vinculos&lt;/b&gt;&lt;br/&gt;Processos ligados (recursos, cumprimentos de sentença)&quot;]
   end
   S --&gt; G_processo
   G_processo --&gt; O_processo[/&quot;Tabela com os dados dos processos&quot;/]
@@ -495,6 +496,7 @@
   G_arquivo --&gt; O_arquivo[/&quot;Arquivos (PDF ou HTML) numa pasta&quot;/]
   click M_cjsg &quot;../reference/tjce.html#juscraper.courts.tjce.client.TJCEScraper.cjsg&quot; &quot;Abrir cjsg na referência&quot;
   click M_cpopg &quot;../reference/tjce.html#juscraper.courts.tjce.client.TJCEScraper.cpopg&quot; &quot;Abrir cpopg na referência&quot;
+  click M_vinculos &quot;../reference/tjce.html#juscraper.courts.tjce.client.TJCEScraper.vinculos&quot; &quot;Abrir vinculos na referência&quot;
   click M_baixar_acordao &quot;../reference/tjce.html#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao&quot; &quot;Abrir baixar_acordao na referência&quot;
   click M_baixar_acordaos &quot;../reference/tjce.html#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos&quot; &quot;Abrir baixar_acordaos na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
@@ -516,6 +518,9 @@
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjce.html#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos" title="juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></a></p></td>
 <td><p>Baixa o PDF do acórdão de cada linha do cjsg; ver <code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjce.html#juscraper.courts.tjce.client.TJCEScraper.vinculos" title="juscraper.courts.tjce.client.TJCEScraper.vinculos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos</span></code></a></p></td>
+<td><p>Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos.</p></td>
 </tr>
 </tbody>
 </table>

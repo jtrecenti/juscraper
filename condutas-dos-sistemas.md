@@ -605,6 +605,16 @@ Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 
 
 *Fonte:* [#486](https://github.com/jtrecenti/juscraper/issues/486) (dezembro de 2026).
 
+### A página que diz não haver recursos quando há
+
+**O que o sistema faz.** No e-SAJ do TJSP, a página do processo de 1º grau tem uma seção de “Incidentes, ações incidentais, recursos e execuções de sentenças”. Quando ela está vazia, a página afirma: “Não há incidentes, ações incidentais, recursos ou execuções de sentenças vinculados a este processo”. A frase vale só para o que tramita no 1º grau. O agravo de instrumento, que corre no 2º grau com número próprio, não aparece ali.
+
+**Por que passa despercebido.** A frase fala em “recursos” e não faz ressalva. Quem coleta só o 1º grau registra “sem recurso” com o aval do próprio tribunal.
+
+**O efeito na pesquisa.** A taxa de recorribilidade sai menor do que é. Em 24/12/2026, conferimos quatro processos que tinham agravo de instrumento julgado: a página de 1º grau não mostrava o agravo em nenhum, e em três dizia que não havia recursos. Nos quatro, a consulta de 2º grau com o mesmo número trazia o agravo.
+
+*Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper diz em `fonte` de qual consulta veio cada resposta, e a documentação avisa que `sem_vinculo` vale só para ela.
+
 ## Perguntas para fazer a qualquer base de dados judiciais
 
 1. O total que a base informa é exato, ou é um teto (10.000, 1.000)?

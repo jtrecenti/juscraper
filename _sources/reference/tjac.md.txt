@@ -22,5 +22,9 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 ```
 
 ```{eval-rst}
+.. autopydantic_model:: juscraper.schemas.consulta.InputVinculos
+```
+
+```{eval-rst}
 .. autopydantic_model:: juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj
 ```

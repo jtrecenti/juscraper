@@ -9,6 +9,7 @@ Na tabela abaixo, *Yes* quer dizer que o método está disponível, e *No*, que 
 | cjsg                             | Yes         |
 | baixar_acordao / baixar_acordaos | Yes         |
 | cpopg                            | Yes         |
+| vinculos                         | Yes         |
 | cposg                            | No          |
 
 ## Busca básica

@@ -1165,6 +1165,13 @@
 <p><strong>O efeito na pesquisa.</strong> O processo entra na planilha como se tivesse sido coletado, mas vazio, e se mistura aos processos com dados faltantes por outros motivos. O juscraper passa a registrar esse caso como processo não encontrado na consulta pública, o mesmo tratamento do número inexistente, e avisa que o processo existe, mas só abre com a senha.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/486">#486</a> (dezembro de 2026).</p>
 </section>
+<section id="a-pagina-que-diz-nao-haver-recursos-quando-ha">
+<h3>A página que diz não haver recursos quando há<a class="headerlink" href="#a-pagina-que-diz-nao-haver-recursos-quando-ha" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> No e-SAJ do TJSP, a página do processo de 1º grau tem uma seção de “Incidentes, ações incidentais, recursos e execuções de sentenças”. Quando ela está vazia, a página afirma: “Não há incidentes, ações incidentais, recursos ou execuções de sentenças vinculados a este processo”. A frase vale só para o que tramita no 1º grau. O agravo de instrumento, que corre no 2º grau com número próprio, não aparece ali.</p>
+<p><strong>Por que passa despercebido.</strong> A frase fala em “recursos” e não faz ressalva. Quem coleta só o 1º grau registra “sem recurso” com o aval do próprio tribunal.</p>
+<p><strong>O efeito na pesquisa.</strong> A taxa de recorribilidade sai menor do que é. Em 24/12/2026, conferimos quatro processos que tinham agravo de instrumento julgado: a página de 1º grau não mostrava o agravo em nenhum, e em três dizia que não havia recursos. Nos quatro, a consulta de 2º grau com o mesmo número trazia o agravo.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1383">issue #1383</a>. O <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do juscraper diz em <code class="docutils literal notranslate"><span class="pre">fonte</span></code> de qual consulta veio cada resposta, e a documentação avisa que <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> vale só para ela.</p>
+</section>
 </section>
 <section id="perguntas-para-fazer-a-qualquer-base-de-dados-judiciais">
 <h2>Perguntas para fazer a qualquer base de dados judiciais<a class="headerlink" href="#perguntas-para-fazer-a-qualquer-base-de-dados-judiciais" title="Link para este cabeçalho">¶</a></h2>
@@ -1305,6 +1312,7 @@
 <li><a class="reference internal" href="#identificador-que-nao-identifica">Identificador que não identifica</a></li>
 <li><a class="reference internal" href="#o-que-e-publico-no-processo-nao-e-aleatorio">O que é público no processo não é aleatório</a></li>
 <li><a class="reference internal" href="#processo-que-aparece-na-busca-e-so-abre-com-senha">Processo que aparece na busca e só abre com senha</a></li>
+<li><a class="reference internal" href="#a-pagina-que-diz-nao-haver-recursos-quando-ha">A página que diz não haver recursos quando há</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#perguntas-para-fazer-a-qualquer-base-de-dados-judiciais">Perguntas para fazer a qualquer base de dados judiciais</a></li>

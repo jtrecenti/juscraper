@@ -15,6 +15,7 @@
     "| cjsg    | Yes       |\n",
     "| baixar_acordao / baixar_acordaos | Yes |\n",
     "| cpopg   | Yes       |\n",
+    "| vinculos| Yes       |\n",
     "| cposg   | No        |"
    ],
    "metadata": {}
