@@ -139,3 +139,12 @@ def test_baixar_acordao(tmp_path, processo, id_documento):
     pdf = Path(TJMTScraper().baixar_acordao(processo, id_documento, diretorio=tmp_path)).read_bytes()
     assert pdf.startswith(b"%PDF-")
     assert b"%%EOF" in pdf[-1024:]
+
+
+@pytest.mark.integration
+def test_baixar_acordaos(tmp_path):
+    """O ``id`` da busca segue achando o documento na Consulta Processual."""
+    tjmt = TJMTScraper()
+    df = tjmt.cjsg(TERMO, paginas=1, data_publicacao_inicio="2025-03-10", data_publicacao_fim="2025-03-10")
+    baixados = tjmt.baixar_acordaos(df[df["origem"] == "PJe"].head(2), diretorio=tmp_path)
+    assert list(baixados["motivo_falha"]) == [None, None]

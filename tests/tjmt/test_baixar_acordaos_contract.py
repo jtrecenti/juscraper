@@ -157,9 +157,10 @@ def test_documento_sigiloso_nao_e_pedido(tmp_path):
         ({"itens": ["x"]}, "itens"),
         (["FULANA DE TAL"], "objeto JSON"),
         ({"itens": [{"numeroUnico": NUMERO, "idInstancia": 2}]}, "codigoProcesso"),
-        ({"itens": [], "totalRegistros": 21}, "só 0 dos 21 autos"),
+        ({"itens": []}, "0 dos None autos"),
+        ({"itens": [], "totalRegistros": 21}, "0 dos 21 autos"),
     ],
-    ids=["sem-lista", "texto", "itens-texto", "lista-no-topo", "sem-codigo", "autos-de-fora"],
+    ids=["sem-lista", "texto", "itens-texto", "lista-no-topo", "sem-codigo", "sem-total", "autos-de-fora"],
 )
 @responses.activate
 def test_consulta_em_outra_forma_nao_vira_nao_encontrado(tmp_path, corpo, mensagem):

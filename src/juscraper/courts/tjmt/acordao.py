@@ -170,8 +170,9 @@ def url_do_documento(request_fn: RequestFn, numero: str, id_documento: str) -> s
                 raise DocumentoIndisponivelError(numero, id_documento, sigiloso=True)
             pasta = f"{CONSULTA_URL}/DocumentosProcessosJudiciais/{numero}/{codigo}/documentos"
             return f"{pasta}/{_campo(documento, 'chaveAcesso', pasta)}"
-    if (busca.get("totalRegistros") or 0) > len(itens):
-        raise _resposta_inesperada(url, f"só {len(itens)} dos {busca['totalRegistros']} autos do processo {numero}")
+    total = busca.get("totalRegistros")
+    if total is None or total > len(itens):
+        raise _resposta_inesperada(url, f"{len(itens)} dos {total} autos do processo {numero}")
     raise DocumentoIndisponivelError(numero, id_documento)
 
 
