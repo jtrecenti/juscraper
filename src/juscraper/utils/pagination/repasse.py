@@ -58,12 +58,13 @@ class PassadasDoRepasse:
         # O máximo de vezes que cada chave veio numa página só: tantos resultados do total são dela, com certeza.
         self.vistas: dict[Any, int] = {}
         self.novas: Counter[int] = Counter()
-        self.copias: Counter[int] = Counter()
+        self.explicadas: Counter[int] = Counter()
 
     def registrar(self, passada: int, chaves: Iterable[Any]) -> list[bool]:
         """Conta as chaves de uma página que a ``passada`` viu pela primeira vez; ``False`` marca o item já visto.
 
-        A chave que vem mais vezes nesta página do que em qualquer anterior é cópia do portal (``copias``).
+        A chave que vem mais vezes nesta página do que em qualquer anterior é cópia do portal: não é nova, mas
+        conta nas ``explicadas``.
         ``None`` e ``""`` (item sem identificador) nunca contam como vistos nem como repetidos.
         """
         manter = []
@@ -76,7 +77,8 @@ class PassadasDoRepasse:
             nova = chave not in self.vistas
             if na_pagina[chave] > self.vistas.get(chave, 0):
                 self.vistas[chave] = na_pagina[chave]
-                (self.novas if nova else self.copias)[passada] += 1
+                self.explicadas[passada] += 1
+                self.novas[passada] += nova
             manter.append(nova)
         return manter
 
@@ -91,7 +93,7 @@ class PassadasDoRepasse:
 
     def explicadas_ate(self, passada: int) -> int:
         """Quantos resultados do total as passadas de 0 a ``passada`` explicam: as chaves distintas e as cópias."""
-        return self.distintas_ate(passada) + sum(self.copias[k] for k in range(passada + 1))
+        return sum(self.explicadas[k] for k in range(passada + 1))
 
     def ganhos(self, ate: int) -> list[int]:
         """O que cada passada extra, de 1 a ``ate``, acrescentou às anteriores."""
@@ -155,18 +157,19 @@ def avisar_o_que_faltou(
     ``onde`` abre o aviso, com o tribunal: ``"TJBA: a busca"``. O resto tem duas causas que as páginas não distinguem:
     a cópia que caiu noutra página e o item que nenhuma passada trouxe.
     """
-    if resto := max(total - passadas.explicadas_ate(feitas), 0):
-        distintas = passadas.distintas_ate(feitas)
-        copias = passadas.explicadas_ate(feitas) - distintas
-        tambem = f" e {copias} cópia(s) deles na mesma página" if copias else ""
-        avisar(
-            f"{onde} informou {total} resultados, e {feitas + 1} passada(s) pelas páginas trouxeram "
-            f"{distintas} distintos{tambem}. Os outros {resto} podem ser cópias dos que vieram, que o portal conta no "
-            "total e separou em páginas diferentes, ou resultados que ficaram de fora, porque o portal não tem ordem "
-            "estável. As cópias que caem na mesma página são reconhecidas: se tamanho_pagina ainda pode crescer, "
-            "páginas maiores separam os dois casos.",
-            aviso,
-        )
+    explicadas, distintas = passadas.explicadas_ate(feitas), passadas.distintas_ate(feitas)
+    if explicadas >= total:
+        return
+    copias = explicadas - distintas
+    tambem = f" e {copias} cópia(s) deles na mesma página" if copias else ""
+    avisar(
+        f"{onde} informou {total} resultados, e {feitas + 1} passada(s) pelas páginas trouxeram "
+        f"{distintas} distintos{tambem}. Os outros {total - explicadas} podem ser cópias dos que vieram, que o portal "
+        "conta no total e separou em páginas diferentes, ou resultados que ficaram de fora, porque o portal não tem "
+        "ordem estável. As cópias que caem na mesma página são reconhecidas: se tamanho_pagina ainda pode crescer, "
+        "páginas maiores separam os dois casos.",
+        aviso,
+    )
 
 
 @dataclass

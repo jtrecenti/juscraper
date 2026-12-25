@@ -15,7 +15,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.cjsg import exigir_algum_criterio, exigir_alguma_ligada
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
 Competencia = Literal["1", "2", "3"]
@@ -120,11 +120,9 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
     def _algum_tipo_de_decisao(self) -> InputCJSGTJRJ:
         # Com as duas caixas desmarcadas, o portal ignora ambas: "enfiteuse laudêmio" julgada em 2023 e 2024 trouxe os
         # mesmos 60 documentos que com as duas marcadas (25/12/2026).
-        if not self.tipo_acordao and not self.tipo_monocratica:
-            raise ValueError(
-                "tipo_acordao e tipo_monocratica nao podem ser False ao mesmo tempo: o portal ignoraria os dois e "
-                "devolveria acordaos e monocraticas."
-            )
+        exigir_alguma_ligada(
+            "acórdãos e monocráticas", tipo_acordao=self.tipo_acordao, tipo_monocratica=self.tipo_monocratica
+        )
         return self
 
     @model_validator(mode="after")

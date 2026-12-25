@@ -20,6 +20,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...schemas.cjsg import exigir_alguma_ligada
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
@@ -75,22 +76,20 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     def _alguma_instancia(self) -> InputCJSGTJBA:
         # Como nos tipos de decisao: em junho de 2025, as duas desligadas deram as mesmas 34.961 decisoes que as duas
         # ligadas, e 3.185 com "dano moral" (25/12/2026).
-        if not self.segundo_grau and not self.turmas_recursais:
-            raise ValueError(
-                "segundo_grau e turmas_recursais nao podem ser False ao mesmo tempo: o portal ignoraria os dois e "
-                "devolveria as decisoes das duas instancias."
-            )
+        exigir_alguma_ligada(
+            "as decisões das duas instâncias", segundo_grau=self.segundo_grau, turmas_recursais=self.turmas_recursais
+        )
         return self
 
     @model_validator(mode="after")
     def _algum_tipo_de_decisao(self) -> InputCJSGTJBA:
         # Com as duas opcoes desligadas, o portal ignora ambas e devolve o mesmo que com as duas ligadas: em junho de
         # 2016 e de 2025, com e sem termo, os totais foram iguais (25/12/2026).
-        if not self.tipo_acordaos and not self.tipo_decisoes_monocraticas:
-            raise ValueError(
-                "tipo_acordaos e tipo_decisoes_monocraticas nao podem ser False ao mesmo tempo: o portal ignoraria "
-                "os dois e devolveria acordaos e monocraticas."
-            )
+        exigir_alguma_ligada(
+            "acórdãos e monocráticas",
+            tipo_acordaos=self.tipo_acordaos,
+            tipo_decisoes_monocraticas=self.tipo_decisoes_monocraticas,
+        )
         return self
 
     @field_validator("relatores")

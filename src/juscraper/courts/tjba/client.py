@@ -148,7 +148,7 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
         O portal desempata de um jeito diferente a cada pedido as decisões da
         mesma data de publicação, e a paginação repete umas e perde outras com o
         total certo. Também guarda em dobro muitas decisões do SAJ e do Projudi,
-        a maior parte das publicadas de 2015 a 2022, e conta as cópias no total.
+        publicadas de 2015 a 2023, e conta as cópias no total.
         Com ``paginas=None``, a coleta tira as repetidas e pede as páginas de
         cada janela de novo, até 4 vezes, até as decisões distintas e as cópias
         da mesma página somarem o total; duas passadas seguidas sem decisão nova

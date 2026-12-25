@@ -39,7 +39,7 @@ def test_cjsg_avisa_da_decisao_repetida_entre_paginas(mocker):
             responses.POST, BASE, json=pagina, match=[json_params_matcher(_payload("dano moral", numero))],
         )
 
-    texto = "TJBA: 1 decisão veio repetida no resultado. 1 em outra página .* ter tomado o lugar de outra"
+    texto = "TJBA: 1 decisão veio repetida no resultado. 1 em outra página.* ter tomado o lugar de outra"
     with pytest.warns(DecisoesRepetidasWarning, match=texto) as avisos:
         df = jus.scraper("tjba").cjsg("dano moral", paginas=range(1, 3))
 
@@ -95,12 +95,9 @@ def test_cjsg_completo_avisa_da_decisao_que_o_portal_nao_serve(mocker):
     assert not df.duplicated(COLUNAS_DA_DECISAO).any()
 
 
-def _pagina_com_copias(mocker) -> list[int]:
-    """Uma página só, como a do SAJ de 14/03/2018 (514 resultados, 257 decisões): 10 resultados, 5 em dobro."""
+def _servir(mocker, pagina: dict[str, Any]) -> list[int]:
+    """Registra o portal que responde a todo pedido com ``pagina``; devolve as páginas pedidas."""
     mocker.patch("time.sleep")
-    pagina = json.loads(load_sample("tjba", "cjsg/results_normal_page_01.json"))
-    decisoes = pagina["data"]["filter"]["decisoes"][:5]
-    pagina["data"]["filter"].update(itemCount=10, pageCount=1, decisoes=[*decisoes, *decisoes])
     pedidos: list[int] = []
 
     def responder(request):
@@ -109,6 +106,14 @@ def _pagina_com_copias(mocker) -> list[int]:
 
     responses.add_callback(responses.POST, BASE, callback=responder, content_type="application/json")
     return pedidos
+
+
+def _pagina_com_copias(mocker) -> list[int]:
+    """Uma página só, como a do SAJ de 14/03/2018 (514 resultados, 257 decisões): 10 resultados, 5 em dobro."""
+    pagina = json.loads(load_sample("tjba", "cjsg/results_normal_page_01.json"))
+    decisoes = pagina["data"]["filter"]["decisoes"][:5]
+    pagina["data"]["filter"].update(itemCount=10, pageCount=1, decisoes=[*decisoes, *decisoes])
+    return _servir(mocker, pagina)
 
 
 @responses.activate
@@ -170,14 +175,7 @@ def test_chave_da_decisao_sem_hash_distingue_o_texto_e_a_com_hash_segue_a_mesma(
 @responses.activate
 def test_cjsg_completo_nao_descarta_a_decisao_sem_hash_do_mesmo_processo_dia_e_orgao(mocker, recwarn):
     """Duas decisões sem ``hash`` que só diferem no texto contam como duas: sem repasse inútil nem aviso falso."""
-    mocker.patch("time.sleep")
-    pedidos: list[int] = []
-
-    def responder(request):
-        pedidos.append(json.loads(request.body)["variables"]["pageNumber"])
-        return (200, {"Content-Type": "application/json"}, json.dumps(_pagina_com_duas_decisoes_sem_hash()))
-
-    responses.add_callback(responses.POST, BASE, callback=responder, content_type="application/json")
+    pedidos = _servir(mocker, _pagina_com_duas_decisoes_sem_hash())
 
     df = jus.scraper("tjba").cjsg("dano moral")
 
