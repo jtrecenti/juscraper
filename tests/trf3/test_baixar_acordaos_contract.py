@@ -23,6 +23,7 @@ from juscraper.core.failures import (
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVO_SEM_ACORDAO,
     EntradaInvalidaError,
+    notas_do_erro,
 )
 from juscraper.courts.trf3.acordao import AcordaoDeOutraDataError, ProcessoSemAcordaoError
 from juscraper.courts.trf3.cjsg_download import NOTA_SEM_TLS
@@ -295,4 +296,4 @@ def test_timeout_sem_o_tls_de_navegador_diz_como_instalar_o_extra(mocker, tmp_pa
     with pytest.raises(requests.Timeout) as info:
         trf3.baixar_acordao(PROCESSO, PUBLICACAO, diretorio=tmp_path)
 
-    assert getattr(info.value, "__notes__", []) == ([] if com_tls else [NOTA_SEM_TLS])
+    assert notas_do_erro(info.value) == ([] if com_tls else [NOTA_SEM_TLS])
