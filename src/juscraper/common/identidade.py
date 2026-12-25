@@ -92,8 +92,15 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
     # O TJSC não tinha filtro de tipo até a #1332: vinham todos.
     ("TJSC", "cjsg"): {"tipo_documento": None},
-    # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`.
-    ("TJRO", "cjsg"): {"tipo": ["EMENTA"]},
+    # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`, e as páginas de 10.
+    ("TJRO", "cjsg"): {"tipo": ["EMENTA"], "tamanho_pagina": 10},
+    # O tamanho das páginas que a versão anterior pedia: a página 5 de 20 não é a página 5 de 100, e a pasta
+    # começada com outro tamanho é recusada em vez de seguir e pular decisões.
+    ("STM", "cjsg"): {"tamanho_pagina": 100},
+    ("STM", "listar_sessoes"): {"tamanho_pagina": 100},
+    ("TJPA", "cjsg"): {"tamanho_pagina": 25},
+    ("TJTO", "cjpg"): {"tamanho_pagina": 20},
+    ("TJTO", "cjsg"): {"tamanho_pagina": 20},
     # Os filtros do eproc do TJSP, que a 0.7.0 não tinha; o schema público os leva também à pasta do eSAJ.
     ("TJSP", "cjpg"): _FILTROS_DO_EPROC_1G,
     ("TJSP", "cjpg_eproc"): _FILTROS_DO_EPROC_1G,

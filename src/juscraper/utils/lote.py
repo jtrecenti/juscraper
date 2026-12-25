@@ -97,6 +97,17 @@ def rotulo_da_linha(linha: object, *colunas: str) -> str:
     return f"(sem {' nem '.join(colunas)})"
 
 
+def codigo_da_celula(valor: object, conferir: Callable[[str], object], erro: ErroComMotivo) -> str:
+    """O código da célula, em texto (:func:`~juscraper.common.celula.texto_da_celula`); levanta ``erro`` fora da forma.
+
+    ``conferir`` recebe o texto (``""`` na célula vazia) e diz se ele tem a forma do portal.
+    """
+    texto = texto_da_celula(valor)
+    if texto is None or not conferir(texto):
+        raise erro
+    return texto
+
+
 class _Download(NamedTuple):
     caminho: str | None
     motivo: str | None

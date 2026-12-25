@@ -20,13 +20,12 @@ from zlib import crc32
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.common.texto import html_para_texto
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 
 logger = logging.getLogger("juscraper.tjpb")
 
@@ -60,13 +59,11 @@ def id_da_linha(valor: object) -> str:
     Raises:
         EntradaInvalidaError: Célula vazia ou fora da forma do portal.
     """
-    texto = texto_da_celula(valor)
-    if texto is None or not _ID.fullmatch(texto):
-        raise EntradaInvalidaError(
-            f"TJPB: id_documento {valor!r} fora da forma do portal (20 letras, dígitos, '-' ou '_'). "
-            "Use a coluna id_documento do cjsg."
-        )
-    return texto
+    erro = EntradaInvalidaError(
+        f"TJPB: id_documento {valor!r} fora da forma do portal (20 letras, dígitos, '-' ou '_'). "
+        "Use a coluna id_documento do cjsg."
+    )
+    return codigo_da_celula(valor, _ID.fullmatch, erro)
 
 
 def url_do_documento(id_documento: str) -> str:

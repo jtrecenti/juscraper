@@ -69,7 +69,13 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     )
     # Valores do seletor "Ordenar por" do portal; outro valor dá erro interno no GraphQL.
     ordenado_por: OrdenadoPor = "dataPublicacao"
-    tamanho_pagina: TamanhoPagina = 10
+    # Medido em 25/12/2026, em "dano moral", a busca de texto mais pesado: 10 decisoes dao 0,4 MB; 100, 4 MB; 250,
+    # 11 MB em 23 s; 500, 22 MB em 37 s; e 1.000, 44 MB em 62 s. O primeiro byte vem em ate 4 s em todos.
+    tamanho_pagina: TamanhoPagina = Field(
+        default=250,
+        description="Decisões por página. O padrão poupa pedidos ao portal; para uma amostra pequena, use um valor "
+        "menor com ``paginas=1``. Acima de 500, a página pode passar de 20 MB.",
+    )
 
     @model_validator(mode="after")
     def _alguma_instancia(self) -> InputCJSGTJBA:

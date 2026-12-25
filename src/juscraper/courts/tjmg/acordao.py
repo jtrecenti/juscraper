@@ -17,11 +17,10 @@ import re
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 
 from .documento import pedido_do_documento
 from .download import BASE
@@ -65,14 +64,12 @@ def id_da_linha(valor: object) -> str:
     Raises:
         EntradaInvalidaError: Célula vazia ou fora da forma da coluna.
     """
-    texto = texto_da_celula(valor)
-    if texto is None or not (_ID.fullmatch(texto) or pedido_do_documento(texto)):
-        raise EntradaInvalidaError(
-            f"TJMG: id_acordao {valor!r} fora da forma da coluna id_acordao do cjsg (seis números separados por "
-            "hífen, como 24-1-0-506095-1-0, ou o código do arquivo das turmas recursais). O número do processo não "
-            "serve."
-        )
-    return texto
+    erro = EntradaInvalidaError(
+        f"TJMG: id_acordao {valor!r} fora da forma da coluna id_acordao do cjsg (seis números separados por "
+        "hífen, como 24-1-0-506095-1-0, ou o código do arquivo das turmas recursais). O número do processo não "
+        "serve."
+    )
+    return codigo_da_celula(valor, lambda texto: _ID.fullmatch(texto) or pedido_do_documento(texto), erro)
 
 
 def parametros_do_pdf(id_acordao: str) -> dict[str, str]:
