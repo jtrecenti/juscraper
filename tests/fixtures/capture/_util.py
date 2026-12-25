@@ -559,18 +559,18 @@ def capture_cjsg_monocratica_sample(
 class CasoDeAcordao(NamedTuple):
     """Um caso de :func:`capture_acordao_samples`.
 
-    ``ignorar``, ``partes`` e ``representantes`` vão ao ``lote_pseudonimizado``
+    ``ignorar``, ``partes_hash`` e ``representantes_hash`` vão ao ``lote_pseudonimizado``
     das páginas do processo, como as opções do CLI do ``_pseudonimizar``
     (``--ignorar``, ``--parte``, ``--representante``): a palavra de nome usada
-    em outro sentido e o nome que o extrator não acha.
+    em outro sentido e o hash do nome que o extrator não acha (``--hash``).
     """
 
     cenario: str
     cnj: str
     data_julgamento: str
     ignorar: tuple[str, ...] = ()
-    partes: tuple[str, ...] = ()
-    representantes: tuple[str, ...] = ()
+    partes_hash: tuple[str, ...] = ()
+    representantes_hash: tuple[str, ...] = ()
 
 
 def capture_acordao_samples(
@@ -635,7 +635,7 @@ def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
     # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
     with (
         tempfile.TemporaryDirectory() as pasta,
-        lote_pseudonimizado(caso.ignorar, caso.partes, caso.representantes),
+        lote_pseudonimizado(caso.ignorar, caso.partes_hash, caso.representantes_hash),
     ):
         scraper = jus.scraper(tribunal, download_path=pasta)
         scraper.session.hooks["response"].append(_gravar)

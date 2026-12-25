@@ -38,8 +38,7 @@ Cenarios capturados (busca ``"dano moral"``, 5 documentos por pagina):
                               de ``inteiro_teor`` (#1331).
                               ``acordaos_tst_inteiro_teor_completo.json`` traz
                               dois acórdãos do TST. Só os documentos escolhidos
-                              ficam, ``quantidadeTotal`` é o da busca, e
-                              ``temasTopFive`` sai vazio.
+                              ficam, e ``quantidadeTotal`` é o da busca.
     erro_400_passageiro.json — corpo do HTTP 400 ``Request execution
                               cancelled``, que o backend devolve ao acaso a
                               qualquer busca (ver ``FALHA_PASSAGEIRA``). Não é
@@ -75,7 +74,6 @@ from juscraper.aggregators.falcao.download import (
 )
 from juscraper.aggregators.falcao.schemas import COLECOES, InputListarDecisoesFalcao
 from juscraper.core.exceptions import BuscaRecusadaError
-from tests.fixtures.capture._pseudonimizar import lote_pseudonimizado
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -104,7 +102,6 @@ class Cenario(NamedTuple):
     filtros: tuple[tuple[str, Any], ...] = ()
     recusa: bool = False  # o cenário é a recusa do backend (``BuscaRecusadaError``), gravada como veio
     documentos: tuple[str, frozenset[str]] | None = None  # (chave, ids) dos documentos que ficam no sample
-    partes: tuple[str, ...] = ()  # nomes de pessoas que a pseudonimização não acha sozinha
 
 
 # Datas de juntada em março de 2024, na ordem crescente: a combinação que a coleta integral e a retomada enviam.
@@ -120,14 +117,12 @@ _CHAVE_DO_ID = {
 }
 
 
-def _texto_inteiro(
-    colecao: str, tribunal: str, pesquisa: str, ids: set[str], inteiros: set[str], **opcoes: Any
-) -> Cenario:
+def _texto_inteiro(colecao: str, tribunal: str, pesquisa: str, ids: set[str], inteiros: set[str]) -> Cenario:
     """Os documentos ``ids`` da busca de março de 2024 no ``tribunal``, com os campos ``inteiros`` sem corte (#1331)."""
     nome = "acordaos_tst" if tribunal == "TST" else colecao
     return Cenario(
         colecao, pesquisa, f"{nome}_inteiro_teor_completo.json", frozenset(inteiros),
-        filtros=(("tribunais", tribunal), *_MARCO_2024), documentos=(_CHAVE_DO_ID[colecao], frozenset(ids)), **opcoes,
+        filtros=(("tribunais", tribunal), *_MARCO_2024), documentos=(_CHAVE_DO_ID[colecao], frozenset(ids)),
     )
 
 
@@ -141,8 +136,6 @@ _TEXTOS_INTEIROS = [
     _texto_inteiro(
         "acordaos", "TST", "horas extras",
         {"5de96d6cce532f3f10ebfebde3b51bbb", "7c42531ec66ca4678ae17cc7b8dee6e1"}, {"textoAcordao", "ementa"},
-        # O extrator não acha a parte citada sem dois-pontos ("em que é RECORRIDO FULANO").
-        partes=("LOURENCO DE SOUZA TAVARES", "WANDERLEY DE JESUS PINHEIRO"),
     ),
     _texto_inteiro("sentencas", "TRT4", _PESQUISA_ACP, {"143541937"}, {"textoSentenca"}),
     _texto_inteiro(
@@ -207,11 +200,8 @@ def _capture(session: requests.Session, session_id: str, dest: Path, cenario: Ce
         body["documentos"] = [doc for doc in body["documentos"] if doc.get(chave) in ids]
         if len(body["documentos"]) != len(ids):
             raise SystemExit(f"[falcao] {cenario.arquivo}: {len(body['documentos'])} documentos com {chave} em {ids}")
-        # Os temas da busca não entram na saída, e o extrator lê nomes onde não há ("Horas Extras").
-        body["temasTopFive"] = []
     body = _truncar(body, cenario.inteiros)
-    with lote_pseudonimizado(partes=cenario.partes):
-        dump(dest / cenario.arquivo, json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8"))
+    dump(dest / cenario.arquivo, json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8"))
     total = body["quantidadeTotal"]
     logger.info("[falcao] wrote %s (%s docs, quantidadeTotal=%s)", cenario.arquivo, len(body['documentos']), total)
 

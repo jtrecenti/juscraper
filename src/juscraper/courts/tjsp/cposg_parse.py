@@ -29,6 +29,7 @@ _FIELD_MAPPING = (
 )
 
 _OUTPUT_COLUMNS = (
+    'id_cnj',
     'id_original',
     'processo',
     'status',
@@ -119,7 +120,7 @@ def linhas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> pd.
 
 def _linhas(arquivos: Iterable[Path], sem_arquivo: dict[str, str]) -> tuple[list[dict], list[str]]:
     """As linhas dos ``arquivos`` e das falhas de download, e uma entrada do aviso por arquivo recusado."""
-    dados = []
+    dados: list[dict] = []
     falhas = []
     for arq in arquivos:
         try:
@@ -132,12 +133,17 @@ def _linhas(arquivos: Iterable[Path], sem_arquivo: dict[str, str]) -> tuple[list
             # Todo arquivo do download é a página de um processo; a que não
             # rende linha (página de erro do eSAJ gravada como processo) é falha.
             erro = "não é a página de um processo"
+        # ``id_cnj`` é o número pedido, o da pasta: o cabeçalho do incidente pode não trazer o CNJ.
+        pedido = cnj_da_pasta(arq)
         if linhas:
-            dados.extend(linhas)
+            dados.extend({**linha, 'id_cnj': pedido} for linha in linhas)
             continue
-        dados.append({'processo': cnj_da_pasta(arq), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
+        dados.append({'id_cnj': pedido, 'processo': pedido, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
         falhas.append(f"{arq}: {MOTIVO_RESPOSTA_INESPERADA} ({erro})")
-    dados.extend({'processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items())
+    dados.extend(
+        {'id_cnj': numero_da_chave(cnj), 'processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo}
+        for cnj, motivo in sem_arquivo.items()
+    )
     return dados, falhas
 
 

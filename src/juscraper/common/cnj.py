@@ -62,6 +62,60 @@ def cnj_formatado(numero: _Entrada) -> _Entrada | str:
     return format_cnj(numero) if numero_de_processo_valido(numero) else numero
 
 
+_UFS_NA_ORDEM_DO_CNJ = (
+    "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA",
+    "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SE", "SP", "TO",
+)
+"""As UFs pelo código ``TR`` da Justiça Estadual e da Eleitoral (01 a 27).
+
+O código segue a ordem alfabética do nome da UF, não da sigla (Resolução CNJ 65/2008):
+Mato Grosso (11), Mato Grosso do Sul (12), Minas Gerais (13).
+"""
+
+TRIBUNAL_DO_SEGMENTO: dict[tuple[str, str], str] = {
+    ("1", "00"): "STF",
+    ("2", "00"): "STJ",
+    ("3", "00"): "CNJ",
+    **{("4", f"{regiao:02d}"): f"TRF{regiao}" for regiao in range(1, 7)},
+    ("5", "00"): "TST",
+    **{("5", f"{regiao:02d}"): f"TRT{regiao}" for regiao in range(1, 25)},
+    ("6", "00"): "TSE",
+    **{("6", f"{codigo:02d}"): f"TRE-{uf}" for codigo, uf in enumerate(_UFS_NA_ORDEM_DO_CNJ, start=1)},
+    # As Auditorias das 12 Circunscrições Judiciárias Militares (1º grau da Justiça Militar da União) são do STM.
+    ("7", "00"): "STM",
+    **{("7", f"{cjm:02d}"): "STM" for cjm in range(1, 13)},
+    # No DF, o Tribunal de Justiça é o TJDFT.
+    **{
+        ("8", f"{codigo:02d}"): "TJDFT" if uf == "DF" else f"TJ{uf}"
+        for codigo, uf in enumerate(_UFS_NA_ORDEM_DO_CNJ, start=1)
+    },
+    # Justiça Militar Estadual: só os três estados com tribunal militar próprio, com o código da UF.
+    ("9", "13"): "TJMMG",
+    ("9", "21"): "TJMRS",
+    ("9", "26"): "TJMSP",
+}
+"""A sigla do tribunal pelo segmento ``J`` e o tribunal ``TR`` do número CNJ.
+
+É a sigla de :func:`juscraper.scraper` em maiúsculas, quando o juscraper tem o raspador,
+e a fonte única do tribunal do número: o DataJud tira dela o alias do índice
+(:func:`juscraper.aggregators.datajud.mappings.alias_do_cnj`).
+"""
+
+
+def tribunal_do_cnj(numero: object) -> str | None:
+    """A sigla do tribunal do número CNJ (20 dígitos, com ou sem máscara), como ``"TJSP"`` ou ``"TRF1"``.
+
+    Lê o segmento ``J`` e o tribunal ``TR`` de ``NNNNNNN-DD.AAAA.J.TR.OOOO``
+    (:data:`TRIBUNAL_DO_SEGMENTO`). ``None`` quando o número não serve
+    (:func:`numero_de_processo_valido`) ou o par não é de um tribunal.
+    O dígito verificador não é conferido.
+    """
+    if not numero_de_processo_valido(numero):
+        return None
+    digitos = clean_cnj(numero)
+    return TRIBUNAL_DO_SEGMENTO.get((digitos[13], digitos[14:16]))
+
+
 def split_cnj(numero: str) -> dict:
     """Divide um número de processo CNJ (limpo ou formatado) em suas partes.
 

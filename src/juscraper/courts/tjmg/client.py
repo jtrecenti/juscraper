@@ -20,6 +20,7 @@ from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_reto
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import raise_on_extra_kwargs
 
+from ...utils.consulta_padrao import Padronizar
 from ...utils.pagination.retomada import OpcoesDaPasta
 from .acordao import (
     INTEIRO_TEOR_URL,
@@ -34,6 +35,7 @@ from .cposg_download import cposg_download as _cposg_download
 from .cposg_parse import cposg_parse as _cposg_parse
 from .download import PERFIL_CJSG
 from .download import cjsg_download as _cjsg_download
+from .padrao import padronizar_cposg
 from .parse import cjsg_parse as _cjsg_parse
 from .schemas import DIGITOS_TJMG, InputBaixarAcordaosTJMG, InputCJSGTJMG, InputCPOSGTJMG
 
@@ -50,6 +52,9 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
     timeout, conexão derrubada e status 403, 429 e 5xx, que os portais dão de
     forma intermitente (#440); ajuste-os com ``politica=``.
     """
+
+    #: Leva a saída do ``cposg`` ao formato comum de ``jus.cposg`` (:mod:`juscraper.utils.consulta_padrao`).
+    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cposg": padronizar_cposg}
 
     cpopg = sem_cpopg
     INPUT_CJSG = InputCJSGTJMG

@@ -32,6 +32,7 @@ from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
 from ...core.tabelas import coerce_br_date_columns
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...utils.consulta_padrao import Padronizar, padronizar_pje
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -105,6 +106,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     TRIBUNAL_NAME: str = ""
     #: Schema dos argumentos do ``cpopg`` (``extra="forbid"``).
     INPUT_CPOPG: type[InputCpopgTRF] = InputCpopgTRF
+    #: Leva a saída do ``cpopg`` ao formato comum de ``jus.cpopg`` (:mod:`juscraper.utils.consulta_padrao`).
+    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_pje}
     #: Campo de classe do formulário (o autocomplete ``classeJudicial``).
     CLASSE_FIELD_NAME: str = "classeJudicial"
 
