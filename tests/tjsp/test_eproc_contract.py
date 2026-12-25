@@ -585,7 +585,9 @@ def test_acordaos_por_processo_de_ambos_baixa_so_a_linha_do_esaj(tjsp, mocker):
         lote = tjsp.baixar_acordaos_por_processo(tabela)
     assert lote["caminho_acordao"].tolist() == ["acordao.pdf", None]
     assert lote["motivo_falha"].tolist() == [None, "entrada_invalida"]
-    baixar.assert_called_once_with("1000000-00.2024.8.26.0100", "10/12/2026", None)
+    baixar.assert_called_once_with(
+        "1000000-00.2024.8.26.0100", "10/12/2026", None, data_publicacao=None, tipo_decisao=None
+    )
     assert len(responses.calls) == 0
 
 

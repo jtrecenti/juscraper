@@ -19,7 +19,7 @@ import warnings
 from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, NamedTuple, Protocol
+from typing import Any, Literal, NamedTuple, Protocol
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -563,6 +563,8 @@ class CasoDeAcordao(NamedTuple):
     das páginas do processo, como as opções do CLI do ``_pseudonimizar``
     (``--ignorar``, ``--parte``, ``--representante``): a palavra de nome usada
     em outro sentido e o hash do nome que o extrator não acha (``--hash``).
+    ``data_publicacao`` e ``tipo_decisao`` são as colunas do cjsg que
+    ``baixar_acordao_por_processo`` recebe; sem elas, vai só a data de julgamento.
     """
 
     cenario: str
@@ -571,6 +573,8 @@ class CasoDeAcordao(NamedTuple):
     ignorar: tuple[str, ...] = ()
     partes_hash: tuple[str, ...] = ()
     representantes_hash: tuple[str, ...] = ()
+    data_publicacao: str | None = None
+    tipo_decisao: Literal["acordao", "monocratica"] | None = None
 
 
 def capture_acordao_samples(
@@ -640,7 +644,9 @@ def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
         scraper = jus.scraper(tribunal, download_path=pasta)
         scraper.session.hooks["response"].append(_gravar)
         try:
-            caminho = scraper.baixar_acordao_por_processo(cnj, data_julgamento)
+            caminho = scraper.baixar_acordao_por_processo(
+                cnj, data_julgamento, data_publicacao=caso.data_publicacao, tipo_decisao=caso.tipo_decisao
+            )
             logger.info("[%s] acordao/%s: %s %s -> %s", tribunal, cenario, cnj, data_julgamento, caminho)
         except AcordaoIndisponivelError as erro:
             logger.info(
