@@ -15,7 +15,7 @@ from juscraper.common.datas import converter_intervalo_usuario
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import corpo_json_objeto, exigir_json
-from juscraper.core.download import baixar_pdf
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -465,7 +465,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         """
         url, nome = endereco_e_nome(url_peca)
         destino = Path(diretorio or self.download_path) / "pecas" / nome
-        return baixar_pdf(destino, lambda: pdf_da_resposta(self._pedir_dos_autos(url, "documento"), url))
+        return baixar_arquivo(destino, lambda: pdf_da_resposta(self._pedir_dos_autos(url, "documento"), url))
 
     def baixar_pecas(
         self, pecas: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

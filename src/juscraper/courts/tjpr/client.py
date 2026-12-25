@@ -11,7 +11,7 @@ import requests
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import arquivo_no_destino, gravar_arquivo
+from juscraper.core.download import baixar_com_extensao
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
@@ -337,12 +337,13 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         """
         codigo = id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
-        baixado = arquivo_no_destino(pasta, codigo, (".pdf", ".zip"))
-        if baixado is not None:
-            return str(baixado)
-        pagina = self._pedir("GET", url_da_decisao(codigo), perfil="inteiro_teor")
-        arquivo = self._pedir("GET", url_do_arquivo(pagina, codigo), perfil="inteiro_teor")
-        return str(gravar_arquivo(arquivo.content, pasta / f"{codigo}{extensao_do_arquivo(arquivo)}"))
+
+        def pedir() -> tuple[bytes, str]:
+            pagina = self._pedir("GET", url_da_decisao(codigo), perfil="inteiro_teor")
+            arquivo = self._pedir("GET", url_do_arquivo(pagina, codigo), perfil="inteiro_teor")
+            return arquivo.content, extensao_do_arquivo(arquivo)
+
+        return baixar_com_extensao(pasta, codigo, (".pdf", ".zip"), pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

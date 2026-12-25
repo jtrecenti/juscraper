@@ -3,14 +3,13 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import Field, field_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
-    DiretorioMixin,
     NomeOuLista,
     NoneUsaOPadrao,
     OutputCJSGBase,
@@ -18,8 +17,8 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
-    TabelaDeEntrada,
 )
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
 #: (``selOrigem``) do portal, que o servidor não exige junto (24/12/2026).
@@ -82,16 +81,9 @@ class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     tipo_documento: str | None = None
 
 
-class InputBaixarAcordaosTJSC(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJSC(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJSCScraper.baixar_acordaos`."""
 
-    cjsg: TabelaDeEntrada
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJSC(OutputCJSGTJSC):
+class OutputBaixarAcordaosTJSC(OutputBaixarAcordaosBase, OutputCJSGTJSC):
     """Colunas de :meth:`TJSCScraper.baixar_acordaos`: as do :class:`OutputCJSGTJSC`, o HTML e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import AfterValidator, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
 from ...common.texto import chave_de_comparacao
 from ...schemas import (
@@ -16,11 +16,11 @@ from ...schemas import (
     OutputCJSGBase,
     RetomadaMixin,
     SearchBase,
-    TabelaDeEntrada,
     UmaDataSoMixin,
 )
 from ...schemas.cjsg import exigir_algum_criterio, informado
-from ...schemas.mixins import DiretorioMixin, OutputDataPublicacaoMixin, OutputRelatoriaMixin
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
+from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 
 BaseCJSGTRF3 = Literal[
     "acordaos",
@@ -207,16 +207,9 @@ class OutputCJSGTRF3(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     base: str | None = None
 
 
-class InputBaixarAcordaosTRF3(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTRF3(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TRF3Scraper.baixar_acordaos`."""
 
-    cjsg: TabelaDeEntrada
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTRF3(OutputCJSGTRF3):
+class OutputBaixarAcordaosTRF3(OutputBaixarAcordaosBase, OutputCJSGTRF3):
     """Colunas de :meth:`TRF3Scraper.baixar_acordaos`: as do :class:`OutputCJSGTRF3`, o arquivo e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

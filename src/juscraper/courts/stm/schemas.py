@@ -12,12 +12,11 @@ from juscraper.common.sob_demanda import pd, tipos_carregados
 from ...common.celula import celula_vazia
 from ...common.datas import FORMATO_DATA_BR, converter_intervalo_usuario
 from ...common.identidade import ImpressaoNaIdentidade
-from ...schemas import OutputCJSGBase, SearchBase, TabelaDeEntrada
-from ...schemas.lote import IdsDoLote, Recusa
+from ...schemas import OutputCJSGBase, SearchBase
+from ...schemas.lote import IdsDoLote, InputBaixarDoCjsgBase, Recusa
 from ...schemas.mixins import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
-    DiretorioMixin,
     OutputDataPublicacaoMixin,
     PaginasMixin,
     RetomadaMixin,
@@ -59,12 +58,8 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
     """Tipos dos modais que o painel do acórdão oferece, na ordem do portal; ver ``baixar_modais``."""
 
 
-class InputBaixarInteirosTeoresSTM(DiretorioMixin, RetomadaMixin):
+class InputBaixarInteirosTeoresSTM(InputBaixarDoCjsgBase):
     """Filtros de :meth:`STMScraper.baixar_inteiros_teores`."""
-
-    cjsg: TabelaDeEntrada
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
 
 class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
