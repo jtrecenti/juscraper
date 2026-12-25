@@ -4,6 +4,7 @@ Run from repo root, on a machine with a screen and the ``navegador`` extra::
 
     python -m tests.fixtures.capture.tjgo                 # tudo
     python -m tests.fixtures.capture.tjgo inteiro_teor    # só o inteiro teor
+    python -m tests.fixtures.capture.tjgo com_ponto       # só cjsg/processo_com_ponto.html
 
 Saves raw HTML responses (Projudi) under ``tests/tjgo/samples/cjsg/``. The
 search checks a Cloudflare Turnstile token, minted in the local Chrome by the
@@ -15,6 +16,8 @@ before all of them pass. The token is not echoed in the response; the script
 checks that, and the names of private persons go through the usual
 pseudonymization of ``dump``. ``consulta_jurisprudencia.js`` is the form's
 script, whose ``tipos`` list is the source of the ``id_serventia_subtipo`` values.
+``processo_com_ponto.html`` has the old decisions whose number comes with a dot
+instead of the hyphen (``5447441.46.2017.8.09.0051``).
 
 ``tests/tjgo/samples/inteiro_teor/`` has the answers of the "Baixar Inteiro
 teor" button: the PDF (replaced by a fictitious one in ``dump``, since it names
@@ -25,6 +28,7 @@ page echoes the IP of the request, which is zeroed.
 import logging
 import re
 import sys
+from collections.abc import Mapping
 from urllib.parse import urljoin
 
 import requests
@@ -62,6 +66,7 @@ BUSCAS = (
     ("single_page.html", PESQUISA_DE_UM_RESULTADO, 1, True, "um resultado"),
     ("no_results.html", "juscraper_probe_zero_hits_xyzqwe", 1, True, "vazia"),
 )
+_TITULO_COM_PONTO = re.compile(r"<h4>\s*\d{7}\.\d{2}\.\d{4}\.8\.09\.\d{4}")
 
 
 def _conferir(filename: str, html: str, esperado: str) -> None:
@@ -73,6 +78,7 @@ def _conferir(filename: str, html: str, esperado: str) -> None:
         "incompleta": 0 < n_itens < 10 and (total or 0) > 10,
         "um resultado": n_itens == 1 and total == 1,
         "vazia": n_itens == 0 and not recusou(html),
+        "com ponto no número": n_itens > 0 and len(_TITULO_COM_PONTO.findall(html)) == n_itens,
         "recusada": n_itens == 0 and recusou(html),
     }[esperado]
     if not ok:
@@ -82,8 +88,10 @@ def _conferir(filename: str, html: str, esperado: str) -> None:
         )
 
 
-def _post(session: requests.Session, pesquisa: str, pagina: int, token: str) -> bytes:
-    corpo = build_cjsg_payload(InputCJSGTJGO(pesquisa=pesquisa), pagina, token)
+def _post(
+    session: requests.Session, pesquisa: str, pagina: int, token: str, filtros: Mapping[str, str] | None = None
+) -> bytes:
+    corpo = build_cjsg_payload(InputCJSGTJGO.model_validate({"pesquisa": pesquisa, **(filtros or {})}), pagina, token)
     resp = session.post(SEARCH_URL, data=corpo, timeout=90)
     resp.raise_for_status()
     return _sem_o_token(resp.content, token, pesquisa)
@@ -94,6 +102,15 @@ def _sem_o_token(conteudo: bytes, token: str, pedido: str) -> bytes:
     if token and token.encode() in conteudo:
         raise SystemExit(f"[tjgo] a resposta a {pedido!r} repete o token do Turnstile. Nada foi gravado.")
     return conteudo
+
+
+def capturar_com_ponto(chrome: ChromeDoCaptcha) -> dict[str, bytes]:
+    """Busca, numa sessão nova, decisões de maio de 2020, todas com ponto no número, e devolve a página conferida."""
+    nome = "processo_com_ponto.html"
+    maio_de_2020 = {"id_area": "2", "data_publicacao_inicio": "01/05/2020", "data_publicacao_fim": "31/05/2020"}
+    conteudo = _post(jus.scraper("tjgo").session, "recurso", 1, chrome.token(), maio_de_2020)
+    _conferir(nome, conteudo.decode(CODIFICACAO), "com ponto no número")
+    return {nome: conteudo}
 
 
 def capturar(chrome: ChromeDoCaptcha) -> dict[str, bytes]:
@@ -158,9 +175,12 @@ def capturar_inteiro_teor(chrome: ChromeDoCaptcha) -> dict[str, bytes]:
 def main() -> None:
     """Capture the cjsg and inteiro teor samples for TJGO."""
     logging.basicConfig(level=logging.INFO, format="[tjgo] %(message)s")
+    pedidos = sys.argv[1:] or ["inteiro_teor", "cjsg", "com_ponto"]
     with ChromeDoCaptcha(TURNSTILE_DO_TJGO) as chrome:
-        inteiro_teor = capturar_inteiro_teor(chrome)
-        arquivos = {} if sys.argv[1:] == ["inteiro_teor"] else capturar(chrome)
+        inteiro_teor = capturar_inteiro_teor(chrome) if "inteiro_teor" in pedidos else {}
+        arquivos = capturar(chrome) if "cjsg" in pedidos else {}
+        if "com_ponto" in pedidos:
+            arquivos |= capturar_com_ponto(chrome)
     for nome, conteudo in inteiro_teor.items():
         dump(samples_dir_for("tjgo", "inteiro_teor") / nome, conteudo)
     # Cada página cita as partes de decisões diferentes: um lote por arquivo.
