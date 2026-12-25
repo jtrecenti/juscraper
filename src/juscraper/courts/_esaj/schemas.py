@@ -132,6 +132,8 @@ class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublica
     classe: str | None = None
     assunto: str | None = None
     comarca: str | None = None
+    # A aba da página de resultados, o filtro ``tipo_decisao`` da busca; vazio nas linhas do eproc do TJSP.
+    tipo_decisao: Literal["acordao", "monocratica"] | None = None
 
 
 class OutputCJSGEsaj(OutputCJSGEsajBase):

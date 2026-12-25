@@ -23,11 +23,18 @@ from ._util import CasoDeAcordao, capture_acordao_samples, capture_cjsg_samples
 #   cobrem esse formato. Em 23/12/2026, a pseudonimização do lote novo
 #   travava na conferência de sobras.
 # - sem_informacoes: número fora da consulta pública.
+# - monocratica_e_acordao: monocrática de 29/09/2026 e acórdão de 10/12/2026,
+#   julgado na véspera; sem o tipo da linha, a busca vai de uma ao outro (#1341).
 ACORDAO_CASOS = [
     CasoDeAcordao("apelacao", "0724125-83.2025.8.02.0001", "23/09/2026", ignorar=("Oliveira",)),
     CasoDeAcordao("embargos", "0741201-23.2025.8.02.0001", "23/09/2026"),
     CasoDeAcordao("com_senha", "0001339-08.2008.8.02.0058", "24/09/2026"),
     CasoDeAcordao("sem_informacoes", "0700000-00.2026.8.02.0001", "01/01/2026"),
+    CasoDeAcordao(
+        "monocratica_e_acordao", "0812322-80.2026.8.02.0000", "29/09/2026",
+        data_publicacao="29/09/2026", tipo_decisao="monocratica",
+    ),
+    CasoDeAcordao("monocratica_e_acordao", "0812322-80.2026.8.02.0000", "29/09/2026"),
 ]
 
 

@@ -107,7 +107,7 @@ A busca de jurisprudência traz a ementa, mas o texto completo (o **inteiro teor
 
 - `baixar_acordao` e `baixar_acordaos` baixam acórdãos (um ou vários).
 - `baixar_sentenca` e `baixar_sentencas` baixam sentenças.
-- `baixar_acordaos_por_processo` acha o acórdão pelo número do processo.
+- `baixar_acordaos_por_processo` acha o acórdão ou a monocrática pelo número do processo e pelas datas da decisão.
 - `baixar_inteiro_teor`, no TSE e no STM.
 
 **O que volta:** os arquivos numa pasta e uma tabela que diz, para cada decisão, onde o arquivo foi salvo (por exemplo, na coluna `caminho_acordao`) ou, na coluna `motivo_falha`, por que não deu para baixar.

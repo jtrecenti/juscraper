@@ -139,8 +139,7 @@ def _acordao_por_processo(exc: BaseException, request: pytest.FixtureRequest, mo
     mov = Movimentacao("CD1", date(2024, 1, 2), "DOC1", "Acórdão", 0)
     monkeypatch.setattr(scraper, "_abrir_processo", lambda _cnj: [("CD1", "<html></html>")])
     monkeypatch.setattr(scraper, "_carregar_movimentacoes", lambda *_args: [mov])
-    monkeypatch.setattr(scraper, "_destino_do_acordao", lambda *_args: tmp_path / "acordao.pdf")
-    monkeypatch.setattr(scraper, "_parametros_do_acordao", lambda *_args: {"cdDocumento": "DOC1"})
+    monkeypatch.setattr(scraper, "_parametros_da_pasta", lambda *_args: "deTipoDocDigital=Ac%F3rd%E3o")
     monkeypatch.setattr(scraper, "_gravar_pdf", lambda *_args: str(tmp_path / "acordao.pdf"))
     monkeypatch.setattr(scraper, "_avisar_empate_entre_incidentes", levantar(exc))
     return sobe_ou(exc, lambda: scraper.baixar_acordao_por_processo("1000149-71.2024.8.26.0346", "01/01/2024")) or LINHA
