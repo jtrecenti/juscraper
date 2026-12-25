@@ -5,9 +5,9 @@ Run from repo root::
     python -m tests.fixtures.capture.tjpr
 
 Saves raw HTML responses under ``tests/tjpr/samples/cjsg/``. TJPR's flow
-involves a GET home (lands ``JSESSIONID`` in the session cookie jar),
-POST per page, and an extra GET per row that contains "Leia mais..."
-(``visualizarDecisao.do?actionType=exibirTextoCompleto``).
+involves a GET home (lands ``JSESSIONID`` in the session cookie jar) and,
+per page, a POST for the search and another for the ementas of the rows that
+contain "Leia mais..." (``visualizarDecisao.do?actionType=visualizar``).
 
 The capture installs a response hook on the scraper's ``Session`` that
 classifies each response by URL/scenario. Files produced:
@@ -22,10 +22,12 @@ classifies each response by URL/scenario. Files produced:
 - ``no_results.html`` — single POST with zero hits.
 - ``results_sem_termo.html`` — single POST for an empty search
   (``pesquisa=""``), whose truncated rows are completed too.
-- ``ementa_completa.html`` — the first GET extra of the ``typical``
-  scenario (plain text, with the search term highlighted in
-  ``<span class='high'>``). The contract tests reuse it for all
-  "Leia mais..." calls.
+- ``ementa_completa.html`` — the ementa of the first "Leia mais..." row of
+  the ``typical`` scenario, from the GET that ``cjsg`` only uses as a fallback
+  (plain text, with the search term highlighted in ``<span class='high'>``).
+- ``ementas_das_selecionadas.html`` — the POST that brings the complete
+  ementas of the "Leia mais..." rows of ``single_page.html``, without the text
+  of the decisions, which that test does not read and which names the parties.
 - ``inteiro_teor_completo.html`` — the POST that ``cjsg`` sends with
   ``incluir_inteiro_teor=True``, for the four decisions of
   ``DECISOES_DO_INTEIRO_TEOR``, without any cut in the texts.
@@ -33,7 +35,8 @@ classifies each response by URL/scenario. Files produced:
   page that ``baixar_acordao`` opens to find the link of the file.
 
 ``python -m tests.fixtures.capture.tjpr inteiro_teor`` captures only the last
-three (3 requests).
+three (3 requests), and ``... tjpr ementas`` only ``ementas_das_selecionadas.html``
+(1 request, for the rows of the saved ``single_page.html``).
 
 Not captured here: ``ementa_completa_cidh.html`` (Corte IDH case 120,
 ``actionType=exibirTextoCompletoCidh``), ``parser_edge_cases.html``
@@ -44,13 +47,20 @@ ementa until 2026-11.
 from __future__ import annotations
 
 import logging
+import re
 import sys
 import time
 from urllib.parse import parse_qs, urlparse
 
 import juscraper as jus
 from juscraper.core.http import requisitar_pelo_raspador
-from juscraper.courts.tjpr.inteiro_teor import buscar_textos, conferir_bloqueio, url_da_decisao
+from juscraper.courts.tjpr.download import get_ementa_completa
+from juscraper.courts.tjpr.inteiro_teor import (
+    conferir_bloqueio,
+    pedir_selecionadas,
+    url_da_decisao,
+)
+from juscraper.courts.tjpr.parse import ementas_cortadas
 
 from ._util import dump, samples_dir_for
 
@@ -77,14 +87,45 @@ def capturar_inteiro_teor() -> None:
         return resp
 
     # O mesmo pedido do raspador, que confere se vieram as decisões pedidas.
-    buscar_textos(
+    ids = list(DECISOES_DO_INTEIRO_TEOR.values())
+    pedir_selecionadas(
         lambda method, url, **kwargs: pedir("inteiro_teor_completo.html", method, url, **kwargs),
-        list(DECISOES_DO_INTEIRO_TEOR.values()),
+        ids,
+        exigir_todas=True,
     )
     for nome, caso in (("decisao_com_arquivo.html", "monocratica"), ("decisao_em_segredo.html", "em_segredo")):
         time.sleep(3)  # o CloudFront do portal limita os pedidos por IP
         url = url_da_decisao(DECISOES_DO_INTEIRO_TEOR[caso])
         pedir(nome, "GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
+
+
+def capturar_ementas() -> None:
+    """Capture as ementas completas das linhas cortadas do ``single_page.html`` gravado."""
+    dest = samples_dir_for("tjpr", "cjsg")
+    cortadas = ementas_cortadas((dest / "single_page.html").read_text(encoding="utf-8"), incluir_corte_idh=False)
+    html = pedir_selecionadas(
+        requisitar_pelo_raspador(jus.scraper("tjpr")),
+        [cortada.id_registro for cortada in cortadas],
+        exigir_todas=True,
+    )
+    sem_o_texto = re.sub(r'(<div id="texto\d+">).*?(</div>\s*</td>)', r"\1\2", html, flags=re.DOTALL)
+    dump(dest / "ementas_das_selecionadas.html", sem_o_texto.encode())
+    logger.info("[tjpr/ementas] -> ementas_das_selecionadas.html")
+
+
+def capturar_ementa_individual() -> None:
+    """Capture a ementa da primeira linha cortada do ``results_normal_page_01.html`` gravado."""
+    dest = samples_dir_for("tjpr", "cjsg")
+    html = (dest / "results_normal_page_01.html").read_text(encoding="utf-8")
+    pedir_pelo_raspador = requisitar_pelo_raspador(jus.scraper("tjpr"))
+
+    def pedir(method: str, url: str, **kwargs):
+        resp = pedir_pelo_raspador(method, url, **kwargs)
+        dump(dest / "ementa_completa.html", resp.content)
+        return resp
+
+    primeira = ementas_cortadas(html, incluir_corte_idh=False)[0]
+    get_ementa_completa(pedir, "exibirTextoCompleto", primeira.id_registro, "dano moral")
 
 
 def _classify(url: str, kind: str, scenario: str, page_counter: dict[str, int]) -> str | None:
@@ -96,10 +137,7 @@ def _classify(url: str, kind: str, scenario: str, page_counter: dict[str, int]) 
     if kind == "GET" and not action:
         return "home.html"
 
-    if kind == "GET" and action == "exibirTextoCompleto":
-        return "ementa_completa.html" if scenario == "typical" else None
-
-    if kind == "POST":
+    if kind == "POST" and action == "pesquisar":
         if scenario == "typical":
             page_counter[scenario] = page_counter.get(scenario, 0) + 1
             return f"results_normal_page_{page_counter[scenario]:02d}.html"
@@ -131,7 +169,7 @@ def main() -> None:
 
     scraper.session.hooks["response"].append(hook)
 
-    # Typical: 2-page pagination + N "Leia mais..." GETs (we keep one).
+    # Typical: 2-page pagination.
     state["scenario"] = "typical"
     seen_files.clear()
     df = scraper.cjsg("dano moral", paginas=range(1, 3))
@@ -162,6 +200,10 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if sys.argv[1:] == ["inteiro_teor"]:
         capturar_inteiro_teor()
+    elif sys.argv[1:] == ["ementas"]:
+        capturar_ementas()
     else:
         main()
+        capturar_ementa_individual()
+        capturar_ementas()
         capturar_inteiro_teor()
