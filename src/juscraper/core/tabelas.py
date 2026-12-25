@@ -164,7 +164,7 @@ def coerce_iso_date_and_datetime_columns(df: pd.DataFrame, cols: list[str]) -> p
 
 COLUNA_CRUA = re.compile(
     r"html|.+_html|.+_rtf|_raw\w*"  # o HTML, o RTF e o JSON como o portal os manda
-    r"|documento_text"  # TJRS: o documento em base64
+    r"|documento_text"  # TJRS: o documento como a API o grava, em texto ou em base64
     # Falcão: HTML com o nome da API
     r"|conteudoDecisao|conteudoDocumento|textoAcordao|textoRecursoRevista|textoSentenca"
     r"|file_path|caminho_\w+"  # caminho no disco do usuário: trocado, não abriria o arquivo
