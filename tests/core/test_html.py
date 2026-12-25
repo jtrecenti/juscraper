@@ -6,6 +6,7 @@ import warnings
 
 import lxml.html
 import pytest
+from cssselect import HTMLTranslator
 from lxml import etree
 
 import juscraper.core.html as modulo_html
@@ -260,6 +261,23 @@ def test_so_core_html_chama_o_parser_do_lxml():
         if isinstance(no, ast.Call) and (nome := nome_chamado(no)) in _PARSERS_DO_LXML
     ]
     assert achados == []
+
+
+@pytest.mark.parametrize(
+    "seletor", ["#a", "DIV#a", "span#a", "#falta", ".x", "div.x", "Span.x", ".x-y", "p.x", "._z", ".falta", "a.x"]
+)
+def test_seletor_simples_acha_os_mesmos_nos_que_o_do_cssselect(seletor):
+    """O XPath próprio de ``#id`` e ``.classe`` dá os nós do ``cssselect``, na ordem da página e só descendentes."""
+    doc = parse_html(
+        "<div id=a class='x'><span id=a class=' y\t x\n'>1<b class='x x'>2</b></span><p id='a ' class=xx>3</p></div>"
+        "<div class='x-y _z' id=''>4<p class='x-yz X'>5</p><!-- c --><o:p class=x id=A>6</o:p></div>"
+        "<a name=a class>7</a>"
+    )
+    do_cssselect = etree.XPath(HTMLTranslator().css_to_xpath(seletor, prefix="descendant::"))
+    for no in doc.iter():
+        esperados = do_cssselect(no)
+        assert css_select(no, seletor) == esperados
+        assert css_first(no, seletor) is (esperados[0] if esperados else None)
 
 
 def test_css_select_e_css_first():
