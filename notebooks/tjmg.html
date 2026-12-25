@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjmg-tribunal-de-justica-de-minas-gerais">
 <h1>TJMG: Tribunal de Justiça de Minas Gerais<a class="headerlink" href="#tjmg-tribunal-de-justica-de-minas-gerais" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador da busca de jurisprudência do TJMG, em <code class="docutils literal notranslate"><span class="pre">www5.tjmg.jus.br/jurisprudencia</span></code>. A página usa um captcha (um teste para barrar robôs) de imagem com 5 dígitos, que o raspador resolve sozinho com o <a class="reference external" href="https://github.com/jtrecenti/txtcaptcha">txtcaptcha</a>. Este notebook mostra a busca de acórdãos (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), as colunas, as opções de busca, o inteiro teor (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>) e o download separado da leitura.</p>
+<p>Raspador da busca de jurisprudência do TJMG, em <code class="docutils literal notranslate"><span class="pre">www5.tjmg.jus.br/jurisprudencia</span></code>. A página usa um captcha (um teste para barrar robôs) de imagem com 5 dígitos, que o raspador resolve sozinho com o <a class="reference external" href="https://github.com/jtrecenti/txtcaptcha">txtcaptcha</a>. Este notebook mostra a busca de acórdãos (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), as colunas, as opções de busca, o inteiro teor (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>), as outras bases do portal, as sentenças (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>) e o download separado da leitura.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -477,14 +477,20 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">vinculos</span></code> (recursos e processo principal)</p></td>
 <td><p>Sim</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> (acórdãos)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> (acórdãos, monocráticas, Vice-Presidência e turmas recursais)</p></td>
 <td><p>Sim</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (inteiro teor, em PDF)</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code> (sentenças)</p></td>
+<td><p>Sim, sem o texto na busca</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (inteiro teor, em PDF)</p></td>
+<td><p>Sim</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> (arquivo da sentença, em PDF ou HTML)</p></td>
 <td><p>Sim</p></td>
 </tr>
 <tr class="row-even"><td><p>Filtros de data</p></td>
-<td><p>Sim (julgamento e publicação)</p></td>
+<td><p>Sim (julgamento e publicação; fora dos acórdãos, só publicação)</p></td>
 </tr>
 <tr class="row-odd"><td><p>Captcha</p></td>
 <td><p>Resolvido automaticamente (txtcaptcha)</p></td>
@@ -519,6 +525,9 @@
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 10)
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJMG: 100%|██████████| 2/2 [00:12&lt;00:00,  6.17s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -775,6 +784,195 @@
 </div></div></div>
 </div>
 </section>
+<section id="monocraticas-vice-presidencia-e-turmas-recursais">
+<h2>Monocráticas, Vice-Presidência e turmas recursais<a class="headerlink" href="#monocraticas-vice-presidencia-e-turmas-recursais" title="Link para este cabeçalho">¶</a></h2>
+<p>Sem <code class="docutils literal notranslate"><span class="pre">base</span></code>, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> busca os acórdãos. As outras buscas do portal são <code class="docutils literal notranslate"><span class="pre">&quot;monocraticas&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;vice_presidencia&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;turmas_recursais&quot;</span></code> (o sistema antigo) e <code class="docutils literal notranslate"><span class="pre">&quot;turmas_recursais_pje&quot;</span></code>. Nelas, a data que o portal filtra é a da publicação. As monocráticas e a Vice-Presidência já trazem a decisão inteira na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">mono</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+    <span class="s1">'dano moral'</span><span class="p">,</span>
+    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">base</span><span class="o">=</span><span class="s1">'monocraticas'</span><span class="p">,</span>
+    <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s1">'2024-06-01'</span><span class="p">,</span>
+    <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s1">'2024-06-30'</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">mono</span><span class="p">[[</span><span class="s1">'processo'</span><span class="p">,</span> <span class="s1">'relator'</span><span class="p">,</span> <span class="s1">'data_julgamento'</span><span class="p">,</span> <span class="s1">'data_publicacao'</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>relator</th>
+      <th>data_julgamento</th>
+      <th>data_publicacao</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>5138270-14.2017.8.13.0024</td>
+      <td>Des.(a) WAGNER WILSON</td>
+      <td>2024-05-06</td>
+      <td>2024-06-28</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>5004026-52.2020.8.13.0216</td>
+      <td>Des.(a) LÚCIO DE BRITO</td>
+      <td>2024-06-28</td>
+      <td>2024-06-28</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>5004026-52.2020.8.13.0216</td>
+      <td>Des.(a) LÚCIO DE BRITO</td>
+      <td>2024-06-28</td>
+      <td>2024-06-28</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<p>Nas turmas recursais, o portal só dá o arquivo da decisão, em PDF ou em HTML, que o <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixa. Ele também repete documentos entre as páginas: o raspador tira os repetidos e, com <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, avisa que pode faltar decisão.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">turmas</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+    <span class="s1">'dano moral'</span><span class="p">,</span>
+    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">base</span><span class="o">=</span><span class="s1">'turmas_recursais_pje'</span><span class="p">,</span>
+    <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s1">'2024-03-04'</span><span class="p">,</span>
+    <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s1">'2024-03-04'</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">turmas</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">turmas</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+<span class="n">turmas</span><span class="p">[[</span><span class="s1">'processo'</span><span class="p">,</span> <span class="s1">'tipo_documento'</span><span class="p">,</span> <span class="s1">'motivo_falha'</span><span class="p">]]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>tipo_documento</th>
+      <th>motivo_falha</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>0044441-79.2019.8.13.0352</td>
+      <td>Ementa</td>
+      <td>None</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>5000014-96.2022.8.13.0386</td>
+      <td>Acórdão</td>
+      <td>None</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="sentencas">
+<h2>Sentenças<a class="headerlink" href="#sentencas" title="Link para este cabeçalho">¶</a></h2>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> busca as sentenças de 1º grau. A base tem quase só sentenças antigas, e a lista não traz o texto: <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> sai vazio, e o <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> baixa o arquivo de cada linha.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">sentencas</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span>
+    <span class="s1">'dano moral'</span><span class="p">,</span>
+    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">comarca</span><span class="o">=</span><span class="s1">'Uberlândia'</span><span class="p">,</span>
+    <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s1">'2016-03-01'</span><span class="p">,</span>
+    <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s1">'2016-03-31'</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">sentencas</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">baixar_sentencas</span><span class="p">(</span><span class="n">sentencas</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+<span class="n">sentencas</span><span class="p">[[</span><span class="s1">'processo'</span><span class="p">,</span> <span class="s1">'relator'</span><span class="p">,</span> <span class="s1">'data_publicacao'</span><span class="p">,</span> <span class="s1">'tipo_documento'</span><span class="p">,</span> <span class="s1">'motivo_falha'</span><span class="p">]]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>relator</th>
+      <th>data_publicacao</th>
+      <th>tipo_documento</th>
+      <th>motivo_falha</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>0012770-60.2016.8.13.0702</td>
+      <td>EDILA MOREIRA MANOSSO</td>
+      <td>2016-03-31</td>
+      <td>Sentença</td>
+      <td>None</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>0103175-79.2015.8.13.0702</td>
+      <td>KENIA SUZETE BAIA FERREIRA HEILBUTH</td>
+      <td>2016-03-31</td>
+      <td>Sentença</td>
+      <td>None</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
 <section id="baixar-e-ler-em-etapas-separadas">
 <h2>Baixar e ler em etapas separadas<a class="headerlink" href="#baixar-e-ler-em-etapas-separadas" title="Link para este cabeçalho">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code> devolve as respostas HTML brutas, o que é útil para guardar o conteúdo original.</p>
@@ -793,7 +991,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;class 'list'&gt; 1 chars in page 1: 59211
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;class 'list'&gt; 1 chars in page 1: 59190
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -937,6 +1135,8 @@
 <li><a class="reference internal" href="#ver-uma-ementa">Ver uma ementa</a></li>
 <li><a class="reference internal" href="#baixar-o-inteiro-teor">Baixar o inteiro teor</a></li>
 <li><a class="reference internal" href="#opcoes-de-busca">Opções de busca</a></li>
+<li><a class="reference internal" href="#monocraticas-vice-presidencia-e-turmas-recursais">Monocráticas, Vice-Presidência e turmas recursais</a></li>
+<li><a class="reference internal" href="#sentencas">Sentenças</a></li>
 <li><a class="reference internal" href="#baixar-e-ler-em-etapas-separadas">Baixar e ler em etapas separadas</a></li>
 </ul>
 </li>

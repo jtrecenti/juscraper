@@ -617,21 +617,24 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 <td><p>um de <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">vara</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">id_processo</span></code> ou uma data de julgamento</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJMG</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> ou <code class="docutils literal notranslate"><span class="pre">relator</span></code> (datas, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> não bastam)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> ou <code class="docutils literal notranslate"><span class="pre">relator</span></code> (datas, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> não bastam); com <code class="docutils literal notranslate"><span class="pre">base</span></code> diferente de <code class="docutils literal notranslate"><span class="pre">&quot;acordaos&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJPE</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code> ou uma data de julgamento (<code class="docutils literal notranslate"><span class="pre">meio_tramitacao</span></code> e <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> não bastam: sem um critério, a busca devolve o acervo inteiro)</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJPI</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> (os filtros não bastam)</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRJ</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJMG</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TRF3</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJPE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code> ou uma data de julgamento (<code class="docutils literal notranslate"><span class="pre">meio_tramitacao</span></code> e <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> não bastam: sem um critério, a busca devolve o acervo inteiro)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJPI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> (os filtros não bastam)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TRF3</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> ou um filtro</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> ou <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code></p></td>
 </tr>
 </tbody>
@@ -738,6 +741,10 @@ TJRR, o <code class="docutils literal notranslate"><span class="pre">relator</sp
 (<code class="docutils literal notranslate"><span class="pre">&quot;apelação</span> <span class="pre">cível&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;apelacao</span> <span class="pre">civel&quot;</span></code>). No relator do TJMG, o nome sem
 o sufixo do juiz de direito leva também a opção com ele (<code class="docutils literal notranslate"><span class="pre">&quot;X&quot;</span></code> traz <code class="docutils literal notranslate"><span class="pre">&quot;X&quot;</span></code>
 e <code class="docutils literal notranslate"><span class="pre">&quot;X</span> <span class="pre">(JD</span> <span class="pre">Convocado)&quot;</span></code>).</p></li>
+<li><p>No <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJMG e no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dele com <code class="docutils literal notranslate"><span class="pre">base</span></code> diferente de <code class="docutils literal notranslate"><span class="pre">&quot;acordaos&quot;</span></code>, o
+portal aceita um código só por filtro, e um mesmo juiz pode ter mais de um.
+Esse nome levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com as opções, e o código entre parênteses
+escolhe uma: <code class="docutils literal notranslate"><span class="pre">&quot;FULANO</span> <span class="pre">(123)&quot;</span></code>.</p></li>
 <li><p>O nome que não está entre as opções levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> (ou
 <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>, quando o catálogo é fixo) antes da busca, com os nomes
 mais parecidos. O nome que casa com mais de uma opção diferente levanta o
@@ -2575,7 +2582,7 @@ mais.</p></li>
 páginas compartilhado ou pela divisão por data: o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e o
 <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> do STM; o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJBA, TJDFT, TJES, TJMG, TJMT,
 TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO e
-TRF3; o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJES e do TJTO; o <code class="docutils literal notranslate"><span class="pre">listar_sessoes</span></code> do STM; o
+TRF3; o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJES, do TJMG e do TJTO; o <code class="docutils literal notranslate"><span class="pre">listar_sessoes</span></code> do STM; o
 <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ; e o <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> e o
 <code class="docutils literal notranslate"><span class="pre">listar_decisoes_download</span></code> do Falcão.</p>
 <ul class="simple">
@@ -2744,6 +2751,7 @@ número de processo e os downloads de documentos também aceitam
 <li><p>no eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (TJSP, TJMS, TJCE),
 <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> (TJSP, TJAC, TJAL, TJAM) e
 <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> (TJSP, TJMS);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do TJMG;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
 do TJRJ, do TJSC, do TJTO e do TRF3;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM;</p></li>
@@ -2776,7 +2784,7 @@ itens restantes sem consulta;</p></li>
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>);</p></li>
 <li><p>os downloads do eSAJ devolvem a tabela com um índice novo (<code class="docutils literal notranslate"><span class="pre">0..n-1</span></code>);</p></li>
 <li><p>nos downloads em lote (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>
-e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
+e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do TJMG, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
 do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
 <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF),
 a linha gravada sem falha cujo arquivo não está mais no caminho gravado
@@ -3165,6 +3173,13 @@ ficam em <code class="docutils literal notranslate"><span class="pre">juscraper.
 <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> (<code class="docutils literal notranslate"><span class="pre">QueryTooLongError</span></code>) vale só para o TJSP, onde foi medido.
 <code class="docutils literal notranslate"><span class="pre">listar_varas</span></code> e <code class="docutils literal notranslate"><span class="pre">grau=&quot;1&quot;</span></code> em <code class="docutils literal notranslate"><span class="pre">listar_classes</span></code> e <code class="docutils literal notranslate"><span class="pre">listar_assuntos</span></code> existem
 nos dois tribunais, que compartilham o formulário do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>.</p>
+<p><strong>Sentenças do TJMG.</strong> O portal não mostra o texto na busca: o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>
+do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> sai vazio, e o arquivo vem à parte, em PDF ou em HTML, conforme o
+sistema de origem. <code class="docutils literal notranslate"><span class="pre">baixar_sentenca(id_sentenca)</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas(df)</span></code>
+usam a coluna <code class="docutils literal notranslate"><span class="pre">id_sentenca</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, com as mesmas <code class="docutils literal notranslate"><span class="pre">caminho_sentenca</span></code> e
+<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. O arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/sentencas/&lt;id_sentenca&gt;.pdf</span></code>
+(ou <code class="docutils literal notranslate"><span class="pre">.html</span></code>), num pedido só e sem captcha. Parte das sentenças antigas não abre
+nem no navegador e sai com <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>.</p>
 </section>
 <section id="funcoes-de-normalizacao">
 <h2>Funções de normalização<a class="headerlink" href="#funcoes-de-normalizacao" title="Link para este cabeçalho">¶</a></h2>
@@ -3202,7 +3217,7 @@ lido). Isso vale para:</p>
 <li><p>o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TRF1, TRF3, TRF5, TRF6 e TJPE, e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1, TRF3 e
 TJMG;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> nos
-tribunais do eSAJ, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
+tribunais do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> no TJMG, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
 no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;</p></li>
 <li><p>os métodos em lote do JusBR e do PDPJ.</p></li>
 </ul>
@@ -3295,10 +3310,10 @@ continua; o traceback (o rastro do erro) fica no log.</p></li>
 <td><p>Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code></p></td>
-<td><p>O endereço do PDF respondeu com outra coisa; nada foi gravado.</p></td>
+<td><p>O endereço do arquivo respondeu com outra coisa; nada foi gravado.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code></p></td>
-<td><p>O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática).</p></td>
+<td><p>O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). No <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJMG, a linha das monocráticas e da Vice-Presidência, cujo texto já veio na busca.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code></p></td>
 <td><p>Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido.</p></td>

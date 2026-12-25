@@ -1,15 +1,17 @@
 # TJMG: Tribunal de Justiça de Minas Gerais
 
-Raspador da busca de jurisprudência do TJMG, em `www5.tjmg.jus.br/jurisprudencia`. A página usa um captcha (um teste para barrar robôs) de imagem com 5 dígitos, que o raspador resolve sozinho com o [txtcaptcha](https://github.com/jtrecenti/txtcaptcha). Este notebook mostra a busca de acórdãos (`cjsg`), as colunas, as opções de busca, o inteiro teor (`baixar_acordaos`) e o download separado da leitura.
+Raspador da busca de jurisprudência do TJMG, em `www5.tjmg.jus.br/jurisprudencia`. A página usa um captcha (um teste para barrar robôs) de imagem com 5 dígitos, que o raspador resolve sozinho com o [txtcaptcha](https://github.com/jtrecenti/txtcaptcha). Este notebook mostra a busca de acórdãos (`cjsg`), as colunas, as opções de busca, o inteiro teor (`baixar_acordaos`), as outras bases do portal, as sentenças (`cjpg`) e o download separado da leitura.
 
-| Funcionalidade                                              | Disponível                             |
-|-------------------------------------------------------------|----------------------------------------|
-| `cposg` (consulta de processo de segundo grau)              | Sim                                    |
-| `vinculos` (recursos e processo principal)                  | Sim                                    |
-| `cjsg` (acórdãos)                                           | Sim                                    |
-| `baixar_acordao` e `baixar_acordaos` (inteiro teor, em PDF) | Sim                                    |
-| Filtros de data                                             | Sim (julgamento e publicação)          |
-| Captcha                                                     | Resolvido automaticamente (txtcaptcha) |
+| Funcionalidade                                                               | Disponível                                                      |
+|------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| `cposg` (consulta de processo de segundo grau)                               | Sim                                                             |
+| `vinculos` (recursos e processo principal)                                   | Sim                                                             |
+| `cjsg` (acórdãos, monocráticas, Vice-Presidência e turmas recursais)         | Sim                                                             |
+| `cjpg` (sentenças)                                                           | Sim, sem o texto na busca                                       |
+| `baixar_acordao` e `baixar_acordaos` (inteiro teor, em PDF)                  | Sim                                                             |
+| `baixar_sentenca` e `baixar_sentencas` (arquivo da sentença, em PDF ou HTML) | Sim                                                             |
+| Filtros de data                                                              | Sim (julgamento e publicação; fora dos acórdãos, só publicação) |
+| Captcha                                                                      | Resolvido automaticamente (txtcaptcha)                          |
 ```ipython3
 import juscraper as jus
 
@@ -33,6 +35,10 @@ df.head(3)
 
 ```myst-ansi
 (20, 10)
+```
+
+```myst-ansi
+Baixando páginas TJMG: 100%|██████████| 2/2 [00:12<00:00,  6.17s/it]
 ```
 
 ## Colunas disponíveis
@@ -87,6 +93,51 @@ df_pub = tjmg.cjsg(
 df_pub[['processo', 'relator', 'data_publicacao']].head()
 ```
 
+## Monocráticas, Vice-Presidência e turmas recursais
+
+Sem `base`, o `cjsg` busca os acórdãos. As outras buscas do portal são `"monocraticas"`, `"vice_presidencia"`, `"turmas_recursais"` (o sistema antigo) e `"turmas_recursais_pje"`. Nelas, a data que o portal filtra é a da publicação. As monocráticas e a Vice-Presidência já trazem a decisão inteira na coluna `inteiro_teor`.
+
+```ipython3
+mono = tjmg.cjsg(
+    'dano moral',
+    paginas=1,
+    base='monocraticas',
+    data_publicacao_inicio='2024-06-01',
+    data_publicacao_fim='2024-06-30',
+)
+mono[['processo', 'relator', 'data_julgamento', 'data_publicacao']].head(3)
+```
+
+Nas turmas recursais, o portal só dá o arquivo da decisão, em PDF ou em HTML, que o `baixar_acordaos` baixa. Ele também repete documentos entre as páginas: o raspador tira os repetidos e, com `paginas=None`, avisa que pode faltar decisão.
+
+```ipython3
+turmas = tjmg.cjsg(
+    'dano moral',
+    paginas=1,
+    base='turmas_recursais_pje',
+    data_publicacao_inicio='2024-03-04',
+    data_publicacao_fim='2024-03-04',
+)
+turmas = tjmg.baixar_acordaos(turmas.head(2))
+turmas[['processo', 'tipo_documento', 'motivo_falha']]
+```
+
+## Sentenças
+
+O `cjpg` busca as sentenças de 1º grau. A base tem quase só sentenças antigas, e a lista não traz o texto: `inteiro_teor` sai vazio, e o `baixar_sentencas` baixa o arquivo de cada linha.
+
+```ipython3
+sentencas = tjmg.cjpg(
+    'dano moral',
+    paginas=1,
+    comarca='Uberlândia',
+    data_publicacao_inicio='2016-03-01',
+    data_publicacao_fim='2016-03-31',
+)
+sentencas = tjmg.baixar_sentencas(sentencas.head(2))
+sentencas[['processo', 'relator', 'data_publicacao', 'tipo_documento', 'motivo_falha']]
+```
+
 ## Baixar e ler em etapas separadas
 
 `cjsg_download` devolve as respostas HTML brutas, o que é útil para guardar o conteúdo original.
@@ -104,5 +155,5 @@ df_raw.head(3)
 ```
 
 ```myst-ansi
-<class 'list'> 1 chars in page 1: 59211
+<class 'list'> 1 chars in page 1: 59190
 ```

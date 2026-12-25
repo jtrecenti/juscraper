@@ -128,7 +128,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJDFT            | Acórdãos e monocráticas                                                                                                                                                                                                                                       | 10                    | Na ementa, com sinônimos                                        |
 | TJES             | Só acórdãos do PJe de 2º grau (`core`)                                                                                                                                                                                                                        | 20                    | Busca do Solr; `busca_exata` põe aspas                          |
 | TJGO             | Todas as instâncias do seletor, com as turmas recursais                                                                                                                                                                                                       | 10                    | Aspas buscam a frase exata                                      |
-| TJMG             | Só acórdãos                                                                                                                                                                                                                                                   | 10                    | Na ementa                                                       |
+| TJMG             | Só acórdãos de 2º grau; as monocráticas, a Vice-Presidência e as turmas recursais, com `base` no `cjsg` do TJMG                                                                                                                                               | 10                    | Na ementa                                                       |
 | TJMT             | Só acórdãos                                                                                                                                                                                                                                                   | 10                    | No documento, sem sinônimos                                     |
 | TJPA             | Acórdãos e monocráticas do TJPA, sem turmas recursais                                                                                                                                                                                                         | 100                   | Palavras soltas: qualquer uma delas; `E` exige todas            |
 | TJPB             | Só acórdãos, das turmas recursais, do Pleno e das câmaras; `ementa` cortada em 500 caracteres                                                                                                                                                                 | 10                    | Na ementa                                                       |
@@ -154,7 +154,7 @@ O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o
 
 ## Sentenças: `jus.cjpg`
 
-`jus.cjpg` faz com o `cjpg` o que `jus.cjsg` faz com o `cjsg`: a mesma chamada em cada tribunal, um por vez, a coluna `tribunal`, a conferência antes do primeiro pedido, o `ColetaParcialError` quando um tribunal falha, a `retomada` com uma subpasta por tribunal e `"todos"`. Têm `cjpg` o TJSP, o TJMS, o TJES e o TJTO.
+`jus.cjpg` faz com o `cjpg` o que `jus.cjsg` faz com o `cjsg`: a mesma chamada em cada tribunal, um por vez, a coluna `tribunal`, a conferência antes do primeiro pedido, o `ColetaParcialError` quando um tribunal falha, a `retomada` com uma subpasta por tribunal e `"todos"`. Têm `cjpg` o TJSP, o TJMS, o TJES, o TJMG e o TJTO.
 
 ```python
 df = jus.cjpg(
@@ -165,32 +165,35 @@ df = jus.cjpg(
 )
 ```
 
-Aceita `pesquisa`, `paginas`, `data_julgamento_inicio`, `data_julgamento_fim` e `retomada`. Nenhum `cjpg` tem filtro de data de publicação. Os filtros próprios de cada portal (`classe`, `vara` e `assunto` com os ids do eSAJ, `comarca` no TJES, `tipo_documento` no TJTO, `fonte="eproc"` no TJSP) ficam no `cjpg` de cada tribunal, cuja tabela se junta às outras com `pd.concat`.
+Aceita `pesquisa`, `paginas`, `data_julgamento_inicio`, `data_julgamento_fim` e `retomada`. Só o `cjpg` do TJMG tem filtro de data de publicação, e por isso ele não está aqui. Os filtros próprios de cada portal (`classe`, `vara` e `assunto` com os ids do eSAJ, `comarca` no TJES e no TJMG, `tipo_documento` no TJTO, `fonte="eproc"` no TJSP) ficam no `cjpg` de cada tribunal, cuja tabela se junta às outras com `pd.concat`.
 
 Abrem a tabela, nesta ordem:
 
-| Coluna            | O que é                                                |
-|-------------------|--------------------------------------------------------|
-| `tribunal`        | Sigla do tribunal, em maiúsculas (`"TJSP"`)            |
-| `processo`        | Número do processo no formato CNJ                      |
-| `data_julgamento` | Data da sentença (`datetime.date`), onde o portal a dá |
-| `classe`          | Classe processual, como o portal a escreve             |
-| `assunto`         | Assunto do processo, como o portal o escreve           |
-| `orgao_julgador`  | A vara                                                 |
-| `relator`         | O magistrado que assinou                               |
-| `comarca`         | A comarca, no eSAJ e no TJES                           |
-| `inteiro_teor`    | A sentença inteira, do cabeçalho à assinatura          |
+| Coluna            | O que é                                                      |
+|-------------------|--------------------------------------------------------------|
+| `tribunal`        | Sigla do tribunal, em maiúsculas (`"TJSP"`)                  |
+| `processo`        | Número do processo no formato CNJ                            |
+| `data_julgamento` | Data da sentença (`datetime.date`), onde o portal a dá       |
+| `classe`          | Classe processual, como o portal a escreve                   |
+| `assunto`         | Assunto do processo, como o portal o escreve                 |
+| `orgao_julgador`  | A vara                                                       |
+| `relator`         | O magistrado que assinou                                     |
+| `comarca`         | A comarca, no eSAJ e no TJES                                 |
+| `inteiro_teor`    | A sentença inteira, do cabeçalho à assinatura; vazia no TJMG |
 
-Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em `data_disponibilizacao`, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em `dt_juntada`. Nos dois, `data_julgamento` fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. Pelo mesmo motivo, o filtro `data_julgamento_*` vale para datas diferentes em cada portal:
+Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em `data_disponibilizacao`, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em `dt_juntada`. Nos dois, `data_julgamento` fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. O TJMG só dá a da publicação, em `data_publicacao`. Pelo mesmo motivo, o filtro `data_julgamento_*` vale para datas diferentes em cada portal:
 
 | Tribunal   | O que a busca traz por padrão                                                                                                   |   Decisões por página | A que data `data_julgamento_*` se aplica   |
 |------------|---------------------------------------------------------------------------------------------------------------------------------|-----------------------|--------------------------------------------|
 | TJSP       | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP                                            |                    10 | Ao campo “Data” da busca do eSAJ           |
 | TJMS       | Sentenças do eSAJ                                                                                                               |                    10 | Ao campo “Data” da busca do eSAJ           |
 | TJES       | Decisões do PJe de 1º grau (core `pje1g`)                                                                                       |                    20 | À juntada (`dt_juntada`)                   |
+| TJMG       | Sentenças, quase só antigas (71.112 de “dano moral” publicadas em 2016 e 3 em 2025), sem o texto                                |                    10 | À data da publicação                       |
 | TJTO       | Acórdãos das turmas recursais (`tipo_documento="acordaos"`); as sentenças só com `tipo_documento="sentencas"` no `cjpg` do TJTO |                    20 | À data do julgamento                       |
 
 O padrão do TJTO é o do portal: sem `tipo_documento`, o `cjpg` traz os acórdãos das turmas recursais, com o texto em `ementa`, e não sentenças. Para as sentenças do TJTO, chame `jus.scraper("tjto").cjpg(..., tipo_documento="sentencas")` e junte a tabela com `pd.concat`.
+
+O TJMG não mostra o texto da sentença na busca: baixe o arquivo de cada linha com `jus.scraper("tjmg").baixar_sentencas(tabela)`. O portal dele pede captcha (extra `captcha`, ver [Instalação](setup.html.md)) e exige `pesquisa`.
 
 O eSAJ recusa a busca de sentenças sem nenhum critério (“Preencha ao menos um campo de pesquisa.”): `jus.cjpg` com `pesquisa` vazia e sem data levanta `ValueError` antes de qualquer pedido, e, com `"todos"`, deixa o TJSP e o TJMS de fora, com aviso.
 

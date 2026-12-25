@@ -1,6 +1,6 @@
 # TJMG: Tribunal de Justiça de Minas Gerais
 
-O que o juscraper coleta do TJMG: processo de 2ª instância, jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJMG: processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos, PDF de uma sentença, PDFs de sentenças e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,13 +14,16 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                                                |
-|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
-| [`cposg`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.cposg)                     | Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso.                    |
-| [`cjsg`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.cjsg)                       | Busca acórdãos no TJMG.                                                                                  |
-| [`baixar_acordao`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de um acórdão da busca.                                                      |
-| [`baixar_acordaos`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.                                |
-| [`vinculos`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.vinculos)               | Lista os processos ligados a cada número, lidos da consulta de 2º grau: os recursos e o principal deles. |
+| Método                                                                                                                      | O que faz                                                                                                |
+|-----------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`cposg`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.cposg)                       | Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso.                    |
+| [`cjsg`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.cjsg)                         | Busca decisões no TJMG: acórdãos (o padrão), monocráticas, Vice-Presidência e turmas recursais.          |
+| [`cjpg`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.cjpg)                         | Busca sentenças de 1º grau no TJMG.                                                                      |
+| [`baixar_acordao`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao)     | Baixa o PDF do inteiro teor de um acórdão da busca.                                                      |
+| [`baixar_acordaos`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos)   | Baixa o inteiro teor de cada linha da busca; ver `baixar_acordao`.                                       |
+| [`baixar_sentenca`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentenca)   | Baixa o arquivo de uma sentença da busca, em PDF ou em HTML, sem captcha.                                |
+| [`baixar_sentencas`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentencas) | Baixa o arquivo da sentença de cada linha da busca; ver `baixar_sentenca`.                               |
+| [`vinculos`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.vinculos)                 | Lista os processos ligados a cada número, lidos da consulta de 2º grau: os recursos e o principal deles. |
 
 ## O site que o juscraper consulta
 

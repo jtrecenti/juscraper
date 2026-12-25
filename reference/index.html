@@ -683,7 +683,7 @@ primeiro pedido, como em <a class="reference internal" href="#juscraper.cjsg" ti
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tribunais</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Siglas de <a class="reference internal" href="#juscraper.scraper" title="juscraper.scraper"><code class="xref py py-func docutils literal notranslate"><span class="pre">scraper()</span></code></a> dos raspadores com <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>
-(TJSP, TJMS, TJES e TJTO), como <code class="docutils literal notranslate"><span class="pre">[&quot;tjsp&quot;,</span> <span class="pre">&quot;tjes&quot;]</span></code>, ou
+(TJSP, TJMS, TJES, TJMG e TJTO), como <code class="docutils literal notranslate"><span class="pre">[&quot;tjsp&quot;,</span> <span class="pre">&quot;tjes&quot;]</span></code>, ou
 <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, com a mesma regra de <a class="reference internal" href="#juscraper.cjsg" title="juscraper.cjsg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
 <li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Termo de busca, enviado a cada portal como ele o recebe.
 O eSAJ (TJSP e TJMS) recusa a busca sem termo e sem data.</p></li>
@@ -691,7 +691,8 @@ O eSAJ (TJSP e TJMS) recusa a busca sem termo e sem data.</p></li>
 página tem tamanho diferente em cada portal.</p></li>
 <li><p><strong>data_julgamento_inicio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>date</em><em> | </em><em>None</em>) – Início do período. Cada portal o aplica à
 data que tem: a da sentença no TJTO e no eproc do TJSP, a da
-juntada no TJES e a do campo “Data” da busca no eSAJ.</p></li>
+juntada no TJES, a da publicação no TJMG e a do campo “Data” da
+busca no eSAJ.</p></li>
 <li><p><strong>data_julgamento_fim</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>date</em><em> | </em><em>None</em>) – Fim do período.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em> | </em><em>None</em>) – Pasta da coleta retomável. Cada tribunal grava na subpasta
 com a sigla dele (<code class="docutils literal notranslate"><span class="pre">&lt;retomada&gt;/tjsp</span></code>).</p></li>
@@ -705,7 +706,9 @@ magistrado), <code class="docutils literal notranslate"><span class="pre">comarc
 presentes mesmo quando nenhum tribunal as traz; seguem as demais
 colunas de cada tribunal, vazias nas linhas dos outros. O eSAJ não
 dá a data da sentença, só <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code>, e o TJES, só
-<code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>: nos dois, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> fica vazia. O
+<code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>, e o TJMG, só <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>: neles,
+<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> fica vazia. No TJMG, <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> também: o
+texto sai com o <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> dele. O
 <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO traz por padrão os acórdãos das turmas recursais,
 com o texto em <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> vazio; as sentenças
 dele vêm só com <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;sentencas&quot;</span></code>, no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do
