@@ -116,7 +116,8 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJMT | Monocrática | Texto inteiro | Coluna `inteiro_teor`, em texto | Parte das do PJe vem sem texto, e não há outra rota conhecida. |
 | TJPA | Acórdão | Ementa | Sem rota na biblioteca |  |
 | TJPA | Monocrática | Nenhum texto | Sem rota na biblioteca |  |
-| TJPB | Decisão de 2º grau | Ementa | Sem rota na biblioteca | A tabela só traz o processo, a ementa e a data. |
+| TJPB | Acórdão | Ementa, cortada em 500 caracteres | `baixar_acordaos`, em HTML | Em parte dos acórdãos, a ementa e a data são as de outro julgamento do mesmo processo. |
+| TJPB | Monocrática | Ementa do acórdão do processo, e não a da monocrática | `baixar_acordaos`, em HTML | Pede `decisoes=True`. A data também é a do acórdão. |
 | TJPE | Acórdão | Texto inteiro; ementa, quando há | Coluna `acordao`, em texto | Nos processos físicos, `decisao` é só a certidão do julgamento. |
 | TJPE | Monocrática | Texto inteiro | Coluna `decisao`, em texto |  |
 | TJPI | Acórdão | Só a ementa, também em `inteiro_teor` | Página da decisão no portal, pelo `id_documento` | O juscraper não baixa a página: o endereço está na documentação do `cjsg`. |
