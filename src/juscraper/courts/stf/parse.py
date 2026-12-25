@@ -1,8 +1,6 @@
 """Conversao das respostas da API de jurisprudencia do STF em linhas."""
 from __future__ import annotations
 
-import re
-
 import pandas as pd
 
 from juscraper.common.avisos import avisar
@@ -23,8 +21,6 @@ _RENOMEAR = {
 
 CAMPO_INTEIRO_TEOR = "inteiro_teor_texto"
 """O texto do acórdão no índice; as monocráticas não o têm."""
-
-_CONTROLES_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 #: Colunas da busca sem resultado. Com resultados, as colunas são as chaves do
 #: ``_source`` de cada documento; sem resultado, não há de onde lê-las, e saem
@@ -49,10 +45,10 @@ def _inteiro_teor(documento: dict) -> str | None:
     r"""O texto do acórdão em texto puro; ``None`` quando o índice não o tem.
 
     O ``\f`` que separa as páginas vira quebra de linha, e os outros caracteres de
-    controle saem: o ``DataFrame.to_excel`` recusa a célula com eles.
+    controle saem, inclusive o ``\x0b``, que :func:`clean_document_text` trocaria por ``\n``.
     """
     texto = campo_de_texto(documento, CAMPO_INTEIRO_TEOR, documento.get("id"))
-    return clean_document_text(_CONTROLES_RE.sub("", texto.replace("\f", "\n"))) if texto else None
+    return clean_document_text(texto.replace("\x0b", "")) if texto else None
 
 
 def _linha(documento: dict) -> dict:

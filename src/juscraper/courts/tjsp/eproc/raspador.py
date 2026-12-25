@@ -22,13 +22,11 @@ import pandas as pd
 from ....common.avisos import avisar
 from ....common.datas import ler_data_usuario
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
-from ....core.failures import descrever_erro
 from ....utils.divisao.coleta import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
     e_pasta_de_retomada,
     fins_abertos_da_pasta,
-    levantar_coleta_parcial,
     metodo_da_pasta,
     recusar_alem_do_teto,
     recusar_diretorio_com_retomada,
@@ -40,6 +38,7 @@ from ..._esaj.download import pasta_da_chamada
 from ..._esaj.janelas import BuscaDoEsaj, avisar_paginas_na_contagem, baixar_entrada, validar_intervalo_do_esaj
 from ..._esaj.parse import ler_arquivo_ou_diretorio
 from ..cobertura import aviso_fora_do_esaj
+from ..duas_consultas import somar_a_segunda, subpasta
 from ..exceptions import DecisoesNoEprocWarning
 from .busca import (
     INTERVALO_MINIMO_DO_EPROC,
@@ -355,19 +354,10 @@ class EprocTJSPMixin(EsajSearchScraper):
         esaj = self._do_esaj(do_esaj)
         if isinstance(esaj, int):
             return esaj + self._contar_no_eproc(endpoint, inp)
-        try:
-            eproc = self._buscar_no_eproc(endpoint, inp)
-        except ColetaParcialError as erro:
-            erro.ajustar_resultado(lambda linhas: juntar_fontes([esaj, linhas]))
-            raise
-        except Exception as exc:
-            mensagem = (
-                f"{TRIBUNAL}: a busca no eSAJ terminou, e a do eproc parou ({descrever_erro(exc)}). As linhas do "
-                "eSAJ vão no atributo .resultado; com retomada=, a repetição baixa só o que falta."
-            )
-            levantar_coleta_parcial(lambda _: esaj, [esaj], exc, lambda: mensagem)
-            raise
-        return juntar_fontes([esaj, eproc])
+        return somar_a_segunda(
+            esaj, lambda: self._buscar_no_eproc(endpoint, inp), lambda eproc: juntar_fontes([esaj, eproc]),
+            "a busca no eSAJ terminou, e a do eproc parou", "eSAJ",
+        )
 
     def _schema_da_busca(self, endpoint: Endpoint) -> type[InputCJPGTJSP | InputCJSGTJSP]:
         """O schema público do ``endpoint`` (o ``INPUT_CJPG`` ou o ``INPUT_CJSG`` do raspador)."""
@@ -495,11 +485,6 @@ class EprocTJSPMixin(EsajSearchScraper):
 def _antes_do_eproc(periodo: Periodo) -> bool:
     """O fim pedido antes do :data:`~.busca.PISO`, a que o início foi levado: o eproc não tem decisão no intervalo."""
     return periodo.inicio is not None and periodo.fim is not None and periodo.fim < periodo.inicio
-
-
-def subpasta(retomada: str | Path | None, fonte: str) -> Path | None:
-    """A subpasta de ``fonte`` (``"eproc"`` ou ``"esaj"``) na pasta de ``retomada``; ``None`` sem ela."""
-    return None if retomada is None else Path(retomada) / fonte
 
 
 def fins_da_chamada(retomada: str | Path | None) -> dict[str, str]:

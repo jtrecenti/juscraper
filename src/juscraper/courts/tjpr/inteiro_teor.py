@@ -24,7 +24,7 @@ from urllib.parse import urljoin
 import requests
 
 from juscraper.common.celula import texto_da_celula
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.download import (
     COLUNA_CAMINHO_ACORDAO,
     RespostaSemPdfError,
@@ -55,7 +55,6 @@ _SEGREDO_RE = re.compile(r"Segredo de Justiça:</b>\s*Sim\b")
 _MENOR_SOLTO_RE = re.compile(r"<(?!/?(?:br|span)\b[^<>]*>)", re.IGNORECASE)
 # O HTML lê ``&sect`` e ``&copy`` como entidade também sem o ``;``, e estragaria a URL citada na decisão.
 _E_COMERCIAL_SOLTO_RE = re.compile(r"&(?!#?\w+;)")
-_CONTROLES_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 # O link do arquivo da decisão ("PDF assinado" ou "Carregar documento"). Os documentos vinculados, como o voto
 # vencido, têm o endereço direto no ``href`` e já vêm no ZIP.
 _ARQUIVO_RE = re.compile(r"document\.location\.replace\('([^']*visualizacao\.do\?[^']+)'\)")
@@ -89,7 +88,8 @@ def escapar_soltos(bruto: str) -> str:
 
 
 def _texto_da_decisao(bruto: str) -> str:
-    return html_para_texto(escapar_soltos(_CONTROLES_RE.sub("", bruto))) or ""
+    # Os controles saem antes: dentro de ``<br>`` ou de ``&quot;``, esconderiam a marcação.
+    return html_para_texto(escapar_soltos(normalizar_texto(bruto))) or ""
 
 
 def ler_textos(html: str) -> dict[str, str | None]:

@@ -560,7 +560,7 @@ def registros_da_tabela(
     ]
     if desconhecidas := [column for column in columns if column not in esperadas]:
         avisar(
-            f"cpopg: a tabela {nome} trouxe colunas que o juscraper não conhece ({', '.join(desconhecidas)}), "
+            f"eSAJ: a tabela {nome} trouxe colunas que o juscraper não conhece ({', '.join(desconhecidas)}), "
             f"que ficam de fora; as esperadas são {', '.join(esperadas[1:])}."
         )
     return [

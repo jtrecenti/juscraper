@@ -73,6 +73,10 @@ CASOS = {
     "tjba-conteudo": Caso(
         "tjba", "decisao_saj.json", lambda d: d["data"]["filter"]["decisoes"][0], ("conteudo",), ("inteiro_teor",)
     ),
+    "tjba-ementa": Caso(
+        "tjba", "decisao_pje_mono.json", lambda d: d["data"]["filter"]["decisoes"][0], ("ementa",),
+        ("ementa", "inteiro_teor"),
+    ),
     "tse-textoEmenta": Caso("tse", "single_page.json", _tse, ("textoEmenta",), ("ementa",)),
     "tse-textoDecisao": Caso("tse", "single_page.json", _tse, ("textoDecisao",), ("decisao",)),
     "tjrj-TextoSemFormat-e-Texto": Caso(
