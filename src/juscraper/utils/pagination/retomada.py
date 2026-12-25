@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 import json
 import sqlite3
-from collections.abc import Callable, Generator, Hashable, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,7 +23,7 @@ from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro, repetir_resolve
 from . import _tabelas
-from .chaves import chave_canonica, chave_da_parte, chaves_canonicas
+from .chaves import PaginaGravada, chave_canonica, chave_da_parte, chaves_canonicas
 from .pasta import UNIDADES, abrir_pasta, juntar_do_banco
 
 if TYPE_CHECKING:
@@ -54,16 +54,6 @@ class Chamada(NamedTuple):
 
 SEM_CHAMADA = Chamada("", "")
 """A :class:`Chamada` da coleta sem pasta de retomada, que não precisa dizer tribunal nem método."""
-
-
-@dataclass(frozen=True)
-class PaginaGravada:
-    """Resumo de uma unidade concluída (sem carregar os bytes da tabela)."""
-
-    n_itens: int | None
-    chaves: tuple[Hashable, ...]
-    motivo: str | None = None
-    cursor: object = None
 
 
 @dataclass(frozen=True, kw_only=True)

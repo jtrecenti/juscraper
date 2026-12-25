@@ -13,26 +13,17 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Generic, TypeVar
 
-from tqdm import tqdm
-
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import IntervaloDeDatas, partir_em
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
-    ExtrasDaUnidade,
     levantar_coleta_parcial,
     mensagem_de_coleta_parcial,
 )
-from juscraper.utils.pagination.chaves import ChavesDaDivisao, chave_da_janela, chaves_canonicas
-from juscraper.utils.pagination.repasse import (
-    PassadasDoRepasse,
-    TarefaDePagina,
-    avisar_o_que_faltou,
-    repassar,
-    repasse_pendente,
-)
+from juscraper.utils.pagination.chaves import ChavesDaDivisao, chave_da_janela
+from juscraper.utils.pagination.repasse import PassadasPelasPaginas, Repasse, repasse_pendente
 
 from .avisos import DiaCortado, FaltaNoDia, anunciar_divisao, aviso_dos_dias_cortados, aviso_dos_fora_das_listas
 from .busca import BuscaComTeto, ForaDasListas, JanelaDaColeta
@@ -40,7 +31,6 @@ from .listas import Anotacao, Lista, ListaEmCurso, listas_do_indice
 
 if TYPE_CHECKING:
     from juscraper.utils.pagination import Retomada
-    from juscraper.utils.pagination.retomada import PaginaGravada
 
 _Pagina = TypeVar("_Pagina")
 
@@ -50,46 +40,6 @@ class RespostaInesperadaDaDivisaoError(RuntimeError):
 
     Sem esta trava, a divisão desceria até cada dia do intervalo, baixando o teto inteiro em todos.
     """
-
-
-def pedir_com_pausa(
-    intervalo: IntervaloEntrePedidos, sleep_time: float, buscar: Callable[[int], _Pagina], pagina: int
-) -> _Pagina:
-    """A ``pagina`` de ``buscar``, a ``sleep_time`` ou mais do fim do pedido anterior (``PedirDaColeta``)."""
-    with intervalo.pedido(sleep_time):
-        return buscar(pagina)
-
-
-def intervalo_com_primeira(primeira: object) -> IntervaloEntrePedidos:
-    """O intervalo entre pedidos da coleta; a ``primeira`` já baixada por quem chamou conta como o último pedido."""
-    intervalo = IntervaloEntrePedidos()
-    if primeira is not None:
-        intervalo.marcar_pedido()
-    return intervalo
-
-
-@dataclass
-class _Aberta(Generic[_Pagina]):
-    """A lista de uma janela em download: o que cada passada dela repete e as chaves que as passadas viram.
-
-    ``repassa`` diz se ela tem passadas extras (:meth:`_Coleta._repassa`), e ``gravadas``, as páginas dela que a
-    pasta já tinha ao abri-la: as que as passadas desta sessão gravam têm outros números.
-    """
-
-    janela: IntervaloDeDatas
-    parte: str
-    buscar: Callable[[int], _Pagina]
-    total: int
-    n_pags: int
-    repassa: bool
-    gravadas: dict[int, PaginaGravada]
-    passadas: PassadasDoRepasse = field(default_factory=PassadasDoRepasse)
-
-    def conferencia(self, busca: BuscaComTeto[_Pagina]) -> ConferenciaDePaginas:
-        """A conferência de uma passada pelas páginas da lista."""
-        return ConferenciaDePaginas(
-            busca.tribunal, n_pags=self.n_pags, n_resultados=self.total, resultados_por_pagina=busca.por_pagina,
-        )
 
 
 @dataclass(frozen=True)
@@ -198,7 +148,7 @@ def baixar_dividindo_por_data(
             página baixada.
     """
     fixado = _data(retomada.fixar_fim(fim or hoje().isoformat())) if retomada is not None else None
-    coleta = _Coleta(busca, retomada, fixado, intervalo_com_primeira(primeira))
+    coleta = _Coleta(busca, retomada, fixado, IntervaloEntrePedidos.depois_de(primeira))
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     with coleta.avisando_dias_cortados():
         while pendentes:
@@ -277,7 +227,7 @@ class _Coleta(Generic[_Pagina]):
         levantar_coleta_parcial(busca.parse, self.baixadas, exc, mensagem, falhas=falhas)
 
     def _pedir(self, buscar: Callable[[int], _Pagina], pagina: int) -> _Pagina:
-        return pedir_com_pausa(self.intervalo, self.busca.sleep_time, buscar, pagina)
+        return self.intervalo.pedir(self.busca.sleep_time, buscar, pagina)
 
     def visitar(self, janela: IntervaloDeDatas, primeira: _Pagina | None) -> list[IntervaloDeDatas]:
         """Reaproveita uma janela completa ou partida. Só a nova ou incompleta precisa de contagem."""
@@ -441,7 +391,7 @@ class _Coleta(Generic[_Pagina]):
         """Soma a lista já completa na pasta, com o total e as chaves, como se baixada agora."""
         total, chaves = completa
         self.soma_das_listas += total
-        self.chaves.atuais.update(chaves)
+        self.chaves.registrar(0, chaves)
         self._cortar_lista(janela, total, rotulo)
 
     def _fora(self, janela: IntervaloDeDatas, fora: list[ForaDasListas]) -> None:
@@ -538,69 +488,36 @@ class _Coleta(Generic[_Pagina]):
     def _baixar_lista(
         self, janela: IntervaloDeDatas, parte: str, buscar: Callable[[int], _Pagina], primeira: _Pagina, total: int
     ) -> None:
-        """Confere as páginas antes de remover repetições, inclusive contra as já gravadas."""
-        busca = self.busca
+        """Baixa as páginas da lista ao alcance do portal que a pasta ainda não tem, e as passadas extras dela."""
+        busca, retomada = self.busca, self.retomada
         self.soma_das_listas += total
-        gravadas = {} if self.retomada is None else self.retomada.gravadas(parte)
+        gravadas = {} if retomada is None else retomada.gravadas(parte)
         n_pags = busca.paginas_ao_alcance(total)
-        lista = _Aberta(janela, parte, buscar, total, n_pags, self._repassa(total), gravadas)
-        conferencia = lista.conferencia(busca)
-        lista.passadas.semear(gravadas, lista.n_pags)
-        for pagina, gravada in gravadas.items():
-            if pagina <= lista.n_pags:
-                conferencia.registrar(pagina, gravada.chaves)
-            self.chaves.atuais.update(gravada.chaves)
+        inicio, fim = janela
+        lista = PassadasPelasPaginas(
+            pedir=functools.partial(self._pedir, buscar),
+            conferencia=ConferenciaDePaginas(
+                busca.tribunal, n_pags=n_pags, n_resultados=total, resultados_por_pagina=busca.por_pagina
+            ),
+            itens_da_pagina=busca.itens_da_pagina,
+            ler=busca.parse,
+            baixadas=self.baixadas,
+            retomada=retomada,
+            parte=parte,
+            gravadas=gravadas,
+            repasse=Repasse(busca.repassadas if self._repassa(total) else 0, busca.itens, busca.aviso_do_repasse),
+            chaves=self.chaves,
+            onde=f"a janela de {inicio} a {fim}",
+            datas="" if inicio is None or fim is None else f" ({inicio} a {fim})",
+        )
         # Em memória a página vazia faz parte do resultado. Na pasta basta registrar o total zero.
-        ultima = max(1, lista.n_pags) if self.retomada is None else lista.n_pags
-        faltam = [pagina for pagina in range(1, ultima + 1) if pagina not in gravadas]
-        self._baixar_passada(lista, 0, faltam, conferencia, primeira)
-        if lista.repassa and lista.n_pags:
-            feitas = repassar(lista.passadas, total, busca.repassadas, functools.partial(self._passar, lista))
-            onde = f"{busca.tribunal}: a janela de {janela[0]} a {janela[1]}"
-            avisar_o_que_faltou(onde, total, lista.passadas, feitas, busca.aviso_do_repasse)
+        ultima = max(1, n_pags) if retomada is None else n_pags
+        lista.baixar([pagina for pagina in range(1, ultima + 1) if pagina not in gravadas], {1: primeira})
 
     def _repassa(self, total: int) -> bool:
         """Se a janela de ``total`` resultados é repassada (``busca.repassadas``, sem listas, dentro do alcance)."""
         busca = self.busca
         return bool(busca.repassadas) and busca.listas_da_janela is None and not busca.passa_do_alcance(total)
-
-    def _passar(self, lista: _Aberta[_Pagina], passada: int) -> None:
-        """Uma passada extra da lista (:func:`~juscraper.utils.pagination.repasse.repassar`), sem as já gravadas."""
-        faltam = [p for p in range(1, lista.n_pags + 1) if passada * lista.n_pags + p not in lista.gravadas]
-        self._baixar_passada(lista, passada, faltam, lista.conferencia(self.busca), None)
-
-    def _baixar_passada(
-        self, lista: _Aberta[_Pagina], passada: int, faltam: list[int], conferencia: ConferenciaDePaginas,
-        primeira: _Pagina | None,
-    ) -> None:
-        """Baixa e guarda as páginas ``faltam`` da ``passada``; a página 1 da primeira passada é a ``primeira``.
-
-        As passadas extras pedem a página 1 de novo (``primeira=None``).
-        """
-        inicio, fim = lista.janela
-        datas = "" if inicio is None or fim is None else f" ({inicio} a {fim})"
-        descricao = f"Baixando páginas {self.busca.tribunal}{datas}" + (f" (passada {passada + 1})" if passada else "")
-        for pagina in tqdm(faltam, desc=descricao, disable=len(faltam) <= 1):
-            conteudo = primeira if pagina == 1 and primeira is not None else self._pedir(lista.buscar, pagina)
-            tarefa = TarefaDePagina(pagina, passada, conferencia, passada * lista.n_pags + pagina)
-            self._guardar_pagina(lista, conteudo, tarefa)
-
-    def _guardar_pagina(self, lista: _Aberta[_Pagina], conteudo: _Pagina, tarefa: TarefaDePagina) -> None:
-        busca = self.busca
-        lidos = busca.itens_da_pagina(conteudo)
-        if self.retomada is not None:
-            lidos = chaves_canonicas(lidos)
-        tarefa.conferencia.conferir_itens(tarefa.pagina, lidos)
-        if lidos is not None:
-            manter = lista.passadas.registrar(tarefa.passada, lidos[1])
-            if (itens := busca.itens(conteudo)) is not None:
-                self.chaves.filtrar(itens, lidos[1], manter if lista.repassa else None)
-        if self.retomada is None:
-            self.baixadas.append(conteudo)
-        else:
-            self.retomada.gravar(
-                tarefa.numero, busca.parse([conteudo]), lidos, extras=ExtrasDaUnidade(janela=lista.parte)
-            )
 
 
 def _conferir_datas(busca: BuscaComTeto[_Pagina], janela: IntervaloDeDatas, primeira: _Pagina) -> None:

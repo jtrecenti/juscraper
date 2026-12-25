@@ -31,7 +31,7 @@ from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.repasse import Repasse
 
 from .busca import BuscaComTeto, JanelaDaColeta, ListasDaJanela
-from .coleta import baixar_dividindo_por_data, intervalo_com_primeira, pedir_com_pausa
+from .coleta import baixar_dividindo_por_data
 from .listas import Lista, listas_do_indice
 
 if TYPE_CHECKING:
@@ -95,10 +95,9 @@ def baixar_com_teto(
         return decidida
 
     buscar = functools.partial(busca.buscar, inicio, fim)
-    intervalo = intervalo_com_primeira(primeira)
+    intervalo = IntervaloEntrePedidos.depois_de(primeira)
     dividir = paginas is None and opcoes.auto_chunk
-    if (teto := busca.teto_do_laco) is not None:  # antes de qualquer pedido, também o da página 1 das listas
-        recusar_alem_do_teto(paginas, teto, tribunal=busca.tribunal)
+    recusar_alem_do_teto(paginas, busca.teto_do_laco, tribunal=busca.tribunal)  # antes de pedir a página 1 das listas
     if not dividir and not _le_listas(busca, paginas, primeira):
         return _LacoComum(busca, paginas, intervalo).baixar_lista(buscar, primeira, retomada)
     if primeira is None:
@@ -141,7 +140,7 @@ def _listas_da_busca(
     """As listas que ``busca.listas_da_janela`` lê na página 1 da busca sem divisão; ``None`` sem gancho ou lista."""
     if busca.listas_da_janela is None:
         return None
-    pedir = functools.partial(pedir_com_pausa, intervalo, busca.sleep_time)
+    pedir = functools.partial(intervalo.pedir, busca.sleep_time)
     return busca.listas_da_janela(primeira, JanelaDaColeta(None, pedir))
 
 
@@ -155,7 +154,7 @@ def _abrir_busca(
     divisão (``dividir``), a falha sobe como veio, como antes da escolha.
     """
     try:
-        return pedir_com_pausa(intervalo, busca.sleep_time, buscar, 1)
+        return intervalo.pedir(busca.sleep_time, buscar, 1)
     except Exception as exc:
         if retomada is not None and not dividir:
             retomada.levantar_parcial(exc, lambda: busca.parse([]))
@@ -280,7 +279,7 @@ class _LacoComum(Generic[_Pagina]):
 
         pagina = 1
         try:
-            primeira = pedir_com_pausa(self.intervalo, busca.sleep_time, lista.buscar, 1)
+            primeira = self.intervalo.pedir(busca.sleep_time, lista.buscar, 1)
             lida = self._contagem(primeira)
             pagina = menor_pagina(self.paginas)
             return self.baixar_lista(lista.buscar, primeira, parte, parcial if varias else None, lida)
