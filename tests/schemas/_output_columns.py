@@ -604,18 +604,22 @@ def _parser(tribunal: str, endpoint: str, leitura: Leitura) -> Callable[..., Any
     return leitura.parser or getattr(jus.scraper(tribunal), f"{endpoint}_parse")
 
 
-def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
-    """Arquivo de sample -> o que o parser do endpoint devolve para ele.
+#: Troca o texto da entrada do parser, a tupla de argumentos que a leitura monta do sample.
+Troca = Callable[[tuple], tuple]
+
+
+def resultados_lidos(tribunal: str, endpoint: str, *, trocar: Troca | None = None) -> dict[str, Any]:
+    """Arquivo de sample -> o que o parser do endpoint devolve para ele, com a entrada por ``trocar``, se houver.
 
     Sem cache: o mutmut liga ao parser só o teste que o chamou na coleta, e o
     teste que lesse o resultado guardado por outro não rodaria contra os mutantes
     do parser.
     """
     arquivos = _arquivos(tribunal, endpoint, LEITURAS[(tribunal, endpoint)])
-    return {arquivo.name: resultado_lido(tribunal, endpoint, arquivo) for arquivo in arquivos}
+    return {arquivo.name: resultado_lido(tribunal, endpoint, arquivo, trocar=trocar) for arquivo in arquivos}
 
 
-def resultado_lido(tribunal: str, endpoint: str, arquivo: Path | str) -> Any:
+def resultado_lido(tribunal: str, endpoint: str, arquivo: Path | str, *, trocar: Troca | None = None) -> Any:
     """O que o parser do endpoint devolve para um sample, pelo caminho ou pelo nome do arquivo na pasta."""
     leitura = LEITURAS[(tribunal, endpoint)]
     arquivo = _pasta(tribunal, endpoint, leitura) / arquivo
@@ -626,7 +630,8 @@ def resultado_lido(tribunal: str, endpoint: str, arquivo: Path | str) -> Any:
         warnings.filterwarnings("ignore", r".*\(s\) (de \w+ )?falharam", UserWarning)
         warnings.filterwarnings("ignore", r".*não traz as movimentações", UserWarning)
         try:
-            return _parser(tribunal, endpoint, leitura)(*leitura.entrada(arquivo))
+            entrada = leitura.entrada(arquivo)
+            return _parser(tribunal, endpoint, leitura)(*(trocar(entrada) if trocar else entrada))
         except Exception as erro:  # noqa: BLE001 - a mensagem pede ignorar com motivo ou corrigir a leitura
             pytest.fail(
                 f"{tribunal}.{endpoint}: o parser não leu {arquivo.relative_to(TESTS)} "

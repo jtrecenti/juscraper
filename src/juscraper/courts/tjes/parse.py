@@ -7,7 +7,6 @@ from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
 from juscraper.core.tabelas import (
     coerce_iso_date_and_datetime_columns,
     coerce_iso_date_columns,
-    normalizar_colunas_texto,
 )
 
 DEFAULT_CORE: Final = "pje2g"
@@ -227,7 +226,6 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
     # ``dt_juntada`` traz a hora; as datas dos cores legados são só a meia-noite de Brasília.
     coerce_iso_date_and_datetime_columns(df, ["dt_juntada"])
     coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
-    normalizar_colunas_texto(df, ["ementa", "acordao", "inteiro_teor"])
     return df
 
 

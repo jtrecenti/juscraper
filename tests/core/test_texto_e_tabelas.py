@@ -19,7 +19,7 @@ from juscraper.common.texto import (
 from juscraper.core.tabelas import (
     coerce_iso_date_columns,
     juntar_tabelas,
-    normalizar_colunas_texto,
+    limpar_textos,
     tabela,
 )
 
@@ -163,14 +163,30 @@ class TestNormalizarTexto:
         assert normalizar_texto(valor) is valor
 
 
-class TestNormalizarColunasTexto:
-    def test_normaliza_so_as_colunas_pedidas(self):
-        df = pd.DataFrame({"ementa": ["a\xa0b\r\nc", None], "conteudo_html": ["<p>a\r\n</p>", "x\xa0y"]})
-        out = normalizar_colunas_texto(df, ["ementa", "inexistente"])
-        assert out is df
-        assert df["ementa"].iloc[0] == "a b\nc"
-        assert pd.isna(df["ementa"].iloc[1])
-        assert df["conteudo_html"].tolist() == ["<p>a\r\n</p>", "x\xa0y"]
+class TestLimparTextos:
+    def test_limpa_todo_texto_menos_o_das_colunas_cruas(self):
+        partes = [{"nome": "a\xa0b", "nome_html": "a\xa0b"}]
+        df = pd.DataFrame({
+            "ementa": ["a\xa0\x96\r\nc", None], "conteudo_html": ["<p>a\r\n</p>", "x\xa0y"],
+            "partes": [partes, []], "n": [1, 2],
+        })
+        recebida = df.copy(deep=True)
+
+        limpa = limpar_textos(df)
+
+        assert limpa["ementa"].dropna().tolist() == ["a –\nc"]
+        assert limpa["conteudo_html"].tolist() == ["<p>a\r\n</p>", "x\xa0y"]
+        assert limpa["partes"].tolist() == [[{"nome": "a b", "nome_html": "a\xa0b"}], []]
+        pd.testing.assert_frame_equal(df, recebida)
+        assert partes == [{"nome": "a\xa0b", "nome_html": "a\xa0b"}]
+
+    def test_sem_nada_a_trocar_volta_a_mesma_tabela(self):
+        df = pd.DataFrame({"ementa": ["a\nb", None], "partes": [[{"nome": "a"}], None]})
+        assert limpar_textos(df) is df
+
+    def test_colunas_de_mesmo_nome(self):
+        df = pd.DataFrame([["a\xa0b", "c\xa0d"]], columns=["x", "x"])
+        assert limpar_textos(df).iloc[0].tolist() == ["a b", "c d"]
 
 
 class TestHtmlParaTexto:
@@ -274,13 +290,17 @@ class TestTextoEmLinhas:
 
     @pytest.mark.parametrize(
         "separador",
-        ["\u2028", "\u2029", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85"],
-        ids=["linha-unicode", "paragrafo-unicode", "vt", "ff", "fs", "gs", "rs", "nel"],
+        ["\u2028", "\u2029", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"],
+        ids=["linha-unicode", "paragrafo-unicode", "vt", "ff", "fs", "gs", "rs"],
     )
     def test_fim_de_linha_unicode_separa_paragrafos(self, separador):
         """Todo fim de linha do ``str.splitlines`` separa parágrafos; no ``str.split`` eles contariam como espaço."""
         assert texto_em_linhas(f"A.{separador}B.") == "A.\nB."
         assert texto_em_linhas(f"A. {separador} {separador} B.") == "A.\nB."
+
+    def test_reticencias_do_windows_1252_nao_separam(self):
+        r"""O ``\x85`` é "…" nos portais, embora o ``str.splitlines`` o tome por fim de linha."""
+        assert texto_em_linhas("art. 1\x85 e 2") == "art. 1… e 2"
 
     def test_no_html_o_fim_de_linha_unicode_segue_espaco(self):
         """No HTML, o navegador mostra ``\u2028`` e ``\u2029`` como espaço, e ``html_para_texto`` também."""
@@ -321,7 +341,7 @@ class TestControles:
         with pytest.raises(Exception, match="cannot be used in worksheets"):
             bruto.to_excel(tmp_path / "bruto.xlsx")
 
-        limpo = normalizar_colunas_texto(bruto.copy(), ["texto"])
+        limpo = limpar_textos(bruto)
         limpo.to_excel(tmp_path / "limpo.xlsx", index=False)
 
         assert pd.read_excel(tmp_path / "limpo.xlsx")["texto"].tolist() == limpo["texto"].tolist()
@@ -396,10 +416,10 @@ def test_juntar_tabelas_renumera_o_indice():
         ("1Âº SGT. ROBSON ROGÃ©RIO", "1º SGT. ROBSON ROGéRIO"),
         ("MATHEUS GALVÃ\x83O", "MATHEUS GALVÃO"),
         ("COMUNICAÃ‡ÃƒO", "COMUNICAÇÃO"),
-        # Texto sem mojibake fica como veio, inclusive o "Ã" legítimo e o C1 solto.
+        # Texto sem mojibake fica como veio, inclusive o "Ã" legítimo; o C1 solto sai traduzido.
         ("SÃO PAULO", "SÃO PAULO"),
         ("IRMÃ DE CARIDADE", "IRMÃ DE CARIDADE"),
-        ("ALÍNEA \x93C\x94", "ALÍNEA \x93C\x94"),
+        ("ALÍNEA \x93C\x94", "ALÍNEA “C”"),
         # "Ã" legítimo no fim da palavra, antes de espaço sem quebra, aspas ou reticências; com letra depois, é o "Ô".
         ("IRMÃ\xa0DE", "IRMÃ\xa0DE"),
         ("“MAÇÔ", "“MAÇÔ"),

@@ -360,8 +360,8 @@ def texto_em_linhas(texto: str | None) -> str | None:
     não apaga o que parece tag (``<https://...>``, ``x<y e z>w``) nem decodifica
     entidades (``&sect``). Os parágrafos se separam em todo fim de linha do
     ``str.splitlines``: ``\n``, ``\r\n``, ``\r``, os separadores de linha e de
-    parágrafo do Unicode (``\u2028``, ``\u2029``), ``\x0b``, ``\x0c``,
-    ``\x1c`` a ``\x1e`` e ``\x85``. No HTML, o navegador os mostra como espaço,
+    parágrafo do Unicode (``\u2028``, ``\u2029``), ``\x0b``, ``\x0c`` e
+    ``\x1c`` a ``\x1e``. No HTML, o navegador os mostra como espaço,
     e :func:`html_para_texto` também.
 
     Args:
@@ -376,7 +376,8 @@ def texto_em_linhas(texto: str | None) -> str | None:
     """
     if not texto:
         return texto
-    return "\n".join(_linhas(texto.splitlines()))
+    # O C1 antes: para o ``splitlines``, o ``\x85`` (as reticências do windows-1252) é fim de linha.
+    return "\n".join(_linhas(traduzir_c1_cp1252(texto).splitlines()))
 
 
 def _linhas(partes: Iterable[str]) -> list[str]:
@@ -463,6 +464,7 @@ def desfazer_mojibake(texto: str) -> str:
     pegar o texto misto, e repete até nada mudar (texto convertido mais de uma
     vez). Só caracteres de dois bytes; o "Ã" legítimo no fim da palavra
     (``"IRMÃ\xa0DE"``) fica, e a caixa não é adivinhada (``"ROGÃ©RIO"`` vira ``"ROGéRIO"``).
+    O controle C1 que sobra sem par sai por :func:`traduzir_c1_cp1252`.
 
     Examples: Exemplo
         >>> desfazer_mojibake("IntimaÃ§Ã£o do Ã³rgÃ£o")
@@ -473,7 +475,7 @@ def desfazer_mojibake(texto: str) -> str:
     # Cada troca encurta o texto (dois caracteres viram um), e o laço para quando nada mais muda.
     while (novo := _PAR_MOJIBAKE.sub(_desfazer_par, texto)) != texto:
         texto = novo
-    return texto
+    return traduzir_c1_cp1252(texto)
 
 
 def traduzir_c1_cp1252(texto: str) -> str:
@@ -496,15 +498,20 @@ def normalizar_texto(texto: object) -> object: ...
 def normalizar_texto(texto: object) -> object:
     r"""Normaliza fins de linha, espaço não separável, caracteres invisíveis e de controle.
 
-    Troca por ``\n`` o ``\r\n``, o ``\r``, o ``\f`` (a quebra de página do PDF) e o
-    ``\x0b`` (a de linha do Word), e ``\xa0`` por espaço, e remove ``\xad``, os
+    A fachada dos raspadores a aplica a toda tabela que sai
+    (:func:`~juscraper.core.tabelas.limpar_textos`); o parser só a chama quando
+    precisa do texto limpo para o ler. Traduz os controles C1
+    (:func:`traduzir_c1_cp1252`), troca por ``\n`` o ``\r\n``, o ``\r``, o ``\f``
+    (a quebra de página do PDF) e o ``\x0b`` (a de linha do Word), e ``\xa0`` por espaço, e remove ``\xad``, os
     caracteres de largura zero e os demais controles C0, que o
     ``DataFrame.to_excel`` recusa; o ``\t`` fica. Não colapsa espaços nem junta
-    linhas. Para texto corrido; colunas ``*_html`` e ``*_rtf`` ficam como vieram.
+    linhas.
     O que não for ``str`` volta sem alteração.
     """
-    if not isinstance(texto, str):
+    # Tudo o que a função troca conta como não imprimível: o ``isprintable`` poupa o resto no texto curto e limpo.
+    if not isinstance(texto, str) or texto.isprintable():
         return texto
+    texto = traduzir_c1_cp1252(texto)
     texto = _CONTROLES_RE.sub("", texto).replace("\f", "\n").replace("\x0b", "\n")
     texto = texto.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
     # ``replace`` em sequência sai bem mais barato que ``translate`` em texto

@@ -22,7 +22,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from ...common.caminhos import ler_arquivo_ou_pasta
-from ...common.texto import normalizar_texto, para_ascii, traduzir_c1_cp1252
+from ...common.texto import para_ascii
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
@@ -284,28 +284,6 @@ def _normalize_key(label: str) -> str:
     return _TYPO_FIXES.get(key, key)
 
 
-def _read_html(path: str | Path) -> str:
-    r"""Lê o HTML salvo com os caracteres do windows-1252.
-
-    O eSAJ declara iso-8859-1, mas manda windows-1252: o travessão "–" chega
-    como o byte 0x96, que o latin-1 lê como o controle U+0096, e
-    :func:`~juscraper.common.texto.traduzir_c1_cp1252` o devolve.
-
-    O ``\r\n`` das respostas do eSAJ sai do texto em :func:`normalizar_texto`,
-    aplicada à ementa e aos demais campos.
-    """
-    return _texto_do_html(Path(path).read_bytes())
-
-
-def _texto_do_html(raw: bytes) -> str:
-    """Os bytes da página em texto: UTF-8, ou latin1 com os caracteres do windows-1252 (:func:`_read_html`)."""
-    try:
-        texto = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        texto = raw.decode("latin1")
-    return traduzir_c1_cp1252(texto)
-
-
 def _extract_process_metadata(details_table: HtmlElement, data: dict) -> None:
     process_link = css_first(details_table, "a.esajLinkLogin.downloadEmenta")
     if process_link is None:
@@ -326,13 +304,13 @@ def _extract_ementa(detail_row: HtmlElement) -> str:
     divs = css_select(detail_row, 'div[align="justify"]')
     ocultas = [div for div in divs if "display: none" in (div.get("style") or "")]
     fonte = ocultas[0] if ocultas else divs[0] if divs else detail_row
-    text = normalizar_texto(element_text(fonte, " ", strip=True))
+    text = element_text(fonte, " ", strip=True)
     return text.removeprefix("Ementa:").strip()
 
 
 def _extract_labeled_value(detail_row: HtmlElement, label: str) -> tuple[str, str] | None:
     full_text = element_text(detail_row, " ", strip=True)
-    value = normalizar_texto(full_text.replace(label, "", 1).strip().lstrip(":").strip())
+    value = full_text.replace(label, "", 1).strip().lstrip(":").strip()
     key = _normalize_key(label)
     if key == "outros_numeros":
         return None
@@ -430,7 +408,7 @@ def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
 
 
 def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
-    return _parse_html(_read_html(path))
+    return _parse_html(Path(path).read_bytes())
 
 
 def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
@@ -440,7 +418,7 @@ def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
     :meth:`~juscraper.courts._esaj.base.EsajSearchScraper.cjsg_parse` da
     página salva em disco, que é o texto em latin1.
     """
-    tabelas = [_parse_html(_texto_do_html(pagina.encode("latin1"))) for pagina in paginas]
+    tabelas = [_parse_html(pagina.encode("latin1")) for pagina in paginas]
     return juntar_tabelas(tabelas, pd.DataFrame(columns=_COLUNAS_CJSG))
 
 
@@ -450,7 +428,7 @@ def _tipo_decisao(doc: HtmlElement) -> TipoDecisao | None:
     return _TIPO_POR_ABA.get(abas.pop()) if len(abas) == 1 else None
 
 
-def _parse_html(content: str) -> pd.DataFrame:
+def _parse_html(content: bytes) -> pd.DataFrame:
     doc = parse_html(content)
     tipo_decisao = _tipo_decisao(doc)
     processos: list[dict] = []

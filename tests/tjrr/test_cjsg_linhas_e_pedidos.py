@@ -22,6 +22,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import parse_html
+from juscraper.core.tabelas import limpar_textos
 from juscraper.courts.tjrr.download import _classes, _datatables_with_pages, _extract_cdata
 from juscraper.courts.tjrr.parse import cjsg_parse_manager
 from tests._helpers import (
@@ -127,7 +128,7 @@ def test_linha_inteira_com_ementa_e_segredo_de_justica():
 
 def test_ementa_sai_sem_espaco_nao_separavel():
     r"""A ementa do documento 1 de step_02_search.html vem com espaço não separável (``\xa0``), que sai como espaço."""
-    df = cjsg_parse_manager([load_sample("tjrr", "cjsg/step_02_search.html")])
+    df = limpar_textos(cjsg_parse_manager([load_sample("tjrr", "cjsg/step_02_search.html")]))
     ementa = str(df.loc[0, "ementa"])
 
     assert ementa.startswith("DIREITO DO CONSUMIDOR E DIREITO BANCÁRIO. APELAÇÃO CÍVEL. EMPRÉSTIMO CONSIGNADO.")

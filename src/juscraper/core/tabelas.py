@@ -1,4 +1,4 @@
-"""Tabelas de saída (``pandas``): montar, juntar e coagir colunas de data e de texto.
+"""Tabelas de saída (``pandas``): montar, juntar, coagir colunas de data e limpar o texto.
 
 ``coerce_br_date_columns`` é o único conversor aceito em ``src/`` para a coluna
 ``DD/MM/AAAA`` (ver ``tests/core/test_datas_br.py``). ``coerce_iso_date_columns``
@@ -162,12 +162,58 @@ def coerce_iso_date_and_datetime_columns(df: pd.DataFrame, cols: list[str]) -> p
     return _separar_data_e_hora(df, cols, ler_data_e_hora_iso)
 
 
-def normalizar_colunas_texto(df: pd.DataFrame, colunas: Iterable[str]) -> pd.DataFrame:
-    """Aplica :func:`normalizar_texto` às ``colunas`` de ``df``; mutação in-place + retorno, ausentes ignoradas."""
-    for coluna in colunas:
-        if coluna in df.columns:
-            df[coluna] = df[coluna].map(normalizar_texto)
-    return df
+COLUNA_CRUA = re.compile(
+    r"html|.+_html|.+_rtf|_raw\w*"  # o HTML, o RTF e o JSON como o portal os manda
+    r"|documento_text"  # TJRS: o documento em base64
+    # Falcão: HTML com o nome da API
+    r"|conteudoDecisao|conteudoDocumento|textoAcordao|textoRecursoRevista|textoSentenca"
+    r"|file_path|caminho_\w+"  # caminho no disco do usuário: trocado, não abriria o arquivo
+)
+"""A coluna, ou a chave de dicionário numa célula, que :func:`limpar_textos` deixa como veio, em ``fullmatch``.
+
+Ver "Texto na saída" no ``CONTRIBUTING.md``.
+"""
+
+
+def _celula_limpa(valor: object) -> object:
+    """A célula por :func:`normalizar_texto`, também dentro de listas e dicionários; sem nada a trocar, a própria."""
+    if isinstance(valor, list):
+        itens = [_celula_limpa(item) for item in valor]
+        return itens if _algum_trocado(itens, valor) else valor
+    if isinstance(valor, dict):
+        campos = {chave: item if _e_crua(chave) else _celula_limpa(item) for chave, item in valor.items()}
+        return campos if _algum_trocado(campos.values(), valor.values()) else valor
+    return normalizar_texto(valor)
+
+
+def _e_crua(nome: object) -> bool:
+    return isinstance(nome, str) and COLUNA_CRUA.fullmatch(nome) is not None
+
+
+def _algum_trocado(novos: Iterable[object], antigos: Iterable[object]) -> bool:
+    return any(novo is not antigo for novo, antigo in zip(novos, antigos, strict=True))
+
+
+def limpar_textos(df: pd.DataFrame) -> pd.DataFrame:
+    """``df`` com todo texto por :func:`normalizar_texto`, menos o das colunas de :data:`COLUNA_CRUA`.
+
+    A fachada dos raspadores (``core/base.py``) a aplica à tabela de todo
+    método público, e nenhum parser precisa lembrar dela. A tabela recebida não
+    muda; sem nada a trocar, volta ela mesma.
+    """
+    limpa = df
+    for posicao, nome in enumerate(df.columns):
+        coluna = df.iloc[:, posicao]
+        de_texto = pd.api.types.is_object_dtype(coluna.dtype) or isinstance(coluna.dtype, pd.StringDtype)
+        if not de_texto or _e_crua(nome):
+            continue
+        valores = coluna.tolist()
+        limpos = [_celula_limpa(valor) for valor in valores]
+        if _algum_trocado(limpos, valores):
+            limpa = df.copy(deep=False) if limpa is df else limpa
+            # Os stubs do pandas não listam ``Series`` em ``isetitem``, que a aceita.
+            limpa.isetitem(posicao, pd.Series(limpos, index=df.index, dtype=coluna.dtype))  # type: ignore[arg-type]
+    return limpa
 
 
 def tabela(linhas: list[dict], colunas: Iterable[str]) -> pd.DataFrame:

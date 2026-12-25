@@ -44,6 +44,7 @@ from urllib3.exceptions import ProtocolError
 from juscraper import _classe
 from juscraper.common.cnj import cnj_da_entrada
 from juscraper.common.datas import FUSO_DE_BRASILIA
+from juscraper.common.texto import traduzir_c1_cp1252
 from juscraper.core import token_no_navegador
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.tabelas import _coluna_da_hora
@@ -169,7 +170,7 @@ def leituras_do_corpo(mocker: Any, corpo: bytes, encoding: str) -> list[str | by
     """
     original = lxml.html.document_fromstring
     texto = corpo.decode(encoding)
-    alvo_utf8 = texto.replace("\x00", "").encode("utf-8")
+    alvo_utf8 = traduzir_c1_cp1252(texto).replace("\x00", "").encode("utf-8")
     leituras: list[str | bytes] = []
 
     def contar(markup: Any, *args: Any, **kwargs: Any) -> Any:

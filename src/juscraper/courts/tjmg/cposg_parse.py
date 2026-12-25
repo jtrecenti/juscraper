@@ -127,14 +127,14 @@ def _parse_advogados(content_td: HtmlElement) -> list[dict]:
         ):
             continue
         oab = element_text(tds[0], strip=True) or None
-        nome = re.sub(r"^-\s*", "", element_text(tds[1], " ", strip=True).replace("\xa0", " ")).strip()
+        nome = re.sub(r"^-\s*", "", element_text(tds[1], " ", strip=True))
         if oab is not None or nome:
             advogados.append({"oab": oab, "nome": nome})
     return advogados
 
 
 def _parse_parte(label_td: HtmlElement, content_td: HtmlElement) -> dict:
-    tipo = element_text(label_td, " ", strip=True).replace("\xa0", " ").strip().rstrip(":").strip()
+    tipo = element_text(label_td, " ", strip=True).rstrip(":").strip()
     tipo = re.sub(r"\s*\(.*?\)", "", tipo).strip()
     advogados = _parse_advogados(content_td)
     for table in list(content_td.iter("table")):

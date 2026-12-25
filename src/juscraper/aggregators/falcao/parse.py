@@ -17,7 +17,7 @@ from typing import Any
 import pandas as pd
 
 from ...common.datas import ler_data_br
-from ...common.texto import html_para_texto, normalizar_texto
+from ...common.texto import html_para_texto
 from ...core.tabelas import coerce_br_date_columns, tabela
 from ...utils.pagination import RespostaJson
 
@@ -63,17 +63,6 @@ _CAMPOS_INTEIRO_TEOR: dict[str, str] = {
 # Parte dos acórdãos do TST vem com o HTML dentro de ``<![CDATA[...]]>`` (visto em 24/12/2026), que
 # ``html_para_texto`` deixaria no começo e no fim do texto.
 _CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
-
-# Campos brutos de texto corrido, que chegam com ``\r\n``. Os de HTML
-# (``textoAcordao``, ``conteudoDecisao``, ``conteudoDocumento``...) ficam como
-# vêm; o texto inteiro deles sai em ``inteiro_teor``.
-_CAMPOS_TEXTO: tuple[str, ...] = (
-    "textoAcordaoMerito",
-    "textoDecisaoAdmissao",
-    "textoDocumentoAnonim",
-    "textoEmentaAdmissao",
-    "textoEmentaMerito",
-)
 
 # Abreviacao do ``tipo`` de precedente usada na chave ``processo``. Tipo fora
 # do mapa entra na chave com o valor bruto do backend.
@@ -218,16 +207,12 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
 
 
 def _limpar_textos(doc: dict[str, Any], colecao: str) -> None:
-    """Põe em texto a ``ementa`` e o ``inteiro_teor`` da coleção, e normaliza os campos de texto corrido."""
+    """Põe em texto a ``ementa`` e o ``inteiro_teor`` da coleção."""
     if "ementa" in doc:
         doc["ementa"] = _texto_limpo(doc["ementa"])
 
     if campo_inteiro_teor := _CAMPOS_INTEIRO_TEOR.get(colecao):
         doc["inteiro_teor"] = _texto_limpo(doc.get(campo_inteiro_teor))
-
-    for campo in _CAMPOS_TEXTO:
-        if campo in doc:
-            doc[campo] = normalizar_texto(doc[campo])
 
 
 #: Colunas que :func:`parse_documentos` garante em toda linha, as da busca sem
