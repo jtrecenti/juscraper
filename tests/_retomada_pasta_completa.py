@@ -69,7 +69,7 @@ from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
 from tests.tjmg._helpers import MULTI as TJMG_MULTI
 from tests.tjmg._helpers import RESULTADO_URL as TJMG_RESULTADO_URL
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
-from tests.tjmg._helpers import add_captcha, add_cposg, add_dwr, add_form
+from tests.tjmg._helpers import add_captcha, add_cposg, add_dwr
 from tests.tjms import _cjpg_contract as tjms_cjpg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpb import _acordao_contract as tjpb_acordao
@@ -349,7 +349,6 @@ def _tjrj(_mocker) -> Chamada:
 def _tjmg(mocker) -> Chamada:
     """A busca sem data passa do teto e é dividida: a pasta completa tem janelas e avisos a repetir."""
     estado = _PortalTJMG(mocker, tjmg_download, TETO, HOJE)
-    add_form()
     add_captcha()
     add_dwr()
     responses.add_callback(responses.GET, TJMG_SEARCH_URL, callback=estado.responder)
@@ -610,7 +609,6 @@ def _datajud(_mocker) -> Chamada:
 
 
 def _tjmg_cjpg(_mocker) -> Chamada:
-    add_form()
     add_captcha()
     add_dwr()
     tjmg_decisoes.add_pagina("sentencas", 1, "cjpg/sentencas_page_01.html")

@@ -38,7 +38,7 @@ def _add_search(corpo: str, numero_registro: str) -> None:
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
-    """O GET que abre a sessão do captcha devolve a lista de outra busca, não o formulário."""
+    """O GET do formulário, de onde saem os códigos dos filtros, devolve a lista de outra busca."""
     mocker.patch("time.sleep")
     responses.add(
         responses.GET,
@@ -49,11 +49,11 @@ def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
     )
 
     with pytest.raises(PaginaInesperadaError, match="TJMG formulário de busca") as erro:
-        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1, relator="Newton Teixeira Carvalho")
 
     assert str(erro.value) == (
-        f"TJMG formulário de busca: a resposta de {FORM_URL} não é o formulário de busca de acórdãos: a sessão "
-        "aberta nele é a que valida o captcha."
+        f"TJMG formulário de busca: a resposta de {FORM_URL} não é o formulário de busca de acórdãos: os códigos "
+        "dos filtros saem dele."
     )
     assert erro.value.url == FORM_URL
     assert len(responses.calls) == 1
