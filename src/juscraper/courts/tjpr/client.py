@@ -59,7 +59,8 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
 
         Args:
             sleep_time: Pausa, em segundos, entre um pedido e outro ao
-                portal. São 2 por página de resultados.
+                portal. São 2 por página de resultados. O padrão, 1 s, trouxe
+                300 páginas seguidas sem bloqueio em 24/12/2026.
             download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
                 diretório temporário.
             politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca),

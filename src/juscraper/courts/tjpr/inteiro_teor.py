@@ -73,7 +73,8 @@ def conferir_bloqueio(resp: requests.Response) -> None:
     Em 24/12/2026, uns 60 pedidos em poucos minutos, parte em paralelo,
     levaram ao 403 em todo o portal. Ele ainda vinha 2 minutos depois, e
     não vinha mais depois de outros 8 sem pedidos; a mensagem padrão, de
-    aguardar alguns minutos, serve.
+    aguardar alguns minutos, serve. No mesmo dia, um por vez, com 1 s entre
+    eles, 601 pedidos em 19 minutos passaram.
     """
     if resp.status_code == 403 and resp.headers.get("Server", "").lower() == "cloudfront":
         raise BotChallengeBlockedError("TJPR", resp.url, bot_manager="CloudFront")
