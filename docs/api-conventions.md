@@ -1321,7 +1321,9 @@ sem as colunas novas: colete numa pasta nova.
 Nas decisões terminativas, nas súmulas e nas teses, `ementa` trazia o `resumo`
 (o trecho que a página mostra) quando o texto não tinha o rótulo "Ementa:", e a
 ementa de um precedente quando o rótulo era o de um julgado citado. Agora traz
-só a ementa da própria decisão, inteira, e sai `None` quando não há uma.
+só a ementa da própria decisão, inteira, e sai `None` quando não há uma, ou
+quando o texto foge das formas que o parser reconhece (1 de 75 decisões de uma
+conferência de 25/12/2026). O acórdão sem ementa no texto também sai `None`.
 `resumo` e `inteiro_teor` não mudam. Não há ciclo de deprecação: a coluna não
 tem como avisar quem a lê.
 

@@ -30,20 +30,22 @@ _TITULO = r"(?i:DECISÃO|JULGAMENTO)(?: (?i:TERMINATIVA|MONOCRÁTIC[AO]))+"
 # O rótulo ("EMENDA" é erro de digitação do portal) ou, sem ele, uma frase em maiúsculas com ponto ou travessão
 # ("DIREITO CIVIL. APELAÇÃO"). O bloco que segue dois-pontos é citação de precedente.
 _INICIO_DA_EMENTA = re.compile(
-    rf"(?:\A|(?<![:\s])\s{{2,}}(?:{_TITULO}\s+)*)(?:EMEN[TD]A|Ementa)\b[\s:.–-]*"
-    rf"|(?<![:\s])\s{{2,}}(?:{_TITULO}\s+)*(?!{_TITULO}|EMEN[TD]A\b)"
+    rf"(?:\A|(?<![:\s])\s{{2,}}(?:{_TITULO}:?\s+)*)(?:EMEN[TD]A|Ementa)\b[\s:.–-]*"
+    rf"|(?<![:\s])\s{{2,}}(?:{_TITULO}:?\s+)*(?!{_TITULO}|EMEN[TD]A\b)"
     r"(?=[A-ZÀ-Ú]{4,},?(?: [A-ZÀ-Ú/,-]+)*(?:\.| –) [A-Z\d])"
 )
-# O título, o relatório ou a frase que abre o corpo. "1. Trata-se" e "Caso em exame Trata-se" são itens da ementa.
+# O título, o relatório ou a frase que abre o corpo. O título seguido de outra palavra em maiúsculas é frase da
+# ementa ("DECISÃO MONOCRÁTICA MANTIDA"), e "Trata-se" só abre o corpo depois de um título ou da troca de bloco.
 _INICIO_DO_CORPO = re.compile(
-    rf"\s{{2,}}(?:{_TITULO}(?!\.)|DECISÃO(?=\s{{2,}})"
-    r"|(?:(?:[IVX]+|\d+)\s*[-–.]?\s*)?(?:DO )?(?i:RELAT(?:ÓRIO|O))\b(?!\.| [A-ZÀ-Ú]{2,}))"
-    rf"|(?<!\d\. )(?<!(?i:exame) )\b(?:{_TITULO}\s+)?(?:Vistos|Visto etc|(?:Trata|Cuida)m?-se)\b"
+    rf"\s{{2,}}(?:{_TITULO}|DECISÃO(?=\s{{2,}})|(?:(?:[IVX]+|\d+)\s*[-–.]?\s*)?(?:DO )?(?i:RELAT(?:ÓRIO|O))\b)"
+    r"(?!\.| (?!RELAT|VISTOS)[A-ZÀ-Ú]{2,})"
+    rf"|(?:{_TITULO}\s+)?\b(?:Vistos|VISTOS|Visto etc)\b"
+    rf"|(?:\s{{2,}}|(?:{_TITULO}|DECISÃO)\s+)(?i:(?:trata|cuida)m?(?:-se| os autos))\b"
 )
 
 
 def _ementa_propria(texto: str) -> str | None:
-    """A ementa da própria decisão, sem o rótulo; ``None`` quando o corpo vem antes dela ou não se acha onde acaba."""
+    """A ementa da própria decisão, sem o rótulo; ``None`` sem ela, ou quando não se reconhece onde ela acaba."""
     inicio = _INICIO_DA_EMENTA.search(texto)
     if not inicio or _INICIO_DO_CORPO.search(texto, 0, inicio.start()):
         return None

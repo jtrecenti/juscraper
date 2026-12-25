@@ -95,8 +95,8 @@ class TJPIScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJPI]):
                 demais tipos, ``inteiro_teor`` é o texto que o portal dá para copiar
                 (nas decisões terminativas, a decisão inteira), com a citação no fim.
                 Neles, ``ementa`` é a da própria decisão, com ou sem o rótulo
-                "Ementa", e sai ``None`` quando ela não tem ementa, como nas
-                súmulas. ``resumo`` é o trecho que a página mostra.
+                "Ementa", e sai ``None`` quando não há uma, como nas súmulas, ou
+                quando o texto foge das formas que o parser reconhece. ``resumo`` é o trecho que a página mostra.
                 ``relator`` e ``orgao_julgador`` vêm dessa citação, como a
                 ``classe``; nas súmulas, saem vazios.
 
