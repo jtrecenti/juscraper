@@ -2,10 +2,10 @@
 
 O portal de mentira responde com os acórdãos reais dos samples
 ``results_normal_page_0{1,2}.json`` e ``filtro_data.json`` (sem repetir
-``_id``), filtrados pelas datas do payload e paginados por ``page``. O backend
-filtra ``dt_inicio``/``dt_fim`` por uma data interna de disponibilização, que
-a resposta não traz; aqui ``dt_ementa`` faz o papel dela. As datas vão em
-``DD/MM/AAAA``, o único formato que a API aceita (medido em 29/11/2026: em
+``_id``), filtrados pelas datas do payload e paginados por ``page``. Ele
+filtra ``dt_inicio``/``dt_fim`` por ``dt_ementa``, como o backend na busca com
+termo (sem termo, o backend usa ``dt_teor``, que a resposta não traz).
+As datas vão em ``DD/MM/AAAA``, o único formato que a API aceita (medido em 29/11/2026: em
 ISO, ela responde HTTP 500), e o portal de mentira recusa as outras. Só o
 total e o teto (10 no lugar de 10.000) são do teste.
 """

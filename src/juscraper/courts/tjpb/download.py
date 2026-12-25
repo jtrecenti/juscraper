@@ -26,9 +26,18 @@ RESULTS_PER_PAGE = 10
 MAX_RESULTS = 10_000
 # Início das janelas quando a busca dividida por data não informa
 # ``data_julgamento_inicio``: o mesmo piso que a biblioteca dá à busca que só
-# informa a data final (``OPEN_ENDED_DATE_FLOOR_DATE``). O filtro
-# ``dt_inicio``/``dt_fim`` age sobre uma data interna de disponibilização, não
-# sobre ``dt_ementa``. Medido em 29/11/2026, na busca sem termo: com
+# informa a data final (``OPEN_ENDED_DATE_FLOOR_DATE``).
+#
+# O filtro ``dt_inicio``/``dt_fim`` age sobre ``dt_ementa`` na busca com termo e
+# sobre ``dt_teor``, que só o registro do documento traz, na busca sem termo.
+# Medido em 25/12/2026: 7 de 7 documentos com as duas datas diferentes, buscados
+# pelo número do processo, só vieram no dia da ``dt_ementa`` com termo e só no dia
+# da ``dt_teor`` sem termo. Em 3 meses de 2019, 2023 e 2025, em páginas sorteadas,
+# a ``dt_ementa`` saiu da janela (ou veio vazia) em 0 de 201 linhas com termo e,
+# sem termo, em 69 de 120 acórdãos e 119 de 120 monocráticas (40 vazias). Na
+# página 1 de cada ``id_origem``, o mesmo (com termo, ``8`` só tinha 5 linhas).
+#
+# O piso, medido em 29/11/2026, na busca sem termo: com
 # ``decisoes=True``, nada até 31/12/1999 e 11 resultados até 31/12/2009; com
 # ``decisoes=False``, nada até 31/12/2013, em cada ``id_origem``. Em "dano
 # moral", os 49.220 resultados caem todos entre 01/01/1900 e o dia da medição.

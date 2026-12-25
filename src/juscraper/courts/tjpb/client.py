@@ -42,11 +42,12 @@ def _to_date(value: object, fallback: date) -> date:
 def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: object) -> pd.DataFrame:
     """As linhas com ``data_julgamento`` na janela pedida (o pós-filtro do ``cjsg``, também no parcial).
 
-    O filtro ``dt_inicio``/``dt_fim`` do backend age sobre uma data interna de
-    disponibilização, não sobre ``dt_ementa``, e volta linhas com
-    ``dt_ementa`` longe da janela pedida. Os limites abertos
-    (``date.min``/``date.max``) mantêm o filtro quando só um lado da janela
-    foi passado (refs #195).
+    A coluna é a ``dt_ementa``. O backend filtra por ela só na busca com termo;
+    sem termo, filtra por ``dt_teor``, a data do documento, que a busca não
+    traz, e volta linhas com ``dt_ementa`` fora da janela ou vazia (medição em
+    ``PISO_DATA_JULGAMENTO``, em ``download.py``). Os limites abertos
+    (``date.min``/``date.max``) mantêm o filtro quando só um lado da janela foi
+    passado (refs #195).
     """
     if df.empty or "data_julgamento" not in df.columns:
         return df
@@ -113,10 +114,15 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
                 portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPB) de :class:`InputCJSGTJPB`.
 
-        O backend aplica ``data_julgamento_*`` a uma data interna de
-        disponibilização, não à do julgamento, e devolve decisões fora da
-        janela; o ``cjsg`` refiltra o resultado por ``data_julgamento``. Com
-        ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é
+        Com ``pesquisa``, o portal aplica ``data_julgamento_*`` à data da
+        coluna ``data_julgamento``. Sem ``pesquisa``, aplica-o à data do próprio
+        documento, que a busca não traz, e o ``cjsg`` descarta as linhas com
+        ``data_julgamento`` fora da janela ou vazia: em páginas sorteadas em
+        25/12/2026, 119 de 120 monocráticas e 69 de 120 acórdãos. A busca sem
+        ``pesquisa`` e com data volta, por isso, incompleta; :meth:`cjsg_parse`
+        lê as respostas de :meth:`cjsg_download` sem esse descarte.
+
+        Com ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é
         dividida pela data que o backend filtra, a partir de 01/01/1990 sem data
         inicial; a ordem por relevância vale dentro de cada janela, e o dia que
         sozinho passa do teto vem até o teto.
@@ -143,8 +149,7 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
                 portal corta a ``ementa`` em 500 caracteres, com "..." no fim.
                 Nas monocráticas (``decisoes=True``) e em parte dos acórdãos,
                 ``ementa`` e ``data_julgamento`` são as do acórdão do
-                processo, e não as do documento da linha; o recorte por
-                ``data_julgamento_*`` também usa a data do acórdão.
+                processo, e não as do documento da linha.
 
         Examples: Exemplo
             >>> import juscraper as jus

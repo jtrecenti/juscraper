@@ -57,6 +57,18 @@ class TestCJSGTJPB(CJSGComum):
         com = scraper.cjsg_download(TERMO, paginas=1, decisoes=True)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
 
+    def test_data_que_o_filtro_usa(self, scraper: TJPBScraper) -> None:
+        """Com termo, o portal filtra por ``dt_ementa``; sem termo, por outra data (``dt_teor``), em 25/12/2026."""
+        janela = {"data_julgamento_inicio": "2025-08-01", "data_julgamento_fim": "2025-08-31"}
+
+        def na_janela(termo: str) -> pd.Series:
+            datas = scraper.cjsg_parse(scraper.cjsg_download(termo, paginas=1, decisoes=True, **janela))
+            assert len(datas) == 10
+            return pd.to_datetime(datas["data_julgamento"]).between("2025-08-01", "2025-08-31")
+
+        assert na_janela(TERMO).all()
+        assert not na_janela("").all()
+
     def test_baixar_acordaos(self, scraper: TJPBScraper, tmp_path: Path) -> None:
         """O inteiro teor de um acórdão da busca e o de uma monocrática, da busca com ``decisoes``."""
         acordao = scraper.cjsg(TERMO, paginas=1).head(1)
