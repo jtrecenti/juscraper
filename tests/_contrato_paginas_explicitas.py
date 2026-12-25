@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from collections.abc import Callable
 from functools import partial
-from typing import cast
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 import responses
@@ -112,6 +113,9 @@ BUSCAS = {
     "tjro": (responses.POST, tjro_download.BASE_URL, "json", _pagina_tjro),
     "tjrs": (responses.POST, tjrs_download.BASE_URL, "json", _pagina_tjrs),
 }
+
+# O que vai ao ``cjsg`` além da pesquisa: os samples do TJBA são de páginas de 10, e o padrão dele é 250.
+ARGUMENTOS: defaultdict[str, dict[str, Any]] = defaultdict(dict, {"tjba": {"tamanho_pagina": 10}})
 
 MODULOS_COM_TETO = {"tjba": tjba_download, "tjpb": tjpb_download, "tjro": tjro_download}
 
