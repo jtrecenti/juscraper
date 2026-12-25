@@ -220,6 +220,23 @@ def test_pagina_2_reprovada_levanta(pagina_2, mensagem):
 
 @pytest.mark.parametrize("pagina", [1, 2])
 @responses.activate
+def test_total_sem_nenhuma_decisao_listada_levanta_com_a_saida(pagina):
+    """O Projudi conta 1.917 decisões de maio de 2021 e não lista nenhuma: o erro diz o que ainda dá para coletar."""
+    responder(*([PAGINA_1] if pagina == 2 else []), "total_sem_lista.html")
+
+    with pytest.raises((PaginaInesperadaError, ColetaParcialError)) as exc_info:
+        jus.scraper("tjgo").cjsg("recurso", paginas=range(1, 3))
+
+    erro = exc_info.value.__cause__ if isinstance(exc_info.value, ColetaParcialError) else exc_info.value
+    assert isinstance(erro, PaginaInesperadaError)
+    assert f"conta 1917 resultados nesta busca, mas não listou nenhum na página {pagina}" in str(erro)
+    assert "data_publicacao_fim até 21/03/2021" in str(erro)
+    assert "data_publicacao_inicio a partir de 28/10/2022" in str(erro)
+    assert erro.pagina == pagina
+
+
+@pytest.mark.parametrize("pagina", [1, 2])
+@responses.activate
 def test_resposta_que_nao_e_a_pagina_da_busca_levanta(pagina):
     """Uma página de manutenção no lugar da busca levanta, em vez de virar busca vazia."""
     manutencao = b"<html><body><h1>Sistema em manuten\xe7\xe3o</h1></body></html>"
@@ -307,7 +324,8 @@ def test_o_ultimo_bloco_termina_no_fim_dos_resultados(sample):
 
 @pytest.mark.parametrize(
     ("sample", "total"),
-    [(PAGINA_1, 37442), ("pagina_incompleta.html", 697), ("single_page.html", 1), ("no_results.html", None)],
+    [(PAGINA_1, 37442), ("pagina_incompleta.html", 697), ("single_page.html", 1), ("no_results.html", None),
+     ("total_sem_lista.html", 1917)],
 )
 def test_a_contagem_vem_do_legend(sample, total):
     """A busca vazia, e a recusada, voltam sem o ``legend``."""
