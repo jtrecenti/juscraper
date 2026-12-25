@@ -1278,7 +1278,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f815861b560&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fbba9a0b600&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1292,7 +1292,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f815861b560&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fbba9a0b600&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1324,7 +1324,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f815861b560&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fbba9a0b600&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1338,7 +1338,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f815861b560&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fbba9a0b600&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1386,7 +1386,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f81586460c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fbba9a36160&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1423,7 +1423,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts._esaj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarAcordaosEsaj</span></span></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputBaixarDoCjsgBase</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">EsajAcordaoCjsgScraper.baixar_acordaos()</span></code> e <code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo()</span></code>.</p>
 <dl class="py method">
 <dt class="sig sig-object py">
@@ -1441,22 +1441,6 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dd class="field-even"><p>None</p>
 </dd>
 </dl>
-</dd></dl>
-
-<dl class="py attribute pydantic_field">
-<dt class="sig sig-object py">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pd.DataFrame</span></span><span class="property"> <span class="pre">[Required]</span></span></dt>
-<dd></dd></dl>
-
-<dl class="py attribute pydantic_field">
-<dt class="sig sig-object py">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span></dt>
-<dd></dd></dl>
-
-<dl class="py attribute pydantic_field">
-<dt class="sig sig-object py">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span></dt>
-<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
 </dd></dl>

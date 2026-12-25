@@ -1272,13 +1272,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stm.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarInteirosTeoresSTM</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputBaixarDoCjsgBase</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">STMScraper.baixar_inteiros_teores()</span></code>.</p>
-<dl class="py attribute pydantic_field">
-<dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM.cjsg">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pd.DataFrame</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM.cjsg" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM.model_post_init">
 <span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM.model_post_init" title="Link para esta definição">¶</a></dt>
@@ -1312,8 +1307,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7f8157b0a160&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f8157b0a200&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7fbba8f02340&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7fbba8f023e0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1423,7 +1418,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f8157b0a0c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7fbba8f022a0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1493,7 +1488,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f8157b0a0c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7fbba8f022a0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1620,7 +1615,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresSTM</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresSTM.cjsg</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresSTM.model_post_init()</span></code></a></li>
 </ul>
 </li>

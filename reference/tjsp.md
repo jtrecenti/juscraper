@@ -1295,7 +1295,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f6d043382c0>
+  - **item** = <function \_sem_celula_vazia at 0x7f1f3311c360>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -1317,7 +1317,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj
 
-Base: `DiretorioMixin`, `RetomadaMixin`
+Base: `InputBaixarDoCjsgBase`
 
 Filtros de `EsajAcordaoCjsgScraper.baixar_acordaos()` e `baixar_acordaos_por_processo()`.
 
@@ -1332,14 +1332,6 @@ It takes context as an argument since that’s what pydantic-core passes when ca
   * **context** (*Any*) – The context.
 * **Tipo de retorno:**
   None
-
-#### *field* cjsg *: pd.DataFrame* *[Required]*
-
-#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
-
-#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
-
-Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputBaixarSentencasEsaj
 

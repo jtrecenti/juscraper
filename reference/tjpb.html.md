@@ -308,11 +308,9 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 ### *pydantic model* juscraper.courts.tjpb.schemas.InputBaixarAcordaosTJPB
 
-Base: `DiretorioMixin`, `RetomadaMixin`
+Base: `InputBaixarDoCjsgBase`
 
 Filtros de `TJPBScraper.baixar_acordaos()`.
-
-#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 
