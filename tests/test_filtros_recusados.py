@@ -30,6 +30,7 @@ _ALIASES_POR_BUSCA = {
     ("tjsc", "cjsg"): ["campo"],
     ("tjto", "cjsg"): [],
     ("tjto", "cjpg"): [],
+    ("tjmg", "cjpg"): ["base"],
     ("trf3", "cjsg"): [],
 }
 
@@ -56,7 +57,7 @@ _FILTROS_RECUSADOS = [
     ("cjpg", "parametro_bobo", "tjsp"),
     ("cjsg", "kwarg_inventado", "tjba tjdft tjes tjmg tjmt tjpa tjpe tjpi tjpr tjrj tjrn tjro tjrr tjrs tjsc trf3"),
     ("cjsg_download", "kwarg_inventado", "tjmg tjpa tjpi tjpr tjrj tjrn tjro tjrr tjsc trf3"),
-    ("cjpg", "kwarg_inventado", "tjes"),
+    ("cjpg", "kwarg_inventado", "tjes tjmg"),
     ("cjsg", "comarca", "tjes"),
     ("cjsg", "data_julgamento_inicio", "tjba tjrj"),
     ("cjsg", "data_publicacao_inicio", "tjes tjpb tjpi tjrj tjrn tjro tjto"),
