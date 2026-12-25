@@ -821,7 +821,8 @@ Lista os processos ligados a cada número: cumprimentos de sentença, incidentes
 
 Lê o que a página de 1º grau do processo aponta, com os mesmos pedidos do
 [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg) sem as movimentações. Nada é inferido por partes ou assunto.
-A apelação e o agravo de instrumento não costumam aparecer nela: a
+O 2º grau não é consultado, e a apelação e o agravo de instrumento não
+costumam aparecer na página de 1º: a
 página pode dizer que não há recursos quando há. Segue um nível só:
 para os vínculos do processo encontrado, chame de novo com o número dele.
 
@@ -905,7 +906,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6a756f98a0>
+  - **func** = <function \_ja_convertida at 0x7f08249f5940>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -913,7 +914,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6a756f98a0>
+  - **func** = <function \_ja_convertida at 0x7f08249f5940>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -933,7 +934,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6a756f98a0>
+  - **func** = <function \_ja_convertida at 0x7f08249f5940>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -941,7 +942,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6a756f98a0>
+  - **func** = <function \_ja_convertida at 0x7f08249f5940>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -974,7 +975,7 @@ Filtros de `vinculos()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f6a756fbf60>
+  - **item** = <function \_sem_celula_vazia at 0x7f0824834040>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -1019,7 +1020,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f6a756f93a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f08249f5440>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -1027,7 +1028,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f6a756f93a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f08249f5440>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -1035,7 +1036,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f6a756f93a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f08249f5440>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -1043,7 +1044,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f6a756f93a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f08249f5440>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

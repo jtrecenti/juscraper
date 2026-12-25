@@ -3409,7 +3409,10 @@ Um termo amplo repetido por muitas páginas chega a ele primeiro.</p></li>
 <h3>TJBA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjba-cjsg" title="Link para este cabeçalho">¶</a></h3>
 <ul>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">ementa</span></code> traz o texto que a API chama de ementa, que muitas vezes é a
-decisão inteira.</strong> O juscraper copia o campo da API sem mudança. Medido em
+decisão inteira.</strong> O juscraper tira os caracteres invisíveis do campo
+da API e troca os de controle, comuns no SAJ, pelos travessões e pelas aspas
+que eles representam; os códigos sem caractere correspondente (<code class="docutils literal notranslate"><span class="pre">\x81</span></code>)
+ficam como vieram. Medido em
 30/11/2026 (<code class="docutils literal notranslate"><span class="pre">cjsg('&quot;apostas</span> <span class="pre">online&quot;')</span></code>, 12 acórdãos): mediana de cerca de
 8.300 caracteres, começando pelo cabeçalho do tribunal, as partes e os
 seus advogados, e metade deles com o relatório. Trate a coluna como o

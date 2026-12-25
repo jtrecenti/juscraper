@@ -553,15 +553,16 @@
 </div>
 <section id="do-processo-aos-recursos-e-cumprimentos-de-sentenca">
 <h4>Do processo aos recursos e cumprimentos de sentença<a class="headerlink" href="#do-processo-aos-recursos-e-cumprimentos-de-sentenca" title="Link para este cabeçalho">¶</a></h4>
-<p>Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> lista os que a página de 1º grau aponta, e também volta do cumprimento ao processo principal:</p>
+<p>Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> lista os que a página de 1º grau aponta, e também volta do cumprimento ao processo principal. No TJSP, ele consulta também o 2º grau, onde estão a apelação e o agravo de instrumento:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">vinculos</span><span class="p">([</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">,</span> <span class="s2">"0000564-95.2025.8.26.0068"</span><span class="p">])</span>
-<span class="n">df</span><span class="p">[[</span><span class="s2">"id_cnj"</span><span class="p">,</span> <span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"tipo"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">]]</span>
+<span class="n">df</span><span class="p">[[</span><span class="s2">"id_cnj"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">,</span> <span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"tipo"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">]]</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>id_cnj</p></th>
+<th class="head"><p>fonte</p></th>
 <th class="head"><p>situacao</p></th>
 <th class="head"><p>sentido</p></th>
 <th class="head"><p>tipo</p></th>
@@ -570,38 +571,56 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>1000149-71.2024.8.26.0346</p></td>
+<td><p>cpopg</p></td>
 <td><p>vinculado</p></td>
 <td><p>derivado</p></td>
 <td><p>cumprimento</p></td>
 <td><p>0000586-95.2025.8.26.0346</p></td>
 </tr>
 <tr class="row-odd"><td><p>1000149-71.2024.8.26.0346</p></td>
+<td><p>cpopg</p></td>
 <td><p>vinculado</p></td>
 <td><p>derivado</p></td>
 <td><p>cumprimento</p></td>
 <td><p>0000788-72.2025.8.26.0346</p></td>
 </tr>
-<tr class="row-even"><td><p>0000564-95.2025.8.26.0068</p></td>
+<tr class="row-even"><td><p>1000149-71.2024.8.26.0346</p></td>
+<td><p>cposg</p></td>
+<td><p>vinculado</p></td>
+<td><p>derivado</p></td>
+<td><p>recurso</p></td>
+<td><p>1000149-71.2024.8.26.0346</p></td>
+</tr>
+<tr class="row-odd"><td><p>0000564-95.2025.8.26.0068</p></td>
+<td><p>cpopg</p></td>
 <td><p>vinculado</p></td>
 <td><p>principal</p></td>
 <td><p>outro</p></td>
 <td><p>1013762-56.2023.8.26.0068</p></td>
 </tr>
+<tr class="row-even"><td><p>0000564-95.2025.8.26.0068</p></td>
+<td><p>cposg</p></td>
+<td><p>nao_informado</p></td>
+<td><p></p></td>
+<td><p></p></td>
+<td><p></p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code> diz de qual consulta veio a linha: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> é a de 1º grau, e <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, a de 2º. A apelação tem o mesmo número do processo, como na terceira linha; o agravo de instrumento tem número próprio, e quem pede <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do agravo recebe o processo principal. Quando dois processos têm o mesmo número, o código do portal em <code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code> os separa.</p>
 <p>A coluna <code class="docutils literal notranslate"><span class="pre">sentido</span></code> diz o que o outro processo é para o número pedido. Ela traz <code class="docutils literal notranslate"><span class="pre">relacionado</span></code> quando a página cita o outro processo sem dizer qual dos dois é o principal, como nos apensos e em “Outros números”.</p>
 <p>A coluna <code class="docutils literal notranslate"><span class="pre">situacao</span></code> separa três respostas:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">vinculado</span></code>: a página aponta o outro processo.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>: a página diz, por escrito, que não há incidentes, recursos nem execuções de sentença.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>: a página diz, por escrito, que não há nada ligado ao processo.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>: não dá para saber. A consulta falhou (o motivo fica em <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>), o processo não está nesse sistema, a página não trouxe essa parte, ou a busca só listou processos de outro número (que saem em linhas próprias).</p></li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Aviso</p>
-<p><code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> vale só para a consulta de 1º grau. A apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau, e a página do processo pode dizer que não há recursos quando há. Não conte <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> como “processo sem recurso”.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> vale só para a consulta da coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code>. A página de 1º grau pode dizer que não há recursos quando há, porque a apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau. No TJSP, veja a linha do <code class="docutils literal notranslate"><span class="pre">cposg</span></code>: <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> em <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> quer dizer que a consulta pública de 2º grau não mostra o número, porque não há recurso ou porque ele corre em segredo de justiça. No TJAC, TJAL, TJAM, TJCE e TJMS, <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> só consulta o 1º grau: não conte <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> como “processo sem recurso”.</p>
 </div>
-<p>O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, chame <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> de novo com o número dele.</p>
+<p>O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> de novo com o número dele.</p>
 </section>
 </section>
 <section id="baixar-o-texto-das-decisoes">

@@ -66,7 +66,7 @@ flowchart LR
 | {py:meth}`baixar_acordaos_por_processo <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo>` | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
 | {py:meth}`baixar_sentenca <juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca>` | Baixa o PDF da sentença de uma linha do cjpg. |
 | {py:meth}`baixar_sentencas <juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas>` | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`. |
-| {py:meth}`vinculos <juscraper.courts.tjsp.client.TJSPScraper.vinculos>` | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
+| {py:meth}`vinculos <juscraper.courts.tjsp.client.TJSPScraper.vinculos>` | Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos. |
 
 ## O site que o juscraper consulta
 

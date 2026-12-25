@@ -597,7 +597,8 @@ Lista os processos ligados a cada número: cumprimentos de sentença, incidentes
 
 Lê o que a página de 1º grau do processo aponta, com os mesmos pedidos do
 [`cpopg()`](#juscraper.courts.tjac.client.TJACScraper.cpopg) sem as movimentações. Nada é inferido por partes ou assunto.
-A apelação e o agravo de instrumento não costumam aparecer nela: a
+O 2º grau não é consultado, e a apelação e o agravo de instrumento não
+costumam aparecer na página de 1º: a
 página pode dizer que não há recursos quando há. Segue um nível só:
 para os vínculos do processo encontrado, chame de novo com o número dele.
 
@@ -702,7 +703,7 @@ Filtros de `vinculos()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f6a756fbf60>
+  - **item** = <function \_sem_celula_vazia at 0x7f0824834040>
   - **digitos** = (20,)
   - **na_lista** = False
 
