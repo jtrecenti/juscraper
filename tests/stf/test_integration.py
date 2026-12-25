@@ -63,6 +63,17 @@ def test_filtro_buscar_em_ao_vivo(stf, contagem_acordaos):
     assert df["inteiro_teor"].str.contains("EXTRATO DE ATA", na=False).all()
 
 
+def test_sem_o_inteiro_teor_ao_vivo(stf):
+    """``incluir_inteiro_teor=False`` tira só a coluna do texto."""
+    busca = {"base": "acordaos", "paginas": 1, "tamanho_pagina": 2, "data_julgamento_inicio": "01/01/2024",
+             "data_julgamento_fim": "31/01/2024"}
+    com_texto = stf.listar_decisoes(**busca)
+    sem_texto = stf.listar_decisoes(incluir_inteiro_teor=False, **busca)
+
+    assert com_texto["inteiro_teor"].str.len().gt(1000).all()
+    assert set(com_texto.columns) - set(sem_texto.columns) == {"inteiro_teor"}
+
+
 def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
     """A ADI 3220 pela classe e número e a ADPF 623 pelo incidente: a lista e um PDF de cada."""
     pytest.importorskip("playwright")
