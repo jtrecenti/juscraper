@@ -158,7 +158,7 @@ class OutputVinculos(BaseModel):
     # O que o outro processo é para o pedido: "derivado", "principal" ou "relacionado" (a fonte não diz).
     sentido: str | None = None
     tipo: str | None = None  # "cumprimento", "recurso" ou "outro", só pela classe
-    processo_vinculado: str | None = None  # o CNJ ou, no 2º grau do TJSP, o número antigo como a página o traz
+    processo_vinculado: str | None = None  # o CNJ ou, no 2º grau do TJSP e do TJMG, o número antigo da página
     id_vinculado: str | None = None
     classe: str | None = None
     relacao: str | None = None

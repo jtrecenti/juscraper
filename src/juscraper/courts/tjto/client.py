@@ -9,7 +9,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy
 from juscraper.core.waf import USER_AGENT
@@ -349,12 +349,14 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
         """
         codigo = uuid_da_linha(uuid)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
-        if not arquivo_ja_baixado(destino):
+
+        def pedir() -> bytes:
             # O intervalo que a busca e o ementa.php também marcam: o WAF conta os pedidos juntos.
             with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, PAUSA_ENTRE_DOCUMENTOS)):
                 resposta = self._request_with_retry("GET", DOCUMENTO_URL, params={"uuid": codigo}, perfil="acordao")
-            gravar_arquivo(conteudo_do_documento(resposta, codigo), destino)
-        return str(destino)
+            return conteudo_do_documento(resposta, codigo)
+
+        return baixar_arquivo(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

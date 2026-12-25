@@ -4,18 +4,17 @@ from __future__ import annotations
 from datetime import date
 from typing import ClassVar, Literal
 
-import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...schemas import (
     DataJulgamentoMixin,
-    DiretorioMixin,
     OutputCJPGBase,
     OutputCJSGBase,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
 class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
@@ -73,16 +72,9 @@ class InputCjsgEmentaTJTO(BaseModel):
     )
 
 
-class InputBaixarAcordaosTJTO(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJTO(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJTOScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJTO(OutputCJSGTJTO):
+class OutputBaixarAcordaosTJTO(OutputBaixarAcordaosBase, OutputCJSGTJTO):
     """Colunas de :meth:`TJTOScraper.baixar_acordaos`: as do :class:`OutputCJSGTJTO`, o HTML e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

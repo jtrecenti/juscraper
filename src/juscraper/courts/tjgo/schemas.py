@@ -3,12 +3,10 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-import pandas as pd
-from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from ...schemas import (
     DataPublicacaoMixin,
-    DiretorioMixin,
     OutputCJSGBase,
     OutputRelatoriaMixin,
     RetomadaMixin,
@@ -16,6 +14,7 @@ from ...schemas import (
     TamanhoPagina,
 )
 from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.types import _id_como_texto
 
 # Os códigos dos seletores vão ao POST como texto; o inteiro também é aceito.
@@ -120,16 +119,9 @@ class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin):
     texto: str | None = None
 
 
-class InputBaixarAcordaosTJGO(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJGO(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJGOScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJGO(OutputCJSGTJGO):
+class OutputBaixarAcordaosTJGO(OutputBaixarAcordaosBase, OutputCJSGTJGO):
     """Colunas de :meth:`TJGOScraper.baixar_acordaos`: as do :class:`OutputCJSGTJGO`, o PDF e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None
