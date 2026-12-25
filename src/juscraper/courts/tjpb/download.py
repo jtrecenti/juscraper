@@ -1,10 +1,9 @@
 """Baixa as respostas da pesquisa de jurisprudência do TJPB (API Laravel)."""
 import functools
-from datetime import date
 from urllib.parse import unquote
 
 from juscraper.common.avisos import avisar
-from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
+from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.failures import descrever_erro
@@ -156,8 +155,11 @@ class _DatasDosDocumentos:
         """Se a janela tem menos decisões que dias; a que tem mais vai ser dividida em dias e não paga a consulta."""
         janela = (inicio, fim)
         if janela not in self._consulta:
-            total = _RESPOSTA.n_resultados(pagina) or 0
-            self._consulta[janela] = total <= (date.fromisoformat(fim) - date.fromisoformat(inicio)).days
+            total = _RESPOSTA.n_resultados(pagina)
+            primeiro, ultimo = ler_data_usuario(inicio), ler_data_usuario(fim)
+            if total is None or primeiro is None or ultimo is None:
+                return False  # sem o total, a coleta levanta ao conferir a página
+            self._consulta[janela] = total <= (ultimo - primeiro).days
             # Na busca dividida, o aviso da divisão já conta estes pedidos.
             if self._consulta[janela] and janela == self._busca_inteira and total > REQUISICOES_SEM_AVISO:
                 avisar(
@@ -178,7 +180,7 @@ class _DatasDosDocumentos:
         except DocumentoIndisponivelError:
             return None
         except (PaginaInesperadaError, RetryExhaustedError) as exc:
-            if isinstance(exc, RetryExhaustedError) and (exc.status_code or 0) < 500:
+            if isinstance(exc, RetryExhaustedError) and (exc.status_code is None or exc.status_code < 500):
                 raise
             avisar(f"TJPB: a data do documento {id_documento} não pôde ser lida e sai vazia: {descrever_erro(exc)}.")
             return None
