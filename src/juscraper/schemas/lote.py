@@ -23,13 +23,13 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from types import FunctionType, GenericAlias
-from typing import Any
+from typing import Any, cast
 
 from pydantic import GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
 
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import pd, tipos_carregados
 
 
 def nao_e_colecao(valor: object) -> bool:
@@ -37,7 +37,7 @@ def nao_e_colecao(valor: object) -> bool:
 
     São a tabela e o dicionário (pelos nomes das colunas ou pelas chaves) e os bytes (um a um).
     """
-    return isinstance(valor, (Mapping, bytes, bytearray, memoryview, pd.DataFrame))
+    return isinstance(valor, (Mapping, bytes, bytearray, memoryview, *tipos_carregados("pandas", "DataFrame")))
 
 
 def _nome_do_tipo(valor: object) -> str:
@@ -67,7 +67,7 @@ class Recusa:
 
     def mensagem(self, valor: object) -> str:
         """A mensagem do ``TypeError`` para ``valor``."""
-        if isinstance(valor, (pd.DataFrame, Mapping)):
+        if isinstance(valor, (Mapping, *tipos_carregados("pandas", "DataFrame"))):
             dica = f'; passe só a coluna, como df["{self.coluna}"]'
         else:
             dica = "" if self.dica is None else self.dica(valor)
@@ -123,8 +123,8 @@ class IdsDoLote:
 
     def validar(self, valor: object) -> object:
         """O valor recebido como a lista guardada; levanta ``TypeError`` com :attr:`recusa` (``ValueError`` sem ela)."""
-        if self.tabela is not None and isinstance(valor, pd.DataFrame):
-            return self.tabela(valor)
+        if self.tabela is not None and isinstance(valor, tipos_carregados("pandas", "DataFrame")):
+            return self.tabela(cast("pd.DataFrame", valor))
         if self.id_solto and isinstance(valor, str):
             valor = [valor]
         if isinstance(valor, Iterable) and not (isinstance(valor, str) or nao_e_colecao(valor)):

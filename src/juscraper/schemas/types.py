@@ -62,7 +62,7 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import PydanticKnownError, PydanticUseDefault, core_schema
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import pd, tipos_carregados
 
 from ..common.celula import celula_vazia
 from ..common.datas import _FORMATOS_ACEITOS
@@ -158,7 +158,7 @@ def _reject_bool(value: object) -> object:
     ``numpy.bool_`` nao herda de ``bool``, mas o pydantic o coage para ``int``
     do mesmo jeito; por isso entra na checagem.
     """
-    if isinstance(value, (bool, np.bool_)):
+    if isinstance(value, (bool, *tipos_carregados("numpy", "bool_"))):
         # O pydantic só converte ValueError em ValidationError.
         raise ValueError("esperado um inteiro, não bool.")  # noqa: TRY004 - ver acima
     return value

@@ -154,6 +154,23 @@ def test_criar_raspador_nao_carrega_o_pandas() -> None:
         pytest.fail(f"a criação carrega o pandas ou o numpy: {culpadas}; importe-os de juscraper.common.sob_demanda")
 
 
+def test_validar_a_busca_nao_carrega_o_pandas() -> None:
+    # O caminho dos ``*_download``: conferir se o valor é do numpy não pode carregar o numpy.
+    carregados = _importar(
+        "from juscraper.courts.tjrj.schemas import InputCJSGTJRJ; InputCJSGTJRJ(pesquisa='x', ano_inicio=2024); "
+        "from juscraper.courts.stm.schemas import InputMovimentacoesSTM; "
+        "InputMovimentacoesSTM(id_processo=['1'])"
+    )
+    assert not _clientes_e_pesadas(carregados)[1] & {"pandas", "numpy"}
+
+
+def test_tipos_carregados(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert sob_demanda.tipos_carregados("numpy", "bool_") == (numpy.bool_,)
+    assert sob_demanda.tipos_carregados("numpy", "inexistente") == ()
+    monkeypatch.delitem(sys.modules, "numpy")
+    assert sob_demanda.tipos_carregados("numpy", "bool_") == ()
+
+
 @pytest.mark.parametrize("sigla", COM_PANDAS_NA_CRIACAO)
 def test_excecao_ainda_carrega_o_pandas(sigla: str) -> None:
     assert _criar([sigla]), f"tire {sigla} de COM_PANDAS_NA_CRIACAO: a criação já não carrega o pandas"
