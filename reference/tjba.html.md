@@ -43,11 +43,12 @@ Cria o raspador.
 
 Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg_download) em tabela e avisa da decisão que veio repetida.
 
-A ordem do portal entre decisões da mesma data de publicação muda de um
-pedido para outro, e a mesma decisão pode vir em duas páginas, no lugar
-de outra, que fica de fora (`docs/condutas-dos-sistemas.md`, “Ordem
-que se embaralha entre as páginas”). A tabela fica como o portal
-entregou; a repetição sai num `DecisoesRepetidasWarning`.
+A tabela fica como o portal entregou; a repetição sai num
+`DecisoesRepetidasWarning`,
+que conta à parte a cópia da mesma página, que o portal guarda em
+dobro, e a repetida em outra página, que pode ter tomado o lugar de
+outra decisão: a ordem do portal entre as da mesma data de publicação
+muda de um pedido para outro (`docs/condutas-dos-sistemas.md`).
 A coleta completa de [`cjsg_download()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg_download) (`paginas=None`) já a evita (ver [`cjsg()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg)).
 Só as linhas com `hash` entram na conta: duas decisões sem `hash` do mesmo processo, dia e órgão
 ficam na tabela, porque a coleta completa as distingue pelo texto, e não pelas colunas do aviso.
@@ -81,11 +82,14 @@ Busca jurisprudência no TJBA.
 
 O portal desempata de um jeito diferente a cada pedido as decisões da
 mesma data de publicação, e a paginação repete umas e perde outras com o
-total certo. Com `paginas=None`, a coleta tira as repetidas e pede as
-páginas de cada janela de novo, até 4 vezes, até somarem o total; duas
-passadas seguidas sem decisão nova a encerram, com `UserWarning` com o
-que o portal não serviu (em 14/03/2024, ele informa 1.020 decisões e serve
-1.016). Custa até 4 pedidos a mais por página num dia cheio, e nenhum se a primeira passada já soma o total. Com
+total certo. Também guarda em dobro muitas decisões do SAJ e do Projudi,
+publicadas de 2015 a 2023, e conta as cópias no total.
+Com `paginas=None`, a coleta tira as repetidas e pede as páginas de
+cada janela de novo, até 4 vezes, até as decisões distintas e as cópias
+da mesma página somarem o total; duas passadas seguidas sem decisão nova
+a encerram, com `UserWarning`. Nesses anos, `tamanho_pagina=1000`
+poupa pedidos: com 10, as cópias caem em páginas diferentes, não se
+distinguem da troca de ordem, e cada página é pedida três vezes. Com
 `paginas` explícito, a tabela fica como o portal entrega, e a decisão
 repetida sai em `DecisoesRepetidasWarning`.
 
@@ -316,7 +320,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fafdbaf5620>
+  - **func** = <function \_sem_item_vazio at 0x7f3b49cf5620>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -324,7 +328,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fafdbaf5620>
+  - **func** = <function \_sem_item_vazio at 0x7f3b49cf5620>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -332,12 +336,16 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fafdbaf5620>
+  - **func** = <function \_sem_item_vazio at 0x7f3b49cf5620>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
+`False` deixa de fora as Câmaras. Com `turmas_recursais=False`, levanta `ValidationError`.
+
 #### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as Turmas Recursais. Com `segundo_grau=False`, levanta `ValidationError`.
 
 #### *field* tipo_acordaos *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
@@ -353,7 +361,7 @@ Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fafdbaf5760>
+  - **func** = <function \_reject_bool at 0x7f3b49cf5760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

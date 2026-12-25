@@ -520,11 +520,12 @@ diretório temporário.</p></li>
 <dt class="sig sig-object py" id="juscraper.courts.tjba.client.TJBAScraper.cjsg_parse">
 <span class="sig-name descname"><span class="pre">cjsg_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resultados_brutos</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg_parse" title="Link para esta definição">¶</a></dt>
 <dd><p>Converte os resultados de <a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg_download" title="juscraper.courts.tjba.client.TJBAScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> em tabela e avisa da decisão que veio repetida.</p>
-<p>A ordem do portal entre decisões da mesma data de publicação muda de um
-pedido para outro, e a mesma decisão pode vir em duas páginas, no lugar
-de outra, que fica de fora (<code class="docutils literal notranslate"><span class="pre">docs/condutas-dos-sistemas.md</span></code>, “Ordem
-que se embaralha entre as páginas”). A tabela fica como o portal
-entregou; a repetição sai num <code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code>.
+<p>A tabela fica como o portal entregou; a repetição sai num
+<code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code>,
+que conta à parte a cópia da mesma página, que o portal guarda em
+dobro, e a repetida em outra página, que pode ter tomado o lugar de
+outra decisão: a ordem do portal entre as da mesma data de publicação
+muda de um pedido para outro (<code class="docutils literal notranslate"><span class="pre">docs/condutas-dos-sistemas.md</span></code>).
 A coleta completa de <a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg_download" title="juscraper.courts.tjba.client.TJBAScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) já a evita (ver <a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg" title="juscraper.courts.tjba.client.TJBAScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>).
 Só as linhas com <code class="docutils literal notranslate"><span class="pre">hash</span></code> entram na conta: duas decisões sem <code class="docutils literal notranslate"><span class="pre">hash</span></code> do mesmo processo, dia e órgão
 ficam na tabela, porque a coleta completa as distingue pelo texto, e não pelas colunas do aviso.</p>
@@ -568,11 +569,14 @@ Tencent Captcha de arrastar, validado no servidor, que pede uma pessoa
 <dd><p>Busca jurisprudência no TJBA.</p>
 <p>O portal desempata de um jeito diferente a cada pedido as decisões da
 mesma data de publicação, e a paginação repete umas e perde outras com o
-total certo. Com <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, a coleta tira as repetidas e pede as
-páginas de cada janela de novo, até 4 vezes, até somarem o total; duas
-passadas seguidas sem decisão nova a encerram, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> com o
-que o portal não serviu (em 14/03/2024, ele informa 1.020 decisões e serve
-1.016). Custa até 4 pedidos a mais por página num dia cheio, e nenhum se a primeira passada já soma o total. Com
+total certo. Também guarda em dobro muitas decisões do SAJ e do Projudi,
+publicadas de 2015 a 2023, e conta as cópias no total.
+Com <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, a coleta tira as repetidas e pede as páginas de
+cada janela de novo, até 4 vezes, até as decisões distintas e as cópias
+da mesma página somarem o total; duas passadas seguidas sem decisão nova
+a encerram, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. Nesses anos, <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=1000</span></code>
+poupa pedidos: com 10, as cópias caem em páginas diferentes, não se
+distinguem da troca de ordem, e cada página é pedida três vezes. Com
 <code class="docutils literal notranslate"><span class="pre">paginas</span></code> explícito, a tabela fica como o portal entrega, e a decisão
 repetida sai em <code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code>.</p>
 <dl class="field-list simple">
@@ -862,7 +866,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f00d1a171a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f76f95231a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -876,7 +880,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f00d1a171a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f76f95231a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -890,7 +894,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f00d1a171a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f76f95231a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -900,12 +904,14 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.segundo_grau">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segundo_grau</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.segundo_grau" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as Câmaras. Com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.turmas_recursais">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">turmas_recursais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.turmas_recursais" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as Turmas Recursais. Com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_acordaos">
@@ -931,7 +937,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f00d1a172e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f76f95232e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

@@ -776,8 +776,96 @@
 <p>No TSE, a ordem por data da decisão, a do portal, também desempata a cada pedido as decisões do mesmo dia. Em 23/12/2026, a busca por “propaganda antecipada” julgada em 2024 (68 decisões, 10 por página) trouxe 68 linhas com 67 decisões distintas: uma repetida e outra de fora. Numa coleta, a segunda passada trouxe a que faltava; noutra, nem três passadas a trouxeram. Com 100 por página, a busca cabe numa página e vem inteira.</p>
 <p><strong>Por que passa despercebido.</strong> O total bate, e toda página vem cheia.</p>
 <p><strong>O efeito na pesquisa.</strong> Decisões repetidas e decisões que faltam, com o número final “certo”. É o erro mais difícil de achar, porque fecha a conta. Tirar as repetidas não basta: a planilha fica com menos linhas que o total, e quem confere só o total não vê a falta.</p>
-<p>No TJBA, em 16/12/2026, três coletas de “dano moral” publicadas em 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões, e no lugar delas vieram repetidas outras tantas. Com 50 por página, uma das três coletas perdeu 6. Na ordem por relevância, com 10 por página, duas das três perderam 1. Juntar duas coletas da mesma busca, sem as repetidas, recuperou de 517 a 520 decisões. Numa busca menor (82 decisões publicadas em 03 e 04/11/2025), quatro coletas trouxeram as mesmas decisões, com três delas em outra ordem. Em 14/03/2024, sem termo de busca (1.020 decisões, 10 por página), uma passada trouxe 996 decisões distintas e duas passadas, 1.016; mais duas passadas não trouxeram nenhuma outra. O portal informa 1.020 e serve 1.016: a diferença não vem por mais que se repita o pedido, e por isso o repasse para quando duas passadas seguidas não acrescentam nada.</p>
-<p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/349">#349</a> (STF), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/695">#695</a> (Falcão), <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1089">#1089</a> e o <a class="reference external" href="https://github.com/thaislimaf/tjsp-criminal">tjsp-criminal</a>, de Thaís Lima, que mediu a ordem instável do CJPG em novembro de 2026 (TJSP), <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/164">#164</a> (TJSP eproc), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1116">#1116</a> (TJBA). No STF e no Falcão, o juscraper ordena a coleta completa por um critério estável (número do documento ou data). No eproc do TJSP, usa só a primeira página de cada busca e a parte até cada pedaço caber nela. No CJPG do TJSP e do TJMS, ele compara as sentenças diferentes com o total anunciado e, se faltam, percorre a busca de novo, até três vezes, e avisa quantas ainda faltam; a página com erro em todas as tentativas fica de fora das novas passadas e sobe no <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>. Limite conhecido: com <code class="docutils literal notranslate"><span class="pre">paginas</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, não há novas passadas, e a sentença que a ordem instável deixar de fora não é procurada; as repetidas saem pelo <code class="docutils literal notranslate"><span class="pre">cd_documento</span></code>. No TJBA, a coleta completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) tira as decisões repetidas e repassa as páginas de cada janela até somar o total, com até 4 passadas extras; duas seguidas sem decisão nova a encerram, e o aviso diz quantas ficaram de fora. A coleta com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code> explícito segue como o portal entrega, com <code class="docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code> se vier repetida. No TSE, a coleta completa abaixo do teto de 10.000 faz o mesmo repasse, com até 4 passadas extras; com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code> explícito, as páginas vêm como a API as serve (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/378">#378</a>).</p>
+<p>No TJBA, em 16/12/2026, três coletas de “dano moral” publicadas em 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões, e no lugar delas vieram repetidas outras tantas. Com 50 por página, uma das três coletas perdeu 6. Na ordem por relevância, com 10 por página, duas das três perderam 1. Juntar duas coletas da mesma busca, sem as repetidas, recuperou de 517 a 520 decisões. Numa busca menor (82 decisões publicadas em 03 e 04/11/2025), quatro coletas trouxeram as mesmas decisões, com três delas em outra ordem. Em 14/03/2024, sem termo de busca (1.020 decisões, 10 por página), uma passada trouxe 996 decisões distintas e duas passadas, 1.016; mais duas passadas não trouxeram nenhuma outra. Parecia que o portal deixava quatro decisões de fora. Em 25/12/2026, o dia inteiro pedido numa página só mostrou que não: os 1.020 resultados são 1.017 decisões, três delas guardadas duas vezes (a conta de antes tomava por uma só duas decisões sem código de identificação do mesmo processo; ver <strong>A mesma decisão guardada duas vezes</strong>). Como a diferença não vem por mais que se repita o pedido, o repasse para quando duas passadas seguidas não acrescentam nada.</p>
+<p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/349">#349</a> (STF), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/695">#695</a> (Falcão), <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1089">#1089</a> e o <a class="reference external" href="https://github.com/thaislimaf/tjsp-criminal">tjsp-criminal</a>, de Thaís Lima, que mediu a ordem instável do CJPG em novembro de 2026 (TJSP), <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/164">#164</a> (TJSP eproc), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1116">#1116</a> (TJBA). No STF e no Falcão, o juscraper ordena a coleta completa por um critério estável (número do documento ou data). No eproc do TJSP, usa só a primeira página de cada busca e a parte até cada pedaço caber nela. No CJPG do TJSP e do TJMS, ele compara as sentenças diferentes com o total anunciado e, se faltam, percorre a busca de novo, até três vezes, e avisa quantas ainda faltam; a página com erro em todas as tentativas fica de fora das novas passadas e sobe no <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>. Limite conhecido: com <code class="docutils literal notranslate"><span class="pre">paginas</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, não há novas passadas, e a sentença que a ordem instável deixar de fora não é procurada; as repetidas saem pelo <code class="docutils literal notranslate"><span class="pre">cd_documento</span></code>. No TJBA, a coleta completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) tira as decisões repetidas e repassa as páginas de cada janela até as distintas e as cópias da mesma página somarem o total, com até 4 passadas extras; duas seguidas sem decisão nova a encerram, e o aviso diz quantos resultados ficaram sem explicação. A coleta com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code> explícito segue como o portal entrega, com <code class="docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code> se vier repetida. No TSE, a coleta completa abaixo do teto de 10.000 faz o mesmo repasse, com até 4 passadas extras; com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code> explícito, as páginas vêm como a API as serve (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/378">#378</a>).</p>
+</section>
+<section id="a-mesma-decisao-guardada-duas-vezes">
+<h3>A mesma decisão guardada duas vezes<a class="headerlink" href="#a-mesma-decisao-guardada-duas-vezes" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> A busca de jurisprudência do TJBA guarda muitas decisões em dobro e devolve as duas cópias, iguais em todos os campos. O total que ela informa conta as duas. Em 14/03/2018, as 514 decisões do SAJ, o sistema das Câmaras até 2022, são 257, cada uma duas vezes. Não é só no SAJ: também acontece no Projudi, o sistema das Turmas Recursais. Decisões publicadas num dia de cada ano, pedidas numa página só em 25/12/2026:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Dia de publicação</p></th>
+<th class="head text-right"><p>SAJ: linhas</p></th>
+<th class="head text-right"><p>SAJ: decisões</p></th>
+<th class="head text-right"><p>Projudi: linhas</p></th>
+<th class="head text-right"><p>Projudi: decisões</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>13/08/2014</p></td>
+<td class="text-right"><p>197</p></td>
+<td class="text-right"><p>197</p></td>
+<td class="text-right"><p>207</p></td>
+<td class="text-right"><p>207</p></td>
+</tr>
+<tr class="row-odd"><td><p>10/06/2015</p></td>
+<td class="text-right"><p>652</p></td>
+<td class="text-right"><p>326</p></td>
+<td class="text-right"><p>918</p></td>
+<td class="text-right"><p>497</p></td>
+</tr>
+<tr class="row-even"><td><p>10/08/2016</p></td>
+<td class="text-right"><p>276</p></td>
+<td class="text-right"><p>138</p></td>
+<td class="text-right"><p>1.081</p></td>
+<td class="text-right"><p>550</p></td>
+</tr>
+<tr class="row-odd"><td><p>15/03/2017</p></td>
+<td class="text-right"><p>978</p></td>
+<td class="text-right"><p>489</p></td>
+<td class="text-right"><p>780</p></td>
+<td class="text-right"><p>387</p></td>
+</tr>
+<tr class="row-even"><td><p>15/08/2018</p></td>
+<td class="text-right"><p>578</p></td>
+<td class="text-right"><p>289</p></td>
+<td class="text-right"><p>1.674</p></td>
+<td class="text-right"><p>843</p></td>
+</tr>
+<tr class="row-odd"><td><p>11/09/2019</p></td>
+<td class="text-right"><p>482</p></td>
+<td class="text-right"><p>241</p></td>
+<td class="text-right"><p>1.120</p></td>
+<td class="text-right"><p>563</p></td>
+</tr>
+<tr class="row-even"><td><p>12/08/2020</p></td>
+<td class="text-right"><p>102</p></td>
+<td class="text-right"><p>51</p></td>
+<td class="text-right"><p>766</p></td>
+<td class="text-right"><p>313</p></td>
+</tr>
+<tr class="row-odd"><td><p>11/08/2021</p></td>
+<td class="text-right"><p>30</p></td>
+<td class="text-right"><p>15</p></td>
+<td class="text-right"><p>373</p></td>
+<td class="text-right"><p>188</p></td>
+</tr>
+<tr class="row-even"><td><p>19/10/2022</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>1.639</p></td>
+<td class="text-right"><p>855</p></td>
+</tr>
+<tr class="row-odd"><td><p>16/08/2023</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>1.127</p></td>
+<td class="text-right"><p>870</p></td>
+</tr>
+<tr class="row-even"><td><p>11/06/2025</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>70</p></td>
+<td class="text-right"><p>70</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>As decisões do PJe, o sistema atual, quase nunca vêm em dobro. É um dia por ano: a tabela mostra que o caso é comum de 2015 a 2023, e não a proporção exata de cada ano.</p>
+<p><strong>Por que passa despercebido.</strong> As duas cópias não vêm juntas: entre elas há dezenas ou centenas de outras decisões do mesmo dia. Com 10 por página, caem quase sempre em páginas diferentes (em 150 linhas de 14/03/2018, só um par veio na mesma página), e parecem a troca de ordem da seção anterior.</p>
+<p><strong>O efeito na pesquisa.</strong> A contagem do portal quase dobra nesses anos e volta ao normal depois: um gráfico de decisões por ano mostra uma queda que não houve. Em junho de 2016, os 6.044 resultados das Câmaras são 3.015 decisões. Quem calcula proporções dá peso dois às decisões repetidas.</p>
+<p><em>Fonte:</em> sondagens de 25/12/2026, a partir do <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1411">#1411</a>. A coleta completa do juscraper (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) já tira as cópias; com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code>, elas ficam na tabela, e o aviso conta à parte as que vieram na mesma página. Com <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=1000</span></code>, quase todas são reconhecidas, e a coleta não precisa repetir as páginas.</p>
 </section>
 <section id="pagina-que-se-repete">
 <h3>Página que se repete<a class="headerlink" href="#pagina-que-se-repete" title="Link para este cabeçalho">¶</a></h3>
@@ -848,7 +936,7 @@
 </section>
 <section id="acordao-sem-o-voto-e-acordao-com-rotulo-de-monocratica">
 <h3>Acórdão sem o voto, e acórdão com rótulo de monocrática<a class="headerlink" href="#acordao-sem-o-voto-e-acordao-com-rotulo-de-monocratica" title="Link para este cabeçalho">¶</a></h3>
-<p><strong>O que o sistema faz.</strong> A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão “Inteiro Teor”. Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como “decisão monocrática”. Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador; em 25/12/2026, também as 74 olhadas de 2022. A mais recente que se achou saiu em 28/06/2022. Em 2016, o 2º grau aparece no portal com 78.868 “monocráticas” e nenhum acórdão.</p>
+<p><strong>O que o sistema faz.</strong> A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão “Inteiro Teor”. Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como “decisão monocrática”. Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador; em 25/12/2026, também as 74 olhadas de 2022. A mais recente que se achou saiu em 28/06/2022. Em 2016, o 2º grau aparece no portal com 78.868 “monocráticas” e nenhum acórdão. Os totais desta seção são os do portal, que conta em dobro muitas decisões desses anos (ver <strong>A mesma decisão guardada duas vezes</strong>): em junho de 2016, as 6.044 “monocráticas” são 3.015 decisões.</p>
 <p>A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, o padrão do juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -888,10 +976,10 @@
 </tbody>
 </table>
 </div>
-<p>Com as duas opções desligadas, o portal não devolve zero: ignora as duas e traz o mesmo que com as duas ligadas (os quatro totais da última coluna, em 25/12/2026).</p>
+<p>Com as duas opções desligadas, o portal não devolve zero: ignora as duas e traz o mesmo que com as duas ligadas (os quatro totais da última coluna, em 25/12/2026). Faz o mesmo com as duas instâncias, o 2º grau e as Turmas Recursais: com as duas desligadas, junho de 2025 dá as mesmas 34.961 decisões, e “dano moral”, as mesmas 3.185. O TJRJ também: com as caixas de acórdão e de monocrática desmarcadas, “enfiteuse laudêmio” julgada em 2023 e 2024 trouxe os mesmos 60 documentos que com as duas marcadas.</p>
 <p><strong>Por que passa despercebido.</strong> O campo se chama “ementa” nos três casos, e nada na resposta diz que o voto falta. O rótulo de monocrática vem preenchido em todas as linhas, como um dado qualquer.</p>
 <p><strong>O efeito na pesquisa.</strong> Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos. Quem pede só os acórdãos perde os das Câmaras que vieram do SAJ: o 2º grau fica com zero em 2016 e com 11 em junho de 2019.</p>
-<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1338">#1338</a> (sondagens de 24/12/2026). O juscraper só preenche <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> quando o texto vem inteiro, baixa o documento do botão com <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> e mantém o rótulo do portal em <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>. O filtro <code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas=False</span></code> pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ; as duas opções desligadas são recusadas.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1338">#1338</a> (sondagens de 24/12/2026). O juscraper só preenche <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> quando o texto vem inteiro, baixa o documento do botão com <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> e mantém o rótulo do portal em <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>. O filtro <code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas=False</span></code> pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ. Os dois tipos desligados são recusados, no TJBA e no TJRJ, e as duas instâncias, no TJBA.</p>
 </section>
 <section id="decisao-na-lista-sem-o-texto-e-sem-o-arquivo">
 <h3>Decisão na lista, sem o texto e sem o arquivo<a class="headerlink" href="#decisao-na-lista-sem-o-texto-e-sem-o-arquivo" title="Link para este cabeçalho">¶</a></h3>
@@ -1428,6 +1516,7 @@
 <li><a class="reference internal" href="#respostas-que-mudam">5. Respostas que mudam</a><ul>
 <li><a class="reference internal" href="#a-mesma-consulta-outra-resposta">A mesma consulta, outra resposta</a></li>
 <li><a class="reference internal" href="#ordem-que-se-embaralha-entre-as-paginas">Ordem que se embaralha entre as páginas</a></li>
+<li><a class="reference internal" href="#a-mesma-decisao-guardada-duas-vezes">A mesma decisão guardada duas vezes</a></li>
 <li><a class="reference internal" href="#pagina-que-se-repete">Página que se repete</a></li>
 <li><a class="reference internal" href="#o-comportamento-muda-sem-aviso">O comportamento muda sem aviso</a></li>
 </ul>

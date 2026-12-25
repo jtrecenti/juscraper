@@ -160,8 +160,8 @@ Filtros de `InputCJSGTJBA`, passados por `**kwargs`.
 * `orgaos` (`list | None`, padrão `None`). Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 * `relatores` (`str | list[str] | None`, padrão `None`). Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.html.md#id1) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 * `classe` (`list | None`, padrão `None`). Ids de classe, como na coluna `classe_id`.
-* `segundo_grau` (`bool`, padrão `True`).
-* `turmas_recursais` (`bool`, padrão `True`).
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as Câmaras. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as Turmas Recursais. Com `segundo_grau=False`, levanta `ValidationError`.
 * `tipo_acordaos` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
 * `tipo_decisoes_monocraticas` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `ACORDAO`. Tira também as decisões do SAJ (Câmaras, publicadas de 2012 a junho de 2022), rotuladas de monocráticas mesmo sendo acórdãos, com `AcordaosDoSajForaWarning` quando o período as alcança. Com `tipo_acordaos=False`, levanta `ValidationError`. Na busca com termo, `True` não traz as monocráticas do PJe: para tê-las, `tipo_acordaos=False`.
 * `ordenado_por` (`Literal["dataPublicacao", "relevancia"]`, padrão `'dataPublicacao'`).
@@ -384,8 +384,8 @@ Filtros de `InputCJSGTJRJ`, passados por `**kwargs`.
 * `ano_fim` (`str | int | None`, padrão `None`). Ano de julgamento; sem valor, o mais recente da origem.
 * `competencia` (`Literal["1", "2", "3"] | Literal[1, 2, 3] | None`, padrão `None`). `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
 * `origem` (`Literal["1", "2", "3", "4", "5"] | Literal[1, 2, 3, 4, 5]`, padrão `'1'`). `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
-* `tipo_acordao` (`bool`, padrão `True`). Inclui os acórdãos.
-* `tipo_monocratica` (`bool`, padrão `True`). Inclui as decisões monocráticas.
+* `tipo_acordao` (`bool`, padrão `True`). Inclui os acórdãos. `False` com `tipo_monocratica=False` levanta `ValidationError`.
+* `tipo_monocratica` (`bool`, padrão `True`). Inclui as decisões monocráticas. `False` com `tipo_acordao=False` levanta `ValidationError`.
 * `magistrado_codigo` (`str | None`, padrão `None`). IDs internos do magistrado no formulário, separados por `;`; com vírgula, levanta `ValidationError`.
 * `orgao_codigo` (`str | None`, padrão `None`). IDs internos do órgão julgador, separados por `;`, como `magistrado_codigo`.
 

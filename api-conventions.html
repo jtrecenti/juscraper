@@ -3463,7 +3463,8 @@ no SAJ. As monocráticas do PJe não têm <code class="docutils literal notransl
 <li><p><strong>Só acórdãos, ou só monocráticas.</strong> <code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas=False</span></code>
 traz só o que o portal rotula de acórdão, e <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code>, só o que
 ele rotula de monocrática. Os dois em <code class="docutils literal notranslate"><span class="pre">False</span></code> levantam <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>,
-porque o portal ignoraria os dois.</p>
+porque o portal ignoraria os dois. O mesmo vale para as instâncias:
+<code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code> com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
 <ul>
 <li><p><strong>O rótulo erra no SAJ.</strong> As decisões das Câmaras vindas do SAJ,
 publicadas de 2012 a junho de 2022, têm o rótulo de monocrática, e as
@@ -3496,14 +3497,39 @@ com o número de linhas ainda batendo com o total.</p>
 <li><p>Uma coleta completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) tira as linhas repetidas (<code class="docutils literal notranslate"><span class="pre">hash</span></code>,
 <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador_id</span></code> identificam uma
 decisão) e pede de novo as páginas de cada janela, até quatro passadas
-a mais, até as decisões distintas somarem o total da janela. Duas
-passadas seguidas sem nada novo param o processo, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> diz
-quantas decisões o portal nunca entregou (em 14/03/2024, ele informa
-1.020 e entrega 1.016).</p></li>
+a mais, até as decisões distintas e as cópias da mesma página somarem o
+total da janela. Duas passadas seguidas sem nada novo param o processo, e
+um <code class="docutils literal notranslate"><span class="pre">DecisoesNaoServidasWarning</span></code> diz quantos resultados do total ficaram
+sem explicação: cópias separadas em páginas diferentes ou decisões que
+ficaram de fora.</p></li>
 <li><p>Com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code> explícito, as linhas ficam como foram entregues, e um
-<code class="docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code> (uma subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> em
-<code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjba.exceptions</span></code>) dá o número de linhas repetidas.</p></li>
-<li><p>Mais em <code class="docutils literal notranslate"><span class="pre">docs/condutas-dos-sistemas.md</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code> conta à parte as repetidas na mesma página, que
+são cópias, e as repetidas em outra página, que podem ter tomado o lugar
+de outra decisão. Os dois avisos são subclasses de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, em
+<code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjba.exceptions</span></code>.</p></li>
+</ul>
+</li>
+<li><p><strong>O total do portal conta decisões em dobro.</strong> De 2015 a 2023, o portal
+guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
+14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
+sai sem as cópias, e não pelo total do portal.</p>
+<ul>
+<li><p><strong>Nesses anos, use <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=1000</span></code> na coleta completa.</strong> Com 10 por
+página, o padrão, as duas cópias caem em páginas diferentes e parecem troca
+de ordem: a coleta sai certa, mas pede cada página três vezes e termina com
+o aviso. Numa página grande, as cópias são reconhecidas:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+    <span class="s2">""</span><span class="p">,</span> <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"14/03/2018"</span><span class="p">,</span> <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"14/03/2018"</span><span class="p">,</span> <span class="n">tamanho_pagina</span><span class="o">=</span><span class="mi">2000</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</li>
+<li><p>Limite conhecido: na tabela lida de uma pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o aviso não
+separa as cópias, porque a pasta não guarda a página de cada linha.</p></li>
+<li><p>Limite conhecido: duas decisões do mesmo processo, dia e órgão podem ter o
+mesmo <code class="docutils literal notranslate"><span class="pre">hash</span></code> e textos diferentes (um caso achado, no SAJ, em 15/03/2016).
+A coleta completa fica com a primeira, sem aviso; com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code>, vêm as duas.</p></li>
+<li><p>Mais em <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>.</p></li>
 </ul>
 </li>
 </ul>
