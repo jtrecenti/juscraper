@@ -29,18 +29,18 @@ _ROTULO_DA_EMENTA = re.compile(r"\Aementa\b[\s:.–-]*", re.IGNORECASE)
 _TITULO = r"(?i:DECISÃO|JULGAMENTO)(?: (?i:TERMINATIVA|MONOCRÁTIC[AO]))+"
 # O rótulo ("EMENDA" é erro de digitação do portal) ou, sem ele, uma frase em maiúsculas com ponto ou travessão
 # ("DIREITO CIVIL. APELAÇÃO"). O bloco que segue dois-pontos é citação de precedente.
+_ROTULO = r"(?:EMEN[TD]A|Ementa)\b[\s:.–-]*"
 _INICIO_DA_EMENTA = re.compile(
-    rf"(?:\A|(?<![:\s])\s{{2,}}(?:{_TITULO}:?\s+)*)(?:EMEN[TD]A|Ementa)\b[\s:.–-]*"
-    rf"|(?<![:\s])\s{{2,}}(?:{_TITULO}:?\s+)*(?!{_TITULO}|EMEN[TD]A\b)"
-    r"(?=[A-ZÀ-Ú]{4,},?(?: [A-ZÀ-Ú/,-]+)*(?:\.| –) [A-Z\d])"
+    rf"\A{_ROTULO}|(?<![:\s])\s{{2,}}(?:{_TITULO}:?\s+)*"
+    rf"(?:{_ROTULO}|(?!{_TITULO})(?=[A-ZÀ-Ú]{{4,}},?(?: [A-ZÀ-Ú/,-]+)*(?:\.| –) [A-Z\d]))"
 )
 # O título, o relatório ou a frase que abre o corpo. O título seguido de outra palavra em maiúsculas é frase da
 # ementa ("DECISÃO MONOCRÁTICA MANTIDA"), e "Trata-se" só abre o corpo depois de um título ou da troca de bloco.
 _INICIO_DO_CORPO = re.compile(
-    rf"\s{{2,}}(?:{_TITULO}|DECISÃO(?=\s{{2,}})|(?:(?:[IVX]+|\d+)\s*[-–.]?\s*)?(?:DO )?(?i:RELAT(?:ÓRIO|O))\b)"
+    rf"(?<!\s)\s{{2,}}(?:{_TITULO}|DECISÃO(?=\s{{2,}})|(?:(?:[IVX]+|\d+)\s*[-–.]?\s*)?(?:DO )?(?i:RELAT(?:ÓRIO|O))\b)"
     r"(?!\.| (?!RELAT|VISTOS)[A-ZÀ-Ú]{2,})"
     rf"|(?:{_TITULO}\s+)?\b(?:Vistos|VISTOS|Visto etc)\b"
-    rf"|(?:\s{{2,}}|(?:{_TITULO}|DECISÃO)\s+)(?i:(?:trata|cuida)m?(?:-se| os autos))\b"
+    rf"|(?:(?<!\s)\s{{2,}}|(?:{_TITULO}|DECISÃO)\s+)(?i:(?:trata|cuida)m?(?:-se| os autos))\b"
 )
 
 
