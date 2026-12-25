@@ -1,11 +1,13 @@
 """Integration tests for the TJBA scraper."""
 import warnings
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import pytest
 import requests
 
+from juscraper.common.texto import html_para_texto
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
 from juscraper.courts.tjba.client import TJBAScraper
@@ -54,6 +56,17 @@ class TestCJSGTJBA(CJSGComum):
         df = scraper.cjsg("", numero_recurso=processo, paginas=1)
         assert len(df) >= 1
         assert (df["processo"] == processo).all()
+
+    def test_baixar_acordaos(self, scraper: TJBAScraper, tmp_path: Path) -> None:
+        """O acórdão da Câmara (PJe) chega com o voto que a busca não traz."""
+        df = scraper.cjsg(TERMO, paginas=1, turmas_recursais=False, tipo_acordaos=True)
+        linha = df[df["inteiro_teor"].isna() & df["hash"].notna()].head(1)
+        caminho = scraper.baixar_acordao(linha["hash"].iloc[0], diretorio=tmp_path)
+        baixados = scraper.baixar_acordaos(linha, diretorio=tmp_path)
+        assert baixados[["caminho_acordao", "motivo_falha"]].values.tolist() == [[caminho, None]]
+        texto = html_para_texto(Path(caminho).read_text(encoding="utf-8"))
+        assert texto is not None
+        assert len(texto) > len(linha["ementa"].iloc[0])
 
     def test_filtro_relatores(self, scraper: TJBAScraper, pagina_1):
         """A busca por ``relatores`` traz só o relator pedido, pelo nome da coluna ``relator``.

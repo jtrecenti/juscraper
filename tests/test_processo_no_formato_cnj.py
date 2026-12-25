@@ -80,6 +80,13 @@ _TURMAS_DO_TJSC = (
     ),
 )
 
+_RECURSO_DO_TJBA = (
+    Excecao(
+        r"\d{7}-\d{2}\.\d{4}\.8\.05\.\d{4}/\d{5}",
+        "SAJ: CNJ com o número do recurso interno (0000725-61.2008.8.05.0141/50000), que o separa do recorrido",
+    ),
+)
+
 #: (tribunal, endpoint) -> as formas fora do CNJ que o endpoint entrega como a fonte as manda.
 EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ("stm", "cjsg"): (
@@ -91,6 +98,8 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ("stm", "baixar_inteiros_teores"): (
         Excecao(r"\d{4}\.\d{2}\.\d{6}-\d", f"número do STM anterior ao CNJ (2008.01.034516-7); {_SEM_CNJ}"),
     ),
+    ("tjba", "cjsg"): _RECURSO_DO_TJBA,
+    ("tjba", "baixar_acordaos"): _RECURSO_DO_TJBA,
     ("tjdft", "cjsg"): (
         Excecao(
             r"\d{14}[A-Z]+",

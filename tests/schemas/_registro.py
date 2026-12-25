@@ -94,6 +94,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjms", "cjpg"): ("juscraper.courts._esaj.schemas", "InputCJPGEsaj"),
     # Demais tribunais
     ("tjba", "cjsg"): ("juscraper.courts.tjba.schemas", "InputCJSGTJBA"),
+    ("tjba", "baixar_acordaos"): ("juscraper.courts.tjba.schemas", "InputBaixarAcordaosTJBA"),
     ("tjdft", "cjsg"): ("juscraper.courts.tjdft.schemas", "InputCJSGTJDFT"),
     ("tjes", "cjsg"): ("juscraper.courts.tjes.schemas", "InputCJSGTJES"),
     ("tjes", "cjpg"): ("juscraper.courts.tjes.schemas", "InputCJPGTJES"),
@@ -228,6 +229,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     },
     ("tjms", "cjpg"): ("juscraper.courts._esaj.schemas", "OutputCJPGEsaj"),
     ("tjba", "cjsg"): ("juscraper.courts.tjba.schemas", "OutputCJSGTJBA"),
+    ("tjba", "baixar_acordaos"): ("juscraper.courts.tjba.schemas", "OutputBaixarAcordaosTJBA"),
     ("tjdft", "cjsg"): ("juscraper.courts.tjdft.schemas", "OutputCJSGTJDFT"),
     ("tjes", "cjsg"): ("juscraper.courts.tjes.schemas", "OutputCJSGTJES"),
     ("tjes", "cjpg"): ("juscraper.courts.tjes.schemas", "OutputCJPGTJES"),
