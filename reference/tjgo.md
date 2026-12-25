@@ -4,22 +4,26 @@ Referência completa do raspador do TJGO. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjgo.client.TJGOScraper
 
-Base: `TokenNoNavegadorMixin`, `CjsgScraper`[[`InputCJSGTJGO`](#juscraper.courts.tjgo.schemas.InputCJSGTJGO)]
+Base: `PastaDeDownloadMixin`, `TokenNoNavegadorMixin`, `CjsgScraper`[[`InputCJSGTJGO`](#juscraper.courts.tjgo.schemas.InputCJSGTJGO)]
 
 Raspador do Tribunal de Justiça de Goiás.
 
 Cobre a busca de jurisprudência do Projudi ([`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg)), que confere o
-token do Cloudflare Turnstile a cada termo buscado. O raspador abre o
+token do Cloudflare Turnstile a cada termo buscado, e o PDF do inteiro
+teor das decisões ([`baixar_acordaos()`](#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos)). O raspador abre o
 Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens, e o
 deixa aberto até [`close()`](#juscraper.courts.tjgo.client.TJGOScraper.close) (ou a saída de `with jus.scraper("tjgo") as tjgo:`).
 
 * **Parâmetros:**
   * **sleep_time** – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **politica** – Ajustes do perfil HTTP `cjsg`, por campo de
+    primeira e de cada pedido de inteiro teor depois da busca ou de
+    outro. Default 1.
+  * **download_path** – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
+  * **politica** – Ajustes dos perfis HTTP `cjsg` e `acordao`, por campo de
     `RequestPolicy`.
-  * **navegador** – Executável do Chrome, Chromium ou Edge que o [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg)
-    abre; `None` procura um instalado.
+  * **navegador** – Executável do Chrome, Chromium ou Edge que gera os tokens;
+    `None` procura um instalado.
 
 #### cpopg(id_cnj)
 
@@ -49,12 +53,13 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJGO`](#juscraper.courts.tjgo.schemas.InputCJSGTJGO)
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None, navegador=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None, navegador=None)
 
 Cria o raspador; os argumentos estão na docstring da classe.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*)
   * **navegador** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
 * **Tipo de retorno:**
@@ -97,9 +102,10 @@ a data que a página mostra é a do julgamento.
         baixada, vem dentro do `ColetaParcialError`. Com o aviso do
         portal no lugar da busca, sai a subclasse `BuscaRecusadaError`.
 * **Retorna:**
-  Uma linha por decisão. `texto` traz o conteúdo do documento
-  : (`ementa` não é preenchida); `data_julgamento` vem do
-    “Julgado em” da página; `id_arquivo` é o do inteiro teor.
+  Uma linha por decisão. `ementa` e `texto` trazem o mesmo
+  : texto, a ementa que a página mostra; `data_julgamento` vem
+    do “Julgado em” da página; `id_arquivo` é o do inteiro
+    teor, que [`baixar_acordaos()`](#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) baixa em PDF.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -110,6 +116,97 @@ a data que a página mostra é a do julgamento.
 >>> tjgo = jus.scraper("tjgo")
 >>> df = tjgo.cjsg("dano moral", paginas=1,
 ...                data_publicacao_inicio="2024-01-01")
+```
+
+#### baixar_acordao(id_arquivo, diretorio=None)
+
+Baixa o PDF do inteiro teor de uma decisão da busca.
+
+É o documento do botão “Baixar Inteiro teor” da página de resultados.
+O raspador que fez a busca baixa sem token os arquivos que ela
+listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
+salva de outro dia, ou de outro raspador) pede um token do Cloudflare
+Turnstile só para ele, como o [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg): precisa do extra
+`juscraper[navegador]` e de um computador com tela. O PDF que já
+está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **id_arquivo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_arquivo` do [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjgo.client.TJGOScraper.download_path). O
+    PDF vai para `<diretorio>/acordaos/<id_arquivo>.pdf`.
+* **Levanta:**
+  * **EntradaInvalidaError** – `id_arquivo` vazio ou com algo além de
+        dígitos; antes do pedido. Subclasse de `ValueError`.
+  * **InteiroTeorIndisponivelError** – O portal respondeu sem PDF; nada é
+        gravado. `ArquivoIndisponivelError`, a subclasse, quando ele
+        diz que o arquivo não está disponível ou está bloqueado, como
+        ao id que não conhece.
+  * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – O arquivo pede token, e falta o Playwright.
+  * **TokenDoCaptchaError** – O arquivo pede token, e o Chrome não o deu.
+  * **TurnstileRecusadoError** – O Projudi recusou todos os tokens.
+* **Retorna:**
+  Caminho do PDF gravado. Ele traz o voto e o acórdão, e nem sempre
+  : repete a ementa. Nos de 2020 conferidos, o portal imprime os
+    dados da assinatura digital como caracteres ilegíveis no
+    começo e no fim do texto.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjgo = jus.scraper("tjgo")
+>>> df = tjgo.cjsg("dano moral", paginas=1)
+>>> caminho = tjgo.baixar_acordao(df["id_arquivo"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o PDF do inteiro teor de cada linha da busca; ver [`baixar_acordao()`](#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao).
+
+Use o mesmo raspador da busca: os arquivos que ela listou vêm sem
+token, um por `sleep_time` ou pouco mais. Os outros gastam um token
+cada: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
+mais de 1 s dos sem token. Para uma tabela salva, repetir a busca no
+mesmo raspador antes do lote custa um token por termo; as páginas
+lidas da pasta de `retomada` do [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg) não contam, porque não
+são pedidas ao portal. A falha de uma
+linha não interrompe o lote.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg), ou tabela com a coluna `id_arquivo`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjgo.client.TJGOScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – Um arquivo pede token, e falta o Playwright.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (sem pedido),
+    `nao_encontrado` (indisponível ou bloqueado; a `retomada`
+    não o pede de novo), `nao_pdf`, `captcha_esgotado` (o portal
+    recusou os tokens) ou um motivo de rede de
+    `MOTIVOS_FALHA`, num
+    `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` (o
+    Chrome não deu o token) ou `erro_de_gravacao`, ou o segundo
+    `captcha_esgotado` seguido, encerra o lote, e as linhas
+    seguintes saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> with jus.scraper("tjgo") as tjgo:
+...     df = tjgo.cjsg("dano moral", paginas=1)
+...     df = tjgo.baixar_acordaos(df, diretorio="tjgo")
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -174,12 +271,34 @@ Ou, com o mesmo efeito na saída do bloco:
 * **Tipo de retorno:**
   None
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -196,7 +315,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f4d548e8fe0>
+  - **func** = <function \_id_como_texto at 0x7f00fd9d0fe0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -204,7 +323,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f4d548e8fe0>
+  - **func** = <function \_id_como_texto at 0x7f00fd9d0fe0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -212,7 +331,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f4d548e8fe0>
+  - **func** = <function \_id_como_texto at 0x7f00fd9d0fe0>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -225,8 +344,28 @@ Itens por página (`qtdeItensPagina`).
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJGOScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 

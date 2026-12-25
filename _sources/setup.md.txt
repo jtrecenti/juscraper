@@ -135,7 +135,7 @@ seção seguinte explica.
 | Fonte | Onde | CAPTCHA | O que o portal pede | Situação no juscraper | Chrome comum (22/12/2026) |
 |-------|------|---------|---------------------|-----------------------|---------------------------|
 | TSE e TREs | busca de jurisprudência | hCaptcha invisível, conferido | um token novo a cada busca | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA | token sem desafio em 0,3 s |
-| TJGO | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | `cjsg` gera o token num Chrome comum, um a cada 3 s | token sem clique em uns 2 s |
+| TJGO | busca de jurisprudência e inteiro teor | Cloudflare Turnstile, conferido | um token a cada termo buscado; as páginas seguintes do mesmo termo e os arquivos que a busca listou vêm sem token | `cjsg` e, quando preciso, `baixar_acordaos` geram o token num Chrome comum, um a cada 3 s | token sem clique em uns 2 s |
 | TJMA | busca de jurisprudência | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca | raspador retirado | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto |
 | TJMS | `cpopg` | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca | `cpopg` gera o token num Chrome comum, um a cada 3 s | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada |
 | TJAP | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
@@ -307,7 +307,25 @@ raspador abre o Chrome uma vez e o usa em todas as chamadas do `cjsg`: para
 buscar muitos termos, use o mesmo raspador (`tjgo = jus.scraper("tjgo")`, ou o
 `with` acima), e não um raspador novo a cada termo. Sem termo nem número de processo, o
 portal recusa a busca ("É necessário informar algum filtro da pesquisa."), e o
-`cjsg` levanta `ValidationError` antes de abrir o Chrome. O diagnóstico
+`cjsg` levanta `ValidationError` antes de abrir o Chrome.
+
+O inteiro teor (`baixar_acordaos`) segue outra regra, medida em 24 de dezembro
+de 2026: a sessão que fez a busca baixa sem token os arquivos que ela listou, e
+qualquer outro arquivo pede um token só para ele. Use o mesmo raspador para
+buscar e baixar:
+
+```python
+with jus.scraper("tjgo") as tjgo:
+    df = tjgo.cjsg("dano moral", paginas=range(1, 3))
+    df = tjgo.baixar_acordaos(df, diretorio="tjgo")
+```
+
+Assim, cada PDF leva pouco mais de 1 s. Com uma tabela salva de outro dia, cada
+arquivo gasta um token e leva de 11 s a 30 s: é mais rápido repetir a busca no
+mesmo raspador antes de baixar, sem a pasta de `retomada=`, porque as páginas
+lidas dela não são pedidas ao portal.
+
+O diagnóstico
 completo está em
 [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md);
 veja também a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).

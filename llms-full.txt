@@ -538,22 +538,22 @@ CAPTCHA que o servidor não confere é só enfeite, e o juscraper o ignora. A
 última coluna traz o teste de 22 de dezembro de 2026 num Chrome comum, que a
 seção seguinte explica.
 
-| Fonte       | Onde                               | CAPTCHA                                                              | O que o portal pede                                                              | Situação no juscraper                                                             | Chrome comum (22/12/2026)                                                                   |
-|-------------|------------------------------------|----------------------------------------------------------------------|----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| TSE e TREs  | busca de jurisprudência            | hCaptcha invisível, conferido                                        | um token novo a cada busca                                                       | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA | token sem desafio em 0,3 s                                                                  |
-| TJGO        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | `cjsg` gera o token num Chrome comum, um a cada 3 s                               | token sem clique em uns 2 s                                                                 |
-| TJMA        | busca de jurisprudência            | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca                                                             | raspador retirado                                                                 | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto              |
-| TJMS        | `cpopg`                            | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca                                                            | `cpopg` gera o token num Chrome comum, um a cada 3 s                              | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada                      |
-| TJAP        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
-| TJSE        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | como no TJAP                                                                                |
-| TRF2        | consulta processual (eproc)        | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | como no TJAP                                                                                |
-| TRF4        | consulta processual unificada      | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | não testado: o portal respondia erro do servidor (HTTP 500)                                 |
-| TJBA        | `cpopg` (PJe de 1º grau)           | Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido   | um arrasto a cada busca                                                          | `cpopg` não implementado                                                          | o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só          |
-| TJAC e TJAM | acórdão pelo código (`cd_acordao`) | Google reCAPTCHA v2 com a caixa “Não sou um robô”                    | uma validação libera 20 documentos no TJAC e 10 no TJAM                          | contornado: o acórdão vem pela movimentação do processo                           | a caixa aparece                                                                             |
-| TJMG        | `cjsg` e, em parte do dia, `cposg` | imagem com 5 dígitos                                                 | a cada sessão                                                                    | resolvido pelo extra `captcha`                                                    | não se aplica                                                                               |
-| TRF6        | `cpopg`                            | imagem com texto                                                     | a cada consulta                                                                  | resolvido pelo extra `captcha`                                                    | não se aplica                                                                               |
-| TJRJ e TRF5 | busca                              | Google reCAPTCHA que o servidor não confere                          | nada                                                                             | funciona                                                                          | não se aplica                                                                               |
-| TJPE        | `cpopg`                            | Google reCAPTCHA desligado no servidor                               | nada                                                                             | funciona                                                                          | não se aplica                                                                               |
+| Fonte       | Onde                                   | CAPTCHA                                                              | O que o portal pede                                                                                               | Situação no juscraper                                                                     | Chrome comum (22/12/2026)                                                                   |
+|-------------|----------------------------------------|----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| TSE e TREs  | busca de jurisprudência                | hCaptcha invisível, conferido                                        | um token novo a cada busca                                                                                        | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA         | token sem desafio em 0,3 s                                                                  |
+| TJGO        | busca de jurisprudência e inteiro teor | Cloudflare Turnstile, conferido                                      | um token a cada termo buscado; as páginas seguintes do mesmo termo e os arquivos que a busca listou vêm sem token | `cjsg` e, quando preciso, `baixar_acordaos` geram o token num Chrome comum, um a cada 3 s | token sem clique em uns 2 s                                                                 |
+| TJMA        | busca de jurisprudência                | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca                                                                                              | raspador retirado                                                                         | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto              |
+| TJMS        | `cpopg`                                | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca                                                                                             | `cpopg` gera o token num Chrome comum, um a cada 3 s                                      | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada                      |
+| TJAP        | busca de jurisprudência                | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
+| TJSE        | busca de jurisprudência                | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | como no TJAP                                                                                |
+| TRF2        | consulta processual (eproc)            | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | como no TJAP                                                                                |
+| TRF4        | consulta processual unificada          | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | não testado: o portal respondia erro do servidor (HTTP 500)                                 |
+| TJBA        | `cpopg` (PJe de 1º grau)               | Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido   | um arrasto a cada busca                                                                                           | `cpopg` não implementado                                                                  | o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só          |
+| TJAC e TJAM | acórdão pelo código (`cd_acordao`)     | Google reCAPTCHA v2 com a caixa “Não sou um robô”                    | uma validação libera 20 documentos no TJAC e 10 no TJAM                                                           | contornado: o acórdão vem pela movimentação do processo                                   | a caixa aparece                                                                             |
+| TJMG        | `cjsg` e, em parte do dia, `cposg`     | imagem com 5 dígitos                                                 | a cada sessão                                                                                                     | resolvido pelo extra `captcha`                                                            | não se aplica                                                                               |
+| TRF6        | `cpopg`                                | imagem com texto                                                     | a cada consulta                                                                                                   | resolvido pelo extra `captcha`                                                            | não se aplica                                                                               |
+| TJRJ e TRF5 | busca                                  | Google reCAPTCHA que o servidor não confere                          | nada                                                                                                              | funciona                                                                                  | não se aplica                                                                               |
+| TJPE        | `cpopg`                                | Google reCAPTCHA desligado no servidor                               | nada                                                                                                              | funciona                                                                                  | não se aplica                                                                               |
 
 Alguns portais bloqueiam o acesso automatizado sem CAPTCHA, com filtros que
 examinam o pedido. O juscraper passa por eles assim:
@@ -712,7 +712,25 @@ raspador abre o Chrome uma vez e o usa em todas as chamadas do `cjsg`: para
 buscar muitos termos, use o mesmo raspador (`tjgo = jus.scraper("tjgo")`, ou o
 `with` acima), e não um raspador novo a cada termo. Sem termo nem número de processo, o
 portal recusa a busca (“É necessário informar algum filtro da pesquisa.”), e o
-`cjsg` levanta `ValidationError` antes de abrir o Chrome. O diagnóstico
+`cjsg` levanta `ValidationError` antes de abrir o Chrome.
+
+O inteiro teor (`baixar_acordaos`) segue outra regra, medida em 24 de dezembro
+de 2026: a sessão que fez a busca baixa sem token os arquivos que ela listou, e
+qualquer outro arquivo pede um token só para ele. Use o mesmo raspador para
+buscar e baixar:
+
+```python
+with jus.scraper("tjgo") as tjgo:
+    df = tjgo.cjsg("dano moral", paginas=range(1, 3))
+    df = tjgo.baixar_acordaos(df, diretorio="tjgo")
+```
+
+Assim, cada PDF leva pouco mais de 1 s. Com uma tabela salva de outro dia, cada
+arquivo gasta um token e leva de 11 s a 30 s: é mais rápido repetir a busca no
+mesmo raspador antes de baixar, sem a pasta de `retomada=`, porque as páginas
+lidas dela não são pedidas ao portal.
+
+O diagnóstico
 completo está em
 [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md);
 veja também a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
@@ -1026,7 +1044,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJCE       | cpopg, cjsg, baixar_acordao, baixar_acordaos                                                                                                            |
 | TJDFT      | cjsg                                                                                                                                                    |
 | TJES       | cjsg, cjpg                                                                                                                                              |
-| TJGO       | cjsg                                                                                                                                                    |
+| TJGO       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                   |
 | TJMG       | cposg, cjsg                                                                                                                                             |
 | TJMS       | cpopg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas                                                                   |
 | TJMT       | cjsg                                                                                                                                                    |
@@ -1065,7 +1083,7 @@ Os agregadores: o DataJud é a API pública de metadados processuais do CNJ; o C
 Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, com as exceções que o raspador levanta, está em [Portais bloqueados](setup.html.md#portais-bloqueados).
 
 > ⚠️ **TJAP (sem raspador):** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e sem ele o portal responde “A verificação de segurança falhou”. O raspador foi retirado, e `jus.scraper("tjap")` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
-> ⚠️ **TJGO (`cjsg` com o Chrome da máquina):** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) a cada termo buscado. O `cjsg` gera o token num Chrome comum, aberto numa janela só para isso: precisa do extra `navegador` e de um computador com tela, não roda no Google Colab nem em CI, e pede no máximo um token a cada 3 s. Muitas aberturas seguidas do Chrome bloqueiam o endereço IP por uns 15 minutos. Ver [TJGO em Instalação e acesso](setup.html.md#tjgo).
+> ⚠️ **TJGO (`cjsg` com o Chrome da máquina):** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) a cada termo buscado. O `cjsg` gera o token num Chrome comum, aberto numa janela só para isso: precisa do extra `navegador` e de um computador com tela, não roda no Google Colab nem em CI, e pede no máximo um token a cada 3 s. O `baixar_acordaos` não pede token para os arquivos listados pela busca do mesmo raspador; para os outros, pede um por arquivo. Muitas aberturas seguidas do Chrome bloqueiam o endereço IP por uns 15 minutos. Ver [TJGO em Instalação e acesso](setup.html.md#tjgo).
 > ⚠️ **TJMS (`cpopg` com o Chrome da máquina):** a consulta de processos de 1º grau exige um CAPTCHA invisível (reCAPTCHA v3) a cada busca. O `cpopg` gera o token num Chrome comum, aberto numa janela só para isso: precisa do extra `navegador` e de um computador com tela, não roda no Google Colab nem em CI, e faz no máximo uma busca a cada 3 s. O `cjsg`, o `cjpg` e os PDFs funcionam sem o Chrome. Ver [TJMS em Instalação e acesso](setup.html.md#tjms).
 > ⚠️ **TSE (`cjsg` precisa de navegador com tela):** a busca exige um CAPTCHA invisível (hCaptcha) a cada página, que pedidos HTTP simples não obtêm. O `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar o token, e por isso precisa do extra `navegador` e de um computador com tela: não roda no Google Colab nem em CI. O inteiro teor das decisões do TSE e dos TREs e os catálogos do formulário de busca vêm sem CAPTCHA. Ver [Portais bloqueados](setup.html.md#tse).
 > ⚠️ **TJSE (sem raspador):** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e não há outra rota pública de busca. `jus.scraper("tjse")` levanta um erro com a explicação. Ver [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
@@ -2951,7 +2969,7 @@ df.head(3)
 
 # TJGO: Tribunal de Justiça de Goiás
 
-O que o juscraper coleta do TJGO: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJGO: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -2965,9 +2983,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                               |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------|
-| [`cjsg`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg) | Busca jurisprudência no TJGO (Projudi). |
+| Método                                                                                                                    | O que faz                                                                 |
+|---------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`cjsg`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg)                       | Busca jurisprudência no TJGO (Projudi).                                   |
+| [`baixar_acordao`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca.                      |
+| [`baixar_acordaos`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`. |
 
 ## Para continuar
 
@@ -3011,11 +3031,11 @@ df[["processo", "orgao_julgador", "relator", "data_julgamento"]].head()
 ```
 
 ```myst-ansi
-(20, 6)
+(20, 7)
 ```
 
 ```myst-ansi
-Baixando páginas TJGO: 100%|██████████| 2/2 [00:01<00:00,  1.69it/s]
+Baixando páginas TJGO: 100%|██████████| 2/2 [00:00<00:00,  2.16it/s]
 ```
 
 As páginas do Projudi trazem, às vezes, menos decisões que o tamanho pedido (10 por padrão, `tamanho_pagina` até 50): o total de páginas é o da divisão, mas uma página pode vir com 6 ou 8.
@@ -3027,7 +3047,7 @@ print(df["texto"].iloc[0][:500])
 ```
 
 ```myst-ansi
-EMENTA: JUIZADO ESPECIAL CÍVEL. RECURSO INOMINADO. DIREITO CIVIL. AÇÃO DE RESCISÃO CONTRATUAL, RESTITUIÇÃO DE VALORES PAGOS E INDENIZAÇÃO POR DANO MORAL. CONTRATO DE COMPRA E VENDA DE LOTE RESIDENCIAL. VALOR ATRIBUÍDO AO ATO JURÍDICO. ARTIGO 292, INCISO II DO CÓDIGO DE PROCESSO CIVIL. EXTRAPOLAÇÃO DO LIMITE DO VALOR PREVISTO PARA DEFINIÇÃO DE COMPETÊNCIA DOS JUIZADOS ESPECIAIS CÍVEIS. INCOMPETÊNCIA RECONHECIDA DE OFÍCIO. MATÉRIA DE ORDEM PÚBLICA. EXTINÇÃO DO PROCESSO SEM RESOLUÇÃO DO MÉRITO. SEN
+EMENTA: JUIZADO ESPECIAL CÍVEL. RECURSO INOMINADO. DIREITO DO CONSUMIDOR. CONTRATO DE ASSESSORIA PARA RENEGOCIAÇÃO DE FINANCIAMENTO DE VEÍCULO. GARANTIA DE QUITAÇÃO E ORIENTAÇÃO PARA OCULTAR O BEM ALIENADO FIDUCIARIAMENTE. FALHA NA PRESTAÇÃO DO SERVIÇO E PRÁTICA ABUSIVA. TERMO DE CIÊNCIA QUE NÃO AFASTA A RESPONSABILIDADE DO FORNECEDOR. CLÁUSULA DE RETENÇÃO INTEGRAL DOS VALORES PAGOS. ABUSIVIDADE. RESTITUIÇÃO SIMPLES DEVIDA. AJUIZAMENTO E EFETIVAÇÃO DA BUSCA E APREENSÃO DO VEÍCULO. PRIVAÇÃO DO US
 ```
 
 ### Filtros
@@ -3057,7 +3077,7 @@ tjgo.cjsg_parse(brutos)[["processo", "orgao_julgador", "data_julgamento"]].head(
 ```
 
 ```myst-ansi
-<class 'list'> 1 página(s); 142126 caracteres na primeira
+<class 'list'> 1 página(s); 142128 caracteres na primeira
 ```
 
 
@@ -10761,7 +10781,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
-  - `baixar_acordaos` do TJPR, do TJRJ, do TJSC e do TJTO;
+  - `baixar_acordaos` do TJGO, do TJPR, do TJRJ, do TJSC e do TJTO;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -10792,8 +10812,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJPR, do TJRJ, do TJSC
-    e do TJTO,
+    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJGO, do TJPR, do TJRJ,
+    do TJSC e do TJTO,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -11184,8 +11204,8 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, e `baixar_acordaos` no TJPR, no TJRJ, no TJSC
-  e no TJTO;
+  tribunais do eSAJ, e `baixar_acordaos` no TJGO, no TJPR, no TJRJ,
+  no TJSC e no TJTO;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:
@@ -11813,7 +11833,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O que os sistemas fazem.**
 
-- **TJGO.** Desde 12/11/2026, a busca sem a verificação anti-robô (um token do Cloudflare Turnstile, de uso único), ou com um token já usado, devolve o formulário sem resultados, com sinal de sucesso. Até 22/12/2026 a página era idêntica à de uma busca que de fato não encontrou nada; em 23/12/2026, ela trazia o aviso “O sistema de proteção identificou um comportamento incomum”, que a busca vazia não traz. Num navegador controlado por programa, a verificação pede o clique de uma pessoa, e o juscraper deixou de cobrir o TJGO em dezembro de 2026. Num Chrome comum, ela passa sem clique, e cada termo novo pede uma verificação nova (as páginas seguintes do mesmo termo vêm sem ela). O juscraper gera um token por termo num Chrome comum, no máximo um a cada 3 s, tenta outro quando o portal recusa e, se a recusa se repete, interrompe a coleta com o motivo `captcha_esgotado`. A busca sem termo também volta sem resultados, com o aviso “É necessário informar algum filtro da pesquisa.”; o juscraper a recusa antes de pedi-la.
+- **TJGO.** Desde 12/11/2026, a busca sem a verificação anti-robô (um token do Cloudflare Turnstile, de uso único), ou com um token já usado, devolve o formulário sem resultados, com sinal de sucesso. Até 22/12/2026 a página era idêntica à de uma busca que de fato não encontrou nada; em 23/12/2026, ela trazia o aviso “O sistema de proteção identificou um comportamento incomum”, que a busca vazia não traz. Num navegador controlado por programa, a verificação pede o clique de uma pessoa, e por isso o juscraper ficou sem o TJGO de 10 a 23/12/2026. Num Chrome comum, ela passa sem clique, e a cobertura voltou assim, e cada termo novo pede uma verificação nova (as páginas seguintes do mesmo termo vêm sem ela). O arquivo do inteiro teor que a busca não listou, pedido sem a verificação, também volta com sinal de sucesso, como a página da busca com o aviso “Não foi possível confirmar a verificação de segurança”, e o que o portal não tem, como a página “arquivo não disponível ou bloqueado” (24/12/2026): o programa que grava o que chegou fica com uma página no lugar do PDF. O juscraper gera um token por termo num Chrome comum, no máximo um a cada 3 s, tenta outro quando o portal recusa e, se a recusa se repete, interrompe a coleta com o motivo `captcha_esgotado`. A busca sem termo também volta sem resultados, com o aviso “É necessário informar algum filtro da pesquisa.”; o juscraper a recusa antes de pedi-la.
 - **TJAP.** Responde com sucesso e o texto “A verificação de segurança falhou”, sem a lista de decisões. A verificação pede o clique de uma pessoa, e por isso o juscraper deixou de cobrir o TJAP em dezembro de 2026.
 - **TSE.** A busca sem a verificação anti-robô (um token do hCaptcha, de uso único), ou com um token já usado, volta com sinal de sucesso, contagem zero, lista vazia e a mensagem “Falha na verificação antirrobô.” num campo que a tela não mostra como erro (22/12/2026). O juscraper gera um token novo por página num Chrome comum e, se a recusa se repete, interrompe a coleta com erro ([#378](https://github.com/jtrecenti/juscraper/issues/378)). Como o token é de uso único, o pedido que volta com erro do servidor (HTTP 429 ou 5xx) não é reenviado igual: o servidor pode ter gasto o token antes de falhar, e o mesmo pedido voltaria recusado pelo antirrobô. O juscraper repete a página com um token novo e, se o erro persiste, interrompe a coleta com um erro que diz que a falha foi do servidor.
 - **TJMS.** A consulta de processos de 1º grau sem a verificação anti-robô (um token do reCAPTCHA v3, de uso único, e um código que o portal dá à sessão) devolve o formulário da busca, sem o processo, às vezes com o aviso “ocorreu um problema de validação” e às vezes sem aviso nenhum. O código pedido numa sessão não vale em outra. A verificação dá uma nota ao navegador e a nota cai com a pressa: em 23/12/2026, num Chrome comum, 40 de 40 buscas com 4 s entre elas deram certo, e 1 de 10 em rajada. O juscraper gera um token por busca num Chrome comum, no máximo um a cada 3 s, tenta outro quando o portal recusa e, se a recusa se repete, interrompe a coleta com o motivo `captcha_esgotado`.
@@ -12800,7 +12820,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -12831,7 +12851,7 @@ Filtros de `STFScraper.listar_pecas()`.
 
 * **Constraints:**
   - **tipo_do_item** = str | int | None
-  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f4d53daae80>)
+  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f00fcec40e0>)
   - **id_solto** = True
 
 #### model_post_init(context, `/`)
@@ -13278,7 +13298,7 @@ Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f4d53dcab60>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f00fcec7d80>)
   - **id_solto** = False
 
 #### model_post_init(context, `/`)
@@ -13310,7 +13330,7 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
@@ -13324,7 +13344,7 @@ Cada página pede um token do captcha; `None` usa o padrão.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -13963,8 +13983,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7f4d53c84360>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7f4d53c84400>
+  - **item** = <function \_acordao at 0x7f00fcd6d580>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7f00fcd6d620>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -14034,7 +14054,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f4d53c3bec0>
+  - **item** = <function \_celula at 0x7f00fcd6d4e0>
 
 #### model_post_init(context, `/`)
 
@@ -14080,7 +14100,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f4d53c3bec0>
+  - **item** = <function \_celula at 0x7f00fcd6d4e0>
 
 #### model_post_init(context, `/`)
 
@@ -15346,7 +15366,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -15354,7 +15374,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -15374,7 +15394,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -15382,7 +15402,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -16042,7 +16062,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -16050,7 +16070,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -16070,7 +16090,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -16078,7 +16098,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -16330,7 +16350,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -16338,7 +16358,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -16346,7 +16366,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -16363,7 +16383,7 @@ Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -16976,7 +16996,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -16984,7 +17004,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -17004,7 +17024,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -17012,7 +17032,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -17251,7 +17271,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -17560,22 +17580,26 @@ Referência completa do raspador do TJGO. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjgo.client.TJGOScraper
 
-Base: `TokenNoNavegadorMixin`, `CjsgScraper`[[`InputCJSGTJGO`](reference/tjgo.html.md#juscraper.courts.tjgo.schemas.InputCJSGTJGO)]
+Base: `PastaDeDownloadMixin`, `TokenNoNavegadorMixin`, `CjsgScraper`[[`InputCJSGTJGO`](reference/tjgo.html.md#juscraper.courts.tjgo.schemas.InputCJSGTJGO)]
 
 Raspador do Tribunal de Justiça de Goiás.
 
 Cobre a busca de jurisprudência do Projudi ([`cjsg()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg)), que confere o
-token do Cloudflare Turnstile a cada termo buscado. O raspador abre o
+token do Cloudflare Turnstile a cada termo buscado, e o PDF do inteiro
+teor das decisões ([`baixar_acordaos()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos)). O raspador abre o
 Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens, e o
 deixa aberto até [`close()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.close) (ou a saída de `with jus.scraper("tjgo") as tjgo:`).
 
 * **Parâmetros:**
   * **sleep_time** – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **politica** – Ajustes do perfil HTTP `cjsg`, por campo de
+    primeira e de cada pedido de inteiro teor depois da busca ou de
+    outro. Default 1.
+  * **download_path** – Pasta de [`baixar_acordaos()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
+  * **politica** – Ajustes dos perfis HTTP `cjsg` e `acordao`, por campo de
     `RequestPolicy`.
-  * **navegador** – Executável do Chrome, Chromium ou Edge que o [`cjsg()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg)
-    abre; `None` procura um instalado.
+  * **navegador** – Executável do Chrome, Chromium ou Edge que gera os tokens;
+    `None` procura um instalado.
 
 #### cpopg(id_cnj)
 
@@ -17605,12 +17629,13 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJGO`](reference/tjgo.html.md#juscraper.courts.tjgo.schemas.InputCJSGTJGO)
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None, navegador=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None, navegador=None)
 
 Cria o raspador; os argumentos estão na docstring da classe.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*)
   * **navegador** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
 * **Tipo de retorno:**
@@ -17653,9 +17678,10 @@ a data que a página mostra é a do julgamento.
         baixada, vem dentro do `ColetaParcialError`. Com o aviso do
         portal no lugar da busca, sai a subclasse `BuscaRecusadaError`.
 * **Retorna:**
-  Uma linha por decisão. `texto` traz o conteúdo do documento
-  : (`ementa` não é preenchida); `data_julgamento` vem do
-    “Julgado em” da página; `id_arquivo` é o do inteiro teor.
+  Uma linha por decisão. `ementa` e `texto` trazem o mesmo
+  : texto, a ementa que a página mostra; `data_julgamento` vem
+    do “Julgado em” da página; `id_arquivo` é o do inteiro
+    teor, que [`baixar_acordaos()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) baixa em PDF.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -17666,6 +17692,97 @@ a data que a página mostra é a do julgamento.
 >>> tjgo = jus.scraper("tjgo")
 >>> df = tjgo.cjsg("dano moral", paginas=1,
 ...                data_publicacao_inicio="2024-01-01")
+```
+
+#### baixar_acordao(id_arquivo, diretorio=None)
+
+Baixa o PDF do inteiro teor de uma decisão da busca.
+
+É o documento do botão “Baixar Inteiro teor” da página de resultados.
+O raspador que fez a busca baixa sem token os arquivos que ela
+listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
+salva de outro dia, ou de outro raspador) pede um token do Cloudflare
+Turnstile só para ele, como o [`cjsg()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg): precisa do extra
+`juscraper[navegador]` e de um computador com tela. O PDF que já
+está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **id_arquivo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_arquivo` do [`cjsg()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.download_path). O
+    PDF vai para `<diretorio>/acordaos/<id_arquivo>.pdf`.
+* **Levanta:**
+  * **EntradaInvalidaError** – `id_arquivo` vazio ou com algo além de
+        dígitos; antes do pedido. Subclasse de `ValueError`.
+  * **InteiroTeorIndisponivelError** – O portal respondeu sem PDF; nada é
+        gravado. `ArquivoIndisponivelError`, a subclasse, quando ele
+        diz que o arquivo não está disponível ou está bloqueado, como
+        ao id que não conhece.
+  * [**ExtraAusenteError**](reference/excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O arquivo pede token, e falta o Playwright.
+  * **TokenDoCaptchaError** – O arquivo pede token, e o Chrome não o deu.
+  * **TurnstileRecusadoError** – O Projudi recusou todos os tokens.
+* **Retorna:**
+  Caminho do PDF gravado. Ele traz o voto e o acórdão, e nem sempre
+  : repete a ementa. Nos de 2020 conferidos, o portal imprime os
+    dados da assinatura digital como caracteres ilegíveis no
+    começo e no fim do texto.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjgo = jus.scraper("tjgo")
+>>> df = tjgo.cjsg("dano moral", paginas=1)
+>>> caminho = tjgo.baixar_acordao(df["id_arquivo"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o PDF do inteiro teor de cada linha da busca; ver [`baixar_acordao()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao).
+
+Use o mesmo raspador da busca: os arquivos que ela listou vêm sem
+token, um por `sleep_time` ou pouco mais. Os outros gastam um token
+cada: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
+mais de 1 s dos sem token. Para uma tabela salva, repetir a busca no
+mesmo raspador antes do lote custa um token por termo; as páginas
+lidas da pasta de `retomada` do [`cjsg()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg) não contam, porque não
+são pedidas ao portal. A falha de uma
+linha não interrompe o lote.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg), ou tabela com a coluna `id_arquivo`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**ExtraAusenteError**](reference/excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – Um arquivo pede token, e falta o Playwright.
+  * [**PastaRecusadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (sem pedido),
+    `nao_encontrado` (indisponível ou bloqueado; a `retomada`
+    não o pede de novo), `nao_pdf`, `captcha_esgotado` (o portal
+    recusou os tokens) ou um motivo de rede de
+    `MOTIVOS_FALHA`, num
+    `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` (o
+    Chrome não deu o token) ou `erro_de_gravacao`, ou o segundo
+    `captcha_esgotado` seguido, encerra o lote, e as linhas
+    seguintes saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> with jus.scraper("tjgo") as tjgo:
+...     df = tjgo.cjsg("dano moral", paginas=1)
+...     df = tjgo.baixar_acordaos(df, diretorio="tjgo")
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -17730,12 +17847,34 @@ Ou, com o mesmo efeito na saída do bloco:
 * **Tipo de retorno:**
   None
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -17752,7 +17891,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f4d548e8fe0>
+  - **func** = <function \_id_como_texto at 0x7f00fd9d0fe0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -17760,7 +17899,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f4d548e8fe0>
+  - **func** = <function \_id_como_texto at 0x7f00fd9d0fe0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -17768,7 +17907,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f4d548e8fe0>
+  - **func** = <function \_id_como_texto at 0x7f00fd9d0fe0>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -17781,8 +17920,28 @@ Itens por página (`qtdeItensPagina`).
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJGOScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 
@@ -18069,7 +18228,7 @@ Filtros de `TJMGScraper.cjsg()`; o download troca os nomes pelos códigos do for
 Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -18077,7 +18236,7 @@ Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer
 Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -18085,7 +18244,7 @@ Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `New
 Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -18093,7 +18252,7 @@ Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -18120,7 +18279,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f4d548eba60>
+  - **item** = <function \_sem_celula_vazia at 0x7f00fd9d3a60>
   - **digitos** = (17, 20)
   - **na_lista** = False
 
@@ -18991,7 +19150,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -18999,7 +19158,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -19019,7 +19178,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -19027,7 +19186,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -19073,7 +19232,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f4d548e8f40>
+  - **func** = <function \_coerce_id_filtro at 0x7f00fd9d0f40>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -19081,7 +19240,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f4d548e8f40>
+  - **func** = <function \_coerce_id_filtro at 0x7f00fd9d0f40>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -19089,7 +19248,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f4d548e8f40>
+  - **func** = <function \_coerce_id_filtro at 0x7f00fd9d0f40>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -19097,7 +19256,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f4d548e8f40>
+  - **func** = <function \_coerce_id_filtro at 0x7f00fd9d0f40>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -19368,7 +19527,7 @@ Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVAD
 Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -19380,7 +19539,7 @@ Amplia a busca com sinônimos.
 * **Constraints:**
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -19603,7 +19762,7 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 `tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo *: NomeOuLista* *= None*
@@ -19611,7 +19770,7 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* sort_order *: Literal['asc', 'desc']* *= 'desc'*
@@ -20966,7 +21125,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f4d53ff2ca0>
+  - **func** = <function \_int_vira_texto at 0x7f00fd0daca0>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
 #### *field* origem *: Annotated[Origem, BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt)]* *= '1'*
@@ -20974,7 +21133,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f4d53ff2ca0>
+  - **func** = <function \_int_vira_texto at 0x7f00fd0daca0>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5]]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -21454,7 +21613,7 @@ Filtros de `TJROScraper.cjsg()`.
 Tipos de documento, em maiúsculas e com acento: `EMENTA`, `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`; sem valor, `["EMENTA", "ACÓRDÃO"]`. `ACORDAO` ou `ementa` devolvem zero resultados. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`; só as ementas, `["EMENTA"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -21482,7 +21641,7 @@ Nome inteiro e com acento, como na coluna `classe`, como `APELAÇÃO CÍVEL`; ca
 Como `[2]` ou `[1, 2]`. Com o `tipo` padrão, só de 2º grau, `[1]` devolve zero resultados sem `SENTENÇA`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* termo_exato *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -21686,7 +21845,7 @@ Filtros de `TJRRScraper.cjsg()`; com `diretorio`, a pasta dos PDFs das decisões
 Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -21694,7 +21853,7 @@ Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as lis
 Códigos do órgão, como `["PRIMEIRA_TURMA_CIVEL"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -22234,7 +22393,7 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -24653,8 +24812,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7f4d53d345e0>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f4d548e91c0>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f00fce1d800>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f00fd9d11c0>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -25111,7 +25270,7 @@ Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"T
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_disponibilizacao_fim *: DataConvertida* *= None*
@@ -25119,7 +25278,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* itens_por_pagina *: TamanhoPagina* *= 100*
@@ -25130,7 +25289,7 @@ Abaixo de 5, a API serve 5 por página assim mesmo.
   - **ge** = 5
   - **le** = 100
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -25332,7 +25491,7 @@ Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repe
   - **ge** = 10
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -25605,7 +25764,7 @@ Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursor
 Só `5` ou `10`, os tamanhos que o backend libera sem login.
 
 * **Constraints:**
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tribunais *: FiltroCsv* *= None*
@@ -25613,7 +25772,7 @@ Só `5` ou `10`, os tamanhos que o backend libera sem login.
 Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: FiltroCsv* *= None*
@@ -25621,7 +25780,7 @@ Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírg
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: FiltroCsv* *= None*
@@ -25629,7 +25788,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: FiltroCsv* *= None*
@@ -25637,7 +25796,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* fase_processual *: FiltroCsv* *= None*
@@ -25645,7 +25804,7 @@ Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* prioridade *: FiltroCsv* *= None*
@@ -25653,7 +25812,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f4d548e9080>
+  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tem_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -25673,7 +25832,7 @@ Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recent
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_juntada_fim *: DataConvertida* *= None*
@@ -25681,7 +25840,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f4d548e9440>
+  - **func** = <function \_ja_convertida at 0x7f00fd9d1440>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### model_post_init(context, `/`)
@@ -26627,7 +26786,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f4d548eba60>
+  - **item** = <function \_sem_celula_vazia at 0x7f00fd9d3a60>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -26671,7 +26830,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f4d548e91c0>
+  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

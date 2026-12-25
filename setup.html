@@ -619,10 +619,10 @@ seção seguinte explica.</p>
 <td><p>token sem desafio em 0,3 s</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJGO</p></td>
-<td><p>busca de jurisprudência</p></td>
+<td><p>busca de jurisprudência e inteiro teor</p></td>
 <td><p>Cloudflare Turnstile, conferido</p></td>
-<td><p>um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> gera o token num Chrome comum, um a cada 3 s</p></td>
+<td><p>um token a cada termo buscado; as páginas seguintes do mesmo termo e os arquivos que a busca listou vêm sem token</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e, quando preciso, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> geram o token num Chrome comum, um a cada 3 s</p></td>
 <td><p>token sem clique em uns 2 s</p></td>
 </tr>
 <tr class="row-even"><td><p>TJMA</p></td>
@@ -864,7 +864,21 @@ raspador abre o Chrome uma vez e o usa em todas as chamadas do <code class="docu
 buscar muitos termos, use o mesmo raspador (<code class="docutils literal notranslate"><span class="pre">tjgo</span> <span class="pre">=</span> <span class="pre">jus.scraper(&quot;tjgo&quot;)</span></code>, ou o
 <code class="docutils literal notranslate"><span class="pre">with</span></code> acima), e não um raspador novo a cada termo. Sem termo nem número de processo, o
 portal recusa a busca (“É necessário informar algum filtro da pesquisa.”), e o
-<code class="docutils literal notranslate"><span class="pre">cjsg</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> antes de abrir o Chrome. O diagnóstico
+<code class="docutils literal notranslate"><span class="pre">cjsg</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> antes de abrir o Chrome.</p>
+<p>O inteiro teor (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>) segue outra regra, medida em 24 de dezembro
+de 2026: a sessão que fez a busca baixa sem token os arquivos que ela listou, e
+qualquer outro arquivo pede um token só para ele. Use o mesmo raspador para
+buscar e baixar:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">with</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tjgo</span><span class="p">:</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"tjgo"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Assim, cada PDF leva pouco mais de 1 s. Com uma tabela salva de outro dia, cada
+arquivo gasta um token e leva de 11 s a 30 s: é mais rápido repetir a busca no
+mesmo raspador antes de baixar, sem a pasta de <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, porque as páginas
+lidas dela não são pedidas ao portal.</p>
+<p>O diagnóstico
 completo está em
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md"><code class="docutils literal notranslate"><span class="pre">docs/captcha/tjgo_captcha.md</span></code></a>;
 veja também a <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/436">issue #436</a>.</p>

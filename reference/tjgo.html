@@ -466,21 +466,25 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjgo.client.</span></span><span class="sig-name descname"><span class="pre">TJGOScraper</span></span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">TokenNoNavegadorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO" title="juscraper.courts.tjgo.schemas.InputCJSGTJGO"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJGO</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">TokenNoNavegadorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO" title="juscraper.courts.tjgo.schemas.InputCJSGTJGO"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJGO</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça de Goiás.</p>
 <p>Cobre a busca de jurisprudência do Projudi (<a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>), que confere o
-token do Cloudflare Turnstile a cada termo buscado. O raspador abre o
+token do Cloudflare Turnstile a cada termo buscado, e o PDF do inteiro
+teor das decisões (<a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos" title="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>). O raspador abre o
 Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens, e o
 deixa aberto até <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.close" title="juscraper.courts.tjgo.client.TJGOScraper.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a> (ou a saída de <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">jus.scraper(&quot;tjgo&quot;)</span> <span class="pre">as</span> <span class="pre">tjgo:</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>sleep_time</strong> – Pausa, em segundos, antes de cada página depois da
-primeira. Default 1.</p></li>
-<li><p><strong>politica</strong> – Ajustes do perfil HTTP <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, por campo de
+primeira e de cada pedido de inteiro teor depois da busca ou de
+outro. Default 1.</p></li>
+<li><p><strong>download_path</strong> – Pasta de <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos" title="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa um
+diretório temporário.</p></li>
+<li><p><strong>politica</strong> – Ajustes dos perfis HTTP <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">acordao</span></code>, por campo de
 <code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>.</p></li>
-<li><p><strong>navegador</strong> – Executável do Chrome, Chromium ou Edge que o <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>
-abre; <code class="docutils literal notranslate"><span class="pre">None</span></code> procura um instalado.</p></li>
+<li><p><strong>navegador</strong> – Executável do Chrome, Chromium ou Edge que gera os tokens;
+<code class="docutils literal notranslate"><span class="pre">None</span></code> procura um instalado.</p></li>
 </ul>
 </dd>
 </dl>
@@ -532,12 +536,13 @@ abre; <code class="docutils literal notranslate"><span class="pre">None</span></
 
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">navegador</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.__init__" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">navegador</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.__init__" title="Link para esta definição">¶</a></dt>
 <dd><p>Cria o raspador; os argumentos estão na docstring da classe.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>)</p></li>
+<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>navegador</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
 </ul>
@@ -591,8 +596,9 @@ a data que a página mostra é a do julgamento.</p>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">texto</span></code> traz o conteúdo do documento</dt><dd><p>(<code class="docutils literal notranslate"><span class="pre">ementa</span></code> não é preenchida); <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> vem do
-“Julgado em” da página; <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code> é o do inteiro teor.</p>
+<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">texto</span></code> trazem o mesmo</dt><dd><p>texto, a ementa que a página mostra; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> vem
+do “Julgado em” da página; <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code> é o do inteiro
+teor, que <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos" title="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a> baixa em PDF.</p>
 </dd>
 </dl>
 </p>
@@ -606,6 +612,119 @@ a data que a página mostra é a do julgamento.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span>               <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"2024-01-01"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao">
+<span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_arquivo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o PDF do inteiro teor de uma decisão da busca.</p>
+<p>É o documento do botão “Baixar Inteiro teor” da página de resultados.
+O raspador que fez a busca baixa sem token os arquivos que ela
+listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
+salva de outro dia, ou de outro raspador) pede um token do Cloudflare
+Turnstile só para ele, como o <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>: precisa do extra
+<code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e de um computador com tela. O PDF que já
+está no destino volta sem pedido.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>id_arquivo</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code> do <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.download_path" title="juscraper.courts.tjgo.client.TJGOScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
+PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_arquivo&gt;.pdf</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code> vazio ou com algo além de
+    dígitos; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+<li><p><strong>InteiroTeorIndisponivelError</strong> – O portal respondeu sem PDF; nada é
+    gravado. <code class="docutils literal notranslate"><span class="pre">ArquivoIndisponivelError</span></code>, a subclasse, quando ele
+    diz que o arquivo não está disponível ou está bloqueado, como
+    ao id que não conhece.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – O arquivo pede token, e falta o Playwright.</p></li>
+<li><p><strong>TokenDoCaptchaError</strong> – O arquivo pede token, e o Chrome não o deu.</p></li>
+<li><p><strong>TurnstileRecusadoError</strong> – O Projudi recusou todos os tokens.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>Caminho do PDF gravado. Ele traz o voto e o acórdão, e nem sempre</dt><dd><p>repete a ementa. Nos de 2020 conferidos, o portal imprime os
+dados da assinatura digital como caracteres ilegíveis no
+começo e no fim do texto.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">baixar_acordao</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"id_arquivo"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos">
+<span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o PDF do inteiro teor de cada linha da busca; ver <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao" title="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
+<p>Use o mesmo raspador da busca: os arquivos que ela listou vêm sem
+token, um por <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou pouco mais. Os outros gastam um token
+cada: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
+mais de 1 s dos sem token. Para uma tabela salva, repetir a busca no
+mesmo raspador antes do lote custa um token por termo; as páginas
+lidas da pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> do <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> não contam, porque não
+são pedidas ao portal. A falha de uma
+linha não interrompe o lote.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code>.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.download_path" title="juscraper.courts.tjgo.client.TJGOScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
+que baixada, e repetir a chamada pede só as que faltam, que
+falharam por motivo passageiro ou cujo arquivo não está mais no
+caminho gravado.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>pydantic.ValidationError</strong> – <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> que não é <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>, ou
+    <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de tipo errado; nada é pedido.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Um arquivo pede token, e falta o Playwright.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de outra tabela.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>As linhas da entrada com <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na falha) e</dt><dd><p><code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> (sem pedido),
+<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> (indisponível ou bloqueado; a <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
+não o pede de novo), <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>, <code class="docutils literal notranslate"><span class="pre">captcha_esgotado</span></code> (o portal
+recusou os tokens) ou um motivo de rede de
+<code class="xref py py-data docutils literal notranslate"><span class="pre">MOTIVOS_FALHA</span></code>, num
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim. O primeiro <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code> (o
+Chrome não deu o token) ou <code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code>, ou o segundo
+<code class="docutils literal notranslate"><span class="pre">captcha_esgotado</span></code> seguido, encerra o lote, e as linhas
+seguintes saem com ele, sem pedido.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">with</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span> <span class="k">as</span> <span class="n">tjgo</span><span class="p">:</span>
+<span class="gp">... </span>    <span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">... </span>    <span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"tjgo"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -690,11 +809,38 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.download_path">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.download_path" title="Link para esta definição">¶</a></dt>
+<dd><p>Diretório de download; sem caminho informado, um temporário criado na primeira leitura.</p>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.intervalo_entre_pedidos">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
 <dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
 <p>Um por instância, compartilhado entre threads; usado em
 <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.set_download_path">
+<span class="sig-name descname"><span class="pre">set_download_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.set_download_path" title="Link para esta definição">¶</a></dt>
+<dd><p>Define a pasta dos downloads.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta onde os <code class="docutils literal notranslate"><span class="pre">*_download</span></code> gravam os arquivos; com <code class="docutils literal notranslate"><span class="pre">None</span></code>,
+uma pasta temporária é criada no primeiro uso.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tse</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tse"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tse</span><span class="o">.</span><span class="n">set_download_path</span><span class="p">(</span><span class="s2">"dados/tse"</span><span class="p">)</span>
+</pre></div>
+</div>
 </dd></dl>
 
 </dd></dl>
@@ -714,7 +860,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f3643c02ac0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fdd6f416ac0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -728,7 +874,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f3643c02ac0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fdd6f416ac0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -742,7 +888,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f3643c02ac0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fdd6f416ac0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -763,7 +909,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f3643c02ca0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fdd6f416ca0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -773,6 +919,36 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.model_post_init">
 <span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.model_post_init" title="Link para esta definição">¶</a></dt>
+<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
+<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
+<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjgo.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarAcordaosTJGO</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJGOScraper.baixar_acordaos()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.cjsg">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pd.DataFrame</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.cjsg" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.model_post_init">
+<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.model_post_init" title="Link para esta definição">¶</a></dt>
 <dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
 <p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
 <dl class="field-list simple">
@@ -858,10 +1034,14 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.cjsg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.baixar_acordao()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.baixar_acordaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.close"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.close()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.download_path"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.intervalo_entre_pedidos</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.set_download_path()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
@@ -872,6 +1052,11 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.numero_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.tamanho_pagina</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.model_post_init()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJGO</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJGO.cjsg</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJGO.model_post_init()</span></code></a></li>
 </ul>
 </li>
 </ul>

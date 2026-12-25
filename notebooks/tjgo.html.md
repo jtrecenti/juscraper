@@ -30,11 +30,11 @@ df[["processo", "orgao_julgador", "relator", "data_julgamento"]].head()
 ```
 
 ```myst-ansi
-(20, 6)
+(20, 7)
 ```
 
 ```myst-ansi
-Baixando páginas TJGO: 100%|██████████| 2/2 [00:01<00:00,  1.69it/s]
+Baixando páginas TJGO: 100%|██████████| 2/2 [00:00<00:00,  2.16it/s]
 ```
 
 As páginas do Projudi trazem, às vezes, menos decisões que o tamanho pedido (10 por padrão, `tamanho_pagina` até 50): o total de páginas é o da divisão, mas uma página pode vir com 6 ou 8.
@@ -46,7 +46,7 @@ print(df["texto"].iloc[0][:500])
 ```
 
 ```myst-ansi
-EMENTA: JUIZADO ESPECIAL CÍVEL. RECURSO INOMINADO. DIREITO CIVIL. AÇÃO DE RESCISÃO CONTRATUAL, RESTITUIÇÃO DE VALORES PAGOS E INDENIZAÇÃO POR DANO MORAL. CONTRATO DE COMPRA E VENDA DE LOTE RESIDENCIAL. VALOR ATRIBUÍDO AO ATO JURÍDICO. ARTIGO 292, INCISO II DO CÓDIGO DE PROCESSO CIVIL. EXTRAPOLAÇÃO DO LIMITE DO VALOR PREVISTO PARA DEFINIÇÃO DE COMPETÊNCIA DOS JUIZADOS ESPECIAIS CÍVEIS. INCOMPETÊNCIA RECONHECIDA DE OFÍCIO. MATÉRIA DE ORDEM PÚBLICA. EXTINÇÃO DO PROCESSO SEM RESOLUÇÃO DO MÉRITO. SEN
+EMENTA: JUIZADO ESPECIAL CÍVEL. RECURSO INOMINADO. DIREITO DO CONSUMIDOR. CONTRATO DE ASSESSORIA PARA RENEGOCIAÇÃO DE FINANCIAMENTO DE VEÍCULO. GARANTIA DE QUITAÇÃO E ORIENTAÇÃO PARA OCULTAR O BEM ALIENADO FIDUCIARIAMENTE. FALHA NA PRESTAÇÃO DO SERVIÇO E PRÁTICA ABUSIVA. TERMO DE CIÊNCIA QUE NÃO AFASTA A RESPONSABILIDADE DO FORNECEDOR. CLÁUSULA DE RETENÇÃO INTEGRAL DOS VALORES PAGOS. ABUSIVIDADE. RESTITUIÇÃO SIMPLES DEVIDA. AJUIZAMENTO E EFETIVAÇÃO DA BUSCA E APREENSÃO DO VEÍCULO. PRIVAÇÃO DO US
 ```
 
 ### Filtros
@@ -76,5 +76,5 @@ tjgo.cjsg_parse(brutos)[["processo", "orgao_julgador", "data_julgamento"]].head(
 ```
 
 ```myst-ansi
-<class 'list'> 1 página(s); 142126 caracteres na primeira
+<class 'list'> 1 página(s); 142128 caracteres na primeira
 ```
