@@ -10,7 +10,7 @@ import pytest
 from juscraper.core.html import parse_html
 from juscraper.courts._esaj.processo import datas_dos_julgamentos
 from juscraper.courts._esaj.secoes import Julgamento, julgamentos_do_processo
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar_todas
 
 ESTILO = 'style="margin-left:15px; margin-top:1px;"'
 
@@ -27,7 +27,7 @@ ESTILO = 'style="margin-left:15px; margin-top:1px;"'
 def test_datas_dos_julgamentos_nas_paginas_reais(tribunal, sample, datas):
     pagina = load_sample(tribunal, sample)
     assert datas_dos_julgamentos(pagina) == datas
-    assert datas_dos_julgamentos(pagina.replace(ESTILO, "")) == datas
+    assert datas_dos_julgamentos(trocar_todas(pagina, ESTILO, "")) == datas
 
 
 def test_linha_na_tabela_do_cabecalho_e_linha_de_pauta():
