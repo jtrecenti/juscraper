@@ -72,8 +72,15 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
             "Recursal, ``5`` Conselho da Magistratura."
         ),
     )
-    tipo_acordao: bool = Field(default=True, description="Inclui os acórdãos.")
-    tipo_monocratica: bool = Field(default=True, description="Inclui as decisões monocráticas.")
+    tipo_acordao: bool = Field(
+        default=True,
+        description="Inclui os acórdãos. ``False`` com ``tipo_monocratica=False`` levanta ``ValidationError``.",
+    )
+    tipo_monocratica: bool = Field(
+        default=True,
+        description="Inclui as decisões monocráticas. ``False`` com ``tipo_acordao=False`` levanta "
+        "``ValidationError``.",
+    )
     magistrado_codigo: str | None = Field(
         default=None,
         description=(
@@ -107,6 +114,17 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
             "não é enviado pela biblioteca); sem eles, o servidor devolve o formulário sem registrar a busca.",
             pesquisa=self.pesquisa,
         )
+        return self
+
+    @model_validator(mode="after")
+    def _algum_tipo_de_decisao(self) -> InputCJSGTJRJ:
+        # Com as duas caixas desmarcadas, o portal ignora ambas: "enfiteuse laudêmio" julgada em 2023 e 2024 trouxe os
+        # mesmos 60 documentos que com as duas marcadas (25/12/2026).
+        if not self.tipo_acordao and not self.tipo_monocratica:
+            raise ValueError(
+                "tipo_acordao e tipo_monocratica nao podem ser False ao mesmo tempo: o portal ignoraria os dois e "
+                "devolveria acordaos e monocraticas."
+            )
         return self
 
     @model_validator(mode="after")

@@ -27,7 +27,7 @@ from .acordao import (
     extensao_do_arquivo,
     hash_da_linha,
 )
-from .download import COLUNAS_DA_DECISAO, cjsg_download
+from .download import COLUNAS_DA_DECISAO, cjsg_download, copias_na_mesma_pagina
 from .exceptions import DecisoesRepetidasWarning
 from .schemas import InputBaixarAcordaosTJBA, InputCJSGTJBA
 
@@ -73,11 +73,12 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa da decisão que veio repetida.
 
-        A ordem do portal entre decisões da mesma data de publicação muda de um
-        pedido para outro, e a mesma decisão pode vir em duas páginas, no lugar
-        de outra, que fica de fora (``docs/condutas-dos-sistemas.md``, "Ordem
-        que se embaralha entre as páginas"). A tabela fica como o portal
-        entregou; a repetição sai num :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
+        A tabela fica como o portal entregou; a repetição sai num
+        :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`,
+        que conta à parte a cópia da mesma página, que o portal guarda em
+        dobro, e a repetida em outra página, que pode ter tomado o lugar de
+        outra decisão: a ordem do portal entre as da mesma data de publicação
+        muda de um pedido para outro (``docs/condutas-dos-sistemas.md``).
         A coleta completa de :meth:`cjsg_download` (``paginas=None``) já a evita (ver :meth:`cjsg`).
         Só as linhas com ``hash`` entram na conta: duas decisões sem ``hash`` do mesmo processo, dia e órgão
         ficam na tabela, porque a coleta completa as distingue pelo texto, e não pelas colunas do aviso.
@@ -95,12 +96,26 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
         n_repetidas = int((tabela.duplicated(COLUNAS_DA_DECISAO) & tabela["hash"].notna()).sum())
         if n_repetidas:
             quantas = "1 decisão veio repetida" if n_repetidas == 1 else f"{n_repetidas} decisões vieram repetidas"
+            # A tabela da pasta de ``retomada`` não diz a página de cada linha.
+            n_copias, onde = 0, "em página que a pasta não informa"
+            if isinstance(resultados_brutos, list):
+                n_copias, onde = copias_na_mesma_pagina(resultados_brutos), "em outra página"
+            motivos = []
+            if n_copias:
+                motivos.append(
+                    f"{n_copias} na mesma página que a outra: o portal guarda a decisão em dobro e conta as duas no "
+                    "total, e nenhuma outra ficou de fora por isso."
+                )
+            if n_outras := n_repetidas - n_copias:
+                motivos.append(
+                    f"{n_outras} {onde}: pode ser cópia do portal ou ter tomado o "
+                    "lugar de outra decisão, que ficou de fora, porque a ordem das decisões da mesma data de "
+                    "publicação muda a cada pedido. Para completar a coleta, repita a busca e junte os resultados."
+                )
             avisar(
-                f"TJBA: {quantas} no resultado. O portal ordena as decisões da mesma data de publicação de um "
-                "jeito diferente a cada pedido de página, e cada repetição pode ter tomado o lugar de outra "
-                "decisão, que ficou de fora. A coleta completa (paginas=None) já tira as repetidas e repassa as "
-                "páginas; com paginas=, para completar a coleta, repita a busca e junte os resultados sem "
-                f"as repetições ({', '.join(COLUNAS_DA_DECISAO)} identificam a decisão).",
+                f"TJBA: {quantas} no resultado. {' '.join(motivos)} Para tirar as repetidas, use "
+                f"{', '.join(COLUNAS_DA_DECISAO)}, que identificam a decisão. A coleta completa (paginas=None) já "
+                "as tira e repassa as páginas.",
                 DecisoesRepetidasWarning,
             )
         return tabela
@@ -132,11 +147,14 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
 
         O portal desempata de um jeito diferente a cada pedido as decisões da
         mesma data de publicação, e a paginação repete umas e perde outras com o
-        total certo. Com ``paginas=None``, a coleta tira as repetidas e pede as
-        páginas de cada janela de novo, até 4 vezes, até somarem o total; duas
-        passadas seguidas sem decisão nova a encerram, com ``UserWarning`` com o
-        que o portal não serviu (em 14/03/2024, ele informa 1.020 decisões e serve
-        1.016). Custa até 4 pedidos a mais por página num dia cheio, e nenhum se a primeira passada já soma o total. Com
+        total certo. Também guarda em dobro muitas decisões do SAJ e do Projudi,
+        a maior parte das publicadas de 2015 a 2022, e conta as cópias no total.
+        Com ``paginas=None``, a coleta tira as repetidas e pede as páginas de
+        cada janela de novo, até 4 vezes, até as decisões distintas e as cópias
+        da mesma página somarem o total; duas passadas seguidas sem decisão nova
+        a encerram, com ``UserWarning``. Nesses anos, ``tamanho_pagina=1000``
+        poupa pedidos: com 10, as cópias caem em páginas diferentes, não se
+        distinguem da troca de ordem, e cada página é pedida três vezes. Com
         ``paginas`` explícito, a tabela fica como o portal entrega, e a decisão
         repetida sai em :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
 

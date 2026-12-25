@@ -2,11 +2,14 @@
 
 O portal que repete um item e deixa outro de fora entrega, numa passada só, menos itens distintos que o total.
 O laço de páginas (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`) e a divisão por data tiram os
-repetidos e pedem as páginas de novo, até ``passadas`` vezes, guardando só os que faltam. Na pasta de
+repetidos e pedem as páginas de novo, até ``passadas`` vezes, guardando só os que faltam. O item que vem duas
+vezes na mesma página é outra coisa: a cópia que o portal guarda e conta no total, sem tomar o lugar de nenhum. Ela
+conta para o total (:meth:`PassadasDoRepasse.explicadas_ate`), e não é procurada de novo. Na pasta de
 ``retomada=``, as páginas da passada ``k`` ficam numeradas depois das da anterior (``k * n_pags + pagina``).
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
@@ -48,28 +51,33 @@ class TarefaDePagina(NamedTuple):
 
 
 class PassadasDoRepasse:
-    """As chaves já vistas numa busca e quantas cada passada pelas páginas (0 é a primeira) trouxe de novas."""
+    """As chaves já vistas numa busca e o que cada passada pelas páginas (0 é a primeira) trouxe de novo."""
 
     def __init__(self) -> None:
         """Começa sem nenhuma chave vista."""
-        self.vistas: set[Any] = set()
-        self.novas: dict[int, int] = {}
+        # O máximo de vezes que cada chave veio numa página só: tantos resultados do total são dela, com certeza.
+        self.vistas: dict[Any, int] = {}
+        self.novas: Counter[int] = Counter()
+        self.copias: Counter[int] = Counter()
 
     def registrar(self, passada: int, chaves: Iterable[Any]) -> list[bool]:
-        """Conta as chaves que a ``passada`` viu pela primeira vez; ``False`` marca o item já visto (a repetida).
+        """Conta as chaves de uma página que a ``passada`` viu pela primeira vez; ``False`` marca o item já visto.
 
+        A chave que vem mais vezes nesta página do que em qualquer anterior é cópia do portal (``copias``).
         ``None`` e ``""`` (item sem identificador) nunca contam como vistos nem como repetidos.
         """
         manter = []
+        na_pagina: Counter[Any] = Counter()
         for chave in chaves:
             if chave in SEM_IDENTIFICADOR:
                 manter.append(True)
-            elif chave in self.vistas:
-                manter.append(False)
-            else:
-                self.vistas.add(chave)
-                self.novas[passada] = self.novas.get(passada, 0) + 1
-                manter.append(True)
+                continue
+            na_pagina[chave] += 1
+            nova = chave not in self.vistas
+            if na_pagina[chave] > self.vistas.get(chave, 0):
+                self.vistas[chave] = na_pagina[chave]
+                (self.novas if nova else self.copias)[passada] += 1
+            manter.append(nova)
         return manter
 
     def semear(self, gravadas: dict[int, PaginaGravada], n_pags: int) -> None:
@@ -79,15 +87,19 @@ class PassadasDoRepasse:
 
     def distintas_ate(self, passada: int) -> int:
         """Quantas chaves distintas as passadas de 0 a ``passada`` viram."""
-        return sum(self.novas.get(k, 0) for k in range(passada + 1))
+        return sum(self.novas[k] for k in range(passada + 1))
+
+    def explicadas_ate(self, passada: int) -> int:
+        """Quantos resultados do total as passadas de 0 a ``passada`` explicam: as chaves distintas e as cópias."""
+        return self.distintas_ate(passada) + sum(self.copias[k] for k in range(passada + 1))
 
     def ganhos(self, ate: int) -> list[int]:
         """O que cada passada extra, de 1 a ``ate``, acrescentou às anteriores."""
-        return [self.novas.get(passada, 0) for passada in range(1, ate + 1)]
+        return [self.novas[passada] for passada in range(1, ate + 1)]
 
     def encerra(self, passada: int, total: int) -> bool:
-        """Se a ``passada`` extra não precisa vir: as anteriores somam o ``total`` ou :func:`esgotou_o_repasse`."""
-        return self.distintas_ate(passada - 1) >= total or esgotou_o_repasse(self.ganhos(passada - 1))
+        """Se a ``passada`` extra não precisa vir: as anteriores explicam o ``total`` ou :func:`esgotou_o_repasse`."""
+        return self.explicadas_ate(passada - 1) >= total or esgotou_o_repasse(self.ganhos(passada - 1))
 
     def a_fazer(self, total: int, maximo: int) -> Iterator[int]:
         """As passadas extras, de 1 a ``maximo``, enquanto não :meth:`encerra`.
@@ -112,7 +124,7 @@ def esgotou_o_repasse(ganhos: Sequence[int]) -> bool:
 def repasse_pendente(gravadas: dict[int, PaginaGravada], n_pags: int, total: int, repassadas: int) -> bool:
     """Se falta passada extra: as páginas da passada ``k`` ficam gravadas de ``k * n_pags + 1`` a ``(k + 1) * n_pags``.
 
-    A coleta está completa quando as chaves gravadas somam o ``total``, quando duas passadas extras seguidas não
+    A coleta está completa quando as chaves gravadas explicam o ``total``, quando duas passadas extras seguidas não
     trouxeram chave nova (:func:`esgotou_o_repasse`) ou quando todas as ``repassadas`` passadas extras estão na pasta.
     """
     registro = PassadasDoRepasse()
@@ -138,15 +150,20 @@ def repassar(passadas: PassadasDoRepasse, total: int, maximo: int, passar: Calla
 def avisar_o_que_faltou(
     onde: str, total: int, passadas: PassadasDoRepasse, feitas: int, aviso: type[Warning]
 ) -> None:
-    """Avisa, se faltam itens depois de ``feitas`` passadas extras, quantos distintos vieram do ``total`` informado.
+    """Avisa quantos resultados do ``total`` informado as ``feitas`` passadas extras não explicam.
 
-    ``onde`` abre o aviso, com o tribunal: ``"TJBA: a busca"``.
+    ``onde`` abre o aviso, com o tribunal: ``"TJBA: a busca"``. O resto tem duas causas que as páginas não distinguem:
+    a cópia que caiu noutra página e o item que nenhuma passada trouxe.
     """
-    if (distintas := passadas.distintas_ate(feitas)) < total:
+    if resto := max(total - passadas.explicadas_ate(feitas), 0):
+        distintas = passadas.distintas_ate(feitas)
+        copias = passadas.explicadas_ate(feitas) - distintas
+        tambem = f" e {copias} cópia(s) deles na mesma página" if copias else ""
         avisar(
             f"{onde} informou {total} resultados, e {feitas + 1} passada(s) pelas páginas trouxeram "
-            f"{distintas} distintos. O portal não tem ordem estável, e o que faltou não veio em nenhuma passada: "
-            "ficou de fora.",
+            f"{distintas} distintos{tambem}. Os outros {resto} podem ser cópias dos que vieram, que o portal conta no "
+            "total e separou em páginas diferentes, ou resultados que ficaram de fora, porque o portal não tem ordem "
+            "estável. Com páginas maiores (tamanho_pagina), as cópias caem na mesma página e são reconhecidas.",
             aviso,
         )
 
@@ -177,7 +194,7 @@ class PlanoDeRepasse(Generic[_Pagina]):
             itens[:] = [item for item, ok in zip(itens, manter, strict=True) if ok]
 
     def tarefas(self, gravadas: dict[int, PaginaGravada], tribunal: str) -> Iterator[TarefaDePagina]:
-        """As páginas das passadas extras (``passada * n_pags + pagina`` na pasta), até haver ``total`` itens distintos.
+        """As páginas das passadas extras (``passada * n_pags + pagina`` na pasta), até os itens explicarem o ``total``.
 
         Quem consome vê, ao pedir a próxima, os itens da anterior já contados: o laço de páginas decide a passada
         seguinte pelo que a anterior trouxe.
