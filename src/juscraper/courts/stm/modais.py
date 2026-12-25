@@ -47,7 +47,7 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.celula import rotulo_da_celula
-from juscraper.common.texto import html_para_texto, traduzir_c1_cp1252
+from juscraper.common.texto import html_para_texto
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo, avisar_falhas, exemplos_do_aviso
 from juscraper.core.http import RequestFn
 from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_processo
@@ -166,7 +166,7 @@ def _pedir_modal(request_fn: RequestFn, pedido: PedidoDeModal) -> str:
 def linha_do_modal(pedido: PedidoDeModal, consulta: ConsultaDeModal) -> dict[str, object]:
     """A linha de um modal: o texto (``None`` no vazio e na falha), o HTML bruto, ``vazio`` e ``motivo_falha``."""
     html = consulta.html
-    texto = html_para_texto(traduzir_c1_cp1252(html)) if html is not None else None
+    texto = html_para_texto(html) if html is not None else None
     return {
         "id_documento": pedido.id_documento,
         "tipo": pedido.tipo,

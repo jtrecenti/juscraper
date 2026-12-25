@@ -5,7 +5,6 @@ import re
 
 import pandas as pd
 
-from juscraper.common.texto import desfazer_mojibake, traduzir_c1_cp1252
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
@@ -71,20 +70,6 @@ def levantar_se_bloqueio(html: str, url: str | None = None) -> None:
     )
 
 
-def desfazer_windows_1252(texto: str) -> str:
-    r"""O texto sem o mojibake da origem e com as aspas e os travessões do windows-1252 como caracteres.
-
-    O mojibake (:func:`~juscraper.common.texto.desfazer_mojibake`) sai
-    antes, porque o controle C1 cru pode ser o segundo byte de um par
-    (``"GALVÃ\x83O"``); os controles soltos (``"ALÍNEA \x93E\x94"``) saem
-    depois, por :func:`~juscraper.common.texto.traduzir_c1_cp1252`. É o
-    texto da aba de processos e das movimentações. O JSON do eproc de 2º grau
-    não traz nem um nem outro (coleta de 05/12/2026), e o ``html`` dos modais
-    fica como veio.
-    """
-    return traduzir_c1_cp1252(desfazer_mojibake(texto))
-
-
 def _texto(tag: HtmlElement | None) -> str | None:
     return element_text(tag).strip() or None if tag is not None else None
 
@@ -115,15 +100,11 @@ def _modais(botoes: list[HtmlElement]) -> list[str]:
 
 
 def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
-    r"""Extrai os documentos das páginas baixadas por ``cjsg_download``.
+    """Extrai os documentos das páginas baixadas por ``cjsg_download``.
 
     Cada documento é um ``div.panel`` com o número do processo em
     ``data-id="numero_processo"``; os demais painéis da página (dicas, janela
-    modal) não têm esse campo e ficam de fora. As datas viram ``date``; o
-    restante sai como o portal publica, menos os códigos do windows-1252 que o
-    portal põe no texto como controles C1 (``\x93``, ``\x94``, ``\x96``...),
-    que voltam a ser as aspas e os travessões (“ ” –) por
-    :func:`~juscraper.common.texto.traduzir_c1_cp1252`.
+    modal) não têm esse campo e ficam de fora. As datas viram ``date``.
 
     Raises:
         BotChallengeBlockedError: Uma página é a "Request Rejected" do WAF,
@@ -132,7 +113,7 @@ def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
     linhas: list[dict[str, str | list[str] | None]] = []
     for html in paginas:
         levantar_se_bloqueio(html)
-        doc = parse_html(traduzir_c1_cp1252(html))
+        doc = parse_html(html)
         for painel in css_select(doc, "div.panel"):
             por_data_id: dict[str, HtmlElement] = {}
             for el in css_select(painel, "[data-id]"):

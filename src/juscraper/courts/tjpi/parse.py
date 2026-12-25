@@ -37,7 +37,7 @@ def _texto_visivel(div: HtmlElement) -> str:
         if filho.tag == "div":
             break
         partes += (element_text(filho), filho.tail or "")
-    return normalizar_texto(_RETICENCIAS_DO_TRECHO.sub(" ...", "".join(partes).strip()))
+    return _RETICENCIAS_DO_TRECHO.sub(" ...", "".join(partes).strip())
 
 
 def _id_documento(item_div: HtmlElement) -> dict:
