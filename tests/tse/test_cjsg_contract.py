@@ -40,6 +40,7 @@ CANONICAS = [
     "data_publicacao",
     "ementa",
     "decisao",
+    "inteiro_teor",
     "codigo_decisao",
 ]
 AMOSTRAS = (
