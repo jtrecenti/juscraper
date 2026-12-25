@@ -198,6 +198,11 @@ def linhas_com_none(tabela: pd.DataFrame) -> list[dict[Hashable, Any]]:
     return tabela.astype(object).where(tabela.notna(), None).to_dict("records")
 
 
+def valores_das_linhas(tabela: pd.DataFrame, colunas: list[str]) -> list[list[Any]]:
+    """As linhas de ``tabela`` nas ``colunas`` pedidas, com ``None`` na célula vazia."""
+    return [list(linha.values()) for linha in linhas_com_none(tabela[colunas])]
+
+
 def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int = 1) -> _Texto:
     """``texto`` com ``antes`` trocado por ``depois``, conferindo que ``antes`` aparece exatamente ``vezes`` vezes.
 

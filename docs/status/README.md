@@ -72,6 +72,7 @@ Tabelas geradas em 2026-12-25.
 | TJPB | `baixar_acordaos` | Não verificado | - | - |
 | TJPE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPE | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJPE | `vinculos` | Não verificado | - | - |
 | TJPI | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPR | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPR | `baixar_acordao` | Não verificado | - | - |
@@ -104,12 +105,15 @@ Tabelas geradas em 2026-12-25.
 | TJTO | `baixar_acordaos` | Não verificado | - | - |
 | TRF1 | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TRF1 | `cposg` | Não verificado | - | - |
+| TRF1 | `vinculos` | Não verificado | - | - |
 | TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |
 | TRF3 | `cposg` | Não verificado | - | - |
 | TRF3 | `cjsg` | Não verificado | - | - |
 | TRF3 | `baixar_acordao` | Não verificado | - | - |
 | TRF3 | `baixar_acordaos` | Não verificado | - | - |
+| TRF3 | `vinculos` | Não verificado | - | - |
 | TRF5 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-14 | 2026-11-13 |
+| TRF5 | `vinculos` | Não verificado | - | - |
 | TRF6 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TRF6 | `vinculos` | Não verificado | - | - |
 | TSE | `baixar_inteiro_teor` | Não verificado | - | - |

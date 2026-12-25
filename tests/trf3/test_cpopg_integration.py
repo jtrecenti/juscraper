@@ -53,6 +53,13 @@ def test_cposg_traz_recurso_de_2o_grau() -> None:
     assert row["movimentacoes"]
 
 
+def test_vinculos_traz_a_apelacao_com_o_mesmo_numero() -> None:
+    """O recurso vem do 2º grau, mesmo com o 1º bloqueado."""
+    df = jus.scraper("trf3", sleep_time=3).vinculos(_CNJ_2G)
+    recursos = df[df["fonte"] == "cposg"]
+    assert recursos[["sentido", "processo_vinculado"]].values.tolist() == [["derivado", "5021122-65.2018.4.03.6100"]]
+
+
 def test_cpopg_download_pecas_grava_pdfs(tmp_path) -> None:
     """``download_pecas=True`` grava um PDF por documento e preenche ``pecas``."""
     df = jus.scraper("trf3", sleep_time=0.5).cpopg(_CNJ_1G, download_pecas=True, diretorio=str(tmp_path))

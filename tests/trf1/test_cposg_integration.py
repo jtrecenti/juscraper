@@ -47,3 +47,11 @@ def test_cposg_download_pecas_grava_pdfs(tmp_path) -> None:
     assert len(row["pecas"]) == len(row["documentos"]) > 0
     for caminho in row["pecas"]:
         assert Path(caminho).read_bytes().startswith(b"%PDF")
+
+
+def test_vinculos_traz_a_apelacao_e_o_principal_dos_embargos() -> None:
+    """Os dois graus da API: a apelação com o mesmo número e o "processo referência" dos embargos."""
+    embargos, execucao = "1014683-55.2022.4.01.3600", "1007839-60.2020.4.01.3600"
+    df = jus.scraper("trf1", sleep_time=3).vinculos([_APELACAO_CNJ, embargos])
+    vinculos = set(df[["fonte", "sentido", "processo_vinculado"]].itertuples(index=False, name=None))
+    assert {("cposg", "derivado", "1008828-35.2021.4.01.3502"), ("cpopg", "principal", execucao)} <= vinculos
