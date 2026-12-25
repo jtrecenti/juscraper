@@ -156,7 +156,7 @@ Limites conhecidos:
 
 ## Download do inteiro teor
 
-O `baixar_acordao(s)` novo (e o `baixar_inteiro_teor(es)`, o `baixar_sentenca(s)`, o `baixar_peca(s)`) segue o do TJSC (`courts/tjsc/client.py` e `acordao.py`). Está pronto quando:
+O `baixar_acordao(s)` novo segue o do TJSC (`courts/tjsc/client.py` e `acordao.py`). Está pronto quando:
 
 - [ ] o id da linha é conferido antes do pedido e levanta `EntradaInvalidaError` ou subclasse;
 - [ ] o arquivo vai para `<diretorio ou download_path>/acordaos/<id>.<extensão>`, com o id que distingue o documento também em disco que não separa maiúsculas (o TJPB acrescenta o CRC-32);
@@ -172,7 +172,8 @@ Fica de fora, de propósito:
 - as exceções de documento não encontrado não têm base comum: cada uma guarda o id num atributo público de nome próprio (`uuid`, `hash`, `id_documento`), e a base só pouparia a linha do `motivo`. Para pegar todas, use `ErroComMotivo` e o `motivo`;
 - o `baixar_acordao_por_processo` do eSAJ confere o destino por conta própria, porque só avisa do empate entre incidentes quando acabou de gravar;
 - o PDF das monocráticas do TJRR leva o sha256 do conteúdo no nome, e não há destino a conferir antes do pedido;
-- as peças de um processo passam por `core/pecas.py`, que registra a falha de cada peça;
+- as peças que o `cpopg` e o `cposg` do PJe, do TRF5 e do TJPE baixam com `download_pecas` passam por `core/pecas.py`, que registra a falha de cada uma; as do `cpopg` do TJSP e as do STF usam `baixar_arquivo`;
+- o `baixar_inteiros_teores` do STM e do TSE, o `baixar_sentencas` do eSAJ e o `baixar_pecas` do STF usam `baixar_arquivo`, mas têm pasta e coluna de caminho próprias (`inteiro_teor/`, `sentencas/`, `pecas/`) e não herdam `OutputBaixarAcordaosBase`;
 - as entradas do TSE (lista de códigos), do `baixar_sentencas` (`cjpg`) e do `baixar_pecas` do STF (`pecas`) têm outro campo e não herdam `InputBaixarDoCjsgBase`;
 - a pasta e a pausa ficam no client: a pausa muda por tribunal (o TJTO espera 120 s ou mais) e a pasta é uma linha.
 
