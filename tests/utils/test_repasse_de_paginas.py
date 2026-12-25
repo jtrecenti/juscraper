@@ -206,7 +206,7 @@ def test_retomada_da_divisao_tambem_repassa_cada_janela(tmp_path):
 
 
 class _PortalQueContaAMais(_Portal):
-    """Informa mais resultados do que serve, como o TJBA em 14/03/2024 (1.020 informados, 1.016 servidos)."""
+    """Informa um resultado a mais do que serve."""
 
     def buscar(self, inicio, fim, pagina):
         resposta = super().buscar(inicio, fim, pagina)

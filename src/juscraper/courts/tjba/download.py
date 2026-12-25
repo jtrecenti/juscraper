@@ -60,7 +60,7 @@ PISO_DATA_PUBLICACAO = date(1980, 2, 1)
 # sem decisão nova as encerram. Medido em 16/12/2026, o portal não tem ordem estável (``ordenadoPor`` só aceita
 # ``dataPublicacao`` e ``relevancia``): em 14/03/2024 (1.020 resultados, 10 por página), uma passada trouxe 996
 # distintas, duas passadas 1.016, e mais duas, nada a mais. Nada faltava: numa página só, em 25/12/2026, os 1.020 eram
-# 1.017 decisões e 3 cópias.
+# 1.017 decisões e 3 cópias, ou 1.016 pela chave de então, que juntava duas decisões sem ``hash``.
 REPASSADAS = 4
 
 # O período de publicação das decisões do SAJ, em ``AAAA-MM-DD``. Medido em 25/12/2026: até 30/06/2012, o portal não

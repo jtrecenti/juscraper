@@ -163,7 +163,8 @@ def avisar_o_que_faltou(
             f"{onde} informou {total} resultados, e {feitas + 1} passada(s) pelas páginas trouxeram "
             f"{distintas} distintos{tambem}. Os outros {resto} podem ser cópias dos que vieram, que o portal conta no "
             "total e separou em páginas diferentes, ou resultados que ficaram de fora, porque o portal não tem ordem "
-            "estável. Com páginas maiores (tamanho_pagina), as cópias caem na mesma página e são reconhecidas.",
+            "estável. As cópias que caem na mesma página são reconhecidas: se tamanho_pagina ainda pode crescer, "
+            "páginas maiores separam os dois casos.",
             aviso,
         )
 
@@ -217,6 +218,6 @@ class PlanoDeRepasse(Generic[_Pagina]):
         return (
             f"a passada {passada + 1} pelas páginas parou na página {pagina} ({descrever_erro(exc)}). As "
             f"{n_baixadas} página(s) baixadas estão, já lidas, no atributo .resultado do erro, com todas as "
-            "decisões da primeira passada; o portal não tem ordem estável, e as que faltam só vêm de passadas "
-            "seguintes: repita a busca para recuperá-las."
+            "decisões da primeira passada; ela não explicou todo o total do portal, que não tem ordem estável e pode "
+            "contar cópias: se faltam decisões, só vêm de passadas seguintes, e repetir a busca as recupera."
         )

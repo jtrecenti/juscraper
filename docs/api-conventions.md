@@ -2667,6 +2667,9 @@ aviso.
 
   - Limite conhecido: na tabela lida de uma pasta de `retomada`, o aviso não
     separa as cópias, porque a pasta não guarda a página de cada linha.
+  - Limite conhecido: duas decisões do mesmo processo, dia e órgão podem ter o
+    mesmo `hash` e textos diferentes (um caso achado, no SAJ, em 15/03/2016).
+    A coleta completa fica com a primeira, sem aviso; com `paginas=`, vêm as duas.
   - Mais em [Condutas dos sistemas](condutas-dos-sistemas.md).
 
 ### STF `listar_decisoes`
