@@ -53,5 +53,6 @@ class OutputCJSGTJPI(OutputCJSGBase, OutputDataPublicacaoMixin):
     tipo: str | None = None
     resumo: str | None = None
     inteiro_teor: str | None = None
+    id_documento: str | None = None
     classe: str | None = None
     assunto: str | None = None

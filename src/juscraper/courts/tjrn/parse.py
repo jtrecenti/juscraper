@@ -57,6 +57,7 @@ _COLUNAS = [
     "processo", "classe", "orgao_julgador", "colegiado",
     "relator", "tipo_decisao", "data_julgamento", "data_hora_julgamento",
     "data_publicacao", "data_hora_publicacao", "ementa", "inteiro_teor", "sistema", "sigiloso",
+    "id_documento",
 ]
 
 
@@ -96,6 +97,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "sigiloso": source.get("sigiloso"),
                 "ementa": html_para_texto(campo_de_texto(source, "ementa", processo)),
                 "inteiro_teor": inteiro_teor,
+                "id_documento": source.get("id_documento_teor"),
             })
 
     df = pd.DataFrame(registros, columns=_COLUNAS)
