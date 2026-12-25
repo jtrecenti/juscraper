@@ -7,6 +7,7 @@ from urllib.parse import urlencode
 
 import pandas as pd
 
+from juscraper.common.avisos import avisar
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, fragmentos_html, parse_html
 from juscraper.core.http import RequestFn
@@ -22,7 +23,7 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .inteiro_teor import ler_textos, pedir_selecionadas
+from .inteiro_teor import escapar_soltos, ler_textos, pedir_selecionadas
 from .parse import ID_DAS_EMENTAS, ID_DOS_TEXTOS, PAGINA_DE_RESULTADOS, EmentaCortada, anotar, ementas_cortadas
 from .schemas import InputCJSGTJPR
 
@@ -112,6 +113,7 @@ def _texto_da_ementa(bruto: str) -> str | None:
     fragmentos = fragmentos_html(bruto)
     if any(isinstance(f, HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in f.iter()) for f in fragmentos):
         return None
+    fragmentos = fragmentos_html(escapar_soltos(bruto))
     return "".join(f if isinstance(f, str) else f"{element_text(f)}{f.tail or ''}" for f in fragmentos).strip() or None
 
 
@@ -165,6 +167,25 @@ def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: 
         return None  # o parser avisa, e a ementa fica como a lista a traz
 
 
+def _ementas_completas(
+    cortadas: list[EmentaCortada], selecionadas: str, request_fn: RequestFn, criterio: str
+) -> dict[str, str | None]:
+    """A ementa completa de cada linha, da página das ``selecionadas`` ou, se não casa com a lista, pedida sozinha."""
+    brutas = dict(_EMENTA_RE.findall(selecionadas))
+    # A chave da Corte IDH nunca é a de uma ementa das selecionadas, que só trazem as do TJ.
+    completas = {c.chave: _a_partir_do_trecho(brutas.get(c.chave, ""), c.trecho) for c in cortadas}
+    do_tj = [c.chave for c in cortadas if not c.corte_idh]
+    if len(do_tj) > 1 and not any(completas[chave] for chave in do_tj):
+        avisar(
+            f"TJPR: nenhuma das {len(do_tj)} ementas da página das decisões selecionadas casou com a lista; o portal "
+            "pode ter mudado. Elas vão ser pedidas uma a uma, o que pode levar ao bloqueio."
+        )
+    for cortada in cortadas:
+        if completas[cortada.chave] is None:
+            completas[cortada.chave] = _ementa_individual(request_fn, cortada, criterio)
+    return completas
+
+
 def completar_pagina(
     html: str,
     request_fn: RequestFn,
@@ -195,14 +216,7 @@ def completar_pagina(
         html = anotar(html, ID_DOS_TEXTOS, ler_textos(selecionadas))
     if not cortadas:
         return html
-    brutas = dict(_EMENTA_RE.findall(selecionadas))
-    completas = {
-        # A chave da Corte IDH nunca é a de uma ementa das selecionadas, que só trazem as do TJ.
-        cortada.chave: _a_partir_do_trecho(brutas.get(cortada.chave, ""), cortada.trecho)
-        or _ementa_individual(request_fn, cortada, criterio)
-        for cortada in cortadas
-    }
-    return anotar(html, ID_DAS_EMENTAS, completas)
+    return anotar(html, ID_DAS_EMENTAS, _ementas_completas(cortadas, selecionadas, request_fn, criterio))
 
 
 # Aspas curvas e travessão estão fora do ISO-8859-1: iriam como "?", que o portal ignora, e a busca entre

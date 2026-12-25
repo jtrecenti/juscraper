@@ -53,8 +53,8 @@ _DECISAO_RE = re.compile(r'name="idsSelecionadosImp"[^>]*value="(\d+)"')
 _TEXTO_RE = re.compile(r'<div id="texto(\d+)">(.*?)</div>\s*</td>', re.DOTALL)
 _SEGREDO_RE = re.compile(r"Segredo de Justiça:</b>\s*Sim\b")
 # O portal não escapa o texto: "<http://...>" e o lixo binário de 1998 viram tag. Só o ``<br>`` é marcação (a única
-# tag nos 328 textos vistos em 24/12/2026, sem nenhuma entidade completa).
-_MENOR_SOLTO_RE = re.compile(r"<(?!/?br\b[^<>]*>)", re.IGNORECASE)
+# tag nos 328 textos vistos em 24/12/2026, sem nenhuma entidade completa) e, na ementa, o ``<span>`` do destaque.
+_MENOR_SOLTO_RE = re.compile(r"<(?!/?(?:br|span)\b[^<>]*>)", re.IGNORECASE)
 # O HTML lê ``&sect`` e ``&copy`` como entidade também sem o ``;``, e estragaria a URL citada na decisão.
 _E_COMERCIAL_SOLTO_RE = re.compile(r"&(?!#?\w+;)")
 _CONTROLES_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -85,9 +85,13 @@ def url_da_decisao(id_documento: str) -> str:
     return f"{DECISAO_URL}{id_documento}/decisao"
 
 
+def escapar_soltos(bruto: str) -> str:
+    """O texto do portal com o ``<`` e o ``&`` que não são marcação escapados, para o leitor de HTML não os comer."""
+    return _MENOR_SOLTO_RE.sub("&lt;", _E_COMERCIAL_SOLTO_RE.sub("&amp;", bruto))
+
+
 def _texto_da_decisao(bruto: str) -> str:
-    sem_controles = _CONTROLES_RE.sub("", bruto)
-    return html_para_texto(_MENOR_SOLTO_RE.sub("&lt;", _E_COMERCIAL_SOLTO_RE.sub("&amp;", sem_controles))) or ""
+    return html_para_texto(escapar_soltos(_CONTROLES_RE.sub("", bruto))) or ""
 
 
 def ler_textos(html: str) -> dict[str, str | None]:
@@ -116,7 +120,8 @@ def pedir_selecionadas(request_fn: RequestFn, ids: Collection[str], *, exigir_to
         request_fn: Função HTTP com retry e ``raise_for_status``.
         ids: O ``id_documento`` de cada decisão.
         exigir_todas: Recusa a página que não traz exatamente as ``ids``. Sem
-            isso, basta que traga uma, para quem sabe pedir as que faltam.
+            isso, basta que traga uma, ou que só uma tenha sido pedida, para
+            quem sabe pedir as que faltam.
 
     Raises:
         PaginaInesperadaError: O portal devolveu outras decisões. A seleção
@@ -129,7 +134,7 @@ def pedir_selecionadas(request_fn: RequestFn, ids: Collection[str], *, exigir_to
         perfil="inteiro_teor",
     ).text
     trazidas, pedidas = set(_DECISAO_RE.findall(html)), set(ids)
-    if trazidas == pedidas or (not exigir_todas and trazidas & pedidas):
+    if trazidas == pedidas or (not exigir_todas and (trazidas & pedidas or len(pedidas) == 1)):
         return html
     raise PaginaInesperadaError(
         f"TJPR: a página das decisões selecionadas trouxe {len(trazidas)} decisão(ões), e não as "

@@ -88,7 +88,8 @@ def test_cjsg_decisao_que_vem_sem_o_campo_da_ementa_recua_para_o_individual():
     add_ementa_completa(selecionadas=False)
     add_selecionadas(lambda ids: trocar_todas(pagina_das_selecionadas(ids), 'id="ementa', 'id="outro'))
 
-    df = jus.scraper("tjpr").cjsg("quilombola", paginas=1)
+    with pytest.warns(UserWarning, match="nenhuma das 3 ementas .* casou com a lista"):
+        df = jus.scraper("tjpr").cjsg("quilombola", paginas=1)
 
     assert len([url for url in urls_enviadas() if "exibirTextoCompleto" in url]) == 3
     assert not df["ementa"].str.contains(r"\.\.\.$").any()
@@ -103,6 +104,29 @@ def test_cjsg_pagina_das_selecionadas_sem_nenhuma_das_pedidas_levanta():
 
     with pytest.raises(PaginaInesperadaError, match=r"trouxe 0 decisão\(ões\), e não as 3 pedidas"):
         jus.scraper("tjpr").cjsg("quilombola", paginas=1)
+
+
+@responses.activate
+def test_cjsg_parse_que_falha_no_meio_devolve_as_paginas_ja_completadas():
+    """Páginas sem as ementas anexadas, como as de uma versão anterior: o bloqueio na 2ª não perde a 1ª."""
+    _so_a_primeira_pagina_passa(403, {"Server": "CloudFront"})
+    brutas = [load_sample("tjpr", f"cjsg/results_normal_page_0{n}.html") for n in (1, 2)]
+
+    with pytest.raises(ColetaParcialError, match=r"parou na 2ª de 2 páginas.*resultados_brutos\[1:\]") as info:
+        jus.scraper("tjpr").cjsg_parse(brutas)
+
+    assert isinstance(info.value.__cause__, BotChallengeBlockedError)
+    assert len(info.value.resultado) == 40
+
+
+@responses.activate
+def test_cjsg_parse_confere_todas_as_paginas_antes_do_primeiro_pedido():
+    brutas = [load_sample("tjpr", f"cjsg/{nome}.html") for nome in ("results_normal_page_01", "pagina_intranet")]
+
+    with pytest.raises(PaginaInesperadaError):
+        jus.scraper("tjpr").cjsg_parse(brutas)
+
+    assert len(responses.calls) == 0
 
 
 @responses.activate

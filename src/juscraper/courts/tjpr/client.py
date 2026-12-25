@@ -1,5 +1,6 @@
 """Raspador do Tribunal de Justiça do Paraná (TJPR)."""
 
+import functools
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
@@ -10,10 +11,18 @@ import requests
 
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import gravar_arquivo
+from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_em_lote
-from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, tabela_da_retomada
+from juscraper.utils.pagination import (
+    Chamada,
+    PastaDeRetomada,
+    Retomada,
+    exigir_pagina,
+    levantar_coleta_parcial,
+    tabela_da_retomada,
+)
 from juscraper.utils.params import normalize_pesquisa
 
 from .download import baixar_paginas, completar_pagina
@@ -26,7 +35,7 @@ from .inteiro_teor import (
     url_da_decisao,
     url_do_arquivo,
 )
-from .parse import ajustar_tabela_gravada, cjsg_parse
+from .parse import PAGINA_DE_RESULTADOS, ajustar_tabela_gravada, cjsg_parse
 from .schemas import InputBaixarAcordaosTJPR, InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
@@ -146,18 +155,42 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             TypeError: ``incluir_corte_idh`` que não é ``bool``.
             PaginaInesperadaError: HTML que não é página de resultados.
             BotChallengeBlockedError: O CloudFront do portal bloqueou o pedido
-                de uma ementa. Nesta e em outra falha de pedido, nenhuma página
-                sai lida; as brutas continuam com quem chamou.
+                de uma ementa da primeira página da lista.
+            ColetaParcialError: Um pedido de ementa falhou depois de outras
+                páginas completadas, que estão em ``.resultado``; a mensagem
+                diz de onde continuar.
             ValueError: ``incluir_corte_idh=True`` com uma pasta de ``retomada``
                 coletada sem a Corte IDH.
         """
         exigir_bool_incluir_corte_idh(incluir_corte_idh)
         if isinstance(resultados_brutos, list):
-            resultados_brutos = [
-                completar_pagina(html, self._pedir, criterio or "", incluir_corte_idh=incluir_corte_idh)
-                for html in resultados_brutos
-            ]
+            resultados_brutos = self._completar_paginas(
+                resultados_brutos, criterio or "", incluir_corte_idh=incluir_corte_idh
+            )
         return self._ler_paginas(resultados_brutos, incluir_corte_idh=incluir_corte_idh)
+
+    def _completar_paginas(self, brutas: list[str], criterio: str, *, incluir_corte_idh: bool) -> list[str]:
+        """As páginas de :meth:`cjsg_parse` com as ementas que faltam."""
+        for html in brutas:  # antes do primeiro pedido
+            exigir_pagina(html, PAGINA_DE_RESULTADOS)
+        completas: list[str] = []
+        for html in brutas:
+            try:
+                completas.append(completar_pagina(html, self._pedir, criterio, incluir_corte_idh=incluir_corte_idh))
+            except Exception as exc:
+                n = len(completas)
+                levantar_coleta_parcial(
+                    lambda paginas: self._ler_paginas(paginas, incluir_corte_idh=incluir_corte_idh),
+                    completas,
+                    exc,
+                    functools.partial(
+                        "TJPR: a leitura parou na {}ª de {} páginas, ao pedir uma ementa ({}). As anteriores estão, já "
+                        "lidas, no atributo .resultado do erro; para continuar, leia resultados_brutos[{}:].".format,
+                        n + 1, len(brutas), descrever_erro(exc), n,
+                    ),
+                )
+                raise
+        return completas
 
     def _ler_paginas(
         self,

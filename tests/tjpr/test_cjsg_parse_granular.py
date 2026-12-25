@@ -278,6 +278,23 @@ def test_ementa_da_pagina_das_selecionadas_perde_o_dispositivo_e_os_espacos_repe
     assert df.loc[1, "ementa"] == "APELAÇÃO CÍVEL - DANOS MORAIS. 1. Um.\u202f\n2. Dois."
 
 
+def test_ementa_unica_que_nao_vem_nas_selecionadas_e_pedida_sozinha(mocker):
+    """Com uma só pedida, a página sem ela não é sinal de página trocada."""
+    request_fn = mocker.Mock(side_effect=[SimpleNamespace(text="<html></html>"), SimpleNamespace(text="Inteira.")])
+
+    df = cjsg_parse([completar_pagina(PAGINA_COM_BORDAS, request_fn, "")])
+
+    assert df.loc[1, "ementa"] == "Inteira."
+
+
+def test_ementa_mantem_o_menor_e_o_e_comercial_que_o_portal_nao_escapa(mocker):
+    request_fn = _portal(mocker, "Site <http://x.y/z?a=1&copy=2> e <span class='high'>DANO</span>S.")
+
+    df = cjsg_parse([completar_pagina(PAGINA_COM_BORDAS, request_fn, "")])
+
+    assert df.loc[1, "ementa"] == "Site <http://x.y/z?a=1&copy=2> e DANOS."
+
+
 def test_decisao_sem_ementa_sai_ausente():
     """Monocrática com o ``div#ementa<id>`` vazio sai com ementa ausente, não ``""``.
 
