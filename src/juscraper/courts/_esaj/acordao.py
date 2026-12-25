@@ -28,15 +28,9 @@ já listou (probe 2026-10: o mesmo ``cdDocumento`` devolve uma página HTML em
 vez da URL quando a página de movimentações que o contém não foi carregada).
 Por isso as movimentações são carregadas antes de qualquer verificação.
 
-O documento se escolhe pela linha do cjsg (:mod:`.escolha_da_decisao`): é o do
-tipo da linha (acórdão ou monocrática) no dia da ``data_publicacao`` ou até três
-dias antes. O acórdão fora desses dias é o primeiro a partir da
-``data_julgamento``, se nenhum outro julgamento do processo vier entre os dois:
-a movimentação sai no dia do julgamento ou depois (TJAC: julgado em 27/10,
-movimentação de 28/10; TJSP: cjsg com 28/10, acórdão registrado em 30/10), e o
-acórdão seguinte (embargos) tem o próprio julgamento. Sem documento que
-corresponda, a linha sai ``sem_acordao``, em vez de levar outra decisão do
-processo (#1341).
+O documento se escolhe pelas datas e pelo tipo da linha do cjsg, com a regra de
+:mod:`.escolha_da_decisao`. Sem documento que corresponda, a linha sai
+``sem_acordao``, em vez de levar outra decisão do processo (#1341).
 """
 
 from __future__ import annotations
@@ -72,7 +66,7 @@ from ...core.html import HtmlElement, css_first, element_text
 from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
 from .base import EsajSearchScraper
-from .escolha_da_decisao import TIPOS_DECISAO, DecisaoDaLinha, TipoDecisao, por_que_nao_e_o_acordao
+from .escolha_da_decisao import TIPOS_DECISAO, DecisaoDaLinha, por_que_nao_e_o_acordao
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
 from .processo import (
     SINAL_NAO_ENCONTRADO,
@@ -82,7 +76,7 @@ from .processo import (
     processos_da_busca,
     rota_das_movimentacoes,
 )
-from .schemas import InputBaixarAcordaosEsaj
+from .schemas import InputBaixarAcordaosEsaj, TipoDecisao
 
 logger = logging.getLogger("juscraper._esaj.acordao")
 
@@ -141,7 +135,7 @@ class EntradaInvalidaError(_EntradaInvalida):
 
 
 def _avisar_com_senha_antes(cnj: str, restritos: int, escolhido: Movimentacao, data: date) -> None:
-    """Avisa quando ``restritos`` documentos com senha vieram antes do escolhido: pode ser um deles."""
+    """Avisa quando ``restritos`` documentos com senha foram olhados antes do escolhido: pode ser um deles."""
     if restritos:
         logger.warning(
             "%s: %d documento(s) com senha pulado(s) antes do documento %s; o devolvido "
@@ -306,6 +300,7 @@ def so_do_esaj(baixar: Callable[[Any], str], fontes: frozenset[str]) -> Callable
 _LOTE_ACORDAO = DownloadEmLote(
     origem="cjsg",
     colunas=("processo", "data_julgamento"),
+    opcionais=("data_publicacao", "tipo_decisao"),
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de acórdão",
     logger=logger,
@@ -341,9 +336,10 @@ class _Documentos:
             self._abertos[mov] = self._abrir(mov)
         return self._abertos[mov]
 
-    def com_senha(self, movs: Iterable[Movimentacao]) -> int:
-        """Quantos dos ``movs`` já abertos pediram senha."""
-        return sum(self._abertos.get(mov, "") is None for mov in movs)
+    @property
+    def restritos(self) -> int:
+        """Quantos dos documentos abertos pediram senha."""
+        return sum(parametros is None for parametros in self._abertos.values())
 
     def acordao(self, candidatas: list[Movimentacao], julgados: list[date]) -> Movimentacao:
         """O acórdão da linha entre as ``candidatas``, em ordem de data.
@@ -351,12 +347,13 @@ class _Documentos:
         Raises:
             AcordaoNaoEncontradoError: Nenhum, ou só o de outro julgamento do processo.
         """
-        for dia in self._linha.dias_do_documento():
-            if (achado := next(self._do_tipo(m for m in candidatas if m.data == dia), None)) is not None:
-                return achado
-        achado = next(self._do_tipo(candidatas), None)
+        publicacao = self._linha.dia_da_publicacao
+        # O dia da publicação primeiro; a ordenação é estável, e os outros dias seguem em ordem.
+        achado = next(self._do_tipo(sorted(candidatas, key=lambda mov: mov.data != publicacao)), None)
         if achado is None:
             raise self._nao_encontrado("nenhum documento de acórdão acessível nas movimentações")
+        if achado.data == publicacao:
+            return achado
         monocraticas = {mov.data for mov, parametros in self._abertos.items() if _e_monocratica(parametros)}
         if motivo := por_que_nao_e_o_acordao(self._linha, achado.data, julgados, monocraticas):
             raise self._nao_encontrado(f"nenhum acórdão que corresponda à linha: {motivo}")
@@ -368,7 +365,7 @@ class _Documentos:
         Raises:
             AcordaoNaoEncontradoError: Nenhuma nos dias em que ela deve estar, ou mais de uma no mesmo dia.
         """
-        for dia in self._linha.dias_do_documento():
+        for dia in self._linha.dias_da_monocratica():
             achados = list(self._do_tipo(m for m in candidatas if m.data == dia))
             if len(achados) > 1:
                 raise self._nao_encontrado(
@@ -395,7 +392,7 @@ class _Documentos:
         if linha.publicacao is not None:
             datas += f", publicação em {linha.publicacao:%d/%m/%Y}"
         mensagem = f"{problema} ({datas}; {len(self._abertos)} documento(s) olhado(s))."
-        if restritos := self.com_senha(self._abertos):
+        if restritos := self.restritos:
             mensagem += (
                 f" {restritos} pede(m) a senha do processo, exigida em segredo de "
                 "justiça e em peças restritas; a decisão pode estar entre eles."
@@ -469,8 +466,8 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 ``<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf``, e
                 a monocrática, para ``<diretorio>/monocraticas/``, com o mesmo nome.
             data_publicacao: Como na coluna ``data_publicacao`` do cjsg. Vale o
-                documento desse dia ou, sem ele, o de até três dias antes. O
-                acórdão que não estiver ali, ou sem ``data_publicacao``, é o
+                documento desse dia; a monocrática, sem ele, a de até três dias
+                antes. O acórdão que não estiver ali, ou sem ``data_publicacao``, é o
                 primeiro a partir de ``data_julgamento``, desde que o processo
                 não tenha outro julgamento entre os dois; a monocrática sem
                 ``data_publicacao`` só vale no dia do julgamento. No empate de
@@ -515,30 +512,30 @@ class EsajAcordaoScraper(EsajSearchScraper):
         escolhido = (
             documentos.monocratica(candidatas) if linha.monocratica else documentos.acordao(candidatas, julgados)
         )
-        posicao = candidatas.index(escolhido)
-        _avisar_com_senha_antes(linha.cnj, documentos.com_senha(candidatas[:posicao]), escolhido, julgamento)
+        _avisar_com_senha_antes(linha.cnj, documentos.restritos, escolhido, julgamento)
         destino = documentos.destino(escolhido)
         if pdf_ja_baixado(destino):
             return str(destino)
         caminho = self._gravar_pdf(linha.cnj, escolhido, documentos.parametros(escolhido) or "", destino)
         if not linha.monocratica:
-            self._conferir_empate_depois_de_gravar(linha.cnj, escolhido, candidatas[posicao + 1 :])
+            self._conferir_empate_depois_de_gravar(linha.cnj, escolhido, candidatas[candidatas.index(escolhido) + 1 :])
         return caminho
 
     def _documentos_do_processo(self, linha: DecisaoDaLinha) -> tuple[list[Movimentacao], list[date]]:
-        """As movimentações com documento a partir do julgamento, em ordem, e as datas dos julgamentos do processo."""
+        """As movimentações em que o documento da linha pode estar, em ordem, e as datas dos julgamentos do processo."""
+        desde = min(linha.dias_da_monocratica()) if linha.monocratica else linha.julgamento
         # As páginas do cposg são conferidas ao ser lidas; a fora do formato vira RespostaInesperadaError.
         with _resposta_inesperada(linha.cnj):
             paginas = self._abrir_processo(linha.cnj)
             movimentacoes = [
-                m for cd, html in paginas for m in self._carregar_movimentacoes(cd, html, linha.julgamento)
+                m for cd, html in paginas for m in self._carregar_movimentacoes(cd, html, desde)
             ]
         # Incidente na ordem da busca entre data e ``ordem``: ``ordem`` só se
         # compara dentro do mesmo processo, e o empate de data entre incidentes
         # precisa de regra fixa.
         incidente = {cd: i for i, (cd, _) in enumerate(paginas)}
         candidatas = sorted(
-            (m for m in movimentacoes if m.data >= linha.julgamento),
+            (m for m in movimentacoes if m.data >= desde),
             key=lambda m: (m.data, incidente[m.cd_processo], -m.ordem),
         )
         return candidatas, [data for _, html in paginas for data in datas_dos_julgamentos(html)]

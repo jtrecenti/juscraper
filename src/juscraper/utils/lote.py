@@ -48,7 +48,7 @@ class DownloadEmLote:
     Attributes:
         origem: De onde vem a tabela (``"cjsg"``, ``"cjpg"``), para a
             mensagem da coluna que falta.
-        colunas: Colunas que o download de uma linha lê.
+        colunas: Colunas que o download de uma linha lê, obrigatórias na tabela.
         coluna_caminho: Coluna com o caminho do arquivo (``None`` na falha).
         descricao: O que falhou, no plural, para o aviso agregado.
         logger: Logger do módulo do download, que registra a falha de cada linha.
@@ -60,6 +60,8 @@ class DownloadEmLote:
         sinal_nao_encontrado: Ver o parâmetro de mesmo nome de
             :func:`~juscraper.core.failures.avisar_falhas`; o lote cujo
             ``baixar`` não chega a ``nao_encontrado`` o deixa ``None``.
+        opcionais: Colunas que o download lê quando a tabela as tem. Com as
+            ``colunas``, identificam a tabela na pasta da retomada.
     """
 
     origem: str
@@ -70,6 +72,7 @@ class DownloadEmLote:
     rotulo: Callable[[Any], str]
     encerrar: Callable[[list[_Download]], bool] | None = None
     sinal_nao_encontrado: str | None = None
+    opcionais: tuple[str, ...] = ()
 
 
 def rotulo_da_linha(linha: object, *colunas: str) -> str:
@@ -225,7 +228,7 @@ def _baixar_com_pasta(
         metodo=chamada.endpoint,
         opcoes=OpcoesDaPasta(
             unidade="item",
-            identidade={"linhas": impressao_das_linhas(tabela, lote.colunas)},
+            identidade={"linhas": impressao_das_linhas(tabela, (*lote.colunas, *lote.opcionais))},
         ),
         baixar=lambda retomada: consultar_em_lote(range(len(linhas)), do_lote, retomada=retomada),
     )

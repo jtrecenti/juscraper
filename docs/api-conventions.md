@@ -2126,8 +2126,8 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
 - **Qual documento.** Um processo pode ter várias decisões (uma monocrática,
   o recurso, os seus embargos de declaração, muitas vezes com o próprio
   `cdProcesso`). O método pega o documento do tipo da linha
-  (`tipo_decisao`) que entrou no processo no dia da `data_publicacao` ou
-  até três dias antes. O acórdão que não está ali é o primeiro a partir da
+  (`tipo_decisao`) que entrou no processo no dia da `data_publicacao`; a
+  monocrática também vale até três dias antes. O acórdão que não está ali é o primeiro a partir da
   `data_julgamento`, desde que o processo não tenha outro julgamento entre os
   dois. Se nenhum documento corresponde à linha, ela sai `sem_acordao`, em
   vez de levar outra decisão do processo. Por que a data de julgamento não

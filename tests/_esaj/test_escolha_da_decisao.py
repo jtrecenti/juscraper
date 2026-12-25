@@ -16,21 +16,21 @@ def _linha(julgamento, publicacao=None, tipo=None):
     return DecisaoDaLinha(CNJ, julgamento, publicacao, tipo)
 
 
-def test_dias_do_documento_vao_da_publicacao_a_tres_dias_antes():
+def test_dias_da_monocratica_vao_da_publicacao_a_tres_dias_antes():
     # TJAC, 2014: monocrática de sexta publicada na segunda.
     linha = _linha(date(2014, 5, 26), date(2014, 8, 15), "monocratica")
 
-    assert linha.dias_do_documento() == [date(2014, 8, 15), date(2014, 8, 14), date(2014, 8, 13), date(2014, 8, 12)]
+    assert linha.dias_da_monocratica() == [date(2014, 8, 15), date(2014, 8, 14), date(2014, 8, 13), date(2014, 8, 12)]
 
 
-def test_dias_do_documento_nao_vao_antes_do_julgamento():
-    assert _linha(date(2014, 6, 30), date(2014, 7, 1)).dias_do_documento() == [date(2014, 7, 1), date(2014, 6, 30)]
+def test_dias_da_monocratica_nao_vao_antes_do_julgamento():
+    assert _linha(date(2014, 6, 30), date(2014, 7, 1)).dias_da_monocratica() == [date(2014, 7, 1), date(2014, 6, 30)]
 
 
 @pytest.mark.parametrize("publicacao", [None, date(2026, 9, 28)], ids=["sem_publicacao", "publicacao_antes"])
-def test_sem_publicacao_que_sirva_so_a_monocratica_tem_dia_certo(publicacao):
-    assert _linha(date(2026, 9, 29), publicacao, "monocratica").dias_do_documento() == [date(2026, 9, 29)]
-    assert _linha(date(2026, 9, 29), publicacao, "acordao").dias_do_documento() == []
+def test_sem_publicacao_que_sirva_a_monocratica_so_pode_estar_no_dia_do_julgamento(publicacao):
+    assert _linha(date(2026, 9, 29), publicacao, "monocratica").dias_da_monocratica() == [date(2026, 9, 29)]
+    assert _linha(date(2026, 9, 29), publicacao).dia_da_publicacao is None
 
 
 @pytest.mark.parametrize(
@@ -47,6 +47,8 @@ def test_sem_publicacao_que_sirva_so_a_monocratica_tem_dia_certo(publicacao):
         (_linha(date(2023, 6, 29)), date(2023, 10, 24), [date(2023, 6, 29), date(2023, 10, 24)], [], "24/10/2023"),
         # A data do cjsg é anterior à do único julgamento; sem a publicação, o acórdão continua valendo.
         (_linha(date(2020, 4, 16)), date(2020, 7, 3), [date(2020, 7, 3)], [], None),
+        # A publicação anterior ao julgamento não serve para conferir: vale como a ausente.
+        (_linha(date(2020, 4, 16), date(2020, 4, 15)), date(2020, 7, 3), [date(2020, 7, 3)], [], None),
         # Com ela, o acórdão deveria estar no dia da publicação.
         (_linha(date(2020, 4, 16), date(2020, 5, 1)), date(2020, 7, 3), [date(2020, 7, 3)], [], "03/07/2020"),
         # Dois julgamentos depois da data: não há como saber de qual é a linha.

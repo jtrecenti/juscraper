@@ -35,6 +35,7 @@ from ...utils.pagination import (
     resolve_total_pages,
 )
 from .processo import mensagem_do_esaj
+from .schemas import TipoDecisao
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -146,7 +147,7 @@ def contar_pelo_texto(doc: HtmlElement, *, seletor_linhas: str, aviso: AvisoVazi
 
 # O input oculto com o total da busca; o fim do ``id`` é a aba, como no ``tipoDeDecisao`` da URL.
 _INPUT_DO_TOTAL = 'input[id^="totalResultadoAbaRetornoFiltro-"]'
-_TIPO_POR_ABA = {"A": "acordao", "D": "monocratica"}
+_TIPO_POR_ABA: dict[str, TipoDecisao] = {"A": "acordao", "D": "monocratica"}
 
 
 def _total_declarado(doc: HtmlElement) -> int | None:
@@ -443,7 +444,7 @@ def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
     return juntar_tabelas(tabelas, pd.DataFrame(columns=_COLUNAS_CJSG))
 
 
-def _tipo_decisao(doc: HtmlElement) -> str | None:
+def _tipo_decisao(doc: HtmlElement) -> TipoDecisao | None:
     """A aba da página, ``"acordao"`` ou ``"monocratica"``, pelo ``id`` do input do total; ``None`` sem ele."""
     abas = {no.get("id", "").rpartition("-")[2] for no in css_select(doc, _INPUT_DO_TOTAL)}
     return _TIPO_POR_ABA.get(abas.pop()) if len(abas) == 1 else None

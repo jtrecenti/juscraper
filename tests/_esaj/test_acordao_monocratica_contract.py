@@ -23,6 +23,8 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.common.cnj import clean_cnj
+from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts._esaj.acordao import (
     AcordaoNaoEncontradoError,
     EntradaInvalidaError,
@@ -89,7 +91,7 @@ def test_cada_linha_do_cjsg_recebe_o_documento_da_propria_decisao(raspador, tmp_
 
     saida = raspador(processo.sigla).baixar_acordaos_por_processo(cjsg)
 
-    cnj = "".join(filter(str.isdigit, processo.cnj))
+    cnj = clean_cnj(processo.cnj)
     assert saida["motivo_falha"].tolist() == [None, None]
     assert saida["caminho_acordao"].tolist() == [
         str(tmp_path / "monocraticas" / f"{cnj}_{processo.monocratica}.pdf"),
@@ -150,31 +152,59 @@ def test_documento_de_ate_tres_dias_antes_da_publicacao_e_o_da_linha(raspador):
         tjac.baixar_acordao_por_processo(TJAC.cnj, data_publicacao="04/07/2023", **linha)
 
 
-@pytest.mark.parametrize(
-    ("tipos", "escolhido"),
-    [
-        ({"1": "Decisão", "2": "Decisão"}, None),
-        ({"1": "Decisão", "2": "Despacho", "3": None}, "1"),
-    ],
-    ids=["duas_no_dia", "uma_e_outros"],
-)
-def test_duas_monocraticas_no_mesmo_dia_nenhuma_e_entregue(tmp_path, tipos, escolhido):
+def _documentos(tmp_path, linha, documentos):
+    """``_Documentos`` da ``linha`` e as movimentações de ``{código: (data, tipo)}``; o tipo ``None`` pede senha."""
+    parametros = {
+        cd: tipo and urlencode({"deTipoDocDigital": tipo}, encoding="latin1") for cd, (_, tipo) in documentos.items()
+    }
+    movs = [Movimentacao("P1", data, cd, "", ordem) for ordem, (cd, (data, _)) in enumerate(documentos.items())]
+    return _Documentos(linha, tmp_path, frozenset({"Acórdão"}), lambda mov: parametros[mov.cd_documento]), movs
+
+
+def test_duas_monocraticas_no_mesmo_dia_nenhuma_e_entregue(tmp_path):
     """O TJAL registra a admissão do recurso especial e a do extraordinário no mesmo dia, as duas como "Decisão"."""
     dia = date(2023, 7, 3)
-    movs = [Movimentacao("P1", dia, cd, "Decisão", ordem) for ordem, cd in enumerate(tipos)]
-    parametros = {cd: tipo and urlencode({"deTipoDocDigital": tipo}, encoding="latin1") for cd, tipo in tipos.items()}
-    documentos = _Documentos(
-        DecisaoDaLinha(TJAL.cnj, dia, dia, "monocratica"),
-        tmp_path,
-        frozenset({"Acórdão"}),
-        lambda mov: parametros[mov.cd_documento],
+    linha = DecisaoDaLinha(TJAL.cnj, dia, dia, "monocratica")
+
+    documentos, movs = _documentos(tmp_path, linha, {"1": (dia, "Decisão"), "2": (dia, "Decisão")})
+    with pytest.raises(AcordaoNaoEncontradoError, match="2 decisões monocráticas em 03/07/2023"):
+        documentos.monocratica(movs)
+
+    documentos, movs = _documentos(tmp_path, linha, {"1": (dia, "Decisão"), "2": (dia, "Despacho")})
+    assert documentos.monocratica(movs).cd_documento == "1"
+
+
+def test_documento_com_senha_do_dia_da_publicacao_entra_no_aviso(tmp_path):
+    """O do dia pede senha, e vale o da antevéspera: o aviso conta o documento que foi pulado."""
+    linha = DecisaoDaLinha(TJAL.cnj, date(2023, 9, 1), date(2023, 9, 14), "monocratica")
+    documentos, movs = _documentos(
+        tmp_path, linha, {"1": (date(2023, 9, 12), "Decisão"), "2": (date(2023, 9, 14), None)}
     )
 
-    if escolhido is None:
-        with pytest.raises(AcordaoNaoEncontradoError, match="2 decisões monocráticas em 03/07/2023"):
-            documentos.monocratica(movs)
-    else:
-        assert documentos.monocratica(movs).cd_documento == escolhido
+    assert documentos.monocratica(movs).cd_documento == "1"
+    assert documentos.restritos == 1
+
+
+def test_sem_o_tipo_a_monocratica_do_dia_da_publicacao_impede_o_acordao_da_antevespera(tmp_path):
+    linha = DecisaoDaLinha(TJAL.cnj, date(2023, 9, 12), date(2023, 9, 14))
+    documentos, movs = _documentos(
+        tmp_path, linha, {"1": (date(2023, 9, 12), "Acórdão"), "2": (date(2023, 9, 14), "Decisão")}
+    )
+
+    with pytest.raises(AcordaoNaoEncontradoError, match="14/09/2023, a data de publicação da linha"):
+        documentos.acordao(movs, [date(2023, 9, 12)])
+
+
+@responses.activate
+def test_retomada_com_as_colunas_novas_nao_repete_a_falha_da_tabela_sem_elas(raspador, tmp_path):
+    """A pasta da tabela sem ``tipo_decisao`` guarda ``sem_acordao``, que é definitivo: a tabela completa é outra."""
+    tjac = raspador("tjac")
+    cjsg = pd.DataFrame({"processo": [TJAC.cnj], "data_julgamento": [TJAC.julgamento]})
+    with pytest.warns(UserWarning, match="sem_acordao"):
+        tjac.baixar_acordaos_por_processo(cjsg, retomada=tmp_path / "pasta")
+
+    with pytest.raises(PastaRecusadaError):
+        tjac.baixar_acordaos_por_processo(cjsg.assign(tipo_decisao="monocratica"), retomada=tmp_path / "pasta")
 
 
 @responses.activate
