@@ -1,6 +1,6 @@
 # TRF3: Tribunal Regional Federal da 3ª Região
 
-O que o juscraper coleta do TRF3: processo de 1ª instância, processo de 2ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TRF3: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,11 +14,13 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                | O que faz                                                                     |
-|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`cpopg`](../reference/trf3.md#juscraper.courts.trf3.client.TRF3Scraper.cpopg) | Consulta processos de 1º grau na consulta pública do PJe.                     |
-| [`cposg`](../reference/trf3.md#juscraper.courts.trf3.client.TRF3Scraper.cposg) | Consulta processos de 2º grau na consulta pública do PJe.                     |
-| [`cjsg`](../reference/trf3.md#juscraper.courts.trf3.client.TRF3Scraper.cjsg)   | Pesquisa jurisprudência no portal do TRF3 (`web.trf3.jus.br/jurisprudencia`). |
+| Método                                                                                                                    | O que faz                                                                            |
+|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`cpopg`](../reference/trf3.md#juscraper.courts.trf3.client.TRF3Scraper.cpopg)                     | Consulta processos de 1º grau na consulta pública do PJe.                            |
+| [`cposg`](../reference/trf3.md#juscraper.courts.trf3.client.TRF3Scraper.cposg)                     | Consulta processos de 2º grau na consulta pública do PJe.                            |
+| [`cjsg`](../reference/trf3.md#juscraper.courts.trf3.client.TRF3Scraper.cjsg)                       | Pesquisa jurisprudência no portal do TRF3 (`web.trf3.jus.br/jurisprudencia`).        |
+| [`baixar_acordao`](../reference/trf3.md#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao)   | Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.         |
+| [`baixar_acordaos`](../reference/trf3.md#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos) | Baixa o inteiro teor de cada acórdão da busca, em HTML ou PDF; ver `baixar_acordao`. |
 
 ## O site que o juscraper consulta
 

@@ -836,6 +836,78 @@
 <p><strong>O efeito na pesquisa.</strong> A falta de texto não é aleatória: na busca “guarda compartilhada”, 92 das 94 primeiras decisões vinham sem o texto. Em temas de família, quem lê só as decisões com texto lê uma fração pequena e nada representativa delas.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1333">#1333</a> (sondagens de 24/12/2026). O juscraper entrega essas linhas com o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> nulo e, ao baixar o arquivo, marca <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>.</p>
 </section>
+<section id="inteiro-teor-que-e-so-o-resultado-do-julgamento">
+<h3>“Inteiro teor” que é só o resultado do julgamento<a class="headerlink" href="#inteiro-teor-que-e-so-o-resultado-do-julgamento" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> Na busca de jurisprudência do TRF3, cada acórdão traz um campo de inteiro teor. Nos processos do PJe, o sistema atual, é o acórdão inteiro, com o relatório e o voto. Nos que ainda estavam no sistema anterior quando foram julgados, é só o parágrafo do resultado (“decide a Egrégia Terceira Turma…, por unanimidade, negar provimento”). O que separa os dois casos é o sistema, e não o ano: entre 2017 e 2023, a mesma semana tem acórdãos dos dois tipos. O número do processo também não separa, porque muitos processos antigos, com número anterior ao PJe, foram levados para ele e têm o texto inteiro.</p>
+<p>Em 24/12/2026 foram lidos 6.850 acórdãos, em 106 semanas de julgamento sorteadas: duas por ano, de 1989 a 2026, com os 50 primeiros acórdãos da lista, e mais quatro por ano, de 2016 a 2023, com 100 acórdãos de duas páginas da lista. O sistema é o do link “Consultar Processo” de cada acórdão.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Julgamento</p></th>
+<th class="head text-right"><p>Acórdãos lidos</p></th>
+<th class="head text-right"><p>Do sistema anterior</p></th>
+<th class="head text-right"><p>Do PJe</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1989 a 2015</p></td>
+<td class="text-right"><p>2.600</p></td>
+<td class="text-right"><p>2.600</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>2016</p></td>
+<td class="text-right"><p>500</p></td>
+<td class="text-right"><p>499</p></td>
+<td class="text-right"><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>2017</p></td>
+<td class="text-right"><p>500</p></td>
+<td class="text-right"><p>433</p></td>
+<td class="text-right"><p>67</p></td>
+</tr>
+<tr class="row-odd"><td><p>2018</p></td>
+<td class="text-right"><p>500</p></td>
+<td class="text-right"><p>300</p></td>
+<td class="text-right"><p>200</p></td>
+</tr>
+<tr class="row-even"><td><p>2019</p></td>
+<td class="text-right"><p>500</p></td>
+<td class="text-right"><p>271</p></td>
+<td class="text-right"><p>229</p></td>
+</tr>
+<tr class="row-odd"><td><p>2020</p></td>
+<td class="text-right"><p>500</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>498</p></td>
+</tr>
+<tr class="row-even"><td><p>2021</p></td>
+<td class="text-right"><p>450</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>450</p></td>
+</tr>
+<tr class="row-odd"><td><p>2022</p></td>
+<td class="text-right"><p>500</p></td>
+<td class="text-right"><p>51</p></td>
+<td class="text-right"><p>449</p></td>
+</tr>
+<tr class="row-even"><td><p>2023</p></td>
+<td class="text-right"><p>500</p></td>
+<td class="text-right"><p>4</p></td>
+<td class="text-right"><p>496</p></td>
+</tr>
+<tr class="row-odd"><td><p>2024 a 2026</p></td>
+<td class="text-right"><p>300</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>300</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Os 2.690 do PJe traziam o texto inteiro, com 13.632 caracteres na mediana. Dos 4.160 do sistema anterior, 4.155 traziam só o resultado, com 281 caracteres na mediana, ou nada: o campo vinha vazio em 256 dos 343 lidos de 1989 a 1992.</p>
+<p><strong>Por que passa despercebido.</strong> O campo vem preenchido nos dois casos, com o mesmo nome, e o texto curto é parte verdadeira do acórdão. O portal não avisa que falta o voto.</p>
+<p><strong>O efeito na pesquisa.</strong> Quem procura um argumento no texto dos acórdãos do TRF3 não acha quase nada até 2016 e acha muito a partir de 2020, sem que o tribunal tenha mudado de entendimento. Uma série que atravesse esses anos mede a troca de sistema.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1344">#1344</a> (medição de 24/12/2026). O acórdão completo está em outra página do portal, que o <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TRF3 lê: de 96 acórdãos do sistema anterior, julgados entre 1989 e 2022, 94 estavam lá com a data de publicação da busca. Até 2002, o documento é uma imagem digitalizada, que só vira texto com OCR.</p>
+</section>
 <section id="movimentacoes-atras-de-um-botao">
 <h3>Movimentações atrás de um botão<a class="headerlink" href="#movimentacoes-atras-de-um-botao" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que os sistemas fazem.</strong> No TJSP, as movimentações do processo passaram a aparecer só depois do clique em “Exibir movimentações”, cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.</p>
@@ -1219,6 +1291,7 @@
 <li><a class="reference internal" href="#ementa-pendente-de-liberacao-no-lugar-do-texto">Ementa “pendente de liberação” no lugar do texto</a></li>
 <li><a class="reference internal" href="#decisao-monocratica-sem-o-texto">Decisão monocrática sem o texto</a></li>
 <li><a class="reference internal" href="#decisao-na-lista-sem-o-texto-e-sem-o-arquivo">Decisão na lista, sem o texto e sem o arquivo</a></li>
+<li><a class="reference internal" href="#inteiro-teor-que-e-so-o-resultado-do-julgamento">“Inteiro teor” que é só o resultado do julgamento</a></li>
 <li><a class="reference internal" href="#movimentacoes-atras-de-um-botao">Movimentações atrás de um botão</a></li>
 <li><a class="reference internal" href="#o-sorteio-do-processo-escondido-no-campo-da-data">O sorteio do processo escondido no campo da data</a></li>
 <li><a class="reference internal" href="#partes-atras-do-botao-mais">Partes atrás do botão “Mais”</a></li>

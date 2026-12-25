@@ -474,8 +474,9 @@ respondia o 403 do sensor de bot a qualquer cliente, inclusive a um Chrome
 comum, e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> saía <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code>.</p>
 <p>Perfis HTTP ajustáveis com <code class="docutils literal notranslate"><span class="pre">politica=</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;api&quot;</span></code> (busca e detalhe,
 timeout de leitura de 20 s, 4 tentativas), <code class="docutils literal notranslate"><span class="pre">&quot;documento&quot;</span></code> (PDF das
-peças, timeout de leitura de 60 s, 3 tentativas) e <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> (busca de
-jurisprudência, timeout de leitura de 60 s, 4 tentativas).</p>
+peças, timeout de leitura de 60 s, 3 tentativas), <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> (busca de
+jurisprudência) e <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> (inteiro teor dos acórdãos), os dois com
+timeout de leitura de 60 s e 4 tentativas.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.BASE_URL">
 <span class="sig-name descname"><span class="pre">BASE_URL</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'https://pje1g-consultapublica.trf3.jus.br'</span></span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.BASE_URL" title="Link para esta definição">¶</a></dt>
@@ -543,8 +544,11 @@ jurisprudência, timeout de leitura de 60 s, 4 tentativas).</p>
 <dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg" title="Link para esta definição">¶</a></dt>
 <dd><p>Pesquisa jurisprudência no portal do TRF3 (<code class="docutils literal notranslate"><span class="pre">web.trf3.jus.br/jurisprudencia</span></code>).</p>
-<p>A lista resumida já traz ementa e inteiro teor; a busca custa três
-requisições e mais uma por página. Instale o extra <code class="docutils literal notranslate"><span class="pre">juscraper[tls]</span></code>:
+<p>A lista resumida já traz a ementa e o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; a busca custa
+três requisições e mais uma por página. Nos acórdãos que não saíram do
+PJe (quase todos até 2016 e parte dos de 2017 a 2023), o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> do portal é só o parágrafo do
+resultado (“decide a Egrégia Turma…”), sem o relatório e o voto: o
+documento completo vem por <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos" title="juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. Instale o extra <code class="docutils literal notranslate"><span class="pre">juscraper[tls]</span></code>:
 sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
 resposta até o timeout.</p>
 <dl class="field-list simple">
@@ -584,8 +588,9 @@ todas. Páginas além do total são ignoradas sem requisição.</p></li>
 <dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (vazio nas monocráticas), <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">relator_acordao</span></code>,
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, <code class="docutils literal notranslate"><span class="pre">meio_publicacao</span></code>,
 <code class="docutils literal notranslate"><span class="pre">ementa</span></code> (nas monocráticas, o texto da decisão), <code class="docutils literal notranslate"><span class="pre">base</span></code>,
-<code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code> (vazio nas monocráticas) e
-<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>. Parte dos acórdãos antigos das Turmas
+<code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code> (vazio nas monocráticas; nos acórdãos, a
+página que lista os acórdãos do processo) e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>
+(nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas
 Recursais vem sem ementa, que o portal manda vazia. Busca sem
 resultados devolve DataFrame vazio.</p>
 </dd>
@@ -649,6 +654,114 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao">
+<span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_publicacao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.</p>
+<p>Serve sobretudo aos acórdãos que não saíram do PJe, em que a busca só
+traz o resultado do julgamento. O arquivo é gravado como o portal o
+serve, e o formato depende da data de publicação: PDF digitalizado, sem
+texto, até 2002; PDF com texto, de 2003 ao começo de 2010; e HTML
+(UTF-8), com a ementa, o relatório e o voto, daí em diante.</p>
+<p>São dois pedidos por acórdão, cada um a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais
+do anterior. O arquivo que já está no destino volta sem pedido.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>processo</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code> do <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg" title="juscraper.courts.trf3.client.TRF3Scraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, com ou sem máscara.</p></li>
+<li><p><strong>data_publicacao</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.date" title="(em Python v3.15)"><em>date</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> do <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg" title="juscraper.courts.trf3.client.TRF3Scraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, que
+separa os acórdãos do mesmo processo.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.download_path" title="juscraper.courts.trf3.client.TRF3Scraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
+arquivo vai para
+<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;processo&gt;_&lt;AAAA-MM-DD&gt;.html</span></code> (ou <code class="docutils literal notranslate"><span class="pre">.pdf</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">processo</span></code> ou <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> vazios ou
+    fora do formato; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+<li><p><strong>ProcessoSemAcordaoError</strong> – O portal não lista acórdão do processo.</p></li>
+<li><p><strong>AcordaoDeOutraDataError</strong> – O portal só tem acórdãos do processo
+    publicados em outras datas, que a mensagem lista.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – O portal respondeu com outra página, ou
+    lista mais de um acórdão na data.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – 403 do Akamai.</p></li>
+<li><p><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Timeout" title="(em Requests v2.34.2)"><strong>requests.Timeout</strong></a> – O portal não respondeu. Sem o extra
+    <code class="docutils literal notranslate"><span class="pre">juscraper[tls]</span></code>, o erro diz como instalá-lo.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Caminho do arquivo gravado.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">trf3</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"trf3"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">trf3</span><span class="o">.</span><span class="n">baixar_acordao</span><span class="p">(</span><span class="s2">"0000164-41.2007.4.03.6000"</span><span class="p">,</span> <span class="s2">"2012-12-19"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos">
+<span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o inteiro teor de cada acórdão da busca, em HTML ou PDF; ver <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao" title="juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
+<p>Dois pedidos por linha, na ordem da tabela. A linha cujo arquivo já
+está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido, e a falha de uma linha não
+interrompe o lote. As monocráticas não estão nesse acervo, nem parte
+dos acórdãos das Turmas Recursais; o texto dos dois já vem inteiro no
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> da busca. Sem o extra <code class="docutils literal notranslate"><span class="pre">juscraper[tls]</span></code>, o portal pode
+não responder, e cada linha espera o tempo limite.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg" title="juscraper.courts.trf3.client.TRF3Scraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com as colunas <code class="docutils literal notranslate"><span class="pre">processo</span></code>
+e <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>. Com a coluna <code class="docutils literal notranslate"><span class="pre">base</span></code>, a linha de
+monocrática sai <code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code>, sem pedido.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.download_path" title="juscraper.courts.trf3.client.TRF3Scraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
+que baixada, e repetir a chamada pede só as que faltam, que
+falharam por motivo passageiro ou cujo arquivo não está mais no
+caminho gravado.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>pydantic.ValidationError</strong> – <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> que não é <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>, ou
+    <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de tipo errado; nada é pedido.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de outra tabela.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>As linhas da entrada com <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na falha) e</dt><dd><p><code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> (o
+portal não lista acórdão do processo), <code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code> (só
+lista os de outras datas, ou a linha é de monocrática), <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code> ou um motivo
+de rede de <code class="xref py py-data docutils literal notranslate"><span class="pre">MOTIVOS_FALHA</span></code>, num
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim. O primeiro <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> encerra o lote, e as linhas seguintes saem
+com ele, sem pedido.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">trf3</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"trf3"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">trf3</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"medicamento"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2012-01-01"</span><span class="p">,</span>
+<span class="gp">... </span>               <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"2012-12-31"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">trf3</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"trf3"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"trf3_acordaos"</span><span class="p">)</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py attribute">
@@ -1043,8 +1156,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7faa7bda3560&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7faa7cdfeca0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7f50838b3b00&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7f508420ed40&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>
@@ -1064,6 +1177,36 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.model_post_init">
 <span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.model_post_init" title="Link para esta definição">¶</a></dt>
+<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
+<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
+<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.trf3.cjsg_schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarAcordaosTRF3</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TRF3Scraper.baixar_acordaos()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.cjsg">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pd.DataFrame</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.cjsg" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.model_post_init">
+<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.model_post_init" title="Link para esta definição">¶</a></dt>
 <dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
 <p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
 <dl class="field-list simple">
@@ -1155,6 +1298,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.cjsg_parse()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.baixar_acordao()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.baixar_acordaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.PADRAO_DA_CONSULTA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.__init__"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.cpopg()</span></code></a></li>
@@ -1191,6 +1336,11 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.legislacao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.legislacao</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.tamanho_pagina</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.model_post_init()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTRF3</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTRF3.cjsg</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTRF3.model_post_init()</span></code></a></li>
 </ul>
 </li>
 </ul>

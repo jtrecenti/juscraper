@@ -410,6 +410,33 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 *Fonte:* [#1333](https://github.com/jtrecenti/juscraper/issues/1333) (sondagens de 24/12/2026). O juscraper entrega essas linhas com o `inteiro_teor` nulo e, ao baixar o arquivo, marca `nao_encontrado`.
 
+### “Inteiro teor” que é só o resultado do julgamento
+
+**O que o sistema faz.** Na busca de jurisprudência do TRF3, cada acórdão traz um campo de inteiro teor. Nos processos do PJe, o sistema atual, é o acórdão inteiro, com o relatório e o voto. Nos que ainda estavam no sistema anterior quando foram julgados, é só o parágrafo do resultado (“decide a Egrégia Terceira Turma…, por unanimidade, negar provimento”). O que separa os dois casos é o sistema, e não o ano: entre 2017 e 2023, a mesma semana tem acórdãos dos dois tipos. O número do processo também não separa, porque muitos processos antigos, com número anterior ao PJe, foram levados para ele e têm o texto inteiro.
+
+Em 24/12/2026 foram lidos 6.850 acórdãos, em 106 semanas de julgamento sorteadas: duas por ano, de 1989 a 2026, com os 50 primeiros acórdãos da lista, e mais quatro por ano, de 2016 a 2023, com 100 acórdãos de duas páginas da lista. O sistema é o do link “Consultar Processo” de cada acórdão.
+
+| Julgamento   |   Acórdãos lidos |   Do sistema anterior |   Do PJe |
+|--------------|------------------|-----------------------|----------|
+| 1989 a 2015  |              2.6 |                   2.6 |        0 |
+| 2016         |            500   |                 499   |        1 |
+| 2017         |            500   |                 433   |       67 |
+| 2018         |            500   |                 300   |      200 |
+| 2019         |            500   |                 271   |      229 |
+| 2020         |            500   |                   2   |      498 |
+| 2021         |            450   |                   0   |      450 |
+| 2022         |            500   |                  51   |      449 |
+| 2023         |            500   |                   4   |      496 |
+| 2024 a 2026  |            300   |                   0   |      300 |
+
+Os 2.690 do PJe traziam o texto inteiro, com 13.632 caracteres na mediana. Dos 4.160 do sistema anterior, 4.155 traziam só o resultado, com 281 caracteres na mediana, ou nada: o campo vinha vazio em 256 dos 343 lidos de 1989 a 1992.
+
+**Por que passa despercebido.** O campo vem preenchido nos dois casos, com o mesmo nome, e o texto curto é parte verdadeira do acórdão. O portal não avisa que falta o voto.
+
+**O efeito na pesquisa.** Quem procura um argumento no texto dos acórdãos do TRF3 não acha quase nada até 2016 e acha muito a partir de 2020, sem que o tribunal tenha mudado de entendimento. Uma série que atravesse esses anos mede a troca de sistema.
+
+*Fonte:* [#1344](https://github.com/jtrecenti/juscraper/issues/1344) (medição de 24/12/2026). O acórdão completo está em outra página do portal, que o `baixar_acordaos` do TRF3 lê: de 96 acórdãos do sistema anterior, julgados entre 1989 e 2022, 94 estavam lá com a data de publicação da busca. Até 2002, o documento é uma imagem digitalizada, que só vira texto com OCR.
+
 ### Movimentações atrás de um botão
 
 **O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em “Exibir movimentações”, cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.

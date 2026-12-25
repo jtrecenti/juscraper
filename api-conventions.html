@@ -2676,7 +2676,8 @@ número de processo e os downloads de documentos também aceitam
 <li><p>no eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (TJSP, TJMS, TJCE),
 <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> (TJSP, TJAC, TJAL, TJAM) e
 <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> (TJSP, TJMS);</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJGO, do TJPR, do TJRJ, do TJSC e do TJTO;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJGO, do TJPR, do TJRJ, do TJSC, do TJTO e
+do TRF3;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pautas</span></code> do STM;</p></li>
@@ -2708,7 +2709,7 @@ itens restantes sem consulta;</p></li>
 <li><p>os downloads do eSAJ devolvem a tabela com um índice novo (<code class="docutils literal notranslate"><span class="pre">0..n-1</span></code>);</p></li>
 <li><p>nos downloads em lote (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>
 e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJGO, do TJPR, do TJRJ,
-do TJSC e do TJTO,
+do TJSC, do TJTO e do TRF3,
 <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF),
 a linha gravada sem falha cujo arquivo não está mais no caminho gravado
 (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -3092,7 +3093,7 @@ lido). Isso vale para:</p>
 TJMG;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> nos
 tribunais do eSAJ, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> no TJGO, no TJPR, no TJRJ,
-no TJSC e no TJTO;</p></li>
+no TJSC, no TJTO e no TRF3;</p></li>
 <li><p>os métodos em lote do JusBR e do PDPJ.</p></li>
 </ul>
 <p>As falhas de uma chamada vão para um único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> no fim:</p>
