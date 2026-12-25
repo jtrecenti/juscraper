@@ -3,12 +3,26 @@
 O ``cpopg`` lê assim as petições diversas, os incidentes, as audiências, o
 histórico de classes e os dados da delegacia; o ``cposg`` do TJSP, o histórico
 de classes. Onde a página tem um ``id`` (ou âncora) estável junto da tabela,
-ele vem antes do título, que fica como alternativa.
+ele vem antes do título, que fica como alternativa. Os julgamentos do 2º grau,
+que o ``cposg`` do TJSP e o acórdão por processo leem, ficam em
+:func:`julgamentos_do_processo`.
 
 Adaptado de ``tabela_da_secao`` (``etapa3_ler.py``) do
 `tjsp-criminal <https://github.com/thaislimaf/tjsp-criminal>`_, de Thaís Lima.
 """
-from ...core.html import HtmlElement, css_first, element_text, find_parent
+from typing import NamedTuple
+
+from ...core.html import HtmlElement, css_first, css_select, element_text, find_parent
+
+_ESTILO_DAS_TABELAS_DO_2O_GRAU = 'margin-left:15px; margin-top:1px;'
+
+
+class Julgamento(NamedTuple):
+    """Uma linha da tabela "Julgamentos" da página do processo de 2º grau, com o texto de cada coluna."""
+
+    data: str
+    situacao: str
+    decisao: str
 
 
 def tabela_da_secao(doc: HtmlElement, titulo: str) -> HtmlElement | None:
@@ -88,3 +102,29 @@ def tabela_da_delegacia(doc: HtmlElement) -> HtmlElement | None:
     corpo = css_first(doc, 'tbody#dadosDaDelegacia')
     tabela = find_parent(corpo, 'table') if corpo is not None else None
     return tabela if tabela is not None else tabela_da_secao(doc, 'Dados da delegacia')
+
+
+def tabelas_do_2o_grau(doc: HtmlElement) -> list[HtmlElement]:
+    """As tabelas da composição, da 1ª instância e dos julgamentos da página do 2º grau, que têm o mesmo estilo."""
+    return css_select(doc, f"table[style='{_ESTILO_DAS_TABELAS_DO_2O_GRAU}']")
+
+
+def julgamentos_do_processo(tabelas: list[HtmlElement]) -> list[Julgamento]:
+    """As linhas da tabela "Julgamentos", na ordem da página; ``[]`` no processo ainda não julgado.
+
+    O cabeçalho ("Situação do julgamento") é uma tabela, e as linhas vêm nas
+    seguintes. Entram também as de pauta ("Adiado", "Retirado de pauta").
+
+    Args:
+        tabelas: Saída de :func:`tabelas_do_2o_grau`.
+    """
+    cabecalho = next((i for i, t in enumerate(tabelas) if "Situação do julgamento" in element_text(t)), None)
+    if cabecalho is None:
+        return []
+    julgamentos = []
+    for tabela in tabelas[cabecalho + 1:]:
+        for linha in tabela.iter('tr'):
+            celulas = [element_text(celula, strip=True) for celula in linha.iter('td')]
+            if len(celulas) >= 3 and celulas[0] and not celulas[0].isalpha():
+                julgamentos.append(Julgamento(*celulas[:3]))
+    return julgamentos

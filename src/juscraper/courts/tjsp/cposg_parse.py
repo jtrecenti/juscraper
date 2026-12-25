@@ -14,7 +14,7 @@ from ...core.html import HtmlElement, css_first, css_select, element_text, parse
 from .._esaj.cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, split_incident_header
 from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, numero_da_chave
 from .._esaj.parse import DATA_AUSENTE
-from .._esaj.secoes import linhas_do_historico_de_classes
+from .._esaj.secoes import julgamentos_do_processo, linhas_do_historico_de_classes, tabelas_do_2o_grau
 
 _FIELD_MAPPING = (
     ('classe', 'classe'),
@@ -50,8 +50,6 @@ _OUTPUT_COLUMNS = (
     'primeira_inst',
     COLUNA_MOTIVO_FALHA,
 )
-
-_DETAIL_TABLE_STYLE = 'margin-left:15px; margin-top:1px;'
 
 
 def cposg_parse(path: str) -> pd.DataFrame:
@@ -343,31 +341,6 @@ def _extract_parties(doc: HtmlElement) -> list[dict]:
     return parties
 
 
-def _extract_decisions(tables: list[HtmlElement]) -> list[dict]:
-    """Extract judgment rows after the judgment-status header; ``data`` em ``date`` (``None`` fora do formato)."""
-    header_index = next(
-        (index for index, table in enumerate(tables) if "Situação do julgamento" in element_text(table)),
-        -1,
-    )
-    if header_index < 0 or header_index + 1 >= len(tables):
-        return []
-
-    decisions = []
-    for table in tables[header_index + 1:]:
-        for row in table.iter('tr'):
-            cells = list(row.iter('td'))
-            if len(cells) < 3:
-                continue
-            data = element_text(cells[0], strip=True)
-            if data and not data.isalpha():
-                decisions.append({
-                    'data': _data(data),
-                    'situacao': element_text(cells[1], strip=True),
-                    'decisao': element_text(cells[2], strip=True),
-                })
-    return decisions
-
-
 def _extract_composition(tables: list[HtmlElement]) -> tuple[list[dict], str | None]:
     """Extract chamber composition and the first relator fallback."""
     composition_table = next(
@@ -443,8 +416,11 @@ def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
     result['partes'] = _extract_parties(doc)
     result['historico'] = linhas_do_historico_de_classes(doc)
 
-    detail_tables = css_select(doc, f"table[style='{_DETAIL_TABLE_STYLE}']")
-    result['decisoes'] = _extract_decisions(detail_tables)
+    detail_tables = tabelas_do_2o_grau(doc)
+    result['decisoes'] = [
+        {**julgamento._asdict(), 'data': _data(julgamento.data)}
+        for julgamento in julgamentos_do_processo(detail_tables)
+    ]
     composition, fallback_relator = _extract_composition(detail_tables)
     if fallback_relator and not result.get('relator'):
         result['relator'] = fallback_relator
