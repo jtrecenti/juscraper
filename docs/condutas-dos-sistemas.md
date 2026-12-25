@@ -372,6 +372,16 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 *Fontes:* [#226](https://github.com/jtrecenti/juscraper/issues/226) e [#1274](https://github.com/jtrecenti/juscraper/pull/1274) (medição de 22/12/2026).
 
+### Ementa cortada em 500 caracteres, e ementa de outra decisão
+
+**O que o sistema faz.** Na busca de jurisprudência do TJPB, a ementa de cada resultado para em 500 caracteres, com reticências no fim. Em 24/12/2026, 40 das 50 primeiras decisões de "dano moral" vinham cortadas. Além disso, a ementa e a data da lista são as do acórdão do processo, mesmo quando a linha é outro documento. Na busca "recurso", as 18 monocráticas conferidas traziam uma ementa que não está no texto delas e uma data diferente da data em que foram juntadas. O mesmo valia para parte dos 18 acórdãos: em 7, a ementa não estava no texto, e em 9 a data era outra.
+
+**Por que passa despercebido.** O número do processo está certo, e a ementa trata do mesmo caso. Só se percebe abrindo a decisão. Em uma delas, a lista mostra a ementa e a data do julgamento do recurso, em agosto de 2024, e o documento é o despacho de abril que marcou esse julgamento.
+
+**O efeito na pesquisa.** Quem classifica monocráticas do TJPB pela ementa classifica os acórdãos, e quem as conta por mês usa a data do acórdão. Muitas ementas também param no meio do cabeçalho, com os nomes das partes, antes de dizer o que foi decidido.
+
+*Fonte:* [#1340](https://github.com/jtrecenti/juscraper/issues/1340) (medições de 24/12/2026). O `cjsg` do juscraper entrega a ementa e a data como o portal as manda, e o `baixar_acordaos` traz o texto inteiro da decisão de cada linha.
+
 ### Relator que não é o relator
 
 **O que o sistema faz.** Na busca de jurisprudência do TJRN, as decisões de 2º grau vindas do SAJ, o sistema antigo do tribunal, trazem no campo do magistrado um nome que quase nunca é o do relator. Comparado com o relator escrito na própria decisão, o campo trazia outra pessoa em 200 de 200 acórdãos com "dano moral" (22/12/2026), em 234 de 234 acórdãos de 2005 a 2020 e em 205 de 208 monocráticas de 2008 a 2022 (23/12/2026). O portal tem 186.056 acórdãos e 184.909 monocráticas do SAJ. O próprio site, nessas decisões, não usa o campo: procura "Relator:" no texto.
@@ -687,7 +697,7 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 **O efeito na pesquisa.** A taxa de recorribilidade sai menor do que é. Em 24/12/2026, conferimos quatro processos que tinham agravo de instrumento julgado: a página de 1º grau não mostrava o agravo em nenhum, e em três dizia que não havia recursos. Nos quatro, a consulta de 2º grau com o mesmo número trazia o agravo.
 
-*Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper diz em `fonte` de qual consulta veio cada resposta, e a documentação avisa que `sem_vinculo` vale só para ela.
+*Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper consulta os dois graus no TJSP e diz em `fonte` de qual consulta veio cada resposta; `sem_vinculo` vale só para ela.
 
 ## Perguntas para fazer a qualquer base de dados judiciais
 

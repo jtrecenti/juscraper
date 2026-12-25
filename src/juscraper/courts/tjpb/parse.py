@@ -19,9 +19,10 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "processo": hit.get("numero_processo"),
                 "ementa": normalizar_texto(hit.get("ementa")),
                 "data_julgamento": hit.get("dt_ementa"),
+                "id_documento": hit.get("_id"),
             }
             for hit in hits
         )
 
-    df = pd.DataFrame(registros, columns=["processo", "ementa", "data_julgamento"])
+    df = pd.DataFrame(registros, columns=["processo", "ementa", "data_julgamento", "id_documento"])
     return coerce_br_date_columns(df, ["data_julgamento"])

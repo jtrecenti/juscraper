@@ -79,7 +79,10 @@ def tipo_da_classe(classe: str | None) -> str:
     return "recurso" if nome in CLASSES_DE_RECURSO else "outro"
 
 
-def linhas_do_processo(consulta: dict[str, Any], vinculos: list[dict[str, Any]], *, sem_vinculo: bool) -> list[dict]:
+def linhas_do_processo(
+    consulta: dict[str, Any], vinculos: list[dict[str, Any]], *, sem_vinculo: bool,
+    falha: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     """As linhas de um processo numa fonte: uma por vínculo ou, sem nenhum, a que diz se a fonte o informa.
 
     Args:
@@ -88,13 +91,18 @@ def linhas_do_processo(consulta: dict[str, Any], vinculos: list[dict[str, Any]],
             fonte cita de novo (o mesmo ``id_vinculado`` ou, sem ele em um dos dois, o mesmo número) fica com a
             primeira.
         sem_vinculo: A fonte declara que não há vínculo.
+        falha: A :func:`linha_sem_informacao` do que não foi lido do processo: sai depois dos vínculos ou, sem
+            nenhum, no lugar do ``sem_vinculo``.
     """
+    falhas = [] if falha is None else [falha]
+    if falhas and not vinculos:
+        return falhas
     if not vinculos:
         return [{**consulta, "situacao": "sem_vinculo"} if sem_vinculo else linha_sem_informacao(consulta)]
     return [
         {**consulta, "situacao": "vinculado", "tipo": tipo_da_classe(vinculo.get("classe")), **vinculo}
         for vinculo in _sem_citacao_repetida(vinculos)
-    ]
+    ] + falhas
 
 
 def linha_sem_informacao(consulta: dict[str, Any], motivo: str | None = None) -> dict[str, Any]:

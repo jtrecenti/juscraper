@@ -1,7 +1,5 @@
 """Lê o HTML da pesquisa de jurisprudência do TJPR."""
 
-import json
-import re
 from collections.abc import Mapping
 from typing import NamedTuple
 from urllib.parse import quote, urljoin
@@ -10,7 +8,7 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.texto import chave_de_comparacao
-from juscraper.core.html import HtmlElement, css_first, element_text, parse_html
+from juscraper.core.html import HtmlElement, css_first, element_text, ler_json_anexado, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 
@@ -32,26 +30,9 @@ _PORTAL = "https://portal.tjpr.jus.br"
 
 # O download acrescenta ao fim de cada página um ``script`` com o que ela não
 # traz: as ementas completas das linhas cortadas e, com
-# ``incluir_inteiro_teor``, o texto das decisões. Assim a página continua uma
-# string, e a retomada grava a tabela já completa.
+# ``incluir_inteiro_teor``, o texto das decisões (:func:`~juscraper.core.html.anexar_json`).
 ID_DOS_TEXTOS = "juscraper-inteiros-teores"
 ID_DAS_EMENTAS = "juscraper-ementas-completas"
-
-
-def anotar(html: str, id_do_script: str, valores: Mapping[str, str | None]) -> str:
-    """A página de resultados com o ``script`` que :func:`_anotados` lê."""
-    # ``<\/`` mantém o JSON válido e impede que um texto com ``</script>`` feche o elemento.
-    dados = json.dumps(valores, ensure_ascii=False).replace("</", "<\\/")
-    return f'{html}<script type="application/json" id="{id_do_script}">{dados}</script>'
-
-
-def _anotados(html: str, id_do_script: str) -> dict[str, str | None] | None:
-    """O que :func:`anotar` pôs na página, de um ou mais ``script``; ``None`` sem nenhum."""
-    # Lido no texto, e não no HTML montado, que descarta o que vem depois do ``</html>``.
-    scripts = re.findall(rf'<script type="application/json" id="{id_do_script}">(.*?)</script>', html, re.DOTALL)
-    if not scripts:
-        return None
-    return {chave: valor for script in scripts for chave, valor in json.loads(script).items()}
 
 
 def _ementa_pendente(texto: str) -> bool:
@@ -291,8 +272,8 @@ def _linhas_da_tabela(html: str) -> list[HtmlElement]:
 
 
 def ementas_cortadas(html: str, *, incluir_corte_idh: bool) -> list[EmentaCortada]:
-    """As ementas que a página corta e que nenhum :func:`anotar` completou."""
-    anotadas = _anotados(html, ID_DAS_EMENTAS) or {}
+    """As ementas que a página corta e que o download ainda não anexou a ela."""
+    anotadas = ler_json_anexado(html, ID_DAS_EMENTAS) or {}
     cortadas = []
     for row in _linhas_da_tabela(html):
         cols = list(row.iter("td"))
@@ -368,10 +349,10 @@ def cjsg_parse(
         # A página da intranet ou de erro no lugar dos resultados, que o
         # download também levanta, não é busca sem resultado.
         exigir_pagina(html, PAGINA_DE_RESULTADOS)
-        completas = _anotados(html, ID_DAS_EMENTAS) or {}
+        completas = ler_json_anexado(html, ID_DAS_EMENTAS) or {}
         ementas_sem_texto += [chave for chave, texto in completas.items() if texto is None]
         linhas, pendentes = _ler_linhas(html, completas, incluir_corte_idh=incluir_corte_idh)
-        textos = _anotados(html, ID_DOS_TEXTOS)
+        textos = ler_json_anexado(html, ID_DOS_TEXTOS)
         if textos is not None:
             textos_das_paginas.append(textos)
             for linha in linhas:

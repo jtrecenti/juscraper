@@ -19,9 +19,9 @@ import responses
 import juscraper as jus
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts.tjrr.download import _com_os_pdfs
+from juscraper.core.html import anexar_json
 from juscraper.courts.tjrr.download import _monocraticas as monocraticas_da_pagina
-from juscraper.courts.tjrr.parse import cjsg_parse_manager
+from juscraper.courts.tjrr.parse import ID_DOS_PDFS, cjsg_parse_manager
 from tests._helpers import corpo_form_enviado, load_sample, trocar_todas, valor_oculto
 from tests.tjrr._helpers import (
     DOCUMENTO_URL,
@@ -251,7 +251,7 @@ def test_portal_que_cai_ao_refazer_a_pagina_deixa_a_gravada(tmp_path):
 def test_parser_le_o_caminho_e_o_motivo_pelo_indice_da_linha():
     html = load_sample("tjrr", "cjsg/step_02_search.html")
     pdfs = {"0": {"caminho": "a/b</script>.pdf", "motivo": None}, "3": {"caminho": None, "motivo": "nao_pdf"}}
-    anotada = _com_os_pdfs(html, pdfs)
+    anotada = anexar_json(html, ID_DOS_PDFS, pdfs)
 
     df = cjsg_parse_manager([anotada])  # o aviso das falhas é do download, um só no fim
 
@@ -262,7 +262,7 @@ def test_parser_le_o_caminho_e_o_motivo_pelo_indice_da_linha():
 
 
 def test_busca_sem_resultado_traz_as_colunas_do_pdf():
-    vazia = _com_os_pdfs(load_sample("tjrr", "cjsg/no_results.html"), {})
+    vazia = anexar_json(load_sample("tjrr", "cjsg/no_results.html"), ID_DOS_PDFS, {})
 
     df = cjsg_parse_manager([vazia])
 
