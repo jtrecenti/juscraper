@@ -42,6 +42,7 @@ from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests import _pje_api
+from tests._saidas_guardadas import saida_guardada
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
 from tests.tjpr._helpers import add_ementa_completa
 
@@ -605,14 +606,15 @@ def _parser(tribunal: str, endpoint: str, leitura: Leitura) -> Callable[..., Any
 
 
 def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
-    """Arquivo de sample -> o que o parser do endpoint devolve para ele.
+    """Arquivo de sample -> o que o parser do endpoint devolve para ele, numa cópia de quem chama.
 
-    Sem cache: o mutmut liga ao parser só o teste que o chamou na coleta, e o
-    teste que lesse o resultado guardado por outro não rodaria contra os mutantes
-    do parser.
+    Lido uma vez por sessão do pytest (:func:`~tests._saidas_guardadas.saida_guardada`), salvo na mutação.
     """
     arquivos = _arquivos(tribunal, endpoint, LEITURAS[(tribunal, endpoint)])
-    return {arquivo.name: resultado_lido(tribunal, endpoint, arquivo) for arquivo in arquivos}
+    return saida_guardada(
+        f"{tribunal}.{endpoint}",
+        lambda: {arquivo.name: resultado_lido(tribunal, endpoint, arquivo) for arquivo in arquivos},
+    )
 
 
 def resultado_lido(tribunal: str, endpoint: str, arquivo: Path | str) -> Any:

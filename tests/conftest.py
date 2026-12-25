@@ -35,6 +35,7 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import ChromeDoCaptcha
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
+from tests._saidas_guardadas import VARIAVEL_DA_MUTACAO, VARIAVEL_DAS_SAIDAS
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 
 # Habilita a fixture ``pytester`` (sessões pytest isoladas) usada por
@@ -256,6 +257,10 @@ def pytest_configure(config: pytest.Config) -> None:
     tmp = pytest.MonkeyPatch()
     _apontar_tmp(tmp, pasta)
     config.stash[_TMP_DO_SISTEMA] = pasta
+    if VARIAVEL_DA_MUTACAO not in os.environ:
+        saidas = base / "saidas_dos_samples"
+        saidas.mkdir()
+        tmp.setenv(VARIAVEL_DAS_SAIDAS, str(saidas))  # os workers a herdam do controlador
     config.stash[_TMP_ORIGINAL] = tmp
 
 

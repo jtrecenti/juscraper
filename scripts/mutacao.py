@@ -37,6 +37,7 @@ Notas:
 """
 
 import importlib
+import os
 import shutil
 import sys
 import threading
@@ -295,6 +296,9 @@ def main() -> None:
     mutmut = importlib.import_module("mutmut")
     if mutmut.__version__ != VERSAO_MUTMUT:
         sys.exit(f"mutmut {mutmut.__version__} instalado; use: uv run --with mutmut=={VERSAO_MUTMUT} ...")
+
+    # O mutmut liga ao código só o teste que o chamou: na mutação, a suíte não guarda a saída dos parsers entre testes.
+    os.environ["JUSCRAPER_MUTACAO"] = "1"
 
     configuracao = importlib.import_module("mutmut.configuration").config()
     configuracao.only_mutate = area["mutar"]
