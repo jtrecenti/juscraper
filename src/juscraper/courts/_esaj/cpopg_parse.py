@@ -35,6 +35,9 @@ from .secoes import (
 
 _T = TypeVar('_T')
 
+_LinhasDoArquivo = dict[str, list[dict]]
+"""As linhas que um arquivo dá a cada tabela do ``cpopg``, pelo nome dela."""
+
 # Mapping from normalized dt/dd labels to canonical dados keys
 _CANONICAL_KEYS = {
     'assunto': 'assunto',
@@ -150,7 +153,7 @@ def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.Da
         root = root / 'cpopg'
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
     with tqdm(files, desc="Processando documentos") as barra:
-        parsed, falhas = ler_arquivos(barra, _tabelas_do_arquivo)
+        parsed, falhas = ler_arquivos(barra, _linhas_do_arquivo)
     if not parsed and not sem_arquivo:
         raise nenhum_arquivo_lido(root, len(files), falhas)
     result = _com_falhas(parsed, falhas, sem_arquivo)
@@ -170,21 +173,15 @@ def tabelas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> di
     arquivo que o parser recusa vira a linha ``resposta_inesperada`` de
     ``basicos``, como em :func:`cpopg_parse_manager`.
     """
-    return _com_falhas(*ler_arquivos(arquivos, _tabelas_do_arquivo), sem_arquivo)
+    return _com_falhas(*ler_arquivos(arquivos, _linhas_do_arquivo), sem_arquivo)
 
 
 def _com_falhas(
-    parsed: list[dict], falhas: list[tuple[Path, Exception]], sem_arquivo: dict[str, str],
+    parsed: list[_LinhasDoArquivo], falhas: list[tuple[Path, Exception]], sem_arquivo: dict[str, str],
 ) -> dict[str, pd.DataFrame]:
     """As tabelas dos arquivos lidos, com a linha de cada falha (de leitura e de download) em ``basicos``."""
-    if parsed:
-        result = {
-            key: pd.concat([result[key] for result in parsed], ignore_index=True)
-            for key in parsed[0]
-        }
-    else:
-        # Nenhum processo lido: as linhas de falha vão em tabelas vazias.
-        result = tabelas_vazias()
+    # Nenhum processo lido: as linhas de falha vão em tabelas vazias.
+    result = _montar_tabelas(parsed) if parsed else tabelas_vazias()
     result['basicos'] = com_linhas_de_falha(result['basicos'], [
         *({'file_path': str(file), 'processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
           for file, _ in falhas),
@@ -210,8 +207,8 @@ def ler_arquivos(files: Iterable[Path], ler: Callable[[Path], _T]) -> tuple[list
     return lidos, falhas
 
 
-def _tabelas_do_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
-    return cpopg_parse_single(str(arquivo))
+def _linhas_do_arquivo(arquivo: Path) -> _LinhasDoArquivo:
+    return linhas_do_html(str(arquivo))
 
 
 def arquivos_candidatos(root: Path) -> list[Path]:
@@ -608,11 +605,14 @@ def dados_da_pagina(doc: HtmlElement, path: str) -> dict:
 
 def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     """Lê um HTML baixado da consulta CPOPG do eSAJ."""
+    return _montar_tabelas([linhas_do_html(path)])
+
+
+def linhas_do_html(path: str) -> _LinhasDoArquivo:
+    """As linhas de cada tabela que o HTML em ``path`` traz, como :func:`_montar_tabelas` as junta."""
     doc = parse_html(Path(path).read_text(encoding='utf-8'))
-
-    basic_data = dados_da_pagina(doc, path)
-
-    rows = {
+    return {
+        'basicos': [dados_da_pagina(doc, path)],
         'partes': _extract_parties(doc, path),
         'movimentacoes': _extract_movements(doc, path),
         'peticoes_diversas': _records(tabela_da_secao(doc, 'Petições diversas'), path, 'peticoes_diversas'),
@@ -621,13 +621,24 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
         'incidentes': incidentes_da_pagina(doc, path),
         'delegacia': _records(tabela_da_delegacia(doc), path, 'delegacia'),
     }
-    tabelas = {
-        'basicos': pd.DataFrame([basic_data]),
-        **{name: pd.DataFrame(rows[name], columns=columns) for name, columns in _TABELAS_DO_PROCESSO.items()},
-    }
+
+
+def _montar_tabelas(lidos: list[_LinhasDoArquivo]) -> dict[str, pd.DataFrame]:
+    """As tabelas dos arquivos ``lidos``, cada uma montada uma vez com as linhas de todos.
+
+    Uma tabela por arquivo, para juntar no fim, custava 3 a 4 vezes a leitura do HTML.
+    """
+    tabelas = {'basicos': pd.DataFrame([linha for lido in lidos for linha in lido['basicos']])}
+    for nome, colunas in _TABELAS_DO_PROCESSO.items():
+        tabelas[nome] = pd.DataFrame([linha for lido in lidos for linha in lido[nome]], columns=colunas)
     # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`, com a medição).
     for tabela in tabelas.values():
         esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)
         coerce_br_date_columns(tabela, ['data'])
     coerce_br_date_and_datetime_columns(tabelas['basicos'], ['data_distribuicao'])
+    for nome, colunas in _TABELAS_DO_PROCESSO.items():
+        # O arquivo sem linhas na tabela conta no tipo das colunas, como na junção de uma tabela por
+        # arquivo: com ele, ``reu_preso`` sai ``object``; sem ele, ``bool``.
+        if not tabelas[nome].empty and not all(lido[nome] for lido in lidos):
+            tabelas[nome] = pd.concat([tabelas[nome], pd.DataFrame(columns=colunas)], ignore_index=True)
     return tabelas

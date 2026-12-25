@@ -16,7 +16,7 @@ import re
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import NoReturn
+from typing import Any, NoReturn
 
 import pandas as pd
 from tqdm import tqdm
@@ -394,21 +394,31 @@ _COLUNAS_CJSG = [
 DATA_AUSENTE = date(1899, 12, 30)
 
 
-def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
-    if not processes:
-        return pd.DataFrame(columns=_COLUNAS_CJSG)
+def _colunas_da_pagina(linhas: list[dict]) -> list[str]:
+    """As colunas que as linhas de uma página trazem, na ordem em que aparecem, com ``ementa`` no fim."""
+    colunas = dict.fromkeys(coluna for linha in linhas for coluna in linha)
+    return [*(coluna for coluna in colunas if coluna != "ementa"), *(["ementa"] if "ementa" in colunas else [])]
+
+
+def _tabela_das_paginas(paginas: list[list[dict]], vazia: pd.DataFrame) -> pd.DataFrame:
+    """A tabela das linhas de todas as ``paginas``, montada uma vez; ``vazia`` sem nenhuma linha."""
+    linhas = [linha for pagina in paginas for linha in pagina]
+    if not linhas:
+        return vazia
+    colunas = list(dict.fromkeys(coluna for pagina in paginas for coluna in _colunas_da_pagina(pagina)))
     colunas_de_data = ["data_julgamento", "data_publicacao"]
-    dataframe = coerce_br_date_columns(
-        esvaziar_data_ausente(pd.DataFrame(processes), colunas_de_data, DATA_AUSENTE), colunas_de_data
+    return coerce_br_date_columns(
+        esvaziar_data_ausente(pd.DataFrame(linhas, columns=colunas), colunas_de_data, DATA_AUSENTE), colunas_de_data
     )
-    if "ementa" not in dataframe.columns:
-        return dataframe
-    columns = [column for column in dataframe.columns if column != "ementa"]
-    return dataframe[[*columns, "ementa"]]
 
 
 def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
-    return _parse_html(Path(path).read_bytes())
+    return _tabela_das_paginas([cjsg_linhas_do_arquivo(path)], pd.DataFrame(columns=_COLUNAS_CJSG))
+
+
+def cjsg_linhas_do_arquivo(path: str | Path) -> list[dict]:
+    """As decisões da página gravada em ``path``, uma por dicionário."""
+    return _linhas_da_pagina(Path(path).read_bytes())
 
 
 def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
@@ -418,8 +428,8 @@ def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
     :meth:`~juscraper.courts._esaj.base.EsajSearchScraper.cjsg_parse` da
     página salva em disco, que é o texto em latin1.
     """
-    tabelas = [_parse_html(pagina.encode("latin1")) for pagina in paginas]
-    return juntar_tabelas(tabelas, pd.DataFrame(columns=_COLUNAS_CJSG))
+    lidas = [_linhas_da_pagina(pagina.encode("latin1")) for pagina in paginas]
+    return _tabela_das_paginas(lidas, pd.DataFrame(columns=_COLUNAS_CJSG))
 
 
 def _tipo_decisao(doc: HtmlElement) -> TipoDecisao | None:
@@ -428,7 +438,7 @@ def _tipo_decisao(doc: HtmlElement) -> TipoDecisao | None:
     return _TIPO_POR_ABA.get(abas.pop()) if len(abas) == 1 else None
 
 
-def _parse_html(content: bytes) -> pd.DataFrame:
+def _linhas_da_pagina(content: bytes) -> list[dict]:
     doc = parse_html(content)
     tipo_decisao = _tipo_decisao(doc)
     processos: list[dict] = []
@@ -438,7 +448,7 @@ def _parse_html(content: bytes) -> pd.DataFrame:
         if process is not None:
             processos.append({**process, "tipo_decisao": tipo_decisao})
 
-    return _to_dataframe(processos)
+    return processos
 
 
 _ARVORE_COLUNAS = ["id", "nome", "id_pai", "nivel", "selecionavel", "caminho"]
@@ -517,10 +527,11 @@ def parse_arvore(html: str) -> pd.DataFrame:
 
 def ler_diretorio(
     diretorio: Path,
-    ler_pagina: Callable[[Path], pd.DataFrame],
+    ler_pagina: Callable[[Path], Any],
     colunas: list[str],
     *,
     endpoint: str,
+    montar: Callable[[list[Any], pd.DataFrame], pd.DataFrame] = juntar_tabelas,
 ) -> pd.DataFrame:
     """Lê cada HTML do diretório; arquivo que falha impede devolver o resto como completo.
 
@@ -537,6 +548,9 @@ def ler_diretorio(
             perde só aquele arquivo, e o resto propaga.
         colunas: Colunas da tabela sem linhas do endpoint.
         endpoint: Nome do método na mensagem do erro (``"cjsg"``, ``"cjpg"``).
+        montar: Junta o que ``ler_pagina`` leu de cada arquivo numa tabela, ou devolve a
+            vazia recebida quando não há linhas. O default junta tabelas; o ``cjsg`` e o
+            ``cjpg`` leem linhas e montam a tabela uma vez.
 
     Returns:
         As páginas lidas, juntas; sem linhas, com ``colunas``, quando o
@@ -564,7 +578,7 @@ def ler_diretorio(
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error("Erro ao processar %s: %s", arquivo_falho, erro_falho)
-    resultado = juntar_tabelas(resultados, pd.DataFrame(columns=colunas))
+    resultado = montar(resultados, pd.DataFrame(columns=colunas))
     if not falhas:
         return resultado
     # O caminho relativo, e não só o nome: o auto-chunk grava uma pasta por
@@ -612,4 +626,10 @@ def ler_arquivo_ou_diretorio(
 
 def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
     """Lê os HTMLs baixados pelo ``cjsg``; ver :func:`ler_diretorio`."""
-    return ler_arquivo_ou_diretorio(path, cjsg_parse_single_page, _COLUNAS_CJSG, endpoint="cjsg")
+    return ler_arquivo_ou_pasta(
+        path,
+        cjsg_parse_single_page,
+        lambda pasta: ler_diretorio(
+            pasta, cjsg_linhas_do_arquivo, _COLUNAS_CJSG, endpoint="cjsg", montar=_tabela_das_paginas
+        ),
+    )

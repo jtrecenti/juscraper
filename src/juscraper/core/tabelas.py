@@ -41,7 +41,8 @@ def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> 
         O próprio ``df``.
     """
     for col in cols:
-        if col in df.columns:
+        # Quase nenhuma tabela traz o marcador: a coluna sem ele fica como está.
+        if col in df.columns and any(e_data_ausente(valor, marcador) for valor in df[col]):
             df[col] = df[col].map(lambda valor: None if e_data_ausente(valor, marcador) else valor)
     return df
 
