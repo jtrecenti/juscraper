@@ -81,6 +81,14 @@ a caixa “Confirme que é humano” na janela, a coleta para.
 O formulário filtra só pela data de publicação (`data_publicacao_*`);
 a data que a página mostra é a do julgamento.
 
+O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
+todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
+uma página sem nenhuma levanta `PaginaInesperadaError`: colete o
+período até 21/03/2021 e o que começa em 28/10/2022 em buscas
+separadas. Fora dele, as páginas também trazem um pouco menos
+decisões que o tamanho pedido, e a tabela fica menor que o total do
+portal, sem aviso.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; aspas duplas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
@@ -318,7 +326,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f54c76e5620>
+  - **func** = <function \_id_como_texto at 0x7f92fe5d9620>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -326,7 +334,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f54c76e5620>
+  - **func** = <function \_id_como_texto at 0x7f92fe5d9620>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -334,7 +342,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f54c76e5620>
+  - **func** = <function \_id_como_texto at 0x7f92fe5d9620>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -347,7 +355,7 @@ Itens por página (`qtdeItensPagina`).
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f54c76e5800>
+  - **func** = <function \_reject_bool at 0x7f92fe5d9800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

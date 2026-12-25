@@ -567,6 +567,13 @@ com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
 a caixa “Confirme que é humano” na janela, a coleta para.</p>
 <p>O formulário filtra só pela data de publicação (<code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>);
 a data que a página mostra é a do julgamento.</p>
+<p>O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
+todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
+uma página sem nenhuma levanta <code class="docutils literal notranslate"><span class="pre">PaginaInesperadaError</span></code>: colete o
+período até 21/03/2021 e o que começa em 28/10/2022 em buscas
+separadas. Fora dele, as páginas também trazem um pouco menos
+decisões que o tamanho pedido, e a tabela fica menor que o total do
+portal, sem aviso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -863,7 +870,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f594fe07240&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7ffb5fbfb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -877,7 +884,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f594fe07240&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7ffb5fbfb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -891,7 +898,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f594fe07240&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7ffb5fbfb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -912,7 +919,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f594fe07420&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7ffb5fbfb420&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
