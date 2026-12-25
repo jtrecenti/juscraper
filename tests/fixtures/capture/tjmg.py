@@ -6,6 +6,7 @@ Run from repo root::
     python -m tests.fixtures.capture.tjmg
     python -m tests.fixtures.capture.tjmg teto   # only the two cap samples
     python -m tests.fixtures.capture.tjmg sem_palavras   # only the form's refusal
+    python -m tests.fixtures.capture.tjmg inteiro_teor   # only the full-text samples
 
 Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 
@@ -38,6 +39,14 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
   form comes back with "Informe o(a) Critério de pesquisa "palavras". ..."
   (``p.erro``). The scraper refuses it in the schema, so the capture calls
   the download module directly (:func:`capture_sem_palavras`).
+- ``espelho_acordao.html`` — the ruling's own page, uncut: the first hit of
+  the ``typical`` search, with the "Inteiro Teor PDF" button and the whole text.
+- ``../inteiro_teor/acordao.pdf`` — the PDF behind that button, asked for
+  without a session; ``dump`` swaps it for a fictitious one, since it names
+  the parties.
+- ``acordao_nao_encontrado.html`` — the same route with an unknown key: the
+  search form with "Acórdão não encontrado.", saved without the ``<option>``
+  lists of the form, which take 800 KB.
 
 The PNG sample stored is the *real* captcha bytes captured live (per the
 project rule "samples sempre do backend real"). Decoding inside pytest
@@ -48,15 +57,20 @@ Capture, however, runs against the real backend and needs the real
 from __future__ import annotations
 
 import logging
+import re
 import sys
 from collections.abc import Callable
+from html import unescape
 from pathlib import Path
+from urllib.parse import urljoin
 
 import requests
 
 import juscraper as jus
+from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.tjmg import download as tjmg_download
+from juscraper.courts.tjmg.acordao import INTEIRO_TEOR_URL, parametros_do_pdf
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 
@@ -144,6 +158,7 @@ def main() -> None:
     _capture_teto(scraper, state)
     if not sys.argv[1:]:
         capture_sem_palavras()
+        capture_inteiro_teor()
 
 
 def capture_sem_palavras() -> None:
@@ -177,6 +192,50 @@ def capture_sem_palavras() -> None:
         logger.info("[tjmg/sem_palavras] -> sem_palavras.html (%r)", recusa.mensagem_do_portal)
         return
     raise RuntimeError("[tjmg/sem_palavras] o portal aceitou a busca sem palavras; nada foi gravado")
+
+
+_LINK_DO_ESPELHO = re.compile(r'<a href="([^"]+)"[^>]*class="linkListaEspelhoAcordaos"')
+_OPCOES = re.compile(rb"<option\b.*?</option>\s*", re.DOTALL | re.IGNORECASE)
+
+
+def capture_inteiro_teor() -> None:
+    """Grava o espelho do primeiro acórdão da busca ``typical``, o PDF dele e a resposta à chave desconhecida.
+
+    Raises:
+        RuntimeError: A rota do PDF respondeu outra coisa; nada mais é gravado.
+    """
+    scraper = jus.scraper("tjmg")
+    pagina = scraper.cjsg_download(
+        "dano moral", paginas=1, data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/01/2025"
+    )
+    id_acordao = scraper.cjsg_parse(pagina)["id_acordao"][0]
+    link = _LINK_DO_ESPELHO.search(pagina[0])
+    if link is None:
+        raise RuntimeError("[tjmg/inteiro_teor] a lista veio sem o link do espelho")
+    espelho = scraper.session.get(urljoin(tjmg_download.SEARCH_URL, unescape(link.group(1))), timeout=60)
+    espelho.raise_for_status()
+    dump(samples_dir_for("tjmg", "cjsg") / "espelho_acordao.html", espelho.content)
+
+    ano, codigo, origem, _numero, *resto = id_acordao.split("-")
+    desconhecido = "-".join([ano, codigo, origem, "999999", *resto])
+    pdf, pagina_de_aviso = _pedir_pdf(id_acordao), _pedir_pdf(desconhecido)
+    if not tem_cabecalho_pdf(pdf) or "Acórdão não encontrado".encode("iso-8859-1") not in pagina_de_aviso:
+        raise RuntimeError(f"[tjmg/inteiro_teor] a rota do PDF mudou ({pdf[:60]!r}, {pagina_de_aviso[:60]!r})")
+    dump(samples_dir_for("tjmg", "inteiro_teor") / "acordao.pdf", pdf)
+    dump(samples_dir_for("tjmg", "cjsg") / "acordao_nao_encontrado.html", _OPCOES.sub(b"", pagina_de_aviso))
+    logger.info("[tjmg/inteiro_teor] %s (%s bytes) e %s", id_acordao, len(pdf), desconhecido)
+
+
+def _pedir_pdf(id_acordao: str) -> bytes:
+    """A resposta da rota do PDF, fora da sessão da busca: ela não pede o captcha."""
+    resposta = requests.get(
+        INTEIRO_TEOR_URL,
+        params=parametros_do_pdf(id_acordao),
+        headers={"User-Agent": jus.scraper("tjmg").USER_AGENT},
+        timeout=60,
+    )
+    resposta.raise_for_status()
+    return resposta.content
 
 
 def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
@@ -272,5 +331,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if sys.argv[1:] == ["sem_palavras"]:
         capture_sem_palavras()
+    elif sys.argv[1:] == ["inteiro_teor"]:
+        capture_inteiro_teor()
     else:
         main()
