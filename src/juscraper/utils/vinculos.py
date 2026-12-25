@@ -21,6 +21,7 @@ from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     avisar_falhas,
     falha_de_processo,
@@ -164,7 +165,8 @@ def tabela_de_vinculos(linhas: list[dict[str, Any]], data_ausente: date | None =
 class VinculosLidos(NamedTuple):
     """O que uma fonte disse de um número, com um item por processo ligado.
 
-    ``incompletos`` quando ela mostrou só parte deles; ``motivo`` quando uma parte da consulta falhou.
+    ``incompletos`` quando ela mostrou só parte deles; ``motivo`` quando uma parte da consulta falhou
+    ou a fonte não tem o número (``nao_encontrado``).
     """
 
     vinculos: list[dict[str, Any]]
@@ -240,7 +242,11 @@ def coletar_vinculos(
 
 
 def avisar_falhas_dos_vinculos(tabela: pd.DataFrame, metodo: str) -> None:
-    """Um ``UserWarning`` com os números que falharam; o que falhou só numa das fontes sai com o nome dela."""
+    """Um ``UserWarning`` com os números que falharam; o que falhou só numa das fontes sai com o nome dela.
+
+    O ``nao_encontrado`` numa das duas fontes fica de fora: o agravo não está no 1º grau, nem o processo sem
+    recurso, no 2º.
+    """
     fontes = set(tabela["fonte"])
     motivos: dict[str | None, dict[str, str]] = {}
     com_motivo = tabela[tabela[COLUNA_MOTIVO_FALHA].notna()]
@@ -251,8 +257,16 @@ def avisar_falhas_dos_vinculos(tabela: pd.DataFrame, metodo: str) -> None:
         if set(por_fonte) == fontes and len(set(por_fonte.values())) == 1:
             falhas.append(falha_de_processo(numero, next(iter(por_fonte.values()))))
         else:
-            falhas += [falha_de_processo(f"{numero} ({fonte})", motivo) for fonte, motivo in por_fonte.items()]
-    avisar_falhas(falhas, metodo, "consulta(s) de processo", "Eles saem com situacao nao_informado.")
+            falhas += [
+                falha_de_processo(f"{numero} ({fonte})", motivo)
+                for fonte, motivo in por_fonte.items()
+                if motivo != MOTIVO_NAO_ENCONTRADO
+            ]
+    avisar_falhas(
+        falhas, metodo, "consulta(s) de processo", "Eles saem com uma linha nao_informado.",
+        sinal_nao_encontrado="a consulta pública não mostra o número, que pode não existir ou estar em segredo de "
+        "justiça",
+    )
 
 
 GRAUS = ("cpopg", "cposg")

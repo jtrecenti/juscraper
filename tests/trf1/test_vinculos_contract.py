@@ -57,7 +57,7 @@ def test_derivado_volta_ao_principal():
 
     assert valores_das_linhas(df, [*RESPOSTA, "relacao"]) == [
         [DERIVADO, "cpopg", "vinculado", "principal", PRINCIPAL, None, "Processo referência"],
-        [DERIVADO, "cposg", "nao_informado", None, None, None, None],
+        [DERIVADO, "cposg", "nao_informado", None, None, "nao_encontrado", None],
     ]
 
 
@@ -69,8 +69,24 @@ def test_agravo_que_comecou_no_tribunal_nao_e_recurso_dele_mesmo():
     df = jus.scraper("trf1").vinculos(AGRAVO)
 
     assert valores_das_linhas(df, RESPOSTA) == [
-        [AGRAVO, fonte, "nao_informado", None, None, None] for fonte in ("cpopg", "cposg")
+        [AGRAVO, "cpopg", "nao_informado", None, None, "nao_encontrado"],
+        [AGRAVO, "cposg", "nao_informado", None, None, None],
     ]
+
+
+@responses.activate
+def test_numero_fora_dos_dois_graus_avisa_uma_vez():
+    _sem_o_processo(APLICACAO_1G, AGRAVO)
+    _sem_o_processo(APLICACAO_2G, AGRAVO)
+
+    with pytest.warns(UserWarning, match=r"^TRF1Scraper\.vinculos: .*segredo de justiça") as avisos:
+        df = jus.scraper("trf1").vinculos(AGRAVO)
+
+    assert valores_das_linhas(df, ["fonte", "situacao", "motivo_falha"]) == [
+        [fonte, "nao_informado", "nao_encontrado"] for fonte in ("cpopg", "cposg")
+    ]
+    (aviso,) = [str(a.message) for a in avisos]
+    assert aviso.count(AGRAVO) == 1
 
 
 def test_dois_recursos_da_mesma_classe_e_numero_saem_os_dois(mocker):
@@ -140,7 +156,7 @@ def test_falha_de_um_grau_mantem_as_linhas_do_outro(com_retomada, tmp_path):
     responses.calls.reset()
     with pytest.warns(UserWarning, match="123: entrada_invalida"):
         df = trf1.vinculos(pedidos, retomada=tmp_path)
-    assert valores_das_linhas(df, RESPOSTA) == [*esperado[:3], [*esperado[3][:-1], None], *esperado[4:]]
+    assert valores_das_linhas(df, RESPOSTA) == [*esperado[:3], [*esperado[3][:-1], "nao_encontrado"], *esperado[4:]]
     assert len(urls_enviadas()) == 1  # só a busca que tinha falhado
 
 
