@@ -43,6 +43,9 @@ def test_cposg_parse_linha_inteira_do_sample():
             "orgao_julgador": "3ª CÂMARA CRIMINAL",
             "data_cadastramento": date(2026, 6, 7),
             "data_distribuicao": date(2026, 6, 9),
+            "documento_origem": "00003597920208130205",
+            "tipo_documento_origem": "Petição inicial",
+            "principal": False,
             "partes": [
                 {
                     "tipo": "Apelante",
@@ -73,6 +76,9 @@ def test_parse_resultado_baixado_sem_cabecalho_numero_tjmg():
             "orgao_julgador": "4ª CÂMARA CÍVEL",
             "data_cadastramento": "28/04/2010",
             "data_distribuicao": "28/04/2010",
+            "documento_origem": "043910003705-0",
+            "tipo_documento_origem": "Petição inicial",
+            "principal": False,
             "_partes_id": "10439100037050001",
         },
         {
@@ -87,6 +93,9 @@ def test_parse_resultado_baixado_sem_cabecalho_numero_tjmg():
             "orgao_julgador": "4ª CÂMARA CÍVEL",
             "data_cadastramento": "25/01/2012",
             "data_distribuicao": "02/02/2012",
+            "documento_origem": "043910003705-0",
+            "tipo_documento_origem": "PROCESSO",
+            "principal": False,
             "_partes_id": "10439100037050002",
         },
     ]

@@ -644,6 +644,10 @@ Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 
 
 *Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper diz em `fonte` de qual consulta veio cada resposta, e a documentação avisa que `sem_vinculo` vale só para ela.
 
+**No TJMG, a ida e a volta não batem.** O agravo de instrumento traz, em "Documento Origem", o número do processo de 1º grau, mas a consulta de 2º grau por esse número pode responder "Nenhum processo encontrado". Foi o que vimos em 25/12/2026 num processo de 2022 com agravo de 2024. Em outro, que também tinha apelação, a consulta pelo número do processo trouxe a apelação, os embargos e os dois agravos. São dois casos só: a apelação, que corre com o número do processo, parece ser o que leva a consulta aos agravos.
+
+*Fonte:* [issue #1408](https://github.com/jtrecenti/juscraper/issues/1408).
+
 ## Perguntas para fazer a qualquer base de dados judiciais
 
 1. O total que a base informa é exato, ou é um teto (10.000, 1.000)?

@@ -103,7 +103,7 @@ res = jus.cpopg(["1000149-71.2024.8.26.0346", "0800123-45.2023.4.05.8300"])
 
 #### Do processo aos recursos e cumprimentos de sentença
 
-Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` lista os que a página de 1º grau aponta, e também volta do cumprimento ao processo principal:
+Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` lista os que a página de 1º grau aponta (no TJMG, os da consulta de 2º grau, como se explica adiante), e também volta do cumprimento ao processo principal:
 
 ```python
 df = tjsp.vinculos(["1000149-71.2024.8.26.0346", "0000564-95.2025.8.26.0068"])
@@ -129,6 +129,27 @@ A coluna `situacao` separa três respostas:
 :::
 
 O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, chame `vinculos` de novo com o número dele.
+
+No TJMG, `vinculos` lê a consulta de 2º grau (`fonte` é `cposg`). Ele traz os recursos e, quando o número pedido é o de um agravo de instrumento, o processo de onde o agravo saiu:
+
+```python
+df = tjmg.vinculos(["5000090-53.2021.8.13.0064", "0772240-74.2021.8.13.0000"])
+df[["id_cnj", "sentido", "classe", "processo_vinculado", "id_vinculado"]]
+```
+
+| id_cnj | sentido | classe | processo_vinculado | id_vinculado |
+| --- | --- | --- | --- | --- |
+| 5000090-53.2021.8.13.0064 | derivado | Apelação Cível | | 1.0000.21.077223-2/003 |
+| 5000090-53.2021.8.13.0064 | derivado | Embargos de Declaração-Cv | | 1.0000.21.077223-2/004 |
+| 5000090-53.2021.8.13.0064 | derivado | Agravo de Instrumento-Cv | 0772240-74.2021.8.13.0000 | 1.0000.21.077223-2/001 |
+| 5000090-53.2021.8.13.0064 | derivado | Agravo de Instrumento-Cv | 1076781-77.2021.8.13.0000 | 1.0000.21.077223-2/002 |
+| 0772240-74.2021.8.13.0000 | principal | | 5000090-53.2021.8.13.0064 | |
+
+A apelação e os embargos correm com o número do processo. Por isso, `processo_vinculado` fica vazio, e o que os distingue é o número do TJMG, em `id_vinculado`. O cumprimento de sentença, que corre no 1º grau, não aparece.
+
+:::{warning}
+No TJMG, `nao_encontrado` não quer dizer que o processo não teve recurso. Se ele só teve agravo de instrumento, que tem número próprio, a consulta pelo número do processo pode não achar nada, embora a consulta pelo número do agravo aponte o processo. A saída nunca traz `sem_vinculo`, porque o portal não declara isso.
+:::
 
 ### 3. Baixar o texto das decisões
 

@@ -138,7 +138,7 @@ def test_heranca_e_stubs_na_cobertura():
         "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJMG implementa cposg; o cpopg dele é stub.
-    assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]
+    assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg", "baixar_acordao", "baixar_acordaos", "vinculos"]
     # TRF1 recebe o cpopg e o cposg da base ``_pje_api``.
     assert grupos["tribunais"]["trf1"] == ["cpopg", "cposg"]
     assert set(grupos["tribunais"]) | set(grupos["agregadores"]) == set(tabela_cobertura.REGISTRO)
