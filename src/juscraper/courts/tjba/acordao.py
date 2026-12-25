@@ -17,12 +17,11 @@ from __future__ import annotations
 
 import logging
 import re
-from pathlib import Path
 
 import requests
 
 from juscraper.common.celula import texto_da_celula
-from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, arquivo_ja_baixado, tem_cabecalho_pdf
+from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, tem_cabecalho_pdf
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
@@ -41,7 +40,7 @@ _INICIO_DO_DOC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _TITULO = re.compile(rb"<title\b", re.IGNORECASE)
 _TAG = re.compile(rb"<[^>]*>")
 _JULGAMENTO = re.compile(rb"tribunal|turma|recurso|voto|senten", re.IGNORECASE)
-_EXTENSOES = (".html", ".pdf", ".doc")
+EXTENSOES = (".html", ".pdf", ".doc")
 _SEM_DOCUMENTO = "o portal não tem inteiro teor para o hash"
 
 
@@ -71,19 +70,13 @@ def hash_da_linha(valor: object) -> str:
     return texto
 
 
-def arquivo_no_destino(pasta: Path, hash_: str) -> Path | None:
-    """O arquivo do ``hash`` já baixado em ``pasta``, em qualquer dos formatos."""
-    candidatos = (pasta / f"{hash_}{extensao}" for extensao in _EXTENSOES)
-    return next((destino for destino in candidatos if arquivo_ja_baixado(destino)), None)
-
-
-def conferir_encontrado(resposta: requests.Response) -> None:
+def conferir_encontrado(resposta: requests.Response, hash_: str) -> None:
     """Levanta :class:`DocumentoNaoEncontradoError` no HTTP 404 de corpo vazio; vai em ``on_response=``.
 
     O 404 com uma página é de outra origem (proxy, implantação) e segue como ``http_404``, que a retomada pede de novo.
     """
     if resposta.status_code == 404 and not resposta.content.strip():
-        raise DocumentoNaoEncontradoError(resposta.url.rsplit("/", 1)[-1])
+        raise DocumentoNaoEncontradoError(hash_)
 
 
 def _e_o_documento(html: bytes) -> bool:

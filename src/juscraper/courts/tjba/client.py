@@ -11,7 +11,7 @@ import pandas as pd
 from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import gravar_arquivo
+from juscraper.core.download import arquivo_no_destino, gravar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
 from juscraper.utils.lote import baixar_em_lote
@@ -19,10 +19,10 @@ from juscraper.utils.pagination import Chamada, PastaDeRetomada
 
 from . import parse
 from .acordao import (
+    EXTENSOES,
     INTEIRO_TEOR_URL,
     LOTE_ACORDAOS,
     PERFIL_ACORDAO,
-    arquivo_no_destino,
     conferir_encontrado,
     extensao_do_arquivo,
     hash_da_linha,
@@ -235,12 +235,15 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
         """
         codigo = hash_da_linha(hash_decisao)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
-        baixado = arquivo_no_destino(pasta, codigo)
+        baixado = arquivo_no_destino(pasta, codigo, EXTENSOES)
         if baixado is not None:
             return str(baixado)
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             resposta = self._request_with_retry(
-                "GET", f"{INTEIRO_TEOR_URL}{codigo}", perfil=PERFIL_ACORDAO, on_response=conferir_encontrado
+                "GET",
+                f"{INTEIRO_TEOR_URL}{codigo}",
+                perfil=PERFIL_ACORDAO,
+                on_response=lambda resposta: conferir_encontrado(resposta, codigo),
             )
         return str(gravar_arquivo(resposta.content, pasta / f"{codigo}{extensao_do_arquivo(resposta, codigo)}"))
 

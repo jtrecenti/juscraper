@@ -27,9 +27,9 @@ def _inteiro_teor(decisao: dict) -> str | None:
     campo = _CAMPO_DO_INTEIRO_TEOR.get(decisao.get("source") or "")
     if campo is None:
         return None
-    texto = campo_de_texto(decisao, campo, decisao.get("numeroProcesso"))
+    texto = campo_de_texto(decisao, campo, decisao.get("numeroProcesso")) or ""
     # O SAJ grava as aspas e os travessões do windows-1252 como controles C1.
-    return texto_em_linhas(traduzir_c1_cp1252(texto)) or None if texto else None
+    return texto_em_linhas(traduzir_c1_cp1252(texto)) or None
 
 
 def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
