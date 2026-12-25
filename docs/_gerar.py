@@ -107,6 +107,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "pesquisa": ("Processos por filtros", "busca"),
     "cpopg": ("Processo de 1ª instância", "processo"),
     "cposg": ("Processo de 2ª instância", "processo"),
+    "vinculos": ("Processos ligados (recursos, cumprimentos de sentença)", "processo"),
     "existe": ("O processo existe?", "processo"),
     "movimentacoes": ("Movimentações", "processo"),
     "movimentos": ("Movimentações", "processo"),
