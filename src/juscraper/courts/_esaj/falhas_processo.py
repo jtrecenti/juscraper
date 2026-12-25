@@ -161,7 +161,7 @@ def baixar_processos(
     return falhas
 
 
-def _cnjs_unicos(ids: list) -> list:
+def cnjs_unicos(ids: list) -> list:
     """``ids`` sem as entradas que repetem a chave (:func:`chave_do_registro`) de uma anterior."""
     unicos: dict[str, object] = {}
     for id_cnj in ids:
@@ -177,7 +177,7 @@ def motivos_da_pasta(retomada: Retomada, ids: list) -> dict[str, str]:
     ``download_pecas``, ele traz também o da peça que falhou, que a tabela
     não tem (:class:`_Processo`).
     """
-    unicos = _cnjs_unicos(ids)
+    unicos = cnjs_unicos(ids)
     return {
         chave_do_registro(unicos[posicao - 1]): motivo
         for posicao, gravada in sorted(retomada.gravadas().items())
@@ -234,7 +234,7 @@ def _baixar_na_retomada(
 
     consultar_em_lote(
         # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
-        _cnjs_unicos(ids),
+        cnjs_unicos(ids),
         LoteDeItens(
             consultar,
             lambda _id_cnj, motivo: _Processo(motivo),

@@ -8,6 +8,7 @@ linha ``entrada_invalida`` da consulta, sem pedido, e os demais seguem.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
@@ -18,6 +19,7 @@ from ..common.celula import celula_vazia
 from ..common.cnj import numero_de_processo_valido
 from ..common.identidade import ImpressaoNaIdentidade
 from .lote import IdsDoLote, Recusa
+from .mixins import RetomadaMixin
 
 
 @dataclass(frozen=True)
@@ -121,5 +123,51 @@ class OutputCnjConsultaBase(BaseModel):
     """Colunas comuns às consultas por número CNJ (``cpopg`` e ``cposg``)."""
 
     id_cnj: str | None  # None na linha entrada_invalida da célula vazia
+
+    model_config = ConfigDict(extra="allow")
+
+
+PROCESSOS_DO_LOTE = IdsDoLote(
+    str,
+    recusa=Recusa("processos deve ser um número CNJ ou uma coleção deles", coluna="id_cnj"),
+    item=_sem_celula_vazia,
+)
+"""O :data:`IDS_CNJ_DO_LOTE` do parâmetro ``processos``, com o nome dele na mensagem de recusa."""
+
+
+class InputVinculos(RetomadaMixin):
+    """Filtros de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos`."""
+
+    processos: Annotated[
+        list[Any],
+        PROCESSOS_DO_LOTE,
+        NumeroDeProcessoConferido(),
+        ImpressaoNaIdentidade(),
+    ]
+
+    model_config = ConfigDict(
+        extra="forbid",
+        arbitrary_types_allowed=True,
+    )
+
+
+class OutputVinculos(BaseModel):
+    """Colunas de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos`."""
+
+    # A mesma tabela em todo tribunal: uma linha por processo ligado ao pedido ou, sem nenhum, uma por fonte.
+    id_cnj: str | None  # None na linha entrada_invalida da célula vazia
+    tribunal: str
+    fonte: str  # "cpopg" ou "cposg", a consulta de onde veio a linha
+    # "vinculado"; "sem_vinculo", só quando a página declara que não há; "nao_informado", quando não se sabe.
+    situacao: str
+    # O que o outro processo é para o pedido: "derivado", "principal" ou "relacionado" (a fonte não diz).
+    sentido: str | None = None
+    tipo: str | None = None  # "cumprimento", "recurso" ou "outro", só pela classe
+    processo_vinculado: str | None = None
+    id_vinculado: str | None = None
+    classe: str | None = None
+    relacao: str | None = None
+    data: date | None = None
+    motivo_falha: str | None = None
 
     model_config = ConfigDict(extra="allow")
