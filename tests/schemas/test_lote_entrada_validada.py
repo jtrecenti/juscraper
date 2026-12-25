@@ -26,6 +26,7 @@ from juscraper.courts.tjba.schemas import InputBaixarAcordaosTJBA
 from juscraper.courts.tjgo.schemas import InputBaixarAcordaosTJGO
 from juscraper.courts.tjmg.schemas import InputBaixarAcordaosTJMG
 from juscraper.courts.tjmt.schemas import InputBaixarAcordaosTJMT
+from juscraper.courts.tjpb.schemas import InputBaixarAcordaosTJPB
 from juscraper.courts.tjpr.schemas import InputBaixarAcordaosTJPR
 from juscraper.courts.tjrj.schemas import InputBaixarAcordaosTJRJ
 from juscraper.courts.tjsc.schemas import InputBaixarAcordaosTJSC
@@ -56,11 +57,12 @@ SCHEMAS = pytest.mark.parametrize(
         (InputBaixarAcordaosTJMG, "cjsg"),
         (InputBaixarAcordaosTRF3, "cjsg"),
         (InputBaixarAcordaosTJBA, "cjsg"),
+        (InputBaixarAcordaosTJPB, "cjsg"),
     ],
     ids=[
         "esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjgo-acordaos", "tjrj-acordaos",
         "tjsc-acordaos", "tjto-acordaos",
-        "tjpr-acordaos", "tjmt-acordaos", "tjmg-acordaos", "trf3-acordaos", "tjba-acordaos",
+        "tjpr-acordaos", "tjmt-acordaos", "tjmg-acordaos", "trf3-acordaos", "tjba-acordaos", "tjpb-acordaos",
     ],
 )
 
@@ -75,6 +77,7 @@ def test_schemas_cobrem_os_casos():
             InputBaixarAcordaosTJBA,
             InputBaixarAcordaosTJMG,
             InputBaixarAcordaosTJMT,
+            InputBaixarAcordaosTJPB,
             InputBaixarAcordaosTJPR,
             InputBaixarAcordaosTJGO,
             InputBaixarAcordaosTJRJ,

@@ -335,7 +335,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpa').cjsg(pesquisa='
 sigla = "tjpb"
 nome = "TJPB"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"

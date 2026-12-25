@@ -19,6 +19,7 @@ import requests
 from ...core.corpo_json import exigir_json
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import (
+    MOTIVO_NAO_ENCONTRADO,
     capturar_falha_do_item,
     descrever_erro,
     falha_vira_linha,
@@ -28,7 +29,7 @@ from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.tabelas import tabela
 from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
-from .._pdpj_sso.ausencia import e_sem_registro
+from .._pdpj_sso.ausencia import e_processo_inexistente, e_sem_registro, motivo_do_documento
 from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
 
 if TYPE_CHECKING:
@@ -316,12 +317,14 @@ def paginar_pesquisa(
     return list(chain.from_iterable(coleta.guardadas))
 
 
-# O data lake responde 500, e não 404, nos endpoints por processo quando o
-# processo não está no índice dele; a ``pesquisa`` por ``numeroProcesso``
-# responde 404 ao mesmo processo. Medido em campo nas duas direções: todo
-# processo que deu 404 na ``pesquisa`` deu 500 nos endpoints, e nenhum que deu
-# 200 na ``pesquisa`` ficou sem resposta. O 500 sozinho não distingue ausência
-# de pane, e a ``pesquisa`` sozinha nunca marca ausência.
+# Em setembro de 2026, o data lake respondia 500, e não 404, nos endpoints por
+# processo quando o processo não estava no índice dele; a ``pesquisa`` por
+# ``numeroProcesso`` respondia 404 ao mesmo processo. Medido em campo nas duas
+# direções: todo processo que deu 404 na ``pesquisa`` deu 500 nos endpoints, e
+# nenhum que deu 200 na ``pesquisa`` ficou sem resposta. O 500 sozinho não
+# distingue ausência de pane, e a ``pesquisa`` sozinha nunca marca ausência.
+# Em 25/12/2026 (#1393), um CNJ inexistente deu 404 em todos os endpoints; um
+# processo real fora do índice não foi medido de novo, e o 500 segue conferido.
 _STATUS_A_CONFIRMAR = 500
 
 
@@ -405,6 +408,15 @@ def fetch_contar(
     return total
 
 
+def _motivo_do_conteudo(exc: BaseException) -> str:
+    """O de ``motivo_do_documento``, e ``nao_encontrado`` também no 404 que diz que o processo não existe.
+
+    Como nos métodos por processo. No JusBR, esse 404 contradiz a listagem e fica ``http_404``; aqui a tabela
+    de documentos pode ser montada por quem usa (#1393).
+    """
+    return MOTIVO_NAO_ENCONTRADO if e_processo_inexistente(exc) else motivo_do_documento(exc)
+
+
 def buscar_conteudo(
     buscar: Callable[..., Any],
     request_fn: RequestFn,
@@ -414,10 +426,10 @@ def buscar_conteudo(
 ) -> tuple[Any, str | None]:
     """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
 
-    A falha sai com o motivo de ``motivo_do_item``, e o destino dela é o de
+    A falha sai com o motivo de ``_motivo_do_conteudo``, e o destino dela é o de
     ``destino_da_falha`` (``juscraper.core.failures``). Uma resposta 200 com
     corpo vazio chega como ``""`` ou ``b""`` e não é falha.
     """
-    with capturar_falha_do_item() as falha:
+    with capturar_falha_do_item(_motivo_do_conteudo) as falha:
         return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
     return None, falha.motivo

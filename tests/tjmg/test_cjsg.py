@@ -193,3 +193,17 @@ def test_baixar_acordao_separa_os_do_mesmo_recurso(tmp_path):
         Path(tjmg.baixar_acordao(f"9-1-24-755692-1-{n}", diretorio=tmp_path)).read_bytes() for n in (0, 1)
     )
     assert um != outro
+
+
+@pytest.mark.integration
+def test_cjsg_termo_com_acento_acha_o_mesmo_que_sem_acento(tmp_path):
+    """O portal ignora o acento, desde que o receba em ISO-8859-1; em UTF-8, a busca voltava vazia."""
+    setembro = {"data_julgamento_inicio": "01/09/2024", "data_julgamento_fim": "30/09/2024"}
+    tjmg = jus.scraper("tjmg")
+
+    com, sem = (
+        total_da_retomada(tjmg.cjsg_download(pesquisa=termo, paginas=1, retomada=tmp_path / termo, **setembro))
+        for termo in ("usucapião", "usucapiao")
+    )
+
+    assert com == sem > 100

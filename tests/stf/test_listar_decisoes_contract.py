@@ -246,7 +246,9 @@ def test_paginas_none_acima_do_teto_fatia_sem_truncar(stf):
 def test_acordaos_preserve_canonical_fields_and_auxiliary_data(stf):
     _add("acordaos.json", pesquisa="Rcl 53688", base="acordaos", tamanho_pagina=2)
 
-    df = stf.listar_decisoes("Rcl 53688", base="acordaos", paginas=1, tamanho_pagina=2)
+    df = stf.listar_decisoes(
+        "Rcl 53688", base="acordaos", paginas=1, tamanho_pagina=2, incluir_inteiro_teor=False
+    )
 
     assert (MIN_COLUMNS - {"decisao_texto"}) | {"ementa"} <= set(df.columns)
     assert list(df["id"]) == ["sjur493171", "sjur503174"]

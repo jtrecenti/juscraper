@@ -79,6 +79,38 @@ original em `__cause__`. Repetir a mesma chamada baixa só o que falta. Uma
 pasta com a coleta toda concluída devolve as linhas salvas, sem consultar a
 fonte de novo. Para observar a base de novo, use uma pasta nova.
 
+## O texto inteiro das decisões
+
+Nas monocráticas (`base="decisoes"`, o padrão), a coluna `decisao_texto` já traz
+a decisão inteira, até a assinatura, sem o cabeçalho com as partes, que saem em
+`partes_lista_texto`.
+
+Nos acórdãos (`base="acordaos"`), a busca traz a `ementa` e a ata
+(`acordao_ata`). O texto inteiro, com a ementa, o relatório, os votos e o extrato
+de ata, vem na coluna `inteiro_teor`:
+
+```python
+df = stf.listar_decisoes("pejotização", base="acordaos", retomada="stf-acordaos")
+```
+
+- **O texto pesa.** O número de pedidos é o mesmo com ou sem ele, mas cada resposta
+  fica cerca de seis vezes maior: em 24/12/2026, três páginas de 250 acórdãos de "dano
+  moral" passaram de 1,7 a 2,4 MB para 10 a 16 MB, e de 4 a 5 segundos para 4 a 8.
+  Se você não precisa do texto, passe `incluir_inteiro_teor=False`. Numa coleta
+  grande, conte antes com `contar_decisoes` e use `retomada`.
+- **Quase não há texto antes de 2012.** Em 24/12/2026, o STF tinha o texto de
+  119.630 dos 119.658 acórdãos julgados de 2012 em diante e de só 2.657 dos
+  254.810 anteriores. Nos demais, `inteiro_teor` sai `None`. Parte dos antigos que
+  têm texto vem de documento digitalizado, com palavras trocadas de ordem ou
+  faltando.
+- **O texto é o do PDF.** Cada página repete o cabeçalho, com o número da página,
+  e o rodapé da assinatura digital, e as linhas quebram onde quebram no PDF.
+- **O PDF.** A coluna `inteiro_teor_url` leva ao arquivo. Nos acórdãos, o endereço
+  passa pelo AWS WAF, e o juscraper não o baixa.
+- **Com `retomada`,** a pasta de uma busca sem o texto, como as de acórdãos começadas
+  até a versão 0.7.0, não serve à busca com ele: use uma pasta nova ou, para
+  continuar aquela, passe `incluir_inteiro_teor=False`.
+
 ## Buscas acima do limite da API
 
 A API do STF entrega no máximo 10.000 registros por busca e 250 por página.
