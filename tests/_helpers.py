@@ -1234,9 +1234,17 @@ def run_paginacao_data_unica(scraper) -> tuple[pd.DataFrame, pd.DataFrame]:
     return primeira, duas
 
 
+#: Tribunais cuja busca sem termo filtra outra data que não a ``data_julgamento`` da tabela (TJPB: a do documento,
+#: em ``data_documento``, conferida em ``tests/tjpb``): a janela é conferida com termo.
+_SEM_TERMO_FILTRA_OUTRA_DATA = frozenset({"tjpb"})
+
+
 def _call_cjsg_with_fallback(scraper, kwargs: dict) -> pd.DataFrame:
     """Tenta "direito" se pesquisa vazia for recusada ou não trouxer resultados."""
     df: pd.DataFrame | None
+    if _sigla(scraper) in _SEM_TERMO_FILTRA_OUTRA_DATA:
+        df = scraper.cjsg("direito", **kwargs)
+        return df
     try:
         df = scraper.cjsg("", **kwargs)
     except ValueError:

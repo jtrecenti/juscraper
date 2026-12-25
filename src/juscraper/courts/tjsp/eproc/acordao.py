@@ -6,33 +6,25 @@ mesmo endereço da busca. No portal da consulta pública
 redirecionam à página inicial, também num navegador, com a sessão da busca
 aberta. O ``eproc2g.tjsp.jus.br`` tem a mesma busca, também sem login nem
 CAPTCHA, e nele o mesmo link entrega o documento, do 2º grau e do Colégio
-Recursal (sondas de 25/12/2026).
-
-A resposta é uma página em ISO-8859-1, com um ``<article>`` por documento do
-julgamento: o relatório com o voto, a ementa com o acórdão e, quando há, os
-outros votos e o extrato da ata.
+Recursal (sondas de 25/12/2026). O formato da resposta está em
+:mod:`juscraper.courts._eproc`.
 """
 from __future__ import annotations
 
 import logging
-import re
 
 import requests
 
 from ....common.celula import texto_da_celula
 from ....core.download import COLUNA_CAMINHO_ACORDAO
-from ....core.exceptions import PaginaInesperadaError
-from ....core.failures import EntradaInvalidaError
 from ....utils.lote import DownloadEmLote, rotulo_da_linha
+from ..._eproc import ACAO_INTEIRO_TEOR, e_documento_do_eproc, e_id_do_eproc, erro_de_id, erro_sem_documento
 from .parse import TRIBUNAL
 
 URL_DO_DOCUMENTO = (
     "https://eproc2g.tjsp.jus.br/eproc/externo_controlador.php"
-    "?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia="
+    f"?acao={ACAO_INTEIRO_TEOR}&id_jurisprudencia="
 )
-
-_ID = re.compile(r"[0-9]{30}")
-_DOCUMENTO = re.compile(rb"<title>\s*Documento:")
 
 
 def id_da_linha(valor: object) -> str:
@@ -43,11 +35,8 @@ def id_da_linha(valor: object) -> str:
             id que virou número ao voltar de um CSV.
     """
     texto = texto_da_celula(valor)
-    if texto is None or not _ID.fullmatch(texto):
-        raise EntradaInvalidaError(
-            f"{TRIBUNAL} eproc: id_jurisprudencia {valor!r} fora da forma do portal (30 dígitos). Ao ler a tabela de "
-            "um CSV, use dtype={'id_jurisprudencia': str}: como número, o id perde dígitos."
-        )
+    if texto is None or not e_id_do_eproc(texto):
+        raise erro_de_id(TRIBUNAL, valor, "30 dígitos")
     return texto
 
 
@@ -58,15 +47,9 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
         PaginaInesperadaError: A resposta é outra página, como a de erro do
             portal ou a inicial.
     """
-    if _DOCUMENTO.search(resposta.content[:2000]):
+    if e_documento_do_eproc(resposta.content):
         return resposta.content
-    raise PaginaInesperadaError(
-        f"{TRIBUNAL} eproc: a resposta ao id_jurisprudencia {id_jurisprudencia} não é o inteiro teor. O portal "
-        'responde com a página "Falha no processamento da solicitação" ao id que não conhece.',
-        tribunal=TRIBUNAL,
-        etapa="baixar_acordao_eproc",
-        url=resposta.url,
-    )
+    raise erro_sem_documento(TRIBUNAL, "baixar_acordao_eproc", resposta, id_jurisprudencia)
 
 
 LOTE_COM_EPROC = DownloadEmLote(

@@ -227,6 +227,8 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tjrj/*",
             "src/juscraper/courts/tjrs/*",
             "src/juscraper/courts/tjsc/*",
+            # O inteiro teor do eproc, comum ao TJSC e ao TJSP.
+            "src/juscraper/courts/_eproc.py",
         ],
         testes=[
             "tests/tjes",
@@ -235,6 +237,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjrj",
             "tests/tjrs",
             "tests/tjsc",
+            "tests/tjsp/test_eproc_acordao_contract.py",
         ],
         fora=(
             # Confere o arquivo apontado pelo aviso (stacklevel).

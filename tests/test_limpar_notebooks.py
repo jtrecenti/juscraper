@@ -8,6 +8,9 @@ As saídas de stream reproduzem o que ``jupyter nbconvert --execute`` gravou no
 import json
 from pathlib import Path
 
+import nbformat
+import pytest
+
 from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -19,6 +22,7 @@ CARIMBOS = {
     "iopub.status.idle": "2026-11-15T12:25:55.824725Z",
     "shell.execute_reply": "2026-11-15T12:25:55.823763Z",
 }
+NOTEBOOKS_DO_SITE = sorted(limpar_notebooks.NOTEBOOKS.glob("*.ipynb"))
 METADATA_NOTEBOOK = {
     "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
     "language_info": {"name": "python", "version": "3.13.5"},
@@ -106,12 +110,11 @@ def test_check_acusa_sem_gravar_e_modo_normal_grava(tmp_path, capsys):
 
 def test_notebooks_de_docs_sem_ruido_de_execucao():
     """Reprova notebook de ``docs/notebooks/`` gravado sem passar pelo script."""
-    notebooks = sorted(limpar_notebooks.NOTEBOOKS.glob("*.ipynb"))
-    assert notebooks, f"nenhum notebook em {limpar_notebooks.NOTEBOOKS}"
+    assert NOTEBOOKS_DO_SITE, f"nenhum notebook em {limpar_notebooks.NOTEBOOKS}"
 
     com_ruido = [
         caminho.relative_to(RAIZ).as_posix()
-        for caminho in notebooks
+        for caminho in NOTEBOOKS_DO_SITE
         if limpar_notebooks.processar(caminho, check=True)
     ]
 
@@ -119,3 +122,9 @@ def test_notebooks_de_docs_sem_ruido_de_execucao():
         f"notebooks com ruído de execução: {', '.join(com_ruido)}. "
         f"Limpe com: uv run python scripts/limpar_notebooks.py {' '.join(com_ruido)}"
     )
+
+
+@pytest.mark.parametrize("caminho", NOTEBOOKS_DO_SITE, ids=lambda caminho: caminho.stem)
+def test_notebook_de_docs_no_formato_que_declara(caminho):
+    """O Sphinx só registra o notebook inválido no log e segue, mesmo com ``-W``."""
+    nbformat.validate(json.loads(caminho.read_text(encoding="utf-8")))

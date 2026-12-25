@@ -1529,3 +1529,20 @@ def test_lista_do_dia_que_ainda_passa_do_alcance_vai_para_o_aviso_com_o_nome():
 
     with pytest.warns(UserWarning, match=rf"{dia}, na lista 'a' \(8\)"):
         baixar_dividindo_por_data(portal.busca(), dia, dia)
+
+
+@pytest.mark.parametrize(
+    ("total", "inicio", "fim", "divide"),
+    [
+        (10, "2024-01-01", "2024-01-10", True),
+        (9, "2024-01-01", "2024-01-10", False),  # menos resultados que dias
+        (5, "2024-01-01", "2024-01-01", False),  # um dia só
+        (10, None, "2024-01-10", False),
+        (30, "2024-01-01", "2024-01-10", False),  # acima do alcance, vale o corte proporcional
+    ],
+)
+def test_por_dia_so_divide_a_janela_com_um_resultado_por_dia_ou_mais(total, inicio, fim, divide):
+    busca = replace(_busca(_Portal([], teto=20)), por_dia=True)
+    datas = [date.fromisoformat(dia) if dia else None for dia in (inicio, fim)]
+    assert busca.divide_em_dias(total, *datas) is divide
+    assert not replace(busca, por_dia=False).divide_em_dias(total, *datas)
