@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import chain, islice, pairwise
 from typing import TypeGuard, overload
@@ -59,18 +59,21 @@ def selecao_de_paginas(paginas: SelecaoBruta) -> Paginas | None:
     return Paginas(paginas if isinstance(paginas, range) else tuple(paginas))
 
 
-def _pedidas(paginas: SelecaoBruta) -> range | tuple[int, ...] | None:
-    """As páginas guardadas em ``paginas``.
+def _pedidas(paginas: SelecaoBruta) -> range | list[int] | None:
+    """As páginas guardadas em ``paginas``, na ordem pedida e sem repetição (o ``range`` não repete).
 
     Aceita também ``list``/``range``/``int``, para a função de download chamada
     direto, sem passar pelo schema (testes de unidade).
     """
     selecao = selecao_de_paginas(paginas)
+    if selecao is None:
+        return None
     # O módulo dono do tipo é o único que lê o interior.
-    return None if selecao is None else selecao._pedidas  # noqa: SLF001 - ver acima  # pylint: disable=protected-access
+    pedidas = selecao._pedidas  # noqa: SLF001 - ver acima  # pylint: disable=protected-access
+    return pedidas if isinstance(pedidas, range) else list(dict.fromkeys(pedidas))
 
 
-def _pedidas_obrigatorias(paginas: Paginas, helper: str) -> range | tuple[int, ...]:
+def _pedidas_obrigatorias(paginas: Paginas, helper: str) -> range | list[int]:
     """As páginas de uma seleção que não pode ser ``None`` (todas)."""
     pedidas = _pedidas(paginas)
     if pedidas is None:
@@ -78,12 +81,7 @@ def _pedidas_obrigatorias(paginas: Paginas, helper: str) -> range | tuple[int, .
     return pedidas
 
 
-def _unicas(pedidas: range | tuple[int, ...]) -> Sequence[int]:
-    """Sem repetição, na ordem pedida; o ``range`` volta como veio, porque não repete."""
-    return pedidas if isinstance(pedidas, range) else list(dict.fromkeys(pedidas))
-
-
-def _range_crescente(paginas: range | tuple[int, ...]) -> TypeGuard[range]:
+def _range_crescente(paginas: range | list[int]) -> TypeGuard[range]:
     """``range`` crescente, cortado pelos limites sem ser percorrido."""
     return isinstance(paginas, range) and paginas.step > 0
 
@@ -125,7 +123,7 @@ def paginas_unicas(paginas: Paginas) -> Sequence[int]:
     (STF). O ``range`` volta como veio, sem ser percorrido, porque não repete
     página.
     """
-    return _unicas(_pedidas_obrigatorias(paginas, "paginas_unicas"))
+    return _pedidas_obrigatorias(paginas, "paginas_unicas")
 
 
 def pagina_pedida(paginas: Paginas | None, pagina: int) -> bool:
@@ -156,15 +154,21 @@ def paginas_no_intervalo(paginas: Paginas | None, n_pags: int, *, tribunal: str,
         return list(range(1, n_pags + 1))
     if n_pags == 0:
         return []
-    if _range_crescente(pedidas):
-        validas, primeiras_fora, n_fora = _range_no_intervalo(pedidas, n_pags)
+    fora: Iterable[int]
+    if _range_crescente(pedidas):  # cortado pelos limites: ``paginas=10**7`` não custa mais que ``paginas=10``
+        abaixo = len(range(pedidas.start, min(pedidas.stop, 1), pedidas.step))
+        ate_o_total = len(range(pedidas.start, min(pedidas.stop, n_pags + 1), pedidas.step))
+        validas, fora = list(pedidas[abaixo:ate_o_total]), chain(pedidas[:abaixo], pedidas[ate_o_total:])
     else:
-        unicas = _unicas(pedidas)
-        validas = [pagina for pagina in unicas if 1 <= pagina <= n_pags]
-        fora = [pagina for pagina in unicas if not 1 <= pagina <= n_pags]
-        primeiras_fora, n_fora = fora[:_PAGINAS_FORA_NO_AVISO], len(fora)
-    if n_fora and avisar:
-        _avisar_paginas_fora(primeiras_fora, n_fora, n_pags, tribunal)
+        validas = [pagina for pagina in pedidas if 1 <= pagina <= n_pags]
+        fora = (pagina for pagina in pedidas if not 1 <= pagina <= n_pags)
+    n_fora = len(pedidas) - len(validas)
+    if not avisar or not n_fora:
+        return validas
+    listadas = listar_com_resto([str(pagina) for pagina in islice(fora, _PAGINAS_FORA_NO_AVISO)], n_fora)
+    logging.getLogger(f"juscraper.{tribunal.lower()}").warning(
+        "%s: %s %s fora do intervalo 1-%s", tribunal, "página" if n_fora == 1 else "páginas", listadas, n_pags
+    )
     return validas
 
 
@@ -180,7 +184,7 @@ def identificar_selecao(paginas: Paginas | None) -> list[int] | dict[str, int] |
         return None
     if isinstance(pedidas, range):
         return {"inicio": pedidas.start, "fim": pedidas.stop, "passo": pedidas.step}
-    return list(_unicas(pedidas))
+    return list(pedidas)
 
 
 def descrever_paginas(paginas: Sequence[int]) -> str:
@@ -197,25 +201,3 @@ def descrever_paginas(paginas: Sequence[int]) -> str:
         and all(seguinte - pagina == 1 for pagina, seguinte in pairwise(paginas))
     )
     return f"range({paginas[0]}, {paginas[-1] + 1})" if contiguas else str(list(paginas))
-
-
-def _avisar_paginas_fora(primeiras: list[int], n_fora: int, n_pags: int, tribunal: str) -> None:
-    """Um aviso só com as primeiras páginas fora de ``1..n_pags`` e quantas mais."""
-    listadas = listar_com_resto([str(pagina) for pagina in primeiras], n_fora)
-    rotulo = "página" if n_fora == 1 else "páginas"
-    logging.getLogger(f"juscraper.{tribunal.lower()}").warning(
-        "%s: %s %s fora do intervalo 1-%s", tribunal, rotulo, listadas, n_pags
-    )
-
-
-def _range_no_intervalo(paginas: range, n_pags: int) -> tuple[list[int], list[int], int]:
-    """Corta um ``range`` crescente em ``1..n_pags`` sem percorrê-lo, como o ``PaginasMixin``.
-
-    Devolve as páginas dentro, as primeiras de fora (para o aviso) e quantas
-    ficaram de fora: ``paginas=10**7`` não custa mais que ``paginas=10``.
-    """
-    abaixo = len(range(paginas.start, min(paginas.stop, 1), paginas.step))
-    ate_o_total = len(range(paginas.start, min(paginas.stop, n_pags + 1), paginas.step))
-    validas = list(paginas[abaixo:ate_o_total])
-    primeiras_fora = list(islice(chain(paginas[:abaixo], paginas[ate_o_total:]), _PAGINAS_FORA_NO_AVISO))
-    return validas, primeiras_fora, len(paginas) - len(validas)
