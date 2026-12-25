@@ -377,14 +377,10 @@ def _blocos_do_banco(conn: sqlite3.Connection, tabela: str | None) -> Iterator[b
     partes = conn.execute("SELECT chave, ordem FROM partes ORDER BY ordem_aparicao ASC").fetchall()
     for chave, ordem_json in partes:
         ordem: list[int] = json.loads(ordem_json) if ordem_json else []
-        if tabela is None:
-            linhas = conn.execute(
-                "SELECT numero, dados FROM unidades WHERE parte = ? AND ordem_tabela = 0", (chave,)
-            ).fetchall()
-        else:
-            linhas = conn.execute(
-                "SELECT numero, dados FROM unidades WHERE parte = ? AND tabela = ?", (chave, tabela)
-            ).fetchall()
+        linhas = conn.execute(
+            "SELECT numero, dados FROM unidades WHERE parte = ? AND (tabela = ? OR (? IS NULL AND ordem_tabela = 0))",
+            (chave, tabela, tabela),
+        ).fetchall()
         por_numero = {int(numero): bytes(dados) for numero, dados in linhas}
         for numero in _na_ordem(por_numero, ordem):
             yield por_numero[numero]

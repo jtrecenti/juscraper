@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable, Hashable, Iterable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
@@ -22,32 +22,29 @@ from ...core.html import HtmlElement, css_select, element_text, parse_html
 _NUMERO_PAGINA_RE = re.compile(r"[0-9]+")
 
 
-def _coerce_int(raw: str) -> int | None:
-    digits = raw.replace(".", "").replace(",", "")
-    return int(digits) if digits.isdigit() else None
+def _numero_do_match(match: re.Match[str]) -> int | None:
+    """O primeiro grupo numérico do ``match``, ou o texto inteiro dele, sem os separadores de milhar."""
+    for texto in (*match.groups(), match.group(0)):
+        digitos = (texto or "").replace(".", "").replace(",", "")
+        if digitos.isdigit():
+            return int(digitos)
+    return None
 
 
-def _extract_from_match(match: re.Match[str]) -> int | None:
-    for group in match.groups():
-        if group is None:
-            continue
-        coerced = _coerce_int(group)
-        if coerced is not None:
-            return coerced
-    return _coerce_int(match.group(0))
+def _primeiro_numero(textos: Iterable[str], padroes: Sequence[re.Pattern[str]]) -> int | None:
+    matches = (match for texto in textos for padrao in padroes if (match := padrao.search(texto)))
+    return next((numero for match in matches if (numero := _numero_do_match(match)) is not None), None)
 
 
-def _elementos_do_seletor(doc: HtmlElement, seletor: str) -> list[HtmlElement]:
-    """Descendentes de ``doc`` que casam ``seletor``, incluindo ancestrais fora de ``doc`` como ``Tag.select``."""
-    achados = css_select(doc, seletor)
-    if achados or doc.getparent() is None:
-        return achados
-    raiz = doc.getroottree().getroot()
-    if raiz is doc:
-        return []
-    descendentes = set(doc.iter())
-    descendentes.discard(doc)
-    return [el for el in css_select(raiz, seletor) if el in descendentes]
+def _textos_dos_seletores(doc: HtmlElement, seletores: Sequence[str]) -> Iterator[str]:
+    """O texto dos descendentes de ``doc`` que cada seletor casa, incluindo ancestrais fora dele como ``Tag.select``."""
+    for seletor in seletores:
+        achados = css_select(doc, seletor)
+        if not achados and doc.getparent() is not None:
+            descendentes = set(doc.iterdescendants())
+            achados = [el for el in css_select(doc.getroottree().getroot(), seletor) if el in descendentes]
+        for elemento in achados:
+            yield element_text(elemento, " ", strip=True)
 
 
 class AvisoVazio(NamedTuple):
@@ -77,51 +74,8 @@ class AvisoVazio(NamedTuple):
                 Com um nó já parseado, os seletores casam os descendentes dele.
         """
         marcadores = [marcador.lower() for marcador in self.marcadores]
-        doc = parse_html(html)
-        textos = (
-            element_text(elemento, " ", strip=True).lower()
-            for seletor in self.seletores
-            for elemento in _elementos_do_seletor(doc, seletor)
-        )
-        return any(marcador in texto for texto in textos for marcador in marcadores)
-
-
-def _html_bruto(html: str | HtmlElement) -> str:
-    if isinstance(html, str):
-        return html
-    return lxml.html.tostring(html, encoding="unicode")
-
-
-def _collect_candidates(
-    doc: HtmlElement,
-    html: str | HtmlElement,
-    css_selectors: Sequence[str],
-    *,
-    fallback_html: bool,
-) -> list[str]:
-    candidates = [
-        content
-        for selector in css_selectors
-        for element in _elementos_do_seletor(doc, selector)
-        if (content := element_text(element, " ", strip=True))
-    ]
-    # Serializar a árvore inteira custa caro: só quando o HTML bruto é usado.
-    return candidates or ([_html_bruto(html)] if fallback_html else [])
-
-
-def _extract_first(
-    candidates: Sequence[str],
-    regex_patterns: Sequence[re.Pattern[str]],
-) -> int | None:
-    for candidate in candidates:
-        for pattern in regex_patterns:
-            match = pattern.search(candidate)
-            if not match:
-                continue
-            value = _extract_from_match(match)
-            if value is not None:
-                return value
-    return None
+        textos = _textos_dos_seletores(parse_html(html), self.seletores)
+        return any(marcador in texto.lower() for texto in textos for marcador in marcadores)
 
 
 def extract_count_with_cascade(
@@ -177,17 +131,16 @@ def extract_count_with_cascade(
         ``int`` extraido; ``0`` quando a cascata nao acha contagem e o
             ``aviso_vazio`` aparece; ``None`` nos demais casos.
     """
-    if isinstance(html, str) and not css_selectors and aviso_vazio is None:
-        # Só regex no HTML bruto: parsear a página (de quase 1 MB no TJSC) não serviria a nada.
-        return _extract_first([html] if fallback_html else [], regex_patterns)
-    doc = html if isinstance(html, HtmlElement) else parse_html(html)
-    candidates = _collect_candidates(doc, html, css_selectors, fallback_html=fallback_html)
-    value = _extract_first(candidates, regex_patterns)
-    if value is not None:
-        return value
-    if aviso_vazio is not None and aviso_vazio.presente(doc):
+    doc = html if isinstance(html, HtmlElement) else None
+    if doc is None and (css_selectors or aviso_vazio is not None):
+        doc = parse_html(html)  # só com regex no HTML bruto, parsear a página (de quase 1 MB no TJSC) não serve a nada
+    textos = [] if doc is None else [texto for texto in _textos_dos_seletores(doc, css_selectors) if texto]
+    if not textos and fallback_html:
+        textos = [html if isinstance(html, str) else lxml.html.tostring(html, encoding="unicode")]
+    numero = _primeiro_numero(textos, regex_patterns)
+    if numero is None and doc is not None and aviso_vazio is not None and aviso_vazio.presente(doc):
         return 0
-    return None
+    return numero
 
 
 def parse_page_number(valor: str, *, tribunal: str, origem: str) -> int:
