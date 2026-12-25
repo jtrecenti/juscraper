@@ -147,6 +147,11 @@ Os filtros `assunto_eproc`, `classe_eproc`,
     eproc, `processo` é o CNJ sem o sufixo `/TJSP`,
     `classe`, o nome da classe sem a sigla, e
     `tipo_documento`, `"Acórdão"` ou `"Decisão monocrática"`.
+    Nelas, `decisao` traz a decisão inteira nas monocráticas, que
+    não têm ementa, e só o resultado do julgamento nos acórdãos
+    (“decidiu, por unanimidade, negar provimento…”): o relatório
+    e o voto não vêm na busca, e o [`baixar_acordaos()`](#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos) só
+    atende às linhas do eSAJ.
     As datas vêm em `date` nas duas fontes; a que falta, e a que o
     eSAJ grava como 30/12/1899 no lugar dela, sai vazia (`NaT`).
 
@@ -1290,7 +1295,7 @@ Filtros de `vinculos()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f0824834040>
+  - **item** = <function \_sem_celula_vazia at 0x7fefcc744040>
   - **digitos** = (20,)
   - **na_lista** = False
 

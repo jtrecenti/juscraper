@@ -625,6 +625,11 @@ quando ele tem uma barra só, e ficam vazios com duas ou mais
 eproc, <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o CNJ sem o sufixo <code class="docutils literal notranslate"><span class="pre">/TJSP</span></code>,
 <code class="docutils literal notranslate"><span class="pre">classe</span></code>, o nome da classe sem a sigla, e
 <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;Decisão</span> <span class="pre">monocrática&quot;</span></code>.
+Nelas, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> traz a decisão inteira nas monocráticas, que
+não têm ementa, e só o resultado do julgamento nos acórdãos
+(“decidiu, por unanimidade, negar provimento…”): o relatório
+e o voto não vêm na busca, e o <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a> só
+atende às linhas do eSAJ.
 As datas vêm em <code class="docutils literal notranslate"><span class="pre">date</span></code> nas duas fontes; a que falta, e a que o
 eSAJ grava como 30/12/1899 no lugar dela, sai vazia (<code class="docutils literal notranslate"><span class="pre">NaT</span></code>).</p>
 </dd>
@@ -2066,7 +2071,7 @@ vez; o citado nas duas, uma em cada. As falhas saem também num
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f6e2354de40&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f4282439e40&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

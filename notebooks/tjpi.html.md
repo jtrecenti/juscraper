@@ -21,11 +21,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(50, 8)
+(50, 9)
 ```
 
 ```myst-ansi
-Baixando CJSG TJPI: 100%|██████████| 2/2 [00:04<00:00,  2.39s/it]
+Baixando páginas TJPI: 100%|██████████| 2/2 [00:02<00:00,  1.47s/it]
 ```
 
 ## Colunas disponíveis
@@ -39,11 +39,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(25, 8)
-```
-
-```myst-ansi
-Baixando CJSG TJPI: 100%|██████████| 1/1 [00:02<00:00,  2.29s/it]
+(25, 9)
 ```
 
 ## Ver uma ementa
@@ -53,24 +49,20 @@ print(df['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-AÇÃO DE INDENIZAÇÃO PORDANOSMORAISC/C REPETIÇÃO DE INDÉBITO. JUNTADA DE CONTRATO. NÃO COMPROVAÇÃO DE TRANSFERÊNCIA. APLICAÇÃO DA SÚMULA Nº 18 DO TJ/PI.DANOMORALCONFIGURADO. DEVOLUÇÃO DE VALORES. MÁ-FÉ CONFIGURADA.DANOMORALDEVIDO. RECURSO CONHECIDO E IMPROVIDO.   Vistos etc. Cuida-se de APELAÇÃO CÍVE
+AÇÃO DECLARATÓRIA DE NULIDADE DE CLÁUSULA CONTRATUAL C/C REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. ENCARGOS DE LIMITE DE CRÉDITO. AUSÊNCIA DE COMPROVAÇÃO DA CONTRATAÇÃO. DESCONTOS INDEVIDOS. RESTITUIÇÃO EM DOBRO. DANOS MORAIS CONFIGURADOS. QUANTUM INDENIZATÓRIO. RAZOABILIDADE E PROPORCIO
 ```
 
 ## Filtros
 
-Filtros disponíveis: `tipo` (`acordao`, `decisao_terminativa`, `sumula`), `relator`, `classe`, `orgao`.
+Filtros disponíveis: `tipo` (`Acórdão`, `Decisão Terminativa`, `Súmula`, `Tese de Turma de Uniformização`), `relator`, `classe`, `orgao`.
 
 ```ipython3
-df_filtered = tjpi.cjsg('direito', tipo='acordao', paginas=1)
+df_filtered = tjpi.cjsg('direito', tipo='Acórdão', paginas=1)
 
 print(df_filtered.shape)
 df_filtered.head(3)
 ```
 
 ```myst-ansi
-(0, 0)
-```
-
-```myst-ansi
-Baixando CJSG TJPI: 100%|██████████| 1/1 [00:01<00:00,  1.90s/it]
+(25, 7)
 ```

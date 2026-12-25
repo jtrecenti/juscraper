@@ -21,11 +21,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 14)
+(20, 15)
 ```
 
 ```myst-ansi
-Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.04it/s]
+Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.11it/s]
 ```
 
 ## Colunas disponíveis
@@ -39,7 +39,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 14)
+(10, 15)
 ```
 
 ## Ver uma ementa
@@ -88,7 +88,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 14)
+(10, 15)
 ```
 
 ## Busca no inteiro teor
@@ -103,5 +103,5 @@ df_sentencas[['processo', 'classe', 'orgao_julgador', 'data_julgamento']].head(3
 ```
 
 ```myst-ansi
-(10, 14)
+(10, 15)
 ```

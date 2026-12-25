@@ -818,9 +818,13 @@ Com <code class="docutils literal notranslate"><span class="pre">auto_chunk=Fals
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o NPU ou, sem ele, o número</dt><dd><p>antigo, e <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> é a chave da API. O inteiro teor sai
-em <code class="docutils literal notranslate"><span class="pre">acordao</span></code> (nas monocráticas, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code>), e <code class="docutils literal notranslate"><span class="pre">ementa</span></code> é
-<code class="docutils literal notranslate"><span class="pre">None</span></code> quando a API não a tem. As datas saem em <code class="docutils literal notranslate"><span class="pre">date</span></code>, e a
+<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o NPU ou, sem ele, o número</dt><dd><p>antigo, e <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> é a chave da API. O texto
+inteiro sai em <code class="docutils literal notranslate"><span class="pre">acordao</span></code> nos acórdãos e em <code class="docutils literal notranslate"><span class="pre">decisao</span></code> nas
+monocráticas. Nos acórdãos de processo físico
+(<code class="docutils literal notranslate"><span class="pre">meio_tramitacao=&quot;FISICO&quot;</span></code>), <code class="docutils literal notranslate"><span class="pre">decisao</span></code> também vem, mas só com
+a certidão do julgamento (“À unanimidade de votos, negou-se
+provimento ao recurso…”); nos eletrônicos, vem vazia.
+<code class="docutils literal notranslate"><span class="pre">ementa</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> quando a API não a tem. As datas saem em <code class="docutils literal notranslate"><span class="pre">date</span></code>, e a
 hora, quando a API a grava junto da data (em parte das
 decisões), em <code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code> e
 <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code> (<code class="docutils literal notranslate"><span class="pre">datetime</span></code>).</p>

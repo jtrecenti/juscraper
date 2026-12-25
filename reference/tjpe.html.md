@@ -256,9 +256,13 @@ Com `auto_chunk=False`, a coleta para no teto, com aviso.
   * **aviso diz a posição.**
 * **Retorna:**
   Uma linha por decisão. `processo` é o NPU ou, sem ele, o número
-  : antigo, e `id_documento` é a chave da API. O inteiro teor sai
-    em `acordao` (nas monocráticas, em `decisao`), e `ementa` é
-    `None` quando a API não a tem. As datas saem em `date`, e a
+  : antigo, e `id_documento` é a chave da API. O texto
+    inteiro sai em `acordao` nos acórdãos e em `decisao` nas
+    monocráticas. Nos acórdãos de processo físico
+    (`meio_tramitacao="FISICO"`), `decisao` também vem, mas só com
+    a certidão do julgamento (“À unanimidade de votos, negou-se
+    provimento ao recurso…”); nos eletrônicos, vem vazia.
+    `ementa` é `None` quando a API não a tem. As datas saem em `date`, e a
     hora, quando a API a grava junto da data (em parte das
     decisões), em `data_hora_julgamento` e
     `data_hora_publicacao` (`datetime`).
