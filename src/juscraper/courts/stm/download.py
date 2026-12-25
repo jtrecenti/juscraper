@@ -23,8 +23,9 @@ from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import MARCA_DO_WAF, cjsg_parse_manager, levantar_se_bloqueio
 
 BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
-# O portal oferece 25, 50 e 100 documentos por página; 100 reduz os pedidos.
-RESULTS_PER_PAGE = 100
+# A tela oferece 25, 50 e 100 documentos por página, mas o servidor aceita até
+# 200 (25/12/2026: 4,7 s, com 3 MB) e corta em 200, sem avisar, o pedido maior.
+RESULTS_PER_PAGE = 200
 
 # Filtro do método público -> parâmetro da coluna "Filtrar por" do portal.
 _FILTROS = {
