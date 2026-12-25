@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import gc
 import ipaddress
 import itertools
 import os
@@ -82,6 +83,24 @@ def _raiz_em_memoria() -> str | None:
 
 if not {"TMPDIR", "PYTEST_DEBUG_TEMPROOT"} & os.environ.keys() and (_raiz := _raiz_em_memoria()) is not None:
     os.environ["PYTEST_DEBUG_TEMPROOT"] = _raiz
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection() -> Iterator[None]:
+    """Coleta sem o coletor de lixo e, no fim, tira dele o que a coleta criou (``gc.freeze``).
+
+    Os 17 mil testes e os módulos vivem até o fim do processo: sem isto, cada passada completa do coletor os
+    percorria de novo, na coleta e durante os testes.
+    """
+    if not gc.isenabled():
+        return (yield)
+    gc.disable()
+    try:
+        return (yield)
+    finally:
+        gc.collect()  # o que a coleta largou aberto num ciclo ainda avisa
+        gc.freeze()
+        gc.enable()
 
 
 def pytest_collection_modifyitems(config, items):
