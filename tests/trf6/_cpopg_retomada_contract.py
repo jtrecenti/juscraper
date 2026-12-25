@@ -8,11 +8,10 @@ import pandas as pd
 import responses
 
 import juscraper as jus
-from juscraper.common.cnj import clean_cnj
 from juscraper.courts.trf6 import download
 from tests._amostras_de_falha import levantar
-from tests._helpers import LoteRetomavel, corpo_form_enviado
-from tests.trf6._mock import FAKE_CAPTCHA, POST_URL, busca, form
+from tests._helpers import LoteRetomavel
+from tests.trf6._mock import FAKE_CAPTCHA, POST_URL, busca, buscados, form
 
 CNJ_CUMPRIMENTO = "00000000020994060000"
 
@@ -30,12 +29,6 @@ def _registrar(cnj: str, falha: BaseException | None = None) -> None:
         busca(f"cpopg/{AMOSTRAS[cnj]}")
 
 
-def _buscados() -> list[str]:
-    """Os CNJs pedidos à busca, na ordem."""
-    corpos = [corpo_form_enviado(chamada.request) for chamada in responses.calls]
-    return [clean_cnj(corpo["txtNumProcesso"]) for corpo in corpos if "txtNumProcesso" in corpo]
-
-
 def lote_retomavel(_tmp_path: Path, mocker) -> LoteRetomavel:
     """O ``cpopg`` no contrato compartilhado da retomada por item."""
     mocker.patch.object(download, "solve_captcha", return_value=FAKE_CAPTCHA)
@@ -48,7 +41,7 @@ def lote_retomavel(_tmp_path: Path, mocker) -> LoteRetomavel:
     return LoteRetomavel(
         list(AMOSTRAS),
         _registrar,
-        _buscados,
+        buscados,
         consultar=lambda cnjs, pasta: trf6.cpopg(cnjs, retomada=pasta),
         baixar=lambda cnjs, pasta: trf6.cpopg_download(cnjs, retomada=pasta),
         ler=trf6.cpopg_parse,
