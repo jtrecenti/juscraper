@@ -33,9 +33,11 @@ _APENSOS = "Apensos / Vinculados"
 _LINK_DO_PROCESSO = "a[href*='processo.codigo=']"
 
 _MARCA_DE_PRINCIPAL = "(Principal)"
-# O número do TJSP antes do CNJ, "<foro>.<tipo>.<ano>.<sequencial>-<dígito>": 071.01.2010.010815-1 é o
-# 0010815-91.2010.8.26.0071. O foro não entra na comparação: o código antigo dos da capital é outro.
-_NUMERO_ANTIGO = re.compile(r"\d{3}\.\d{2}\.(?P<ano>\d{4})\.(?P<num>\d{6})\b")
+# O número do TJSP antes do CNJ, com o foro, o ano e o sequencial (páginas de 25/12/2026): 071.01.2010.010815-1 é
+# o 0010815-91.2010.8.26.0071; 009.09.003747-0, o 0003747-19.2009.8.26.0009; e 583.00.2009.133836-6, do Foro
+# Central, o 0133836-51.2009.8.26.0100.
+_NUMERO_ANTIGO = re.compile(r"(?P<foro>\d{3}\.(?:\d{2}\.)?)(?P<ano>\d{4}|\d{2})\.(?P<num>\d{6})\b")
+_FORO_CENTRAL_ANTIGO, _FORO_CENTRAL = "583.00.", "0100"
 
 _Vinculos = list[dict[str, Any]]
 
@@ -157,11 +159,15 @@ def _comecou_no_tribunal(id_cnj: str) -> bool:
 
 def _da_busca(pagina: _Pagina, id_cnj: str) -> dict[str, Any]:
     """O recurso que a busca do número trouxe."""
-    aponta_o_pedido = (
-        pagina.numero == id_cnj
-        or id_cnj in {numero for numero, _ in pagina.principais}
-        or any(_mesmo_numero(o.numero, id_cnj) and _e_a_principal(o, pagina.origens) for o in pagina.origens)
-    )
+    principais = {numero for numero, _ in pagina.principais} - {None}
+    if principais:
+        # O incidente de outro recurso (os embargos de um agravo) é dele, mesmo com o pedido na 1ª instância.
+        aponta_o_pedido = id_cnj in principais or pagina.numero == id_cnj
+    else:
+        aponta_o_pedido = pagina.numero == id_cnj or any(
+            _mesmo_numero(origem.numero, id_cnj) and _e_a_principal(origem, pagina.origens)
+            for origem in pagina.origens
+        )
     return {
         "sentido": "derivado" if aponta_o_pedido else "relacionado",
         "processo_vinculado": pagina.numero,
@@ -178,12 +184,17 @@ def _e_a_principal(origem: _Origem, origens: list[_Origem]) -> bool:
 
 
 def _mesmo_numero(numero: str, id_cnj: str) -> bool:
-    """Se ``numero`` é o ``id_cnj``, ou o número antigo de que ele saiu."""
+    """Se ``numero`` é o ``id_cnj``, ou o número antigo de que ele saiu; na dúvida, não é, e a linha fica."""
     antigo = _NUMERO_ANTIGO.match(numero)
     if antigo is None:
         return numero == id_cnj
     partes = split_cnj(id_cnj)
-    return (antigo["ano"], int(antigo["num"])) == (partes["ano"], int(partes["num"]))
+    foro = _FORO_CENTRAL if antigo["foro"] == _FORO_CENTRAL_ANTIGO else f"0{antigo['foro'][:3]}"
+    return (
+        foro == partes["orgao"]
+        and str(partes["ano"]).endswith(antigo["ano"])
+        and int(antigo["num"]) == int(partes["num"])
+    )
 
 
 def _apontados(pagina: _Pagina, id_cnj: str) -> _Vinculos:

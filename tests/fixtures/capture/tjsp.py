@@ -628,7 +628,7 @@ VINCULOS_SEM_NENHUM = "2293941-83.2023.8.26.0000"
 
 
 def capture_cposg_vinculos() -> None:
-    """Grava a busca do principal (``vinculos_listagem.html``), as páginas dos agravos e a ação originária."""
+    """Grava a busca do principal (``search_vinculos.html``), as páginas dos agravos e a ação originária."""
     dest = samples_dir_for("tjsp", "cposg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
     get = functools.partial(session.get, timeout=60)
@@ -648,7 +648,7 @@ def capture_cposg_vinculos() -> None:
     if len(agravos) != 2 or len(originaria) != 1:
         raise RuntimeError(f"[tjsp] vinculos: esperados 2 agravos e 1 ação, vieram {len(agravos)} e {len(originaria)}")
     arquivos = {
-        "vinculos_listagem.html": buscas[0].content,
+        "search_vinculos.html": buscas[0].content,
         **{f"vinculos_agravo_{n}.html": html.encode("utf-8") for n, (_, html) in enumerate(agravos, start=1)},
         "vinculos_sem_nenhum.html": originaria[0][1].encode("utf-8"),
     }

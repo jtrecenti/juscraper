@@ -69,7 +69,7 @@ def _no_segundo_grau(tmp_path: Path, cnj: str) -> pd.DataFrame:
 @responses.activate
 def test_principal_traz_os_agravos_de_cnj_proprio(tmp_path):
     """A busca real do principal lista os dois agravos, e a página de cada um aponta de volta para ele."""
-    registrar_busca_do_cposg(COM_DOIS_AGRAVOS, load_sample_bytes("tjsp", "cposg/vinculos_listagem.html"))
+    registrar_busca_do_cposg(COM_DOIS_AGRAVOS, load_sample_bytes("tjsp", "cposg/search_vinculos.html"))
     _registrar_shows({
         CD_AGRAVO_1: load_sample("tjsp", "cposg/vinculos_agravo_1.html"),
         CD_AGRAVO_2: load_sample("tjsp", "cposg/vinculos_agravo_2.html"),
@@ -150,6 +150,52 @@ def test_apelacao_de_mesmo_numero_com_embargos_e_apenso(tmp_path):
         ["derivado", "recurso", COM_EMBARGOS, CD_APELACAO, "Apelação Criminal", BUSCA, None],
         ["derivado", "recurso", None, CD_EMBARGOS, embargos, SUBPROCESSOS, date(2019, 8, 21)],
         ["relacionado", "outro", "278/2016", None, None, "Apensos / Vinculados", None],
+    ]
+
+
+@pytest.mark.parametrize(("apenso", "sai"), [
+    ("344.01.2003.022175-3", False),
+    ("344.03.022175-3", False),
+    (COM_EMBARGOS, False),
+    ("533.01.2003.022175-0", True),  # mesmo ano e sequencial, de outro foro
+    ("583.00.2003.022175-0", True),
+])
+@responses.activate
+def test_numero_antigo_do_proprio_pedido_nao_vira_vinculo(apenso, sai, tmp_path):
+    antes, secao, depois = load_sample("tjsp", "cposg/show_com_incidentes.html").partition("Apensos / Vinculados")
+    pagina = antes + secao + depois.replace("278/2016", apenso, 1)
+    registrar_busca_do_cposg(COM_EMBARGOS, pagina)
+
+    df = _no_segundo_grau(tmp_path, COM_EMBARGOS)
+
+    apensos = df[df["relacao"] == "Apensos / Vinculados"]["processo_vinculado"].tolist()
+    assert apensos == ([apenso] if sai else [])
+
+
+@pytest.mark.parametrize("origem", ["583.00.2023.016674-0", "583.00.2023.016674-0/000000-000 (Principal)"])
+@responses.activate
+def test_recurso_que_cita_o_pedido_pelo_numero_antigo_do_foro_central_e_derivado(origem, tmp_path):
+    pagina = trocar(load_sample("tjsp", "cposg/vinculos_agravo_2.html"), COM_DOIS_AGRAVOS, origem)
+    _registrar_paginas(COM_DOIS_AGRAVOS, {CD_AGRAVO_2: pagina})
+
+    df = _no_segundo_grau(tmp_path, COM_DOIS_AGRAVOS)
+
+    assert _linhas(df, ["sentido", "processo_vinculado"]) == [["derivado", AGRAVO_2]]
+
+
+@responses.activate
+def test_embargos_de_um_agravo_nao_sao_recurso_direto_do_principal(tmp_path):
+    """O "Processo Principal" dos embargos é o agravo, mesmo com o pedido em "Números de 1ª Instância"."""
+    embargos = load_sample("tjsp", "cposg/show_incidente.html").replace(COM_EMBARGOS, AGRAVO_2)
+    embargos = trocar(embargos, "344.01.2003.022175-3", COM_DOIS_AGRAVOS)
+    _registrar_paginas(COM_DOIS_AGRAVOS, {
+        CD_AGRAVO_2: load_sample("tjsp", "cposg/vinculos_agravo_2.html"), CD_EMBARGOS: embargos,
+    })
+
+    df = _no_segundo_grau(tmp_path, COM_DOIS_AGRAVOS)
+
+    assert _linhas(df, ["sentido", "processo_vinculado", "id_vinculado"]) == [
+        ["derivado", AGRAVO_2, CD_AGRAVO_2], ["relacionado", AGRAVO_2, CD_EMBARGOS],
     ]
 
 
@@ -312,19 +358,38 @@ def test_pagina_que_o_parser_recusa_sai_ao_lado_da_lida(tmp_path, mocker):
     ]
 
 
+_VAZIA = pd.DataFrame(columns=["id_cnj", "fonte"])
+
+
+@pytest.mark.parametrize("falha", [
+    ColetaParcialError("parou", resultado=_VAZIA, falhas=[]), RuntimeError("erro inesperado"),
+], ids=["parcial", "inesperada"])
 @responses.activate
-def test_coleta_que_para_no_segundo_grau_devolve_tambem_o_primeiro(tmp_path, mocker):
+def test_coleta_que_para_no_segundo_grau_devolve_tambem_o_primeiro(falha, tmp_path, mocker):
     registrar_busca("tjsp", CNJ)
     raspador = jus.scraper("tjsp", download_path=str(tmp_path))
-    vazia = pd.DataFrame(columns=["id_cnj", "fonte"])
-    mocker.patch.object(
-        raspador, "_vinculos_do_cposg", side_effect=ColetaParcialError("parou", resultado=vazia, falhas=[]),
-    )
+    mocker.patch.object(raspador, "_vinculos_do_cposg", side_effect=falha)
 
     with pytest.raises(ColetaParcialError) as erro:
         raspador.vinculos(CNJ, retomada=tmp_path / "pasta")
 
     assert erro.value.resultado["fonte"].tolist() == ["cpopg", "cpopg"]
+
+
+@responses.activate
+def test_coleta_que_para_no_primeiro_grau_devolve_o_segundo_ja_gravado(tmp_path, mocker):
+    registrar_busca("tjsp", CNJ)
+    registrar_busca_do_cposg(CNJ, load_sample("tjsp", "cposg/search_listagem.html"))
+    raspador = jus.scraper("tjsp", download_path=str(tmp_path / "download"))
+    raspador.vinculos(CNJ, retomada=tmp_path / "pasta")
+    mocker.patch.object(
+        raspador, "_vinculos_do_cpopg", side_effect=ColetaParcialError("parou", resultado=_VAZIA, falhas=[]),
+    )
+
+    with pytest.raises(ColetaParcialError) as erro:
+        raspador.vinculos(CNJ, retomada=tmp_path / "pasta")
+
+    assert erro.value.resultado[["fonte", "processo_vinculado"]].values.tolist() == [["cposg", CNJ]]
 
 
 @responses.activate
