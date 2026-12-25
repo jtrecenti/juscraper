@@ -371,7 +371,7 @@ def test_pagina_no_lugar_da_imagem_do_captcha_levanta():
     """O portal em manutenção: a página não vai ao leitor de captcha."""
     responses.add(responses.GET, f"{BASE}/captcha.svl", body=b"\r\n<html>em manuten\xe7\xe3o</html>")
 
-    with pytest.raises(PaginaInesperadaError, match="no lugar da imagem do captcha"):
+    with pytest.raises(PaginaInesperadaError, match="não é a imagem do captcha"):
         _tjmg().cjsg("dano moral", 1, base="monocraticas")
 
 
