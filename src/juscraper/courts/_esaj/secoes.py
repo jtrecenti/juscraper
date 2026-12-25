@@ -50,7 +50,7 @@ def linhas_da_tabela(tabela: HtmlElement) -> list[tuple[list[str], HtmlElement]]
     """
     linhas = []
     for linha in tabela.iter('tr'):
-        celulas = [_texto(celula) for celula in linha.iter('td')]
+        celulas = [texto_da_celula(celula) for celula in linha.iter('td')]
         if any(celulas):
             linhas.append((celulas, linha))
     return linhas
@@ -58,10 +58,10 @@ def linhas_da_tabela(tabela: HtmlElement) -> list[tuple[list[str], HtmlElement]]
 
 def cabecalho_da_tabela(tabela: HtmlElement) -> list[str]:
     """O texto de cada ``<th>`` de ``tabela``, na ordem; ``[]`` na tabela sem cabeçalho."""
-    return [_texto(celula) for celula in tabela.iter('th')]
+    return [texto_da_celula(celula) for celula in tabela.iter('th')]
 
 
-def _texto(celula: HtmlElement) -> str:
+def texto_da_celula(celula: HtmlElement) -> str:
     """O texto de ``celula``, sem espaços repetidos nem espaço não separável."""
     return ' '.join(element_text(celula, ' ').split())
 

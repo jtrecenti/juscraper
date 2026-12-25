@@ -30,7 +30,7 @@ from juscraper.core.failures import (
     falha_vira_linha,
     motivo_falha_ou_inesperada,
 )
-from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from juscraper.core.html import HtmlElement, anexar_json, css_first, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.lote import arquivo_sumiu
@@ -677,13 +677,6 @@ class _BaixarPdfs:
         )
 
 
-def _com_os_pdfs(html: str, pdfs: dict[str, dict]) -> str:
-    """A página com o ``script`` que o parser lê (:data:`~.parse.ID_DOS_PDFS`)."""
-    # ``<\/`` mantém o JSON válido e impede que um caminho com ``</script>`` feche o elemento.
-    dados = json.dumps(pdfs, ensure_ascii=False).replace("</", "<\\/")
-    return f'{html}<script type="application/json" id="{ID_DOS_PDFS}">{dados}</script>'
-
-
 def _download_page(
     paginar: Callable[[int, str], tuple[str, str | None]],
     page: int,
@@ -710,7 +703,7 @@ def _download_page(
         if pdfs is not None and dtid.endswith(f":{_MONOCRATICAS}"):
             baixados = pdfs(parte, viewstate)
     html = "".join(partes)
-    return html if pdfs is None else _com_os_pdfs(html, baixados)
+    return html if pdfs is None else anexar_json(html, ID_DOS_PDFS, baixados)
 
 
 def _pagina_sem_os_pdfs(retomada: Retomada, numero: int) -> bool:
@@ -783,7 +776,8 @@ def cjsg_download_manager(
         pdfs = _BaixarPdfs(request_fn, _pagination_form(doc), _pasta_dos_pdfs(inp.diretorio, retomada), pedido)
         # Os PDFs da página 1 saem antes de qualquer paginação, enquanto ela é a das tabelas no servidor. Com
         # retomada, saem também com a página 1 já gravada: se o total mudou, o laço a grava de novo desta.
-        first_html = _com_os_pdfs(first_html, pdfs(first_html, None) if pagina_pedida(paginas, 1) else {})
+        baixados = pdfs(first_html, None) if pagina_pedida(paginas, 1) else {}
+        first_html = anexar_json(first_html, ID_DOS_PDFS, baixados)
         if so_a_1:
             pdfs.avisar_falhas()
             return [first_html]
