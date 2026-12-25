@@ -138,6 +138,16 @@ def split_cnj(numero: str) -> dict:
     }
 
 
+def comecou_no_tribunal(numero: str) -> bool:
+    """Diz se o número CNJ é de processo que começou no 2º grau (unidade ``0000``) ou na turma recursal (``9...``).
+
+    É a regra da Resolução CNJ 65/2008 para o campo ``OOOO``. O recurso que mantém o número do 1º grau
+    tem a unidade de origem dele, e aqui sai ``False``.
+    """
+    orgao: str = split_cnj(numero)["orgao"]
+    return orgao == "0000" or orgao.startswith("9")
+
+
 @overload
 def format_cnj(numero: str, *, strict: Literal[True] = ...) -> str: ...
 
