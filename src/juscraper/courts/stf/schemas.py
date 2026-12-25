@@ -4,19 +4,20 @@ from __future__ import annotations
 from typing import Annotated, Any, ClassVar, Literal, Self
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
+from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     DiretorioMixin,
+    NomeOuLista,
     NoneUsaOPadrao,
     OutputCJSGBase,
     PaginasMixin,
     RetomadaMixin,
-    SemItemVazio,
     TamanhoPagina,
 )
 from ...schemas.lote import IdsDoLote, Recusa
@@ -24,6 +25,23 @@ from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 
 MAX_TAMANHO_PAGINA = 250
 """Acima disso a API responde 403 "Excedido o limite de 250 documentos por consulta"."""
+
+# A faceta de classe da busca por tudo, em 25/12/2026 (``collection/classes.json`` dos samples). A ``re``, de um
+# acórdão só, é grafia do índice: ``classe="RE"`` traz as duas.
+_SIGLAS = """
+    AC ACi ACO ACr AD ADC ADI ADIML ADO ADPF AGSB AI AImp AO AOE AORCPR AP AR ARE ARv AS CA CC CJ Cm CP CR CT Den
+    EEAG EI EL EP ER ES EV Ext EXTRPR HC HD IF InF Inq Int IP LS MI MS PA PADM PAv PC Pet PETA PPE PSV PtJ QC RAL
+    RC Rcl RE re REL RHC RHD RLS RMI RMS RNE Rp RvC SA SE SEC SIRDR SL SS SSPR STA STP TPA
+"""
+
+CLASSES = Opcoes(
+    [Opcao(sigla, sigla) for sigla in _SIGLAS.split()],
+    rotulo="STF",
+    filtro="classe",
+    onde="entre as siglas do portal",
+    dica="Passe a sigla, e não o nome por extenso.",
+)
+"""As classes do STF com as maiúsculas que ele exige na busca de jurisprudência e no portal de processos."""
 
 
 class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
@@ -34,8 +52,8 @@ class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
     # Sem termo, a busca vai com ``"*"``, que traz tudo o que os filtros selecionam.
     pesquisa: NoneUsaOPadrao[str] = "*"
     base: Literal["decisoes", "acordaos"] = Field(default="decisoes", description="``decisoes`` são as monocráticas.")
-    classe: Annotated[str | list[str] | None, SemItemVazio] = Field(
-        default=None, description="Sigla da classe, como ``Rcl``."
+    classe: NomeOuLista = Field(
+        default=None, description=f"Siglas das classes, como ``Rcl``, {PELO_NOME_DA_OPCAO}."
     )
     buscar_em: BuscarEm = Field(
         default="ementa",
@@ -45,6 +63,11 @@ class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
     )
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("classe")
+    @classmethod
+    def _siglas_do_portal(cls, valor: list[str] | None) -> list[str] | None:
+        return None if valor is None else CLASSES.valores(valor)
 
 
 class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):

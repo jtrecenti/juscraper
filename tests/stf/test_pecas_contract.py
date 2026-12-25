@@ -91,9 +91,10 @@ def test_classe_e_numero_viram_o_incidente(entrada):
 
 def test_classe_vai_com_as_minusculas_que_o_portal_exige():
     """Em 23/12/2026, ``RCL``, ``PET``, ``INQ`` e ``RVC`` davam "Processo não encontrado"."""
-    lidas = [ler_pedido(f"{classe} 1") for classe in ("RCL", "pet", "INQ", "rvc", "hc")]
+    lidas = [ler_pedido(f"{classe} 1") for classe in ("RCL", "pet", "INQ", "rvc", "hc", "re", "xyz")]
 
-    assert [pedido.classe for pedido in lidas if pedido] == ["Rcl", "Pet", "Inq", "RvC", "HC"]
+    # A que não está na lista de siglas vai em maiúsculas: quem diz se ela existe é o portal.
+    assert [pedido.classe for pedido in lidas if pedido] == ["Rcl", "Pet", "Inq", "RvC", "HC", "RE", "XYZ"]
 
 
 @responses.activate

@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from juscraper.courts.stf.schemas import CLASSES
 
 pytestmark = pytest.mark.integration
 
@@ -12,10 +13,20 @@ def stf():
     return jus.scraper("stf")
 
 
+_FACETA_DE_CLASSE = "processo_classe_processual_unificada_classe_sigla"
+
+
 def test_contar_decisoes_ao_vivo(stf):
-    df = stf.contar_decisoes("pejotização", classe="Rcl")
+    """``RCL`` conta as ``Rcl``: o total é o que a faceta de classe, que ignora o filtro, dá para a sigla."""
+    df = stf.contar_decisoes("pejotização", classe="RCL")
     assert df.iloc[0]["faceta"] == "total"
-    assert df.iloc[0]["n"] > 0
+    assert df.iloc[0]["n"] == df.loc[(df["faceta"] == _FACETA_DE_CLASSE) & (df["valor"] == "Rcl"), "n"].item() > 0
+
+
+def test_siglas_das_classes_ao_vivo(stf):
+    """Sigla nova no portal, que o schema recusaria: recapture ``collection/classes.json`` e a inclua."""
+    df = stf.contar_decisoes()
+    assert set(df.loc[df["faceta"] == _FACETA_DE_CLASSE, "valor"]) <= {opcao.valor for opcao in CLASSES.opcoes}
 
 
 def test_listar_decisoes_ao_vivo(stf):

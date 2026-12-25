@@ -23,6 +23,8 @@ from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo, linha_com_colunas
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 
+from .schemas import CLASSES
+
 HOST_DOS_AUTOS = "redir.stf.jus.br"
 VISUALIZADOR_URL = (
     f"https://{HOST_DOS_AUTOS}/estfvisualizadorpub/jsp/consultarprocessoeletronico/ConsultarProcessoEletronico.jsf"
@@ -32,8 +34,6 @@ _CAMINHO_DA_PECA = "/paginadorpub/paginador.jsp"
 
 COLUNAS_PECAS = ["processo", "incidente", "grupo", "titulo", "situacao", "id_peca", "url_peca", "motivo_falha"]
 
-# O portal diferencia maiúsculas: "RCL 53688" sai "Processo não encontrado", e "Rcl 53688" abre.
-_CLASSES_COM_MINUSCULA = {classe.upper(): classe for classe in ("AImp", "Cm", "Ext", "Inq", "Pet", "Rcl", "Rp", "RvC")}
 _CLASSE_E_NUMERO = re.compile(r"([A-Za-z]+)[\s/]*(\d[\d.]*)")
 _INCIDENTE_NO_ENDERECO = re.compile(r"[?&]incidente=(\d+)")
 _NAO_ENCONTRADO_NO_PORTAL = "Processo não encontrado"
@@ -90,8 +90,9 @@ def ler_pedido(entrada: object) -> Pedido | None:
     if partes is None:
         return None
     classe = partes[1].upper()
-    # Com zeros à esquerda o portal não acha o processo.
-    return Pedido(None, _CLASSES_COM_MINUSCULA.get(classe, classe), partes[2].replace(".", "").lstrip("0") or "0")
+    # O portal diferencia maiúsculas: "RCL 53688" sai "Processo não encontrado", e "Rcl 53688" abre.
+    # Com zeros à esquerda, também não acha o processo.
+    return Pedido(None, CLASSES.procurar(classe) or classe, partes[2].replace(".", "").lstrip("0") or "0")
 
 
 def exigir_pedido(entrada: object) -> Pedido:
