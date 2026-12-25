@@ -230,7 +230,8 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
                 ``processo_vinculado``, ``id_vinculado``, ``classe``,
                 ``relacao`` e ``motivo_falha``, como no TRF5; todo número
                 pedido aparece. ``situacao`` nunca é ``sem_vinculo``, porque
-                parte dos derivados não preenche o campo.
+                parte dos derivados não preenche o campo. O número que a
+                consulta não tem sai com ``motivo_falha`` ``nao_encontrado``.
 
         Raises:
             TypeError: Quando ``processos`` não é texto nem coleção, ou é a
