@@ -1,4 +1,4 @@
-"""Detecção do 403 da Akamai e do desafio do F5 em :mod:`juscraper.core.anti_bot`.
+"""Detecção do 403 da Akamai e dos desafios do Cloudflare e do F5 em :mod:`juscraper.core.anti_bot`.
 
 O ``Access Denied`` (``AKAMAI_ACCESS_DENIED``) veio dos TRFs; a página do
 sensor de bot (``tests/trf3/samples/cpopg/akamai_403.html``), da API do TRF3.
@@ -9,7 +9,12 @@ from __future__ import annotations
 import pytest
 import requests
 
-from juscraper.core.anti_bot import check_bot_challenge, conferir_desafio_f5, guarda_akamai
+from juscraper.core.anti_bot import (
+    check_bot_challenge,
+    conferir_desafio_cloudflare,
+    conferir_desafio_f5,
+    guarda_akamai,
+)
 from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
 from tests._helpers import AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403, load_sample_bytes, resposta_falsa
 
@@ -72,6 +77,33 @@ def test_sensor_da_akamai_manda_abrir_o_portal_e_nao_aguardar() -> None:
 )
 def test_guarda_akamai_deixa_passar_o_resto(status: int, corpo: bytes) -> None:
     guarda_akamai(_resposta(status, corpo), "TRF3")
+
+
+@pytest.mark.parametrize(
+    ("status", "ray_id", "sufixo"),
+    [(403, "8f1e2d3c4b5a6978-GRU", " Ray ID: 8f1e2d3c4b5a6978-GRU."), (503, None, "")],
+)
+def test_desafio_do_cloudflare_diz_o_status_real_e_o_cloudflare(status: int, ray_id: str | None, sufixo: str) -> None:
+    """A mensagem do desafio traz o HTTP que veio e o Cloudflare, não o 403 e o Akamai da mensagem padrão."""
+    url = "https://example.com/x"
+    cabecalhos = {"cf-mitigated": "challenge"} | ({"cf-ray": ray_id} if ray_id else {})
+    with pytest.raises(BotChallengeBlockedError) as exc_info:
+        conferir_desafio_cloudflare(resposta_falsa(b"Just a moment...", status, headers=cabecalhos, url=url), "TRF1")
+
+    erro = exc_info.value
+    assert (erro.tribunal, erro.url, erro.bot_manager, erro.reference) == ("TRF1", url, "Cloudflare", ray_id)
+    assert str(erro) == (
+        f"O Cloudflare do TRF1 respondeu com um desafio (HTTP {status}) em {url}. "
+        "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
+        "Nenhuma saída foi conferida: aguardar, aumentar o sleep_time ou trocar de IP pode não bastar "
+        "enquanto o Cloudflare desafiar essa conexão." + sufixo
+    )
+
+
+def test_conferir_desafio_cloudflare_deixa_passar_a_resposta_sem_o_cabecalho_do_desafio() -> None:
+    """O ``cf-ray`` vem em toda resposta do Cloudflare: sozinho, com 403, não é desafio."""
+    resp = resposta_falsa(b"Forbidden", 403, headers={"cf-ray": "8f1e2d3c4b5a6978-GRU"})
+    conferir_desafio_cloudflare(resp, "TRF1")
 
 
 # Os desafios do F5 (TSPD) gravados de cada portal que os serviu, com HTTP 200.
