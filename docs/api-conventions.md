@@ -424,7 +424,7 @@ mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha))
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `tamanho_pagina` | `int` | Resultados por página (padrão `10`; **o TJES usa `20`** por causa do servidor Elasticsearch) |
+| `tamanho_pagina` | `int` | Resultados por página (padrão `10`; `20` no TJES, por causa do servidor Elasticsearch, `100` no TSE e `250` no TJBA e no STF, para pedir menos páginas ao portal) |
 
 `tamanho_pagina` é o nome canônico em todos os tribunais que deixam escolher
 o tamanho da página. O nome histórico que cada tribunal aceitava até a 0.5.0
@@ -2651,14 +2651,21 @@ aviso.
     são cópias, e as repetidas em outra página, que podem ter tomado o lugar
     de outra decisão. Os dois avisos são subclasses de `UserWarning`, em
     `juscraper.courts.tjba.exceptions`.
+- **250 decisões por página.** O padrão era 10 até a 0.7.0 e subiu para mandar
+  25 vezes menos pedidos ao portal. A página pesa mais: em "dano moral", a
+  busca de texto mais pesado, 250 decisões são 11 MB e levaram 23 segundos
+  (25/12/2026); 1.000 são 44 MB e passam de 60 segundos. Para ver só uma
+  amostra, use `tamanho_pagina=10` com `paginas=1`. A pasta de `retomada`
+  começada com o padrão antigo pede `tamanho_pagina=10` para continuar.
 - **O total do portal conta decisões em dobro.** De 2015 a 2023, o portal
   guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
   14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
   sai sem as cópias, e não pelo total do portal.
-  - **Nesses anos, use `tamanho_pagina=1000` na coleta completa.** Com 10 por
-    página, o padrão, as duas cópias caem em páginas diferentes e parecem troca
-    de ordem: a coleta sai certa, mas pede cada página três vezes e termina com
-    o aviso. Numa página grande, as cópias são reconhecidas:
+  - **Nesses anos, aumente `tamanho_pagina` ao coletar um período curto.** O
+    dia com mais de 250 decisões, o padrão, se parte em páginas, e as cópias
+    que caem em páginas diferentes parecem troca de ordem: a coleta sai certa,
+    mas pede cada página três vezes e termina com o aviso. Com o dia inteiro
+    numa página, as cópias são reconhecidas:
 
     ```python
     df = tjba.cjsg(

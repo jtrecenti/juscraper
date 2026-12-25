@@ -345,7 +345,9 @@ def _portal_de_uma_url(sigla: str, metodo: str = "cjsg") -> Callable[[Any], Cham
     def registrar(_mocker) -> Chamada:
         portais.PORTAIS[sigla][0]()
         raspador = jus.scraper(sigla, sleep_time=0)
-        return lambda pasta: getattr(raspador, metodo)("dano moral", paginas=[1, 2], retomada=pasta)
+        return lambda pasta: getattr(raspador, metodo)(
+            "dano moral", paginas=[1, 2], retomada=pasta, **portais.ARGUMENTOS[sigla]
+        )
 
     return registrar
 
