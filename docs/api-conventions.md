@@ -1343,9 +1343,11 @@ Na 0.7.0, saíram sem ciclo de deprecação os filtros que nunca filtraram: o
 servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 17/12/2026, #1127). Passá-los levanta `TypeError`.
 
+O `tipo_decisoes_monocraticas` do TJBA, que também saiu, voltou na versão
+seguinte, porque filtra (ver [TJBA `cjsg`](#tjba-cjsg)).
+
 | Tribunal | Filtro removido | O que fazer |
 | --- | --- | --- |
-| TJBA `cjsg` | `tipo_decisoes_monocraticas` | `tipo_acordaos=False` traz só o que o portal rotula de monocrática; o padrão traz os acórdãos e as decisões do SAJ e, sem termo de busca, também as monocráticas do PJe |
 | TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
 | TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
 | TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
@@ -1369,12 +1371,10 @@ levanta `TypeError`.
 
 ```python
 # Antes
-tjba.cjsg("dano moral", tipo_acordaos=False, tipo_decisoes_monocraticas=True)
 tjpa.cjsg("furto roubo", query_type="anywords", buscar_em="inteiro_teor")
 tjrn.cjsg("dano moral", id_relator="NOME DO RELATOR")
 
 # Depois
-tjba.cjsg("dano moral", tipo_acordaos=False)
 tjpa.cjsg("furto E roubo")
 tjrn.cjsg("dano moral", relator="NOME DO RELATOR")
 ```
@@ -2594,7 +2594,7 @@ aviso.
   | Sistema | Decisões | `ementa` | `inteiro_teor` |
   | --- | --- | --- | --- |
   | Projudi | Turmas Recursais | a decisão inteira | a decisão inteira |
-  | SAJ | Câmaras, até 2021 | só a ementa | a decisão inteira |
+  | SAJ | Câmaras, até junho de 2022 | só a ementa | a decisão inteira |
   | PJe, monocráticas | desde 2020 | a decisão inteira | a decisão inteira |
   | PJe, acórdãos | Câmaras e, em 2026, Turmas Recursais | cabeçalho, ementa e acórdão | `None` |
 
@@ -2603,6 +2603,28 @@ aviso.
   precisam dele. O arquivo é HTML no PJe, HTML, PDF ou DOC no Projudi e PDF
   no SAJ. As monocráticas do PJe não têm `hash` nem arquivo, e saem com
   `motivo_falha="entrada_invalida"`.
+- **Só acórdãos, ou só monocráticas.** `tipo_decisoes_monocraticas=False`
+  traz só o que o portal rotula de acórdão, e `tipo_acordaos=False`, só o que
+  ele rotula de monocrática. Os dois em `False` levantam `ValidationError`,
+  porque o portal ignoraria os dois.
+  - **O rótulo erra no SAJ.** As decisões das Câmaras vindas do SAJ,
+    publicadas de 2012 a junho de 2022, têm o rótulo de monocrática, e as
+    210 examinadas eram acórdãos. Sem as monocráticas, elas também saem, e a
+    busca que alcança esse período no 2º grau emite um
+    `AcordaosDoSajForaWarning` (subclasse de `UserWarning`, em
+    `juscraper.courts.tjba.exceptions`).
+  - **Para ter todos os acórdãos**, junte duas buscas. As monocráticas do PJe
+    vêm sem `hash`, e as decisões do SAJ, com ele:
+
+    ```python
+    acordaos = tjba.cjsg("dano moral", tipo_decisoes_monocraticas=False)
+    rotuladas = tjba.cjsg("dano moral", tipo_acordaos=False, data_publicacao_fim="2022-06-30")
+    todos = pd.concat([acordaos, rotuladas[rotuladas["hash"].notna()]])
+    ```
+
+  - **Com termo de busca, o padrão não traz as monocráticas do PJe**, só as
+    decisões do SAJ. Para tê-las, busque com `tipo_acordaos=False`. Os
+    números estão em [Condutas dos sistemas](condutas-dos-sistemas.md).
 - **A mesma decisão duas vezes, e outra faltando.** O portal desempata de
   um jeito diferente a cada pedido as decisões publicadas no mesmo dia, e
   não aceita outra ordenação além de `dataPublicacao` e `relevancia`. A
