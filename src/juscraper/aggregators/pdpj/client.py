@@ -214,8 +214,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             sleep_time: Intervalo minimo, em segundos, entre os pedidos de um
                 item (pagina da pesquisa, processo, documento) e os do seguinte.
             token: JWT do SSO da PDPJ, validado por :meth:`auth`. ``None``
-                carrega a credencial de ``PDPJ_JWT`` ou do cache de
-                :meth:`auth_govbr`; ``""`` e sem nenhuma exigem :meth:`auth`
+                carrega a credencial de ``PDPJ_JWT``, de ``PDPJ_REFRESH`` (que
+                faz um pedido ao SSO para trocá-lo por um access token) ou do
+                cache de :meth:`auth_govbr`, nessa ordem; ``""`` e sem nenhuma
+                exigem :meth:`auth`
                 antes das consultas.
             politica: Ajustes por campo dos perfis ``"listagem"`` e
                 ``"documento"``, como ``{"documento": {"timeout": 20}}``. O

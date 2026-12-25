@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any, ClassVar
 
 import requests
@@ -13,10 +14,14 @@ from .cache import apagar_cache, carregar_credencial_cache, carregar_credencial_
 from .credencial import CredencialPdpj
 from .login import obter_credencial_govbr
 from .offline import TokenOfflineError, pedir_token_offline
-from .renovacao import AuthPdpj, revogar
+from .renovacao import AuthPdpj, ErroSsoPdpj, renovar, revogar
 from .schemas import InputAuthGovbrBase
 
 logger = logging.getLogger(__name__)
+
+# Variavel com o refresh token offline de ``auth_govbr(manter_login=True)``, para a maquina
+# que nao tem o cache (outro computador, servidor, CI).
+NOME_ENV_REFRESH = "PDPJ_REFRESH"
 
 
 class PdpjSsoMixin:
@@ -40,7 +45,8 @@ class PdpjSsoMixin:
         if not self.token:
             raise RuntimeError(
                 "Autenticacao necessaria. Chame auth_govbr() para entrar pelo gov.br, auth(token) "
-                "com um JWT ja obtido, ou defina a variavel de ambiente PDPJ_JWT."
+                "com um JWT ja obtido, ou defina a variavel de ambiente PDPJ_JWT (token de acesso) ou "
+                "PDPJ_REFRESH (token de renovacao de auth_govbr(manter_login=True))."
             )
 
     def _instalar_credencial(self, credencial: CredencialPdpj, *, salvar_renovacao: bool) -> AuthPdpj:
@@ -66,12 +72,18 @@ class PdpjSsoMixin:
         return auth
 
     def _carregar_credencial_padrao(self) -> None:
-        """Autentica com a primeira credencial válida do ambiente ou do cache."""
+        """Autentica com a primeira credencial válida: ``NOMES_ENV_TOKEN``, depois ``PDPJ_REFRESH``, depois o cache."""
         encontrada = carregar_credencial_padrao(self.NOMES_ENV_TOKEN)
-        if encontrada is None:
+        if encontrada is not None and not encontrada[1]:
+            self._instalar_credencial(encontrada[0], salvar_renovacao=False)
             return
-        credencial, veio_do_cache = encontrada
-        self._instalar_credencial(credencial, salvar_renovacao=veio_do_cache)
+        do_refresh = _credencial_do_refresh_no_ambiente()
+        if do_refresh is not None:
+            # A variavel e a fonte: a rotacao fica so na memoria, e o cache nao e gravado nem lido.
+            self._instalar_credencial(do_refresh, salvar_renovacao=False)
+            return
+        if encontrada is not None:
+            self._instalar_credencial(encontrada[0], salvar_renovacao=True)
 
     def auth_govbr(
         self,
@@ -106,7 +118,9 @@ class PdpjSsoMixin:
                 offline, que renova sem prazo até ser revogado por
                 :meth:`sair`, para consultas que duram mais que a sessão do
                 login. Com ``salvar=True``, ele fica no cache: quem copiar o
-                arquivo consulta em seu nome até a revogação. Se o pedido
+                arquivo consulta em seu nome até a revogação. Para usar o
+                login em outra máquina, ponha o ``refresh_token`` do cache na
+                variável de ambiente ``PDPJ_REFRESH``. Se o pedido
                 falhar, o login segue com o token do portal e um aviso.
                 Default ``False``.
             **kwargs: Nenhum parâmetro adicional é aceito.
@@ -170,8 +184,9 @@ class PdpjSsoMixin:
         a revogação, quem tiver uma cópia do cache consulta em seu nome. As
         outras instâncias deixam de renovar o token; o access token já
         emitido pode valer até vencer (até 8 h, no login com
-        ``manter_login=True``). A variável de ambiente ``PDPJ_JWT`` não é
-        mexida.
+        ``manter_login=True``). Encerrada a sessão, o ``PDPJ_REFRESH`` da
+        mesma sessão, em qualquer máquina, também deixa de valer; as
+        variáveis de ambiente não são apagadas.
 
         Returns:
             ``True`` quando o SSO revogou ao menos uma sessão; ``False``
@@ -221,6 +236,23 @@ def _com_token_offline(credencial: CredencialPdpj, cookies_do_sso: list[dict[str
         "chame auth_govbr(manter_login=True)."
     )
     return credencial
+
+
+def _credencial_do_refresh_no_ambiente() -> CredencialPdpj | None:
+    """Troca o refresh token de ``PDPJ_REFRESH`` por um access token; na falha, avisa e devolve ``None``.
+
+    Medido em 25/12/2026: o refresh offline continua renovando depois de trocado por outro, então o
+    mesmo valor serve a várias máquinas e a vários processos. O ``sair()`` encerra a sessão de todos.
+    """
+    valor = os.environ.get(NOME_ENV_REFRESH, "").strip()
+    if not valor:
+        return None
+    try:
+        return renovar(valor)
+    except ErroSsoPdpj as exc:
+        # A mensagem do erro e a do SSO, sem o token.
+        avisar(f"O token de renovacao em {NOME_ENV_REFRESH} nao serviu: {exc} Ele foi ignorado.")
+        return None
 
 
 def _salvar_sem_derrubar(credencial: CredencialPdpj) -> bool:

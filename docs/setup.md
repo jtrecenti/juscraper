@@ -144,6 +144,27 @@ sincronizadas na nuvem e computadores compartilhados podem levá-lo adiante.
 Para não gravar nada no disco, use `auth_govbr(manter_login=True,
 salvar=False)`: o login dura enquanto o programa estiver aberto.
 
+**Em outra máquina.** Um servidor, um segundo computador ou um ambiente sem
+navegador pode usar o mesmo login pela variável de ambiente `PDPJ_REFRESH`.
+Copie para ela o valor do campo `refresh_token` do arquivo
+`~/.config/juscraper/pdpj_token.json` (sem mostrá-lo na tela nem colá-lo em
+conversas: ele vale como a sua senha):
+
+```python
+import json, pathlib
+
+caminho = pathlib.Path.home() / ".config" / "juscraper" / "pdpj_token.json"
+refresh = json.loads(caminho.read_text())["refresh_token"]
+```
+
+Com a variável definida, cada instância nova do JusBR e do PDPJ troca esse
+token por um token de acesso, num pedido ao login do PJe, e segue renovando
+sozinha, sem gravar nada no disco. O mesmo valor serve a várias máquinas ao
+mesmo tempo: numa medição de 25 de dezembro de 2026, o token offline continuou
+renovando depois de trocado por outro. A ordem de leitura é `PDPJ_JWT` (e
+`JUSBR_JWT`, no JusBR), depois `PDPJ_REFRESH`, depois o arquivo. Se o login do
+PJe recusar o valor, um aviso diz o motivo e o juscraper passa ao arquivo.
+
 **Como revogar.** Ao terminar a coleta, chame `sair()`:
 
 ```python
@@ -154,8 +175,11 @@ O `sair()` encerra no login do PJe a sessão do token de renovação desta
 instância e a do cache, e apaga o arquivo. Depois disso, nenhuma instância
 renova mais o token; o token de acesso já emitido pode valer até vencer (até
 8 horas). Se o login do PJe não responder, o `sair()` levanta um erro e
-mantém o arquivo, para você tentar de novo. A variável de ambiente `PDPJ_JWT`
-não é mexida.
+mantém o arquivo, para você tentar de novo. O `sair()` encerra a sessão
+inteira, não só a cópia desta máquina: na medição de 25 de dezembro de 2026,
+os tokens trocados antes, inclusive os de outras cópias, foram todos recusados
+depois dele. O `PDPJ_REFRESH` de todas as máquinas deixa de valer, mas as
+variáveis de ambiente não são apagadas: tire-as você.
 
 ## Portais bloqueados
 

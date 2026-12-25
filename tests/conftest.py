@@ -501,6 +501,7 @@ def _isolamento_do_teste(request, _tmp_da_sessao: Path, _sem_rede_externa):
     with pytest.MonkeyPatch.context() as mp:
         mp.delenv("PDPJ_JWT", raising=False)
         mp.delenv("JUSBR_JWT", raising=False)
+        mp.delenv("PDPJ_REFRESH", raising=False)
         # Caminho único sem mkdir: ``cache.py`` cria os pais ao gravar e trata OSError ao ler.
         mp.setenv("XDG_CONFIG_HOME", str(_tmp_da_sessao / "xdg" / str(next(_CONTADOR_XDG))))
         chromes = _anotar_chromes_dos_tokens(mp)

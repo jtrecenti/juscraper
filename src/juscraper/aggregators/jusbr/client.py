@@ -111,7 +111,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 processo e os do seguinte, e entre os de um documento e os do
                 seguinte (o documento sem arquivo não faz pedido nem espera).
             token: JWT do SSO da PDPJ. ``None`` carrega a credencial de
-                ``PDPJ_JWT``, de ``JUSBR_JWT`` ou do cache de :meth:`auth_govbr`;
+                ``PDPJ_JWT``, de ``JUSBR_JWT``, de ``PDPJ_REFRESH`` (que faz um
+                pedido ao SSO para trocá-lo por um access token) ou do cache de
+                :meth:`auth_govbr`, nessa ordem;
                 sem nenhuma, exige :meth:`auth` antes das consultas.
             politica: Ajustes por campo dos perfis ``"listagem"`` e
                 ``"documento"``, como ``{"documento": {"timeout": 10}}``. Ver
