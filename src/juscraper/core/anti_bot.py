@@ -1,4 +1,4 @@
-"""Cabeçalhos de navegador e detecção do bloqueio dos bot managers da Akamai e do F5.
+"""Cabeçalhos de navegador e detecção do bloqueio da Akamai, do Cloudflare e do F5.
 
 Os portais atrás da Akamai seguram sem resposta, ou bloqueiam, requisições que
 não parecem de navegador. :data:`BROWSER_HEADERS` é o conjunto de cabeçalhos de
@@ -11,6 +11,9 @@ Denied``) inteira: retentar não adianta. :func:`check_bot_challenge` e :func:`g
 :meth:`~juscraper.core.http.HTTPScraper._request_with_retry` e levantam
 :class:`~juscraper.core.exceptions.BotChallengeBlockedError` antes das novas
 tentativas. Um 403 com outro corpo segue como erro HTTP comum.
+
+O desafio do Cloudflare vem marcado num cabeçalho, com qualquer status:
+:func:`conferir_desafio_cloudflare` o reconhece, também no ``on_response``.
 
 O bot manager do F5 (TSPD) desafia com HTTP 200: :func:`conferir_desafio_f5`
 reconhece a página do desafio, também no ``on_response``, e levanta
@@ -112,6 +115,36 @@ def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
             "de instalação do juscraper); se abrir, relate o caso no repositório do juscraper."
         )
         raise BotChallengeBlockedError(tribunal, resp.url, bot_manager="Akamai", mensagem=mensagem)
+
+
+def conferir_desafio_cloudflare(resp: requests.Response, tribunal: str) -> None:
+    """Levanta :class:`BotChallengeBlockedError` no desafio do Cloudflare (``cf-mitigated: challenge``).
+
+    O cabeçalho vale em qualquer status: o desafio já veio com 403 e pode vir com 503.
+
+    Args:
+        resp: Resposta a conferir.
+        tribunal: Sigla usada na mensagem do erro.
+
+    Raises:
+        BotChallengeBlockedError: A resposta é o desafio; o ``cf-ray``, quando
+            presente, vai em ``reference``.
+    """
+    if resp.headers.get("cf-mitigated") != "challenge":
+        return
+    # A saída do desafio não foi conferida em nenhum portal. Em 23/12/2026, o TRF1
+    # desafiou o requests e não o curl_cffi, que o raspador já usa; em 24/12/2026,
+    # o TJPB desafiava a home e não a API, no mesmo IP.
+    ray_id = resp.headers.get("cf-ray")
+    mensagem = (
+        f"O Cloudflare do {tribunal} respondeu com um desafio (HTTP {resp.status_code}) em {resp.url}. "
+        "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
+        "Aguarde alguns minutos ou troque de IP antes de tentar de novo, com sleep_time maior, o que pode "
+        "não bastar enquanto o Cloudflare desafiar essa conexão."
+    )
+    if ray_id:
+        mensagem += f" Ray ID: {ray_id}."
+    raise BotChallengeBlockedError(tribunal, resp.url, reference=ray_id, bot_manager="Cloudflare", mensagem=mensagem)
 
 
 # Marcas da página do desafio em JavaScript do F5 (TSPD), servida com HTTP 200

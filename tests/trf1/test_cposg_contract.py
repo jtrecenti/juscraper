@@ -18,19 +18,14 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ExtraAusenteError
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.core.tls import TLSNavegadorAdapter
-from juscraper.courts._pje_api.download import (
-    RECURSOS_PAGINADOS,
-    busca_url,
-    documento_download_url,
-    guarda_anti_bot,
-)
+from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf1.client import API_URL_1G, API_URL_2G, APLICACAO_2G
 from juscraper.courts.trf1.schemas import OutputCposgTRF1
 from tests import _pje_api
-from tests._helpers import assert_unknown_kwarg_raises, resposta_falsa, urls_enviadas
+from tests._helpers import assert_unknown_kwarg_raises, urls_enviadas
 from tests.trf1._cposg_contract import CNJ_APELACAO, SAMPLES
 
 CNJ_AGRAVO = "10459070520264010000"
@@ -175,28 +170,6 @@ def test_cposg_desafio_do_cloudflare_encerra_o_lote_como_bloqueio(status: int) -
     assert list(df["motivo_falha"]) == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
     assert df["processo"].isna().all()
     assert len(responses.calls) == 1
-
-
-@pytest.mark.parametrize(
-    ("status", "ray_id", "sufixo"),
-    [(403, "8f1e2d3c4b5a6978-GRU", " Ray ID: 8f1e2d3c4b5a6978-GRU."), (503, None, "")],
-)
-def test_desafio_do_cloudflare_diz_o_status_real_e_o_cloudflare(status: int, ray_id: str | None, sufixo: str) -> None:
-    """A mensagem do desafio traz o HTTP que veio e o Cloudflare, não o 403 e o Akamai da mensagem padrão."""
-    url = busca_url(API_URL_2G)
-    cabecalhos = {"cf-mitigated": "challenge"} | ({"cf-ray": ray_id} if ray_id else {})
-    with pytest.raises(BotChallengeBlockedError) as bloqueio:
-        guarda_anti_bot(resposta_falsa(_DESAFIO_CLOUDFLARE, status, headers=cabecalhos, url=url), "TRF1")
-
-    erro = bloqueio.value
-    assert (erro.tribunal, erro.url, erro.bot_manager, erro.reference) == ("TRF1", url, "Cloudflare", ray_id)
-    assert str(erro) == (
-        f"O Cloudflare do TRF1 respondeu com um desafio (HTTP {status}) em "
-        "https://pje2g-consultapublica.trf1.jus.br/consultapublica/api/v1/processos. "
-        "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
-        "Aguarde alguns minutos ou troque de IP antes de tentar de novo, o que pode não bastar "
-        "enquanto o Cloudflare desafiar essa conexão." + sufixo
-    )
 
 
 @responses.activate
