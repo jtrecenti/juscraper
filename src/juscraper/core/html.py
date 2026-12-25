@@ -58,9 +58,10 @@ from __future__ import annotations
 
 import functools
 import html
+import json
 import re
-from collections.abc import Callable, Iterator
-from typing import TypeVar, cast
+from collections.abc import Callable, Iterator, Mapping
+from typing import Any, TypeVar, cast
 
 import lxml.html
 from cssselect import HTMLTranslator
@@ -296,3 +297,24 @@ def remover_elemento(node: HtmlElement) -> None:
         else:
             parent.text = (parent.text or "") + node.tail
     parent.remove(node)
+
+
+def anexar_json(pagina: str, id_do_script: str, valores: Mapping[str, object]) -> str:
+    """``pagina`` com ``valores`` num ``script`` no fim, que :func:`ler_json_anexado` lê.
+
+    Guarda na própria página o que o download obteve fora dela: a página
+    continua uma string, e a retomada grava a tabela já completa.
+    """
+    # ``<\/`` mantém o JSON válido e impede que um texto com ``</script>`` feche o elemento.
+    dados = json.dumps(valores, ensure_ascii=False).replace("</", "<\\/")
+    return f'{pagina}<script type="application/json" id="{id_do_script}">{dados}</script>'
+
+
+def ler_json_anexado(pagina: str, id_do_script: str) -> dict[str, Any] | None:
+    """O que :func:`anexar_json` pôs em ``pagina``, de um ou mais ``script``; ``None`` sem nenhum."""
+    # Lido no texto, e não no HTML montado, que descarta o que vem depois do ``</html>``.
+    padrao = rf'<script type="application/json" id="{re.escape(id_do_script)}">(.*?)</script>'
+    scripts = re.findall(padrao, pagina, re.DOTALL)
+    if not scripts:
+        return None
+    return {chave: valor for script in scripts for chave, valor in json.loads(script).items()}

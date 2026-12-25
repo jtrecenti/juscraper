@@ -13,8 +13,9 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import anexar_json
 from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL, ler_textos
-from juscraper.courts.tjpr.parse import ID_DOS_TEXTOS, anotar, cjsg_parse
+from juscraper.courts.tjpr.parse import ID_DOS_TEXTOS, cjsg_parse
 from tests._helpers import load_sample
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 from tests.tjpr._inteiro_teor_contract import (
@@ -177,7 +178,7 @@ def test_decisao_publicada_sem_texto_sai_none_sem_aviso():
     html = load_sample("tjpr", PAGINA_1)
     ids = cjsg_parse([html])["id_documento"]
 
-    df = cjsg_parse([anotar(html, ID_DOS_TEXTOS, dict.fromkeys(ids, ""))])
+    df = cjsg_parse([anexar_json(html, ID_DOS_TEXTOS, dict.fromkeys(ids, ""))])
 
     assert df["inteiro_teor"].isna().all()
 
