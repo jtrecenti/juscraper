@@ -5,7 +5,8 @@ import re
 
 import responses
 
-from tests._helpers import load_sample_bytes
+from juscraper.common.cnj import clean_cnj
+from tests._helpers import corpo_form_enviado, load_sample_bytes
 
 GET_URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
 POST_URL = "https://eproc1g.trf6.jus.br/eproc/externo_controlador.php"
@@ -21,6 +22,12 @@ def form(sample: str = "cpopg/form_initial.html") -> None:
 def busca(sample: str) -> None:
     """Registra uma resposta ao POST da busca, a partir de um sample."""
     responses.add(responses.POST, POST_URL, body=load_sample_bytes("trf6", sample))
+
+
+def buscados() -> list[str]:
+    """Os CNJs pedidos à busca, na ordem."""
+    corpos = [corpo_form_enviado(chamada.request) for chamada in responses.calls]
+    return [clean_cnj(corpo["txtNumProcesso"]) for corpo in corpos if "txtNumProcesso" in corpo]
 
 
 def detalhe(sample: str) -> str:
