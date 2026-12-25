@@ -3,12 +3,24 @@
 O ``cpopg`` lê assim as petições diversas, os incidentes, as audiências, o
 histórico de classes e os dados da delegacia; o ``cposg`` do TJSP, o histórico
 de classes. Onde a página tem um ``id`` (ou âncora) estável junto da tabela,
-ele vem antes do título, que fica como alternativa.
+ele vem antes do título, que fica como alternativa. Os julgamentos do 2º grau,
+que o ``cposg`` do TJSP e o acórdão por processo leem, ficam em
+:func:`julgamentos_do_processo`.
 
 Adaptado de ``tabela_da_secao`` (``etapa3_ler.py``) do
 `tjsp-criminal <https://github.com/thaislimaf/tjsp-criminal>`_, de Thaís Lima.
 """
+from typing import NamedTuple
+
 from ...core.html import HtmlElement, css_first, element_text, find_parent
+
+
+class Julgamento(NamedTuple):
+    """Uma linha da tabela "Julgamentos" da página do processo de 2º grau, com o texto de cada coluna."""
+
+    data: str
+    situacao: str
+    decisao: str
 
 
 def tabela_da_secao(doc: HtmlElement, titulo: str) -> HtmlElement | None:
@@ -88,3 +100,15 @@ def tabela_da_delegacia(doc: HtmlElement) -> HtmlElement | None:
     corpo = css_first(doc, 'tbody#dadosDaDelegacia')
     tabela = find_parent(corpo, 'table') if corpo is not None else None
     return tabela if tabela is not None else tabela_da_secao(doc, 'Dados da delegacia')
+
+
+def julgamentos_do_processo(doc: HtmlElement) -> list[Julgamento]:
+    """As linhas da tabela "Julgamentos", na ordem da página; ``[]`` no processo ainda não julgado.
+
+    São as de três células depois do cabeçalho ("Situação do julgamento"), que
+    a página põe numa tabela à parte. Entram também as de pauta ("Adiado",
+    "Retirado de pauta").
+    """
+    linhas = doc.xpath('(//td[normalize-space() = "Situação do julgamento"])[1]/following::tr[count(td) = 3]')
+    textos = ([element_text(celula, strip=True) for celula in linha.iterchildren('td')] for linha in linhas)
+    return [Julgamento(*celulas) for celulas in textos if celulas[0]]

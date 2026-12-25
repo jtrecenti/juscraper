@@ -1,4 +1,7 @@
 """Integration tests for the TJPB scraper."""
+from pathlib import Path
+
+import pandas as pd
 import pytest
 
 from juscraper.courts.tjpb.client import TJPBScraper
@@ -15,7 +18,7 @@ class TestCJSGTJPB(CJSGComum):
     """Tests for cjsg of TJPB."""
 
     raspador = TJPBScraper
-    colunas_minimas = ("processo", "ementa")
+    colunas_minimas = ("processo", "ementa", "id_documento")
 
     def test_filtro_numero_processo(self, scraper: TJPBScraper) -> None:
         """A busca com ``numero_processo`` traz só esse processo.
@@ -53,3 +56,13 @@ class TestCJSGTJPB(CJSGComum):
         """``decisoes=True`` traz só as decisões monocráticas (140 de 744 em "dano moral", 17/12/2026)."""
         com = scraper.cjsg_download(TERMO, paginas=1, decisoes=True)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+
+    def test_baixar_acordaos(self, scraper: TJPBScraper, tmp_path: Path) -> None:
+        """O inteiro teor de um acórdão da busca e o de uma monocrática, da busca com ``decisoes``."""
+        acordao = scraper.cjsg(TERMO, paginas=1).head(1)
+        caminho = scraper.baixar_acordao(acordao["id_documento"].iloc[0], diretorio=tmp_path)
+        monocratica = scraper.cjsg(TERMO, paginas=1, decisoes=True).head(1)
+        baixados = scraper.baixar_acordaos(pd.concat([acordao, monocratica], ignore_index=True), diretorio=tmp_path)
+        assert baixados["motivo_falha"].isna().all()
+        assert baixados["caminho_acordao"].iloc[0] == caminho
+        assert all(Path(arquivo).stat().st_size > 1000 for arquivo in baixados["caminho_acordao"])
