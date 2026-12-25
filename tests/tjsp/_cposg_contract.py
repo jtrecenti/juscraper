@@ -102,3 +102,15 @@ def _registrar_busca_sem_informacoes():
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher({"dePesquisaNuUnificado": CNJ_SEM_INFORMACOES}, strict_match=False)],
     )
+
+
+def registrar_busca_do_cposg(cnj: str, corpo: str | bytes) -> None:
+    """A página inicial e o ``search.do`` de ``cnj`` no 2º grau respondendo com ``corpo``."""
+    responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body="", status=200)
+    responses.add(
+        responses.GET,
+        f"{ESAJ}/cposg/search.do",
+        body=corpo,
+        content_type="text/html; charset=utf-8",
+        match=[query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
+    )

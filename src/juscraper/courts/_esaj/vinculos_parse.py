@@ -8,9 +8,10 @@ incidentes...").
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, TypeVar
 
 import pandas as pd
 
@@ -29,30 +30,48 @@ _INCIDENTES = "Incidentes, ações incidentais, recursos e execuções de senten
 _APENSOS = "Apensos, Entranhados e Unificados"
 _COLUNAS_DOS_APENSOS = ("file_path", "numero", "classe", "apensamento", "motivo")
 
+RESULTADO_DA_BUSCA = "Resultado da busca pelo número"
+"""A ``relacao`` do processo que a busca do número lista, nos dois graus."""
+
 _Vinculos = list[dict[str, Any]]
+_T = TypeVar("_T")
 
 
-def vinculos_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str], tribunal: str) -> pd.DataFrame:
+def vinculos_do_processo(
+    arquivos: list[Path],
+    sem_arquivo: dict[str, str],
+    tribunal: str,
+    fonte: str = "cpopg",
+    linhas_das_paginas: Callable[[list[Path], dict[str, Any]], list[dict[str, Any]]] | None = None,
+) -> pd.DataFrame:
     """A tabela de vínculos de um processo, das páginas dele ou de ``{CNJ: motivo}`` do que não foi baixado.
 
     A página que o parser recusa vira uma linha ``nao_informado`` com ``resposta_inesperada``, ao lado do que as
-    outras páginas do mesmo número trouxeram.
+    outras páginas do mesmo número trouxeram. ``linhas_das_paginas`` lê as páginas de outra ``fonte`` (o ``cposg``
+    do TJSP), com as colunas da consulta; sem ele, a leitura é a do ``cpopg``.
     """
-    consulta = {"tribunal": tribunal, "fonte": "cpopg"}
+    consulta = {"tribunal": tribunal, "fonte": fonte}
     linhas = [
         linha_sem_informacao({"id_cnj": numero_da_chave(chave), **consulta}, motivo)
         for chave, motivo in sem_arquivo.items()
     ]
     if arquivos:
-        linhas += _linhas_das_paginas(arquivos, {"id_cnj": cnj_da_pasta(arquivos[0]), **consulta})
+        ler = linhas_das_paginas or _linhas_das_paginas
+        linhas += ler(arquivos, {"id_cnj": cnj_da_pasta(arquivos[0]), **consulta})
     return tabela_de_vinculos(linhas, DATA_AUSENTE)
+
+
+def ler_paginas(arquivos: list[Path], ler: Callable[[Path], _T]) -> tuple[list[_T], bool]:
+    """O que ``ler`` tira de cada página e se alguma foi recusada, o que sai também no log."""
+    paginas, recusadas = ler_arquivos(arquivos, ler)
+    for arquivo, erro in recusadas:
+        logger.warning("Página %s não lida: %s", arquivo.name, erro)
+    return paginas, bool(recusadas)
 
 
 def _linhas_das_paginas(arquivos: list[Path], consulta: dict[str, Any]) -> list[dict[str, Any]]:
     """As linhas das páginas que a busca de um número trouxe: a do processo e as que a busca lista com ele."""
-    paginas, recusadas = ler_arquivos(arquivos, partial(_ler_pagina, id_cnj=consulta["id_cnj"]))
-    for arquivo, erro in recusadas:
-        logger.warning("Página %s não lida: %s", arquivo.name, erro)
+    paginas, recusadas = ler_paginas(arquivos, partial(_ler_pagina, id_cnj=consulta["id_cnj"]))
     falhas = []
     # Se a busca só listou processos de outro CNJ, não se sabe o que a página do número pedido diz.
     if recusadas or all(pagina.de_outro for pagina in paginas):
@@ -81,7 +100,7 @@ def _ler_pagina(arquivo: Path, id_cnj: str | None) -> _Pagina:
         return _Pagina([outro], declara_que_nao_ha=False, de_outro=True)
     # A página do incidente numerado, de mesmo CNJ, aponta o próprio processo pedido.
     links = css_select(doc, "a.processoPrinc, a.processoPaiApenso")
-    pedido = {codigo_do_link(link) for link in links if _cnj(element_text(link)) == id_cnj} - {None}
+    pedido = {codigo_do_link(link) for link in links if cnj_do_texto(element_text(link)) == id_cnj} - {None}
     vinculos = [v for v in _vinculos_da_pagina(doc, dados, id_cnj) if v.get("id_vinculado") not in pedido]
     return _Pagina(vinculos, declara_que_nao_ha=not vinculos and _declara_que_nao_ha(doc))
 
@@ -90,17 +109,17 @@ def _outro_processo(
     doc: HtmlElement, dados: dict[str, Any], arquivo: Path, id_cnj: str | None
 ) -> dict[str, Any] | None:
     """O vínculo com o processo de outro CNJ que a busca do número listou; ``None`` na página do próprio número."""
-    numero = _outro_cnj(dados["processo"], id_cnj)
+    numero = outro_cnj(dados["processo"], id_cnj)
     if numero is None:
         return None
-    principais = {_cnj(element_text(link)) for link in css_select(doc, "a.processoPrinc")}
+    principais = {cnj_do_texto(element_text(link)) for link in css_select(doc, "a.processoPrinc")}
     return {
         "sentido": "derivado" if id_cnj in principais else "relacionado",
         "processo_vinculado": numero,
         # O nome do arquivo é ``<cnj limpo>_<processo.codigo>.html``.
         "id_vinculado": arquivo.stem.partition("_")[2] or None,
         "classe": dados["classe"],
-        "relacao": "Resultado da busca pelo número",
+        "relacao": RESULTADO_DA_BUSCA,
     }
 
 
@@ -112,7 +131,7 @@ def _vinculos_da_pagina(doc: HtmlElement, dados: dict[str, Any], id_cnj: str | N
         *(
             {
                 "sentido": "derivado",
-                "processo_vinculado": _outro_cnj(incidente["id_incidente"], id_cnj),
+                "processo_vinculado": outro_cnj(incidente["id_incidente"], id_cnj),
                 "id_vinculado": incidente["cd_incidente"],
                 "classe": incidente["classe"],
                 "relacao": _INCIDENTES,
@@ -129,7 +148,7 @@ def _do_cabecalho(doc: HtmlElement, seletor: str, sentido: str, relacao: str, id
     """O processo do link do cabeçalho, menos na página do incidente numerado, que tem o mesmo CNJ dele."""
     vinculos = []
     for link in css_select(doc, seletor):
-        numero = _outro_cnj(element_text(link), id_cnj)
+        numero = outro_cnj(element_text(link), id_cnj)
         if numero is not None:
             vinculos.append({
                 "sentido": sentido,
@@ -146,7 +165,7 @@ def _apensos(doc: HtmlElement, path: str, id_cnj: str | None) -> _Vinculos:
     return [
         {
             "sentido": "relacionado",
-            "processo_vinculado": _outro_cnj(apenso.get("numero"), id_cnj),
+            "processo_vinculado": outro_cnj(apenso.get("numero"), id_cnj),
             "id_vinculado": codigo_do_link(css_first(linha, "a.processoApensado")),
             "classe": apenso.get("classe") or None,
             "relacao": _APENSOS,
@@ -170,14 +189,15 @@ def _relacionados_do_cabecalho(dados: dict[str, Any], id_cnj: str | None) -> _Vi
     ]
 
 
-def _cnj(texto: str | None) -> str | None:
+def cnj_do_texto(texto: str | None) -> str | None:
+    """O primeiro CNJ formatado de ``texto``, ou ``None``."""
     numero = CNJ_FORMATADO_RE.search(texto or "")
     return numero.group(0) if numero is not None else None
 
 
-def _outro_cnj(texto: str | None, id_cnj: str | None) -> str | None:
+def outro_cnj(texto: str | None, id_cnj: str | None) -> str | None:
     """O CNJ de ``texto``, ou ``None`` sem ele e quando é o do próprio processo."""
-    numero = _cnj(texto)
+    numero = cnj_do_texto(texto)
     return numero if numero != id_cnj else None
 
 
@@ -187,10 +207,11 @@ def _declara_que_nao_ha(doc: HtmlElement) -> bool:
     A seção que falta não conta como declaração.
     """
     apensos = tabela_da_secao(doc, "Apensos")
-    return _diz_nao_ha(tabela_da_secao(doc, "Incidentes")) and (apensos is None or _diz_nao_ha(apensos))
+    return diz_que_nao_ha(tabela_da_secao(doc, "Incidentes")) and (apensos is None or diz_que_nao_ha(apensos))
 
 
-def _diz_nao_ha(tabela: HtmlElement | None) -> bool:
+def diz_que_nao_ha(tabela: HtmlElement | None) -> bool:
+    """Se a tabela da seção traz a frase "Não há ..." no lugar das linhas; a seção que falta não diz nada."""
     if tabela is None:
         return False
     return any(celulas[0].startswith("Não há") for celulas, _ in linhas_da_tabela(tabela) if len(celulas) == 1)

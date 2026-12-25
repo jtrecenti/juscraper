@@ -328,7 +328,8 @@ class EsajCpopgScraper(EsajSearchScraper):
 
         Lê o que a página de 1º grau do processo aponta, com os mesmos pedidos do
         :meth:`cpopg` sem as movimentações. Nada é inferido por partes ou assunto.
-        A apelação e o agravo de instrumento não costumam aparecer nela: a
+        O 2º grau não é consultado, e a apelação e o agravo de instrumento não
+        costumam aparecer na página de 1º: a
         página pode dizer que não há recursos quando há. Segue um nível só:
         para os vínculos do processo encontrado, chame de novo com o número dele.
 
@@ -375,34 +376,46 @@ class EsajCpopgScraper(EsajSearchScraper):
             >>> df[["processo_vinculado", "sentido", "tipo"]]
         """
         inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
-        # Os vínculos estão na página do processo; as movimentações custariam pedidos a mais.
-        consulta = InputCPOPGDownloadEsaj(id_cnj=inp.processos, baixar_movimentacoes=False)
-        ler = functools.partial(vinculos_do_processo, tribunal=self.TRIBUNAL_NAME)
-        if inp.retomada is None:
-            tabela = self._vinculos_sem_retomada(consulta, ler)
-        else:
-            def baixar(raiz: str, retomada: Retomada | None) -> object:
-                na_retomada = None if retomada is None else NaRetomada(retomada, ler)
-                return self._baixar_cpopg(consulta, raiz, na_retomada=na_retomada)
-
-            tabela = tabela_da_retomada(
-                self._na_retomada(inp, self.download_path, "vinculos", baixar),
-                lambda _: tabela_de_vinculos([]), tribunal=self.TRIBUNAL_NAME, metodo="vinculos",
-            )
+        tabela = self._vinculos_do_cpopg(inp)
         avisar_falhas_da_pasta(tabela, "id_cnj", self._rotulo("vinculos"), "Eles saem com situacao nao_informado")
         return tabela
 
-    def _vinculos_sem_retomada(
-        self, consulta: InputCPOPGDownloadEsaj, ler: Callable[[list[Path], dict[str, str]], pd.DataFrame],
+    def _vinculos_do_cpopg(self, inp: InputVinculos) -> pd.DataFrame:
+        """A tabela do :meth:`vinculos` com o que as páginas de 1º grau apontam, sem o aviso das falhas."""
+        # Os vínculos estão na página do processo; as movimentações custariam pedidos a mais.
+        consulta = InputCPOPGDownloadEsaj(id_cnj=inp.processos, baixar_movimentacoes=False)
+        return self._vinculos_do_grau(
+            inp, "cpopg", functools.partial(vinculos_do_processo, tribunal=self.TRIBUNAL_NAME),
+            lambda pasta, na_retomada: self._baixar_cpopg(consulta, pasta, na_retomada=na_retomada),
+        )
+
+    def _vinculos_do_grau(
+        self,
+        inp: InputVinculos,
+        grau: Literal["cpopg", "cposg"],
+        ler: Callable[[list[Path], dict[str, str]], pd.DataFrame],
+        baixar: Callable[[str, NaRetomada | None], dict[str, str]],
     ) -> pd.DataFrame:
-        """A tabela do :meth:`vinculos` com as páginas numa pasta da chamada, apagada ao fim."""
-        if not consulta.id_cnj:
+        """A tabela dos vínculos de uma das consultas, com as páginas numa pasta da chamada, apagada ao fim.
+
+        ``baixar(pasta, na_retomada)`` grava as páginas em ``<pasta>/<grau>`` e devolve os motivos dos números
+        sem página, e ``ler`` dá a tabela de um número. Com ``inp.retomada``, a tabela é a da pasta dela.
+        """
+        if inp.retomada is not None:
+            def baixar_na_pasta(raiz: str, retomada: Retomada | None) -> object:
+                return baixar(raiz, None if retomada is None else NaRetomada(retomada, ler))
+
+            return tabela_da_retomada(
+                self._na_retomada(inp, self.download_path, "vinculos", baixar_na_pasta),
+                lambda _: tabela_de_vinculos([]), tribunal=self.TRIBUNAL_NAME, metodo="vinculos",
+            )
+        if not inp.processos:
             return tabela_de_vinculos([])
         with pasta_da_chamada(self.download_path, "vinculos_composto") as pasta:
-            falhas = self._baixar_cpopg(consulta, str(pasta))
+            falhas = baixar(str(pasta), None)
             tabelas = [
-                ler(*arquivos_do_processo(pasta / "cpopg", numero, falhas.get(chave_do_registro(numero))))
-                for numero in cnjs_unicos(consulta.id_cnj)
+                ler(*arquivos_do_processo(pasta / grau, numero, falhas.get(chave_do_registro(numero))))
+                for numero in cnjs_unicos(inp.processos)
             ]
         shutil.rmtree(pasta)
         return juntar_tabelas(tabelas, tabela_de_vinculos([]))

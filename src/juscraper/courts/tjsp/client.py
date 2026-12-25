@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Iterable, Mapping
+from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast, overload
@@ -10,8 +11,11 @@ from typing import Any, ClassVar, Literal, cast, overload
 import numpy as np
 import pandas as pd
 
+from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
+from ...schemas import InputVinculos
 from ...utils.consulta_padrao import Padronizar
+from ...utils.pagination import e_pasta_de_retomada
 from ...utils.pagination.retomada import (
     Retomada,
     recusar_diretorio_com_retomada,
@@ -31,14 +35,16 @@ from .._esaj.falhas_processo import (
 from .._esaj.forms import campos_comuns_cjsg
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
+from .._esaj.vinculos_parse import vinculos_do_processo
 from .cposg_download import baixar_cposg
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
 from .eproc.parse import Endpoint
-from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
+from .eproc.raspador import ChamadaPublica, EprocTJSPMixin, subpasta
 from .exceptions import QueryTooLongError
 from .padrao import padronizar_cposg
 from .schemas import InputCJPGTJSP, InputCJSGTJSP, InputCPOSGTJSP
+from .vinculos_cposg import falhas_dos_graus, juntar_graus, linhas_das_paginas
 
 HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
     **HEADERS_DO_ESAJ,
@@ -650,9 +656,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         )
         return falhas
 
-    def _baixar_cposg(self, ids: list, pasta: str, *, na_retomada: NaRetomada | None = None) -> dict[str, str]:
+    def _baixar_cposg(
+        self, ids: list, pasta: str, *, na_retomada: NaRetomada | None = None, baixar_movimentacoes: bool = True,
+    ) -> dict[str, str]:
         """Download do cposg sem o aviso, que fica com quem chama: ``cposg_download`` ou o parse do ``cposg``."""
-        return baixar_cposg(self, ids, pasta, na_retomada=na_retomada)
+        return baixar_cposg(self, ids, pasta, na_retomada=na_retomada, baixar_movimentacoes=baixar_movimentacoes)
 
     def _cposg_na_retomada(self, inp: InputCPOSGTJSP, motivos: dict[str, str] | None = None) -> str:
         """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo.
@@ -698,6 +706,109 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             tribunal=self.TRIBUNAL_NAME,
             metodo="cposg",
         )
+
+    # --- vinculos -------------------------------------------------------
+
+    def vinculos(
+        self,
+        processos: str | Iterable[str],
+        *,
+        retomada: str | Path | None = None,
+    ) -> pd.DataFrame:
+        """Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos.
+
+        Consulta cada número nos dois graus, e ``fonte`` diz de qual veio a
+        linha: a página de 1º grau (``cpopg``) traz os cumprimentos de sentença
+        e os incidentes; a de 2º grau (``cposg``), a apelação, que tem o mesmo
+        número, o agravo de instrumento, que tem número próprio, e, a partir do
+        agravo, o processo principal. Nada é inferido por partes ou assunto.
+        Segue um nível só: os embargos de declaração de um agravo saem quando o
+        número pedido é o do agravo. As movimentações não são baixadas.
+
+        Args:
+            processos: Número CNJ ou coleção deles, como no :meth:`cpopg`.
+            retomada: Pasta da coleta retomável, como no :meth:`cpopg`, com uma
+                subpasta por consulta, ``cpopg`` e ``cposg``: a chamada
+                repetida consulta de novo só o grau que falhou.
+
+        Raises:
+            TypeError: Quando ``processos`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
+            pydantic.ValidationError: Quando o número solto é inválido, antes
+                de qualquer pedido.
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
+                corrompida, tem arquivos alheios ou é usada por outra
+                execução. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando a coleta para com
+                processo gravado; ``.resultado`` traz a tabela da pasta.
+
+        Returns:
+            Uma linha por vínculo em cada ``fonte``, na ordem de ``processos``;
+                a consulta sem vínculo sai numa linha só, e todo número pedido
+                aparece nas duas. ``situacao`` é ``vinculado``;
+                ``sem_vinculo``, quando a página declara que não há, o que
+                vale só para a consulta de ``fonte`` (a de 1º grau pode dizer
+                que não há recursos quando a de 2º traz o agravo); ou
+                ``nao_informado``, quando a consulta não respondeu ou não tem o
+                número (o motivo fica em ``motivo_falha``) ou a página não traz
+                a seção. O número que só um dos graus tem sai no outro com
+                ``nao_encontrado``: no ``cposg``, a consulta pública não mostra
+                recurso, que pode não existir ou estar em segredo de justiça.
+                ``sentido`` é o que o outro processo é para o pedido:
+                ``derivado``, ``principal`` ou ``relacionado``, quando a página
+                não diz qual é o principal. ``tipo`` é ``cumprimento``,
+                ``recurso`` ou ``outro``, só pelo nome da classe.
+                ``processo_vinculado`` é o número do outro processo: o mesmo do
+                pedido na apelação; o antigo, sem o formato CNJ, quando a página
+                de 2º grau só traz esse ("533.01.2009.010301-0"); vazio no
+                incidente numerado ("Embargos de Declaração Cível - 50000").
+                O código do eSAJ em ``id_vinculado`` separa os processos de
+                mesmo número. ``classe``, ``relacao`` (o lugar da página) e
+                ``data`` (a do recebimento ou do apensamento) são os da página.
+                O processo citado em mais de um lugar da mesma fonte sai uma
+                vez; o citado nas duas, uma em cada. As falhas saem também num
+                ``UserWarning``, menos o ``nao_encontrado`` num grau só.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> df = tjsp.vinculos("0016674-44.2023.8.26.0100")
+            >>> df[["fonte", "situacao", "processo_vinculado", "classe"]]
+        """
+        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        if inp.retomada is not None and e_pasta_de_retomada(inp.retomada):
+            raise PastaRecusadaError(
+                f"A pasta de retomada {inp.retomada} guarda outra coleta. O vinculos do TJSP usa as subpastas 'cpopg' "
+                "e 'cposg'; use outra pasta. Nada foi apagado."
+            )
+        cpopg = self._vinculos_do_cpopg(_na_subpasta(inp, "cpopg"))
+        try:
+            cposg = self._vinculos_do_cposg(_na_subpasta(inp, "cposg"))
+        except ColetaParcialError as erro:
+            erro.ajustar_resultado(lambda linhas: juntar_graus(inp.processos, cpopg, linhas))
+            raise
+        tabela = juntar_graus(inp.processos, cpopg, cposg)
+        avisar_falhas_de_processo(
+            falhas_dos_graus(tabela), [], self._rotulo("vinculos"), "Eles saem com situacao nao_informado",
+        )
+        return tabela
+
+    def _vinculos_do_cposg(self, inp: InputVinculos) -> pd.DataFrame:
+        """A tabela do :meth:`vinculos` com o que a consulta de 2º grau traz."""
+        return self._vinculos_do_grau(
+            inp, "cposg",
+            partial(
+                vinculos_do_processo, tribunal=self.TRIBUNAL_NAME, fonte="cposg", linhas_das_paginas=linhas_das_paginas,
+            ),
+            lambda pasta, na_retomada: self._baixar_cposg(
+                inp.processos, pasta, na_retomada=na_retomada, baixar_movimentacoes=False,
+            ),
+        )
+
+
+def _na_subpasta(inp: InputVinculos, grau: str) -> InputVinculos:
+    """A entrada do ``vinculos`` com a ``retomada`` na subpasta do ``grau``."""
+    return inp.model_copy(update={"retomada": subpasta(inp.retomada, grau)})
 
 
 __all__ = ["QueryTooLongError", "TJSPScraper"]
