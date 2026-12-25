@@ -131,7 +131,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 portal no lugar da busca, sai a subclasse ``BuscaRecusadaError``.
 
         Returns:
-            Uma linha por decisão. ``ementa`` e ``texto`` trazem o mesmo
+            Uma linha por decisão. ``processo`` sai no formato CNJ, também nas
+                decisões antigas, que o portal mostra com ponto no lugar do
+                hífen; sem número reconhecível, sai ``None``, com
+                ``UserWarning``. ``ementa`` e ``texto`` trazem o mesmo
                 texto, a ementa que a página mostra; ``data_julgamento`` vem
                 do "Julgado em" da página; ``id_arquivo`` é o do inteiro
                 teor, que :meth:`baixar_acordaos` baixa em PDF.

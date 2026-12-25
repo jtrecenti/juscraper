@@ -1,6 +1,7 @@
 """Raspador do Tribunal de Justiça da Paraíba (TJPB)."""
 from collections.abc import Mapping
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -9,6 +10,7 @@ import pandas as pd
 import requests
 
 from juscraper.common.datas import ler_data_usuario
+from juscraper.core.anti_bot import conferir_desafio_cloudflare
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
@@ -25,7 +27,7 @@ from .acordao import (
     nome_do_arquivo,
     url_do_documento,
 )
-from .download import cjsg_download_manager, conferir_bloqueio
+from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJPB, InputCJSGTJPB
 
@@ -96,7 +98,7 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         self.set_download_path(download_path)
 
     def _request_with_retry(self, method: str, url: str, **kwargs: Any) -> requests.Response:
-        kwargs.setdefault("on_response", conferir_bloqueio)
+        kwargs.setdefault("on_response", partial(conferir_desafio_cloudflare, tribunal="TJPB"))
         return super()._request_with_retry(method, url, **kwargs)
 
     def cjsg(

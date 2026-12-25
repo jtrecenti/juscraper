@@ -7,6 +7,7 @@ token, na mesma sessão. A recusa (``recusada.html``) traz o aviso "O sistema
 de proteção identificou um comportamento incomum" e é tentada de novo com
 outro token. O corpo vai em ISO-8859-1, a codificação da página.
 """
+import re
 from datetime import date
 
 import pytest
@@ -20,7 +21,7 @@ from juscraper.courts.tjgo.parse import _split_blocks, cjsg_parse
 from juscraper.courts.tjgo.schemas import OutputCJSGTJGO
 from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, recusou
 from juscraper.schemas import OutputCJSGBase
-from tests._helpers import corpo_enviado, ler_html, load_sample_bytes, trocar_o_chrome_dos_tokens
+from tests._helpers import corpo_enviado, ler_html, load_sample_bytes, trocar, trocar_o_chrome_dos_tokens, trocar_todas
 from tests.fixtures.capture.tjgo import PESQUISA_DE_UM_RESULTADO
 from tests.tjgo._helpers import formularios, paginas_pedidas, responder, tokens_enviados
 
@@ -29,6 +30,7 @@ pytestmark = pytest.mark.usefixtures("pausas", "tokens")
 CJSG_FIELDS = {"processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto", "ementa"}
 PAGINA_1 = "results_normal_page_01.html"
 PAGINA_2 = "results_normal_page_02.html"
+COM_PONTO = "processo_com_ponto.html"
 
 
 def _sample(nome: str) -> str:
@@ -260,6 +262,31 @@ def test_a_primeira_decisao_da_pagina():
     assert primeira["relator"] == "VITOR UMBELINO SOARES JUNIOR - (MAGISTRADO UPJ SEGUNDO GRAU)"
     assert primeira["data_julgamento"] == date(2026, 12, 23)
     assert primeira["texto"].startswith("EMENTA: JUIZADO ESPECIAL CÍVEL.")
+
+
+def test_o_numero_com_ponto_no_lugar_do_hifen_sai_no_formato_cnj():
+    """As decisões de maio de 2020 trazem ``5447441.46.2017.8.09.0051`` no título: ``processo`` saía ``None``."""
+    html = _sample(COM_PONTO)
+    no_portal = re.findall(r"<h4>\s*(\S+?)<", html)
+
+    df = cjsg_parse([html])  # filterwarnings=error
+
+    assert no_portal
+    assert all(re.fullmatch(r"\d{7}\.\d{2}\.\d{4}\.8\.09\.\d{4}", numero) for numero in no_portal)
+    assert list(df["processo"]) == [numero.replace(".", "-", 1) for numero in no_portal]
+
+
+def test_o_processo_nao_sai_de_outro_citado_na_ementa():
+    """Sem número reconhecível no título, a linha sai com ``None`` e aviso, e não com o processo que a ementa cita."""
+    citacao = "Conflito com o 1234567-89.2020.8.09.0051. "
+    sem_numero = trocar_todas(_sample("single_page.html"), "5634584-14.2022.8.09.0146", "S/N")
+    sem_numero = trocar(sem_numero, 'text-align:justify">', f'text-align:justify">{citacao}')
+
+    with pytest.warns(UserWarning, match=r"1 de 1 decisão\(ões\) sem número de processo reconhecível.*id_arquivo \d+"):
+        df = cjsg_parse([sem_numero])
+
+    assert list(df["processo"]) == [None]
+    assert citacao in df["ementa"].iloc[0]
 
 
 def test_o_bloco_comeca_depois_da_tag():

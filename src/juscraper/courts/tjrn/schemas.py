@@ -160,3 +160,4 @@ class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     inteiro_teor: str | None = None
     sistema: str | None = None
     sigiloso: bool | str | None = None
+    id_documento: str | None = None
