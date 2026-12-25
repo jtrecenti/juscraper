@@ -157,7 +157,7 @@ class EprocTJSPMixin(EsajSearchScraper):
             >>> caminho = tjsp.baixar_acordao_eproc(df["id_jurisprudencia"].iloc[0])
         """
         codigo = id_da_linha(id_jurisprudencia)
-        destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
+        destino = Path(diretorio or self.download_path) / "acordaos" / f"{codigo}.html"
         return baixar_arquivo(
             destino,
             lambda: conteudo_do_documento(self._resposta_do_eproc("GET", f"{URL_DO_DOCUMENTO}{codigo}"), codigo),

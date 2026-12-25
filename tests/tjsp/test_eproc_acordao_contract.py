@@ -201,3 +201,11 @@ def test_retomada_pede_so_o_que_faltou(tmp_path):
 
     assert df["motivo_falha"].isna().all()
     assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_busca_do_eproc_sem_resultado_volta_com_as_mesmas_colunas(tmp_path):
+    vazia = _tjsp().baixar_acordaos(tabela(), diretorio=tmp_path)
+
+    assert list(vazia.columns) == [*tabela().columns, "caminho_acordao", "motivo_falha"]
+    assert len(responses.calls) == 0

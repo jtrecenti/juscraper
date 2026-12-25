@@ -12,6 +12,7 @@ from typing import Any, ClassVar, Literal, cast, overload
 import numpy as np
 import pandas as pd
 
+from ...common.celula import texto_da_celula
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...schemas import InputVinculos
@@ -42,7 +43,7 @@ from .._esaj.vinculos_parse import vinculos_do_processo
 from .cposg_download import baixar_cposg
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .duas_consultas import somar_a_segunda, subpasta
-from .eproc.acordao import LOTE_COM_EPROC, e_do_eproc
+from .eproc.acordao import LOTE_COM_EPROC
 from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
 from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
@@ -346,17 +347,24 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             >>> df = tjsp.baixar_acordaos(df, diretorio="acordaos")
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        do_eproc = [e_do_eproc(fonte) for fonte in inp.cjsg.get("fonte", ())]
-        if not any(do_eproc):
+        colunas = set(inp.cjsg.columns)
+
+        def do_eproc(fonte: object) -> bool:
+            return texto_da_celula(fonte) in self.FONTES_FORA_DO_ESAJ
+
+        rotas = {do_eproc(fonte) for fonte in inp.cjsg.get("fonte", ())}
+        if inp.cjsg.empty and "id_jurisprudencia" in colunas and "cd_acordao" not in colunas:
+            rotas = {True}  # a busca do eproc sem resultado
+        if True not in rotas:
             return super().baixar_acordaos(inp.cjsg, inp.diretorio, retomada=inp.retomada)
         lote = LOTE_COM_EPROC
-        if not all(do_eproc):
+        if False in rotas:
             lote = replace(lote, colunas=(*lote.colunas, "cd_acordao", "cd_foro"), opcionais=("fonte",))
         return baixar_em_lote(
             inp.cjsg,
             lambda linha: (
                 self.baixar_acordao_eproc(linha.id_jurisprudencia, inp.diretorio)
-                if e_do_eproc(linha.fonte)
+                if do_eproc(linha.fonte)
                 else self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio)
             ),
             lote,

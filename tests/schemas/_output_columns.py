@@ -42,7 +42,7 @@ from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests import _pje_api
-from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
+from tests.schemas._registro import DOCUMENTOS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
 from tests.tjpr._helpers import add_ementa_completa
 
 TESTS = Path(__file__).resolve().parent.parent
@@ -530,17 +530,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 }
 
 
-#: Download em lote cujo método de um documento não sai de tirar o "s" da segunda palavra.
-_SINGULAR_IRREGULAR = {"baixar_inteiros_teores": "baixar_inteiro_teor"}
-#: Lote que leva cada linha a uma de duas rotas: sem trocar a segunda, o teste pediria os documentos ao portal.
-_SEGUNDA_ROTA = {("tjsp", "baixar_acordaos"): "baixar_acordao_eproc"}
-
-
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
 
-    Só o download de cada documento (``metodo`` com o substantivo no singular:
-    ``baixar_acordaos_por_processo`` vira ``baixar_acordao_por_processo``) é
+    Só o download de cada documento (:data:`~tests.schemas._registro.DOCUMENTOS`) é
     trocado por um caminho fixo: as colunas saem do método público, com a tabela de entrada,
     o caminho e ``motivo_falha``. Página que o ``origem`` lê sem linhas
     (busca vazia, formulário) chega ao lote como tabela ``(0, 0)`` e sai só com essas duas colunas.
@@ -550,9 +543,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame(_parser(tribunal, origem, leitura)(*entrada))
-        verbo, plural, *resto = metodo.split("_")
-        singular = _SINGULAR_IRREGULAR.get(metodo, "_".join([verbo, plural.removesuffix("s"), *resto]))
-        for nome in filter(None, (singular, _SEGUNDA_ROTA.get((tribunal, metodo)))):
+        for nome in DOCUMENTOS:
             setattr(raspador, nome, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote

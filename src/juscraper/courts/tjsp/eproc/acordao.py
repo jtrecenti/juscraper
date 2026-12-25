@@ -69,11 +69,6 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
     )
 
 
-def e_do_eproc(fonte: object) -> bool:
-    """Se a célula ``fonte`` da tabela do ``cjsg`` diz que a linha veio do eproc."""
-    return texto_da_celula(fonte) == "eproc"
-
-
 LOTE_COM_EPROC = DownloadEmLote(
     origem="cjsg",
     colunas=("id_jurisprudencia",),
