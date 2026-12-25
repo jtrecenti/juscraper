@@ -61,7 +61,7 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper
 * **Parâmetros:**
   **raw_pages** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista de [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_download), ou a pasta de `retomada`.
 * **Retorna:**
-  Uma linha por decisão, como em [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg).
+  Uma linha por processo, como em [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg).
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -71,7 +71,11 @@ Busca acórdãos e decisões monocráticas no TJRJ.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas, até a 1.999, a
+    última que o portal entrega. Elas andam pelas decisões
+    encontradas, e não pelos processos: um processo pode estar em
+    mais de uma (na tabela, sai uma vez), e a busca pode ter mais
+    páginas que o total dividido por 10.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjrj) de `InputCJSGTJRJ`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_julgamento_*` e
@@ -83,11 +87,13 @@ Busca acórdãos e decisões monocráticas no TJRJ.
         formulário da `origem` não oferece (como `ano_inicio=2020`
         com `origem="2"`), que o portal responderia com HTTP 500.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Formulário sem `__VIEWSTATE`, página sem
-        `DocumentosConsulta`, primeira sem `TotalDocs`, ou página
-        dentro do total vazia ou repetida.
+        `DocumentosConsulta` ou `ResultConsulta`, primeira sem
+        `TotalDocs`, ou página dentro do total vazia, incompleta ou
+        repetida.
 * **Retorna:**
-  Uma linha por decisão; `cod_documento` é a chave do portal, e
-  : `numero_antigo`, o número anterior ao CNJ. `ementa` não é o
+  Uma linha por processo, com a primeira decisão dele;
+  : `cod_documento` é a chave dela no portal, e
+    `numero_antigo`, o número anterior ao CNJ. `ementa` não é o
     texto inteiro, que [`baixar_acordaos()`](#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) baixa em PDF pela
     coluna `arq_ged`. Ela vem vazia em segredo de justiça
     (`segredo_justica`), em que o portal não oferece o
@@ -99,7 +105,8 @@ Busca acórdãos e decisões monocráticas no TJRJ.
     `data_julgamento`, `data_publicacao`, `ementa` e
     `arq_ged`. A que casou com a busca pode ser outra que não a
     da linha: por isso a busca de 2024 pode trazer um acórdão de
-    2022.
+    2022, e a busca só de acórdãos, uma linha com
+    `tipo_documento` de monocrática.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -277,7 +284,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f1e004aa7a0>
+  - **func** = <function \_int_vira_texto at 0x7fc1d0cb7740>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
 #### *field* origem *: Annotated[Origem, BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt)]* *= '1'*
@@ -285,7 +292,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f1e004aa7a0>
+  - **func** = <function \_int_vira_texto at 0x7fc1d0cb7740>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5]]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
