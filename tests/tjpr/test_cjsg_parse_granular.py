@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 
 import juscraper.core.html as modulo_html
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, completar_pagina
 from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
 from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL
@@ -200,18 +200,22 @@ def test_ementa_que_nao_casa_vem_do_pedido_individual(mocker, criterio):
     "corpo",
     [
         pytest.param(load_sample("tjpr", "cjsg/pagina_intranet.html"), id="pagina-do-portal"),
-        pytest.param("", id="vazia"),
         pytest.param("<div>javax.servlet.ServletException</div>", id="fragmento-html"),
     ],
 )
-def test_resposta_que_nao_e_a_ementa_deixa_a_cortada_com_aviso(mocker, corpo):
-    """A página do portal (menu da intranet) ou a resposta vazia não viram ementa.
+def test_pagina_do_portal_no_lugar_da_ementa_levanta(mocker, corpo):
+    """É falha passageira do portal: a ementa cortada não vai para a ``retomada`` como definitiva.
 
     ``pagina_intranet.html`` é o que ``pesquisa.do?actionType=exibirTextoCompleto``
-    devolvia no lugar da ementa; ``visualizarDecisao.do`` responde vazio a id
-    desconhecido. A ementa fica como a lista a traz, sem texto de erro dentro.
+    devolvia no lugar da ementa.
     """
-    request_fn = _portal(mocker, corpo)
+    with pytest.raises(PaginaInesperadaError, match="'222' trouxe uma página do portal"):
+        completar_pagina(PAGINA_COM_BORDAS, _portal(mocker, corpo), "dano moral")
+
+
+def test_resposta_vazia_deixa_a_ementa_cortada_com_aviso(mocker):
+    """``visualizarDecisao.do`` responde vazio a id desconhecido: a ementa fica como a lista a traz."""
+    request_fn = _portal(mocker, "")
     completada = completar_pagina(PAGINA_COM_BORDAS, request_fn, "dano moral")
 
     with pytest.warns(UserWarning, match=r"1 ementa\(s\) saem cortadas.*São as dos ids 222\."):

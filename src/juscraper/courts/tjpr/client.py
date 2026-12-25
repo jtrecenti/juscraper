@@ -1,6 +1,6 @@
 """Raspador do Tribunal de Justiça do Paraná (TJPR)."""
 
-import functools
+import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
@@ -152,7 +152,8 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
 
         Raises:
             TypeError: ``incluir_corte_idh`` que não é ``bool``.
-            PaginaInesperadaError: HTML que não é página de resultados.
+            PaginaInesperadaError: HTML que não é página de resultados, ou
+                página do portal no lugar de uma ementa.
             BotChallengeBlockedError: O CloudFront do portal bloqueou o pedido
                 de uma ementa da primeira página da lista.
             ColetaParcialError: Um pedido de ementa falhou depois de outras
@@ -162,9 +163,9 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
                 coletada sem a Corte IDH.
         """
         exigir_bool_incluir_corte_idh(incluir_corte_idh)
-        if isinstance(resultados_brutos, list):
+        if not isinstance(resultados_brutos, (str, os.PathLike)):
             resultados_brutos = self._completar_paginas(
-                resultados_brutos, criterio or "", incluir_corte_idh=incluir_corte_idh
+                list(resultados_brutos), criterio or "", incluir_corte_idh=incluir_corte_idh
             )
         return self._ler_paginas(resultados_brutos, incluir_corte_idh=incluir_corte_idh)
 
@@ -173,22 +174,25 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         for html in brutas:  # antes do primeiro pedido
             exigir_pagina(html, PAGINA_DE_RESULTADOS)
         completas: list[str] = []
-        for html in brutas:
-            try:
-                completas.append(completar_pagina(html, self._pedir, criterio, incluir_corte_idh=incluir_corte_idh))
-            except Exception as exc:
-                n = len(completas)
-                levantar_coleta_parcial(
-                    lambda paginas: self._ler_paginas(paginas, incluir_corte_idh=incluir_corte_idh),
-                    completas,
-                    exc,
-                    functools.partial(
-                        "TJPR: a leitura parou na {}ª de {} páginas, ao pedir uma ementa ({}). As anteriores estão, já "
-                        "lidas, no atributo .resultado do erro; para continuar, leia resultados_brutos[{}:].".format,
-                        n + 1, len(brutas), descrever_erro(exc), n,
-                    ),
-                )
-                raise
+        try:
+            # Na falha, ``extend`` já pôs na lista as anteriores.
+            completas.extend(
+                completar_pagina(html, self._pedir, criterio, incluir_corte_idh=incluir_corte_idh) for html in brutas
+            )
+        except Exception as exc:
+            n = len(completas)
+            mensagem = (
+                f"TJPR: a leitura parou na {n + 1}ª de {len(brutas)} páginas, ao pedir uma ementa "
+                f"({descrever_erro(exc)}). As anteriores estão, já lidas, no atributo .resultado do erro; para "
+                f"continuar, leia resultados_brutos[{n}:]."
+            )
+            levantar_coleta_parcial(
+                lambda paginas: self._ler_paginas(paginas, incluir_corte_idh=incluir_corte_idh),
+                completas,
+                exc,
+                lambda: mensagem,
+            )
+            raise
         return completas
 
     def _ler_paginas(
@@ -347,8 +351,8 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         Dois pedidos por linha, na ordem da tabela; a linha cujo arquivo já
         está em ``diretorio`` não faz pedido, e a falha de uma linha não
         interrompe o lote. Para só o texto,
-        ``cjsg(..., incluir_inteiro_teor=True)`` faz um pedido por página de
-        até 50 decisões.
+        ``cjsg(..., incluir_inteiro_teor=True)`` faz 2 pedidos por página
+        de até 50 decisões.
 
         Args:
             cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``.

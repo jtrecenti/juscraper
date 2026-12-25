@@ -13,8 +13,6 @@ TJPR's flow:
    A ``GET ...?actionType=exibirTextoCompleto&idProcesso=...`` per row is
    only the fallback.
 """
-import itertools
-
 import pytest
 import requests
 import responses
@@ -31,7 +29,13 @@ from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import chamadas_para, load_sample, trocar, trocar_todas, url_enviada, urls_enviadas
 from tests.tjpr._cjsg_contract import CJSG_MIN_COLUMNS
-from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
+from tests.tjpr._helpers import (
+    SEARCH_URL,
+    add_busca_que_falha_na_pagina_2,
+    add_ementa_completa,
+    add_home,
+    add_search_page,
+)
 from tests.tjpr._inteiro_teor_contract import add_selecionadas, fim_da_ementa, ids_pedidos, pagina_das_selecionadas
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
@@ -88,7 +92,7 @@ def test_cjsg_decisao_que_vem_sem_o_campo_da_ementa_recua_para_o_individual():
     add_ementa_completa(selecionadas=False)
     add_selecionadas(lambda ids: trocar_todas(pagina_das_selecionadas(ids), 'id="ementa', 'id="outro'))
 
-    with pytest.warns(UserWarning, match="nenhuma das 3 ementas .* casou com a lista"):
+    with pytest.warns(UserWarning, match="3 das 3 ementas .* não casaram com a lista"):
         df = jus.scraper("tjpr").cjsg("quilombola", paginas=1)
 
     assert len([url for url in urls_enviadas() if "exibirTextoCompleto" in url]) == 3
@@ -109,7 +113,7 @@ def test_cjsg_pagina_das_selecionadas_sem_nenhuma_das_pedidas_levanta():
 @responses.activate
 def test_cjsg_parse_que_falha_no_meio_devolve_as_paginas_ja_completadas():
     """Páginas sem as ementas anexadas, como as de uma versão anterior: o bloqueio na 2ª não perde a 1ª."""
-    _so_a_primeira_pagina_passa(403, {"Server": "CloudFront"})
+    add_busca_que_falha_na_pagina_2(403, {"Server": "CloudFront"})
     brutas = [load_sample("tjpr", f"cjsg/results_normal_page_0{n}.html") for n in (1, 2)]
 
     with pytest.raises(ColetaParcialError, match=r"parou na 2ª de 2 páginas.*resultados_brutos\[1:\]") as info:
@@ -117,6 +121,29 @@ def test_cjsg_parse_que_falha_no_meio_devolve_as_paginas_ja_completadas():
 
     assert isinstance(info.value.__cause__, BotChallengeBlockedError)
     assert len(info.value.resultado) == 40
+
+
+@responses.activate
+@pytest.mark.parametrize("sequencia", [tuple, iter])
+def test_cjsg_parse_completa_as_ementas_de_qualquer_sequencia(sequencia):
+    add_selecionadas()
+
+    df = jus.scraper("tjpr").cjsg_parse(sequencia([load_sample("tjpr", "cjsg/results_normal_page_01.html")]))
+
+    assert len(df) == 40
+    assert not df["ementa"].str.contains(r"\.\.\.$").any()
+
+
+@responses.activate
+def test_cjsg_avisa_quando_a_maioria_das_ementas_nao_casa():
+    """Uma que casa não esconde as outras, que voltam a custar um pedido cada."""
+    add_home()
+    add_search_page("quilombola", 1, "cjsg/single_page.html")
+    add_ementa_completa(selecionadas=False)
+    add_selecionadas(lambda ids: pagina_das_selecionadas(ids[:1]))
+
+    with pytest.warns(UserWarning, match="2 das 3 ementas"):
+        jus.scraper("tjpr").cjsg("quilombola", paginas=1)
 
 
 @responses.activate
@@ -173,21 +200,6 @@ def _sem_backoff(mocker):
     mocker.patch("time.sleep")
 
 
-def _so_a_primeira_pagina_passa(status: int, headers: dict[str, str]) -> None:
-    """Duas páginas da busca; o pedido das ementas da segunda recebe ``status``."""
-    add_home()
-    add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
-    add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
-    n_pedidos = itertools.count(1)
-
-    def responder(request):
-        if next(n_pedidos) == 1:
-            return 200, {}, pagina_das_selecionadas(ids_pedidos(request))
-        return status, headers, "<html>erro</html>"
-
-    responses.add_callback(responses.POST, SELECIONADAS_URL, responder, content_type="text/html; charset=UTF-8")
-
-
 @pytest.mark.parametrize("com_retomada", [False, True])
 @pytest.mark.parametrize(("resposta", "causa", "n_pedidos"), [
     pytest.param((403, {"Server": "CloudFront"}), BotChallengeBlockedError, 5, id="bloqueio"),
@@ -199,7 +211,7 @@ def test_cjsg_falha_ao_completar_as_ementas_para_com_as_paginas_anteriores(
     tmp_path, resposta, causa, n_pedidos, com_retomada
 ):
     """A falha nas ementas da página 2 para a coleta e devolve a página 1, sem texto de erro nem ementa cortada."""
-    _so_a_primeira_pagina_passa(*resposta)
+    add_busca_que_falha_na_pagina_2(*resposta)
     opcoes = {"retomada": tmp_path} if com_retomada else {}
 
     with pytest.raises(ColetaParcialError) as info:

@@ -240,9 +240,9 @@ def test_retomada_completa_a_pagina_que_ficou_sem_o_texto(tmp_path):
     df = jus.scraper("tjpr").cjsg(PESQUISA, paginas=range(1, 3), incluir_inteiro_teor=True, retomada=tmp_path)
 
     pd.testing.assert_frame_equal(df, completa)
-    # A sessão retomada pede de novo a primeira página, para ler o total, e a que faltava.
+    # Da primeira página, já gravada, a sessão retomada só lê o total; o texto é o da que faltava.
     primeiros = [ids_pedidos(call.request)[0] for call in _pedidos_do_texto()]
-    assert primeiros == [df["id_documento"][0], df["id_documento"][40]]
+    assert primeiros == [df["id_documento"][40]]
 
 
 @responses.activate

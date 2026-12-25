@@ -13,10 +13,8 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
-from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL
 from juscraper.utils.pagination.pasta import BANCO
-from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
-from tests.tjpr._inteiro_teor_contract import ids_pedidos, pagina_das_selecionadas
+from tests.tjpr._helpers import add_busca_que_falha_na_pagina_2, add_ementa_completa, add_home, add_search_page
 
 PESQUISA = "dano moral"
 PAGINAS = range(1, 3)
@@ -105,20 +103,7 @@ def test_retomada_continua_depois_do_bloqueio_nas_ementas(mocker, tmp_path):
     sem_retomada = tjpr.cjsg(PESQUISA, paginas=PAGINAS)
     responses.reset()
 
-    add_home()
-    add_search_page(PESQUISA, 1, "cjsg/results_normal_page_01.html")
-    add_search_page(PESQUISA, 2, "cjsg/results_normal_page_02.html")
-    primeiro_da_1 = sem_retomada["id_documento"][0]
-
-    def bloquear_a_2(request):
-        ids = ids_pedidos(request)
-        if primeiro_da_1 in ids:
-            return 200, {}, pagina_das_selecionadas(ids)
-        return 403, {"Server": "CloudFront"}, ""
-
-    responses.add_callback(
-        responses.POST, SELECIONADAS_URL, bloquear_a_2, content_type="text/html; charset=UTF-8"
-    )
+    add_busca_que_falha_na_pagina_2(403, {"Server": "CloudFront"})
     with pytest.raises(ColetaParcialError) as erro:
         tjpr.cjsg(PESQUISA, paginas=PAGINAS, retomada=tmp_path)
     assert isinstance(erro.value.__cause__, BotChallengeBlockedError)
@@ -129,8 +114,8 @@ def test_retomada_continua_depois_do_bloqueio_nas_ementas(mocker, tmp_path):
     df = tjpr.cjsg(PESQUISA, paginas=PAGINAS, retomada=tmp_path)
 
     pd.testing.assert_frame_equal(df, sem_retomada)
-    # A home, a página 1 (de onde sai o total) e a 2, com as ementas de cada uma.
-    assert len(responses.calls) == 5
+    # A home, a página 1, só para o total, e a 2 com as ementas dela.
+    assert len(responses.calls) == 4
     responses.calls.reset()
     pd.testing.assert_frame_equal(tjpr.cjsg(PESQUISA, paginas=PAGINAS, retomada=tmp_path), sem_retomada)
     assert len(responses.calls) == 0

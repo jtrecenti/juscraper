@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 import pandas as pd
 
 from juscraper.common.avisos import avisar
-from juscraper.core.exceptions import HTTPSemanticError
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, fragmentos_html, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
@@ -96,45 +96,50 @@ _XHR_HEADERS = {
 }
 
 
-class TJPREmentaIndisponivelError(HTTPSemanticError):
-    """``visualizarDecisao.do`` respondeu 200 sem o texto da ementa completa."""
-
-
 # Marcação de página, que o texto da ementa não traz: só o ``<span>`` do destaque.
 _TAGS_DE_PAGINA = frozenset({"html", "head", "body", "title", "script", "form", "table", "div"})
 
 
-def _texto_da_ementa(bruto: str) -> str | None:
-    """O texto da ementa, sem o destaque; ``None`` se vier vazio ou com marcação de página, como a do portal.
+def _e_pagina(bruto: str) -> bool:
+    return any(
+        isinstance(f, HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in f.iter()) for f in fragmentos_html(bruto)
+    )
+
+
+def _texto_da_ementa(bruto: str) -> str:
+    """O texto da ementa, sem o destaque.
 
     O termo buscado vem em ``<span class='high'>``, às vezes no meio da palavra
     ("<span>DANO</span>S MORAIS"); por isso não há separador entre os nós.
     """
-    fragmentos = fragmentos_html(bruto)
-    if any(isinstance(f, HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in f.iter()) for f in fragmentos):
-        return None
     fragmentos = fragmentos_html(escapar_soltos(bruto))
-    return "".join(f if isinstance(f, str) else f"{element_text(f)}{f.tail or ''}" for f in fragmentos).strip() or None
+    return "".join(f if isinstance(f, str) else f"{element_text(f)}{f.tail or ''}" for f in fragmentos).strip()
 
 
-def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: str, criterio: str) -> str:
+def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: str, criterio: str) -> str | None:
     """Busca o texto completo de uma ementa cortada em "Leia mais..", num pedido só dela.
 
     ``action_type`` é ``"exibirTextoCompleto"`` nas linhas do TJ e
     ``"exibirTextoCompletoCidh"`` nas da Corte IDH. A resposta é texto puro,
     com quebras de linha próprias. O ``criterio`` só muda o destaque, que sai.
+    ``None`` é a resposta vazia, do id que o portal não conhece: o parser avisa,
+    e a ementa fica como a lista a traz.
 
     Raises:
-        TJPREmentaIndisponivelError: Quando a resposta vem vazia (id que o
-            portal não conhece) ou traz marcação de página, como a do portal.
+        PaginaInesperadaError: O portal respondeu com uma página, como a da
+            intranet ou a de erro, no lugar do texto.
     """
     # ``params`` codifica o termo: "&" ou "#" num f-string cortariam o ``criterio``.
     params = {"actionType": action_type, "idProcesso": id_registro, "criterio": criterio}
     resp = request_fn("GET", VISUALIZAR_URL, params=params, headers=_XHR_HEADERS, perfil="ementa")
-    texto = _texto_da_ementa(resp.text)
-    if texto is None:
-        raise TJPREmentaIndisponivelError(f"TJPR: {action_type} de {id_registro!r} não trouxe o texto da ementa.")
-    return texto
+    if _e_pagina(resp.text):
+        raise PaginaInesperadaError(
+            f"TJPR: {action_type} de {id_registro!r} trouxe uma página do portal, e não o texto da ementa.",
+            tribunal="TJPR",
+            etapa="ementa completa",
+            url=VISUALIZAR_URL,
+        )
+    return _texto_da_ementa(resp.text) or None
 
 
 # A ementa na página das selecionadas; o ``div`` seguinte, com a referência, marca o fim dela.
@@ -154,17 +159,14 @@ def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
     inteiras, de 9 anos entre 1998 e 2026.
     """
     # Antes de ler o HTML, que juntaria o ``\r\n`` numa quebra só.
-    texto = _texto_da_ementa(_BRANCOS_RE.sub(" ", bruta.replace("\xa0", " "))) or ""
+    texto = _texto_da_ementa(_BRANCOS_RE.sub(" ", bruta.replace("\xa0", " ")))
     inicio = texto.find(trecho) if trecho else -1
     return None if inicio < 0 else texto[inicio:]
 
 
 def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: str) -> str | None:
     acao = "exibirTextoCompletoCidh" if cortada.corte_idh else "exibirTextoCompleto"
-    try:
-        return get_ementa_completa(request_fn, acao, cortada.id_registro, criterio)
-    except TJPREmentaIndisponivelError:
-        return None  # o parser avisa, e a ementa fica como a lista a traz
+    return get_ementa_completa(request_fn, acao, cortada.id_registro, criterio)
 
 
 def _ementas_completas(
@@ -175,10 +177,11 @@ def _ementas_completas(
     # A chave da Corte IDH nunca é a de uma ementa das selecionadas, que só trazem as do TJ.
     completas = {c.chave: _a_partir_do_trecho(brutas.get(c.chave, ""), c.trecho) for c in cortadas}
     do_tj = [c.chave for c in cortadas if not c.corte_idh]
-    if len(do_tj) > 1 and not any(completas[chave] for chave in do_tj):
+    faltam = sum(completas[chave] is None for chave in do_tj)
+    if faltam > 1 and faltam > len(do_tj) / 2:
         avisar(
-            f"TJPR: nenhuma das {len(do_tj)} ementas da página das decisões selecionadas casou com a lista; o portal "
-            "pode ter mudado. Elas vão ser pedidas uma a uma, o que pode levar ao bloqueio."
+            f"TJPR: {faltam} das {len(do_tj)} ementas da página das decisões selecionadas não casaram com a lista; o "
+            "portal pode ter mudado. Elas vão ser pedidas uma a uma, o que pode levar ao bloqueio."
         )
     for cortada in cortadas:
         if completas[cortada.chave] is None:
@@ -204,7 +207,8 @@ def completar_pagina(
 
     Raises:
         PaginaInesperadaError: O portal devolveu outras decisões (ver
-            :func:`~.inteiro_teor.pedir_selecionadas`).
+            :func:`~.inteiro_teor.pedir_selecionadas`) ou uma página no lugar
+            de uma ementa.
     """
     cortadas = ementas_cortadas(html, incluir_corte_idh=incluir_corte_idh)
     if incluir_inteiro_teor:
@@ -380,9 +384,9 @@ def baixar_paginas(
     def abrir_a_sessao() -> None:
         populate_session(request_fn, BASE_URL)
 
-    def _fetch_page(pagina_atual: int) -> str:
+    def _completar(html: str) -> str:
         return completar_pagina(
-            _pagina_de_resultados(pagina_atual),
+            html,
             request_fn,
             inp.pesquisa,
             incluir_corte_idh=inp.incluir_corte_idh,
@@ -395,17 +399,29 @@ def baixar_paginas(
         resp = request_fn("POST", url, data=corpo_latin1(data), headers=headers, perfil="cjsg")
         return exigir_pagina(resp.text, PAGINA_DE_RESULTADOS, pagina=pagina_atual, url=url)
 
+    def _pagina_completa(pagina_atual: int) -> str:
+        return _completar(_pagina_de_resultados(pagina_atual))
+
+    def _completar_e_ler(htmls: list[str]) -> pd.DataFrame:
+        return ler_parcial([_completar(html) for html in htmls])
+
+    # Com ``retomada``, a página só é completada ao ser gravada, quando o laço a lê, uma vez: a pedida para o total
+    # pode já estar na pasta. As duas funções trocam juntas.
+    buscar, ler = (
+        (_pagina_completa, ler_parcial) if retomada is None else (_pagina_de_resultados, _completar_e_ler)
+    )
+
     # O total vem da menor página pedida, também com ``paginas`` explícito: a
     # pedida além do total vai para o log, sem requisição.
     paginas = inp.paginas_normalizadas
     return baixar_paginas_pedidas(
         paginas,
-        _fetch_page,
+        buscar,
         functools.partial(_contagem, pagina=menor_pagina(paginas)),
         OpcoesDoLaco(
             tribunal="TJPR",
             sleep_time=0,  # a pausa é a de ``request_fn``, que vale também para os pedidos dentro da página
-            ler_parcial=ler_parcial,
+            ler_parcial=ler,
             itens_da_pagina=_linhas,
             itens="linhas",
             retomada=retomada,
