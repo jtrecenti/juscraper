@@ -2,38 +2,47 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 import requests
 
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.download import baixar_pdf
 from juscraper.core.http import RequestPolicy
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.pagination.retomada import Retomada
+from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.pagination import Chamada, Retomada
 
+from .acordao import LOTE_ACORDAOS, baixar_inteiro_teor, id_da_linha
 from .download import cjsg_download
 from .parse import cjsg_parse
-from .schemas import InputCJSGTJGO
-from .turnstile import TURNSTILE_DO_TJGO
+from .schemas import InputBaixarAcordaosTJGO, InputCJSGTJGO
+from .turnstile import SEARCH_URL, TURNSTILE_DO_TJGO
 
 
-class TJGOScraper(TokenNoNavegadorMixin, CjsgScraper[InputCJSGTJGO]):
+class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[InputCJSGTJGO]):
     """Raspador do Tribunal de Justiça de Goiás.
 
     Cobre a busca de jurisprudência do Projudi (:meth:`cjsg`), que confere o
-    token do Cloudflare Turnstile a cada termo buscado. O raspador abre o
+    token do Cloudflare Turnstile a cada termo buscado, e o PDF do inteiro
+    teor das decisões (:meth:`baixar_acordaos`). O raspador abre o
     Chrome da máquina (ou o Chromium, ou o Edge) só para gerar os tokens, e o
     deixa aberto até :meth:`close` (ou a saída de ``with jus.scraper("tjgo") as tjgo:``).
 
     Args:
         sleep_time: Pausa, em segundos, antes de cada página depois da
-            primeira. Default 1.
-        politica: Ajustes do perfil HTTP ``cjsg``, por campo de
+            primeira e de cada pedido de inteiro teor depois da busca ou de
+            outro. Default 1.
+        download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
+            diretório temporário.
+        politica: Ajustes dos perfis HTTP ``cjsg`` e ``acordao``, por campo de
             :class:`~juscraper.core.http.RequestPolicy`.
-        navegador: Executável do Chrome, Chromium ou Edge que o :meth:`cjsg`
-            abre; ``None`` procura um instalado.
+        navegador: Executável do Chrome, Chromium ou Edge que gera os tokens;
+            ``None`` procura um instalado.
     """
 
     cpopg = sem_cpopg
@@ -50,29 +59,34 @@ class TJGOScraper(TokenNoNavegadorMixin, CjsgScraper[InputCJSGTJGO]):
         # O Projudi fecha às vezes a conexão parada entre dois pedidos ("Remote end closed connection",
         # 23/12/2026); a nova tentativa abre outra.
         "cjsg": RequestPolicy(timeout=90, retry_on_connection_error=True),
+        "acordao": RequestPolicy(timeout=90, retry_on_connection_error=True),
     }
 
     def __init__(
         self,
         *,
         sleep_time: float = 1.0,
+        download_path: str | None = None,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         navegador: str | None = None,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
         super().__init__("TJGO", sleep_time=sleep_time, politica=politica, navegador=navegador)
+        self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.headers["User-Agent"] = self.USER_AGENT
 
     def _baixar_cjsg(self, inp: InputCJSGTJGO, retomada: Retomada | None) -> list:
-        return cjsg_download(
-            inp,
-            request_fn=self._request_with_retry,
-            gerar_token=self._gerador_de_token(TURNSTILE_DO_TJGO),
-            sleep_time=self.sleep_time,
-            retomada=retomada,
-        )
+        # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            return cjsg_download(
+                inp,
+                request_fn=self._request_with_retry,
+                gerar_token=self._gerador_de_token(TURNSTILE_DO_TJGO),
+                sleep_time=self.sleep_time,
+                retomada=retomada,
+            )
 
     def cjsg(
         self,
@@ -117,9 +131,10 @@ class TJGOScraper(TokenNoNavegadorMixin, CjsgScraper[InputCJSGTJGO]):
                 portal no lugar da busca, sai a subclasse ``BuscaRecusadaError``.
 
         Returns:
-            Uma linha por decisão. ``texto`` traz o conteúdo do documento
-                (``ementa`` não é preenchida); ``data_julgamento`` vem do
-                "Julgado em" da página; ``id_arquivo`` é o do inteiro teor.
+            Uma linha por decisão. ``ementa`` e ``texto`` trazem o mesmo
+                texto, a ementa que a página mostra; ``data_julgamento`` vem
+                do "Julgado em" da página; ``id_arquivo`` é o do inteiro
+                teor, que :meth:`baixar_acordaos` baixa em PDF.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -128,3 +143,107 @@ class TJGOScraper(TokenNoNavegadorMixin, CjsgScraper[InputCJSGTJGO]):
             ...                data_publicacao_inicio="2024-01-01")
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
+
+    def baixar_acordao(self, id_arquivo: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o PDF do inteiro teor de uma decisão da busca.
+
+        É o documento do botão "Baixar Inteiro teor" da página de resultados.
+        O raspador que fez a busca baixa sem token os arquivos que ela
+        listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
+        salva de outro dia, ou de outro raspador) pede um token do Cloudflare
+        Turnstile só para ele, como o :meth:`cjsg`: precisa do extra
+        ``juscraper[navegador]`` e de um computador com tela. O PDF que já
+        está no destino volta sem pedido.
+
+        Args:
+            id_arquivo: Coluna ``id_arquivo`` do :meth:`cjsg`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/acordaos/<id_arquivo>.pdf``.
+
+        Raises:
+            EntradaInvalidaError: ``id_arquivo`` vazio ou com algo além de
+                dígitos; antes do pedido. Subclasse de ``ValueError``.
+            InteiroTeorIndisponivelError: O portal respondeu sem PDF; nada é
+                gravado. ``ArquivoIndisponivelError``, a subclasse, quando ele
+                diz que o arquivo não está disponível ou está bloqueado, como
+                ao id que não conhece.
+            ExtraAusenteError: O arquivo pede token, e falta o Playwright.
+            TokenDoCaptchaError: O arquivo pede token, e o Chrome não o deu.
+            TurnstileRecusadoError: O Projudi recusou todos os tokens.
+
+        Returns:
+            Caminho do PDF gravado. Ele traz o voto e o acórdão, e nem sempre
+                repete a ementa. Nos de 2020 conferidos, o portal imprime os
+                dados da assinatura digital como caracteres ilegíveis no
+                começo e no fim do texto.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjgo = jus.scraper("tjgo")
+            >>> df = tjgo.cjsg("dano moral", paginas=1)
+            >>> caminho = tjgo.baixar_acordao(df["id_arquivo"].iloc[0])
+        """
+        codigo = id_da_linha(id_arquivo)
+        destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.pdf"
+
+        def pedir(params: dict[str, str]) -> requests.Response:
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                return self._request_with_retry("POST", SEARCH_URL, params=params, perfil="acordao")
+
+        gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
+        return baixar_pdf(destino, lambda: baixar_inteiro_teor(codigo, pedir, gerar_token))
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o PDF do inteiro teor de cada linha da busca; ver :meth:`baixar_acordao`.
+
+        Use o mesmo raspador da busca: os arquivos que ela listou vêm sem
+        token, um por ``sleep_time`` ou pouco mais. Os outros gastam um token
+        cada: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
+        mais de 1 s dos sem token. Para uma tabela salva, repetir a busca no
+        mesmo raspador antes do lote custa um token por termo; as páginas
+        lidas da pasta de ``retomada`` do :meth:`cjsg` não contam, porque não
+        são pedidas ao portal. A falha de uma
+        linha não interrompe o lote.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_arquivo``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: cada linha vai para ela assim
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo arquivo não está mais no
+                caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            ExtraAusenteError: Um arquivo pede token, e falta o Playwright.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida`` (sem pedido),
+                ``nao_encontrado`` (indisponível ou bloqueado; a ``retomada``
+                não o pede de novo), ``nao_pdf``, ``captcha_esgotado`` (o portal
+                recusou os tokens) ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
+                ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` (o
+                Chrome não deu o token) ou ``erro_de_gravacao``, ou o segundo
+                ``captcha_esgotado`` seguido, encerra o lote, e as linhas
+                seguintes saem com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> with jus.scraper("tjgo") as tjgo:
+            ...     df = tjgo.cjsg("dano moral", paginas=1)
+            ...     df = tjgo.baixar_acordaos(df, diretorio="tjgo")
+        """
+        inp = InputBaixarAcordaosTJGO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_em_lote(
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.id_arquivo, inp.diretorio),
+            LOTE_ACORDAOS,
+            Chamada("TJGO", "TJGOScraper.baixar_acordaos"),
+            inp=inp,
+        )

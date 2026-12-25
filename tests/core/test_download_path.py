@@ -23,12 +23,13 @@ from juscraper.core.base import BaseScraper, PastaDeDownloadMixin
 from tests._helpers import classe_da_sigla
 
 # Os raspadores cujos métodos gravam em ``download_path``: páginas brutas e
-# PDFs do eSAJ, peças do TJPE e dos TRFs, PDFs do TSE, do STM e do TJRJ, o PDF ou ZIP do TJPR, o
-# HTML, PDF ou DOC do TJBA, o HTML do inteiro teor do TJSC e do TJTO e o JSON do Falcão.
-# Raspador novo que grava entra aqui e herda ``PastaDeDownloadMixin``.
+# PDFs do eSAJ, peças do TJPE e dos TRFs, PDFs do TSE, do STM, do TJGO e do TJRJ, o PDF ou ZIP do TJPR, o HTML,
+# PDF ou DOC do TJBA, o HTML do inteiro teor do TJSC e do TJTO e o JSON do Falcão. Raspador novo que grava entra
+# aqui e herda ``PastaDeDownloadMixin``.
 GRAVAM_EM_DOWNLOAD_PATH = frozenset({
     "tjac", "tjal", "tjam", "tjce", "tjms", "tjsp", "tjpe",
-    "trf1", "trf3", "trf5", "stf", "tse", "stm", "tjba", "tjpr", "tjrj", "tjsc", "tjto", "falcao",
+    "trf1", "trf3", "trf5", "stf", "tse", "stm",
+    "tjba", "tjgo", "tjpr", "tjrj", "tjsc", "tjto", "falcao",
 })
 
 

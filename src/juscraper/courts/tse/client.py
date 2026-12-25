@@ -13,7 +13,12 @@ import pandas as pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_pdf
-from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
+from juscraper.core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVO_LIMITE_DE_REQUISICOES,
+    MOTIVO_NAO_ENCONTRADO,
+    avisar_falhas,
+)
 from juscraper.core.http import STATUS_PASSAGEIROS, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenNoNavegadorMixin
@@ -32,6 +37,7 @@ from .download import (
     inteiro_teor_url,
     normalizar_codigo_decisao,
     pdf_da_resposta,
+    sem_pdf_na_busca,
 )
 from .parse import COLUNAS_CLASSES, COLUNAS_NORMAS, cjsg_tabela, parse_lista, parse_registros
 from .schemas import InputBaixarInteirosTeoresTSE, InputCJSGTSE, normalizar_tribunal
@@ -79,6 +85,29 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
     rotulo=lambda linha: rotulo_da_linha(linha, COLUNA_CODIGO_DECISAO),
     encerrar=seguidos(MOTIVO_LIMITE_DE_REQUISICOES, RECUSAS_SEGUIDAS),
 )
+
+
+def _com_as_sem_pdf(tabela: pd.DataFrame, sem_pdf: np.ndarray, baixadas: pd.DataFrame, metodo: str) -> pd.DataFrame:
+    """``tabela`` inteira: o resultado do lote nas linhas ``baixadas`` e ``nao_encontrado`` nas de ``sem_pdf``.
+
+    As sem PDF ficam fora do lote para não entrarem na pasta de ``retomada``
+    (a marca que muda muda a lista de códigos, e a pasta a recusa), não
+    separarem duas recusas seguidas nem saírem com o motivo do lote encerrado.
+    """
+    if not sem_pdf.any():
+        return baixadas
+    caminhos = np.full(len(tabela), None, dtype=object)
+    caminhos[~sem_pdf] = baixadas[COLUNA_CAMINHO_INTEIRO_TEOR]
+    motivos = np.full(len(tabela), MOTIVO_NAO_ENCONTRADO, dtype=object)
+    motivos[~sem_pdf] = baixadas[COLUNA_MOTIVO_FALHA]
+    lote = _LOTE_INTEIRO_TEOR
+    avisar_falhas(
+        [f"{lote.rotulo(linha)}: {MOTIVO_NAO_ENCONTRADO}" for linha in tabela[sem_pdf].itertuples(index=False)],
+        metodo,
+        lote.descricao,
+        sinal_nao_encontrado="a busca marca a decisão como sem PDF (temInteiroTeorPDF falso)",
+    )
+    return tabela.assign(**{COLUNA_CAMINHO_INTEIRO_TEOR: caminhos, COLUNA_MOTIVO_FALHA: motivos})
 
 
 class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
@@ -207,13 +236,21 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
         Returns:
             Uma linha por decisão. ``processo`` é o número único (CNJ) e,
                 nas decisões antigas sem ele, o número que o portal mostra;
-                ``ementa`` e ``decisao`` vêm em texto; ``relator`` junta os
-                nomes de ``relatores`` com ``competencia`` de relator, e
+                ``ementa`` e ``decisao`` vêm em texto. Nas decisões
+                monocráticas e nas sentenças, ``decisao`` é o texto inteiro,
+                repetido em ``inteiro_teor``. Nos acórdãos, nas resoluções e nas decisões
+                sem resolução, é só o resultado do julgamento, e o texto inteiro
+                está no PDF; ``inteiro_teor`` sai vazio.
+                Sem ``tipo_decisao``, a busca segue o padrão do portal e deixa de
+                fora as monocráticas e as sentenças. ``relator`` junta os nomes
+                de ``relatores`` com ``competencia`` de relator, e
                 ``data_publicacao`` é a da primeira publicação; ``assunto``
                 junta os nomes da lista ``assuntos`` da API. As demais
                 chaves da API saem com o nome dela (``siglaClasse``,
                 ``siglaTribunalJE``, ``partes``, ``publicacoes``...).
-                ``codigo_decisao`` baixa o PDF em :meth:`baixar_inteiro_teor`.
+                ``codigo_decisao`` baixa o PDF em :meth:`baixar_inteiro_teor`, e
+                ``temInteiroTeorPDF`` (``"true"`` ou ``"false"``) diz se há um;
+                :meth:`baixar_inteiros_teores` recebe a tabela inteira.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -355,12 +392,12 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
 
     def baixar_inteiros_teores(
         self,
-        codigos_decisao: Iterable[int | np.integer | float | str],
+        codigos_decisao: pd.DataFrame | Iterable[int | np.integer | float | str],
         diretorio: str | Path | None = None,
         *,
         retomada: str | Path | None = None,
     ) -> pd.DataFrame:
-        """Baixa o PDF do inteiro teor de várias decisões, uma linha por código.
+        """Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.
 
         Chama :meth:`baixar_inteiro_teor` para cada código, na ordem da
         entrada (10 s por decisão no default). A falha de uma decisão não
@@ -369,9 +406,14 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
         o mesmo motivo, sem pedido.
 
         Args:
-            codigos_decisao: Códigos, como em :meth:`baixar_inteiro_teor`, numa
-                lista ou coluna de DataFrame. O repetido, como o que já está em
-                ``diretorio``, sai com o caminho, sem pedido.
+            codigos_decisao: O DataFrame do :meth:`cjsg` (ou outro com a coluna
+                ``codigo_decisao``), ou os códigos, como em
+                :meth:`baixar_inteiro_teor`, numa lista ou coluna. O repetido,
+                como o que já está em ``diretorio``, sai com o caminho, sem
+                pedido. No DataFrame, a linha com ``temInteiroTeorPDF`` falso
+                (o das monocráticas e das sentenças, cujo texto já vem na busca)
+                sai ``nao_encontrado``, sem pedido; sem a coluna, ou com a
+                célula vazia, a decisão é pedida.
             diretorio: Pasta de destino, como em :meth:`baixar_inteiro_teor`.
             retomada: Pasta da coleta retomável. Repetir a chamada com a mesma
                 lista e a mesma pasta baixa só as linhas que faltam, que
@@ -379,21 +421,24 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
                 caminho gravado; a tabela devolvida é a da pasta.
 
         Raises:
-            TypeError: ``codigos_decisao`` é um código só, a tabela inteira
-                (passe a coluna), um dicionário ou outro valor que não é coleção.
-            pydantic.ValidationError: ``diretorio`` ou ``retomada`` de tipo
-                errado; nada é pedido.
+            TypeError: ``codigos_decisao`` é um código só, um dicionário ou
+                outro valor que não é coleção.
+            pydantic.ValidationError: DataFrame sem ``codigo_decisao``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
             PastaRecusadaError: Pasta de ``retomada`` com outra lista, antes
                 do pedido.
 
         Avisos:
-            ``UserWarning``: Ao fim do lote, com as falhas.
+            ``UserWarning``: Ao fim do lote, com as falhas; as decisões sem PDF
+                vêm num aviso à parte.
 
         Returns:
-            Uma linha por código, com ``codigo_decisao`` como veio na entrada
-                (inclusive o ``float`` de CSV e a célula vazia),
+            As linhas do DataFrame, com todas as colunas dele, ou uma linha por
+                código da lista, com ``codigo_decisao`` como veio na entrada
+                (inclusive o ``float`` de CSV e a célula vazia). A elas se somam
                 ``caminho_inteiro_teor`` (``None`` na falha) e ``motivo_falha``:
-                ``nao_pdf`` (resposta sem PDF),
+                ``nao_encontrado`` (a busca marca a decisão como sem PDF, sem
+                pedido), ``nao_pdf`` (resposta sem PDF),
                 ``limite_de_requisicoes`` (basta pedir de novo),
                 ``entrada_invalida`` (código inválido ou célula vazia, sem
                 pedido), ``erro_de_gravacao`` ou um motivo de rede de
@@ -403,16 +448,26 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
             >>> import juscraper as jus
             >>> tse = jus.scraper("tse")
             >>> baixados = tse.baixar_inteiros_teores([2972172, 3522031])
+            >>> df = tse.cjsg("propaganda antecipada", paginas=1, tamanho_pagina=10)
+            >>> df = tse.baixar_inteiros_teores(df, diretorio="tse")
         """
         # O validador do schema transforma a coleção em lista: o construtor tipado não aceita o ``Iterable``.
         inp = InputBaixarInteirosTeoresTSE.model_validate(
             {"codigos_decisao": codigos_decisao, "diretorio": diretorio, "retomada": retomada}
         )
-        tabela = pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(inp.codigos_decisao, dtype=object)})
-        return baixar_em_lote(
-            tabela,
+        if isinstance(codigos_decisao, pd.DataFrame):
+            tabela = codigos_decisao
+        else:
+            tabela = pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(inp.codigos_decisao, dtype=object)})
+        if inp.retomada is not None:
+            tabela = tabela.reset_index(drop=True)
+        sem_pdf = sem_pdf_na_busca(tabela)
+        chamada = Chamada("TSE", "TSEScraper.baixar_inteiros_teores")
+        baixadas = baixar_em_lote(
+            tabela[~sem_pdf],
             lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
-            Chamada("TSE", "TSEScraper.baixar_inteiros_teores"),
+            chamada,
             inp=inp,
         )
+        return _com_as_sem_pdf(tabela, sem_pdf, baixadas, chamada.metodo)

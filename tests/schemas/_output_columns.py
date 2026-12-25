@@ -453,7 +453,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("trf3", "cjsg"): Leitura(
-        ignorar={"index_*.html": "página inicial da pesquisa, não chega ao parser"},
+        ignorar={
+            "index_*.html": "página inicial da pesquisa, não chega ao parser",
+            "acordao_*.html": "lista de acórdãos ou documento do baixar_acordao, não chega ao parser",
+        },
     ),
     ("trf1", "cpopg"): _leitura_pje_api(
         {"*.html": "página do portal JSF antigo, que a consulta pela API não pede, não chega ao parser"},

@@ -68,7 +68,7 @@ uv add 'juscraper[navegador,captcha]'
 | Extra | O que instala | Quem precisa |
 |-------|---------------|--------------|
 | `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `auth_govbr()` do JusBR e do PDPJ (ver abaixo), o `cjsg` do TSE e o `cpopg` do TJMS, que usam o navegador já instalado no computador (ver [TSE](#tse) e [TJMS](#tjms)). |
-| `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg` do TRF3 usa o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
+| `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
 | `captcha` | txtcaptcha | `cjsg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` do TRF6. Ainda não instala no Python 3.15, porque o txtcaptcha depende do PyTorch. |
 
 Quando um método precisa de um extra que não está instalado, ele levanta
@@ -135,7 +135,7 @@ seção seguinte explica.
 | Fonte | Onde | CAPTCHA | O que o portal pede | Situação no juscraper | Chrome comum (22/12/2026) |
 |-------|------|---------|---------------------|-----------------------|---------------------------|
 | TSE e TREs | busca de jurisprudência | hCaptcha invisível, conferido | um token novo a cada busca | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA | token sem desafio em 0,3 s |
-| TJGO | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | `cjsg` gera o token num Chrome comum, um a cada 3 s | token sem clique em uns 2 s |
+| TJGO | busca de jurisprudência e inteiro teor | Cloudflare Turnstile, conferido | um token a cada termo buscado; as páginas seguintes do mesmo termo e os arquivos que a busca listou vêm sem token | `cjsg` e, quando preciso, `baixar_acordaos` geram o token num Chrome comum, um a cada 3 s | token sem clique em uns 2 s |
 | TJMA | busca de jurisprudência | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca | raspador retirado | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto |
 | TJMS | `cpopg` | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca | `cpopg` gera o token num Chrome comum, um a cada 3 s | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada |
 | TJAP | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
@@ -307,7 +307,25 @@ raspador abre o Chrome uma vez e o usa em todas as chamadas do `cjsg`: para
 buscar muitos termos, use o mesmo raspador (`tjgo = jus.scraper("tjgo")`, ou o
 `with` acima), e não um raspador novo a cada termo. Sem termo nem número de processo, o
 portal recusa a busca ("É necessário informar algum filtro da pesquisa."), e o
-`cjsg` levanta `ValidationError` antes de abrir o Chrome. O diagnóstico
+`cjsg` levanta `ValidationError` antes de abrir o Chrome.
+
+O inteiro teor (`baixar_acordaos`) segue outra regra, medida em 24 de dezembro
+de 2026: a sessão que fez a busca baixa sem token os arquivos que ela listou, e
+qualquer outro arquivo pede um token só para ele. Use o mesmo raspador para
+buscar e baixar:
+
+```python
+with jus.scraper("tjgo") as tjgo:
+    df = tjgo.cjsg("dano moral", paginas=range(1, 3))
+    df = tjgo.baixar_acordaos(df, diretorio="tjgo")
+```
+
+Assim, cada PDF leva pouco mais de 1 s. Com uma tabela salva de outro dia, cada
+arquivo gasta um token e leva de 11 s a 30 s: é mais rápido repetir a busca no
+mesmo raspador antes de baixar, sem a pasta de `retomada=`, porque as páginas
+lidas dela não são pedidas ao portal.
+
+O diagnóstico
 completo está em
 [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md);
 veja também a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
@@ -394,6 +412,13 @@ perfil `cjsg` de `politica=` (três tentativas por padrão); se persiste, a cole
 para com `ServidorDaBuscaError`. Nos três casos, espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
 resultados de uma busca; para ir além, divida a busca por data.
 
+Sem `tipo_decisao`, a busca traz os tipos que o formulário marca por padrão:
+acórdãos, resoluções e decisões sem resolução. As decisões monocráticas e as
+sentenças só vêm quando pedidas (`tipo_decisao="Decisão monocrática"`). Nesses
+dois tipos, a busca já traz o texto inteiro, em `decisao` e em
+`inteiro_teor`; nos três tipos do padrão, `decisao` é só o resultado do
+julgamento, e o texto inteiro está no PDF.
+
 O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:
 `tribunal="tres"` busca nos 27 TREs juntos, e `tribunal="tre-sp"`, num só.
 
@@ -401,8 +426,10 @@ Sem CAPTCHA, o raspador cobre também:
 
 - `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão a partir
   do seu código (a coluna `codigo_decisao` do `cjsg`), do TSE ou de um TRE;
-- `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para vários
-  códigos;
+- `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para o DataFrame
+  do `cjsg` ou para uma lista de códigos. No DataFrame, as decisões que a busca
+  marca como sem PDF (`temInteiroTeorPDF` falso) saem com `motivo_falha`
+  `nao_encontrado`, sem pedido;
 - as listas de opções do formulário de busca (`listar_classes`,
   `listar_relatores`, `listar_eleicoes` e `listar_normas`), que aceitam
   `tribunal="tre-sp"` (ou `"tres"`, para os 27 juntos).

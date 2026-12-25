@@ -1,12 +1,14 @@
-"""Schemas pydantic do ``cjsg`` do TJGO."""
+"""Schemas pydantic do ``cjsg`` e do ``baixar_acordaos`` do TJGO."""
 from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, Field, field_validator, model_validator
+import pandas as pd
+from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from ...schemas import (
     DataPublicacaoMixin,
+    DiretorioMixin,
     OutputCJSGBase,
     OutputRelatoriaMixin,
     RetomadaMixin,
@@ -114,4 +116,20 @@ class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin):
     """Colunas de :meth:`TJGOScraper.cjsg`; ``orgao_julgador`` é a "serventia" do portal, a câmara ou turma (#12)."""
 
     id_arquivo: str | None = None
+    # A ementa, com o nome que a coluna já tinha; ``ementa`` traz o mesmo texto.
     texto: str | None = None
+
+
+class InputBaixarAcordaosTJGO(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJGOScraper.baixar_acordaos`."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosTJGO(OutputCJSGTJGO):
+    """Colunas de :meth:`TJGOScraper.baixar_acordaos`: as do :class:`OutputCJSGTJGO`, o PDF e o motivo."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None

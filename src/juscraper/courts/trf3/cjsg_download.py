@@ -11,6 +11,8 @@ from __future__ import annotations
 import logging
 import math
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import partial
 
 import requests
@@ -42,7 +44,8 @@ from .cjsg_schemas import InputCJSGTRF3
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
 
-BASE_URL = "https://web.trf3.jus.br/jurisprudencia/"
+PORTAL_URL = "https://web.trf3.jus.br/"
+BASE_URL = PORTAL_URL + "jurisprudencia/"
 INDEX_URL = BASE_URL + "home/index/{indice}"
 SEARCH_URL = BASE_URL + "Home/ResultadoTotais"
 PAGE_URL = BASE_URL + "Home/ListaResumida/2"
@@ -69,13 +72,28 @@ DATA_TIPO = {"publicacao": "0", "julgamento": "1"}
 CJSG_HEADERS: dict[str, str] = {**BROWSER_HEADERS, "Sec-Fetch-Site": "same-origin"}
 
 
-#: Nota do timeout na abertura da busca (``GET`` da aba ou ``POST``) feita sem o TLS de navegador.
+#: Nota do timeout na abertura da busca (``GET`` da aba ou ``POST``) ou no download do acórdão, sem o TLS de navegador.
 NOTA_SEM_TLS = (
-    "TRF3: o portal de jurisprudência não respondeu à abertura da busca, feita com o requests, "
+    "TRF3: o portal de jurisprudência não respondeu ao pedido, feito com o requests, "
     "sem o TLS de navegador. Em 09/12/2026, de IP residencial, o Akamai do portal deixou sem "
     "resposta até o timeout os pedidos do requests e atendeu os do curl_cffi. Instale o extra "
     "com pip install 'juscraper[tls]'."
 )
+
+
+@contextmanager
+def nota_sem_tls(session: requests.Session, url: str) -> Iterator[None]:
+    """Põe :data:`NOTA_SEM_TLS` no timeout do bloco, se ``session`` pede ``url`` sem o TLS de navegador.
+
+    Sem ele, o Akamai deixa o pedido sem resposta: o erro diz como instalar o
+    extra. Com o extra, o erro sobe como veio.
+    """
+    try:
+        yield
+    except requests.Timeout as exc:
+        if not isinstance(session.get_adapter(url), TLSNavegadorAdapter):
+            exc.add_note(NOTA_SEM_TLS)
+        raise
 
 
 def build_cjsg_session() -> requests.Session:
@@ -87,7 +105,7 @@ def build_cjsg_session() -> requests.Session:
     session = nova_sessao()
     session.headers.update(CJSG_HEADERS)
     if tls_navegador_disponivel():
-        montar_tls_navegador(session, [BASE_URL])
+        montar_tls_navegador(session, [PORTAL_URL])
     return session
 
 
@@ -417,7 +435,7 @@ def cjsg_download_manager(
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
     comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal="TRF3")}
 
-    try:
+    with nota_sem_tls(session, index_url):
         aba = request_fn("GET", index_url, **comum)
         aba.encoding = "utf-8"
         if inp.orgao_julgador:
@@ -432,12 +450,6 @@ def cjsg_download_manager(
             headers={"Referer": index_url, "Origin": "https://web.trf3.jus.br"},
             **comum,
         )
-    except requests.Timeout as exc:
-        # Sem o TLS de navegador, o Akamai deixa o pedido sem resposta: o erro
-        # diz como instalar o extra. Com o extra, o erro sobe como veio.
-        if not isinstance(session.get_adapter(index_url), TLSNavegadorAdapter):
-            exc.add_note(NOTA_SEM_TLS)
-        raise
     resp.encoding = "utf-8"
     _check_sessao(resp)
     primeira = resp.text
