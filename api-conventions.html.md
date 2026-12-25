@@ -1578,10 +1578,11 @@ baixada. A data usada muda por portal:
 - data de julgamento no TJPA e no TJRO;
 - data de disponibilização no ComunicaCNJ;
 - data de juntada (`data_juntada`) no Falcão;
-- no TJPB, a data que o servidor filtra em `data_julgamento_*`, uma data
-  interna de liberação, e não o `dt_ementa` de cada linha. Assim, uma janela
-  pode devolver linhas cuja `data_julgamento` cai fora dela. O `cjsg` ainda
-  aplica o seu filtro local em `data_julgamento` quando você passa datas.
+- no TJPB, a data que o servidor filtra em `data_julgamento_*`: a da coluna
+  `data_julgamento` na busca com termo e a do documento, que a busca não traz,
+  na busca sem termo, que é dividida em dias mesmo abaixo do teto, para trazer
+  essa data em `data_documento` (veja
+  [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.html.md)).
 
 A divisão segue a contagem que o portal informa, e por isso não é preciso
 adivinhar o tamanho das janelas.
@@ -1599,8 +1600,9 @@ adivinhar o tamanho das janelas.
 A primeira página de cada janela faz a contagem e, quando a janela cabe no
 teto, é também a primeira página de resultados. Assim, uma janela dividida
 custa um pedido que só conta. Uma busca que cabe no teto é enviada
-exatamente como antes. Uma pasta de `retomada` registra a regra de corte
-com que começou: uma pasta dividida antes do corte proporcional (dezembro
+exatamente como antes, salvo a do TJPB com data e sem termo, feita um dia por
+vez ou com um pedido a mais por decisão, o que custar menos. Uma pasta de
+`retomada` registra a regra de corte com que começou: uma pasta dividida antes do corte proporcional (dezembro
 de 2026) continua partindo ao meio, e por isso retoma com as mesmas janelas
 e não pede de novo o que já tem.
 

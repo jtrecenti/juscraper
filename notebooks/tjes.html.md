@@ -64,7 +64,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 
 ## Filtros
 
-O raspador do TJES aceita vários filtros: `relator`, `orgao_julgador`, `classe`, `jurisdicao`, `assunto`, intervalo de datas (`data_julgamento_inicio` / `data_julgamento_fim`), `busca_exata` e `ordenacao`.
+Filtros disponíveis: `relator`, `orgao_julgador`, `classe`, `jurisdicao`, `assunto`, `data_julgamento_inicio` / `data_julgamento_fim`, `busca_exata` e `ordenacao`.
 
 ```ipython3
 # Filter by date range and relator

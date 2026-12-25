@@ -2374,10 +2374,11 @@ baixada. A data usada muda por portal:</p>
 <li><p>data de julgamento no TJPA e no TJRO;</p></li>
 <li><p>data de disponibilização no ComunicaCNJ;</p></li>
 <li><p>data de juntada (<code class="docutils literal notranslate"><span class="pre">data_juntada</span></code>) no Falcão;</p></li>
-<li><p>no TJPB, a data que o servidor filtra em <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, uma data
-interna de liberação, e não o <code class="docutils literal notranslate"><span class="pre">dt_ementa</span></code> de cada linha. Assim, uma janela
-pode devolver linhas cuja <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> cai fora dela. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> ainda
-aplica o seu filtro local em <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> quando você passa datas.</p></li>
+<li><p>no TJPB, a data que o servidor filtra em <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>: a da coluna
+<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> na busca com termo e a do documento, que a busca não traz,
+na busca sem termo, que é dividida em dias mesmo abaixo do teto, para trazer
+essa data em <code class="docutils literal notranslate"><span class="pre">data_documento</span></code> (veja
+<a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">O que os sistemas dos tribunais fazem sem avisar</span></a>).</p></li>
 </ul>
 <p>A divisão segue a contagem que o portal informa, e por isso não é preciso
 adivinhar o tamanho das janelas.</p>
@@ -2395,8 +2396,9 @@ mínima do raspador, gaste pedidos em décadas sem resultados.</p></li>
 <p>A primeira página de cada janela faz a contagem e, quando a janela cabe no
 teto, é também a primeira página de resultados. Assim, uma janela dividida
 custa um pedido que só conta. Uma busca que cabe no teto é enviada
-exatamente como antes. Uma pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> registra a regra de corte
-com que começou: uma pasta dividida antes do corte proporcional (dezembro
+exatamente como antes, salvo a do TJPB com data e sem termo, feita um dia por
+vez ou com um pedido a mais por decisão, o que custar menos. Uma pasta de
+<code class="docutils literal notranslate"><span class="pre">retomada</span></code> registra a regra de corte com que começou: uma pasta dividida antes do corte proporcional (dezembro
 de 2026) continua partindo ao meio, e por isso retoma com as mesmas janelas
 e não pede de novo o que já tem.</p>
 <p><strong>Falcão.</strong> O <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> do Falcão tem dois limites. Desde

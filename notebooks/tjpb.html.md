@@ -21,11 +21,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(10, 3)
-```
-
-```myst-ansi
-Baixando CJSG TJPB: 100%|██████████| 1/1 [00:01<00:00,  1.55s/it]
+(10, 5)
 ```
 
 ## Colunas disponíveis
@@ -39,26 +35,22 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 3)
-```
-
-```myst-ansi
-Baixando CJSG TJPB: 100%|██████████| 1/1 [00:01<00:00,  1.17s/it]
+(10, 5)
 ```
 
 ## Ver uma ementa
 
 ```ipython3
-print(df['ementa'].iloc[0][:300])
+print(df['ementa'].iloc[1][:300])
 ```
 
 ```myst-ansi
-  Processo nº: 0802057-88.2013.8.15.0751 Classe: RECURSO INOMINADO (460) Assuntos: [Indenização por Dano Moral, Indenização por Dano Moral] RECORRENTE: TNL PCS S/A RECORRIDO: CLAUDIA DE FATIMA DA SILVA
+Ementa: DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANOS MORAIS. PESSOA JURÍDICA. FALHA NA PRESTAÇÃO DE SERVIÇO DE INTERNET. NECESSIDADE DE COMPROVAÇÃO DO ABALO À HONRA OBJETIVA. IMPROCEDÊNCIA DO PEDIDO. I. CASO EM EXAME Ação de indenização por danos materiais e morais ajuizada por V
 ```
 
 ## Filtros
 
-Filtros disponíveis: `nr_processo`, `id_classe_judicial`, `id_orgao_julgador`, `id_relator`, `id_origem`, `decisoes`.
+Filtros disponíveis: `numero_processo`, `id_classe`, `id_orgao_julgador`, `id_relator`, `id_origem`, `decisoes`, `data_julgamento_inicio`, `data_julgamento_fim`. Com um termo de busca, as datas valem para `data_julgamento`, a data da ementa; sem termo, para `data_documento`, a data da própria decisão.
 
 ```ipython3
 df_filtered = tjpb.cjsg(
@@ -73,9 +65,9 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(20, 3)
+(20, 5)
 ```
 
 ```myst-ansi
-Baixando CJSG TJPB: 100%|██████████| 2/2 [00:02<00:00,  1.18s/it]
+Baixando páginas TJPB: 100%|██████████| 2/2 [00:01<00:00,  1.70it/s]
 ```

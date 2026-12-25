@@ -498,10 +498,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 3)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJPB: 100%|██████████| 1/1 [00:01&lt;00:00,  1.55s/it]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 5)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -525,26 +522,34 @@
       <th>processo</th>
       <th>ementa</th>
       <th>data_julgamento</th>
+      <th>data_documento</th>
+      <th>id_documento</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
-      <td>0802057-88.2013.8.15.0751</td>
-      <td>Processo nº: 0802057-88.2013.8.15.0751 Class...</td>
-      <td>2017-07-07</td>
+      <td>0803201-29.2015.8.15.0751</td>
+      <td>Processo nº: 0803201-29.2015.8.15.0751 Class...</td>
+      <td>2024-08-23</td>
+      <td>NaT</td>
+      <td>AZGBeMGTVRNZWoBh1-rr</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0801625-33.2012.8.15.2003</td>
-      <td>RECURSO INOMINADO. Dano moral. Inscrição devid...</td>
-      <td>2017-03-30</td>
+      <td>0811958-76.2023.8.15.0251</td>
+      <td>Ementa: DIREITO DO CONSUMIDOR. RECURSO INOMINA...</td>
+      <td>2025-04-12</td>
+      <td>NaT</td>
+      <td>AZYsPDrYEuDQsCBjfIGY</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0817132-35.2015.8.15.2001</td>
-      <td>RECURSO INOMINADO – AÇÃO DE INDENIZAÇÃO POR DA...</td>
-      <td>2017-01-11</td>
+      <td>0122740-60.2012.8.15.2001</td>
+      <td>Processo nº: 0122740-60.2012.8.15.2001 Classe:...</td>
+      <td>2022-10-20</td>
+      <td>NaT</td>
+      <td>AZx9SOQJyc-Q6lUia90q</td>
     </tr>
   </tbody>
 </table>
@@ -564,10 +569,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 3)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJPB: 100%|██████████| 1/1 [00:01&lt;00:00,  1.17s/it]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 5)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -591,26 +593,34 @@
       <th>processo</th>
       <th>ementa</th>
       <th>data_julgamento</th>
+      <th>data_documento</th>
+      <th>id_documento</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
-      <td>0802057-88.2013.8.15.0751</td>
-      <td>Processo nº: 0802057-88.2013.8.15.0751 Class...</td>
-      <td>2017-07-07</td>
+      <td>0803201-29.2015.8.15.0751</td>
+      <td>Processo nº: 0803201-29.2015.8.15.0751 Class...</td>
+      <td>2024-08-23</td>
+      <td>NaT</td>
+      <td>AZGBeMGTVRNZWoBh1-rr</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0801625-33.2012.8.15.2003</td>
-      <td>RECURSO INOMINADO. Dano moral. Inscrição devid...</td>
-      <td>2017-03-30</td>
+      <td>0811958-76.2023.8.15.0251</td>
+      <td>Ementa: DIREITO DO CONSUMIDOR. RECURSO INOMINA...</td>
+      <td>2025-04-12</td>
+      <td>NaT</td>
+      <td>AZYsPDrYEuDQsCBjfIGY</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0817132-35.2015.8.15.2001</td>
-      <td>RECURSO INOMINADO – AÇÃO DE INDENIZAÇÃO POR DA...</td>
-      <td>2017-01-11</td>
+      <td>0122740-60.2012.8.15.2001</td>
+      <td>Processo nº: 0122740-60.2012.8.15.2001 Classe:...</td>
+      <td>2022-10-20</td>
+      <td>NaT</td>
+      <td>AZx9SOQJyc-Q6lUia90q</td>
     </tr>
   </tbody>
 </table>
@@ -621,12 +631,12 @@
 <h2>Ver uma ementa<a class="headerlink" href="#ver-uma-ementa" title="Link para este cabeçalho">¶</a></h2>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">300</span><span class="p">])</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">1</span><span class="p">][:</span><span class="mi">300</span><span class="p">])</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>  Processo nº: 0802057-88.2013.8.15.0751 Classe: RECURSO INOMINADO (460) Assuntos: [Indenização por Dano Moral, Indenização por Dano Moral] RECORRENTE: TNL PCS S/A RECORRIDO: CLAUDIA DE FATIMA DA SILVA
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Ementa: DIREITO DO CONSUMIDOR. RECURSO INOMINADO. INDENIZAÇÃO POR DANOS MORAIS. PESSOA JURÍDICA. FALHA NA PRESTAÇÃO DE SERVIÇO DE INTERNET. NECESSIDADE DE COMPROVAÇÃO DO ABALO À HONRA OBJETIVA. IMPROCEDÊNCIA DO PEDIDO. I. CASO EM EXAME Ação de indenização por danos materiais e morais ajuizada por V
 </pre></div>
 </div>
 </div>
@@ -634,7 +644,7 @@
 </section>
 <section id="filtros">
 <h2>Filtros<a class="headerlink" href="#filtros" title="Link para este cabeçalho">¶</a></h2>
-<p>Filtros disponíveis: <code class="docutils literal notranslate"><span class="pre">nr_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">id_classe_judicial</span></code>, <code class="docutils literal notranslate"><span class="pre">id_orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">id_relator</span></code>, <code class="docutils literal notranslate"><span class="pre">id_origem</span></code>, <code class="docutils literal notranslate"><span class="pre">decisoes</span></code>.</p>
+<p>Filtros disponíveis: <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">id_classe</span></code>, <code class="docutils literal notranslate"><span class="pre">id_orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">id_relator</span></code>, <code class="docutils literal notranslate"><span class="pre">id_origem</span></code>, <code class="docutils literal notranslate"><span class="pre">decisoes</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>. Com um termo de busca, as datas valem para <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, a data da ementa; sem termo, para <code class="docutils literal notranslate"><span class="pre">data_documento</span></code>, a data da própria decisão.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df_filtered</span> <span class="o">=</span> <span class="n">tjpb</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
@@ -650,10 +660,10 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 3)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 5)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJPB: 100%|██████████| 2/2 [00:02&lt;00:00,  1.18s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJPB: 100%|██████████| 2/2 [00:01&lt;00:00,  1.70it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -677,26 +687,34 @@
       <th>processo</th>
       <th>ementa</th>
       <th>data_julgamento</th>
+      <th>data_documento</th>
+      <th>id_documento</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
-      <td>0844756-88.2017.8.15.2001</td>
+      <td>0036379-11.2010.8.15.2001</td>
       <td>Poder Judiciário Tribunal de Justiça da Paraíb...</td>
-      <td>2024-06-20</td>
+      <td>2024-03-06</td>
+      <td>NaT</td>
+      <td>AZq9Si2wHeLNyqhTGerC</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0800097-69.2021.8.15.0411</td>
-      <td>PODER JUDICIÁRIO TRIBUNAL DE JUSTIÇA DO ESTADO...</td>
-      <td>2024-05-29</td>
+      <td>0036379-11.2010.8.15.2001</td>
+      <td>Poder Judiciário Tribunal de Justiça da Paraíb...</td>
+      <td>2024-03-06</td>
+      <td>NaT</td>
+      <td>AZq9ULn5HeLNyqhTGez0</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0800310-59.2023.8.15.7701</td>
+      <td>0844756-88.2017.8.15.2001</td>
       <td>Poder Judiciário Tribunal de Justiça da Paraíb...</td>
-      <td>2024-04-23</td>
+      <td>2024-06-20</td>
+      <td>NaT</td>
+      <td>AZr7DQ_mcDVXzF2Z7Evp</td>
     </tr>
   </tbody>
 </table>

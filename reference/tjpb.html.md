@@ -66,11 +66,18 @@ Busca jurisprudência no TJPB.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-O backend aplica `data_julgamento_*` a uma data interna de
-disponibilização, não à do julgamento, e devolve decisões fora da
-janela; o `cjsg` refiltra o resultado por `data_julgamento`. Com
-`paginas=None` e `auto_chunk`, a busca acima de 10.000 resultados é
-dividida pela data que o backend filtra, a partir de 01/01/1990 sem data
+O portal aplica `data_julgamento_*` a datas diferentes. Com
+`pesquisa`, à da coluna `data_julgamento`, a da ementa, que é a do
+acórdão do processo. Sem `pesquisa`, à do próprio documento: vêm todas
+as decisões dadas no período, com essa data em `data_documento`, e
+`data_julgamento` pode ser de outro período ou vazia. Para tê-la, a
+busca sem `pesquisa` e com data é feita um dia por vez ou, com menos
+decisões que dias no período, com um pedido a mais por decisão. Com
+`paginas` explícito, para mais de um dia, ou `auto_chunk=False`, não
+há pedido a mais, e `data_documento` sai vazia.
+
+Com `paginas=None` e `auto_chunk`, a busca acima de 10.000 resultados é
+dividida pela data que o portal filtra, a partir de 01/01/1990 sem data
 inicial; a ordem por relevância vale dentro de cada janela, e o dia que
 sozinho passa do teto vem até o teto.
 
@@ -81,21 +88,23 @@ sozinho passa do teto vem até o teto.
   * **ValidationError** – Filtro inválido.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 1000, antes da requisição.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada;
-        `resultado` traz o que foi baixado, com o mesmo refiltro por
-        data, e a mensagem, as páginas ou o intervalo que faltam.
+        `resultado` traz o que foi baixado, e a mensagem, as páginas
+        ou o intervalo que faltam.
   * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O Cloudflare do portal desafiou o pedido.
 * **Avisos:**
   * **\`\`UserWarning\`\`** – Busca acima de 10.000 resultados, na primeira divisão
-  * **por data ou, com \`\`auto_chunk=False\`\`, ao parar no teto.**
+  * **por data ou, com \`\`auto_chunk=False\`\`, ao parar no teto; e busca sem**
+  * **\`\`pesquisa\`\` e com data que pede mais de 100 requisições para trazer**
+  * **\`\`data_documento\`\`.**
 * **Retorna:**
   Uma linha por decisão, com `processo`, `ementa`,
-  : `data_julgamento` e `id_documento`, que
+  : `data_julgamento`, `data_documento` (só na busca sem
+    `pesquisa` e com data) e `id_documento`, que
     [`baixar_acordaos()`](#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) recebe para trazer o texto inteiro. O
     portal corta a `ementa` em 500 caracteres, com “…” no fim.
     Nas monocráticas (`decisoes=True`) e em parte dos acórdãos,
     `ementa` e `data_julgamento` são as do acórdão do
-    processo, e não as do documento da linha; o recorte por
-    `data_julgamento_*` também usa a data do acórdão.
+    processo, e não as do documento da linha.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -114,7 +123,7 @@ sozinho passa do teto vem até o teto.
 
 #### cjsg_parse(resultados_brutos)
 
-Lê as respostas de [`cjsg_download()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download), sem o refiltro por data de [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg).
+Lê as respostas de [`cjsg_download()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download), sem a conferência de datas de [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg).
 
 * **Parâmetros:**
   **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista de [`cjsg_download()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download), ou a pasta de `retomada`.

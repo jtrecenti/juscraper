@@ -59,7 +59,7 @@ DIREITO PROCESSUAL CIVIL E DIREITO CIVIL. AGRAVO INTERNO EM APELAÇÃO CÍVEL. A
 
 ## Filtros
 
-Filtros disponíveis: `buscar_em` (`"ementa"` ou `"inteiro_teor"`), `processo`, `data_julgamento_inicio/fim`, `data_publicacao_inicio/fim`. As datas aceitam `AAAA-MM-DD` ou `DD/MM/AAAA`.
+Filtros disponíveis: `buscar_em` (`"ementa"` ou `"inteiro_teor"`), `processo`, `data_julgamento_inicio`/`data_julgamento_fim`, `data_publicacao_inicio`/`data_publicacao_fim`. As datas aceitam `AAAA-MM-DD` ou `DD/MM/AAAA`.
 
 ```ipython3
 df_filtered = tjsc.cjsg(
