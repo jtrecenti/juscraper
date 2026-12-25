@@ -33,8 +33,8 @@ def linha_da_tabela(div: HtmlElement) -> tuple[str, str] | None:
 
 # Com ``diretorio``, o download baixa o PDF de cada monocrática na sessão da
 # busca e acrescenta à página este ``script``, com o caminho e o motivo de
-# falha de cada uma pelo índice da linha (:func:`linha_da_tabela`). Assim a
-# página continua uma string, e a retomada grava a tabela já com os caminhos.
+# falha de cada uma pelo índice da linha (:func:`linha_da_tabela`), por
+# :func:`~juscraper.core.html.anexar_json`.
 ID_DOS_PDFS = "juscraper-pdfs"
 
 # Trecho do título do campo (em maiúsculas) e a coluna dele. Vale o primeiro

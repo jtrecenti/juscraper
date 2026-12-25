@@ -30,8 +30,7 @@ _PORTAL = "https://portal.tjpr.jus.br"
 
 # O download acrescenta ao fim de cada página um ``script`` com o que ela não
 # traz: as ementas completas das linhas cortadas e, com
-# ``incluir_inteiro_teor``, o texto das decisões. Assim a página continua uma
-# string, e a retomada grava a tabela já completa.
+# ``incluir_inteiro_teor``, o texto das decisões (:func:`~juscraper.core.html.anexar_json`).
 ID_DOS_TEXTOS = "juscraper-inteiros-teores"
 ID_DAS_EMENTAS = "juscraper-ementas-completas"
 
