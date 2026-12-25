@@ -15,9 +15,8 @@ import logging
 
 import requests
 
-from ....common.celula import texto_da_celula
 from ....core.download import COLUNA_CAMINHO_ACORDAO
-from ....utils.lote import DownloadEmLote, rotulo_da_linha
+from ....utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 from ..._eproc import ACAO_INTEIRO_TEOR, e_documento_do_eproc, e_id_do_eproc, erro_de_id, erro_sem_documento
 from .parse import TRIBUNAL
 
@@ -34,10 +33,7 @@ def id_da_linha(valor: object) -> str:
         EntradaInvalidaError: Célula vazia ou fora da forma do portal, como o
             id que virou número ao voltar de um CSV.
     """
-    texto = texto_da_celula(valor)
-    if texto is None or not e_id_do_eproc(texto):
-        raise erro_de_id(TRIBUNAL, valor, "30 dígitos")
-    return texto
+    return codigo_da_celula(valor, e_id_do_eproc, erro_de_id(TRIBUNAL, valor, "30 dígitos"))
 
 
 def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -> bytes:
