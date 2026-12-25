@@ -32,7 +32,7 @@ from ...common.datas import ler_data_br
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...utils.pagination import PaginaEsperada, exigir_pagina
-from .secoes import julgamentos_do_processo, tabelas_do_2o_grau
+from .secoes import julgamentos_do_processo
 
 if TYPE_CHECKING:
     import requests
@@ -86,7 +86,7 @@ def datas_dos_julgamentos(html: str) -> list[date]:
     A linha de pauta ("Adiado", "Retirado de pauta") não conta. A página sem a
     tabela (o processo ainda não julgado) devolve a lista vazia.
     """
-    julgamentos = julgamentos_do_processo(tabelas_do_2o_grau(parse_html(html)))
+    julgamentos = julgamentos_do_processo(parse_html(html))
     datas = (ler_data_br(j.data) for j in julgamentos if j.situacao.startswith("Julgado"))
     return [data for data in datas if data is not None]
 

@@ -14,7 +14,7 @@ from ...core.html import HtmlElement, css_first, css_select, element_text, parse
 from .._esaj.cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, split_incident_header
 from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, numero_da_chave
 from .._esaj.parse import DATA_AUSENTE
-from .._esaj.secoes import julgamentos_do_processo, linhas_do_historico_de_classes, tabelas_do_2o_grau
+from .._esaj.secoes import julgamentos_do_processo, linhas_do_historico_de_classes
 
 _FIELD_MAPPING = (
     ('classe', 'classe'),
@@ -50,6 +50,8 @@ _OUTPUT_COLUMNS = (
     'primeira_inst',
     COLUNA_MOTIVO_FALHA,
 )
+
+_DETAIL_TABLE_STYLE = 'margin-left:15px; margin-top:1px;'
 
 
 def cposg_parse(path: str) -> pd.DataFrame:
@@ -416,10 +418,10 @@ def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
     result['partes'] = _extract_parties(doc)
     result['historico'] = linhas_do_historico_de_classes(doc)
 
-    detail_tables = tabelas_do_2o_grau(doc)
+    detail_tables = css_select(doc, f"table[style='{_DETAIL_TABLE_STYLE}']")
     result['decisoes'] = [
         {**julgamento._asdict(), 'data': _data(julgamento.data)}
-        for julgamento in julgamentos_do_processo(detail_tables)
+        for julgamento in julgamentos_do_processo(doc)
     ]
     composition, fallback_relator = _extract_composition(detail_tables)
     if fallback_relator and not result.get('relator'):

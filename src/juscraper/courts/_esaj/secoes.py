@@ -12,9 +12,7 @@ Adaptado de ``tabela_da_secao`` (``etapa3_ler.py``) do
 """
 from typing import NamedTuple
 
-from ...core.html import HtmlElement, css_first, css_select, element_text, find_parent
-
-_ESTILO_DAS_TABELAS_DO_2O_GRAU = 'margin-left:15px; margin-top:1px;'
+from ...core.html import HtmlElement, css_first, element_text, find_parent
 
 
 class Julgamento(NamedTuple):
@@ -104,27 +102,13 @@ def tabela_da_delegacia(doc: HtmlElement) -> HtmlElement | None:
     return tabela if tabela is not None else tabela_da_secao(doc, 'Dados da delegacia')
 
 
-def tabelas_do_2o_grau(doc: HtmlElement) -> list[HtmlElement]:
-    """As tabelas da composição, da 1ª instância e dos julgamentos da página do 2º grau, que têm o mesmo estilo."""
-    return css_select(doc, f"table[style='{_ESTILO_DAS_TABELAS_DO_2O_GRAU}']")
-
-
-def julgamentos_do_processo(tabelas: list[HtmlElement]) -> list[Julgamento]:
+def julgamentos_do_processo(doc: HtmlElement) -> list[Julgamento]:
     """As linhas da tabela "Julgamentos", na ordem da página; ``[]`` no processo ainda não julgado.
 
-    O cabeçalho ("Situação do julgamento") é uma tabela, e as linhas vêm nas
-    seguintes. Entram também as de pauta ("Adiado", "Retirado de pauta").
-
-    Args:
-        tabelas: Saída de :func:`tabelas_do_2o_grau`.
+    São as de três células depois do cabeçalho ("Situação do julgamento"), que
+    a página põe numa tabela à parte. Entram também as de pauta ("Adiado",
+    "Retirado de pauta").
     """
-    cabecalho = next((i for i, t in enumerate(tabelas) if "Situação do julgamento" in element_text(t)), None)
-    if cabecalho is None:
-        return []
-    julgamentos = []
-    for tabela in tabelas[cabecalho + 1:]:
-        for linha in tabela.iter('tr'):
-            celulas = [element_text(celula, strip=True) for celula in linha.iter('td')]
-            if len(celulas) >= 3 and celulas[0] and not celulas[0].isalpha():
-                julgamentos.append(Julgamento(*celulas[:3]))
-    return julgamentos
+    linhas = doc.xpath('(//td[normalize-space() = "Situação do julgamento"])[1]/following::tr[count(td) = 3]')
+    textos = ([element_text(celula, strip=True) for celula in linha.iterchildren('td')] for linha in linhas)
+    return [Julgamento(*celulas) for celulas in textos if celulas[0]]
