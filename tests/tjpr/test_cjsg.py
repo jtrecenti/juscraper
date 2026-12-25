@@ -41,8 +41,8 @@ def test_cjsg_incluir_corte_idh():
 
     O filtro é aplicado no parse, sem mudar o pedido, e a conferência é pelas linhas da página 1. Na auditoria
     de 17/12/2026 (#1127), 40 linhas sem e 50 com, 10 delas "Corte IDH"; em 18/12/2026, "dano moral" deu o
-    mesmo. O lado sem o filtro é a página crua lida pelo ``cjsg_parse`` do módulo, sem ``buscar_ementa``: o padrão
-    é ``False``, e o parse não busca as ementas completas, que este teste não confere.
+    mesmo. O lado sem o filtro é a página crua lida pelo ``cjsg_parse`` do módulo, que não faz pedido:
+    o padrão é ``False``.
     """
     scraper = TJPRScraper()
     brutos = scraper.cjsg_download("dano moral", paginas=1)
@@ -62,14 +62,14 @@ def test_cjsg_incluir_corte_idh():
 def test_inteiro_teor_e_arquivo(tmp_path):
     """O texto das decisões de uma página, num pedido só, e o arquivo de uma delas, em 2 pedidos.
 
-    A página crua é lida pelo ``cjsg_parse`` do módulo, sem ``buscar_ementa``: o CloudFront do portal limita os
-    pedidos por IP, e as ementas completas custariam até 40.
+    As ementas completas vêm no mesmo pedido do texto.
     """
     scraper = TJPRScraper()
     brutos = scraper.cjsg_download("consumidor", paginas=1, incluir_inteiro_teor=True)
     assert isinstance(brutos, list)
     df = tjpr_parse.cjsg_parse(brutos)
     com_texto = df[df["inteiro_teor"].notna()]
+    assert not df["ementa"].str.contains(r"\.\.\.$", na=False).any()
 
     assert set(df["tipo_decisao"]) <= {"Acórdão", "Decisão monocrática"}
     assert df["id_documento"].is_unique
