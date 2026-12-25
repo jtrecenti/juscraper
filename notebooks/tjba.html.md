@@ -62,15 +62,18 @@ df_filtrado.head(3)
 
 ## Filtro por tipo de decisão
 
-É possível filtrar pela instância (2º grau, turmas recursais) e pelo tipo de decisão (acórdãos ou decisões monocráticas, isto é, de um só juiz).
+É possível filtrar pela instância (2º grau, turmas recursais) e pelo tipo de decisão: `tipo_decisoes_monocraticas=False` traz só os acórdãos, e `tipo_acordaos=False`, só as decisões monocráticas, isto é, de um só juiz.
+
+O filtro segue o rótulo do portal, que chama de monocráticas também os acórdãos das Câmaras vindos do SAJ, publicados de 2012 a junho de 2022. A busca só de acórdãos que alcança esse período os deixa de fora e avisa.
 
 ```ipython3
-# Only acordaos from 2nd degree
+# Só os acórdãos do 2º grau, depois do período do SAJ
 df_acordaos = tjba.cjsg(
     'direito',
-    segundo_grau=True,
     turmas_recursais=False,
-    tipo_acordaos=True,
+    tipo_decisoes_monocraticas=False,
+    data_publicacao_inicio='2025-01-01',
+    data_publicacao_fim='2025-12-31',
     paginas=1,
 )
 print(df_acordaos.shape)
@@ -83,7 +86,7 @@ df_acordaos['tipo_decisao'].value_counts()
 
 ## Inteiro teor
 
-A coluna `inteiro_teor` traz o texto inteiro onde a busca o entrega: nas decisões do Projudi (Turmas Recursais), do SAJ (Câmaras, até 2021) e nas monocráticas do PJe. Nos acórdãos do PJe, ela vem vazia, porque a busca só traz o cabeçalho, a ementa e o acórdão. O relatório e o voto vêm por `baixar_acordaos`, que grava um arquivo por decisão.
+A coluna `inteiro_teor` traz o texto inteiro onde a busca o entrega: nas decisões do Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas monocráticas do PJe. Nos acórdãos do PJe, ela vem vazia, porque a busca só traz o cabeçalho, a ementa e o acórdão. O relatório e o voto vêm por `baixar_acordaos`, que grava um arquivo por decisão.
 
 ```ipython3
 import tempfile

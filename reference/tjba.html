@@ -620,12 +620,17 @@ validade: para a lista nova, crie outro raspador.</p>
 <li><p><strong>``UserWarning``</strong> – Na primeira divisão por data, com o total e o número</p></li>
 <li><p><strong>aproximado de requisições, e, com ``auto_chunk=False``, quando a</strong></p></li>
 <li><p><strong>coleta para no teto.</strong></p></li>
+<li><p><strong>``AcordaosDoSajForaWarning``</strong> – Busca com</p></li>
+<li><p><strong>``tipo_decisoes_monocraticas=False`` que alcança o 2º grau de 2012 a</strong></p></li>
+<li><p><strong>junho de 2022</strong> – saem também os acórdãos do SAJ, que o portal rotula de</p></li>
+<li><p><strong>monocráticas. Subclasse de ``UserWarning``, em</strong></p></li>
+<li><p><strong>``juscraper.courts.tjba.exceptions``.</strong></p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, um</dt><dd><p>parágrafo por linha, onde a API o entrega: nas decisões do
-Projudi (Turmas Recursais), do SAJ (Câmaras, até 2021) e nas
+Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
 monocráticas do PJe. Nos acórdãos do PJe, das Câmaras e das
 Turmas, sai <code class="docutils literal notranslate"><span class="pre">None</span></code>, porque a API só traz o cabeçalho, a ementa
 e o acórdão; o relatório e o voto vêm por <a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos" title="juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>.
@@ -857,7 +862,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd04f3f6e80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f1f9e81ae80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -871,7 +876,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd04f3f6e80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f1f9e81ae80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -885,7 +890,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd04f3f6e80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f1f9e81ae80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -909,6 +914,12 @@ uma pasta temporária é criada no primeiro uso.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_decisoes_monocraticas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipo_decisoes_monocraticas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_decisoes_monocraticas" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> traz só o que o portal rotula de <code class="docutils literal notranslate"><span class="pre">ACORDAO</span></code>. Tira também as decisões do SAJ (Câmaras, publicadas de 2012 a junho de 2022), rotuladas de monocráticas mesmo sendo acórdãos, com <code class="docutils literal notranslate"><span class="pre">AcordaosDoSajForaWarning</span></code> quando o período as alcança. Com <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>. Na busca com termo, <code class="docutils literal notranslate"><span class="pre">True</span></code> não traz as monocráticas do PJe: para tê-las, <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.ordenado_por">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ordenado_por</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">OrdenadoPor</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'dataPublicacao'</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.ordenado_por" title="Link para esta definição">¶</a></dt>
 <dd></dd></dl>
@@ -920,7 +931,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fd04f3f6fc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f1f9e81afc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1064,6 +1075,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.segundo_grau"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.segundo_grau</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.turmas_recursais"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.turmas_recursais</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_acordaos"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.tipo_acordaos</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_decisoes_monocraticas"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.tipo_decisoes_monocraticas</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.ordenado_por"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.ordenado_por</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.tamanho_pagina</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.model_post_init()</span></code></a></li>

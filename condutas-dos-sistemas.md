@@ -414,9 +414,9 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 ### Acórdão sem o voto, e acórdão com rótulo de monocrática
 
-**O que o sistema faz.** A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão “Inteiro Teor”. Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como “decisão monocrática”. Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador. Em 2016, o 2º grau aparece no portal com 78.868 “monocráticas” e nenhum acórdão.
+**O que o sistema faz.** A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão “Inteiro Teor”. Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como “decisão monocrática”. Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador; em 25/12/2026, também as 74 olhadas de 2022. A mais recente que se achou saiu em 28/06/2022. Em 2016, o 2º grau aparece no portal com 78.868 “monocráticas” e nenhum acórdão.
 
-A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, como no juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:
+A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, o padrão do juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:
 
 | Busca        |   Ano |   Só acórdãos |   Só monocráticas |   As duas opções ligadas |
 |--------------|-------|---------------|-------------------|--------------------------|
@@ -425,11 +425,13 @@ A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca
 | “dano moral” |  2016 |         9.446 |           396     |                    9.842 |
 | “dano moral” |  2025 |         3.185 |             2.306 |                    3.185 |
 
+Com as duas opções desligadas, o portal não devolve zero: ignora as duas e traz o mesmo que com as duas ligadas (os quatro totais da última coluna, em 25/12/2026).
+
 **Por que passa despercebido.** O campo se chama “ementa” nos três casos, e nada na resposta diz que o voto falta. O rótulo de monocrática vem preenchido em todas as linhas, como um dado qualquer.
 
-**O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos.
+**O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos. Quem pede só os acórdãos perde os das Câmaras que vieram do SAJ: o 2º grau fica com zero em 2016 e com 11 em junho de 2019.
 
-*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`.
+*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ; as duas opções desligadas são recusadas.
 
 ### Decisão na lista, sem o texto e sem o arquivo
 

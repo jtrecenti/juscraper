@@ -2113,6 +2113,8 @@ nome na mensagem. O nome canônico manda o mesmo valor ao portal.</p>
 <p>Na 0.7.0, saíram sem ciclo de deprecação os filtros que nunca filtraram: o
 servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 17/12/2026, #1127). Passá-los levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
+<p>O <code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas</span></code> do TJBA, que também saiu, voltou na versão
+seguinte, porque filtra (ver <a class="reference internal" href="#tjba-cjsg">TJBA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a>).</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -2122,23 +2124,19 @@ servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>TJBA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code> traz só o que o portal rotula de monocrática; o padrão traz os acórdãos e as decisões do SAJ e, sem termo de busca, também as monocráticas do PJe</p></td>
-</tr>
-<tr class="row-odd"><td><p>TJPA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<tr class="row-even"><td><p>TJPA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">buscar_em</span></code></p></td>
 <td><p>retirar: o portal procura na ementa e no inteiro teor</p></td>
 </tr>
-<tr class="row-even"><td><p>TJPA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<tr class="row-odd"><td><p>TJPA <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">query_type</span></code></p></td>
 <td><p>ligar as palavras com <code class="docutils literal notranslate"><span class="pre">E</span></code> no termo para exigir todas (<code class="docutils literal notranslate"><span class="pre">&quot;furto</span> <span class="pre">E</span> <span class="pre">roubo&quot;</span></code>); soltas, basta uma</p></td>
 </tr>
-<tr class="row-odd"><td><p>TJRR <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<tr class="row-even"><td><p>TJRR <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">especie</span></code></p></td>
 <td><p>filtrar pela coluna <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>TJES <code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
+<tr class="row-odd"><td><p>TJES <code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">jurisdicao</span></code></p></td>
 <td><p>retirar: o core <code class="docutils literal notranslate"><span class="pre">pje1g</span></code> não tem o campo; no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, continua nos cores <code class="docutils literal notranslate"><span class="pre">pje2g</span></code> e <code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code></p></td>
 </tr>
@@ -2176,12 +2174,10 @@ levanta <code class="docutils literal notranslate"><span class="pre">TypeError</
 </table>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
-<span class="n">tjba</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">tipo_acordaos</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">tipo_decisoes_monocraticas</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">tjpa</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"furto roubo"</span><span class="p">,</span> <span class="n">query_type</span><span class="o">=</span><span class="s2">"anywords"</span><span class="p">,</span> <span class="n">buscar_em</span><span class="o">=</span><span class="s2">"inteiro_teor"</span><span class="p">)</span>
 <span class="n">tjrn</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">id_relator</span><span class="o">=</span><span class="s2">"NOME DO RELATOR"</span><span class="p">)</span>
 
 <span class="c1"># Depois</span>
-<span class="n">tjba</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">tipo_acordaos</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="n">tjpa</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"furto E roubo"</span><span class="p">)</span>
 <span class="n">tjrn</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">relator</span><span class="o">=</span><span class="s2">"NOME DO RELATOR"</span><span class="p">)</span>
 </pre></div>
@@ -3438,7 +3434,7 @@ conferido em 24/12/2026 contra o documento que o portal serve:</p>
 <td><p>a decisão inteira</p></td>
 </tr>
 <tr class="row-odd"><td><p>SAJ</p></td>
-<td><p>Câmaras, até 2021</p></td>
+<td><p>Câmaras, até junho de 2022</p></td>
 <td><p>só a ementa</p></td>
 <td><p>a decisão inteira</p></td>
 </tr>
@@ -3460,6 +3456,30 @@ relatório e o voto: <code class="docutils literal notranslate"><span class="pre
 precisam dele. O arquivo é HTML no PJe, HTML, PDF ou DOC no Projudi e PDF
 no SAJ. As monocráticas do PJe não têm <code class="docutils literal notranslate"><span class="pre">hash</span></code> nem arquivo, e saem com
 <code class="docutils literal notranslate"><span class="pre">motivo_falha=&quot;entrada_invalida&quot;</span></code>.</p>
+</li>
+<li><p><strong>Só acórdãos, ou só monocráticas.</strong> <code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas=False</span></code>
+traz só o que o portal rotula de acórdão, e <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code>, só o que
+ele rotula de monocrática. Os dois em <code class="docutils literal notranslate"><span class="pre">False</span></code> levantam <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>,
+porque o portal ignoraria os dois.</p>
+<ul>
+<li><p><strong>O rótulo erra no SAJ.</strong> As decisões das Câmaras vindas do SAJ,
+publicadas de 2012 a junho de 2022, têm o rótulo de monocrática, e as
+210 examinadas eram acórdãos. Sem as monocráticas, elas também saem, e a
+busca que alcança esse período no 2º grau emite um
+<code class="docutils literal notranslate"><span class="pre">AcordaosDoSajForaWarning</span></code> (subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, em
+<code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjba.exceptions</span></code>).</p></li>
+<li><p><strong>Para ter todos os acórdãos</strong>, junte duas buscas. As monocráticas do PJe
+vêm sem <code class="docutils literal notranslate"><span class="pre">hash</span></code>, e as decisões do SAJ, com ele:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">acordaos</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">tipo_decisoes_monocraticas</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">rotuladas</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">tipo_acordaos</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"2022-06-30"</span><span class="p">)</span>
+<span class="n">todos</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">acordaos</span><span class="p">,</span> <span class="n">rotuladas</span><span class="p">[</span><span class="n">rotuladas</span><span class="p">[</span><span class="s2">"hash"</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()]])</span>
+</pre></div>
+</div>
+</li>
+<li><p><strong>Com termo de busca, o padrão não traz as monocráticas do PJe</strong>, só as
+decisões do SAJ. Para tê-las, busque com <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code>. Os
+números estão em <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>.</p></li>
+</ul>
 </li>
 <li><p><strong>A mesma decisão duas vezes, e outra faltando.</strong> O portal desempata de
 um jeito diferente a cada pedido as decisões publicadas no mesmo dia, e

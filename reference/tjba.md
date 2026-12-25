@@ -126,10 +126,15 @@ validade: para a lista nova, crie outro raspador.
   * **\`\`UserWarning\`\`** – Na primeira divisão por data, com o total e o número
   * **aproximado de requisições, e, com \`\`auto_chunk=False\`\`, quando a**
   * **coleta para no teto.**
+  * **\`\`AcordaosDoSajForaWarning\`\`** – Busca com
+  * **\`\`tipo_decisoes_monocraticas=False\`\` que alcança o 2º grau de 2012 a**
+  * **junho de 2022** – saem também os acórdãos do SAJ, que o portal rotula de
+  * **monocráticas. Subclasse de \`\`UserWarning\`\`, em**
+  * **\`\`juscraper.courts.tjba.exceptions\`\`.**
 * **Retorna:**
   Uma linha por decisão. `inteiro_teor` traz o texto inteiro, um
   : parágrafo por linha, onde a API o entrega: nas decisões do
-    Projudi (Turmas Recursais), do SAJ (Câmaras, até 2021) e nas
+    Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
     monocráticas do PJe. Nos acórdãos do PJe, das Câmaras e das
     Turmas, sai `None`, porque a API só traz o cabeçalho, a ementa
     e o acórdão; o relatório e o voto vêm por [`baixar_acordaos()`](#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos).
@@ -311,7 +316,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fe25f105300>
+  - **func** = <function \_sem_item_vazio at 0x7f78c9ced300>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -319,7 +324,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fe25f105300>
+  - **func** = <function \_sem_item_vazio at 0x7f78c9ced300>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -327,7 +332,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fe25f105300>
+  - **func** = <function \_sem_item_vazio at 0x7f78c9ced300>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -338,13 +343,17 @@ Ids de classe, como na coluna `classe_id`.
 
 `False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
 
+#### *field* tipo_decisoes_monocraticas *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` traz só o que o portal rotula de `ACORDAO`. Tira também as decisões do SAJ (Câmaras, publicadas de 2012 a junho de 2022), rotuladas de monocráticas mesmo sendo acórdãos, com `AcordaosDoSajForaWarning` quando o período as alcança. Com `tipo_acordaos=False`, levanta `ValidationError`. Na busca com termo, `True` não traz as monocráticas do PJe: para tê-las, `tipo_acordaos=False`.
+
 #### *field* ordenado_por *: OrdenadoPor* *= 'dataPublicacao'*
 
 #### *field* tamanho_pagina *: TamanhoPagina* *= 10*
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fe25f105440>
+  - **func** = <function \_reject_bool at 0x7f78c9ced440>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
