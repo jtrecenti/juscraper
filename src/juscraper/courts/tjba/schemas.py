@@ -57,7 +57,8 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
         description="``False`` traz só o que o portal rotula de ``ACORDAO``. Tira também as decisões do SAJ (Câmaras, "
         "publicadas de 2012 a junho de 2022), rotuladas de monocráticas mesmo sendo acórdãos, com "
         "``AcordaosDoSajForaWarning`` quando o período as alcança. Com ``tipo_acordaos=False``, levanta "
-        "``ValidationError``.",
+        "``ValidationError``. Na busca com termo, ``True`` não traz as monocráticas do PJe: para tê-las, "
+        "``tipo_acordaos=False``.",
     )
     # Valores do seletor "Ordenar por" do portal; outro valor dá erro interno no GraphQL.
     ordenado_por: OrdenadoPor = "dataPublicacao"

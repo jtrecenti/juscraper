@@ -35,8 +35,8 @@ PISO_DATA_PUBLICACAO = date(1980, 2, 1)
 REPASSADAS = 4
 
 # O período de publicação das decisões do SAJ, em ``AAAA-MM-DD``. Medido em 25/12/2026: até 30/06/2012, o portal não
-# tem nenhuma decisão rotulada de monocrática, e a do SAJ mais recente que se achou saiu em 28/06/2022.
-PERIODO_DO_SAJ = ("2012-07-01", "2022-06-28")
+# tem nenhuma decisão rotulada de monocrática, e, das de julho de 2022 a dezembro de 2024, nenhuma é do SAJ.
+PERIODO_DO_SAJ = ("2012-07-01", "2022-06-30")
 
 FILTER_QUERY = """
 query filter(
@@ -177,8 +177,8 @@ def _avisar_do_saj(inp: InputCJSGTJBA) -> None:
     avisar(
         "TJBA: tipo_decisoes_monocraticas=False deixa de fora os acórdãos das Câmaras que vieram do SAJ, o sistema "
         "anterior, publicados de 2012 a junho de 2022: o portal os rotula de decisão monocrática. Para tê-los, busque "
-        "também com tipo_acordaos=False e fique com as linhas que têm hash: as monocráticas do PJe, o sistema atual, "
-        "vêm sem ele. A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.",
+        'também com tipo_acordaos=False e data_publicacao_fim="2022-06-30" e fique com as linhas que têm hash: as '
+        "monocráticas do PJe, o sistema atual, vêm sem ele. A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.",
         AcordaosDoSajForaWarning,
     )
 

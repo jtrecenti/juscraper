@@ -285,8 +285,8 @@ def test_sem_acordaos_e_sem_monocraticas_levanta_antes_da_busca():
     ("filtros", "avisa"),
     [
         ({}, True),
-        ({"data_publicacao_inicio": "28/06/2022"}, True),
-        ({"data_publicacao_inicio": "29/06/2022"}, False),
+        ({"data_publicacao_inicio": "30/06/2022"}, True),
+        ({"data_publicacao_inicio": "01/07/2022"}, False),
         ({"data_publicacao_inicio": "01/01/2010", "data_publicacao_fim": "01/07/2012"}, True),
         ({"data_publicacao_inicio": "01/01/2010", "data_publicacao_fim": "30/06/2012"}, False),
         ({"segundo_grau": False}, False),
