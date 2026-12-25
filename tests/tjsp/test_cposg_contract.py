@@ -911,7 +911,7 @@ def test_cposg_parse_formato_antigo(tmp_path):
         ),
         pytest.param(
             "show_com_incidentes.html",
-            {'style="margin-left:15px; margin-top:1px;"': 'style=""'},
+            {'style="margin-left:15px; margin-top:1px;"': 'style=""', "Situação do julgamento": ""},
             {"decisoes": [], "composicao": [], "primeira_inst": [], "relator": "MACHADO DE ANDRADE"},
             id="sem-julgamento-composicao-e-1a-instancia",
         ),

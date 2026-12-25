@@ -244,7 +244,7 @@ class TestFetchPage:
         method, url = request_fn.call_args.args
         assert method == "GET"
         assert url == SEARCH_URL
-        assert request_fn.call_args.kwargs["params"] == {"palavras": "x"}
+        assert request_fn.call_args.kwargs["params"] == {"palavras": b"x"}
         assert request_fn.call_args.kwargs["perfil"] == "cjsg"
 
 

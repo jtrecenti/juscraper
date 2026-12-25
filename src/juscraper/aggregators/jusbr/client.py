@@ -28,13 +28,13 @@ from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, 
 from ...utils.pagination import Chamada
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
+from .._pdpj_sso.ausencia import motivo_do_documento
 from .download import (
     USER_AGENT,
     fetch_document_binary,
     fetch_document_text,
     fetch_process_details,
     fetch_process_list,
-    motivo_do_documento,
 )
 from .linhas import (
     documentos_da_linha,

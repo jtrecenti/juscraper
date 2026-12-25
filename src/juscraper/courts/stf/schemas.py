@@ -1,10 +1,10 @@
 """Schemas da busca de decisões e das peças do STF."""
 from __future__ import annotations
 
-from typing import Annotated, Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal, Self
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
@@ -40,7 +40,8 @@ class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
     buscar_em: BuscarEm = Field(
         default="ementa",
         description="``ementa`` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), "
-        "sem o inteiro teor; ``inteiro_teor`` soma o inteiro teor.",
+        "sem o inteiro teor; ``inteiro_teor`` soma o inteiro teor, que o STF só tem, em regra, dos acórdãos "
+        "julgados de 2012 em diante.",
     )
 
     model_config = ConfigDict(extra="forbid")
@@ -52,6 +53,19 @@ class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
     tamanho_pagina: TamanhoPagina = Field(
         default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA, description="O máximo é o limite da API."
     )
+    incluir_inteiro_teor: StrictBool = Field(
+        default=True,
+        description="Traz o texto inteiro de cada acórdão na coluna ``inteiro_teor``. ``False`` o deixa de fora, com "
+        "os mesmos pedidos e respostas cerca de seis vezes menores. Não muda nada com ``base='decisoes'``: o texto "
+        "das monocráticas já vem em ``decisao_texto``.",
+    )
+
+    @model_validator(mode="after")
+    def _inteiro_teor_so_dos_acordaos(self) -> Self:
+        # O valor sem efeito não pode separar as pastas de ``retomada`` das monocráticas.
+        if self.base != "acordaos":
+            self.incluir_inteiro_teor = False
+        return self
 
 
 class InputContarDecisoesSTF(_InputFiltrosSTF):
@@ -64,6 +78,7 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
     classe: str | None = None
     base: str | None = None
     decisao_texto: str | None = None
+    inteiro_teor: str | None = None
     inteiro_teor_url: str | None = None
 
 

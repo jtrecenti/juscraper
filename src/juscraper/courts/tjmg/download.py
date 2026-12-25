@@ -51,6 +51,8 @@ BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
 _DOMINIO = urlparse(BASE).hostname
+CODIFICACAO = "iso-8859-1"
+"""Codificação da jurisprudência, na página e nos parâmetros da busca."""
 
 Parametro = str | list[str]
 """Valor de um parâmetro da busca: as listas de seleção vão com um valor por opção."""
@@ -244,9 +246,26 @@ def _build_params(
     }
 
 
+def _na_codificacao_do_portal(params: Mapping[str, Parametro]) -> dict[str, bytes | list[bytes]]:
+    """Os parâmetros em bytes ISO-8859-1, a codificação das páginas e a que o servidor lê.
+
+    Em UTF-8, o padrão do ``requests``, o termo com acento chega trocado e a
+    busca volta sem nenhum resultado, sem erro. O caractere fora do ISO-8859-1
+    vai como referência HTML, como o navegador envia o formulário.
+    """
+
+    def codificar(valor: str) -> bytes:
+        return valor.encode(CODIFICACAO, errors="xmlcharrefreplace")
+
+    return {
+        campo: [codificar(item) for item in valor] if isinstance(valor, list) else codificar(valor)
+        for campo, valor in params.items()
+    }
+
+
 def _fetch_page(request_fn: RequestFn, params: dict) -> str:
-    resp = request_fn("GET", SEARCH_URL, params=params, perfil=PERFIL_CJSG)
-    resp.encoding = "iso-8859-1"
+    resp = request_fn("GET", SEARCH_URL, params=_na_codificacao_do_portal(params), perfil=PERFIL_CJSG)
+    resp.encoding = CODIFICACAO
     return resp.text
 
 
@@ -278,7 +297,7 @@ def _validar_captcha(request_fn: RequestFn, session: requests.Session, max_attem
 def _abrir_formulario(request_fn: RequestFn) -> str:
     """Abre o formulário de busca, que abre a sessão do captcha, e devolve o HTML dele."""
     resp = exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
-    resp.encoding = "iso-8859-1"
+    resp.encoding = CODIFICACAO
     return resp.text
 
 

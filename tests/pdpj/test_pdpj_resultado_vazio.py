@@ -15,9 +15,7 @@ import responses
 
 from juscraper.aggregators.pdpj.download import BASE_URL
 from tests._helpers import load_sample
-from tests.pdpj._raspador import PROC, _mk_scraper
-
-SEM_REGISTROS = json.dumps({"code": 404, "message": "Não foram encontrados registros"})
+from tests.pdpj._raspador import PROC, SEM_REGISTROS, _mk_scraper
 
 # Método -> (sufixo do endpoint, sample, chave da lista na resposta).
 METODOS_DE_LISTA = {
