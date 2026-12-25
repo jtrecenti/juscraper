@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Annotated, ClassVar, Literal
 
 import pandas as pd
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
@@ -52,9 +52,27 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
         "traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, "
         "também as monocráticas do PJe.",
     )
+    tipo_decisoes_monocraticas: bool = Field(
+        default=True,
+        description="``False`` traz só o que o portal rotula de ``ACORDAO``. Tira também as decisões do SAJ (Câmaras, "
+        "publicadas de 2012 a junho de 2022), rotuladas de monocráticas mesmo sendo acórdãos, com "
+        "``AcordaosDoSajForaWarning`` quando o período as alcança. Com ``tipo_acordaos=False``, levanta "
+        "``ValidationError``.",
+    )
     # Valores do seletor "Ordenar por" do portal; outro valor dá erro interno no GraphQL.
     ordenado_por: OrdenadoPor = "dataPublicacao"
     tamanho_pagina: TamanhoPagina = 10
+
+    @model_validator(mode="after")
+    def _algum_tipo_de_decisao(self) -> InputCJSGTJBA:
+        # Com as duas opcoes desligadas, o portal ignora ambas e devolve o mesmo que com as duas ligadas: em junho de
+        # 2016 e de 2025, com e sem termo, os totais foram iguais (25/12/2026).
+        if not self.tipo_acordaos and not self.tipo_decisoes_monocraticas:
+            raise ValueError(
+                "tipo_acordaos e tipo_decisoes_monocraticas nao podem ser False ao mesmo tempo: o portal ignoraria "
+                "os dois e devolveria acordaos e monocraticas."
+            )
+        return self
 
     @field_validator("relatores")
     @classmethod

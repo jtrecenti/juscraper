@@ -1,5 +1,6 @@
 """Filter-propagation contract for TJBA cjsg."""
 import json
+import warnings
 from typing import Any
 
 import pandas as pd
@@ -9,9 +10,10 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import PaginaInesperadaError, PastaRecusadaError
 from juscraper.courts.tjba.download import RELATORES_QUERY
-from tests._helpers import corpo_json_enviado, load_sample
+from juscraper.courts.tjba.exceptions import AcordaosDoSajForaWarning
+from tests._helpers import corpo_json_enviado, gravar_meta_da_retomada, load_sample, meta_da_retomada
 from tests.tjba._cjsg_contract import BASE, _payload
 
 
@@ -251,3 +253,83 @@ def test_retomada_completa_nao_pede_a_lista_de_relatores(mocker, tmp_path):
 
     assert len(responses.calls) == feitas
     pd.testing.assert_frame_equal(primeira, segunda)
+
+
+@responses.activate
+def test_sem_as_monocraticas_vai_no_payload():
+    """Depois do SAJ, o filtro não avisa de nada: o ``filterwarnings`` da suíte reprovaria o aviso."""
+    filtros: dict[str, Any] = {
+        "data_publicacao_inicio": "2025-06-01", "data_publicacao_fim": "2025-06-30",
+        "tipo_decisoes_monocraticas": False,
+    }
+    responses.add(
+        responses.POST, BASE, body=load_sample("tjba", "cjsg/no_results.json"),
+        match=[json_params_matcher(_payload("", 0, **filtros))],
+    )
+
+    jus.scraper("tjba").cjsg("", paginas=1, **filtros)
+
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_sem_acordaos_e_sem_monocraticas_levanta_antes_da_busca():
+    """O portal ignora as duas opções desligadas juntas e devolve tudo (25/12/2026)."""
+    with pytest.raises(ValidationError, match="tipo_acordaos e tipo_decisoes_monocraticas"):
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, tipo_acordaos=False, tipo_decisoes_monocraticas=False)
+
+    assert not responses.calls
+
+
+@pytest.mark.parametrize(
+    ("filtros", "avisa"),
+    [
+        ({}, True),
+        ({"data_publicacao_inicio": "28/06/2022"}, True),
+        ({"data_publicacao_inicio": "29/06/2022"}, False),
+        ({"data_publicacao_inicio": "01/01/2010", "data_publicacao_fim": "01/07/2012"}, True),
+        ({"data_publicacao_inicio": "01/01/2010", "data_publicacao_fim": "30/06/2012"}, False),
+        ({"segundo_grau": False}, False),
+        ({"tipo_decisoes_monocraticas": True}, False),
+    ],
+)
+@responses.activate
+def test_sem_as_monocraticas_avisa_dos_acordaos_do_saj(filtros, avisa):
+    """O SAJ só tem decisões das Câmaras, publicadas de 2012 a junho de 2022, com rótulo de monocrática."""
+    _add_busca()
+    with warnings.catch_warnings(record=True) as registro:
+        warnings.simplefilter("always")
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, **{"tipo_decisoes_monocraticas": False, **filtros})
+
+    mensagens = [str(aviso.message) for aviso in registro if aviso.category is AcordaosDoSajForaWarning]
+    assert len(mensagens) == avisa
+    assert all("tipo_acordaos=False" in mensagem for mensagem in mensagens)
+
+
+#: A busca que a versão sem ``tipo_decisoes_monocraticas`` gravava: cópia fixa, porque a pasta daquela versão não muda.
+_BUSCA_SEM_O_FILTRO: dict[str, object] = {
+    "data_publicacao_inicio": None, "data_publicacao_fim": None, "pesquisa": "dano moral", "numero_recurso": None,
+    "orgaos": None, "relatores": None, "classe": None, "segundo_grau": True, "turmas_recursais": True,
+    "tipo_acordaos": True, "ordenado_por": "dataPublicacao", "tamanho_pagina": 10, "auto_chunk": True,
+    "paginas": {"inicio": 1, "fim": 2, "passo": 1},
+}
+
+
+@responses.activate
+def test_pasta_comecada_sem_o_filtro_continua_no_padrao_e_recusa_a_busca_sem_monocraticas(tmp_path):
+    _add_busca()
+    tjba = jus.scraper("tjba")
+    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path)
+    gravada = meta_da_retomada(tmp_path, "identidade")["busca"]
+    assert gravada == {**_BUSCA_SEM_O_FILTRO, "tipo_decisoes_monocraticas": True}
+    gravar_meta_da_retomada(
+        tmp_path, "identidade", {"tribunal": "TJBA", "metodo": "cjsg", "busca": _BUSCA_SEM_O_FILTRO}
+    )
+
+    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path)
+
+    assert len(responses.calls) == 1
+    with pytest.raises(PastaRecusadaError, match="parâmetros que diferem: tipo_decisoes_monocraticas"):
+        tjba.cjsg(
+            "dano moral", paginas=1, retomada=tmp_path, tipo_decisoes_monocraticas=False
+        )
