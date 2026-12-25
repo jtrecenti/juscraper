@@ -32,9 +32,8 @@ from pathlib import Path
 import pandas as pd
 
 from ...core.download import baixar_pdf
-from ...utils.lote import DownloadEmLote, baixar_em_lote
-from ...utils.pagination import Chamada
-from .acordao import codigo_da_linha, so_do_esaj
+from ...utils.lote import DownloadEmLote
+from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
 from .pasta import DocumentoNaoPdfError, conteudo_pdf
 from .schemas import InputBaixarAcordaosEsaj
@@ -141,13 +140,10 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             >>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            self._tabela_do_lote(inp.cjsg, _LOTE_ACORDAO_CJSG.colunas),
-            so_do_esaj(
-                lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
-                self.FONTES_FORA_DO_ESAJ,
-            ),
+        return self._baixar_lote(
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
             _LOTE_ACORDAO_CJSG,
-            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos"),
-            inp=inp,
+            "baixar_acordaos",
+            inp,
         )

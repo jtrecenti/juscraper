@@ -43,7 +43,7 @@ from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, cast
+from typing import ClassVar, cast
 
 import pandas as pd
 import requests
@@ -63,8 +63,7 @@ from ...core.failures import (
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.html import HtmlElement, css_first, element_text
-from ...utils.lote import DownloadEmLote, baixar_em_lote
-from ...utils.pagination import Chamada
+from ...utils.lote import DownloadEmLote
 from .base import EsajSearchScraper
 from .escolha_da_decisao import TIPOS_DECISAO, DecisaoDaLinha, por_que_nao_e_o_acordao
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
@@ -274,26 +273,6 @@ def _como_cnj(valor: object) -> str:
     if celula_vazia(valor) or len(clean_cnj(str(valor))) != 20:
         raise EntradaInvalidaError(f"processo inválido: {valor!r}. Use o número CNJ de 20 dígitos.")
     return format_cnj(str(valor))
-
-
-def so_do_esaj(baixar: Callable[[Any], str], fontes: frozenset[str]) -> Callable[[Any], str]:
-    """``baixar`` da linha do download em lote, com a linha cuja ``fonte`` está em ``fontes`` recusada sem pedido.
-
-    É o ``FONTES_FORA_DO_ESAJ`` do raspador (a linha do eproc no TJSP): o
-    documento dela não está no eSAJ. A célula ``fonte`` se lê por
-    :func:`~juscraper.common.celula.texto_da_celula`; a tabela sem a coluna vai
-    toda a ``baixar``.
-
-    Raises:
-        EntradaInvalidaError: A ``fonte`` da linha está em ``fontes``.
-    """
-
-    def baixar_do_esaj(linha: object) -> str:
-        if (fonte := texto_da_celula(getattr(linha, "fonte", None))) in fontes:
-            raise EntradaInvalidaError(f"decisão do {fonte}, cujo documento não está no eSAJ.")
-        return baixar(linha)
-
-    return baixar_do_esaj
 
 
 # O que a checagem de empate entre incidentes engole: ela roda depois do PDF gravado.
@@ -604,22 +583,19 @@ class EsajAcordaoScraper(EsajSearchScraper):
             >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
+        return self._baixar_lote(
             inp.cjsg,
-            so_do_esaj(
-                lambda linha: self.baixar_acordao_por_processo(
-                    linha.processo,
-                    linha.data_julgamento,
-                    inp.diretorio,
-                    # Só a saída do cjsg traz as duas; a tabela feita à mão pode não ter.
-                    data_publicacao=getattr(linha, "data_publicacao", None),
-                    tipo_decisao=getattr(linha, "tipo_decisao", None),
-                ),
-                self.FONTES_FORA_DO_ESAJ,
+            lambda linha: self.baixar_acordao_por_processo(
+                linha.processo,
+                linha.data_julgamento,
+                inp.diretorio,
+                # Só a saída do cjsg traz as duas; a tabela feita à mão pode não ter.
+                data_publicacao=getattr(linha, "data_publicacao", None),
+                tipo_decisao=getattr(linha, "tipo_decisao", None),
             ),
             _LOTE_ACORDAO,
-            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos_por_processo"),
-            inp=inp,
+            "baixar_acordaos_por_processo",
+            inp,
         )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:

@@ -15,12 +15,11 @@ import pandas as pd
 
 from ...core.exceptions import ColetaParcialError
 from ...core.tabelas import sem_repetidos
-from ...utils.params import apply_input_pipeline_search
 from .base import EsajSearchScraper
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
 from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
-from .janelas import ESAJ_JANELA_ANOS, BuscaDoEsaj, baixar_entrada
+from .janelas import BuscaDoEsaj
 from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
 from .retomada import ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
@@ -251,29 +250,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
                 qualquer pedido.
         """
-        return self._cjpg_download(pesquisa, paginas, diretorio, **kwargs)
-
-    def _cjpg_download(
-        self,
-        pesquisa: str = "",
-        paginas: int | np.integer | list | range | None = None,
-        diretorio: str | Path | None = None,
-        **kwargs: Any,
-    ) -> str:
-        """O :meth:`cjpg_download` da família: valida a chamada e baixa por :func:`~.janelas.baixar_entrada`."""
-        inp = apply_input_pipeline_search(
-            self.INPUT_CJPG,
-            f"{type(self).__name__}.cjpg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-            nullable_pesquisa=True,
-            max_anos=ESAJ_JANELA_ANOS,
-            origem_mensagem="O eSAJ",
-        )
-
-        return baixar_entrada(self._busca_cjpg(), inp, tribunal=self.tribunal_name, diretorio=diretorio)
+        return self._baixar_busca(self._busca_cjpg(), pesquisa, paginas, diretorio, kwargs)
 
     def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:
         """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
