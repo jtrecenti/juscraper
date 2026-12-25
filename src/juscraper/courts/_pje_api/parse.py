@@ -7,7 +7,7 @@ from typing import Any
 import pandas as pd
 
 from ...common.datas import ler_data_e_hora_br
-from ...common.texto import traduzir_c1_cp1252
+from ...common.texto import normalizar_texto
 from ...core.tabelas import coerce_iso_date_and_datetime_columns, tabela
 
 # Chave da API -> chave de saída de cada parte; ``procuradoriaDomicilio`` fica de fora, sem uso para a consulta.
@@ -30,7 +30,7 @@ def _texto(valor: object) -> str | None:
     if valor is None:
         return None
     # O C1 antes: o ``splitlines`` tomaria por fim de linha o ``\x85``, as reticências do windows-1252.
-    texto = "\n".join(linha.strip() for linha in traduzir_c1_cp1252(str(valor)).strip().splitlines())
+    texto = "\n".join(linha.strip() for linha in normalizar_texto(str(valor)).strip().splitlines())
     return texto or None
 
 

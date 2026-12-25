@@ -202,11 +202,11 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
         sigla = doc.get("classeProcessual")
     doc["classe_sigla"] = sigla or None
 
-    _limpar_textos(doc, colecao)
+    _por_html_em_texto(doc, colecao)
     return doc
 
 
-def _limpar_textos(doc: dict[str, Any], colecao: str) -> None:
+def _por_html_em_texto(doc: dict[str, Any], colecao: str) -> None:
     """Põe em texto a ``ementa`` e o ``inteiro_teor`` da coleção."""
     if "ementa" in doc:
         doc["ementa"] = _texto_limpo(doc["ementa"])

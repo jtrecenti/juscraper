@@ -176,22 +176,16 @@ Ver "Texto na saída" no ``CONTRIBUTING.md``.
 
 
 def _celula_limpa(valor: object) -> object:
-    """A célula por :func:`normalizar_texto`, também dentro de listas e dicionários; sem nada a trocar, a própria."""
+    """A célula por :func:`normalizar_texto`, também dentro de listas e dicionários."""
     if isinstance(valor, list):
-        itens = [_celula_limpa(item) for item in valor]
-        return itens if _algum_trocado(itens, valor) else valor
+        return [_celula_limpa(item) for item in valor]
     if isinstance(valor, dict):
-        campos = {chave: item if _e_crua(chave) else _celula_limpa(item) for chave, item in valor.items()}
-        return campos if _algum_trocado(campos.values(), valor.values()) else valor
+        return {chave: item if _e_crua(chave) else _celula_limpa(item) for chave, item in valor.items()}
     return normalizar_texto(valor)
 
 
 def _e_crua(nome: object) -> bool:
     return isinstance(nome, str) and COLUNA_CRUA.fullmatch(nome) is not None
-
-
-def _algum_trocado(novos: Iterable[object], antigos: Iterable[object]) -> bool:
-    return any(novo is not antigo for novo, antigo in zip(novos, antigos, strict=True))
 
 
 def limpar_textos(df: pd.DataFrame) -> pd.DataFrame:
@@ -209,7 +203,7 @@ def limpar_textos(df: pd.DataFrame) -> pd.DataFrame:
             continue
         valores = coluna.tolist()
         limpos = [_celula_limpa(valor) for valor in valores]
-        if _algum_trocado(limpos, valores):
+        if limpos != valores:  # o que não é texto é o mesmo objeto, e o ``NaN`` não conta como troca
             limpa = df.copy(deep=False) if limpa is df else limpa
             # Os stubs do pandas não listam ``Series`` em ``isetitem``, que a aceita.
             limpa.isetitem(posicao, pd.Series(limpos, index=df.index, dtype=coluna.dtype))  # type: ignore[arg-type]

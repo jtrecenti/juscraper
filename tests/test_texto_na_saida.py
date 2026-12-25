@@ -29,7 +29,7 @@ import pytest
 
 from juscraper.core.base import _normalizar_saida
 from juscraper.core.html import decodificar_html
-from juscraper.core.tabelas import COLUNA_CRUA
+from juscraper.core.tabelas import _e_crua
 from tests.schemas._output_columns import CASOS, TESTS, celulas, resultados_lidos, tabelas_do_resultado
 
 #: Entre duas palavras em minúsculas, para não tocar em número, rótulo, código nem marcação.
@@ -47,7 +47,7 @@ def _saida(resultado: Any) -> dict[str, pd.DataFrame]:
 
 
 def _crua(caminho: str) -> bool:
-    return any(COLUNA_CRUA.fullmatch(parte) for parte in caminho.replace("[]", "").split("."))
+    return any(_e_crua(parte) for parte in caminho.replace("[]", "").split("."))
 
 
 def _invisivel(texto: str) -> bool:

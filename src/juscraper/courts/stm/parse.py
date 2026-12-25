@@ -100,14 +100,11 @@ def _modais(botoes: list[HtmlElement]) -> list[str]:
 
 
 def cjsg_parse_manager(paginas: list[str]) -> pd.DataFrame:
-    r"""Extrai os documentos das páginas baixadas por ``cjsg_download``.
+    """Extrai os documentos das páginas baixadas por ``cjsg_download``.
 
     Cada documento é um ``div.panel`` com o número do processo em
     ``data-id="numero_processo"``; os demais painéis da página (dicas, janela
-    modal) não têm esse campo e ficam de fora. As datas viram ``date``; o
-    restante sai como o portal publica, menos os códigos do windows-1252 que o
-    portal põe no texto como controles C1 (``\x93``, ``\x94``, ``\x96``...),
-    que voltam a ser as aspas e os travessões (“ ” –) em :func:`parse_html`.
+    modal) não têm esse campo e ficam de fora. As datas viram ``date``.
 
     Raises:
         BotChallengeBlockedError: Uma página é a "Request Rejected" do WAF,

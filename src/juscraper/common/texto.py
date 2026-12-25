@@ -503,8 +503,9 @@ def normalizar_texto(texto: object) -> object:
     linhas.
     O que não for ``str`` volta sem alteração.
     """
-    # Tudo o que a função troca conta como não imprimível: o ``isprintable`` poupa o resto no texto curto e limpo.
-    if not isinstance(texto, str) or texto.isprintable():
+    # Tudo o que a função troca conta como não imprimível, e o ``isprintable`` poupa o resto no texto limpo. O ``\n``,
+    # que também conta e fica, sai da conta: sem isso, nenhum inteiro teor seria poupado.
+    if not isinstance(texto, str) or texto.replace("\n", "").isprintable():
         return texto
     texto = traduzir_c1_cp1252(texto)
     texto = _SOMEM_RE.sub("", texto).replace("\r\n", "\n").replace("\r", "\n")

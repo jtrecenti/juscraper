@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from juscraper.core.tabelas import limpar_textos
+from juscraper.core.base import _tabela_normalizada
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes, tabela_de_decisoes, validate_search_response
 from tests._helpers import load_sample
 
@@ -17,7 +17,7 @@ def _resposta(sample: str) -> Any:
 
 def _primeira_da_saida(sample):
     """A primeira decisão do sample, limpa como na fachada do raspador."""
-    return limpar_textos(tabela_de_decisoes(parse_decisoes([_resposta(sample)]))).iloc[0]
+    return _tabela_normalizada(tabela_de_decisoes(parse_decisoes([_resposta(sample)]))).iloc[0]
 
 
 def test_campos_de_texto_corrido_saem_sem_cr_e_os_html_como_vieram():

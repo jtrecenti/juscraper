@@ -13,9 +13,9 @@ from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.common.texto import normalizar_texto
+from juscraper.core.base import _tabela_normalizada
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
-from juscraper.core.tabelas import limpar_textos
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
     _com_classe_e_assunto,
@@ -34,7 +34,7 @@ from tests._helpers import caminho_do_sample, com_nota, falhar_leitura_em, ler_h
 
 def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
     """A página lida pelo parser e limpa como na fachada do raspador ("Texto na saída" do CONTRIBUTING)."""
-    return limpar_textos(esaj_parse.cjsg_parse_single_page(path))
+    return _tabela_normalizada(esaj_parse.cjsg_parse_single_page(path))
 
 
 ESAJ_COLUMNS = (
