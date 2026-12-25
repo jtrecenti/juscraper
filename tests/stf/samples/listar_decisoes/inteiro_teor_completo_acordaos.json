@@ -1,6 +1,6 @@
 {
  "result": {
-  "took": 12,
+  "took": 14,
   "timed_out": false,
   "_shards": {
    "total": 5,
@@ -18,7 +18,7 @@
     {
      "_index": "jurisprudencia-idx20230518",
      "_id": "sjur525122",
-     "_score": 45.177204,
+     "_score": 45.160294,
      "_ignored": [
       "documental_observacao_html.keyword"
      ],
@@ -91,14 +91,14 @@
       ]
      },
      "sort": [
-      45.177204,
+      45.160294,
       "sjur525122"
      ]
     },
     {
      "_index": "jurisprudencia-idx20230518",
      "_id": "sjur169061",
-     "_score": 36.384857,
+     "_score": 36.371464,
      "_source": {
       "base": "acordaos",
       "id": "sjur169061",
@@ -166,7 +166,7 @@
       "ods_onu": []
      },
      "sort": [
-      36.384857,
+      36.371464,
       "sjur169061"
      ]
     }
