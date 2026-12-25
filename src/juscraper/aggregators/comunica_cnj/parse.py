@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import format_cnj
 from ...common.texto import normalizar_texto

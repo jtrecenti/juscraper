@@ -6,8 +6,11 @@ Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
 - ``import juscraper`` e ``import juscraper.aggregators`` não podem puxar
   dependências pesadas nem nenhum raspador (``.client``).
 - ``import juscraper.schemas`` segue uma catraca explícita de dependências
-  pesadas (apenas ``pydantic``, ``pandas`` e ``numpy``); qualquer nova
-  dependência pesada reprova, assim como manter uma já eliminada.
+  pesadas (apenas ``pydantic``); qualquer nova dependência pesada reprova,
+  assim como manter uma já eliminada.
+- ``juscraper.scraper(sigla)`` não carrega o ``pandas`` nem o ``numpy``, que
+  ``juscraper.common.sob_demanda`` traz no primeiro uso; as siglas de
+  ``COM_PANDAS_NA_CRIACAO`` ainda carregam, e a lista só diminui.
 - Todos os módulos L0 (``src/juscraper/common/``) têm orçamento vazio: zero
   dependências pesadas no import.
 """
@@ -17,13 +20,17 @@ from __future__ import annotations
 import functools
 import subprocess
 import sys
+from collections.abc import Iterable
 from importlib.metadata import version
 from pathlib import Path
 
+import numpy
+import pandas
 import pytest
 
 import juscraper
 from juscraper import aggregators
+from juscraper.common import sob_demanda
 from tests._ast_do_pacote import arquivos_do_pacote
 
 MODULOS_L0: tuple[str, ...] = tuple(rel for _, rel in arquivos_do_pacote() if rel.startswith("common/"))
@@ -47,9 +54,13 @@ DEPENDENCIAS_PESADAS: frozenset[str] = frozenset(
 # Catraca de `import juscraper.schemas`: só dependências inerentes aos contratos.
 ORCAMENTO_SCHEMAS: dict[str, str] = {
     "pydantic": "permanente: schemas/ define modelos pydantic da API pública",
-    "pandas": "schemas/lote.py (NAO_SAO_COLECAO e assinatura com DataFrame)",
-    "numpy": "schemas/types.py (rejeita np.bool_) e transitivo do pandas",
 }
+
+_IMPORT_DIRETO = "os módulos do raspador importam o pandas direto, e não por common/sob_demanda.py"
+#: Raspadores que ainda carregam o pandas na criação. A lista só diminui.
+COM_PANDAS_NA_CRIACAO: dict[str, str] = dict.fromkeys(
+    ("tjmg", "tjmt", "tjpa", "tjpe", "tjpi", "tjrn", "trf6"), _IMPORT_DIRETO
+)
 
 
 def _importar(codigo: str) -> set[str]:
@@ -126,6 +137,34 @@ def test_api_dos_agregadores() -> None:
 
 def test_import_schemas() -> None:
     _conferir_orcamento("juscraper.schemas", frozenset(ORCAMENTO_SCHEMAS))
+
+
+def _criar(siglas: Iterable[str]) -> set[str]:
+    """O ``pandas`` e o ``numpy`` que a criação dos raspadores ``siglas``, num processo novo, carregou."""
+    criacoes = "; ".join(f"juscraper.scraper({sigla!r})" for sigla in siglas)
+    return _clientes_e_pesadas(_importar(f"import juscraper; {criacoes}"))[1] & {"pandas", "numpy"}
+
+
+def test_criar_raspador_nao_carrega_o_pandas() -> None:
+    siglas = juscraper._SCRAPERS.keys()  # noqa: SLF001 - não há lista pública das siglas
+    leves = sorted(siglas - COM_PANDAS_NA_CRIACAO)
+    # Com a união das criações limpa, cada uma é limpa; o processo por sigla só roda para nomear a culpada.
+    if _criar(leves):
+        culpadas = [sigla for sigla in leves if _criar([sigla])]
+        pytest.fail(f"a criação carrega o pandas ou o numpy: {culpadas}; importe-os de juscraper.common.sob_demanda")
+
+
+@pytest.mark.parametrize("sigla", COM_PANDAS_NA_CRIACAO)
+def test_excecao_ainda_carrega_o_pandas(sigla: str) -> None:
+    assert _criar([sigla]), f"tire {sigla} de COM_PANDAS_NA_CRIACAO: a criação já não carrega o pandas"
+
+
+def test_pandas_sob_demanda_e_o_proprio_pandas() -> None:
+    assert sob_demanda.pd.DataFrame is pandas.DataFrame
+    assert sob_demanda.np.integer is numpy.integer
+    nome = "atributo_inexistente"
+    with pytest.raises(AttributeError, match=nome):
+        getattr(sob_demanda.pd, nome)
 
 
 @pytest.mark.parametrize("rel", MODULOS_L0)

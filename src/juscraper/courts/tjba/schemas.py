@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-import pandas as pd
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO
@@ -18,6 +17,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
     SemItemVazio,
+    TabelaDeEntrada,
     TamanhoPagina,
 )
 from ...schemas.cjsg import exigir_alguma_ligada
@@ -119,7 +119,7 @@ class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 class InputBaixarAcordaosTJBA(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJBAScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

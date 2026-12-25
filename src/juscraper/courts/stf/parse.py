@@ -1,9 +1,8 @@
 """Conversao das respostas da API de jurisprudencia do STF em linhas."""
 from __future__ import annotations
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, clean_document_text, normalizar_texto
 from juscraper.core.tabelas import coerce_iso_date_columns, tabela
 

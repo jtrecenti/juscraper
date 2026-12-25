@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas

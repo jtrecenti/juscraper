@@ -4,7 +4,6 @@ from __future__ import annotations
 from datetime import date
 from typing import ClassVar, Literal
 
-import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...schemas import (
@@ -15,6 +14,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
 )
 
 
@@ -76,7 +76,7 @@ class InputCjsgEmentaTJTO(BaseModel):
 class InputBaixarAcordaosTJTO(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJTOScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

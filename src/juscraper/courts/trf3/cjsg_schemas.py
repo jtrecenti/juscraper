@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-import pandas as pd
 from pydantic import AfterValidator, BeforeValidator, ConfigDict, Field, model_validator
 
 from ...common.texto import chave_de_comparacao
@@ -17,6 +16,7 @@ from ...schemas import (
     OutputCJSGBase,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
     UmaDataSoMixin,
 )
 from ...schemas.cjsg import exigir_algum_criterio, informado
@@ -210,7 +210,7 @@ class OutputCJSGTRF3(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 class InputBaixarAcordaosTRF3(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TRF3Scraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

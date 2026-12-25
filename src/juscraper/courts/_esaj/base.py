@@ -18,10 +18,10 @@ from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, Literal, cast, overload
 
-import numpy as np
-import pandas as pd
 import requests
 from pydantic import BaseModel
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.avisos import avisar
 from ...common.datas import ler_data_usuario, to_br_date

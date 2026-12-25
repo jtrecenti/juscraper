@@ -20,11 +20,11 @@ from dataclasses import dataclass, fields, replace
 from importlib.metadata import version
 from typing import Any, ClassVar, Protocol, TypeAlias
 
-import numpy as np
 import requests
 from requests.structures import CaseInsensitiveDict
 from urllib3.exceptions import ProtocolError
 
+from juscraper.common.sob_demanda import np
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
 from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
 from juscraper.core.failures import STATUS_TOKEN_INVALIDO

@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Self
 
-import numpy as np
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+
+from juscraper.common.sob_demanda import np
 
 from ...common.datas import converter_intervalo_usuario
 from ...common.identidade import ImpressaoNaIdentidade

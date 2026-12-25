@@ -7,10 +7,10 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 from pydantic import ValidationError
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.datas import converter_intervalo_usuario, ler_data_iso
 from ...core.http import HTTPScraper, RequestPolicy

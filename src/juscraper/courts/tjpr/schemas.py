@@ -1,7 +1,6 @@
 """Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJPR."""
 from __future__ import annotations
 
-import pandas as pd
 from pydantic import ConfigDict, Field, StrictBool, field_validator
 
 from ...schemas import (
@@ -12,6 +11,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
 )
 
 
@@ -65,7 +65,7 @@ class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):
 class InputBaixarAcordaosTJPR(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJPRScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

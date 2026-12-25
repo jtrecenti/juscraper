@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any, NamedTuple
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import comecou_no_tribunal, split_cnj
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA

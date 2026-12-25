@@ -29,7 +29,7 @@ import re
 from functools import partial
 from pathlib import Path
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...core.download import COLUNA_CAMINHO_ACORDAO, baixar_pdf
 from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha

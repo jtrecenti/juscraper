@@ -1,6 +1,8 @@
 """Lê as respostas da pesquisa de jurisprudência do TJPB."""
-import pandas as pd
 
+from __future__ import annotations
+
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.tabelas import coerce_br_date_columns
 

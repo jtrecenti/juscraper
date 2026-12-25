@@ -7,13 +7,12 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, TypeVar
 
-import numpy as np
-import pandas as pd
 import requests
 from pydantic import ValidationError
 
 from juscraper.common.celula import texto_da_celula
 from juscraper.common.datas import converter_intervalo_usuario
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import corpo_json_objeto, exigir_json
 from juscraper.core.download import baixar_pdf

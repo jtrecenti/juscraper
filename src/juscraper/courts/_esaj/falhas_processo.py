@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.celula import celula_vazia, rotulo_da_celula
 from ...common.cnj import clean_cnj, format_cnj, numero_de_processo_valido

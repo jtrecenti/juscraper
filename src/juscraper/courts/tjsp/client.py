@@ -8,8 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast, overload
 
-import numpy as np
-import pandas as pd
+from juscraper.common.sob_demanda import np, pd
 
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy

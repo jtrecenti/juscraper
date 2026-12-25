@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-import pandas as pd
 from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from ...schemas import (
@@ -13,6 +12,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
     TamanhoPagina,
 )
 from ...schemas.cjsg import exigir_algum_criterio
@@ -123,7 +123,7 @@ class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin):
 class InputBaixarAcordaosTJGO(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJGOScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

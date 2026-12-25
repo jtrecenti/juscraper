@@ -43,10 +43,9 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import urlencode
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar
 from juscraper.common.celula import rotulo_da_celula
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto, traduzir_c1_cp1252
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo, avisar_falhas, exemplos_do_aviso
 from juscraper.core.http import RequestFn

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
@@ -17,6 +16,7 @@ from ...schemas import (
     PaginasMixin,
     RetomadaMixin,
     SemItemVazio,
+    TabelaDeEntrada,
     TamanhoPagina,
 )
 from ...schemas.lote import IdsDoLote, Recusa
@@ -135,7 +135,7 @@ class OutputListarPecasSTF(BaseModel):
 class InputBaixarPecasSTF(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`STFScraper.baixar_pecas`."""
 
-    pecas: pd.DataFrame
+    pecas: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

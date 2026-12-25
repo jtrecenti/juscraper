@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 from urllib.parse import quote, urljoin
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.datas import ler_data_br, ler_data_hora_br
 from ...core.exceptions import PaginaInesperadaError

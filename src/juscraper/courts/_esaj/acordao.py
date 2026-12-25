@@ -45,8 +45,9 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
-import pandas as pd
 import requests
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.caminhos import safe_path_component
 from ...common.celula import celula_vazia, texto_da_celula

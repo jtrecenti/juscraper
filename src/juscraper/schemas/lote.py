@@ -22,17 +22,22 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from types import GenericAlias
+from types import FunctionType, GenericAlias
 from typing import Any
 
-import pandas as pd
 from pydantic import GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
 
-#: O que não é coleção de ids, embora se percorra: a tabela e o dicionário (pelos
-#: nomes das colunas ou pelas chaves) e os bytes (um a um).
-NAO_SAO_COLECAO: tuple[type, ...] = (pd.DataFrame, Mapping, bytes, bytearray, memoryview)
+from juscraper.common.sob_demanda import pd
+
+
+def nao_e_colecao(valor: object) -> bool:
+    """O que não é coleção de ids, embora se percorra.
+
+    São a tabela e o dicionário (pelos nomes das colunas ou pelas chaves) e os bytes (um a um).
+    """
+    return isinstance(valor, (Mapping, bytes, bytearray, memoryview, pd.DataFrame))
 
 
 def _nome_do_tipo(valor: object) -> str:
@@ -75,12 +80,13 @@ class IdsDoLote:
 
     A coleção vira lista, com ``item`` aplicado a cada elemento, sem conferir
     os itens; o resto, inclusive o que se percorre mas não é coleção de ids
-    (:data:`NAO_SAO_COLECAO`), levanta ``TypeError``, que o pydantic não
+    (:func:`nao_e_colecao`), levanta ``TypeError``, que o pydantic não
     embrulha.
 
     Attributes:
         tipo_do_item: O tipo do id válido, que a assinatura pública anota
-            (:attr:`assinatura`); o schema não o confere.
+            (:attr:`assinatura`); o schema não o confere. Função que o devolve,
+            quando o tipo é do numpy, para o schema não o carregar.
         recusa: A mensagem do ``TypeError`` (:class:`Recusa`). ``None``
             levanta ``ValueError``, que o pydantic embrulha em
             ``ValidationError``.
@@ -90,7 +96,7 @@ class IdsDoLote:
             espaços nas pontas); ``None`` guarda o id como veio.
         tabela: Lê o ``DataFrame`` inteiro (a saída do método de origem) como
             a lista guardada. Sem ela, o ``DataFrame`` é recusado, como os
-            demais de :data:`NAO_SAO_COLECAO`.
+            demais de :func:`nao_e_colecao`.
     """
 
     tipo_do_item: object
@@ -107,7 +113,8 @@ class IdsDoLote:
     @property
     def assinatura(self) -> object:
         """A anotação do parâmetro público: ``Iterable[tipo_do_item]``, mais ``str`` e ``pd.DataFrame`` se aceitos."""
-        forma: Any = GenericAlias(Iterable, (self.tipo_do_item,))
+        tipo = self.tipo_do_item() if isinstance(self.tipo_do_item, FunctionType) else self.tipo_do_item
+        forma: Any = GenericAlias(Iterable, (tipo,))
         if self.id_solto:
             forma = str | forma
         if self.tabela is not None:
@@ -120,7 +127,7 @@ class IdsDoLote:
             return self.tabela(valor)
         if self.id_solto and isinstance(valor, str):
             valor = [valor]
-        if isinstance(valor, Iterable) and not isinstance(valor, (str, *NAO_SAO_COLECAO)):
+        if isinstance(valor, Iterable) and not (isinstance(valor, str) or nao_e_colecao(valor)):
             return list(valor) if self.item is None else list(map(self.item, valor))
         if self.recusa is None:
             raise ValueError(f"não é id nem coleção de ids: {_nome_do_tipo(valor)}")

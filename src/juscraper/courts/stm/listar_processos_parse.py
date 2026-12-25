@@ -13,7 +13,7 @@ import re
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.texto import html_para_texto
 from ...core.tabelas import coerce_br_date_and_datetime_columns

@@ -12,8 +12,7 @@ from collections.abc import Callable, Iterable
 from datetime import date, datetime
 from typing import Any
 
-import numpy as np
-import pandas as pd
+from juscraper.common.sob_demanda import np, pd
 
 from ...core.tabelas import juntar_tabelas
 

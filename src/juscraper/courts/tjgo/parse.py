@@ -3,11 +3,10 @@ from __future__ import annotations
 
 import re
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj, numero_de_processo_valido
 from juscraper.common.datas import ler_data_br
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto
 
 # Abertura de cada resultado. No HTML atual do portal a div traz atributos

@@ -19,11 +19,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from typing import Any
-
-import pandas as pd
+from typing import Any, TypeAlias
 
 from juscraper.common.cnj import cnj_formatado
+from juscraper.common.sob_demanda import pd
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO
 from juscraper.core.tabelas import tabela
 
@@ -57,9 +56,9 @@ COLUNAS_DAS_TABELAS: dict[str, tuple[str, ...]] = {
 }
 """As tabelas que toda consulta tem, mesmo vazias, com as colunas da frente de cada uma."""
 
-Tabelas = dict[str, pd.DataFrame]
+Tabelas: TypeAlias = "dict[str, pd.DataFrame]"
 
-Padronizar = Callable[[Any], Tabelas]
+Padronizar: TypeAlias = "Callable[[Any], Tabelas]"
 """A função de ``PADRAO_DA_CONSULTA``: a saída do ``cpopg`` ou do ``cposg`` do raspador no formato comum."""
 
 

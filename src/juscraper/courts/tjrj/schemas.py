@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-import pandas as pd
 from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
@@ -14,6 +13,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
 )
 from ...schemas.cjsg import exigir_algum_criterio, exigir_alguma_ligada
 
@@ -152,7 +152,7 @@ class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 class InputBaixarAcordaosTJRJ(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJRJScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

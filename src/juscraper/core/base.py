@@ -1,8 +1,12 @@
 """Base scraper class for court data extraction."""
+
+from __future__ import annotations
+
 import datetime
 import functools
 import inspect
 import logging
+import sys
 import tempfile
 import threading
 from collections.abc import Callable, Mapping
@@ -11,9 +15,9 @@ from numbers import Integral
 from pathlib import Path
 from typing import Any, ParamSpec, TypeVar, cast
 
-import pandas as pd
 from pydantic import BaseModel
 
+from juscraper.common.sob_demanda import pd
 from juscraper.core.exceptions import ColetaParcialError
 
 logger = logging.getLogger("juscraper.core.base")
@@ -79,6 +83,9 @@ _MARCA_SAIDA_NORMALIZADA = "_normaliza_saida"
 
 
 def _normalizar_saida(resultado: object) -> object:
+    # Sem o pandas carregado não existe tabela a normalizar, e o ``pd.DataFrame`` abaixo o carregaria à toa.
+    if "pandas" not in sys.modules:
+        return resultado
     if isinstance(resultado, pd.DataFrame):
         return _texto_ausente_como_none(resultado)
     # ``TJSPScraper.cpopg`` devolve um dicionário de tabelas.

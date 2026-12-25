@@ -1,15 +1,17 @@
 """Raspador do Tribunal de Justiça da Paraíba (TJPB)."""
+
+from __future__ import annotations
+
 from collections.abc import Mapping
 from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 
 from juscraper.common.datas import ler_data_usuario
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.anti_bot import conferir_desafio_cloudflare
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo

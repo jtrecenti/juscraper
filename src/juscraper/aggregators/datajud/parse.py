@@ -1,8 +1,11 @@
 """Leitura das respostas da API do DataJud."""
+
+from __future__ import annotations
+
 import logging
 from typing import Any, NamedTuple
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import cnj_formatado
 

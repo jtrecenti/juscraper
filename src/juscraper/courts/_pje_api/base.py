@@ -7,9 +7,10 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 
-import pandas as pd
 import requests
 from pydantic import ValidationError
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito

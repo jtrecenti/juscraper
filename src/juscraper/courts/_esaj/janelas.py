@@ -22,8 +22,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
-import pandas as pd
 from pydantic import BaseModel
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.avisos import avisar
 from ...common.datas import (

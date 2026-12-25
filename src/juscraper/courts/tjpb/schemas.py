@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-import pandas as pd
 from pydantic import ConfigDict, Field
 
 from ...schemas import (
@@ -13,6 +12,7 @@ from ...schemas import (
     OutputCJSGBase,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
 )
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPBScraper``.
@@ -51,7 +51,7 @@ class OutputCJSGTJPB(OutputCJSGBase):
 class InputBaixarAcordaosTJPB(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJPBScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

@@ -1,11 +1,12 @@
 """Raspador do Tribunal de Justiça de Santa Catarina (TJSC)."""
+
+from __future__ import annotations
+
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
-
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo
 from juscraper.core.http import RequestPolicy

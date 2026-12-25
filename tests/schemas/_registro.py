@@ -23,6 +23,7 @@ from typing import Any, NamedTuple, get_args, get_origin
 
 import pandas as pd
 from pydantic import BaseModel
+from pydantic.fields import FieldInfo
 
 import juscraper
 import juscraper.aggregators
@@ -543,10 +544,17 @@ def _valor_neutro(anotacao: object) -> Any:
 _SEMPRE_INFORMADOS = frozenset({"pesquisa", "numero_processo"})
 
 
+def _tipo_do_campo(info: FieldInfo) -> object:
+    """A anotação do campo ou, na anotada com ``Any``, o tipo que o validador declara (``TabelaDeEntrada``)."""
+    if info.annotation is not Any:
+        return info.annotation
+    return next((m.json_schema_input_type for m in info.metadata if hasattr(m, "json_schema_input_type")), Any)
+
+
 def payload_minimo(schema: type[BaseModel]) -> dict[str, Any]:
     """Valores neutros para os campos obrigatorios de ``schema`` (Input ou Output), e o termo da busca."""
     return {
-        nome: _VALORES_POR_NOME[nome] if nome in _VALORES_POR_NOME else _valor_neutro(info.annotation)
+        nome: _VALORES_POR_NOME[nome] if nome in _VALORES_POR_NOME else _valor_neutro(_tipo_do_campo(info))
         for nome, info in schema.model_fields.items()
         if info.is_required() or nome in _SEMPRE_INFORMADOS
     }

@@ -16,7 +16,6 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Literal, Self
 
-import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 from ...common.avisos import avisar
@@ -34,6 +33,7 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
 )
 from ...schemas.cjsg import OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
 
@@ -257,7 +257,7 @@ class OutputCJPGEsaj(OutputCJPGBase):
 class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`EsajAcordaoCjsgScraper.baixar_acordaos` e :meth:`baixar_acordaos_por_processo`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
@@ -276,7 +276,7 @@ class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
 class InputBaixarSentencasEsaj(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`EsajSentencaScraper.baixar_sentencas` (TJSP e TJMS)."""
 
-    cjpg: pd.DataFrame
+    cjpg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

@@ -1,13 +1,15 @@
 """Baixa o HTML da pesquisa de jurisprudência do TJPR."""
+
+from __future__ import annotations
+
 import functools
 import re
 import unicodedata
 from collections.abc import Callable
 from urllib.parse import urlencode
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar
+from juscraper.common.sob_demanda import pd
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import (
     HtmlElement,
