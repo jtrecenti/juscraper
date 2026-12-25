@@ -7,6 +7,7 @@ janela ou vazia, como em 119 de 120 monocráticas da medição de 25/12/2026.
 """
 import json
 import re
+import warnings
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -14,7 +15,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.courts.tjpb.download import BASE_URL, SEARCH_URL
 from tests.tjpb._helpers import add_get_classes
 
@@ -26,10 +27,12 @@ def _dia(texto: str) -> date:
 
 
 class _Portal:
-    def __init__(self, datas: list[date], *, falhar_no_dia: str = ""):
+    def __init__(self, datas: list[date], *, falhar_no_dia: str = "", falhar_na_pagina: int = 0):
         self.teor = {f"{n:020d}": dia for n, dia in enumerate(datas)}
         self.falhar_no_dia = falhar_no_dia
+        self.falhar_na_pagina = falhar_na_pagina
         self.sem_registro: set[str] = set()
+        self.quebrados: dict[str, tuple[int, dict, str]] = {}
         self.buscas: list[tuple[str, str, int]] = []
         self.registros: list[str] = []
         add_get_classes()
@@ -45,6 +48,8 @@ class _Portal:
         self.buscas.append((filtro["dt_inicio"], filtro["dt_fim"], pagina))
         if self.falhar_no_dia and filtro["dt_inicio"] == filtro["dt_fim"] == self.falhar_no_dia:
             return (500, {}, "")
+        if pagina == self.falhar_na_pagina:
+            return (500, {}, "")
         hits = [
             {"_id": id_, "numero_processo": id_, "ementa": "x", "dt_ementa": "08/10/2025" if int(id_) % 2 else None}
             for id_, dia in self.teor.items()
@@ -55,6 +60,8 @@ class _Portal:
     def _registro(self, request):
         id_ = request.url.rsplit("/", 1)[-1]
         self.registros.append(id_)
+        if id_ in self.quebrados:
+            return self.quebrados[id_]
         if id_ in self.sem_registro:
             return (200, {}, json.dumps({"_id": id_, "found": False}))
         return (200, {}, json.dumps({"_id": id_, "_source": {"dt_teor": f"{self.teor[id_]:%d/%m/%Y}"}}))
@@ -158,3 +165,85 @@ def test_acima_de_100_requisicoes_avisa(n, dias):
     assert len(avisos) == 1
     assert df["data_documento"].notna().all()
     assert len(df) == n
+
+
+@responses.activate
+@pytest.mark.parametrize("resposta", [(500, {}, ""), (200, {}, json.dumps({"_id": f"{0:020d}", "_source": {}}))])
+def test_registro_que_falha_deixa_a_data_vazia_com_aviso_e_nao_para_a_busca(resposta):
+    portal = _Portal([date(2025, 8, 2), date(2025, 8, 9)])
+    portal.quebrados = {f"{0:020d}": resposta}
+
+    with pytest.warns(UserWarning, match=f"a data do documento {0:020d} não pôde ser lida"):
+        df = jus.scraper("tjpb").cjsg("", **JANELA)
+
+    assert df["data_documento"].isna().tolist() == [True, False]
+
+
+@responses.activate
+def test_bloqueio_no_registro_para_a_coleta():
+    portal = _Portal([date(2025, 8, 2), date(2025, 8, 9)])
+    portal.quebrados = {f"{0:020d}": (429, {}, "")}
+
+    with pytest.raises(RetryExhaustedError):
+        jus.scraper("tjpb").cjsg("", **JANELA)
+
+
+@responses.activate
+def test_total_que_cresce_durante_a_coleta_nao_deixa_a_data_vazia():
+    """20 dias com 19 decisões; antes da página 2 entra outra, e o total chega ao número de dias."""
+    portal = _Portal([date(2025, 8, 1 + n) for n in range(19)])
+    original = portal._buscar  # noqa: SLF001 - o portal de mentira é deste módulo
+
+    def crescer(request):
+        if json.loads(request.body)["page"] == 2:
+            portal.teor[f"{99:020d}"] = date(2025, 8, 20)
+        return original(request)
+
+    responses.remove(responses.POST, SEARCH_URL)
+    responses.add_callback(responses.POST, SEARCH_URL, callback=crescer, content_type="application/json")
+
+    df = jus.scraper("tjpb").cjsg("", data_julgamento_inicio="2025-08-01", data_julgamento_fim="2025-08-20")
+
+    assert len(df) == 20
+    assert df["data_documento"].notna().all()
+
+
+def _coletar_como_antes(mocker, pasta, **kwargs):
+    """A coleta de uma versão anterior, sem a divisão em dias."""
+    remendo = mocker.patch("juscraper.utils.divisao.busca.BuscaComTeto.divide_em_dias", return_value=False)
+    try:
+        return jus.scraper("tjpb", politica={"cjsg": {"max_retries": 1}}).cjsg("", **JANELA, retomada=pasta, **kwargs)
+    finally:
+        mocker.stop(remendo)
+
+
+@responses.activate
+@pytest.mark.parametrize("teto", [10, 10_000])
+def test_pasta_completa_de_versao_anterior_nao_repete_decisao(mocker, tmp_path, teto):
+    """Dividida pelo teto (10) ou no laço comum, a pasta volta com as mesmas linhas, sem nenhuma busca."""
+    mocker.patch("juscraper.courts.tjpb.download.MAX_RESULTS", teto)
+    portal = _Portal(_um_por_dia(25))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # o da primeira divisão tem teste próprio
+        antes = _coletar_como_antes(mocker, tmp_path / "coleta")
+    portal.buscas.clear()
+
+    df = jus.scraper("tjpb").cjsg("", **JANELA, retomada=tmp_path / "coleta")
+
+    assert sorted(df["id_documento"]) == sorted(antes["id_documento"]) == sorted(portal.teor)
+    assert not portal.buscas
+
+
+@responses.activate
+def test_pasta_incompleta_de_versao_anterior_segue_sem_descartar_paginas(mocker, tmp_path):
+    portal = _Portal(_um_por_dia(25), falhar_na_pagina=3)
+    with pytest.raises(ColetaParcialError):
+        _coletar_como_antes(mocker, tmp_path / "coleta")
+    portal.falhar_na_pagina = 0
+    portal.buscas.clear()
+
+    df = jus.scraper("tjpb").cjsg("", **JANELA, retomada=tmp_path / "coleta")
+
+    assert sorted(df["id_documento"]) == sorted(portal.teor)
+    assert [pagina for *_, pagina in portal.buscas][-1] == 3
+    assert len(portal.buscas) <= 2

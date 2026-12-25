@@ -9,7 +9,7 @@ O subpacote se divide por papel, e os raspadores importam daqui:
 - :mod:`.listas`: as listas do índice de uma janela, no laço comum e na divisão;
 - :mod:`.avisos`: os avisos da divisão.
 """
-from .avisos import REQUISICOES_SEM_AVISO
+from .avisos import REQUISICOES_SEM_AVISO, SEM_A_DATA
 from .busca import (
     BuscaComTeto,
     ForaDasListas,
@@ -26,6 +26,7 @@ from .entrada import OpcoesDaColeta, baixar_com_teto
 
 __all__ = [
     "REQUISICOES_SEM_AVISO",
+    "SEM_A_DATA",
     "BuscaComTeto",
     "ForaDasListas",
     "JanelaDaColeta",

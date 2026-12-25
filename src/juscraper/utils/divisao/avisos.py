@@ -31,20 +31,24 @@ _DIAS_NO_AVISO = 10
 
 # A partir de quantas requisições a divisão em dias da busca que cabe no alcance avisa.
 REQUISICOES_SEM_AVISO = 100
+# Como dispensar, na busca que cabe no alcance, os pedidos que só servem para dizer a data de cada resultado.
+SEM_A_DATA = " Para baixar só as páginas, sem a data de cada resultado, passe auto_chunk=False."
 
 
-def anunciar_divisao(busca: BuscaComTeto, total: int, n_janelas: int) -> None:
+def anunciar_divisao(busca: BuscaComTeto, total: int, dias: int) -> None:
     """Avisa, na primeira divisão, o total da busca e as requisições da coleta que começa.
 
     A busca que cabe no alcance, dividida em dias (``busca.por_dia``), só avisa
-    acima de :data:`REQUISICOES_SEM_AVISO` requisições.
+    acima de :data:`REQUISICOES_SEM_AVISO` requisições. ``dias`` é o tamanho
+    do intervalo dividido: com ``por_dia``, cada dia ou cada resultado, o que
+    for menos, custa até um pedido além das páginas.
     """
+    requisicoes = math.ceil(total / busca.por_pagina) + (min(total, dias) if busca.por_dia else 0)
     if not busca.passa_do_alcance(total):
-        requisicoes = n_janelas + total // busca.por_pagina
         if requisicoes > REQUISICOES_SEM_AVISO:
             avisar(
                 f"{busca.tribunal}: a busca tem {total} resultados e será baixada um dia por vez, em até "
-                f"{requisicoes} requisições.{busca.nota_da_divisao}{_DICA_DA_RETOMADA}"
+                f"{requisicoes} requisições.{SEM_A_DATA}{_DICA_DA_RETOMADA}"
             )
         return
     quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_parou(total) else ("cerca de", "")
@@ -56,7 +60,7 @@ def anunciar_divisao(busca: BuscaComTeto, total: int, n_janelas: int) -> None:
         sem_divisao = "Para não dividir, restrinja a busca; com auto_chunk=False, a busca acima do teto levanta."
     avisar(
         f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e {teto}. Ela será dividida por "
-        f"{busca.rotulo} e baixada inteira, em {quantas} {math.ceil(total / busca.por_pagina)} requisições."
+        f"{busca.rotulo} e baixada inteira, em {quantas} {requisicoes} requisições."
         f"{sem_total} {sem_divisao}{busca.nota_da_divisao}{_DICA_DA_RETOMADA}"
     )
 

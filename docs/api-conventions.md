@@ -1563,8 +1563,9 @@ adivinhar o tamanho das janelas.
 A primeira página de cada janela faz a contagem e, quando a janela cabe no
 teto, é também a primeira página de resultados. Assim, uma janela dividida
 custa um pedido que só conta. Uma busca que cabe no teto é enviada
-exatamente como antes. Uma pasta de `retomada` registra a regra de corte
-com que começou: uma pasta dividida antes do corte proporcional (dezembro
+exatamente como antes, salvo a do TJPB com data e sem termo, feita um dia por
+vez ou com um pedido a mais por decisão, o que custar menos. Uma pasta de
+`retomada` registra a regra de corte com que começou: uma pasta dividida antes do corte proporcional (dezembro
 de 2026) continua partindo ao meio, e por isso retoma com as mesmas janelas
 e não pede de novo o que já tem.
 

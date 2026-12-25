@@ -6,9 +6,18 @@ from urllib.parse import unquote
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 from juscraper.core.corpo_json import exigir_json
+from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
+from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.divisao import REQUISICOES_SEM_AVISO, BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from juscraper.utils.divisao import (
+    REQUISICOES_SEM_AVISO,
+    SEM_A_DATA,
+    BuscaComTeto,
+    OpcoesDaColeta,
+    baixar_com_teto,
+    leitores_json,
+)
 from juscraper.utils.pagination import RespostaJson, Retomada
 
 from .acordao import BASE_URL, PERFIL_ACORDAO, DocumentoIndisponivelError, campo_do_registro, url_do_documento
@@ -36,9 +45,6 @@ PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
 _RESPOSTA = RespostaJson(("total",), ("hits",), "_id")
-
-
-_SEM_A_DATA = " Para baixar só as páginas, sem data_documento, passe auto_chunk=False."
 
 
 def fetch_csrf_token(request_fn: RequestFn) -> str:
@@ -118,18 +124,22 @@ def filtra_pela_data_do_documento(pesquisa: str | None) -> bool:
 class _DatasDosDocumentos:
     """Põe em cada decisão da página a data do documento, que a resposta da busca não traz.
 
-    Na busca de um dia só, sem termo, é o próprio dia. Na de vários dias,
-    com ``consultar``, sai do registro de cada documento, um pedido por
-    decisão: a busca baixada inteira só chega aqui assim com menos decisões
-    que dias, porque as demais são divididas em dias (``BuscaComTeto.por_dia``).
+    Na busca de um dia só, sem termo, é o próprio dia. Na de vários dias, com
+    ``busca_inteira`` (as datas da busca baixada inteira; ``None`` nas demais),
+    sai do registro de cada documento, um pedido por decisão: ela só chega aqui
+    assim com menos decisões que dias, porque as outras são divididas em dias
+    (``BuscaComTeto.por_dia``).
     """
 
-    def __init__(self, request_fn: RequestFn, sleep_time: float, *, consultar: bool) -> None:
+    def __init__(
+        self, request_fn: RequestFn, sleep_time: float, busca_inteira: tuple[str | None, str | None] | None
+    ) -> None:
         self._request_fn = request_fn
         self._sleep_time = sleep_time
-        self._consultar = consultar
+        self._busca_inteira = busca_inteira
         self._entre_registros = IntervaloEntrePedidos()
-        self._avisou = False
+        # A decisão de cada janela sai da primeira página lida dela: o total pode mudar durante a coleta.
+        self._consulta: dict[tuple[str, str], bool] = {}
 
     def completar(self, pagina: dict, inicio: str | None, fim: str | None) -> None:
         """Grava a data em ``DATA_DO_DOCUMENTO`` de cada item de ``pagina``, no formato do portal."""
@@ -137,30 +147,40 @@ class _DatasDosDocumentos:
         if inicio and inicio == fim:
             for item in itens:
                 item[DATA_DO_DOCUMENTO] = to_br_date(inicio)
-        elif self._consultar:
-            total = _RESPOSTA.n_resultados(pagina) or 0
-            # A página 1 da busca que vai ser dividida em dias não paga a consulta: as janelas a pedem de novo.
-            if not inicio or not fim or total > (date.fromisoformat(fim) - date.fromisoformat(inicio)).days:
-                return
-            self._avisar(total)
+        elif self._busca_inteira and inicio and fim and self._consultar(pagina, inicio, fim):
             self._entre_registros.marcar_pedido()
             for item in itens:
                 item[DATA_DO_DOCUMENTO] = self._do_registro(item["_id"])
 
-    def _avisar(self, total: int) -> None:
-        if total > REQUISICOES_SEM_AVISO and not self._avisou:
-            self._avisou = True
-            avisar(
-                f"TJPB: a busca tem {total} resultados, e a data de cada documento custa um pedido: são cerca de "
-                f"{total + total // RESULTS_PER_PAGE} requisições.{_SEM_A_DATA}"
-            )
+    def _consultar(self, pagina: dict, inicio: str, fim: str) -> bool:
+        """Se a janela tem menos decisões que dias; a que tem mais vai ser dividida em dias e não paga a consulta."""
+        janela = (inicio, fim)
+        if janela not in self._consulta:
+            total = _RESPOSTA.n_resultados(pagina) or 0
+            self._consulta[janela] = total <= (date.fromisoformat(fim) - date.fromisoformat(inicio)).days
+            # Na busca dividida, o aviso da divisão já conta estes pedidos.
+            if self._consulta[janela] and janela == self._busca_inteira and total > REQUISICOES_SEM_AVISO:
+                avisar(
+                    f"TJPB: a busca tem {total} resultados, e a data de cada documento custa um pedido: são cerca de "
+                    f"{total + total // RESULTS_PER_PAGE} requisições.{SEM_A_DATA}"
+                )
+        return self._consulta[janela]
 
     def _do_registro(self, id_documento: str) -> str | None:
-        with self._entre_registros.pedido(self._sleep_time):
-            resposta = self._request_fn("GET", url_do_documento(id_documento), perfil=PERFIL_ACORDAO)
+        """A data no registro; ``None`` quando o portal responde sem ela, com ``UserWarning`` se a resposta falhou.
+
+        A falha de rede e o bloqueio (4xx, 429 inclusive) sobem: a coleta para e pode ser retomada.
+        """
         try:
+            with self._entre_registros.pedido(self._sleep_time):
+                resposta = self._request_fn("GET", url_do_documento(id_documento), perfil=PERFIL_ACORDAO)
             return campo_do_registro(resposta, id_documento, "dt_teor")
         except DocumentoIndisponivelError:
+            return None
+        except (PaginaInesperadaError, RetryExhaustedError) as exc:
+            if isinstance(exc, RetryExhaustedError) and (exc.status_code or 0) < 500:
+                raise
+            avisar(f"TJPB: a data do documento {id_documento} não pôde ser lida e sai vazia: {descrever_erro(exc)}.")
             return None
 
 
@@ -193,7 +213,9 @@ def cjsg_download_manager(
         and inp.paginas_normalizadas is None
         and bool(inp.data_julgamento_inicio and inp.data_julgamento_fim)
     )
-    datas = _DatasDosDocumentos(request_fn, sleep_time, consultar=inteira)
+    datas = _DatasDosDocumentos(
+        request_fn, sleep_time, (inp.data_julgamento_inicio, inp.data_julgamento_fim) if inteira else None
+    )
 
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
@@ -222,7 +244,6 @@ def cjsg_download_manager(
         sleep_time=sleep_time,
         nome_dos_itens="decisões",
         por_dia=inteira,
-        nota_da_divisao=_SEM_A_DATA if inteira else "",
     )
     return baixar_com_teto(
         busca,
