@@ -40,6 +40,11 @@ CASOS = (
         _PAGINA_1,
         um_item_a_menos("d", "DocumentosConsulta"),
         lambda r: _baixar(r, paginas=[1]),
-        pagina_cheia=True,
+    ),
+    CasoDeConferencia(
+        "página 1 sem a janela de decisões (d.ResultConsulta)",
+        _PAGINA_1,
+        sem_chave("d", "ResultConsulta"),
+        lambda r: _baixar(r, paginas=[1]),
     ),
 )
