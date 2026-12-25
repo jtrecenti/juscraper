@@ -93,7 +93,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 **O que os sistemas fazem.**
 
-- **Tamanho da página.** No mesmo sistema eSAJ, o TJAM mostra 10 acórdãos por página e o TJMS 100. O TJPR mostra sempre 50, qualquer que seja o número pedido, mas calcula o link "última página" com o número pedido: com 10, aponta para 480 páginas, das quais 384 vêm vazias. O TJSC mostra sempre 10, mesmo quando se pedem 50 ou 100 (medido em 30/11/2026). A base de processos do CNJ (PDPJ) entrega 100 quando se pedem 5.
+- **Tamanho da página.** No mesmo sistema eSAJ, o TJAM mostra 10 acórdãos por página e o TJMS 100. O TJPR mostra sempre 50, qualquer que seja o número pedido, mas calcula o link "última página" com o número pedido: com 10, aponta para 480 páginas, das quais 384 vêm vazias. O TJSC mostra sempre 10, mesmo quando se pedem 50 ou 100 (medido em 30/11/2026). A base de processos do CNJ (PDPJ) entrega 100 quando se pedem 5. O STM entrega até 200: quem pede 500 recebe 200, sem aviso, e quem segue pedindo de 500 em 500 perde as decisões 201 a 500 de cada bloco (medido em 25/12/2026).
 - **Texto da contagem.** O resumo muda com o número. A consulta antiga do TJPE escrevia "1 documento encontrado", o detalhe de processo do PJe (família TRF) escreve "1 resultados encontrados" e o STM, "de 1 documentos". Um programa que só reconhece o plural dá a busca de um resultado como vazia (TJPE, 01/12/2026).
 - **Numeração.** A API do TJDFT conta as páginas a partir de zero. Quem pede "a página 1" recebe os resultados 11 a 20 e nunca vê os 10 primeiros, justamente os que o próprio portal considera mais relevantes.
 

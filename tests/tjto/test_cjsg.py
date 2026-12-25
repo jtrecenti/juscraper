@@ -22,6 +22,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjto.client import TJTOScraper
+from juscraper.courts.tjto.download import RESULTS_PER_PAGE
 
 COLUNAS = {
     "processo", "uuid", "classe", "tipo_julgamento", "assunto",
@@ -40,8 +41,8 @@ def test_cjsg_duas_paginas_com_as_colunas_esperadas():
     df = scraper.cjsg_parse(brutos)
     assert len(brutos) == 2
     assert COLUNAS.issubset(df.columns)
-    # 20 resultados por página, sem repetir entre as duas.
-    assert len(df) == 40
+    # Páginas cheias, sem repetir entre as duas.
+    assert len(df) == 2 * RESULTS_PER_PAGE
     assert df["uuid"].is_unique
     # Acórdãos: a ementa vem na própria busca (#1327).
     assert df["ementa"].notna().mean() > 0.9

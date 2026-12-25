@@ -28,7 +28,7 @@ from juscraper.utils.params import apply_input_pipeline_search, normalize_pagina
 
 from ...utils.pagination.retomada import OpcoesDaPasta
 from . import modais
-from .download import avisar_expressao_exata, cjsg_download_manager, conferir_bloqueio
+from .download import RESULTS_PER_PAGE, avisar_expressao_exata, cjsg_download_manager, conferir_bloqueio
 from .inteiro_teor import endereco_e_nome, pdf_da_resposta
 from .listar_processos_download import processos_download_manager
 from .listar_processos_parse import processos_parse_manager
@@ -47,7 +47,7 @@ from .schemas import (
     InputPautasSTM,
     TipoModal,
 )
-from .sessoes_download import pautas_download_manager, sessoes_download_manager
+from .sessoes_download import RESULTADOS_POR_PAGINA, pautas_download_manager, sessoes_download_manager
 
 logger = logging.getLogger("juscraper.stm")
 
@@ -143,7 +143,7 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             pesquisa: Termo de busca, com os operadores do portal: ``E``
                 (padrão entre palavras), ``OU``, ``NÃO``, aspas para expressão
                 exata e os curingas ``*`` e ``?``.
-            paginas: Páginas 1-based, de 100 documentos; ``None`` baixa todas.
+            paginas: Páginas 1-based, de 200 documentos; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGSTM) de :class:`InputCJSGSTM`.
                 Os de "Filtrar por" (``classe``, ``relator``, ``relator_acordao``,
                 ``revisor`` e ``assunto``) casam com o valor exato que o portal
@@ -228,6 +228,7 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
                 revisor=inp.revisor,
                 assunto=inp.assunto,
             ),
+            opcoes=OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE}),
         )
 
     def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
@@ -600,7 +601,7 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
         :meth:`pautas`.
 
         Args:
-            paginas: Páginas 1-based, de 100 sessões; ``None`` baixa todas.
+            paginas: Páginas 1-based, de 1.000 sessões; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputListarSessoesSTM) de :class:`InputListarSessoesSTM`.
                 As datas recortam a data da sessão, e o lado que falta fica aberto
                 (sem data, todas as sessões).
@@ -652,6 +653,7 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
                 sleep_time=self.sleep_time,
                 retomada=retomada,
             ),
+            opcoes=OpcoesDaPasta(identidade={"tamanho_pagina": RESULTADOS_POR_PAGINA}),
         )
 
     def listar_sessoes_parse(self, resultados_brutos: list[dict[str, Any]] | PastaDeRetomada) -> pd.DataFrame:
