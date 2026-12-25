@@ -17,7 +17,7 @@ from juscraper.courts.tjes.download import _q
 from juscraper.courts.tjes.parse import cjsg_parse
 from juscraper.courts.tjes.schemas import InputCJSGTJES
 from tests._helpers import load_sample
-from tests.tjes._cjsg_contract import BASE, _add_page
+from tests.tjes._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page
 
 
 def _bruto(caminho: str) -> dict:
@@ -92,7 +92,7 @@ def test_cjpg_download_baixa_so_as_paginas_pedidas(mocker):
     mocker.patch("time.sleep")
     _add_page("obrigacao de fazer", 1, "cjpg/results_normal_page_01.json", core="pje1g")
 
-    brutos = jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=1)
+    brutos = jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(brutos) == 1
     assert len(responses.calls) == 1
@@ -110,7 +110,7 @@ def test_cjpg_com_retomada_grava_e_le_a_pasta(mocker, tmp_path):
     tjes = jus.scraper("tjes")
     pasta = tmp_path / "cjpg"
 
-    df = tjes.cjpg("obrigacao de fazer", paginas=1, retomada=pasta)
+    df = tjes.cjpg("obrigacao de fazer", paginas=1, retomada=pasta, tamanho_pagina=TAMANHO_DOS_SAMPLES)
     relido = tjes.cjpg_parse(pasta)
 
     assert list(pasta.iterdir())
@@ -127,7 +127,9 @@ def test_cjsg_com_retomada_grava_a_pasta(mocker, tmp_path):
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
     tjes = jus.scraper("tjes")
 
-    df = tjes.cjsg_parse(tjes.cjsg_download("dano moral", paginas=1, retomada=tmp_path / "cjsg"))
+    df = tjes.cjsg_parse(tjes.cjsg_download(
+        "dano moral", paginas=1, retomada=tmp_path / "cjsg", tamanho_pagina=TAMANHO_DOS_SAMPLES
+    ))
 
     assert list((tmp_path / "cjsg").iterdir())
     assert len(df) == 20
@@ -140,7 +142,7 @@ def test_cjsg_falha_na_pagina_2_nomeia_o_tribunal(mocker):
     responses.add(responses.GET, BASE, body=requests.ConnectionError("queda"))
 
     with pytest.raises(ColetaParcialError, match=r"^TJES: a página 2 falhou"):
-        jus.scraper("tjes").cjsg("dano moral", paginas=[1, 2])
+        jus.scraper("tjes").cjsg("dano moral", paginas=[1, 2], tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 @responses.activate
@@ -163,7 +165,7 @@ def test_cjsg_pagina_2_sem_docs_diz_que_faltam_documentos(mocker):
     responses.add(responses.GET, BASE, json=segunda)
 
     with pytest.raises(ColetaParcialError) as info:
-        jus.scraper("tjes").cjsg("dano moral", paginas=[1, 2])
+        jus.scraper("tjes").cjsg("dano moral", paginas=[1, 2], tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     causa = str(info.value.__cause__)
     assert causa.startswith("TJES")
@@ -175,6 +177,6 @@ def test_cjpg_espera_o_sleep_time_default_entre_as_paginas(pausas):
     _add_page("obrigacao de fazer", 1, "cjpg/results_normal_page_01.json", core="pje1g")
     _add_page("obrigacao de fazer", 2, "cjpg/results_normal_page_02.json", core="pje1g")
 
-    jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=[1, 2])
+    jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=[1, 2], tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert pausas == [1.0]

@@ -65,9 +65,14 @@ _TEXTOS_INTEIROS = {
 }
 
 
+#: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
+TAMANHO_DA_PAGINA = 10
+
+
 def _buscar(session: requests.Session, inp: InputCJSGTJDFT, pagina: int) -> dict:
     """A página ``pagina`` (1-based, como em ``cjsg``; a API conta a partir de 0), depois de :data:`_PAUSA`."""
     time.sleep(_PAUSA)
+    inp = inp.model_copy(update={"tamanho_pagina": TAMANHO_DA_PAGINA})
     response = session.post(BASE_URL, json=build_cjsg_payload(inp, pagina - 1), timeout=60)
     response.raise_for_status()
     dados: dict = response.json()
@@ -131,7 +136,7 @@ def main() -> None:
     _capture(session, dest / "no_results.json", "juscraper_probe_zero_hits_xyzqwe", 1)
     _capture(session, dest / "todas_paginas_page_01.json", PESQUISA_DUAS_PAGINAS, 1)
     total = _capture(session, dest / "todas_paginas_page_02.json", PESQUISA_DUAS_PAGINAS, 2)["hits"]["value"]
-    if total > 2 * InputCJSGTJDFT(pesquisa=PESQUISA_DUAS_PAGINAS).tamanho_pagina:
+    if total > 2 * TAMANHO_DA_PAGINA:
         raise RuntimeError(f"[tjdft] {PESQUISA_DUAS_PAGINAS!r} tem {total} decisões, mais de 2 páginas: troque a busca")
     # Página com acórdãos e decisões monocráticas: as monocráticas
     # (``base="decisoes"``) não trazem ``dataJulgamento``.

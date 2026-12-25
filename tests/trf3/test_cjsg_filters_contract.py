@@ -27,7 +27,7 @@ import juscraper as jus
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.schemas.mixins import MENSAGEM_UMA_DATA_SO
 from tests._helpers import assert_unknown_kwarg_raises, params_enviados, trocar, url_enviada
-from tests.trf3._cjsg_mock import add_page, add_search, sample
+from tests.trf3._cjsg_mock import TAMANHO_DOS_SAMPLES, add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
 
 #: Bases cujo formulário não tem os filtros só de acórdãos.
@@ -101,7 +101,7 @@ def test_cjsg_filtros_so_de_acordaos_sozinhos_sao_criterio(mocker, filtro, valor
     mocker.patch("time.sleep")
     add_search(_body(**campo), "no_results.html")
 
-    jus.scraper("trf3").cjsg(paginas=1, **{filtro: valor})
+    jus.scraper("trf3").cjsg(paginas=1, **{filtro: valor}, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 @pytest.mark.parametrize(
@@ -153,7 +153,7 @@ def test_cjsg_sistema_interamericano_por_nome_vira_id_da_opcao(mocker, nome, tem
     mocker.patch("time.sleep")
     add_search(_body(tema=tema), "no_results.html")
 
-    jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano=nome)
+    jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano=nome, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 _OPCAO_HERZOG = '<option value="3" >CORTE  IDH - CASO HERZOG E OUTROS VS. BRASIL </option>'
@@ -176,7 +176,10 @@ def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker
     formulario = trocar(formulario, _OPCAO_HERZOG, _OPCAO_HERZOG + _OPCAO_QUE_CONTEM_HERZOG)
     add_search(_body(tema="3"), "no_results.html", aba=formulario.encode("utf-8"))
 
-    df = jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano="CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL")
+    df = jus.scraper("trf3").cjsg(
+        paginas=1, sistema_interamericano="CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+    )
 
     assert df.empty
     assert len(responses.calls) == 3
@@ -245,6 +248,7 @@ def test_cjsg_data_publicacao_usa_data_tipo_zero(mocker):
     jus.scraper("trf3").cjsg(
         "medicamento", paginas=1,
         data_publicacao_inicio="01/01/2026", data_publicacao_fim="30/06/2026",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
 
 
@@ -263,7 +267,7 @@ def test_cjsg_base_escolhe_aba_e_caixas(mocker, base, indice, caixas):
     body = _body(txtPesquisaLivre="medicamento", hdnMagistrado="((FULANO)).rel.", **caixas)
     add_search(body, "no_results.html", base=base)
 
-    jus.scraper("trf3").cjsg("medicamento", paginas=1, base=base, relator="FULANO")
+    jus.scraper("trf3").cjsg("medicamento", paginas=1, base=base, relator="FULANO", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert url_enviada(responses.calls[0].request).endswith(f"/jurisprudencia/home/index/{indice}")
 
@@ -398,7 +402,9 @@ def test_cjsg_orgao_manda_o_par_da_opcao_do_dropdown(mocker, base, orgao, rotulo
         base=base,
     )
 
-    jus.scraper("trf3").cjsg("medicamento", paginas=1, base=base, orgao_julgador=orgao)
+    jus.scraper("trf3").cjsg(
+        "medicamento", paginas=1, base=base, orgao_julgador=orgao, tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -424,7 +430,9 @@ def test_cjsg_orgao_sem_opcao_vai_como_esta_e_avisa(mocker, caplog):
     add_search(_body(txtPesquisaLivre="medicamento", hdnOrgao=esperado, hdnOrgaoJef=esperado), "no_results.html")
 
     with caplog.at_level("INFO", logger="juscraper.trf3.cjsg"):
-        jus.scraper("trf3").cjsg("medicamento", paginas=1, orgao_julgador="TURMA QUE NAO EXISTE")
+        jus.scraper("trf3").cjsg(
+            "medicamento", paginas=1, orgao_julgador="TURMA QUE NAO EXISTE", tamanho_pagina=TAMANHO_DOS_SAMPLES
+        )
 
     avisos = [r for r in caplog.records if "não corresponde a nenhuma opção do formulário" in r.getMessage()]
     assert [r.levelname for r in avisos] == ["INFO"]
@@ -449,7 +457,9 @@ def test_cjsg_orgao_aba_sem_dropdown_avisa_em_warning(mocker, caplog):
     )
 
     with caplog.at_level("INFO", logger="juscraper.trf3.cjsg"):
-        jus.scraper("trf3").cjsg("medicamento", paginas=1, orgao_julgador="5ª Turma")
+        jus.scraper("trf3").cjsg(
+            "medicamento", paginas=1, orgao_julgador="5ª Turma", tamanho_pagina=TAMANHO_DOS_SAMPLES
+        )
 
     avisos = [r for r in caplog.records if r.levelno >= logging.WARNING]
     assert len(avisos) == 1
@@ -472,7 +482,7 @@ def test_cjsg_so_datas_sem_pesquisa_e_criterio_valido(mocker, datas, data_tipo):
     mocker.patch("time.sleep")
     add_search(_body(data_inicial="01/01/2026", data_final="30/06/2026", data_tipo=data_tipo), "no_results.html")
 
-    df = jus.scraper("trf3").cjsg(paginas=1, **datas)
+    df = jus.scraper("trf3").cjsg(paginas=1, **datas, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df.empty
     assert len(responses.calls) == 3

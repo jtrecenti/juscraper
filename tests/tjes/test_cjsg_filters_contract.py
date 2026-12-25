@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from tests._helpers import load_sample, params_enviados
-from tests.tjes._cjsg_contract import BASE, _add_page, _clausula
+from tests.tjes._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page, _clausula
 
 
 @responses.activate
@@ -96,7 +96,10 @@ def test_cjsg_ordenacao_do_core_legado_vai_como_sort(mocker):
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/no_results.json", core="legado", ordenacao="numero_processo_legado asc")
 
-    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="legado", ordenacao="numero_processo_legado asc")
+    df = jus.scraper("tjes").cjsg(
+        "dano moral", paginas=1, core="legado", ordenacao="numero_processo_legado asc",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+    )
 
     assert isinstance(df, pd.DataFrame)
 
@@ -117,7 +120,7 @@ def test_cjsg_filtro_vai_no_campo_do_core(core, filtro, campo, valor):
     corpo = load_sample("tjes", "cjsg/no_results.json")
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
 
-    jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **{filtro: valor})
+    jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **{filtro: valor}, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert params_enviados(responses.calls[0].request) == {
         "core": core,
@@ -138,7 +141,9 @@ def test_orgao_com_espaco_no_indice_vai_na_q_com_e_sem_espaco(orgao):
     corpo = load_sample("tjes", "cjsg/no_results.json")
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
 
-    jus.scraper("tjes").cjsg("dano moral", paginas=1, core="legado", orgao_julgador=orgao)
+    jus.scraper("tjes").cjsg(
+        "dano moral", paginas=1, core="legado", orgao_julgador=orgao, tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )
 
     assert params_enviados(responses.calls[0].request) == {
         "core": "legado",
@@ -229,6 +234,7 @@ def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(mocker):
         df = jus.scraper("tjes").cjpg(
             "dano moral", paginas=1,
             data_julgamento_inicio="2024-01-01",
+            tamanho_pagina=TAMANHO_DOS_SAMPLES,
         )
 
     assert isinstance(df, pd.DataFrame)
@@ -251,6 +257,7 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
         df = jus.scraper("tjes").cjpg(
             "dano moral", paginas=1,
             data_julgamento_fim="2024-12-31",
+            tamanho_pagina=TAMANHO_DOS_SAMPLES,
         )
 
     assert isinstance(df, pd.DataFrame)
@@ -262,6 +269,7 @@ def test_datas_brasileiras_chegam_em_iso_ao_solr(metodo, core):
     _add_page("dano moral", 1, f"{metodo}/no_results.json", core=core, data_inicio="2024-01-01", data_fim="2024-03-31")
     df = getattr(jus.scraper("tjes", sleep_time=0), metodo)(
         "dano moral", paginas=1, data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/03/2024",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
     assert isinstance(df, pd.DataFrame)
 

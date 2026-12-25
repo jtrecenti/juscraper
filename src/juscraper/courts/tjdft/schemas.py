@@ -19,7 +19,8 @@ from ...schemas import (
     TamanhoPagina,
 )
 
-# Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400.
+# Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400. É também o
+# padrão: menos pedidos ao portal (25/12/2026: 0,7 s, com 1,6 MB).
 MAX_TAMANHO_PAGINA = 40
 
 
@@ -36,7 +37,7 @@ class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retom
         description="``inteiro_teor`` soma o inteiro teor ao espelho e amplia o resultado; ``None`` usa o padrão.",
     )
     tamanho_pagina: NoneUsaOPadrao[TamanhoPagina] = Field(
-        default=10,
+        default=MAX_TAMANHO_PAGINA,
         le=MAX_TAMANHO_PAGINA,
         description="Acima do máximo, a API responde HTTP 400. ``None`` usa o padrão.",
     )
