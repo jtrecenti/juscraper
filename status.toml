@@ -271,7 +271,7 @@ endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
 sigla = "tjmg"
 nome = "TJMG"
 tipo = "tribunal"
-endpoints = ["cjsg", "cposg", "baixar_acordao", "baixar_acordaos", "vinculos"]
+endpoints = ["cjsg", "cjpg", "cposg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas", "vinculos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"

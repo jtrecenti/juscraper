@@ -20,9 +20,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable
 from datetime import date
-from typing import Any
 
 import requests
 
@@ -80,33 +78,6 @@ class AcordaoDeOutraDataError(_RecriaSemInit, ErroComMotivo):
         super().__init__(
             f"TRF3: o portal não tem acórdão do processo {processo} publicado em {publicacao:%d/%m/%Y}, só em {datas}."
         )
-
-
-class MonocraticaSemAcordaoError(ErroComMotivo):
-    """A linha da busca é de decisão monocrática, que não tem acórdão; no lote, ``sem_acordao``."""
-
-    motivo = MOTIVO_SEM_ACORDAO
-
-
-def recusar_monocratica(baixar: Callable[[Any], str]) -> Callable[[object], str]:
-    """``baixar`` só para as linhas de acórdão, pela coluna ``base`` do ``cjsg``, quando a tabela a tem.
-
-    O processo da monocrática pode ter acórdão publicado no mesmo dia, e ele
-    não é a decisão da linha.
-
-    Raises:
-        MonocraticaSemAcordaoError: A ``base`` da linha é de monocráticas.
-    """
-
-    def baixar_acordao(linha: object) -> str:
-        base = texto_da_celula(getattr(linha, "base", None)) or ""
-        if base.startswith("monocraticas"):
-            raise MonocraticaSemAcordaoError(
-                f"TRF3: linha da base {base!r}, sem acórdão; o texto da decisão está no inteiro_teor da busca."
-            )
-        return baixar(linha)
-
-    return baixar_acordao
 
 
 def numero_da_linha(valor: object) -> str:
