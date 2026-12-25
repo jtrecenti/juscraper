@@ -20,6 +20,7 @@ from juscraper.courts.tjpr.download import (
     corpo_latin1,
 )
 from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
+from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL
 from juscraper.courts.tjpr.parse import ajustar_tabela_gravada, cjsg_parse
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, timeout_enviado, trocar_todas, urls_enviadas
@@ -35,10 +36,10 @@ CORPO_DA_PAGINA_3 = corpo_da_busca(pageVoltar="2", pageNumber="3", page="2")
 
 
 def _criterios_das_ementas_completas() -> set[tuple[str, str]]:
-    """``(actionType, criterio)`` dos GETs a ``visualizarDecisao.do``."""
+    """``(actionType, criterio)`` dos GETs da ementa de uma linha."""
     criterios = set()
     for url in urls_enviadas():
-        if url.startswith(VISUALIZAR_URL):
+        if "exibirTextoCompleto" in url:
             consulta = parse_qs(urlsplit(url).query, keep_blank_values=True)
             criterios.add((consulta["actionType"][0], consulta["criterio"][0]))
     return criterios
@@ -90,7 +91,7 @@ def test_cjsg_cabecalhos_prazo_e_criterio_de_cada_pedido(mocker):
     """Home, busca e ementa completa: cada uma com o seu perfil HTTP e os cabeçalhos do portal.
 
     A busca manda o corpo em bytes: sem o ``content-type`` explícito, o ``requests`` não o declara.
-    A ementa completa leva o termo buscado em ``criterio``, nas linhas do TJ e nas da Corte IDH.
+    A ementa pedida sozinha, como as da Corte IDH, leva o termo buscado em ``criterio``.
     """
     mocker.patch("time.sleep")
     add_home()
@@ -99,13 +100,14 @@ def test_cjsg_cabecalhos_prazo_e_criterio_de_cada_pedido(mocker):
 
     jus.scraper("tjpr").cjsg("dano moral", paginas=1, incluir_corte_idh=True)
 
-    home, busca, ementa = responses.calls[0].request, responses.calls[1].request, responses.calls[2].request
+    home, busca, selecionadas, ementa = (chamada.request for chamada in responses.calls[:4])
     assert (home.method, home.url) == ("GET", BASE_URL)
     assert (busca.method, busca.url) == ("POST", URL_DA_BUSCA)
     assert ementa.method == "GET"
     assert str(ementa.url).startswith(VISUALIZAR_URL)
-    assert [timeout_enviado(pedido) for pedido in (home, busca, ementa)] == [60, 60, 30]
-    for pedido in (home, busca, ementa):
+    assert (selecionadas.method, selecionadas.url) == ("POST", SELECIONADAS_URL)
+    assert [timeout_enviado(pedido) for pedido in (home, busca, selecionadas, ementa)] == [60, 60, 60, 30]
+    for pedido in (home, busca, selecionadas, ementa):
         assert pedido.headers["User-Agent"] == USER_AGENT
     assert {chave: busca.headers[chave] for chave in (
         "accept-language", "cache-control", "content-type", "origin", "pragma", "referer"
@@ -120,19 +122,18 @@ def test_cjsg_cabecalhos_prazo_e_criterio_de_cada_pedido(mocker):
     assert ementa.headers["x-requested-with"] == "XMLHttpRequest"
     assert ementa.headers["x-prototype-version"] == "1.5.1.1"
     assert ementa.headers["referer"] == URL_DA_BUSCA
-    assert _criterios_das_ementas_completas() == {
-        ("exibirTextoCompleto", "dano moral"),
-        ("exibirTextoCompletoCidh", "dano moral"),
-    }
+    assert _criterios_das_ementas_completas() == {("exibirTextoCompletoCidh", "dano moral")}
 
 
 @responses.activate
 def test_cjsg_parse_do_raspador_repassa_o_criterio():
-    add_ementa_completa()
+    add_ementa_completa(cidh=True)
 
-    jus.scraper("tjpr").cjsg_parse([load_sample("tjpr", "cjsg/results_normal_page_01.html")], "dano moral")
+    jus.scraper("tjpr", sleep_time=0).cjsg_parse(
+        [load_sample("tjpr", "cjsg/results_normal_page_01.html")], "dano moral", incluir_corte_idh=True
+    )
 
-    assert _criterios_das_ementas_completas() == {("exibirTextoCompleto", "dano moral")}
+    assert _criterios_das_ementas_completas() == {("exibirTextoCompletoCidh", "dano moral")}
 
 
 # --- espera entre páginas ---
@@ -142,22 +143,19 @@ def test_cjsg_parse_do_raspador_repassa_o_criterio():
 
 
 @responses.activate
-def test_cjsg_coleta_parcial_diz_o_tribunal_as_baixadas_e_o_aviso_das_ementas_truncadas(mocker):
+def test_cjsg_coleta_parcial_diz_o_tribunal_e_as_baixadas(mocker):
     mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
+    add_ementa_completa()
     add_search_page("dano moral", 2, body=requests.ReadTimeout("prazo estourado"))
 
     with pytest.raises(ColetaParcialError) as info:
         jus.scraper("tjpr").cjsg_download("dano moral", paginas=[1, 2])
 
     mensagem = str(info.value)
-    assert mensagem.startswith("TJPR cjsg: a página 2 falhou (ReadTimeout('prazo estourado')), e a busca parou. ")
+    assert mensagem.startswith("TJPR: a página 2 falhou (ReadTimeout('prazo estourado')), e a busca parou. ")
     assert "As 1 página(s) baixadas antes" in mensagem
-    assert mensagem.endswith(
-        " No parcial, as ementas longas vêm truncadas em \"Leia mais..\": o portal acabou de falhar, "
-        "e a ementa completa custaria uma requisição por linha."
-    )
 
 
 @responses.activate
