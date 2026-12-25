@@ -166,6 +166,20 @@ def test_parse_turma_recursal_completa_os_zeros_do_cnj(sample, fora_do_cnj):
             assert clean_cnj(processo) == bruto.zfill(20)
 
 
+def test_ementa_da_turma_recursal_sai_sem_os_controles_do_word():
+    r"""O ``\x0b`` do Word separa linhas, e as marcas de campo (``\x13`` a ``\x15``), que o Excel recusa, saem."""
+    pagina = json.loads(load_sample("tjes", "cjsg/results_turma_recursal_legado_page_01.json"))
+    bruto = "".join(documento["cont_ementa"] for documento in pagina["docs"])
+    assert "VOTO\x0bPEDIDO DE VISTA" in bruto
+    assert "Página \x13 PAGE \x144\x15" in bruto
+
+    texto = "".join(cjsg_parse([pagina])["ementa"])
+
+    assert "VOTO\nPEDIDO DE VISTA" in texto
+    assert "Página  PAGE 4" in texto
+    assert not [letra for letra in texto if ord(letra) < 32 and letra not in "\n\t"]
+
+
 @pytest.mark.parametrize(
     ("num_processo", "esperado"),
     [

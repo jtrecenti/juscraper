@@ -9,8 +9,11 @@ from hypothesis import strategies as st
 
 from juscraper.common.texto import clean_html, html_para_texto, normalizar_texto
 
-_SUJEIRA = ("\r", "\xa0", "\xad", "\u200b", "‌", "‍")
+_CONTROLES = tuple(chr(codigo) for codigo in range(0x20) if chr(codigo) not in "\t\n\r")
+_SUJEIRA = (*_CONTROLES, "\r", "\xa0", "\xad", "\u200b", "‌", "‍")
 _TEXTO_SUJO = st.lists(st.one_of(st.characters(), st.sampled_from(["\r\n", *_SUJEIRA, "\n"]))).map("".join)
+# Os controles que somem: o ``"\r\x00\n"`` dá uma quebra só.
+_SEM_LINHA = re.compile(r"[\x00-\x08\x0e-\x1f]")
 _PALAVRA = st.text(alphabet=st.characters(categories=["L", "N"]), min_size=1, max_size=12)
 _INLINE = st.sampled_from(["b", "i", "u", "em", "strong", "span", "font", "a", "sup"])
 _BLOCO = st.sampled_from(["p", "div", "li", "h3", "tr", "blockquote"])
@@ -19,7 +22,7 @@ _ESCONDIDO = st.sampled_from(["<!--{}-->", "<style>{}</style>", "<script>{}</scr
 
 @given(_TEXTO_SUJO)
 def test_normalizar_texto_tira_a_sujeira_e_mantem_os_paragrafos(texto: str) -> None:
-    r"""Sai sem ``\r``, ``\xa0`` e invisíveis, com uma quebra por fim de linha, e é idempotente.
+    r"""Sai sem ``\r``, ``\xa0``, invisíveis e controles, com uma quebra por fim de linha, e é idempotente.
 
     Corrigido em cc630cb6 e 43aa92d9: ``\xa0``, ``\r``, hífen discricionário e
     largura zero chegavam à saída de eSAJ, TJBA, TJDFT, STF, Falcão e outros, e
@@ -27,7 +30,7 @@ def test_normalizar_texto_tira_a_sujeira_e_mantem_os_paragrafos(texto: str) -> N
     """
     normalizado = normalizar_texto(texto)
     assert not any(caractere in normalizado for caractere in _SUJEIRA)
-    assert normalizado.count("\n") == len(re.findall(r"\r\n?|\n", texto))
+    assert normalizado.count("\n") == len(re.findall(r"\r\n?|[\n\f\x0b]", _SEM_LINHA.sub("", texto)))
     assert normalizar_texto(normalizado) == normalizado
 
 

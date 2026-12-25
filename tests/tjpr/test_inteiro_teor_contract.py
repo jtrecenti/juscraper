@@ -66,6 +66,13 @@ def test_texto_do_portal_com_menor_solto_e_controle_nao_se_perde():
     assert ler_textos(html) == {"1": "Fonte: <http://a.br/x>.\na<b"}
 
 
+def test_controle_dentro_da_marcacao_nao_muda_o_texto():
+    r"""O controle sai antes de o ``<`` solto ser escapado: "<br\x01abc>" não é ``<br>``, e "<\x01br>" é."""
+    html = pagina_das_selecionadas(["1"], texto='<div id="texto{id}">A<br\x01abc>B<\x01br>C&\x01quot;</div>')
+
+    assert ler_textos(html) == {"1": 'A<brabc>B\nC"'}
+
+
 def test_texto_com_fim_de_div_e_e_comercial_sai_inteiro():
     """O texto não escapado: o ``</div>`` citado não corta a decisão, nem ``&sect`` vira "§" na URL."""
     html = pagina_das_selecionadas(["1", "2"], texto='<div id="texto{id}">Antes </div> depois: a.br?x=1&sect=2</div>')
