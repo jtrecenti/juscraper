@@ -232,8 +232,9 @@ def chave_de_comparacao(texto: str) -> str:
 # largura zero (espaço, não-agregador e agregador).
 _INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
 
-# Os caracteres de controle C0 que não são espaço (``\t``, ``\n`` e ``\r`` ficam): lixo binário de documento
-# antigo e marcas do Word (``"\x13 PAGE \x144\x15"`` no TJES). O ``DataFrame.to_excel`` recusa a célula com eles.
+# Os controles C0 que somem em :func:`normalizar_texto`, que troca o ``\f`` e o ``\x0b`` por ``\n``: lixo binário
+# de documento antigo e marcas do Word (``"\x13 PAGE \x144\x15"`` no TJES). O ``DataFrame.to_excel``
+# recusa a célula com eles.
 _CONTROLES_RE = re.compile(r"[\x00-\x08\x0e-\x1f]")
 
 # Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
@@ -335,7 +336,9 @@ def _linhas_do_html(
     text: str, *, preservar_quebras: bool = False, decode_entities: bool = True
 ) -> list[str]:
     """Linhas não vazias do texto de ``text``, como :func:`html_para_texto` as separa."""
-    text = _sem_controles(text)  # antes das tags: o ``\x00`` da origem contaria como separador de linha
+    # O ``\x00`` da origem contaria como separador. Vira outro controle, que sai em ``_linhas``, e não some já aqui:
+    # sem ele, o ``<`` solto encostaria numa letra e abriria tag.
+    text = text.replace(_SEPARADOR_DE_LINHA, "\x01")
     if "<" in text:
         text = _SEM_TEXTO_RE.sub("", _sem_tag_cortada(text))
         if preservar_quebras:
@@ -502,17 +505,13 @@ def normalizar_texto(texto: object) -> object:
     """
     if not isinstance(texto, str):
         return texto
-    texto = _sem_controles(texto).replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
+    texto = _CONTROLES_RE.sub("", texto).replace("\f", "\n").replace("\x0b", "\n")
+    texto = texto.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
     # ``replace`` em sequência sai bem mais barato que ``translate`` em texto
     # acentuado, e não aloca nada quando o caractere não aparece.
     for invisivel in _INVISIVEIS:
         texto = texto.replace(invisivel, "")
     return texto
-
-
-def _sem_controles(texto: str) -> str:
-    r"""``texto`` com ``\n`` no lugar do ``\f`` e do ``\x0b`` e sem os controles de :data:`_CONTROLES_RE`."""
-    return _CONTROLES_RE.sub("", texto.replace("\f", "\n").replace("\x0b", "\n"))
 
 
 def clean_document_text(text: str | None) -> str | None:

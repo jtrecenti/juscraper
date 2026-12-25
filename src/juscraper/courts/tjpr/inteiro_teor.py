@@ -24,7 +24,7 @@ from urllib.parse import urljoin
 import requests
 
 from juscraper.common.celula import texto_da_celula
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.download import (
     COLUNA_CAMINHO_ACORDAO,
     RespostaSemPdfError,
@@ -88,7 +88,8 @@ def escapar_soltos(bruto: str) -> str:
 
 
 def _texto_da_decisao(bruto: str) -> str:
-    return html_para_texto(escapar_soltos(bruto)) or ""
+    # Os controles saem antes: dentro de ``<br>`` ou de ``&quot;``, esconderiam a marcação.
+    return html_para_texto(escapar_soltos(normalizar_texto(bruto))) or ""
 
 
 def ler_textos(html: str) -> dict[str, str | None]:

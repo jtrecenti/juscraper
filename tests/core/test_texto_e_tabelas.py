@@ -308,8 +308,13 @@ class TestControles:
     def test_leitores_de_texto(self, ler, esperado):
         assert ler("VO\x00\x02TO\fFIM\x0b\x13x\x15") == esperado
 
-    def test_html_que_preserva_quebras_separa_linhas(self):
-        assert html_para_texto("<b>A</b>\fB\x0bC", preservar_quebras=True) == "A\nB\nC"
+    @pytest.mark.parametrize(
+        ("fonte", "esperado"),
+        [("A <\x01abc texto > B", "A <abc texto > B"), ("A <\x00b> B", "A <b> B"), ('A <p x="a\x0bb', "A")],
+        ids=["menor-solto", "menor-solto-nul", "tag-cortada"],
+    )
+    def test_controle_nao_muda_o_que_e_tag(self, fonte, esperado):
+        assert html_para_texto(fonte) == esperado
 
     def test_excel_aceita_o_texto(self, tmp_path):
         bruto = pd.DataFrame({"texto": [f"a{CONTROLES}b"]})
