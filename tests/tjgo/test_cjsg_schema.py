@@ -91,15 +91,16 @@ def test_tjgo_aceita_combinacao_que_o_formulario_monta(filtros):
 
 
 def test_tjgo_output_accepts_parser_shape():
-    """OutputCJSGTJGO aceita o shape real do parser (sem ``ementa``, com ``texto``)."""
+    """OutputCJSGTJGO aceita o shape real do parser (a ementa em ``ementa`` e em ``texto``)."""
     row: dict[str, Any] = {
         "processo": "0000000-00.2024.8.09.0001",
         "id_arquivo": "abc",
         "orgao_julgador": "1a Vara",
         "relator": "Fulano",
         "data_julgamento": date(2024, 1, 15),
-        "texto": "Conteudo do documento ...",
+        "texto": "EMENTA: ...",
+        "ementa": "EMENTA: ...",
     }
     model = OutputCJSGTJGO(**row)
     assert model.processo == row["processo"]
-    assert model.ementa is None
+    assert model.ementa == model.texto
