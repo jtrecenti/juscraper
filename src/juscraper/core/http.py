@@ -86,7 +86,7 @@ _ERROS_DE_CONEXAO: tuple[type[requests.RequestException], ...] = (
 """Falhas que ``RequestPolicy.retry_on_connection_error`` retenta."""
 
 ERROS_DE_REDE: tuple[type[requests.RequestException], ...] = (*_ERROS_DE_CONEXAO, requests.Timeout)
-"""Falhas de rede que ``HTTPScraper._send_once`` submete à política; o eSAJ as repete nos laços próprios."""
+"""Falhas de rede que ``HTTPScraper._request_with_retry`` submete à política; o eSAJ as repete nos laços próprios."""
 
 
 def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
@@ -111,7 +111,7 @@ def _pedir_de_novo_se_a_conexao_caiu(
 ) -> requests.Response:
     """``sess.request``, repetido uma vez, na hora, se o GET ou HEAD caiu com a conexão fechada pelo servidor.
 
-    Não gasta tentativa da política: a segunda queda seguida sobe ao ``_send_once``.
+    Não gasta tentativa da política: a segunda queda seguida sobe a quem chamou.
     """
     try:
         return sess.request(method, url, **kwargs)
@@ -120,12 +120,6 @@ def _pedir_de_novo_se_a_conexao_caiu(
             raise
         logger.info("Conexão fechada pelo servidor em %s %s (%s). Repetindo o pedido.", method, url, exc)
     return sess.request(method, url, **kwargs)
-
-
-def _esperar_a_nova_tentativa(falha: str, attempt: int, policy: RequestPolicy, wait: float) -> None:
-    """Registra a ``falha`` da ``attempt`` (o que houve e em que pedido) e espera ``wait`` segundos."""
-    logger.warning("%s (tentativa %d/%d). Aguardando %.2fs.", falha, attempt, policy.max_retries, wait)
-    time.sleep(wait)
 
 
 class RaspadorHTTP(Protocol):
@@ -214,6 +208,25 @@ class RequestPolicy:
         except OverflowError:
             exponencial = math.inf
         return min(exponencial, float(self.max_backoff))
+
+    def espera_da_resposta(self, resp: requests.Response, tentativa: int) -> float:
+        """Segundos até repetir o pedido de ``resp``: o ``Retry-After`` em segundos, até o teto dele, ou o backoff.
+
+        O ``Retry-After`` em data (HTTP-date) ou que não é um número finito não conta.
+        """
+        try:
+            pedida = float(resp.headers.get("Retry-After") or math.nan)
+        except (TypeError, ValueError):
+            pedida = math.nan
+        if resp.status_code < 400 or not math.isfinite(pedida):
+            return self.espera(tentativa)
+        return min(max(0.0, pedida), float(self.max_retry_after))
+
+    def espera_do_erro(self, exc: requests.RequestException, tentativa: int) -> float:
+        """Segundos até repetir o pedido que ``exc`` derrubou; levanta-a na última tentativa e se ela não se repete."""
+        if tentativa == self.max_retries or not self.retries_network_error(exc):
+            raise exc
+        return self.espera(tentativa)
 
     def retries_network_error(self, exc: requests.RequestException) -> bool:
         """Diz se ``exc`` (timeout ou erro de conexão) merece nova tentativa; ``ConnectTimeout`` conta como conexão."""
@@ -346,32 +359,6 @@ class HTTPScraper(BaseScraper):
             )
         return policy if max_retries is None else replace(policy, max_retries=max_retries)
 
-    @staticmethod
-    def _send_once(  # noqa: PLR0913 - espelha requests.Session.request, mais a política e a tentativa
-        sess: requests.Session,
-        method: str,
-        url: str,
-        policy: RequestPolicy,
-        attempt: int,
-        kwargs: dict[str, Any],
-    ) -> requests.Response | None:
-        """Faz uma tentativa; devolve ``None`` quando um erro de rede será retentado.
-
-        Erro de rede retentável gasta tentativa do mesmo ``max_retries`` dos
-        status; na última, a exceção original é relançada (o motivo continua
-        ``timeout`` ou ``conexao``).
-        """
-        if policy.timeout is not None and "timeout" not in kwargs:
-            kwargs = {**kwargs, "timeout": policy.timeout}
-        try:
-            return _pedir_de_novo_se_a_conexao_caiu(sess, method, url, kwargs)
-        except ERROS_DE_REDE as exc:
-            if not policy.retries_network_error(exc) or attempt == policy.max_retries:
-                raise
-            falha = f"{type(exc).__name__} em {method} {url}"
-            _esperar_a_nova_tentativa(falha, attempt, policy, policy.espera(attempt))
-            return None
-
     def _configure_session(self, session: requests.Session) -> None:
         """Hook para subclasses montarem adapters customizados (TLS, cookies, etc.); default no-op."""
 
@@ -424,56 +411,52 @@ class HTTPScraper(BaseScraper):
                 f"session deve ser requests.Session, recebido {type(session).__name__}"
             )
         policy = self._resolve_policy(perfil, max_retries)
-        kwargs = self._com_headers_do_perfil(perfil, kwargs)
+        kwargs = {"timeout": policy.timeout, **self._com_headers_do_perfil(perfil, kwargs)}
         sess = session if session is not None else self.session
-        for attempt in range(1, policy.max_retries + 1):
+        attempt = 1
+        while True:
             da_tentativa = kwargs if kwargs_da_tentativa is None else {**kwargs, **kwargs_da_tentativa(attempt)}
-            resp = self._send_once(sess, method, url, policy, attempt, da_tentativa)
-            if resp is None:
-                continue
-            if on_response is not None:
-                on_response(resp)
-            decidida = self._decidir_resposta(resp, method, url, policy, attempt)
-            if decidida is not None:
-                return decidida
+            try:
+                resp = _pedir_de_novo_se_a_conexao_caiu(sess, method, url, da_tentativa)
+            except ERROS_DE_REDE as exc:
+                falha, wait = type(exc).__name__, policy.espera_do_erro(exc, attempt)
+            else:
+                if on_response is not None:
+                    on_response(resp)
+                recusa = self._recusa_da_resposta(resp, url, policy, attempt)
+                if recusa is None:
+                    return resp
+                falha, wait = recusa, policy.espera_da_resposta(resp, attempt)
+            logger.warning(
+                "%s em %s %s (tentativa %d/%d). Aguardando %.2fs.",
+                falha, method, url, attempt, policy.max_retries, wait,
+            )
+            time.sleep(wait)
+            attempt += 1
 
-        # Inalcançável: o loop sai sempre via return, RetryExhaustedError ou raise_for_status.
-        raise RuntimeError("loop de retry terminou sem decisão")  # pragma: no cover
+    def _recusa_da_resposta(self, resp: requests.Response, url: str, policy: RequestPolicy, attempt: int) -> str | None:
+        """O texto da recusa que se repete; ``None`` na resposta aceita (e JSON, com ``expect_json``).
 
-    def _decidir_resposta(
-        self,
-        resp: requests.Response,
-        method: str,
-        url: str,
-        policy: RequestPolicy,
-        attempt: int,
-    ) -> requests.Response | None:
-        """Decide, pela resposta, uma tentativa de :meth:`_request_with_retry`.
-
-        Devolve a resposta aceita (status < 400 e, com ``expect_json``, corpo
-        JSON). Devolve ``None`` para tentar de novo, depois da espera, no corpo
-        não-JSON e no status retentável; na última tentativa, levanta
-        ``InvalidJSONResponseError`` ou ``RetryExhaustedError``. O status não
-        retentável sai por :meth:`_levantar_status`.
+        Levanta na última tentativa e no status que não se repete: ``HTTPError`` ou, no 401 da credencial de quem
+        usa, ``CredencialRecusadaError``.
         """
+        ultima = attempt == policy.max_retries
         if resp.status_code < 400:
             if not policy.expect_json or self._response_is_json(resp):
-                return resp
-            if attempt == policy.max_retries:
+                return None
+            if ultima:
                 raise InvalidJSONResponseError.da_resposta(resp, url=url, attempts=attempt)
-            falha = f"Corpo nao-JSON em HTTP {resp.status_code} {method} {url}"
-            _esperar_a_nova_tentativa(falha, attempt, policy, policy.espera(attempt))
-            return None
-
-        if resp.status_code in policy.retryable_statuses:
-            if attempt == policy.max_retries:
-                raise RetryExhaustedError(resp.status_code, attempt)
-            wait = self._status_wait(resp, attempt, policy)
-            _esperar_a_nova_tentativa(f"HTTP {resp.status_code} em {method} {url}", attempt, policy, wait)
-            return None
-
-        self._levantar_status(resp)
-        return None
+            return f"Corpo nao-JSON em HTTP {resp.status_code}"
+        if resp.status_code not in policy.retryable_statuses:
+            try:
+                resp.raise_for_status()
+            except requests.HTTPError as exc:
+                if self.credencial_de_quem_usa and resp.status_code == STATUS_TOKEN_INVALIDO:
+                    raise CredencialRecusadaError(*exc.args, request=exc.request, response=resp) from None
+                raise
+        if ultima:
+            raise RetryExhaustedError(resp.status_code, attempt)
+        return f"HTTP {resp.status_code}"
 
     def _com_headers_do_perfil(self, perfil: str | None, kwargs: dict[str, Any]) -> dict[str, Any]:
         """Os ``kwargs`` com os headers do perfil por baixo dos da chamada (``None`` na chamada tira o header)."""
@@ -484,15 +467,6 @@ class HTTPScraper(BaseScraper):
         headers.update(kwargs.get("headers") or {})
         return {**kwargs, "headers": headers}
 
-    def _levantar_status(self, resp: requests.Response) -> None:
-        """O ``raise_for_status`` da resposta; o 401 da credencial de quem usa sai ``CredencialRecusadaError``."""
-        try:
-            resp.raise_for_status()
-        except requests.HTTPError as exc:
-            if self.credencial_de_quem_usa and resp.status_code == STATUS_TOKEN_INVALIDO:
-                raise CredencialRecusadaError(*exc.args, request=exc.request, response=resp) from None
-            raise
-
     @staticmethod
     def _response_is_json(resp: requests.Response) -> bool:
         """Retorna ``True`` se o corpo da resposta for JSON válido."""
@@ -501,22 +475,3 @@ class HTTPScraper(BaseScraper):
         except ValueError:  # json.JSONDecodeError é subclasse de ValueError
             return False
         return True
-
-    @classmethod
-    def _status_wait(cls, resp: requests.Response, attempt: int, policy: RequestPolicy) -> float:
-        """Espera antes de retentar: ``Retry-After`` entre 0 e ``max_retry_after``, ou :meth:`RequestPolicy.espera`."""
-        wait = cls._parse_retry_after(resp.headers.get("Retry-After"))
-        if wait is None:
-            return policy.espera(attempt)
-        return min(max(0.0, wait), float(policy.max_retry_after))
-
-    @staticmethod
-    def _parse_retry_after(header: str | None) -> float | None:
-        """Parseia ``Retry-After`` só como segundos finitos (sem HTTP-date); inválido ou ausente dá ``None``."""
-        if header is None:
-            return None
-        try:
-            segundos = float(header)
-        except (TypeError, ValueError):
-            return None
-        return segundos if math.isfinite(segundos) else None

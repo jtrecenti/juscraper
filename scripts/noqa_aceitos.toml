@@ -45,7 +45,7 @@ criterio = "Construtor publicado de exceção: os cinco posicionais ficam por co
 [[aceito]]
 arquivo = "src/juscraper/core/http.py"
 codigo = "PLR0913"
-criterio = "`_send_once` e `_request_with_retry` espelham `requests.Session.request`, mais a política e a tentativa."
+criterio = "`_request_with_retry` espelha `requests.Session.request`, mais as opções da política."
 
 [[aceito]]
 arquivo = "src/juscraper/core/http.py"
