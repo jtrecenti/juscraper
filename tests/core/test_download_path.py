@@ -24,12 +24,12 @@ from tests._helpers import classe_da_sigla
 
 # Os raspadores cujos métodos gravam em ``download_path``: páginas brutas e
 # PDFs do eSAJ, peças do TJPE e dos TRFs, PDFs do TSE, do STM, do TJGO, do TJMG e do TJRJ, o PDF ou ZIP do TJPR,
-# o HTML, PDF ou DOC do TJBA, o HTML do inteiro teor do TJSC e do TJTO e o JSON do Falcão. Raspador novo que grava entra
-# aqui e herda ``PastaDeDownloadMixin``.
+# o HTML, PDF ou DOC do TJBA, o HTML do inteiro teor do TJPB, do TJSC e do TJTO e o JSON do Falcão. Raspador novo que
+# grava entra aqui e herda ``PastaDeDownloadMixin``.
 GRAVAM_EM_DOWNLOAD_PATH = frozenset({
     "tjac", "tjal", "tjam", "tjce", "tjms", "tjsp", "tjpe",
     "trf1", "trf3", "trf5", "stf", "tse", "stm",
-    "tjba", "tjgo", "tjmg", "tjpr", "tjrj", "tjsc", "tjto", "falcao",
+    "tjba", "tjgo", "tjmg", "tjpb", "tjpr", "tjrj", "tjsc", "tjto", "falcao",
 })
 
 

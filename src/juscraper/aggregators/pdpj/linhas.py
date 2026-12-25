@@ -34,7 +34,9 @@ def sem_arquivo(row: dict[str, Any]) -> bool:
     A API omite ``arquivo`` no documento sem conteúdo e responde 404 ao pedido
     de texto dele. Só a linha com a coluna ``arquivo_id`` (de
     :meth:`PdpjScraper.documentos` ou de ``detalhes`` do :meth:`PdpjScraper.cpopg`)
-    diz isso; uma base montada sem a coluna não informa, e o download segue.
+    diz isso; uma base montada sem a coluna não informa, e o download segue. O
+    corpo desse 404 não foi medido: com "Não foram encontrados registros", o
+    documento sem arquivo sairia ``nao_encontrado`` nessa base.
     """
     return "arquivo_id" in row and celula_vazia(row["arquivo_id"])
 
