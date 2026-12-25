@@ -133,14 +133,14 @@ def conferir_desafio_cloudflare(resp: requests.Response, tribunal: str) -> None:
     if resp.headers.get("cf-mitigated") != "challenge":
         return
     # A saída do desafio não foi conferida em nenhum portal. Em 23/12/2026, o TRF1
-    # desafiou o requests e não o curl_cffi, que o raspador já usa; em 24/12/2026,
+    # desafiou o requests e não o curl_cffi, que o cposg dele já usa; em 24/12/2026,
     # o TJPB desafiava a home e não a API, no mesmo IP.
     ray_id = resp.headers.get("cf-ray")
     mensagem = (
         f"O Cloudflare do {tribunal} respondeu com um desafio (HTTP {resp.status_code}) em {resp.url}. "
         "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
-        "Aguarde alguns minutos ou troque de IP antes de tentar de novo, com sleep_time maior, o que pode "
-        "não bastar enquanto o Cloudflare desafiar essa conexão."
+        "Nenhuma saída foi conferida: aguardar, aumentar o sleep_time ou trocar de IP pode não bastar "
+        "enquanto o Cloudflare desafiar essa conexão."
     )
     if ray_id:
         mensagem += f" Ray ID: {ray_id}."

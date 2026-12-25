@@ -95,8 +95,8 @@ def test_desafio_do_cloudflare_diz_o_status_real_e_o_cloudflare(status: int, ray
     assert str(erro) == (
         f"O Cloudflare do TRF1 respondeu com um desafio (HTTP {status}) em {url}. "
         "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
-        "Aguarde alguns minutos ou troque de IP antes de tentar de novo, com sleep_time maior, o que pode "
-        "não bastar enquanto o Cloudflare desafiar essa conexão." + sufixo
+        "Nenhuma saída foi conferida: aguardar, aumentar o sleep_time ou trocar de IP pode não bastar "
+        "enquanto o Cloudflare desafiar essa conexão." + sufixo
     )
 
 
