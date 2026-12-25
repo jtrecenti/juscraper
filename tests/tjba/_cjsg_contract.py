@@ -21,6 +21,7 @@ def _decisao_filter(  # noqa: PLR0913 - assinatura de um parâmetro por campo do
     segundo_grau: bool = True,
     turmas_recursais: bool = True,
     tipo_acordaos: bool = True,
+    tipo_decisoes_monocraticas: bool = True,
     ordenado_por: str = "dataPublicacao",
 ) -> dict:
     filtro = {
@@ -35,8 +36,7 @@ def _decisao_filter(  # noqa: PLR0913 - assinatura de um parâmetro por campo do
         "segundoGrau": segundo_grau,
         "turmasRecursais": turmas_recursais,
         "tipoAcordaos": tipo_acordaos,
-        # O servidor ignora o campo; vai sempre como o formulário o manda.
-        "tipoDecisoesMonocraticas": True,
+        "tipoDecisoesMonocraticas": tipo_decisoes_monocraticas,
         "ordenadoPor": ordenado_por,
     }
     if data_publicacao_fim:

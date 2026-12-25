@@ -176,11 +176,16 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
             ``UserWarning``: Na primeira divisão por data, com o total e o número
             aproximado de requisições, e, com ``auto_chunk=False``, quando a
             coleta para no teto.
+            ``AcordaosDoSajForaWarning``: Busca com
+            ``tipo_decisoes_monocraticas=False`` que alcança o 2º grau de 2012 a
+            junho de 2022: saem também os acórdãos do SAJ, que o portal rotula de
+            monocráticas. Subclasse de ``UserWarning``, em
+            ``juscraper.courts.tjba.exceptions``.
 
         Returns:
             Uma linha por decisão. ``inteiro_teor`` traz o texto inteiro, um
                 parágrafo por linha, onde a API o entrega: nas decisões do
-                Projudi (Turmas Recursais), do SAJ (Câmaras, até 2021) e nas
+                Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
                 monocráticas do PJe. Nos acórdãos do PJe, das Câmaras e das
                 Turmas, sai ``None``, porque a API só traz o cabeçalho, a ementa
                 e o acórdão; o relatório e o voto vêm por :meth:`baixar_acordaos`.
