@@ -2357,7 +2357,7 @@ erro, qualquer que seja o método:
 | `motivo_falha` | Significado |
 |---|---|
 | `nao_encontrado` | A fonte diz que o item não existe (cada raspador documenta o sinal que lê). |
-| `entrada_invalida` | A linha de entrada não tem um valor utilizável (CNJ, data, código); nada foi pedido. |
+| `entrada_invalida` | A linha de entrada não tem um valor utilizável (CNJ, data, código), e nada foi pedido; ou a própria fonte recusou o formato do valor (o id de documento, no `download_documents` do JusBR). |
 | `sem_consulta` | O tribunal do número não tem a consulta no juscraper (`jus.cpopg` e `jus.cposg`); nada foi pedido. |
 | `http_<status>` | O pedido falhou com esse status HTTP. |
 | `retry_esgotado_<status>` | O servidor respondeu um status que permite nova tentativa até as tentativas acabarem. |
