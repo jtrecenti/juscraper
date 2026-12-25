@@ -7,8 +7,10 @@ module). Fixtures are kept here so pytest picks them up automatically.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import functools
 import gc
+import importlib
 import ipaddress
 import itertools
 import os
@@ -85,8 +87,28 @@ if not {"TMPDIR", "PYTEST_DEBUG_TEMPROOT"} & os.environ.keys() and (_raiz := _ra
     os.environ["PYTEST_DEBUG_TEMPROOT"] = _raiz
 
 
+def _importar_a_fatia(raiz: Path, posicao: int, total: int) -> None:
+    """Importa a fatia ``posicao`` de ``total`` dos ``test_*.py`` de ``raiz`` ainda sem o ``.pyc`` do pytest.
+
+    Sem os ``.pyc`` (o CI, a worktree nova), os workers do xdist coletavam os mesmos arquivos na mesma ordem, e cada
+    um reescrevia os ``assert`` de todos. Com a fatia, cada um acha prontos os ``.pyc`` das outras. A coleta segue
+    igual: o módulo que falha ou avisa aqui sai do ``sys.modules``, e ela o importa de novo e relata o erro ou o aviso.
+    """
+    pyc = f".{sys.implementation.cache_tag}-pytest-{pytest.__version__}.pyc"
+    frios = [
+        arquivo
+        for arquivo in sorted(raiz.rglob("test_*.py"))
+        if not (arquivo.parent / "__pycache__" / (arquivo.stem + pyc)).exists()
+    ]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for arquivo in frios[len(frios) * posicao // total : len(frios) * (posicao + 1) // total]:
+            with contextlib.suppress(Exception, pytest.skip.Exception):
+                importlib.import_module(".".join(arquivo.relative_to(raiz.parent).with_suffix("").parts))
+
+
 @pytest.hookimpl(wrapper=True)
-def pytest_collection() -> Iterator[None]:
+def pytest_collection(session: pytest.Session) -> Iterator[None]:
     """Coleta sem o coletor de lixo e, no fim, tira dele o que a coleta criou (``gc.freeze``).
 
     Os 17 mil testes e os módulos vivem até o fim do processo: sem isto, cada passada completa do coletor os
@@ -96,6 +118,11 @@ def pytest_collection() -> Iterator[None]:
         return (yield)
     gc.disable()
     try:
+        # Só na suíte inteira: quem pede alguns arquivos não espera a importação dos outros.
+        worker = os.environ.get("PYTEST_XDIST_WORKER")
+        if worker and session.config.args_source is pytest.Config.ArgsSource.TESTPATHS:
+            total = int(os.environ["PYTEST_XDIST_WORKER_COUNT"])
+            _importar_a_fatia(Path(__file__).parent, int(worker.removeprefix("gw")), total)
         return (yield)
     finally:
         gc.collect()  # o que a coleta largou aberto num ciclo ainda avisa
