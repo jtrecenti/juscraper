@@ -42,7 +42,7 @@ _PAGINATION_REGEXES: tuple[re.Pattern[str], ...] = (re.compile(r"(\d[\d\.]*)\s*r
 
 
 class TurnstileRecusadoError(CaptchaEsgotadoError):
-    """O Projudi recusou o token do Turnstile em todas as tentativas de uma página."""
+    """O Projudi recusou o token do Turnstile em todas as tentativas de uma página ou de um arquivo."""
 
 
 def build_cjsg_payload(inp: InputCJSGTJGO, page: int, token: str) -> dict[str, bytes]:

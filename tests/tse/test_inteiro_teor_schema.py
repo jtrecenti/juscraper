@@ -35,15 +35,19 @@ def test_schema_recusa_valor_que_nao_e_colecao_com_type_error(valor):
         InputBaixarInteirosTeoresTSE(codigos_decisao=valor)
 
 
-@pytest.mark.parametrize(
-    "valor",
-    [pd.DataFrame({"codigo_decisao": [2972172]}), {"codigo_decisao": [2972172]}],
-    ids=["dataframe", "dict"],
-)
-def test_schema_recusa_tabela_ou_dicionario_com_type_error(valor):
-    # Percorridos, dariam os nomes das colunas ou as chaves como códigos.
+def test_schema_recusa_dicionario_com_type_error():
+    # Percorrido, daria as chaves como códigos.
     with pytest.raises(TypeError, match=r'df\["codigo_decisao"\]'):
-        InputBaixarInteirosTeoresTSE(codigos_decisao=valor)
+        InputBaixarInteirosTeoresTSE(codigos_decisao={"codigo_decisao": [2972172]})  # type: ignore[arg-type]  # dicionário de propósito
+
+
+@pytest.mark.parametrize(
+    ("tabela", "codigos"),
+    [(pd.DataFrame({"codigo_decisao": [2972172, "8"], "classe": ["RE", "AI"]}), [2972172, "8"]), (pd.DataFrame(), [])],
+    ids=["cjsg", "vazia"],
+)
+def test_schema_le_os_codigos_do_dataframe(tabela, codigos):
+    assert InputBaixarInteirosTeoresTSE(codigos_decisao=tabela).codigos_decisao == codigos
 
 
 # A coleção sai de uma fábrica: um iterador no `parametrize` se esgotaria na primeira execução, e o mutmut roda os
@@ -76,11 +80,19 @@ def test_busca_da_pasta_nao_repete_os_codigos():
 
 @responses.activate
 @pytest.mark.parametrize(
-    "valor", [None, object(), pd.DataFrame({"codigo_decisao": [2972172]}), b"12", bytearray(b"12")]
+    "valor", [None, object(), {"codigo_decisao": [2972172]}, b"12", bytearray(b"12")]
 )
 def test_metodo_recusa_valor_que_nao_e_colecao_sem_pedido(valor):
     with pytest.raises(TypeError, match="coleção de códigos"):
         jus.scraper("tse").baixar_inteiros_teores(valor)
+
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_metodo_recusa_dataframe_sem_a_coluna_dos_codigos_sem_pedido():
+    with pytest.raises(ValidationError, match="precisa da coluna codigo_decisao"):
+        jus.scraper("tse").baixar_inteiros_teores(pd.DataFrame({"processo": ["1"]}))
 
     assert len(responses.calls) == 0
 

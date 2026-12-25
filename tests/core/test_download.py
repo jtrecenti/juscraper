@@ -490,6 +490,7 @@ GRAVACOES_DE_ARQUIVO = {
     "courts/tjpr/client.py": "o PDF ou ZIP, cuja extensão só a resposta diz; arquivo_no_destino antes dos pedidos",
     "courts/tjsc/client.py": "o inteiro teor em HTML, que baixar_pdf não confere; arquivo_ja_baixado antes do pedido",
     "courts/tjto/client.py": "o inteiro teor em HTML, que baixar_pdf não confere; arquivo_ja_baixado antes do pedido",
+    "courts/trf3/client.py": "o HTML ou PDF, cuja extensão só a resposta diz; arquivo_no_destino antes dos pedidos",
     "courts/tjrr/download.py": (
         "o PDF da monocrática, com o sha256 no nome: o portal não dá código estável à decisão, e o token do PDF "
         "só sai na página da busca, por isso não há destino a conferir antes do pedido"
