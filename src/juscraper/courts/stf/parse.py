@@ -4,7 +4,7 @@ from __future__ import annotations
 import pandas as pd
 
 from juscraper.common.avisos import avisar
-from juscraper.common.texto import campo_de_texto, clean_document_text, normalizar_texto
+from juscraper.common.texto import campo_de_texto, clean_document_text
 from juscraper.core.tabelas import coerce_iso_date_columns, tabela
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
@@ -28,19 +28,6 @@ CAMPO_INTEIRO_TEOR = "inteiro_teor_texto"
 COLUNAS_BUSCA_VAZIA = list(_RENOMEAR.values())
 
 
-def _normalizar_campo(chave: str, valor: object) -> object:
-    r"""Normaliza os campos de texto corrido (``*_texto`` e ``acordao_ata``), que vem com ``\r\n``.
-
-    Alguns, como ``documental_legislacao_citada_texto``, sao listas de textos.
-    Os ``*_html`` ficam como vem.
-    """
-    if not (chave.endswith("_texto") or chave == "acordao_ata"):
-        return valor
-    if isinstance(valor, list):
-        return [normalizar_texto(item) for item in valor]
-    return normalizar_texto(valor)
-
-
 def _inteiro_teor(documento: dict) -> str | None:
     r"""O texto do acórdão em texto puro; ``None`` quando o índice não o tem.
 
@@ -53,9 +40,7 @@ def _inteiro_teor(documento: dict) -> str | None:
 
 def _linha(documento: dict) -> dict:
     linha = {
-        _RENOMEAR.get(chave, chave): _normalizar_campo(chave, valor)
-        for chave, valor in documento.items()
-        if chave != CAMPO_INTEIRO_TEOR
+        _RENOMEAR.get(chave, chave): valor for chave, valor in documento.items() if chave != CAMPO_INTEIRO_TEOR
     }
     if CAMPO_INTEIRO_TEOR in documento:
         linha["inteiro_teor"] = _inteiro_teor(documento)
@@ -77,8 +62,7 @@ def validate_search_response(response: dict) -> None:
 def parse_decisoes(respostas: list[dict]) -> list[dict]:
     """Uma linha por documento das respostas de busca, com as chaves de :data:`_RENOMEAR` renomeadas.
 
-    Os campos ``*_texto`` e ``acordao_ata`` passam por :func:`normalizar_texto`. O texto do
-    acórdão, pedido com ``incluir_inteiro_teor``, sai em ``inteiro_teor``.
+    O texto do acórdão, pedido com ``incluir_inteiro_teor``, sai em ``inteiro_teor``.
     """
     return [_linha(hit["_source"]) for resposta in respostas for hit in resposta["result"]["hits"]["hits"]]
 

@@ -83,7 +83,7 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_retomada_contract.py",
     "tests/test_retomada_pasta_completa.py",
     "tests/test_sleep_time_configuravel.py",
-    "tests/test_texto_normalizado.py",
+    "tests/test_texto_na_saida.py",
     "tests/test_tipo_unico_por_coluna.py",
 ]
 
@@ -110,7 +110,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/propriedades",
             "tests/schemas",
             "tests/test_filtros_so_nomeados.py",
-            "tests/test_texto_normalizado.py",
+            "tests/test_texto_na_saida.py",
             "tests/test_ementa_paragrafos.py",
             "tests/test_sleep_time_configuravel.py",
             "tests/test_http_profiles_migration.py",

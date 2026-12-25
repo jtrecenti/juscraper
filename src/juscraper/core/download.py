@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
 """Coluna do caminho do inteiro teor baixado (STM, TJRR, TSE)."""
 COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna do caminho do acórdão baixado (eSAJ, TJBA, TJGO, TJMG, TJPB, TJPR, TJRJ, TJSC, TJTO, TRF3)."""
+"""Coluna do caminho do acórdão baixado (eSAJ, TJBA, TJGO, TJMG, TJPB, TJPI, TJPR, TJRJ, TJSC, TJTO, TRF3)."""
 COLUNA_CAMINHO_SENTENCA = "caminho_sentenca"
 """Coluna do caminho da sentença baixada (eSAJ, TJMG)."""
 

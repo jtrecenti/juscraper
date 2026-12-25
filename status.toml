@@ -371,7 +371,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpe').cpopg(id_cnj='0
 sigla = "tjpi"
 nome = "TJPI"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -483,7 +483,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjsc').cjsg(pesquisa='
 sigla = "tjsp"
 nome = "TJSP"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "baixar_sentenca", "baixar_sentencas", "vinculos"]
+endpoints = ["cpopg", "cposg", "cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_acordao_eproc", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "baixar_sentenca", "baixar_sentencas", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"

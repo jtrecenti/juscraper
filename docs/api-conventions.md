@@ -1283,6 +1283,43 @@ if "inteiroTeor" in df and "inteiro_teor" in df:  # páginas de antes e de depoi
     df["inteiro_teor"] = df["inteiro_teor"].fillna(df.pop("inteiroTeor"))
 ```
 
+### TJPI `cjsg`: `inteiro_teor` vazio nos acórdãos (depois da 0.7.0)
+
+Nos acórdãos, a busca do TJPI só dá a ementa, com uma citação no fim (classe,
+número, relator, órgão e data). O texto saía em `inteiro_teor`, como se fosse
+a decisão, e `ementa` trazia só o começo dele. Agora, nas linhas de acórdão:
+
+- `ementa` traz a ementa inteira;
+- `inteiro_teor` fica vazio (`None`);
+- a classe, o relator e o órgão da citação saem em `classe` e nas colunas
+  novas `relator` e `orgao_julgador`, também nas decisões terminativas.
+
+O acórdão com o relatório e o voto vem por `baixar_acordaos`. Nas decisões
+terminativas, nas súmulas e nas teses, `ementa` e `inteiro_teor` não mudam.
+Não há ciclo de deprecação: a coluna não tem como avisar quem a lê, e manter a
+ementa nas duas duplicaria o dado.
+
+```python
+tjpi = jus.scraper("tjpi")
+df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
+
+# Antes: a ementa inteira, com a citação
+df["inteiro_teor"]
+
+# Depois: a ementa inteira
+df["ementa"]
+
+# O acórdão com o relatório e o voto, em HTML
+df = tjpi.baixar_acordaos(df, diretorio="tjpi")
+
+# Para voltar a ter o texto de todos os tipos numa coluna só
+df["texto"] = df["inteiro_teor"].fillna(df["ementa"])
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com a `ementa` cortada, com o texto em `inteiro_teor` e
+sem as colunas novas: colete numa pasta nova.
+
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
 
 Em dezembro de 2026, o TJPE passou a sua busca de jurisprudência para o
@@ -1914,8 +1951,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_sentencas` do TJMG;
-  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR, do TJRJ, do
-    TJSC, do TJTO e do TRF3;
+  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
+    do TJRJ, do TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -1948,8 +1985,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR,
-    do TJRJ, do TJSC, do TJTO e do TRF3,
+    e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
+    do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2151,6 +2188,35 @@ login), `baixar_acordao` levanta `DocumentoNaoPdfError`, de
 `juscraper.courts._esaj.pasta`, e não grava nada; em `baixar_acordaos`, a
 linha recebe `nao_pdf`. Um código vazio ou que não tem só dígitos levanta
 `EntradaInvalidaError` (`entrada_invalida`) antes de qualquer pedido.
+
+### Acórdãos do eproc (TJSP)
+
+O acórdão do eproc não está no eSAJ. Em `baixar_acordaos`, a coluna `fonte`,
+que o `cjsg` do TJSP preenche, escolhe a rota de cada linha: a de
+`fonte="eproc"` é baixada pelo `id_jurisprudencia`, e as demais, pelo
+`cd_acordao`. A mesma chamada serve à tabela de `fonte="ambos"`:
+
+```python
+df = tjsp.cjsg("usucapião", fonte="ambos",
+               data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026")
+df = tjsp.baixar_acordaos(df)
+```
+
+- **O que volta.** Uma página HTML (ISO-8859-1), e não um PDF, gravada como
+  veio em `<diretorio>/acordaos/<id_jurisprudencia>.html`, com o relatório, os
+  votos, a ementa, o acórdão e, quando há, o extrato da ata.
+  `juscraper.common.texto.html_para_texto` tira o texto dela.
+- **Um documento só.** `baixar_acordao_eproc(id_jurisprudencia)`.
+- **Pausa.** 3 s ou mais entre dois pedidos ao eproc, mesmo com `sleep_time`
+  menor. O bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
+  o outro, passe só as linhas dele.
+- **Tabela lida de CSV.** Use `dtype={"id_jurisprudencia": str}`: o id tem 30
+  dígitos, e como número perde os últimos (`entrada_invalida`).
+- **Erros.** O id que o portal não conhece recebe `resposta_inesperada`
+  (`PaginaInesperadaError` em `baixar_acordao_eproc`).
+
+`baixar_acordaos_por_processo` e `baixar_sentencas` continuam só do eSAJ: neles,
+a linha do eproc sai com `entrada_invalida`, sem pedido.
 
 ### Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)
 
@@ -2364,8 +2430,8 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, `baixar_sentencas` no TJMG, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPR,
-  no TJRJ, no TJSC, no TJTO e no TRF3;
+  tribunais do eSAJ, `baixar_sentencas` no TJMG, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
+  no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:

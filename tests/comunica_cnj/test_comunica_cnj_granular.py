@@ -24,7 +24,6 @@ from juscraper.aggregators.comunica_cnj.client import PISO_DATA_DISPONIBILIZACAO
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.parse import ler_resposta, parse_items
 from juscraper.common.cnj import format_cnj
-from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import (
     assert_unknown_kwarg_raises,
@@ -59,8 +58,8 @@ def test_ler_resposta_prioriza_items_sobre_itens():
 _RENOMEADAS = {"nomeClasse": "classe", "nomeOrgao": "orgao_julgador"}
 
 
-def test_parse_items_le_o_texto_e_o_numero_em_copias():
-    r"""O sample real traz ``texto`` com ``\xa0`` e ``\r\n`` e o número só com dígitos; a resposta lida não muda.
+def test_parse_items_le_o_numero_em_copias():
+    """O sample real traz o número só com dígitos; a resposta lida não muda.
 
     O número, a classe e o órgão saem com os nomes das buscas dos tribunais (#12).
     """
@@ -73,14 +72,10 @@ def test_parse_items_le_o_texto_e_o_numero_em_copias():
         format_cnj(bruto["numero_processo"]) for bruto in original["items"]
     ]
     assert itens == [
-        {
-            **{_RENOMEADAS.get(chave, chave): valor for chave, valor in bruto.items() if chave != "numero_processo"},
-            "texto": normalizar_texto(bruto["texto"]),
-        }
+        {_RENOMEADAS.get(chave, chave): valor for chave, valor in bruto.items() if chave != "numero_processo"}
         for bruto in original["items"]
     ]
     assert all({"classe", "orgao_julgador"} <= set(item) for item in itens)
-    assert any(item["texto"] != bruto["texto"] for item, bruto in zip(itens, original["items"], strict=True))
     assert dados == original
 
 
