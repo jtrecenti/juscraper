@@ -17,8 +17,6 @@ COLUNAS = [
     "inteiro_teor", "id_documento",
 ]
 TIPO = "Decisão Terminativa de 2º Grau"
-# O fim do inteiro teor, com a quebra de linha e a indentação que o portal põe antes da data.
-FIM_DA_DECISAO_02_09_2025 = "Turma Recursal\n                  - Data 02/09/2025\n                )"
 
 
 def _tabela(sample: str) -> pd.DataFrame:
@@ -67,7 +65,7 @@ def test_ementa_de_precedente_nao_e_a_da_decisao():
     _texto(
         linha["inteiro_teor"],
         "poder judiciário tribunal de justiça do estado do piauí GABINETE DO 2ª Cadeira da 2ª Turma Recursal",
-        FIM_DA_DECISAO_02_09_2025,
+        "Turma Recursal\n                  - Data 02/09/2025\n                )",
         3536,
     )
 
