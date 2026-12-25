@@ -281,6 +281,15 @@ def test_sem_acordaos_e_sem_monocraticas_levanta_antes_da_busca():
     assert not responses.calls
 
 
+@responses.activate
+def test_sem_nenhuma_instancia_levanta_antes_da_busca():
+    """O portal ignora as duas instâncias desligadas juntas e devolve tudo (25/12/2026)."""
+    with pytest.raises(ValidationError, match="segundo_grau e turmas_recursais"):
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, segundo_grau=False, turmas_recursais=False)
+
+    assert not responses.calls
+
+
 @pytest.mark.parametrize(
     ("filtros", "avisa"),
     [

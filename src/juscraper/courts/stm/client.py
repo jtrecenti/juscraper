@@ -13,7 +13,7 @@ from pydantic import BaseModel, ValidationError
 
 from juscraper.common.datas import DATE_CANONICAL
 from juscraper.core.base import PastaDeDownloadMixin, rotulo_do_metodo_chamado
-from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_pdf
+from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
@@ -286,7 +286,7 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
                 resposta = self._request_with_retry("GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
             return pdf_da_resposta(resposta, url)
 
-        return baixar_pdf(destino, pedir)
+        return baixar_arquivo(destino, pedir)
 
     def baixar_inteiros_teores(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

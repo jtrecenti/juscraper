@@ -1,0 +1,35 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": [
+  {
+   "idProcesso": "xpnidVFkZSKkPMXLFQlkcRyCaZkL1Z_nuEfFFQ5FOh0dObMh-YhbEH0D-E-6toFlRQ",
+   "numeroProcesso": "1014683-55.2022.4.01.3600",
+   "classe": "EMBARGOS À EXECUÇÃO FISCAL",
+   "classeSigla": "EEFis",
+   "assunto": "Metrológica",
+   "ultimaMovimentacao": "Disponibilizado no DJ Eletrônico em 18/12/2026 (19/12/2026 00:22:50)",
+   "partes": {
+    "poloAtivo": {
+     "nomeParte": "Parte Ficticia 1",
+     "qntOutros": 0,
+     "sigiloso": false,
+     "suspenso": false
+    },
+    "poloPassivo": {
+     "nomeParte": "INSTITUTO NACIONAL DE METROLOGIA, QUALIDADE E TECNOLOGIA - INMETRO.",
+     "qntOutros": 0,
+     "sigiloso": false,
+     "suspenso": false
+    }
+   }
+  }
+ ],
+ "pageInfo": {
+  "current": 1,
+  "last": 1,
+  "size": 30,
+  "count": 1
+ }
+}

@@ -31,7 +31,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...core.download import COLUNA_CAMINHO_ACORDAO, baixar_pdf
+from ...core.download import COLUNA_CAMINHO_ACORDAO, baixar_arquivo
 from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
 from .acordao import codigo_da_linha, so_do_esaj
@@ -102,7 +102,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             resposta = self._get_espacado(f"{self.BASE_URL}cjsg/getArquivo.do", params=params)
             return conteudo_pdf(resposta, "getArquivo.do", partial(DocumentoNaoPdfError, acordao))
 
-        return baixar_pdf(destino, pedir)
+        return baixar_arquivo(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

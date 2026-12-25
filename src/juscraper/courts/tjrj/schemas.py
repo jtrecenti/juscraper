@@ -3,19 +3,18 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-import pandas as pd
-from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
 from ...schemas import (
-    DiretorioMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.cjsg import exigir_algum_criterio, exigir_alguma_ligada
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
 Competencia = Literal["1", "2", "3"]
@@ -72,8 +71,15 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
             "Recursal, ``5`` Conselho da Magistratura."
         ),
     )
-    tipo_acordao: bool = Field(default=True, description="Inclui os acórdãos.")
-    tipo_monocratica: bool = Field(default=True, description="Inclui as decisões monocráticas.")
+    tipo_acordao: bool = Field(
+        default=True,
+        description="Inclui os acórdãos. ``False`` com ``tipo_monocratica=False`` levanta ``ValidationError``.",
+    )
+    tipo_monocratica: bool = Field(
+        default=True,
+        description="Inclui as decisões monocráticas. ``False`` com ``tipo_acordao=False`` levanta "
+        "``ValidationError``.",
+    )
     magistrado_codigo: str | None = Field(
         default=None,
         description=(
@@ -110,6 +116,15 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
         return self
 
     @model_validator(mode="after")
+    def _algum_tipo_de_decisao(self) -> InputCJSGTJRJ:
+        # Com as duas caixas desmarcadas, o portal ignora ambas: "enfiteuse laudêmio" julgada em 2023 e 2024 trouxe os
+        # mesmos 60 documentos que com as duas marcadas (25/12/2026).
+        exigir_alguma_ligada(
+            "acórdãos e monocráticas", tipo_acordao=self.tipo_acordao, tipo_monocratica=self.tipo_monocratica
+        )
+        return self
+
+    @model_validator(mode="after")
     def _anos_em_ordem(self) -> InputCJSGTJRJ:
         # O JS do portal (``ValidarIntervaloData``) nao deixa submeter intervalo
         # invertido; enviado mesmo assim, o portal devolve 0 documentos.
@@ -133,16 +148,9 @@ class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     decisoes: list[dict[str, Any]] | None = None
 
 
-class InputBaixarAcordaosTJRJ(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJRJ(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJRJScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJRJ(OutputCJSGTJRJ):
+class OutputBaixarAcordaosTJRJ(OutputBaixarAcordaosBase, OutputCJSGTJRJ):
     """Colunas de :meth:`TJRJScraper.baixar_acordaos`: as do :class:`OutputCJSGTJRJ`, o PDF e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

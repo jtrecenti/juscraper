@@ -4,8 +4,7 @@ from __future__ import annotations
 import datetime
 from typing import Annotated, Any, Literal
 
-import pandas as pd
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
@@ -13,7 +12,6 @@ from ...schemas import (
     CnjInputBase,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
-    DiretorioMixin,
     NomeOuLista,
     NumeroDeProcessoConferido,
     OutputCJSGBase,
@@ -24,6 +22,7 @@ from ...schemas import (
 )
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 #: Tamanhos do numero do ``cposg``: o CNJ (20) e o numero interno do TJMG (17).
 DIGITOS_TJMG = (17, 20)
@@ -86,19 +85,12 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     id_acordao: str | None = None
 
 
-class InputBaixarAcordaosTJMG(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJMG(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJMGScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJMG(OutputCJSGTJMG):
+class OutputBaixarAcordaosTJMG(OutputBaixarAcordaosBase, OutputCJSGTJMG):
     """Colunas de :meth:`TJMGScraper.baixar_acordaos`: as do :class:`OutputCJSGTJMG`, o PDF e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None
 
 
 class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
@@ -125,5 +117,8 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     orgao_julgador: str | None = None
     data_cadastramento: datetime.date | None = None
     data_distribuicao: datetime.date | None = None
+    documento_origem: str | None = None
+    tipo_documento_origem: str | None = None
+    principal: bool | None = None
     partes: list[dict] | None = None
     motivo_falha: str | None = None
