@@ -130,6 +130,26 @@ A coluna `situacao` separa três respostas:
 
 O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, chame `vinculos` de novo com o número dele.
 
+O TRF6 também tem `vinculos`, com a mesma tabela, lida dos "Processos relacionados" da página de 1º grau:
+
+```python
+df = jus.scraper("trf6").vinculos(["1005229-55.2023.4.06.3801", "1002345-87.2022.4.06.3801"])
+df[["id_cnj", "situacao", "sentido", "processo_vinculado", "relacao"]]
+```
+
+| id_cnj | situacao | sentido | processo_vinculado | relacao |
+| --- | --- | --- | --- | --- |
+| 1005229-55.2023.4.06.3801 | vinculado | relacionado | 1004217-60.2023.4.06.0000 | Relacionado no 2o. grau |
+| 1005229-55.2023.4.06.3801 | vinculado | relacionado | 1005229-55.2023.4.06.3801 | Relacionado no 2o. grau |
+| 1005229-55.2023.4.06.3801 | vinculado | relacionado | 1002345-87.2022.4.06.3801 | Dependente |
+| 1002345-87.2022.4.06.3801 | nao_informado | | | |
+
+Três diferenças em relação ao eSAJ:
+
+- `sentido` é sempre `relacionado` e `tipo`, sempre `outro`: a página não diz qual dos dois é o principal nem a classe do outro. O texto dela fica em `relacao`.
+- O próprio número pedido pode aparecer em `processo_vinculado`, com "Relacionado no 2o. grau". É o registro do mesmo processo no 2º grau, que mantém o número.
+- `sem_vinculo` nunca aparece. Quando não há relacionados, a página omite essa parte, sem dizer que não há, e o número sai `nao_informado`.
+
 ### 3. Baixar o texto das decisões
 
 A busca de jurisprudência traz a ementa, mas o texto completo (o **inteiro teor**) costuma estar num PDF à parte. Os métodos `baixar_*` baixam esses arquivos para uma pasta do seu computador.

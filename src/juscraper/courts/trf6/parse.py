@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from juscraper.common.cnj import CNJ_FORMATADO_RE
 from juscraper.common.datas import ler_data_e_hora_br
 from juscraper.core.html import HtmlElement, element_text, parse_html
 
@@ -243,3 +244,30 @@ def parse_detail(html: str) -> dict[str, Any]:
     record["perito"] = poles.get("PERITO", [])
     record["movimentacoes"] = _parse_eventos(doc)
     return record
+
+
+def parse_relacionados(html: str) -> list[dict[str, str | None]]:
+    """Os "Processos relacionados" da capa, com as colunas do outro processo na tabela de ``vinculos``.
+
+    O número vem com o sistema de origem quando a página dá o link dele ("1004217-60.2023.4.06.0000/TRF"), e a
+    relação sai como a página a escreve ("Dependente", "Relacionado no 2o. grau"). Sem relacionados, a página não
+    traz a tabela nem diz que não há. O número fora do formato CNJ sai em ``id_vinculado``, como veio.
+
+    Raises:
+        ValueError: A linha não tem as três células (número, separador e relação).
+    """
+    tabela = next((t for t in parse_html(html).iter("table") if t.get("id") == "tableRelacionado"), None)
+    relacionados: list[dict[str, str | None]] = []
+    for tr in tabela.iter("tr") if tabela is not None else ():
+        celulas = [_norm_ws(element_text(td, " ")) for td in tr.iter("td")]
+        if not celulas:  # o portal abre um ``<tr>`` vazio antes de cada linha
+            continue
+        numero, _separador, relacao = celulas
+        cnj = CNJ_FORMATADO_RE.search(numero or "")
+        relacionados.append({
+            "sentido": "relacionado",
+            "processo_vinculado": cnj.group() if cnj else None,
+            "id_vinculado": None if cnj else numero,
+            "relacao": relacao,
+        })
+    return relacionados

@@ -5,8 +5,9 @@ Rodar da raiz do repositório::
     uv run python -m tests.fixtures.capture.trf6
 
 Grava em ``tests/trf6/samples/cpopg/`` ``form_initial.html``,
-``detail_normal.html``, ``search_no_results.html`` e
-``search_bad_captcha.html``. O ``detail_cumprimento_sentenca.html`` e o
+``detail_normal.html``, ``search_no_results.html``,
+``search_bad_captcha.html`` e, para o ``vinculos``,
+``detail_sem_relacionados.html``. O ``detail_cumprimento_sentenca.html`` e o
 ``form_desafio_f5.html`` não saem daqui.
 
 Formulário, detalhe e busca sem resultado saem do ``cpopg_download`` de
@@ -47,7 +48,10 @@ FOUND_CNJ = "10052295520234063801"
 # formulário; o eproc devolve o formulário, sem erro, quando nada casa.
 MISSING_CNJ = "00000000020994060000"
 
-# Segundos entre as três consultas: cada ``cpopg_download`` leva um CNJ só, e
+# O processo que o detalhe de ``FOUND_CNJ`` traz como "Dependente": a página dele não traz a seção de relacionados.
+SEM_RELACIONADOS = "10023458720224063801"
+
+# Segundos entre as consultas: cada ``cpopg_download`` leva um CNJ só, e
 # a pausa do raspador vale apenas entre CNJs do mesmo lote.
 PAUSA = 2
 
@@ -118,6 +122,15 @@ def capturar_captcha_errado(scraper: TRF6Scraper) -> bytes:
     return respostas[-1].content
 
 
+def capturar_sem_relacionados(scraper: TRF6Scraper) -> bytes:
+    """O detalhe que não traz a seção "Processos relacionados"."""
+    html, respostas = respostas_do_cpopg(scraper, SEM_RELACIONADOS)
+    if html is None or "tableRelacionado" in html:
+        raise RuntimeError(f"[trf6] {SEM_RELACIONADOS}: o processo sumiu ou ganhou relacionados; escolha outro")
+    _, detalhe = _tentativa_aceita(SEM_RELACIONADOS, respostas, DETALHE)
+    return detalhe
+
+
 def main() -> None:
     """Grava os samples do ``cpopg`` do TRF6, só depois de conferir todas as respostas."""
     exigir_txtcaptcha("TRF6")  # antes da rede, com a instrução de instalação
@@ -126,6 +139,8 @@ def main() -> None:
     arquivos = capturar_consulta(scraper)
     time.sleep(PAUSA)
     arquivos["search_bad_captcha.html"] = capturar_captcha_errado(scraper)
+    time.sleep(PAUSA)
+    arquivos["detail_sem_relacionados.html"] = capturar_sem_relacionados(scraper)
 
     dest = samples_dir_for("trf6", "cpopg")
     for nome, conteudo in arquivos.items():

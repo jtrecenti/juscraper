@@ -93,6 +93,7 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
         )
         for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")
     },
+    ("trf6", "vinculos"): "lê os samples do cpopg; colunas conferidas em tests/trf6/test_vinculos_contract.py",
 }
 
 

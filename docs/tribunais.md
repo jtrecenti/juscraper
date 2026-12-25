@@ -66,7 +66,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TRF1     | cpopg, cposg |
 | TRF3     | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos |
 | TRF5     | cpopg |
-| TRF6     | cpopg |
+| TRF6     | cpopg, vinculos |
 
 ### Agregadores Disponíveis
 

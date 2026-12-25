@@ -645,6 +645,16 @@ Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 
 
 *Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper diz em `fonte` de qual consulta veio cada resposta, e a documentação avisa que `sem_vinculo` vale só para ela.
 
+### A ligação que só um dos processos mostra
+
+**O que o sistema faz.** No eproc do TRF6, a página do processo de 1º grau pode trazer a lista "Processos relacionados". Quando não há nada a listar, essa parte some da página, sem nenhum aviso. E a ligação pode aparecer num processo e faltar no outro: em 25/12/2026, o 1005229-55.2023.4.06.3801 listava o 1002345-87.2022.4.06.3801 como "Dependente", e a página deste não listava processo nenhum.
+
+**Por que passa despercebido.** A página sem a lista parece a de um processo sem relacionados.
+
+**O efeito na pesquisa.** Quem parte só de um dos lados perde a ligação. A ausência da lista não prova que o processo não tem outro ligado a ele.
+
+*Fonte:* [issue #1386](https://github.com/jtrecenti/juscraper/issues/1386), um caso. O `vinculos` do juscraper devolve `nao_informado`, e não `sem_vinculo`, para a página sem a lista.
+
 ## Perguntas para fazer a qualquer base de dados judiciais
 
 1. O total que a base informa é exato, ou é um teto (10.000, 1.000)?
