@@ -94,6 +94,10 @@ class TJRNScraper(CjsgScraper[InputCJSGTJRN]):
                 em UTC, como o portal a mostra. O filtro de ``data_julgamento_*``
                 compara o dia em UTC: a decisão assinada das 21:00 às 23:59 de
                 Brasília entra na janela do dia seguinte.
+                ``id_documento`` é o número do documento do texto no sistema de
+                origem (o ``id_documento_teor`` do portal); o PJe e o SAJ numeram
+                cada um os seus, então ele só identifica a decisão junto de
+                ``sistema``.
 
         Examples: Exemplo
             >>> import juscraper as jus
