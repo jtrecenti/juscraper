@@ -237,6 +237,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjrj",
             "tests/tjrs",
             "tests/tjsc",
+            "tests/tjsp/test_eproc_acordao_contract.py",
         ],
         fora=(
             # Confere o arquivo apontado pelo aviso (stacklevel).
