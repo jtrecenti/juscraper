@@ -141,8 +141,8 @@ def test_heranca_e_stubs_na_cobertura():
     assert grupos["tribunais"]["tjmg"] == [
         "cposg", "cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas",
     ]
-    # TRF1 recebe o cpopg e o cposg da base ``_pje_api``.
-    assert grupos["tribunais"]["trf1"] == ["cpopg", "cposg"]
+    # TRF1 recebe o cpopg, o cposg e o vinculos da base ``_pje_api``.
+    assert grupos["tribunais"]["trf1"] == ["cpopg", "cposg", "vinculos"]
     assert set(grupos["tribunais"]) | set(grupos["agregadores"]) == set(tabela_cobertura.REGISTRO)
 
 
@@ -202,6 +202,6 @@ def test_json(capsys):
     ]
     assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
-    metodos_trf3 = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]
+    metodos_trf3 = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos", "vinculos"]
     assert {"sigla": "trf3", "nome": "TRF3", "metodos": metodos_trf3} in saida["tribunais"]
     assert {"sigla": "comunica_cnj", "nome": "ComunicaCNJ", "metodos": ["listar_comunicacoes"]} in saida["agregadores"]

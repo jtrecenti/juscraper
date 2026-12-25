@@ -7,7 +7,7 @@ origem (o campo ``source`` da API) guardou. Sondas de 24/12/2026:
 - PJe (acórdãos das Câmaras e, em 2026, das Turmas Recursais): HTML, com o
   relatório, o voto, a ementa e o acórdão;
 - Projudi (Turmas Recursais): DOC em 2010, PDF ou HTML de 2010 em diante;
-- SAJ (Câmaras, de 2012 a 2021): PDF.
+- SAJ (Câmaras, de 2012 a 2022): PDF.
 
 As monocráticas do PJe vêm da busca sem ``hash``, e o portal não lhes mostra o
 botão. O ``hash`` que o portal não conhece volta HTTP 404 com o corpo vazio.

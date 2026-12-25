@@ -13,8 +13,9 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import anexar_json
 from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL, ler_textos
-from juscraper.courts.tjpr.parse import ID_DOS_TEXTOS, anotar, cjsg_parse
+from juscraper.courts.tjpr.parse import ID_DOS_TEXTOS, cjsg_parse
 from tests._helpers import load_sample
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 from tests.tjpr._inteiro_teor_contract import (
@@ -63,6 +64,13 @@ def test_texto_do_portal_com_menor_solto_e_controle_nao_se_perde():
     html = pagina_das_selecionadas(["1"], texto='<div id="texto{id}">Fonte: <http://a.br/x>\x00\x01.<BR>a<b</div>')
 
     assert ler_textos(html) == {"1": "Fonte: <http://a.br/x>.\na<b"}
+
+
+def test_controle_dentro_da_marcacao_nao_muda_o_texto():
+    r"""O controle sai antes de o ``<`` solto ser escapado: "<br\x01abc>" não é ``<br>``, e "<\x01br>" é."""
+    html = pagina_das_selecionadas(["1"], texto='<div id="texto{id}">A<br\x01abc>B<\x01br>C&\x01quot;</div>')
+
+    assert ler_textos(html) == {"1": 'A<brabc>B\nC"'}
 
 
 def test_texto_com_fim_de_div_e_e_comercial_sai_inteiro():
@@ -177,7 +185,7 @@ def test_decisao_publicada_sem_texto_sai_none_sem_aviso():
     html = load_sample("tjpr", PAGINA_1)
     ids = cjsg_parse([html])["id_documento"]
 
-    df = cjsg_parse([anotar(html, ID_DOS_TEXTOS, dict.fromkeys(ids, ""))])
+    df = cjsg_parse([anexar_json(html, ID_DOS_TEXTOS, dict.fromkeys(ids, ""))])
 
     assert df["inteiro_teor"].isna().all()
 

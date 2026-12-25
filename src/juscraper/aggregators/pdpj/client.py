@@ -110,6 +110,9 @@ _SINAL_NAO_ENCONTRADO = (
     "a API respondeu 404 no endpoint do processo, ou 500 com 404 na pesquisa por numeroProcesso"
 )
 """Sinal do ``nao_encontrado`` no aviso dos métodos por processo; ver :class:`PdpjScraper`."""
+_SINAL_DOCUMENTO_NAO_ENCONTRADO = (
+    "a API respondeu 404 com a mensagem de que não há registro do documento ou de que o processo não existe"
+)
 
 
 class _Recurso(NamedTuple):
@@ -718,7 +721,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         A coluna ``motivo_falha`` guarda o motivo, no vocabulário de
         :mod:`juscraper.core.failures`; com texto e binário, guarda o do texto
         quando o texto falhou, senão o do binário, e o ``None`` de cada coluna
-        diz qual conteúdo faltou. Ao fim, um único ``UserWarning`` informa
+        diz qual conteúdo faltou. O documento que a API diz não existir (404 com
+        "Não foram encontrados registros"), ou cujo processo ela diz não existir
+        (404 com "Processo informado não existe no ambiente consultado."), sai
+        ``nao_encontrado``, e o de id fora do formato (400 com "Filtro Id do
+        Documento inválido"), ``entrada_invalida``: a ``retomada`` não pede
+        nenhum dos dois de novo, salvo se outro conteúdo do processo falhou por motivo passageiro, que
+        prevalece na coluna. Ao fim, um único ``UserWarning`` informa
         quantos downloads falharam e cita alguns, com processo, documento,
         conteúdo e motivo. O 401 propaga, porque token inválido atinge o lote
         inteiro.
@@ -839,7 +848,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             )
         if inp.retomada is not None:
             falhas = falhas_do_download(df)
-        avisar_falhas(falhas, "PdpjScraper.download_documents", _ITEM_DOWNLOAD)
+        avisar_falhas(
+            falhas, "PdpjScraper.download_documents", _ITEM_DOWNLOAD,
+            sinal_nao_encontrado=_SINAL_DOCUMENTO_NAO_ENCONTRADO,
+        )
         return df
 
     def _download_process_documents(

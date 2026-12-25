@@ -56,6 +56,7 @@ constructor parameter (default 3).
 | Feature | Available |
 |---------|-----------|
 | cpopg   | Yes       |
+| vinculos | Yes      |
 | cposg   | No        |
 | cjsg    | No        |
 | cjpg    | No        |

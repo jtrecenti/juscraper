@@ -94,11 +94,20 @@ CNJ_SEM_INFORMACOES = "0003941-71.2024.8.26.0048"
 
 def _registrar_busca_sem_informacoes():
     """``search.do`` do número que o 2º grau não tem: "Não existem informações disponíveis"."""
+    _registrar_search(CNJ_SEM_INFORMACOES, load_sample_bytes("tjsp", "cposg/search_sem_informacoes.html"))
+
+
+def registrar_busca_do_cposg(cnj: str, corpo: str | bytes) -> None:
+    """A página inicial e o ``search.do`` de ``cnj`` no 2º grau respondendo com ``corpo``."""
+    responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body="", status=200)
+    _registrar_search(cnj, corpo)
+
+
+def _registrar_search(cnj: str, corpo: str | bytes) -> None:
     responses.add(
         responses.GET,
         f"{ESAJ}/cposg/search.do",
-        body=load_sample_bytes("tjsp", "cposg/search_sem_informacoes.html"),
-        status=200,
+        body=corpo,
         content_type="text/html; charset=utf-8",
-        match=[query_param_matcher({"dePesquisaNuUnificado": CNJ_SEM_INFORMACOES}, strict_match=False)],
+        match=[query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
     )

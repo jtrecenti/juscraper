@@ -335,7 +335,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpa').cjsg(pesquisa='
 sigla = "tjpb"
 nome = "TJPB"
 tipo = "tribunal"
-endpoints = ["cjsg"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -349,7 +349,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjpb').cjsg(pesquisa='
 sigla = "tjpe"
 nome = "TJPE"
 tipo = "tribunal"
-endpoints = ["cjsg", "cpopg"]
+endpoints = ["cjsg", "cpopg", "vinculos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -545,7 +545,7 @@ excecao = "juscraper.core.exceptions.RetryExhaustedError"
 sigla = "trf1"
 nome = "TRF1"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg"]
+endpoints = ["cpopg", "cposg", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -559,7 +559,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf1').cpopg(id_cnj='1
 sigla = "trf3"
 nome = "TRF3"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "nao_verificado"
@@ -574,7 +574,7 @@ excecao = "juscraper.core.exceptions.BotChallengeBlockedError"
 sigla = "trf5"
 nome = "TRF5"
 tipo = "tribunal"
-endpoints = ["cpopg"]
+endpoints = ["cpopg", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "indisponivel"
@@ -588,7 +588,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf5').cpopg(id_cnj='0
 sigla = "trf6"
 nome = "TRF6"
 tipo = "tribunal"
-endpoints = ["cpopg"]
+endpoints = ["cpopg", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "indisponivel"

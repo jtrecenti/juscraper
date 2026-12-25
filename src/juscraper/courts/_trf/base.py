@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -19,23 +19,29 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from ...common.avisos import avisar
 from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
+    MOTIVOS_QUE_ENCERRAM,
     avisar_falhas_de_processos,
+    exemplos_do_aviso,
     linha_com_colunas,
+    motivo_de_varios_pedidos,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
 from ...core.tabelas import coerce_br_date_columns
+from ...schemas import InputVinculos
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from ...utils.consulta_padrao import Padronizar, padronizar_pje
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
+from ...utils.vinculos import FonteDeVinculos, VinculosLidos, avisar_falhas_dos_vinculos, coletar_vinculos
 from .download import (
     DETALHE,
     DOCUMENTOS,
@@ -56,6 +62,7 @@ from .download import (
 )
 from .parse import COLUNAS_DETALHE, parse_detail
 from .schemas import InputCpopgTRF
+from .vinculos_parse import LIMITE_DA_BUSCA, derivados_da_busca, principal_do_detalhe
 
 logger = logging.getLogger("juscraper._trf")
 
@@ -202,7 +209,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         self._renovacoes_falhas = 0
         return resultado
 
-    def _sessao_recusada_sempre(self, _consultas: list[_Consulta]) -> bool:
+    def _sessao_recusada_sempre(self, _consultas: Sequence[object]) -> bool:
         """Se as últimas ``max_renovacoes_falhas_seguidas`` renovações da sessão voltaram expiradas."""
         limite = self.max_renovacoes_falhas_seguidas
         if limite is None or self._renovacoes_falhas < limite:
@@ -225,25 +232,22 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
-        """HTML do detalhe de um CNJ, com todas as páginas das tabelas; ``None`` se a consulta não o traz.
+        """HTML do detalhe de um CNJ, com todas as páginas das tabelas; ``None`` se a consulta não o traz."""
+        return self._renovando_a_sessao(self._fetch_one_na_sessao, id_cnj_clean)
 
-        A sessão que expira num lote longo é renovada, e o CNJ, tentado uma vez mais.
-        """
+    def _renovando_a_sessao(self, consultar: Callable[[str], _T], cnj: str) -> _T:
+        """``consultar(cnj)``; se a sessão expirou, o que acontece num lote longo, renova e tenta uma vez mais."""
         try:
-            detalhe = self._fetch_one_na_sessao(id_cnj_clean)
+            resultado = consultar(cnj)
         except SessaoExpiradaError as exc:
-            logger.info("%s Renovando a sessão e tentando %s de novo.", exc, id_cnj_clean)
-            return self._em_sessao_renovada(lambda: self._fetch_one_na_sessao(id_cnj_clean))
+            logger.info("%s Renovando a sessão e tentando %s de novo.", exc, cnj)
+            return self._em_sessao_renovada(lambda: consultar(cnj))
         self._renovacoes_falhas = 0
-        return detalhe
+        return resultado
 
     def _fetch_one_na_sessao(self, id_cnj_clean: str) -> str | None:
         """Busca, detalhe e páginas extras de um CNJ na sessão atual (abre a sessão se preciso)."""
-        ids = self._ensure_field_ids()
-        classe_fields = self._classe_payload_fields(ids)
-        payload = build_search_payload(format_cnj(id_cnj_clean), ids, classe_fields)
-        search_html = submit_search(self, self.BASE_URL, payload)
-        ca = ca_da_busca(search_html, self.TRIBUNAL_NAME)
+        ca = ca_da_busca(self._buscar(numero=format_cnj(id_cnj_clean)), self.TRIBUNAL_NAME)
         if not ca:
             return None
         detail = fetch_detail(self, self.BASE_URL, ca)
@@ -252,6 +256,12 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         for tabela in (MOVIMENTACOES, DOCUMENTOS):
             detail = com_paginas_extras(self, detail, tabela, ca)
         return detail
+
+    def _buscar(self, *, numero: str = "", referencia: str = "") -> str:
+        """A busca pelo número do processo ou pelo do processo referência, na sessão atual."""
+        ids = self._ensure_field_ids()
+        payload = build_search_payload(numero, ids, self._classe_payload_fields(ids), referencia)
+        return submit_search(self, self.BASE_URL, payload)
 
     def _baixar(
         self, cnjs: list[str], pecas_dir: str | None = None, retomada: Retomada | None = None
@@ -467,6 +477,120 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             )
         avisar_falhas_da_tabela(df, self._rotulo("cpopg"))
         return df
+
+    def vinculos(self, processos: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
+        """Lista os processos ligados a cada número pelo campo "Processo referência" do PJe, nos dois sentidos.
+
+        O detalhe do derivado (embargos à execução, cumprimento de sentença)
+        mostra o número do principal, e a busca por esse campo lista os
+        derivados do número pedido. Só o 1º grau é consultado: a apelação e o
+        agravo de instrumento não aparecem. Nada é inferido por partes ou
+        assunto. São os pedidos do :meth:`cpopg` sem as páginas extras das
+        tabelas, e mais um por número.
+
+        Args:
+            processos: Número CNJ ou coleção deles, com ou sem máscara.
+            retomada: Pasta da coleta retomável, como no :meth:`cpopg`.
+
+        Raises:
+            TypeError: Quando ``processos`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
+            pydantic.ValidationError: Quando o número solto é inválido, antes
+                de qualquer pedido.
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
+                corrompida, tem arquivos alheios ou é usada por outra
+                execução. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando a coleta para com
+                números sem consulta; ``.resultado`` traz a tabela da pasta.
+
+        Returns:
+            Uma linha por vínculo, com ``fonte`` ``cpopg``; o número sem vínculo
+                a mostrar sai numa linha só, e todo número pedido aparece.
+                ``situacao`` é ``vinculado`` ou ``nao_informado``; nunca
+                ``sem_vinculo``, porque parte dos derivados não preenche o
+                campo. ``motivo_falha`` diz por que a consulta não respondeu e
+                fica vazio quando ela respondeu sem vínculo. ``sentido`` é o
+                que o outro processo é para o pedido: ``principal`` ou
+                ``derivado``. ``tipo`` é ``cumprimento``, ``recurso`` ou
+                ``outro``, só pelo nome da classe, que o PJe não dá para o
+                principal. ``id_vinculado`` é o código do derivado no PJe, e
+                ``data`` sai vazia. As falhas saem também num ``UserWarning``.
+
+        Avisos:
+            ``UserWarning``: a busca não mostrou todos os derivados. Ela para em
+                30 processos, sem paginador, e às vezes conta mais do que
+                mostra. O número sai com os derivados mostrados e mais uma
+                linha ``nao_informado``, sem ``motivo_falha``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf5 = jus.scraper("trf5")
+            >>> df = trf5.vinculos(["0801032-05.2019.4.05.8103", "0031394-13.2025.4.05.8103"])
+            >>> df[["id_cnj", "situacao", "sentido", "processo_vinculado", "classe"]]
+        """
+        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        self._renovacoes_falhas = 0
+        incompletos: list[str] = []
+
+        def ler(numero: str) -> VinculosLidos:
+            lidos = self._ler_vinculos(numero)
+            if lidos.incompletos:
+                incompletos.append(numero)
+            return lidos
+
+        fonte = FonteDeVinculos(self.TRIBUNAL_NAME, "cpopg", ler, logger)
+        tabela = coletar_vinculos(inp, fonte, sleep_time=self.sleep_time, encerrar=self._sessao_recusada_sempre)
+        avisar_falhas_dos_vinculos(tabela, self._rotulo("vinculos"))
+        self._avisar_derivados_incompletos(tabela, incompletos)
+        return tabela
+
+    def _ler_vinculos(self, numero: str) -> VinculosLidos:
+        """O principal, do detalhe, e os derivados, da busca por processo referência; a falha de um mantém o outro.
+
+        A segunda busca é feita também para o número que a primeira não acha: o principal em segredo de justiça
+        ou fora do PJe pode ter derivado público.
+        """
+        principal, motivo = self._consultar_vinculos(self._principal_na_sessao, numero)
+        # Com o bloqueio ou a sessão que não se renova, outro pedido só insiste na recusa.
+        if motivo in MOTIVOS_QUE_ENCERRAM or self._renovacoes_falhas:
+            return VinculosLidos([], motivo=motivo)
+        self.intervalo_entre_pedidos.marcar_pedido()
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            derivados, motivo_da_busca = self._consultar_vinculos(self._derivados_na_sessao, numero)
+        lidos = derivados or VinculosLidos([])
+        return VinculosLidos(
+            [*(principal or []), *lidos.vinculos], lidos.incompletos, motivo_de_varios_pedidos(motivo, motivo_da_busca)
+        )
+
+    def _consultar_vinculos(self, consultar: Callable[[str], _T], numero: str) -> tuple[_T | None, str | None]:
+        """``consultar(numero)``, com a sessão renovada se preciso, e o motivo da falha."""
+        return consultar_processo(
+            partial(self._renovando_a_sessao, consultar), numero, tribunal=self.TRIBUNAL_NAME, logger=logger
+        )
+
+    def _principal_na_sessao(self, numero: str) -> list[dict[str, Any]]:
+        ca = ca_da_busca(self._buscar(numero=numero), self.TRIBUNAL_NAME)
+        return principal_do_detalhe(fetch_detail(self, self.BASE_URL, ca), numero) if ca else []
+
+    def _derivados_na_sessao(self, numero: str) -> VinculosLidos:
+        return derivados_da_busca(self._buscar(referencia=numero), numero, self.TRIBUNAL_NAME)
+
+    def _avisar_derivados_incompletos(self, tabela: pd.DataFrame, lidos: list[str]) -> None:
+        """Um ``UserWarning`` com os números cuja busca não mostrou todos os derivados.
+
+        São os ``lidos`` nesta chamada e, da pasta de ``retomada``, os que têm vínculo e, ao lado, a linha
+        ``nao_informado`` sem motivo.
+        """
+        com_vinculo = set(tabela.loc[tabela["situacao"] == "vinculado", "id_cnj"])
+        sem_informacao = (tabela["situacao"] == "nao_informado") & tabela[COLUNA_MOTIVO_FALHA].isna()
+        da_tabela = [numero for numero in tabela.loc[sem_informacao, "id_cnj"] if numero in com_vinculo]
+        incompletos = list(dict.fromkeys([*da_tabela, *lidos]))
+        if incompletos:
+            avisar(
+                f"{self._rotulo('vinculos')}: a busca do PJe não mostrou todos os derivados de {len(incompletos)} "
+                f"processo(s): {'; '.join(exemplos_do_aviso(incompletos))}. Ela para em {LIMITE_DA_BUSCA} e às vezes "
+                "conta mais do que mostra. Eles saem com os derivados mostrados, se houver, e uma linha nao_informado."
+            )
 
     def _pecas_do_processo(
         self, cnj: str, html: str, base_dir: str

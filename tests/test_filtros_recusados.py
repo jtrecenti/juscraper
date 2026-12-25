@@ -9,7 +9,7 @@ from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 _ALIASES_POR_BUSCA = {
     ("stm", "cjsg"): ["campo"],
     ("tjac", "cjsg"): [],
-    ("tjba", "cjsg"): ["items_per_page", "classes", "tipo_decisoes_monocraticas"],
+    ("tjba", "cjsg"): ["items_per_page", "classes"],
     ("tjdft", "cjsg"): ["quantidade_por_pagina", "inteiro_teor"],
     ("tjes", "cjsg"): ["magistrado", "classe_judicial", "per_page"],
     ("tjes", "cjpg"): ["magistrado", "classe_judicial", "per_page", "jurisdicao"],

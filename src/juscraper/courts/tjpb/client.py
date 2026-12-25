@@ -1,20 +1,35 @@
 """Raspador do Tribunal de Justiça da Paraíba (TJPB)."""
 from collections.abc import Mapping
 from datetime import date
+from functools import partial
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
+import requests
 
 from juscraper.common.datas import ler_data_usuario
+from juscraper.core.anti_bot import conferir_desafio_cloudflare
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
-from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
+from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.pagination import Chamada, PastaDeRetomada, tabela_da_retomada
 
+from .acordao import (
+    LOTE_ACORDAOS,
+    PERFIL_ACORDAO,
+    html_do_documento,
+    id_da_linha,
+    nome_do_arquivo,
+    url_do_documento,
+)
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJPB
+from .schemas import InputBaixarAcordaosTJPB, InputCJSGTJPB
 
 
 def _to_date(value: object, fallback: date) -> date:
@@ -41,7 +56,7 @@ def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: obje
     return df[mask].reset_index(drop=True)
 
 
-class TJPBScraper(CjsgDownloadScraper[InputCJSGTJPB]):
+class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
     """Raspador do Tribunal de Justiça da Paraíba (TJPB).
 
     Usa a busca de jurisprudência do PJe em ``pje-jurisprudencia.tjpb.jus.br``,
@@ -58,18 +73,33 @@ class TJPBScraper(CjsgDownloadScraper[InputCJSGTJPB]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "classes": RequestPolicy(timeout=30),
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
+        PERFIL_ACORDAO: RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        sleep_time: float = 1.0,
+        download_path: str | None = None,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
         """Cria o raspador.
 
         Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira e entre dois inteiros teores.
+            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
+                diretório temporário.
             politica: Ajustes por campo dos perfis HTTP
                 (:class:`~juscraper.core.http.RequestPolicy`), como
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJPB", sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
+
+    def _request_with_retry(self, method: str, url: str, **kwargs: Any) -> requests.Response:
+        kwargs.setdefault("on_response", partial(conferir_desafio_cloudflare, tribunal="TJPB"))
+        return super()._request_with_retry(method, url, **kwargs)
 
     def cjsg(
         self,
@@ -102,14 +132,21 @@ class TJPBScraper(CjsgDownloadScraper[InputCJSGTJPB]):
             ColetaParcialError: Falha depois de outra página baixada;
                 ``resultado`` traz o que foi baixado, com o mesmo refiltro por
                 data, e a mensagem, as páginas ou o intervalo que faltam.
+            BotChallengeBlockedError: O Cloudflare do portal desafiou o pedido.
 
         Avisos:
             ``UserWarning``: Busca acima de 10.000 resultados, na primeira divisão
             por data ou, com ``auto_chunk=False``, ao parar no teto.
 
         Returns:
-            Uma linha por decisão, só com ``processo``, ``ementa`` e
-                ``data_julgamento``.
+            Uma linha por decisão, com ``processo``, ``ementa``,
+                ``data_julgamento`` e ``id_documento``, que
+                :meth:`baixar_acordaos` recebe para trazer o texto inteiro. O
+                portal corta a ``ementa`` em 500 caracteres, com "..." no fim.
+                Nas monocráticas (``decisoes=True``) e em parte dos acórdãos,
+                ``ementa`` e ``data_julgamento`` são as do acórdão do
+                processo, e não as do documento da linha; o recorte por
+                ``data_julgamento_*`` também usa a data do acórdão.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -139,3 +176,94 @@ class TJPBScraper(CjsgDownloadScraper[InputCJSGTJPB]):
             Uma linha por decisão, como em :meth:`cjsg`.
         """
         return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJPB", metodo="cjsg")
+
+    def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.
+
+        É o texto que o portal mostra em "Inteiro Teor" ao abrir o resultado:
+        ele o serve em HTML, e não em PDF. O arquivo sai em UTF-8, com o HTML
+        como o portal o manda; o texto puro sai, por exemplo, com
+        ``juscraper.common.texto.html_para_texto``.
+
+        Um pedido por decisão, a ``sleep_time`` segundos ou mais do anterior.
+        O arquivo que já está no destino volta sem pedido.
+
+        Args:
+            id_documento: Coluna ``id_documento`` do :meth:`cjsg`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<id_documento>-<crc>.html``;
+                o CRC-32 do id separa os que só diferem na caixa das letras.
+
+        Raises:
+            EntradaInvalidaError: ``id_documento`` vazio ou fora da forma do
+                portal; antes do pedido. Subclasse de ``ValueError``.
+            DocumentoIndisponivelError: O portal não conhece o id, ou o
+                registro dele vem sem o texto; nada é gravado.
+            PaginaInesperadaError: Resposta sem o registro da decisão.
+            InvalidJSONResponseError: Resposta sem JSON depois das tentativas do
+                perfil ``"acordao"``, ou JSON que não é objeto.
+            BotChallengeBlockedError: O Cloudflare do portal desafiou o pedido.
+
+        Returns:
+            Caminho do HTML gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpb = jus.scraper("tjpb")
+            >>> df = tjpb.cjsg("dano moral", paginas=1)
+            >>> caminho = tjpb.baixar_acordao(df["id_documento"].iloc[0])
+        """
+        codigo = id_da_linha(id_documento)
+        pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
+        destino = pasta / nome_do_arquivo(codigo)
+        if not arquivo_ja_baixado(destino):
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                resposta = self._request_with_retry("GET", url_do_documento(codigo), perfil=PERFIL_ACORDAO)
+            gravar_arquivo(html_do_documento(resposta, codigo).encode(), destino)
+        return str(destino)
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o inteiro teor de cada linha da busca, em HTML; ver :meth:`baixar_acordao`.
+
+        Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
+        em ``diretorio`` não faz pedido, e a falha de uma linha não interrompe
+        o lote.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: cada linha vai para ela assim
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo arquivo não está mais no
+                caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida``, ``nao_encontrado`` (o
+                portal não tem o texto), ``resposta_inesperada`` ou um motivo de
+                rede de :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
+                ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
+                ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
+                com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpb = jus.scraper("tjpb")
+            >>> df = tjpb.cjsg("dano moral", paginas=1)
+            >>> df = tjpb.baixar_acordaos(df, diretorio="tjpb", retomada="tjpb_acordaos")
+        """
+        inp = InputBaixarAcordaosTJPB(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_em_lote(
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.id_documento, inp.diretorio),
+            LOTE_ACORDAOS,
+            Chamada("TJPB", "TJPBScraper.baixar_acordaos"),
+            inp=inp,
+        )

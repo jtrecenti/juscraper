@@ -1,8 +1,38 @@
-"""Baixa a pesquisa de jurisprudência do TJBA na API GraphQL."""
+"""Baixa a pesquisa de jurisprudência do TJBA na API GraphQL.
+
+**Definição de pronto do** ``cjsg`` **do TJBA.** A área está fechada enquanto estes itens valerem; sessão nova nela, só
+para defeito ou para mudar esta lista. Entre parênteses, o que confere cada um.
+
+* A coleta completa traz toda decisão que o portal entrega, uma vez cada, e só repassa as páginas ou avisa quando o
+  total não se explica pelas distintas e pelas cópias da mesma página (``tests/utils/test_repasse_de_paginas.py`` e
+  ``tests/tjba/test_cjsg_contract.py``).
+* Com ``paginas=``, a tabela fica como o portal a entrega, e o aviso separa a cópia da mesma página da repetição entre
+  páginas (``tests/tjba/test_cjsg_contract.py``).
+* Combinação de filtros que o portal ignora é recusada antes do pedido: os dois tipos e as duas instâncias desligados, o
+  relator pelo id ou fora da lista (``tests/tjba/test_cjsg_filters_contract.py``).
+* A tabela diz só o que a API sustenta: ``inteiro_teor`` vazio onde o texto vem pela metade, ``tipo_decisao`` com o
+  rótulo do portal e aviso quando ele tira os acórdãos do SAJ (``tests/tjba/test_inteiro_teor_parse.py``).
+* A chave da decisão não muda, para a pasta de ``retomada`` já começada continuar
+  (``tests/tjba/test_cjsg_contract.py``).
+
+**Limites conhecidos**, medidos em 25/12/2026, que não pedem sessão:
+
+* Com 10 decisões por página, as duas cópias quase nunca caem juntas (1 par em 150 linhas de 14/03/2018), e nada as
+  distingue da troca de ordem: a coleta completa faz duas passadas a mais, e o aviso diz as duas causas. Quem precisa
+  da diferença, ou de menos pedidos, usa ``tamanho_pagina`` maior (1.000 ou 2.000 respondem). O padrão
+  segue 10 porque o tamanho entra na identidade da pasta de ``retomada`` e muda o que ``paginas=1`` traz.
+* A pasta de ``retomada`` com ``paginas=`` não guarda na tabela a página de cada linha: o aviso não separa as cópias.
+* Os totais do portal contam as cópias, e o raspador não os corrige.
+* A decisão com ``hash`` se identifica por ele, pelo processo, pelo dia e pelo órgão. Uma chave do SAJ, em 15/03/2016,
+  tem dois textos, e a coleta completa fica com o primeiro; em outros 15 dias, de 2012 a 2026, nenhuma das
+  11.019 chaves tem. Mudar a chave quebraria as pastas começadas.
+* O dia que sozinho passa de 10.000 decisões vem cortado, com aviso, e sem repasse.
+"""
 
 import functools
 from datetime import date
 
+from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -10,7 +40,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
-from .exceptions import DecisoesNaoServidasWarning
+from .exceptions import AcordaosDoSajForaWarning, DecisoesNaoServidasWarning
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJBA
 
@@ -27,11 +57,16 @@ MAX_RESULTS = 10_000
 # publicação entre essa data e o dia da medição.
 PISO_DATA_PUBLICACAO = date(1980, 2, 1)
 
-# No máximo, as passadas extras pelas páginas de uma janela com menos decisões distintas que o total; duas seguidas
+# No máximo, as passadas extras pelas páginas de uma janela cujo total as decisões vistas não explicam; duas seguidas
 # sem decisão nova as encerram. Medido em 16/12/2026, o portal não tem ordem estável (``ordenadoPor`` só aceita
-# ``dataPublicacao`` e ``relevancia``): em 14/03/2024 (1.020 decisões, 10 por página), uma passada trouxe 996
-# distintas, duas passadas 1.016, e mais duas, nada a mais: o portal informa 1.020 e serve 1.016.
+# ``dataPublicacao`` e ``relevancia``): em 14/03/2024 (1.020 resultados, 10 por página), uma passada trouxe 996
+# distintas, duas passadas 1.016, e mais duas, nada a mais. Nada faltava: numa página só, em 25/12/2026, os 1.020 eram
+# 1.017 decisões e 3 cópias, ou 1.016 pela chave de então, que juntava duas decisões sem ``hash``.
 REPASSADAS = 4
+
+# O período de publicação das decisões do SAJ, em ``AAAA-MM-DD``. Medido em 25/12/2026: até 30/06/2012, o portal não
+# tem nenhuma decisão rotulada de monocrática, e, das de julho de 2022 a dezembro de 2024, nenhuma é do SAJ.
+PERIODO_DO_SAJ = ("2012-07-01", "2022-06-30")
 
 FILTER_QUERY = """
 query filter(
@@ -152,9 +187,7 @@ def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> di
         "segundoGrau": inp.segundo_grau,
         "turmasRecursais": inp.turmas_recursais,
         "tipoAcordaos": inp.tipo_acordaos,
-        # Vai como o formulario o manda. Com ele, a busca de acordaos traz tambem as decisoes do SAJ, que o portal
-        # rotula de monocraticas, e, sem termo, as monocraticas do PJe (24/12/2026; ver ``tipo_acordaos`` no schema).
-        "tipoDecisoesMonocraticas": True,
+        "tipoDecisoesMonocraticas": inp.tipo_decisoes_monocraticas,
         "ordenadoPor": inp.ordenado_por,
     }
     if fim:
@@ -162,6 +195,22 @@ def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> di
     if inp.numero_recurso:
         filtro["numeroRecurso"] = inp.numero_recurso
     return filtro
+
+
+def _avisar_do_saj(inp: InputCJSGTJBA) -> None:
+    """Avisa que a busca sem as monocráticas perde os acórdãos do SAJ, se o período e a instância os alcançam."""
+    if inp.tipo_decisoes_monocraticas or not inp.segundo_grau:
+        return
+    primeira, ultima = PERIODO_DO_SAJ
+    if (inp.data_publicacao_inicio or primeira) > ultima or (inp.data_publicacao_fim or ultima) < primeira:
+        return
+    avisar(
+        "TJBA: tipo_decisoes_monocraticas=False deixa de fora os acórdãos das Câmaras que vieram do SAJ, o sistema "
+        "anterior, publicados de 2012 a junho de 2022: o portal os rotula de decisão monocrática. Para tê-los, busque "
+        f'também com tipo_acordaos=False e data_publicacao_fim="{ultima}" e fique com as linhas que têm hash: as '
+        "monocráticas do PJe, o sistema atual, vêm sem ele. A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.",
+        AcordaosDoSajForaWarning,
+    )
 
 
 def _to_iso(date_str: str | None) -> str | None:
@@ -215,6 +264,15 @@ COLUNAS_DA_DECISAO = ["hash", "processo", "data_publicacao", "orgao_julgador_id"
 _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "decisoes"), _chave_da_decisao)
 
 
+def copias_na_mesma_pagina(paginas: list[dict]) -> int:
+    """Quantas decisões com ``hash`` repetem outra da mesma página: as cópias que o portal guarda."""
+    n_copias = 0
+    for pagina in paginas:
+        chaves = [_chave_da_decisao(d) for d in _RESPOSTA.lista(pagina) or [] if d.get("hash") is not None]
+        n_copias += len(chaves) - len(set(chaves))
+    return n_copias
+
+
 def cjsg_download(
     inp: InputCJSGTJBA,
     *,
@@ -245,6 +303,8 @@ def cjsg_download(
             página dentro do total vem sem a lista de decisões, sem decisão ou
             com as decisões de outra.
     """
+    _avisar_do_saj(inp)
+
     # A lista é lida antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     conferido = functools.cache(lambda: conferir_relatores(inp, request_fn, catalogos or CatalogosLidos()))
 

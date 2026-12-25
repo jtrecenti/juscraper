@@ -26,6 +26,7 @@ from juscraper.common.cnj import clean_cnj
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.schemas.mixins import RetomadaMixin
 from juscraper.utils.pagination import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
+from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import jwt_de_teste, meta_da_retomada
 from tests._tooling import exigir_sem_sobra
 from tests.schemas._registro import SchemaMapeado, schemas_definidos, schemas_mapeados
@@ -170,10 +171,14 @@ def test_manifesto_guarda_a_impressao_dos_ids_e_nao_a_lista(
         warnings.filterwarnings("ignore", r".*consulta\(s\) (de \w+ )?falharam", UserWarning)
         getattr(raspador, mapeado.endpoint)(**{campo: _IDS, "retomada": tmp_path})
 
-    identidade = meta_da_retomada(tmp_path, "identidade")
-    texto = json.dumps(identidade)
-    assert not [id_ for id_ in [*_IDS, *map(clean_cnj, _IDS)] if id_ in texto]
-    assert identidade["busca"][campo] == impressao_dos_itens(_IDS)
+    # O ``vinculos`` que consulta os dois graus tem uma pasta por grau, em subpastas da pedida.
+    pastas = [banco.parent for banco in tmp_path.rglob(BANCO)]
+    assert pastas
+    for pasta in pastas:
+        identidade = meta_da_retomada(pasta, "identidade")
+        texto = json.dumps(identidade)
+        assert not [id_ for id_ in [*_IDS, *map(clean_cnj, _IDS)] if id_ in texto]
+        assert identidade["busca"][campo] == impressao_dos_itens(_IDS)
 
 
 def test_identidade_da_busca_le_a_marca():

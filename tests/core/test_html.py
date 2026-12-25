@@ -14,6 +14,7 @@ from juscraper.core.failures import Destino, destino_da_falha, motivo_falha_ou_i
 from juscraper.core.html import (
     LIMITE_DO_HTML,
     HtmlElement,
+    anexar_json,
     css_first,
     css_select,
     decodificar_html,
@@ -22,6 +23,7 @@ from juscraper.core.html import (
     find_parent,
     fragmentos_html,
     inner_html,
+    ler_json_anexado,
     parse_html,
     remover_elemento,
 )
@@ -342,3 +344,32 @@ def test_remover_elemento_preserva_tail():
 
     remover_elemento(u)
     assert " ".join(element_text(div, " ", strip=True).split()) == "cauda1 cauda2"
+
+
+def test_json_anexado_vai_e_volta_depois_do_fim_da_pagina():
+    pagina = "<html><body>Acórdão</body></html>"
+    valores = {"1": "Ementa com </script><b>acento</b> é\nlinha 2", "2": None, "3": {"caminho": "a/b.pdf"}}
+
+    anexada = anexar_json(pagina, "juscraper-x", valores)
+
+    assert ler_json_anexado(anexada, "juscraper-x") == valores
+    assert ler_json_anexado(anexada, "juscraper-y") is None
+
+
+def test_json_anexado_mantem_o_formato_das_paginas_ja_salvas():
+    esperado = '<p></p><script type="application/json" id="juscraper-x">{"1": "é <\\/script>"}</script>'
+    assert anexar_json("<p></p>", "juscraper-x", {"1": "é </script>"}) == esperado
+
+
+def test_json_anexado_junta_os_scripts_do_mesmo_id():
+    pagina = anexar_json("<html></html>", "juscraper-x", {"1": "a", "2": None})
+    pagina = anexar_json(pagina, "juscraper-y", {"1": "outro"})
+    pagina = anexar_json(pagina, "juscraper-x", {"2": "b"})
+
+    assert ler_json_anexado(pagina, "juscraper-x") == {"1": "a", "2": "b"}
+    assert ler_json_anexado(pagina, "juscraper-y") == {"1": "outro"}
+
+
+def test_json_anexado_vazio_difere_da_pagina_sem_script():
+    assert ler_json_anexado(anexar_json("<html></html>", "juscraper-x", {}), "juscraper-x") == {}
+    assert ler_json_anexado("<html></html>", "juscraper-x") is None

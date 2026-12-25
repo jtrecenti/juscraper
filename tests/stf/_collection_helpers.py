@@ -24,10 +24,16 @@ def filtros(pesquisa=None, **kwargs):
     return InputContarDecisoesSTF.model_construct(pesquisa=pesquisa, **kwargs)
 
 
-def payload_esperado(pesquisa=None, *, pagina=1, tamanho_pagina=10, reference_time=None, **kwargs):
+def payload_esperado(
+    pesquisa=None, *, pagina=1, tamanho_pagina=10, reference_time=None, incluir_inteiro_teor=False, **kwargs
+):
     """O corpo de ``build_payload`` para a busca com estes filtros e esta página."""
     return build_payload(
-        filtros(pesquisa, **kwargs), pagina=pagina, tamanho_pagina=tamanho_pagina, reference_time=reference_time
+        filtros(pesquisa, **kwargs),
+        pagina=pagina,
+        tamanho_pagina=tamanho_pagina,
+        reference_time=reference_time,
+        incluir_inteiro_teor=incluir_inteiro_teor,
     )
 
 

@@ -45,6 +45,21 @@ def test_saj_troca_os_controles_c1_pelos_caracteres_do_windows_1252():
     assert cjsg_parse([dados]).loc[0, "inteiro_teor"] == "“Voto” – fim\nRelator…"
 
 
+def test_ementa_do_saj_sai_com_o_travessao_no_lugar_do_controle_c1():
+    ementa = cjsg_parse([_busca("saj")])["ementa"].iloc[0]
+
+    assert "I – Descabe o acolhimento" in ementa
+    assert "\x96" not in ementa
+
+
+@pytest.mark.parametrize("ementa", [None, ""])
+def test_ementa_vazia_sai_como_veio(ementa):
+    dados = _busca("saj")
+    dados["data"]["filter"]["decisoes"][0]["ementa"] = ementa
+
+    assert cjsg_parse([dados]).loc[0, "ementa"] == ementa
+
+
 def test_monocratica_do_pje_vem_na_ementa_sem_hash():
     linha = cjsg_parse([_busca("pje_mono")]).iloc[0].to_dict()
 

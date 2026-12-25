@@ -136,13 +136,13 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 ### Codificação de caracteres
 
-**O que os sistemas fazem.** O eSAJ declara um padrão de acentuação e envia outro: o travessão chega como um caractere de controle invisível. No PJe, a página do processo vem num padrão e as movimentações carregadas depois vêm em outro, e "petição" vira "petiÃ§Ã£o" da segunda página em diante. As ementas do TJBA, e cerca de uma em cada dez do eSAJ, trazem espaços especiais, diferentes do espaço comum. No caminho inverso, o TJPR lê o termo de busca num padrão antigo de acentuação (ISO-8859-1), sem dizer qual espera; no padrão atual da web (UTF-8), o termo chega trocado: "homicídio" vira "homicÃ­dio" e dá zero, e "tributário" trazia 6 decisões, de 126.642 (19/12/2026). Aspas curvas (“ ”) e travessão (–), que os editores de texto põem no lugar das aspas retas e do hífen, ficam fora do padrão antigo, e o portal os ignora: "dano moral coletivo" entre aspas retas traz a expressão exata, 487 decisões; entre aspas curvas, as palavras soltas, 2.112 (22/12/2026).
+**O que os sistemas fazem.** O eSAJ declara um padrão de acentuação e envia outro: o travessão chega como um caractere de controle invisível. No TJBA, o mesmo acontece com o travessão e as aspas curvas nas decisões que vieram do SAJ, o sistema anterior: em 25/12/2026, em 117 de 381 ementas de uma amostra. Nas do Projudi, das Turmas Recursais, é raro (4 de 797). No PJe, a página do processo vem num padrão e as movimentações carregadas depois vêm em outro, e "petição" vira "petiÃ§Ã£o" da segunda página em diante. As ementas do TJBA, e cerca de uma em cada dez do eSAJ, trazem espaços especiais, diferentes do espaço comum. No caminho inverso, o TJPR lê o termo de busca num padrão antigo de acentuação (ISO-8859-1), sem dizer qual espera; no padrão atual da web (UTF-8), o termo chega trocado: "homicídio" vira "homicÃ­dio" e dá zero, e "tributário" trazia 6 decisões, de 126.642 (19/12/2026). Aspas curvas (“ ”) e travessão (–), que os editores de texto põem no lugar das aspas retas e do hífen, ficam fora do padrão antigo, e o portal os ignora: "dano moral coletivo" entre aspas retas traz a expressão exata, 487 decisões; entre aspas curvas, as palavras soltas, 2.112 (22/12/2026).
 
 **Por que passa despercebido.** O texto vem quase todo legível.
 
 **O efeito na pesquisa.** A busca por palavra falha: "art. 14" com espaço comum não encontra "art. 14" com o espaço especial; no TJPR, a busca com acento voltava vazia ou quase, e a busca entre aspas curvas não buscava a expressão.
 
-*Fontes:* [#291](https://github.com/jtrecenti/juscraper/issues/291) (PJe), [#731](https://github.com/jtrecenti/juscraper/pull/731); eSAJ em `src/juscraper/courts/_esaj/parse.py`; [#1151](https://github.com/jtrecenti/juscraper/issues/1151) e [#1153](https://github.com/jtrecenti/juscraper/pull/1153) (TJPR, em que o juscraper passou a enviar o termo no padrão que o portal lê, com aspas retas e hífen no lugar das curvas e do travessão).
+*Fontes:* [#291](https://github.com/jtrecenti/juscraper/issues/291) (PJe), [#731](https://github.com/jtrecenti/juscraper/pull/731); eSAJ em `src/juscraper/courts/_esaj/parse.py`; TJBA em `src/juscraper/courts/tjba/parse.py`, em que o juscraper devolve o travessão e as aspas; [#1151](https://github.com/jtrecenti/juscraper/issues/1151) e [#1153](https://github.com/jtrecenti/juscraper/pull/1153) (TJPR, em que o juscraper passou a enviar o termo no padrão que o portal lê, com aspas retas e hífen no lugar das curvas e do travessão).
 
 ### O número do processo em formatos diferentes
 
@@ -151,13 +151,14 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **TJRS.** O número vem só com os dígitos, sem pontos nem traços (`50517078820228210001`, que é `5051707-88.2022.8.21.0001`). Eram assim todas as 40 decisões das buscas gravadas para os testes do juscraper e as 20 das duas primeiras páginas de "dano moral" consultadas ao vivo em dezembro de 2026.
 - **TJES, base antiga do Tribunal.** O campo do número junta, separados por uma barra vertical, o número anterior ao CNJ e o CNJ (`024.08.040308-2 | 0040308-32.2008.8.08.0024`) e, em parte das decisões, outros números: um segundo CNJ, o do inquérito, o de origem ou um número sem formato reconhecível (`0008914-90.2016.8.08.0035 | 2333`). Em 21/12/2026, das 326.849 decisões da base, 175.684 traziam só o CNJ, 147.875 o número antigo e o CNJ, e 3.290 outras combinações; todas traziam ao menos um CNJ, e 74 traziam dois.
 - **TJES, base antiga da Turma Recursal.** O número do processo vem só com dígitos e sem os zeros à esquerda (`145275020158080545`, que é `0014527-50.2015.8.08.0545`), misturado a números antigos dos Juizados, de 14 dígitos e sem CNJ (`17320118831275`), e a números com o dígito verificador errado. Passa despercebido porque o número parece completo; na pesquisa, o cruzamento pelo número com outras tabelas perde a linha, sem erro. Em 18/12/2026, de 2.355 números distintos em buscas com 16 termos, 2.013 eram CNJ sem os zeros (de 14 a 19 dígitos), 333 eram números antigos e 9 traziam o dígito errado. O juscraper completa os zeros só quando o número completado é do TJES (`8.08`) e o dígito verificador confere; os demais saem como vieram ([#1147](https://github.com/jtrecenti/juscraper/pull/1147)).
+- **TJGO.** Nas decisões mais antigas da busca de jurisprudência, o número vem com ponto no lugar do hífen (`5447441.46.2017.8.09.0051`, que é `5447441-46.2017.8.09.0051`). Em 25/12/2026, na busca por "recurso", eram assim as 197 decisões conferidas, cíveis e criminais, publicadas em junho e dezembro de 2019 e em maio de 2020; nas conferidas de agosto de 2020 em diante, o número vinha com hífen. A busca não trouxe nenhuma decisão anterior a junho de 2019.
 - **Decisões anteriores ao CNJ.** No STM, no TJDFT, no TJMT (Turmas Recursais), no TJPR, no TJRN e no TJSC (Turmas de Recursos), decisões antigas vêm só com o número que o processo tinha antes do padrão, como `2008.01.034516-7` (STM), `20151010074516APC` (TJDFT, com a sigla da classe), `396/2007` (TJMT) e `20120028287` (TJRN), sem o CNJ em nenhum outro campo. O TJPR chega a encaixar o número antigo `1196654-2/01` na máscara do CNJ, como `0000000-01.1966.5.4-.2/01`.
 
 **Por que passa despercebido.** O número aparece, e parece completo.
 
 **O efeito na pesquisa.** Quem cruza tabelas de fontes diferentes pelo número do processo perde, sem erro, as linhas em que o número veio em outro formato; quem procura um processo pelo número formatado não o acha. O juscraper entrega o número no formato CNJ quando o sistema traz o CNJ (no TJRS, só com os dígitos; na base antiga do TJES, junto de outros números, que vão para uma coluna à parte, `numero_antigo`) e o número anterior ao CNJ como o sistema o manda.
 
-*Fontes:* [#1146](https://github.com/jtrecenti/juscraper/pull/1146) (TJRS), [#1147](https://github.com/jtrecenti/juscraper/pull/1147) (Turma Recursal do TJES) e [#1200](https://github.com/jtrecenti/juscraper/pull/1200) (base antiga do Tribunal do TJES e as decisões anteriores ao CNJ).
+*Fontes:* [#1146](https://github.com/jtrecenti/juscraper/pull/1146) (TJRS), [#1147](https://github.com/jtrecenti/juscraper/pull/1147) (Turma Recursal do TJES), [#1200](https://github.com/jtrecenti/juscraper/pull/1200) (base antiga do Tribunal do TJES e as decisões anteriores ao CNJ) e [#1421](https://github.com/jtrecenti/juscraper/pull/1421) (TJGO).
 
 ## 2. Números que não são o que parecem
 
@@ -243,7 +244,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 - **CJPG do TJSP.** A consulta de sentenças de primeiro grau responde, às vezes, "Não foi encontrado nenhum resultado" a uma busca com centenas de sentenças, com os filtros preenchidos no formulário. Em 16/12/2026, 12 de 20 contagens das ações penais ordinárias de dias de setembro de 2023, com 527 a 590 sentenças cada, voltaram assim; o mesmo dia alternava entre zero e o total de uma rodada para outra, e minutos depois 12 de 12 contagens vieram certas. A pesquisadora do tjsp-criminal já tinha visto esses zeros em novembro de 2026 e passou a confirmar todo zero com uma segunda consulta. O pacote [tjsp](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho, registrou o mesmo em novembro de 2026, com e sem login: a busca volta "nenhum resultado" depois de cerca de 30 segundos, ou a página vem sem sentenças. Por isso, o pacote repete a busca e cada página até cinco vezes. Na mesma tarde, a busca por "roubo" voltou zero em três de quatro sessões novas, e em duas delas a segunda consulta deu zero de novo. Numa dessas rajadas de consultas, as 16 respostas "nenhum resultado" a buscas com resultados levaram de 31 a 34 segundos. Das 13 novas consultas feitas 10 e 40 segundos depois, na mesma sessão ou em sessão nova, só uma trouxe o total. O tempo não basta para separar os dois zeros: com o portal lento, a resposta certa levou 31 segundos, e uma busca vazia de verdade, 33.
 - **PJe (TRF5, TJPE e, até novembro de 2026, TRF1).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
 - **eSAJ do TJSP e do TJMS.** O link do inteiro teor do acórdão, aberto sem login, devolve com sinal de sucesso uma página que só manda o navegador conferir o login e voltar; o PDF não vem. O TJMS passou a fazer isso em dezembro de 2026, sem aviso. Um programa que grava o que chegou fica com uma página no lugar do acórdão.
-- **eSAJ do TJCE.** Em 23/12/2026, o link do inteiro teor do acórdão na jurisprudência de 2º grau devolvia, com sinal de sucesso, a página "Arquivo não econtrado, por favor tente novamente mais tarde" no lugar do PDF, para todos os acórdãos testados (dezenas, julgados de janeiro de 2024 a dezembro de 2026), também num navegador comum, depois de uma busca feita nele. Em 16/12/2026, o mesmo link entregava o PDF. No mesmo dia 23, a página do processo de 1º grau respondia erro do servidor (HTTP 500) a qualquer processo: a recusa do acórdão pode ser parte de uma instabilidade passageira, mas chega como página comum, e não como erro. O TJCE não tem consulta pública de processo de 2º grau no eSAJ, então não há outra rota sem login para o acórdão. O juscraper não grava a página e marca a linha como `nao_pdf`.
+- **eSAJ do TJCE.** Em 23/12/2026, o link do inteiro teor do acórdão na jurisprudência de 2º grau devolvia, com sinal de sucesso, a página "Arquivo não econtrado, por favor tente novamente mais tarde" no lugar do PDF, para todos os acórdãos testados (dezenas, julgados de janeiro de 2024 a dezembro de 2026), também num navegador comum, depois de uma busca feita nele. Em 16/12/2026, o mesmo link entregava o PDF. No mesmo dia 23, a página do processo de 1º grau respondia erro do servidor (HTTP 500) a qualquer processo: a recusa do acórdão pode ser parte de uma instabilidade passageira, mas chega como página comum, e não como erro. O TJCE não tem consulta pública de processo de 2º grau no eSAJ, então não há outra rota sem login para o acórdão. O juscraper não grava a página e marca a linha como `nao_pdf`. Em 25/12/2026, a falha já era maior: qualquer endereço da jurisprudência do TJCE no eSAJ (`/cjsg` e `/cjpg`, inclusive o formulário de busca) levava, também com sinal de sucesso, à página inicial do portal, enquanto a consulta de processos seguia aberta. O juscraper interrompe a busca com erro, em vez de devolver uma tabela vazia.
 - **eSAJ do TJAC e do TJCE.** Parte dos documentos públicos do processo (`cdFormatoDoc=2`) responde erro 415 ao pedido do PDF, e o próprio eSAJ diz no navegador que não foi possível apresentar o documento. Não há outra rota sem login que entregue o arquivo.
 
 **Por que passa despercebido.** Para um programa simples, tudo isso é "a consulta funcionou e não havia nada", ou "o documento é este".
@@ -326,9 +327,35 @@ No TSE, a ordem por data da decisão, a do portal, também desempata a cada pedi
 
 **O efeito na pesquisa.** Decisões repetidas e decisões que faltam, com o número final "certo". É o erro mais difícil de achar, porque fecha a conta. Tirar as repetidas não basta: a planilha fica com menos linhas que o total, e quem confere só o total não vê a falta.
 
-No TJBA, em 16/12/2026, três coletas de "dano moral" publicadas em 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões, e no lugar delas vieram repetidas outras tantas. Com 50 por página, uma das três coletas perdeu 6. Na ordem por relevância, com 10 por página, duas das três perderam 1. Juntar duas coletas da mesma busca, sem as repetidas, recuperou de 517 a 520 decisões. Numa busca menor (82 decisões publicadas em 03 e 04/11/2025), quatro coletas trouxeram as mesmas decisões, com três delas em outra ordem. Em 14/03/2024, sem termo de busca (1.020 decisões, 10 por página), uma passada trouxe 996 decisões distintas e duas passadas, 1.016; mais duas passadas não trouxeram nenhuma outra. O portal informa 1.020 e serve 1.016: a diferença não vem por mais que se repita o pedido, e por isso o repasse para quando duas passadas seguidas não acrescentam nada.
+No TJBA, em 16/12/2026, três coletas de "dano moral" publicadas em 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões, e no lugar delas vieram repetidas outras tantas. Com 50 por página, uma das três coletas perdeu 6. Na ordem por relevância, com 10 por página, duas das três perderam 1. Juntar duas coletas da mesma busca, sem as repetidas, recuperou de 517 a 520 decisões. Numa busca menor (82 decisões publicadas em 03 e 04/11/2025), quatro coletas trouxeram as mesmas decisões, com três delas em outra ordem. Em 14/03/2024, sem termo de busca (1.020 decisões, 10 por página), uma passada trouxe 996 decisões distintas e duas passadas, 1.016; mais duas passadas não trouxeram nenhuma outra. Parecia que o portal deixava quatro decisões de fora. Em 25/12/2026, o dia inteiro pedido numa página só mostrou que não: os 1.020 resultados são 1.017 decisões, três delas guardadas duas vezes (a conta de antes tomava por uma só duas decisões sem código de identificação do mesmo processo; ver **A mesma decisão guardada duas vezes**). Como a diferença não vem por mais que se repita o pedido, o repasse para quando duas passadas seguidas não acrescentam nada.
 
-*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#1089](https://github.com/jtrecenti/juscraper/issues/1089) e o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que mediu a ordem instável do CJPG em novembro de 2026 (TJSP), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc), [#1116](https://github.com/jtrecenti/juscraper/pull/1116) (TJBA). No STF e no Falcão, o juscraper ordena a coleta completa por um critério estável (número do documento ou data). No eproc do TJSP, usa só a primeira página de cada busca e a parte até cada pedaço caber nela. No CJPG do TJSP e do TJMS, ele compara as sentenças diferentes com o total anunciado e, se faltam, percorre a busca de novo, até três vezes, e avisa quantas ainda faltam; a página com erro em todas as tentativas fica de fora das novas passadas e sobe no `ColetaParcialError`. Limite conhecido: com `paginas` ou `retomada`, não há novas passadas, e a sentença que a ordem instável deixar de fora não é procurada; as repetidas saem pelo `cd_documento`. No TJBA, a coleta completa (`paginas=None`) tira as decisões repetidas e repassa as páginas de cada janela até somar o total, com até 4 passadas extras; duas seguidas sem decisão nova a encerram, e o aviso diz quantas ficaram de fora. A coleta com `paginas=` explícito segue como o portal entrega, com `DecisoesRepetidasWarning` se vier repetida. No TSE, a coleta completa abaixo do teto de 10.000 faz o mesmo repasse, com até 4 passadas extras; com `paginas=` explícito, as páginas vêm como a API as serve ([#378](https://github.com/jtrecenti/juscraper/issues/378)).
+*Fontes:* [#349](https://github.com/jtrecenti/juscraper/pull/349) (STF), [#695](https://github.com/jtrecenti/juscraper/pull/695) (Falcão), [#1089](https://github.com/jtrecenti/juscraper/issues/1089) e o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que mediu a ordem instável do CJPG em novembro de 2026 (TJSP), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc), [#1116](https://github.com/jtrecenti/juscraper/pull/1116) (TJBA). No STF e no Falcão, o juscraper ordena a coleta completa por um critério estável (número do documento ou data). No eproc do TJSP, usa só a primeira página de cada busca e a parte até cada pedaço caber nela. No CJPG do TJSP e do TJMS, ele compara as sentenças diferentes com o total anunciado e, se faltam, percorre a busca de novo, até três vezes, e avisa quantas ainda faltam; a página com erro em todas as tentativas fica de fora das novas passadas e sobe no `ColetaParcialError`. Limite conhecido: com `paginas` ou `retomada`, não há novas passadas, e a sentença que a ordem instável deixar de fora não é procurada; as repetidas saem pelo `cd_documento`. No TJBA, a coleta completa (`paginas=None`) tira as decisões repetidas e repassa as páginas de cada janela até as distintas e as cópias da mesma página somarem o total, com até 4 passadas extras; duas seguidas sem decisão nova a encerram, e o aviso diz quantos resultados ficaram sem explicação. A coleta com `paginas=` explícito segue como o portal entrega, com `DecisoesRepetidasWarning` se vier repetida. No TSE, a coleta completa abaixo do teto de 10.000 faz o mesmo repasse, com até 4 passadas extras; com `paginas=` explícito, as páginas vêm como a API as serve ([#378](https://github.com/jtrecenti/juscraper/issues/378)).
+
+### A mesma decisão guardada duas vezes
+
+**O que o sistema faz.** A busca de jurisprudência do TJBA guarda muitas decisões em dobro e devolve as duas cópias, iguais em todos os campos. O total que ela informa conta as duas. Em 14/03/2018, as 514 decisões do SAJ, o sistema das Câmaras até 2022, são 257, cada uma duas vezes. Não é só no SAJ: também acontece no Projudi, o sistema das Turmas Recursais. Decisões publicadas num dia de cada ano, pedidas numa página só em 25/12/2026:
+
+| Dia de publicação | SAJ: linhas | SAJ: decisões | Projudi: linhas | Projudi: decisões |
+| --- | ---: | ---: | ---: | ---: |
+| 13/08/2014 | 197 | 197 | 207 | 207 |
+| 10/06/2015 | 652 | 326 | 918 | 497 |
+| 10/08/2016 | 276 | 138 | 1.081 | 550 |
+| 15/03/2017 | 978 | 489 | 780 | 387 |
+| 15/08/2018 | 578 | 289 | 1.674 | 843 |
+| 11/09/2019 | 482 | 241 | 1.120 | 563 |
+| 12/08/2020 | 102 | 51 | 766 | 313 |
+| 11/08/2021 | 30 | 15 | 373 | 188 |
+| 19/10/2022 | 0 | 0 | 1.639 | 855 |
+| 16/08/2023 | 0 | 0 | 1.127 | 870 |
+| 11/06/2025 | 0 | 0 | 70 | 70 |
+
+As decisões do PJe, o sistema atual, quase nunca vêm em dobro. É um dia por ano: a tabela mostra que o caso é comum de 2015 a 2023, e não a proporção exata de cada ano.
+
+**Por que passa despercebido.** As duas cópias não vêm juntas: entre elas há dezenas ou centenas de outras decisões do mesmo dia. Com 10 por página, caem quase sempre em páginas diferentes (em 150 linhas de 14/03/2018, só um par veio na mesma página), e parecem a troca de ordem da seção anterior.
+
+**O efeito na pesquisa.** A contagem do portal quase dobra nesses anos e volta ao normal depois: um gráfico de decisões por ano mostra uma queda que não houve. Em junho de 2016, os 6.044 resultados das Câmaras são 3.015 decisões. Quem calcula proporções dá peso dois às decisões repetidas.
+
+*Fonte:* sondagens de 25/12/2026, a partir do [#1411](https://github.com/jtrecenti/juscraper/pull/1411). A coleta completa do juscraper (`paginas=None`) já tira as cópias; com `paginas=`, elas ficam na tabela, e o aviso conta à parte as que vieram na mesma página. Com `tamanho_pagina=1000`, quase todas são reconhecidas, e a coleta não precisa repetir as páginas.
 
 ### Página que se repete
 
@@ -376,6 +403,16 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 *Fontes:* [#226](https://github.com/jtrecenti/juscraper/issues/226) e [#1274](https://github.com/jtrecenti/juscraper/pull/1274) (medição de 22/12/2026).
 
+### Ementa cortada em 500 caracteres, e ementa de outra decisão
+
+**O que o sistema faz.** Na busca de jurisprudência do TJPB, a ementa de cada resultado para em 500 caracteres, com reticências no fim. Em 24/12/2026, 40 das 50 primeiras decisões de "dano moral" vinham cortadas. Além disso, a ementa e a data da lista são as do acórdão do processo, mesmo quando a linha é outro documento. Na busca "recurso", as 18 monocráticas conferidas traziam uma ementa que não está no texto delas e uma data diferente da data em que foram juntadas. O mesmo valia para parte dos 18 acórdãos: em 7, a ementa não estava no texto, e em 9 a data era outra.
+
+**Por que passa despercebido.** O número do processo está certo, e a ementa trata do mesmo caso. Só se percebe abrindo a decisão. Em uma delas, a lista mostra a ementa e a data do julgamento do recurso, em agosto de 2024, e o documento é o despacho de abril que marcou esse julgamento.
+
+**O efeito na pesquisa.** Quem classifica monocráticas do TJPB pela ementa classifica os acórdãos, e quem as conta por mês usa a data do acórdão. Muitas ementas também param no meio do cabeçalho, com os nomes das partes, antes de dizer o que foi decidido.
+
+*Fonte:* [#1340](https://github.com/jtrecenti/juscraper/issues/1340) (medições de 24/12/2026). O `cjsg` do juscraper entrega a ementa e a data como o portal as manda, e o `baixar_acordaos` traz o texto inteiro da decisão de cada linha.
+
 ### Relator que não é o relator
 
 **O que o sistema faz.** Na busca de jurisprudência do TJRN, as decisões de 2º grau vindas do SAJ, o sistema antigo do tribunal, trazem no campo do magistrado um nome que quase nunca é o do relator. Comparado com o relator escrito na própria decisão, o campo trazia outra pessoa em 200 de 200 acórdãos com "dano moral" (22/12/2026), em 234 de 234 acórdãos de 2005 a 2020 e em 205 de 208 monocráticas de 2008 a 2022 (23/12/2026). O portal tem 186.056 acórdãos e 184.909 monocráticas do SAJ. O próprio site, nessas decisões, não usa o campo: procura "Relator:" no texto.
@@ -418,9 +455,9 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 ### Acórdão sem o voto, e acórdão com rótulo de monocrática
 
-**O que o sistema faz.** A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão "Inteiro Teor". Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como "decisão monocrática". Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador. Em 2016, o 2º grau aparece no portal com 78.868 "monocráticas" e nenhum acórdão.
+**O que o sistema faz.** A busca de jurisprudência do TJBA junta decisões de três sistemas, e cada um manda uma parte diferente do texto. Nas Turmas Recursais (Projudi), a resposta traz a decisão inteira. Nos acórdãos do sistema atual, o PJe, traz só o cabeçalho, a ementa e o acórdão; o relatório e o voto ficam atrás do botão "Inteiro Teor". Em 24/12/2026, de 57 acórdãos das Câmaras sorteados entre 2018 e 2026 (33 cíveis e 24 criminais), nenhum tinha o voto na resposta, e 56 o tinham no botão; o outro não tem o botão. Os acórdãos das Câmaras que vieram do SAJ, o sistema anterior, têm outro problema: o portal os marca como "decisão monocrática". Das 136 decisões do SAJ olhadas, de 2014 a 2021, todas eram acórdãos, com voto ou lugar para a assinatura do presidente e do procurador; em 25/12/2026, também as 74 olhadas de 2022. A mais recente que se achou saiu em 28/06/2022. Em 2016, o 2º grau aparece no portal com 78.868 "monocráticas" e nenhum acórdão. Os totais desta seção são os do portal, que conta em dobro muitas decisões desses anos (ver **A mesma decisão guardada duas vezes**): em junho de 2016, as 6.044 "monocráticas" são 3.015 decisões.
 
-A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, como no juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:
+A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca. Com as duas opções ligadas, o padrão do juscraper, a busca sem termo traz os acórdãos e todas as monocráticas; a busca com termo deixa de fora as monocráticas do PJe e mantém as do SAJ. Decisões publicadas em junho de cada ano, medidas em 24/12/2026:
 
 | Busca | Ano | Só acórdãos | Só monocráticas | As duas opções ligadas |
 | --- | --- | ---: | ---: | ---: |
@@ -429,11 +466,13 @@ A opção que mostra ou esconde as monocráticas muda de efeito conforme a busca
 | "dano moral" | 2016 | 9.446 | 396 | 9.842 |
 | "dano moral" | 2025 | 3.185 | 2.306 | 3.185 |
 
+Com as duas opções desligadas, o portal não devolve zero: ignora as duas e traz o mesmo que com as duas ligadas (os quatro totais da última coluna, em 25/12/2026). Faz o mesmo com as duas instâncias, o 2º grau e as Turmas Recursais: com as duas desligadas, junho de 2025 dá as mesmas 34.961 decisões, e "dano moral", as mesmas 3.185. O TJRJ também: com as caixas de acórdão e de monocrática desmarcadas, "enfiteuse laudêmio" julgada em 2023 e 2024 trouxe os mesmos 60 documentos que com as duas marcadas.
+
 **Por que passa despercebido.** O campo se chama "ementa" nos três casos, e nada na resposta diz que o voto falta. O rótulo de monocrática vem preenchido em todas as linhas, como um dado qualquer.
 
-**O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos.
+**O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos. Quem pede só os acórdãos perde os das Câmaras que vieram do SAJ: o 2º grau fica com zero em 2016 e com 11 em junho de 2019.
 
-*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`.
+*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ. Os dois tipos desligados são recusados, no TJBA e no TJRJ, e as duas instâncias, no TJBA.
 
 ### Decisão na lista, sem o texto e sem o arquivo
 
@@ -471,6 +510,14 @@ Os 2.690 do PJe traziam o texto inteiro, com 13.632 caracteres na mediana. Dos 4
 **O efeito na pesquisa.** Quem procura um argumento no texto dos acórdãos do TRF3 não acha quase nada até 2016 e acha muito a partir de 2020, sem que o tribunal tenha mudado de entendimento. Uma série que atravesse esses anos mede a troca de sistema.
 
 *Fonte:* [#1344](https://github.com/jtrecenti/juscraper/issues/1344) (medição de 24/12/2026). O juscraper entrega o resultado na coluna `decisao` e deixa `inteiro_teor` vazio nessas linhas; o que as separa é o texto inteiro citar o número do próprio processo. O acórdão completo está em outra página do portal, que o `baixar_acordaos` do TRF3 lê: de 96 acórdãos do sistema anterior, julgados entre 1989 e 2022, 94 estavam lá com a data de publicação da busca. Até 2002, o documento é uma imagem digitalizada, que só vira texto com OCR.
+
+No buscador de jurisprudência do eproc do TJSP, o campo "DECISÃO" muda de sentido conforme o tipo da decisão. Nas sentenças e nas monocráticas, traz a decisão inteira. Nos acórdãos, traz só o resultado ("decidiu, por unanimidade, negar provimento ao recurso, nos termos do relatório, votos e notas de julgamento que ficam fazendo parte integrante do presente julgado"), e o relatório e o voto não aparecem na busca. Em 25/12/2026, foi assim nos 138 acórdãos olhados, julgados de 1 a 5 de dezembro: 100 do 2º grau, com 330 caracteres na mediana, e 38 do Colégio Recursal, com 256. As 100 monocráticas do 2º grau e as 5 do Colégio Recursal olhadas no mesmo dia traziam o texto da decisão. No mesmo dia, os botões "Exibir inteiro teor do documento" e "Gerar PDF para impressão" levavam à página inicial da consulta processual, sem o documento, quando pedidos fora do navegador; não se conferiu se abrem num navegador.
+
+*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). O juscraper entrega o campo na coluna `decisao` do `cjsg` com `fonte="eproc"`, como o portal o manda.
+
+Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado também muda conforme o tipo. Nas decisões terminativas, é a decisão inteira; nos acórdãos, é a ementa com a citação no fim, sem o relatório e o voto, que só aparecem na página da decisão. Em 25/12/2026, em quatro acórdãos comparados, o texto da busca tinha de 2.527 a 5.390 caracteres, e o da página, de 13.141 a 52.411.
+
+*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (sondagens de 25/12/2026). O juscraper entrega o texto da busca em `inteiro_teor`, e o `id_documento` leva à página da decisão.
 
 ### Movimentações atrás de um botão
 
@@ -561,6 +608,16 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 
 No TJMG, as sentenças e a busca antiga das turmas recursais também continuam no ar quase sem decisões novas. Em 25/12/2026, "dano moral" tinha 71.112 sentenças publicadas em 2016 e 3 em 2025, e a busca antiga das turmas quase não tinha decisões publicadas depois de 2023. As decisões das turmas no PJe, de 2019 a 2026, ficam em outra busca do mesmo portal ([#1335](https://github.com/jtrecenti/juscraper/issues/1335)).
 
+### Decisões monocráticas que param numa data
+
+**O que o sistema faz.** No buscador de jurisprudência do eproc do TJSP, as decisões monocráticas do 2º grau param em 13/11/2026. Em 25/12/2026, a busca por "recurso" achava 10.722 monocráticas julgadas de 14/10 a 13/11/2026 e nenhuma de 14/11 a 25/12/2026. Os acórdãos do mesmo grau continuavam entrando: 48.385 no segundo período. Não se sabe se o tribunal deixou de publicá-las ali ou se a carga está atrasada.
+
+**Por que passa despercebido.** A busca do período sem decisões responde "0 documentos encontrados", como a de um termo que não existe.
+
+**O efeito na pesquisa.** Uma série mensal de monocráticas cai em novembro e vai a zero em dezembro, sem que os desembargadores tenham deixado de decidir sozinhos.
+
+*Fonte:* [#1324](https://github.com/jtrecenti/juscraper/issues/1324) (contagens de 25/12/2026).
+
 ### Busca no inteiro teor que não lê as decisões do sistema novo
 
 **O que o sistema faz.** O formulário de jurisprudência do TJRS deixa escolher entre procurar na ementa, que é o padrão, e procurar em todo o inteiro teor. A segunda opção só procura nas decisões do Themis, o sistema antigo. As do eproc, em que o tribunal passou a julgar aos poucos a partir de 2019, estão na base e aparecem na busca pela ementa, mas a busca no inteiro teor não acha nenhuma. O texto delas vem codificado, em Base64, na resposta do portal, e é provável que o índice de busca não o leia. Em 158 decisões do eproc julgadas em março de 2021, em março de 2023 e de setembro a novembro de 2026, vistas em 24/12/2026, o texto veio em todas, e em nenhuma vazio.
@@ -583,6 +640,29 @@ No TJMG, as sentenças e a busca antiga das turmas recursais também continuam n
 Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.
 
 *Fonte:* [#1301](https://github.com/jtrecenti/juscraper/pull/1301) (medição de 23/12/2026) e [#1325](https://github.com/jtrecenti/juscraper/issues/1325) (o texto das decisões do eproc, 24/12/2026). O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna `inteiro_teor`.
+
+### Busca no inteiro teor que só alcança os acórdãos recentes
+
+**O que o sistema faz.** A busca de jurisprudência do STF tem a opção de pesquisar no inteiro teor. Ela só acha a palavra nos acórdãos cujo texto está na base do portal, e isso quase só acontece nos julgados de 2012 em diante. Em 24/12/2026, tinham o texto 119.630 dos 119.658 acórdãos julgados desde 2012, e 2.657 dos 254.810 anteriores (1%). Parte desses antigos vem de documento digitalizado, com palavras fora de ordem ou faltando. As 767.825 decisões monocráticas tinham todas o texto, que já entra na busca comum.
+
+**Por que passa despercebido.** Os acórdãos antigos estão na base, com ementa e ata, e aparecem na busca comum. O portal não avisa que, neles, a opção não tem onde procurar.
+
+**O efeito na pesquisa.** A série por ano cresce por causa do acervo, e não do tribunal. Acórdãos com a palavra "terceirização", medidos em 24/12/2026:
+
+| Julgados em | Busca comum | Com o inteiro teor |
+| --- | ---: | ---: |
+| 2006 | 1 | 1 |
+| 2008 | 0 | 0 |
+| 2010 | 5 | 5 |
+| 2011 | 3 | 7 |
+| 2012 | 7 | 11 |
+| 2014 | 17 | 47 |
+| 2018 | 28 | 53 |
+| 2024 | 457 | 630 |
+
+Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o resultado. Quem compara os dois períodos com a opção ligada compara buscas diferentes.
+
+*Fonte:* [#1337](https://github.com/jtrecenti/juscraper/issues/1337) (medições de 24/12/2026). O juscraper procura no inteiro teor com `buscar_em="inteiro_teor"` e traz o texto dos acórdãos na coluna `inteiro_teor`, que sai vazia quando o STF não tem o texto.
 
 ### Decisões que a busca na ementa não mostra
 
@@ -650,7 +730,27 @@ Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 
 
 **O efeito na pesquisa.** A taxa de recorribilidade sai menor do que é. Em 24/12/2026, conferimos quatro processos que tinham agravo de instrumento julgado: a página de 1º grau não mostrava o agravo em nenhum, e em três dizia que não havia recursos. Nos quatro, a consulta de 2º grau com o mesmo número trazia o agravo.
 
-*Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper diz em `fonte` de qual consulta veio cada resposta, e a documentação avisa que `sem_vinculo` vale só para ela.
+*Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper consulta os dois graus no TJSP e diz em `fonte` de qual consulta veio cada resposta; `sem_vinculo` vale só para ela.
+
+### O processo ligado que nem sempre aparece como ligado
+
+**O que o sistema faz.** O PJe tem um campo "Processo referência", em que os embargos à execução ou o cumprimento de sentença trazem o número do processo principal. A consulta pública do TRF5 e do TJPE também permite buscar por esse campo, e assim achar o que saiu de um processo. Só que o campo fica vazio em parte dos processos, e a busca mostra no máximo 30, sem segunda página. No TRF5, ela às vezes conta mais processos do que mostra.
+
+**Por que passa despercebido.** O campo vazio não aparece na página, como se o processo não tivesse principal. A busca que parou em 30 avisa no alto que "somente os 30 primeiros serão exibidos", mas a contagem embaixo diz "30 resultados encontrados", e nada informa o total. Quem lê só a tabela toma 30 pelo total.
+
+**O efeito na pesquisa.** Contar embargos ou cumprimentos por esse caminho dá um número menor do que o real, e a diferença é maior nas ações coletivas, que geram muitos cumprimentos. Em 25/12/2026, três de quatro embargos à execução fiscal do TRF5 não traziam o campo. No TJPE, dois processos com muitos cumprimentos deram exatamente 30 cada um. No TRF5, uma busca contava 30 processos e outra 18, e cada uma mostrava um só; não descobrimos o motivo.
+
+*Fonte:* [issue #1389](https://github.com/jtrecenti/juscraper/issues/1389). O `vinculos` do juscraper nunca registra "sem vínculo" nesses tribunais, e avisa quando a busca não mostrou tudo.
+
+### A ligação que só um dos processos mostra
+
+**O que o sistema faz.** No eproc do TRF6, a página do processo de 1º grau pode trazer a lista "Processos relacionados". Quando não há nada a listar, essa parte some da página, sem nenhum aviso. E a ligação pode aparecer num processo e faltar no outro: em 25/12/2026, o 1005229-55.2023.4.06.3801 listava o 1002345-87.2022.4.06.3801 como "Dependente", e a página deste não listava processo nenhum.
+
+**Por que passa despercebido.** A página sem a lista parece a de um processo sem relacionados.
+
+**O efeito na pesquisa.** Quem parte só de um dos lados perde a ligação. A ausência da lista não prova que o processo não tem outro ligado a ele.
+
+*Fonte:* [issue #1386](https://github.com/jtrecenti/juscraper/issues/1386), um caso. O `vinculos` do juscraper devolve `nao_informado`, e não `sem_vinculo`, para a página sem a lista.
 
 ## Perguntas para fazer a qualquer base de dados judiciais
 

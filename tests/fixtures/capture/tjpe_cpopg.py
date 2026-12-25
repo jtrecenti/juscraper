@@ -1,11 +1,13 @@
-"""Captura os samples do ``cpopg`` do TJPE (PJe de 1º grau, atrás do AWS WAF).
+"""Captura os samples do ``cpopg`` e do ``vinculos`` do TJPE (PJe de 1º grau, atrás do AWS WAF).
 
 Rodar da raiz do repositório, com o extra ``navegador`` (o Playwright resolve o
 desafio quando ele aparece)::
 
     uv sync --extra dev --extra navegador
     uv run playwright install chromium
-    uv run python -m tests.fixtures.capture.tjpe_cpopg
+    uv run python -m tests.fixtures.capture.tjpe_cpopg [cpopg] [vinculos]
+
+Sem argumento, captura os dois.
 
 Os arquivos gravados em ``tests/tjpe/samples/cpopg/`` e o que muda entre
 capturas estão no README desta pasta (seção "TJPE cpopg").
@@ -26,6 +28,7 @@ consulta. Nada é gravado antes de todas as respostas serem conferidas.
 from __future__ import annotations
 
 import logging
+import sys
 
 import requests
 
@@ -42,6 +45,7 @@ from juscraper.courts._trf.download import (
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 
+from ._pje_vinculos import PROCESSOS_DO_VINCULOS_PJE, capturar_vinculos
 from ._util import (
     PROCESSOS_DO_CPOPG_PJE,
     capturar_busca_sem_resultado,
@@ -74,6 +78,11 @@ CONTAGENS_DO_PAGINADO = ((MOVIMENTACOES, 16), (DOCUMENTOS, 4))
 # CNJ com a forma de um processo do TJPE (segmento 8, tribunal 17) e ano 2099,
 # para passar pela máscara do formulário; a busca volta sem token ``ca``.
 MISSING_CNJ = "00000000020998170001"
+
+# Execução de título extrajudicial de um banco contra uma empresa e os embargos dela, cujo detalhe traz o número
+# da execução em "Processo referência".
+PRINCIPAL_CNJ = "0000700-22.2024.8.17.3320"
+DERIVADO_CNJ = "0000001-94.2025.8.17.3320"
 
 # Cliente sem cara de navegador que pede HTML: o WAF costuma desafiar, mas nem
 # sempre (HTTP 200 em 26/11 e 30/11/2026). Só estes dois cabeçalhos; com os
@@ -141,7 +150,7 @@ def capturar_consulta(scraper: TJPEConsultaPublicaScraper) -> tuple[dict[str, by
     return arquivos | paginado, paginador, busca
 
 
-def main() -> None:
+def _main_cpopg() -> None:
     """Grava todos os samples do ``cpopg`` do TJPE, só depois de conferir todas as respostas."""
     # O desafio vem antes: logo depois da consulta do raspador, o WAF chegou a
     # deixar o cliente de linha de comando passar (HTTP 200, 26/11/2026).
@@ -158,6 +167,22 @@ def main() -> None:
     dump_por_processo(dest, arquivos, PROCESSOS_DO_CPOPG_PJE)
 
 
+def _main_vinculos() -> None:
+    """Grava os samples do ``vinculos`` do TJPE, só depois de conferir todas as respostas."""
+    scraper = TJPEConsultaPublicaScraper(sleep_time=3)
+    arquivos = capturar_vinculos(scraper, PRINCIPAL_CNJ, DERIVADO_CNJ, eh_desafio_waf)
+    dump_por_processo(samples_dir_for("tjpe", "cpopg"), arquivos, PROCESSOS_DO_VINCULOS_PJE)
+
+
+CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos}
+
+
+def main(metodos: list[str]) -> None:
+    """Grava os samples dos ``metodos`` pedidos, ou de todos."""
+    for metodo in metodos or CAPTURAS:
+        CAPTURAS[metodo]()
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    main(sys.argv[1:])

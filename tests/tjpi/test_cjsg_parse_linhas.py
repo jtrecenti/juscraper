@@ -10,7 +10,9 @@ import pandas as pd
 import juscraper as jus
 from tests._helpers import load_sample
 
-COLUNAS = ["processo", "tipo", "classe", "assunto", "data_publicacao", "ementa", "resumo", "inteiro_teor"]
+COLUNAS = [
+    "processo", "tipo", "classe", "assunto", "data_publicacao", "ementa", "resumo", "inteiro_teor", "id_documento",
+]
 TIPO = "Decisão Terminativa de 2º Grau"
 # O fim do inteiro teor, com a quebra de linha e a indentação que o portal põe antes da data.
 FIM_DA_DECISAO_02_09_2025 = "Turma Recursal\n                  - Data 02/09/2025\n                )"
@@ -33,6 +35,15 @@ def test_colunas_na_ordem_com_a_data_convertida():
     assert list(df.columns) == COLUNAS
     assert df["data_publicacao"].tolist() == [date(2025, 9, 2)] * 25
     assert df["tipo"].tolist() == [TIPO] * 25
+
+
+def test_id_documento_e_o_do_link_da_decisao():
+    """``id_documento`` é o número de ``/jurisprudences/<id>/public``, um por decisão, na ordem da página."""
+    pagina = _tabela("results_normal_page_01.html")
+    unica = _tabela("single_page.html")
+
+    assert pagina["id_documento"].nunique() == 25
+    assert (unica["processo"].iloc[0], unica["id_documento"].iloc[0]) == ("0760057-62.2023.8.18.0000", "23406620")
 
 
 def test_linha_com_ementa_rotulada_em_maiusculas():

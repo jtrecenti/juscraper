@@ -232,6 +232,11 @@ def chave_de_comparacao(texto: str) -> str:
 # largura zero (espaço, não-agregador e agregador).
 _INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
 
+# Os controles C0 que somem em :func:`normalizar_texto`, que troca o ``\f`` e o ``\x0b`` por ``\n``: lixo binário
+# de documento antigo e marcas do Word (``"\x13 PAGE \x144\x15"`` no TJES). O ``DataFrame.to_excel``
+# recusa a célula com eles.
+_CONTROLES_RE = re.compile(r"[\x00-\x08\x0e-\x1f]")
+
 # Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
 # (ver :func:`traduzir_c1_cp1252`). Os bytes 0x81, 0x8D, 0x8F, 0x90 e 0x9D não têm
 # caractere no windows-1252 e ficam como vieram (cinco ocorrências, de ``\x9d`` e
@@ -331,6 +336,9 @@ def _linhas_do_html(
     text: str, *, preservar_quebras: bool = False, decode_entities: bool = True
 ) -> list[str]:
     """Linhas não vazias do texto de ``text``, como :func:`html_para_texto` as separa."""
+    # O ``\x00`` da origem contaria como separador. Vira outro controle, que sai em ``_linhas``, e não some já aqui:
+    # sem ele, o ``<`` solto encostaria numa letra e abriria tag.
+    text = text.replace(_SEPARADOR_DE_LINHA, "\x01")
     if "<" in text:
         text = _SEM_TEXTO_RE.sub("", _sem_tag_cortada(text))
         if preservar_quebras:
@@ -341,7 +349,7 @@ def _linhas_do_html(
         text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
     if decode_entities and "&" in text:
         text = html.unescape(text)
-    return _linhas(normalizar_texto(text).split(_SEPARADOR_DE_LINHA))
+    return _linhas(text.split(_SEPARADOR_DE_LINHA))
 
 
 def texto_em_linhas(texto: str | None) -> str | None:
@@ -368,12 +376,15 @@ def texto_em_linhas(texto: str | None) -> str | None:
     """
     if not texto:
         return texto
-    return "\n".join(_linhas(normalizar_texto(texto).splitlines()))
+    return "\n".join(_linhas(texto.splitlines()))
 
 
 def _linhas(partes: Iterable[str]) -> list[str]:
-    """As ``partes`` não vazias, com os espaços de cada uma colapsados."""
-    linhas = (" ".join(parte.split()) for parte in partes)
+    r"""As ``partes`` não vazias, por :func:`normalizar_texto` e com os espaços de cada uma colapsados.
+
+    Já separadas: a normalização tira o ``\x00`` e o ``\x1c`` a ``\x1e``, que separam linhas.
+    """
+    linhas = (" ".join(normalizar_texto(parte).split()) for parte in partes)
     return [linha for linha in linhas if linha]
 
 
@@ -483,15 +494,18 @@ def normalizar_texto(texto: object) -> object: ...
 
 
 def normalizar_texto(texto: object) -> object:
-    r"""Normaliza fins de linha, espaço não separável e caracteres invisíveis.
+    r"""Normaliza fins de linha, espaço não separável, caracteres invisíveis e de controle.
 
-    Troca ``\r\n`` e ``\r`` por ``\n`` e ``\xa0`` por espaço, e remove ``\xad``
-    e os caracteres de largura zero. Não colapsa espaços nem mexe em quebras de
-    linha. Para texto corrido; colunas ``*_html`` e ``*_rtf`` ficam como vieram.
+    Troca por ``\n`` o ``\r\n``, o ``\r``, o ``\f`` (a quebra de página do PDF) e o
+    ``\x0b`` (a de linha do Word), e ``\xa0`` por espaço, e remove ``\xad``, os
+    caracteres de largura zero e os demais controles C0, que o
+    ``DataFrame.to_excel`` recusa; o ``\t`` fica. Não colapsa espaços nem junta
+    linhas. Para texto corrido; colunas ``*_html`` e ``*_rtf`` ficam como vieram.
     O que não for ``str`` volta sem alteração.
     """
     if not isinstance(texto, str):
         return texto
+    texto = _CONTROLES_RE.sub("", texto).replace("\f", "\n").replace("\x0b", "\n")
     texto = texto.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
     # ``replace`` em sequência sai bem mais barato que ``translate`` em texto
     # acentuado, e não aloca nada quando o caractere não aparece.
@@ -501,9 +515,8 @@ def normalizar_texto(texto: object) -> object:
 
 
 def clean_document_text(text: str | None) -> str | None:
-    """Limpa o texto bruto de documento da API da PDPJ; ``None`` quando vazio ou só espaço."""
+    """O texto de documento por :func:`normalizar_texto`, sem espaço nas pontas; ``None`` quando nada sobra."""
     if not text:
         return None
-    cleaned = normalizar_texto(text.replace("\x00", "").replace("\x1a", ""))
-    cleaned = cleaned.replace("\u2028", "\n").replace("\u2029", "\n")
+    cleaned = normalizar_texto(text).replace("\u2028", "\n").replace("\u2029", "\n")
     return cleaned.strip() or None

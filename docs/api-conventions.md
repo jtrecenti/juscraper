@@ -115,7 +115,9 @@ do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
 - No STF, no TJDFT e no TSE, `"inteiro_teor"` acrescenta o texto completo aos campos
   da busca padrão, como faz a opção do portal. Essa busca padrão já vai além
   da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes;
-  no TJDFT, o *espelho* do acórdão.
+  no TJDFT, o *espelho* do acórdão. O STF só tem o texto completo, em regra,
+  dos acórdãos julgados de 2012 em diante (ver
+  [Condutas dos sistemas](condutas-dos-sistemas.md)).
 - No TJRS, `"inteiro_teor"` não acha as decisões do eproc, o sistema em que o
   tribunal passou a julgar a partir de 2019, e a busca que chega a esse
   período emite um `SemInteiroTeorDoEprocWarning` (ver
@@ -1346,9 +1348,11 @@ Na 0.7.0, saíram sem ciclo de deprecação os filtros que nunca filtraram: o
 servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 17/12/2026, #1127). Passá-los levanta `TypeError`.
 
+O `tipo_decisoes_monocraticas` do TJBA, que também saiu, voltou na versão
+seguinte, porque filtra (ver [TJBA `cjsg`](#tjba-cjsg)).
+
 | Tribunal | Filtro removido | O que fazer |
 | --- | --- | --- |
-| TJBA `cjsg` | `tipo_decisoes_monocraticas` | `tipo_acordaos=False` traz só o que o portal rotula de monocrática; o padrão traz os acórdãos e as decisões do SAJ e, sem termo de busca, também as monocráticas do PJe |
 | TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
 | TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
 | TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
@@ -1372,12 +1376,10 @@ levanta `TypeError`.
 
 ```python
 # Antes
-tjba.cjsg("dano moral", tipo_acordaos=False, tipo_decisoes_monocraticas=True)
 tjpa.cjsg("furto roubo", query_type="anywords", buscar_em="inteiro_teor")
 tjrn.cjsg("dano moral", id_relator="NOME DO RELATOR")
 
 # Depois
-tjba.cjsg("dano moral", tipo_acordaos=False)
 tjpa.cjsg("furto E roubo")
 tjrn.cjsg("dano moral", relator="NOME DO RELATOR")
 ```
@@ -1911,7 +1913,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_sentencas` do TJMG;
-  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPR, do TJRJ, do
+  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR, do TJRJ, do
     TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
@@ -1945,7 +1947,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPR,
+    e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR,
     do TJRJ, do TJSC, do TJTO e do TRF3,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
@@ -2361,7 +2363,7 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, `baixar_sentencas` no TJMG, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPR,
+  tribunais do eSAJ, `baixar_sentencas` no TJMG, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPR,
   no TJRJ, no TJSC, no TJTO e no TRF3;
 - os métodos em lote do JusBR e do PDPJ.
 
@@ -2420,7 +2422,7 @@ erro, qualquer que seja o método:
 | `motivo_falha` | Significado |
 |---|---|
 | `nao_encontrado` | A fonte diz que o item não existe (cada raspador documenta o sinal que lê). |
-| `entrada_invalida` | A linha de entrada não tem um valor utilizável (CNJ, data, código), e nada foi pedido; ou a própria fonte recusou o formato do valor (o id de documento, no `download_documents` do JusBR). |
+| `entrada_invalida` | A linha de entrada não tem um valor utilizável (CNJ, data, código), e nada foi pedido; ou a própria fonte recusou o formato do valor (o id de documento, no `download_documents` do JusBR e do PDPJ). |
 | `sem_consulta` | O tribunal do número não tem a consulta no juscraper (`jus.cpopg` e `jus.cposg`); nada foi pedido. |
 | `http_<status>` | O pedido falhou com esse status HTTP. |
 | `retry_esgotado_<status>` | O servidor respondeu um status que permite nova tentativa até as tentativas acabarem. |
@@ -2593,7 +2595,10 @@ aviso.
 ### TJBA `cjsg`
 
 - **`ementa` traz o texto que a API chama de ementa, que muitas vezes é a
-  decisão inteira.** O juscraper copia o campo da API sem mudança. Medido em
+  decisão inteira.** O juscraper tira os caracteres invisíveis do campo
+  da API e troca os de controle, comuns no SAJ, pelos travessões e pelas aspas
+  que eles representam; os códigos sem caractere correspondente (`\x81`)
+  ficam como vieram. Medido em
   30/11/2026 (`cjsg('"apostas online"')`, 12 acórdãos): mediana de cerca de
   8.300 caracteres, começando pelo cabeçalho do tribunal, as partes e os
   seus advogados, e metade deles com o relatório. Trate a coluna como o
@@ -2606,7 +2611,7 @@ aviso.
   | Sistema | Decisões | `ementa` | `inteiro_teor` |
   | --- | --- | --- | --- |
   | Projudi | Turmas Recursais | a decisão inteira | a decisão inteira |
-  | SAJ | Câmaras, até 2021 | só a ementa | a decisão inteira |
+  | SAJ | Câmaras, até junho de 2022 | só a ementa | a decisão inteira |
   | PJe, monocráticas | desde 2020 | a decisão inteira | a decisão inteira |
   | PJe, acórdãos | Câmaras e, em 2026, Turmas Recursais | cabeçalho, ementa e acórdão | `None` |
 
@@ -2615,6 +2620,29 @@ aviso.
   precisam dele. O arquivo é HTML no PJe, HTML, PDF ou DOC no Projudi e PDF
   no SAJ. As monocráticas do PJe não têm `hash` nem arquivo, e saem com
   `motivo_falha="entrada_invalida"`.
+- **Só acórdãos, ou só monocráticas.** `tipo_decisoes_monocraticas=False`
+  traz só o que o portal rotula de acórdão, e `tipo_acordaos=False`, só o que
+  ele rotula de monocrática. Os dois em `False` levantam `ValidationError`,
+  porque o portal ignoraria os dois. O mesmo vale para as instâncias:
+  `segundo_grau=False` com `turmas_recursais=False` levanta `ValidationError`.
+  - **O rótulo erra no SAJ.** As decisões das Câmaras vindas do SAJ,
+    publicadas de 2012 a junho de 2022, têm o rótulo de monocrática, e as
+    210 examinadas eram acórdãos. Sem as monocráticas, elas também saem, e a
+    busca que alcança esse período no 2º grau emite um
+    `AcordaosDoSajForaWarning` (subclasse de `UserWarning`, em
+    `juscraper.courts.tjba.exceptions`).
+  - **Para ter todos os acórdãos**, junte duas buscas. As monocráticas do PJe
+    vêm sem `hash`, e as decisões do SAJ, com ele:
+
+    ```python
+    acordaos = tjba.cjsg("dano moral", tipo_decisoes_monocraticas=False)
+    rotuladas = tjba.cjsg("dano moral", tipo_acordaos=False, data_publicacao_fim="2022-06-30")
+    todos = pd.concat([acordaos, rotuladas[rotuladas["hash"].notna()]])
+    ```
+
+  - **Com termo de busca, o padrão não traz as monocráticas do PJe**, só as
+    decisões do SAJ. Para tê-las, busque com `tipo_acordaos=False`. Os
+    números estão em [Condutas dos sistemas](condutas-dos-sistemas.md).
 - **A mesma decisão duas vezes, e outra faltando.** O portal desempata de
   um jeito diferente a cada pedido as decisões publicadas no mesmo dia, e
   não aceita outra ordenação além de `dataPublicacao` e `relevancia`. A
@@ -2626,14 +2654,46 @@ aviso.
   - Uma coleta completa (`paginas=None`) tira as linhas repetidas (`hash`,
     `processo`, `data_publicacao` e `orgao_julgador_id` identificam uma
     decisão) e pede de novo as páginas de cada janela, até quatro passadas
-    a mais, até as decisões distintas somarem o total da janela. Duas
-    passadas seguidas sem nada novo param o processo, e um `UserWarning` diz
-    quantas decisões o portal nunca entregou (em 14/03/2024, ele informa
-    1.020 e entrega 1.016).
+    a mais, até as decisões distintas e as cópias da mesma página somarem o
+    total da janela. Duas passadas seguidas sem nada novo param o processo, e
+    um `DecisoesNaoServidasWarning` diz quantos resultados do total ficaram
+    sem explicação: cópias separadas em páginas diferentes ou decisões que
+    ficaram de fora.
   - Com `paginas=` explícito, as linhas ficam como foram entregues, e um
-    `DecisoesRepetidasWarning` (uma subclasse de `UserWarning` em
-    `juscraper.courts.tjba.exceptions`) dá o número de linhas repetidas.
-  - Mais em `docs/condutas-dos-sistemas.md`.
+    `DecisoesRepetidasWarning` conta à parte as repetidas na mesma página, que
+    são cópias, e as repetidas em outra página, que podem ter tomado o lugar
+    de outra decisão. Os dois avisos são subclasses de `UserWarning`, em
+    `juscraper.courts.tjba.exceptions`.
+- **O total do portal conta decisões em dobro.** De 2015 a 2023, o portal
+  guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
+  14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
+  sai sem as cópias, e não pelo total do portal.
+  - **Nesses anos, use `tamanho_pagina=1000` na coleta completa.** Com 10 por
+    página, o padrão, as duas cópias caem em páginas diferentes e parecem troca
+    de ordem: a coleta sai certa, mas pede cada página três vezes e termina com
+    o aviso. Numa página grande, as cópias são reconhecidas:
+
+    ```python
+    df = tjba.cjsg(
+        "", data_publicacao_inicio="14/03/2018", data_publicacao_fim="14/03/2018", tamanho_pagina=2000
+    )
+    ```
+
+  - Limite conhecido: na tabela lida de uma pasta de `retomada`, o aviso não
+    separa as cópias, porque a pasta não guarda a página de cada linha.
+  - Limite conhecido: duas decisões do mesmo processo, dia e órgão podem ter o
+    mesmo `hash` e textos diferentes (um caso achado, no SAJ, em 15/03/2016).
+    A coleta completa fica com a primeira, sem aviso; com `paginas=`, vêm as duas.
+  - Mais em [Condutas dos sistemas](condutas-dos-sistemas.md).
+
+### STF `listar_decisoes`
+
+- **O texto dos acórdãos vem por padrão.** Com `base="acordaos"`, a coluna
+  `inteiro_teor` traz o texto inteiro. `incluir_inteiro_teor=False` o deixa de
+  fora, com os mesmos pedidos e respostas cerca de seis vezes menores. Quase
+  todos os julgados até 2011 vêm sem ele, com `None`. O das monocráticas já vem
+  em `decisao_texto`, e com `base="decisoes"` o parâmetro não muda nada (ver a
+  [página do STF](stf.md)).
 
 ### TJPR `cjsg`
 
