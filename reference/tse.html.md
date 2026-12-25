@@ -102,13 +102,21 @@ explícitas, as páginas vêm como a API as serviu.
 * **Retorna:**
   Uma linha por decisão. `processo` é o número único (CNJ) e,
   : nas decisões antigas sem ele, o número que o portal mostra;
-    `ementa` e `decisao` vêm em texto; `relator` junta os
-    nomes de `relatores` com `competencia` de relator, e
+    `ementa` e `decisao` vêm em texto. Nas decisões
+    monocráticas e nas sentenças, `decisao` é o texto inteiro,
+    repetido em `inteiro_teor`. Nos acórdãos, nas resoluções e nas decisões
+    sem resolução, é só o resultado do julgamento, e o texto inteiro
+    está no PDF; `inteiro_teor` sai vazio.
+    Sem `tipo_decisao`, a busca segue o padrão do portal e deixa de
+    fora as monocráticas e as sentenças. `relator` junta os nomes
+    de `relatores` com `competencia` de relator, e
     `data_publicacao` é a da primeira publicação; `assunto`
     junta os nomes da lista `assuntos` da API. As demais
     chaves da API saem com o nome dela (`siglaClasse`,
     `siglaTribunalJE`, `partes`, `publicacoes`…).
-    `codigo_decisao` baixa o PDF em [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor).
+    `codigo_decisao` baixa o PDF em [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor), e
+    `temInteiroTeorPDF` (`"true"` ou `"false"`) diz se há um;
+    [`baixar_inteiros_teores()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) recebe a tabela inteira.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -256,7 +264,7 @@ arquivo que não começa assim é baixado outra vez.
 
 #### baixar_inteiros_teores(codigos_decisao, diretorio=None, `*`, retomada=None)
 
-Baixa o PDF do inteiro teor de várias decisões, uma linha por código.
+Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.
 
 Chama [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor) para cada código, na ordem da
 entrada (10 s por decisão no default). A falha de uma decisão não
@@ -265,28 +273,36 @@ o erro ao gravar um PDF, encerram o lote, e as linhas seguintes saem com
 o mesmo motivo, sem pedido.
 
 * **Parâmetros:**
-  * **codigos_decisao** ([*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*float*](https://docs.python.org/3/builtins/functions.html#float) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Códigos, como em [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor), numa
-    lista ou coluna de DataFrame. O repetido, como o que já está em
-    `diretorio`, sai com o caminho, sem pedido.
+  * **codigos_decisao** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*float*](https://docs.python.org/3/builtins/functions.html#float) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – O DataFrame do [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg) (ou outro com a coluna
+    `codigo_decisao`), ou os códigos, como em
+    [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor), numa lista ou coluna. O repetido,
+    como o que já está em `diretorio`, sai com o caminho, sem
+    pedido. No DataFrame, a linha com `temInteiroTeorPDF` falso
+    (o das monocráticas e das sentenças, cujo texto já vem na busca)
+    sai `nao_encontrado`, sem pedido; sem a coluna, ou com a
+    célula vazia, a decisão é pedida.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino, como em [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Repetir a chamada com a mesma
     lista e a mesma pasta baixa só as linhas que faltam, que
     falharam por motivo passageiro ou cujo PDF não está mais no
     caminho gravado; a tabela devolvida é a da pasta.
 * **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `codigos_decisao` é um código só, a tabela inteira
-        (passe a coluna), um dicionário ou outro valor que não é coleção.
-  * **pydantic.ValidationError** – `diretorio` ou `retomada` de tipo
-        errado; nada é pedido.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `codigos_decisao` é um código só, um dicionário ou
+        outro valor que não é coleção.
+  * **pydantic.ValidationError** – DataFrame sem `codigo_decisao`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
   * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` com outra lista, antes
         do pedido.
 * **Avisos:**
-  **\`\`UserWarning\`\`** – Ao fim do lote, com as falhas.
+  **\`\`UserWarning\`\`** – Ao fim do lote, com as falhas; as decisões sem PDF
+  vêm num aviso à parte.
 * **Retorna:**
-  Uma linha por código, com `codigo_decisao` como veio na entrada
-  : (inclusive o `float` de CSV e a célula vazia),
+  As linhas do DataFrame, com todas as colunas dele, ou uma linha por
+  : código da lista, com `codigo_decisao` como veio na entrada
+    (inclusive o `float` de CSV e a célula vazia). A elas se somam
     `caminho_inteiro_teor` (`None` na falha) e `motivo_falha`:
-    `nao_pdf` (resposta sem PDF),
+    `nao_encontrado` (a busca marca a decisão como sem PDF, sem
+    pedido), `nao_pdf` (resposta sem PDF),
     `limite_de_requisicoes` (basta pedir de novo),
     `entrada_invalida` (código inválido ou célula vazia, sem
     pedido), `erro_de_gravacao` ou um motivo de rede de
@@ -300,6 +316,8 @@ o mesmo motivo, sem pedido.
 >>> import juscraper as jus
 >>> tse = jus.scraper("tse")
 >>> baixados = tse.baixar_inteiros_teores([2972172, 3522031])
+>>> df = tse.cjsg("propaganda antecipada", paginas=1, tamanho_pagina=10)
+>>> df = tse.baixar_inteiros_teores(df, diretorio="tse")
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -403,12 +421,13 @@ Base: `DiretorioMixin`, `RetomadaMixin`
 
 Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
-#### *field* codigos_decisao *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], IdsDoLote([int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [float](https://docs.python.org/3/builtins/functions.html#float) | [str](https://docs.python.org/3/builtins/stdtypes.html#str), recusa=Recusa('codigos_decisao deve ser uma coleção de códigos', coluna='codigo_decisao', dica=\_dica_do_codigo_solto), id_solto=False)]* *[Required]*
+#### *field* codigos_decisao *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], IdsDoLote([int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [float](https://docs.python.org/3/builtins/functions.html#float) | [str](https://docs.python.org/3/builtins/stdtypes.html#str), recusa=Recusa('codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos', coluna='codigo_decisao', dica=\_dica_do_codigo_solto), id_solto=False, tabela=\_codigos_da_tabela)]* *[Required]*
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f00fcec7d80>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f0c2a8d3f60>)
   - **id_solto** = False
+  - **tabela** = <function \_codigos_da_tabela at 0x7f0c2a71c860>
 
 #### model_post_init(context, `/`)
 
@@ -439,7 +458,7 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f00fd9d1080>
+  - **func** = <function \_sem_item_vazio at 0x7f0c2b3dd080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
@@ -453,7 +472,7 @@ Cada página pede um token do captcha; `None` usa o padrão.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
+  - **func** = <function \_reject_bool at 0x7f0c2b3dd1c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

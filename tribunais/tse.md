@@ -18,7 +18,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 |---------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | [`cjsg`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.cjsg)                                     | Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`. |
 | [`baixar_inteiro_teor`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.                |
-| [`baixar_inteiros_teores`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de várias decisões, uma linha por código.          |
+| [`baixar_inteiros_teores`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.         |
 
 ## O site que o juscraper consulta
 

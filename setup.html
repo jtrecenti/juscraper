@@ -955,14 +955,22 @@ duas vezes na mesma página, com <code class="docutils literal notranslate"><spa
 perfil <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de <code class="docutils literal notranslate"><span class="pre">politica=</span></code> (três tentativas por padrão); se persiste, a coleta
 para com <code class="docutils literal notranslate"><span class="pre">ServidorDaBuscaError</span></code>. Nos três casos, espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
 resultados de uma busca; para ir além, divida a busca por data.</p>
+<p>Sem <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, a busca traz os tipos que o formulário marca por padrão:
+acórdãos, resoluções e decisões sem resolução. As decisões monocráticas e as
+sentenças só vêm quando pedidas (<code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;Decisão</span> <span class="pre">monocrática&quot;</span></code>). Nesses
+dois tipos, a busca já traz o texto inteiro, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code> e em
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; nos três tipos do padrão, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o resultado do
+julgamento, e o texto inteiro está no PDF.</p>
 <p>O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:
 <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tres&quot;</span></code> busca nos 27 TREs juntos, e <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tre-sp&quot;</span></code>, num só.</p>
 <p>Sem CAPTCHA, o raspador cobre também:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor(codigo_decisao)</span></code>, que baixa o PDF de uma decisão a partir
 do seu código (a coluna <code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), do TSE ou de um TRE;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores(codigos_decisao)</span></code>, que faz o mesmo para vários
-códigos;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores(codigos_decisao)</span></code>, que faz o mesmo para o DataFrame
+do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> ou para uma lista de códigos. No DataFrame, as decisões que a busca
+marca como sem PDF (<code class="docutils literal notranslate"><span class="pre">temInteiroTeorPDF</span></code> falso) saem com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>
+<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, sem pedido;</p></li>
 <li><p>as listas de opções do formulário de busca (<code class="docutils literal notranslate"><span class="pre">listar_classes</span></code>,
 <code class="docutils literal notranslate"><span class="pre">listar_relatores</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_eleicoes</span></code> e <code class="docutils literal notranslate"><span class="pre">listar_normas</span></code>), que aceitam
 <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tre-sp&quot;</span></code> (ou <code class="docutils literal notranslate"><span class="pre">&quot;tres&quot;</span></code>, para os 27 juntos).</p></li>

@@ -587,7 +587,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f00fd9d3a60>
+  - **item** = <function \_sem_celula_vazia at 0x7f0c2b3dfa60>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -631,7 +631,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f00fd9d11c0>
+  - **func** = <function \_reject_bool at 0x7f0c2b3dd1c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

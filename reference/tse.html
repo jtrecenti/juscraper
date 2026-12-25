@@ -581,13 +581,21 @@ das passadas extras, ainda faltam decisões do total informado.</p>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o número único (CNJ) e,</dt><dd><p>nas decisões antigas sem ele, o número que o portal mostra;
-<code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">decisao</span></code> vêm em texto; <code class="docutils literal notranslate"><span class="pre">relator</span></code> junta os
-nomes de <code class="docutils literal notranslate"><span class="pre">relatores</span></code> com <code class="docutils literal notranslate"><span class="pre">competencia</span></code> de relator, e
+<code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">decisao</span></code> vêm em texto. Nas decisões
+monocráticas e nas sentenças, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é o texto inteiro,
+repetido em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>. Nos acórdãos, nas resoluções e nas decisões
+sem resolução, é só o resultado do julgamento, e o texto inteiro
+está no PDF; <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> sai vazio.
+Sem <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, a busca segue o padrão do portal e deixa de
+fora as monocráticas e as sentenças. <code class="docutils literal notranslate"><span class="pre">relator</span></code> junta os nomes
+de <code class="docutils literal notranslate"><span class="pre">relatores</span></code> com <code class="docutils literal notranslate"><span class="pre">competencia</span></code> de relator, e
 <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> é a da primeira publicação; <code class="docutils literal notranslate"><span class="pre">assunto</span></code>
 junta os nomes da lista <code class="docutils literal notranslate"><span class="pre">assuntos</span></code> da API. As demais
 chaves da API saem com o nome dela (<code class="docutils literal notranslate"><span class="pre">siglaClasse</span></code>,
 <code class="docutils literal notranslate"><span class="pre">siglaTribunalJE</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code>, <code class="docutils literal notranslate"><span class="pre">publicacoes</span></code>…).
-<code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> baixa o PDF em <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor" title="juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a>.</p>
+<code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> baixa o PDF em <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor" title="juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a>, e
+<code class="docutils literal notranslate"><span class="pre">temInteiroTeorPDF</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;true&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;false&quot;</span></code>) diz se há um;
+<a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores" title="juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiros_teores()</span></code></a> recebe a tabela inteira.</p>
 </dd>
 </dl>
 </p>
@@ -778,7 +786,7 @@ PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;di
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores">
 <span class="sig-name descname"><span class="pre">baixar_inteiros_teores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">codigos_decisao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do inteiro teor de várias decisões, uma linha por código.</p>
+<dd><p>Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.</p>
 <p>Chama <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor" title="juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a> para cada código, na ordem da
 entrada (10 s por decisão no default). A falha de uma decisão não
 interrompe o lote; duas recusas seguidas por excesso de requisições, ou
@@ -787,9 +795,14 @@ o mesmo motivo, sem pedido.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>codigos_decisao</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(em Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Códigos, como em <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor" title="juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a>, numa
-lista ou coluna de DataFrame. O repetido, como o que já está em
-<code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, sai com o caminho, sem pedido.</p></li>
+<li><p><strong>codigos_decisao</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(em Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – O DataFrame do <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.cjsg" title="juscraper.courts.tse.client.TSEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> (ou outro com a coluna
+<code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code>), ou os códigos, como em
+<a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor" title="juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a>, numa lista ou coluna. O repetido,
+como o que já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, sai com o caminho, sem
+pedido. No DataFrame, a linha com <code class="docutils literal notranslate"><span class="pre">temInteiroTeorPDF</span></code> falso
+(o das monocráticas e das sentenças, cujo texto já vem na busca)
+sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, sem pedido; sem a coluna, ou com a
+célula vazia, a decisão é pedida.</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino, como em <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor" title="juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável. Repetir a chamada com a mesma
 lista e a mesma pasta baixa só as linhas que faltam, que
@@ -799,22 +812,25 @@ caminho gravado; a tabela devolvida é a da pasta.</p></li>
 </dd>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">codigos_decisao</span></code> é um código só, a tabela inteira
-    (passe a coluna), um dicionário ou outro valor que não é coleção.</p></li>
-<li><p><strong>pydantic.ValidationError</strong> – <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de tipo
-    errado; nada é pedido.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">codigos_decisao</span></code> é um código só, um dicionário ou
+    outro valor que não é coleção.</p></li>
+<li><p><strong>pydantic.ValidationError</strong> – DataFrame sem <code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code>, ou
+    <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de tipo errado; nada é pedido.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> com outra lista, antes
     do pedido.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Avisos<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>``UserWarning``</strong> – Ao fim do lote, com as falhas.</p>
+<dd class="field-odd"><p><strong>``UserWarning``</strong> – Ao fim do lote, com as falhas; as decisões sem PDF
+vêm num aviso à parte.</p>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por código, com <code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> como veio na entrada</dt><dd><p>(inclusive o <code class="docutils literal notranslate"><span class="pre">float</span></code> de CSV e a célula vazia),
+<dt>As linhas do DataFrame, com todas as colunas dele, ou uma linha por</dt><dd><p>código da lista, com <code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> como veio na entrada
+(inclusive o <code class="docutils literal notranslate"><span class="pre">float</span></code> de CSV e a célula vazia). A elas se somam
 <code class="docutils literal notranslate"><span class="pre">caminho_inteiro_teor</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na falha) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>:
-<code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code> (resposta sem PDF),
+<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> (a busca marca a decisão como sem PDF, sem
+pedido), <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code> (resposta sem PDF),
 <code class="docutils literal notranslate"><span class="pre">limite_de_requisicoes</span></code> (basta pedir de novo),
 <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> (código inválido ou célula vazia, sem
 pedido), <code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> ou um motivo de rede de
@@ -831,6 +847,8 @@ pedido), <code class="docutils literal notranslate"><span class="pre">erro_de_gr
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tse</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tse"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">baixados</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">baixar_inteiros_teores</span><span class="p">([</span><span class="mi">2972172</span><span class="p">,</span> <span class="mi">3522031</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"propaganda antecipada"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tamanho_pagina</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">baixar_inteiros_teores</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"tse"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -961,13 +979,14 @@ uma pasta temporária é criada no primeiro uso.</p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TSEScraper.baixar_inteiros_teores()</span></code>.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">codigos_decisao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">IdsDoLote</span><span class="p"><span class="pre">(</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">np.integer</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><span class="pre">float</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">recusa</span></span><span class="o"><span class="pre">=</span></span><span class="pre">Recusa</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'codigos_decisao</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">de</span> <span class="pre">códigos'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">coluna</span></span><span class="o"><span class="pre">=</span></span><span class="s"><span class="pre">'codigo_decisao'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">dica</span></span><span class="o"><span class="pre">=</span></span><span class="pre">_dica_do_codigo_solto</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">id_solto</span></span><span class="o"><span class="pre">=</span></span><span class="k"><span class="pre">False</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao" title="Link para esta definição">¶</a></dt>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">codigos_decisao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">IdsDoLote</span><span class="p"><span class="pre">(</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">np.integer</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><span class="pre">float</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">recusa</span></span><span class="o"><span class="pre">=</span></span><span class="pre">Recusa</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'codigos_decisao</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">o</span> <span class="pre">DataFrame</span> <span class="pre">do</span> <span class="pre">cjsg</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">de</span> <span class="pre">códigos'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">coluna</span></span><span class="o"><span class="pre">=</span></span><span class="s"><span class="pre">'codigo_decisao'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">dica</span></span><span class="o"><span class="pre">=</span></span><span class="pre">_dica_do_codigo_solto</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">id_solto</span></span><span class="o"><span class="pre">=</span></span><span class="k"><span class="pre">False</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">tabela</span></span><span class="o"><span class="pre">=</span></span><span class="pre">_codigos_da_tabela</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao" title="Link para esta definição">¶</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = int | numpy.integer | float | str</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7fdd6e9d1ee0&gt;)</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7faa7bcb6200&gt;)</p></li>
 <li><p><strong>id_solto</strong> = False</p></li>
+<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7faa7bcb6ac0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1016,7 +1035,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fdd6f416b60&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7faa7cdfeb60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1038,7 +1057,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 250</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fdd6f416ca0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7faa7cdfeca0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

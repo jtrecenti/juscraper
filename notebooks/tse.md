@@ -39,7 +39,7 @@ df[["processo", "classe", "relator", "data_julgamento", "codigo_decisao"]].head(
 ```
 
 ```myst-ansi
-(100, 56)
+(100, 57)
 ```
 
 A coluna `codigo_decisao` é o código que `baixar_inteiro_teor` recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (`siglaTribunalJE`, `partes`, `publicacoes`…).
@@ -55,12 +55,12 @@ df_tre_sp[["processo", "classe", "siglaTribunalJE", "data_julgamento"]].head()
 ```
 
 ```myst-ansi
-(100, 56)
+(100, 57)
 ```
 
 ### Filtros
 
-Os filtros são argumentos nomeados. `data_julgamento_inicio` e `data_julgamento_fim` limitam a data do julgamento (há também `data_publicacao_*`). `tipo_decisao` escolhe os tipos de decisão; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças.
+Os filtros são argumentos nomeados. `data_julgamento_inicio` e `data_julgamento_fim` limitam a data do julgamento (há também `data_publicacao_*`). `tipo_decisao` escolhe os tipos de decisão; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças. Nesses dois tipos, a busca já traz o texto inteiro, em `decisao` e em `inteiro_teor`; nos acórdãos, `decisao` é só o resultado do julgamento, e o texto inteiro está no PDF.
 
 ```ipython3
 df_filtro = tse.cjsg(
@@ -76,7 +76,7 @@ print(df_filtro["data_julgamento"].min(), "a", df_filtro["data_julgamento"].max(
 ```
 
 ```myst-ansi
-(100, 56)
+(100, 57)
 {'Decisão monocrática': 100}
 2025-05-27 a 2025-06-30
 ```
@@ -180,7 +180,7 @@ InteiroTeorIndisponivelError - Decisão 1: o TSE respondeu 'text/plain;charset=U
 
 ### Várias decisões de uma vez
 
-`baixar_inteiros_teores` recebe uma coleção de códigos e devolve uma linha por código: `caminho_inteiro_teor`, com o caminho do PDF, e `motivo_falha`, com o motivo quando o download falhou (`nao_pdf` para uma resposta sem PDF, como a de um código que não existe; `limite_de_requisicoes` quando o serviço recusou o pedido). Uma falha não interrompe o lote, e todas as falhas vêm num único `UserWarning` (um aviso do Python) no fim. As chamadas mantêm `sleep_time` entre si, e por isso a célula abaixo leva cerca de 30 s. O código `3419640` é uma decisão do TRE-RS: o serviço de inteiro teor é o mesmo para o TSE e para os TREs.
+`baixar_inteiros_teores` recebe o DataFrame do `cjsg` (`tse.baixar_inteiros_teores(df)`) ou uma coleção de códigos e devolve uma linha por decisão: `caminho_inteiro_teor`, com o caminho do PDF, e `motivo_falha`, com o motivo quando o download falhou (`nao_pdf` para uma resposta sem PDF, como a de um código que não existe; `limite_de_requisicoes` quando o serviço recusou o pedido; `nao_encontrado` para a linha do `cjsg` que a busca marca como sem PDF, como as decisões monocráticas e as sentenças, que nem chega a ser pedida). Uma falha não interrompe o lote, e todas as falhas vêm num único `UserWarning` (um aviso do Python) no fim. As chamadas mantêm `sleep_time` entre si, e por isso a célula abaixo leva cerca de 30 s. O código `3419640` é uma decisão do TRE-RS: o serviço de inteiro teor é o mesmo para o TSE e para os TREs.
 
 ```ipython3
 import warnings
