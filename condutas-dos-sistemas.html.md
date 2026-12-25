@@ -700,6 +700,16 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 *Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper consulta os dois graus no TJSP e diz em `fonte` de qual consulta veio cada resposta; `sem_vinculo` vale só para ela.
 
+### O processo ligado que nem sempre aparece como ligado
+
+**O que o sistema faz.** O PJe tem um campo “Processo referência”, em que os embargos à execução ou o cumprimento de sentença trazem o número do processo principal. A consulta pública do TRF5 e do TJPE também permite buscar por esse campo, e assim achar o que saiu de um processo. Só que o campo fica vazio em parte dos processos, e a busca mostra no máximo 30, sem segunda página. No TRF5, ela às vezes conta mais processos do que mostra.
+
+**Por que passa despercebido.** O campo vazio não aparece na página, como se o processo não tivesse principal. A busca que parou em 30 avisa no alto que “somente os 30 primeiros serão exibidos”, mas a contagem embaixo diz “30 resultados encontrados”, e nada informa o total. Quem lê só a tabela toma 30 pelo total.
+
+**O efeito na pesquisa.** Contar embargos ou cumprimentos por esse caminho dá um número menor do que o real, e a diferença é maior nas ações coletivas, que geram muitos cumprimentos. Em 25/12/2026, três de quatro embargos à execução fiscal do TRF5 não traziam o campo. No TJPE, dois processos com muitos cumprimentos deram exatamente 30 cada um. No TRF5, uma busca contava 30 processos e outra 18, e cada uma mostrava um só; não descobrimos o motivo.
+
+*Fonte:* [issue #1389](https://github.com/jtrecenti/juscraper/issues/1389). O `vinculos` do juscraper nunca registra “sem vínculo” nesses tribunais, e avisa quando a busca não mostrou tudo.
+
 ### A ligação que só um dos processos mostra
 
 **O que o sistema faz.** No eproc do TRF6, a página do processo de 1º grau pode trazer a lista “Processos relacionados”. Quando não há nada a listar, essa parte some da página, sem nenhum aviso. E a ligação pode aparecer num processo e faltar no outro: em 25/12/2026, o 1005229-55.2023.4.06.3801 listava o 1002345-87.2022.4.06.3801 como “Dependente”, e a página deste não listava processo nenhum.

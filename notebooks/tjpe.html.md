@@ -7,6 +7,7 @@ Raspador da busca de jurisprudência do TJPE (+Jurisprudência, `consultajurispr
 | `cjsg`           | Sim          |
 | `cpopg`          | Sim          |
 | `cposg`          | Não          |
+| `vinculos`       | Sim          |
 
 ## Busca básica
 

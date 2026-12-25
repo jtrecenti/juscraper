@@ -1,6 +1,6 @@
 # TRF5: Tribunal Regional Federal da 5ª Região
 
-O que o juscraper coleta do TRF5: processo de 1ª instância. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TRF5: processo de 1ª instância e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,9 +14,10 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                | O que faz                                                 |
-|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
-| [`cpopg`](../reference/trf5.html.md#juscraper.courts.trf5.client.TRF5Scraper.cpopg) | Consulta processos de 1º grau na consulta pública do PJe. |
+| Método                                                                                                      | O que faz                                                                                            |
+|-------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`cpopg`](../reference/trf5.html.md#juscraper.courts.trf5.client.TRF5Scraper.cpopg)       | Consulta processos de 1º grau na consulta pública do PJe.                                            |
+| [`vinculos`](../reference/trf5.html.md#juscraper.courts.trf5.client.TRF5Scraper.vinculos) | Lista os processos ligados a cada número pelo campo “Processo referência” do PJe, nos dois sentidos. |
 
 ## O site que o juscraper consulta
 

@@ -637,44 +637,6 @@ o parser recusa vira linha só com <code class="docutils literal notranslate"><s
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjpe.client.TJPEScraper.cjsg_download">
-<span class="sig-name descname"><span class="pre">cjsg_download</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg_download" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa os resultados brutos da pesquisa de jurisprudência.</p>
-<p>Aceita os mesmos parâmetros de <a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg" title="juscraper.courts.tjpe.client.TJPEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>; veja lá a lista completa.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca.</p></li>
-<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas a baixar. Com <code class="docutils literal notranslate"><span class="pre">None</span></code>, baixa todas.</p></li>
-<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Filtros do tribunal, descritos em <a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg" title="juscraper.courts.tjpe.client.TJPEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
-<li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p><dl class="simple">
-<dt>Lista de respostas do portal ou, com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o caminho da</dt><dd><p>pasta da coleta. <a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg_parse" title="juscraper.courts.tjpe.client.TJPEScraper.cjsg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_parse()</span></code></a> aceita os dois formatos.</p>
-</dd>
-</dl>
-</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)">list</a> | <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjba</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjba"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">paginas</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">cjsg_download</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjpe.client.TJPEScraper.cpopg">
 <span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_pecas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpe.client.TJPEScraper.cpopg" title="Link para esta definição">¶</a></dt>
 <dd><p>Consulta processos de 1º grau na consulta pública do PJe do TJPE.</p>
@@ -735,12 +697,105 @@ lote: a linha bloqueada e as seguintes saem
 </div>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjpe.client.TJPEScraper.cjsg_download">
+<span class="sig-name descname"><span class="pre">cjsg_download</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg_download" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa os resultados brutos da pesquisa de jurisprudência.</p>
+<p>Aceita os mesmos parâmetros de <a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg" title="juscraper.courts.tjpe.client.TJPEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>; veja lá a lista completa.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca.</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas a baixar. Com <code class="docutils literal notranslate"><span class="pre">None</span></code>, baixa todas.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Filtros do tribunal, descritos em <a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg" title="juscraper.courts.tjpe.client.TJPEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
+<li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>Lista de respostas do portal ou, com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o caminho da</dt><dd><p>pasta da coleta. <a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg_parse" title="juscraper.courts.tjpe.client.TJPEScraper.cjsg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_parse()</span></code></a> aceita os dois formatos.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)">list</a> | <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjba</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjba"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">paginas</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">cjsg_download</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="juscraper.courts.tjpe.client.TJPEScraper.intervalo_entre_pedidos">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.courts.tjpe.client.TJPEScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
 <dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
 <p>Um por instância, compartilhado entre threads; usado em
 <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjpe.client.TJPEScraper.vinculos">
+<span class="sig-name descname"><span class="pre">vinculos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpe.client.TJPEScraper.vinculos" title="Link para esta definição">¶</a></dt>
+<dd><p>Lista os processos ligados a cada número pelo campo “Processo referência” do PJe de 1º grau.</p>
+<p>É o fluxo do TRF5
+(<code class="xref py py-meth docutils literal notranslate"><span class="pre">juscraper.courts._trf.base.TRFConsultaScraper.vinculos()</span></code>): o
+detalhe do derivado leva ao principal, e a busca pelo campo, do
+principal aos derivados. A apelação e o agravo de instrumento, que
+ficam no 2º grau, não aparecem.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>processos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(em Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Número CNJ ou coleção deles, com ou sem máscara.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável, como no <a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cpopg" title="juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por vínculo, com <code class="docutils literal notranslate"><span class="pre">situacao</span></code>, <code class="docutils literal notranslate"><span class="pre">sentido</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo_vinculado</span></code>, <code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>,
+<code class="docutils literal notranslate"><span class="pre">relacao</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, como no TRF5; todo número
+pedido aparece. <code class="docutils literal notranslate"><span class="pre">situacao</span></code> nunca é <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>, porque
+parte dos derivados não preenche o campo.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">processos</span></code> não é texto nem coleção, ou é a
+    tabela inteira, um dicionário ou <code class="docutils literal notranslate"><span class="pre">bytes</span></code>.</p></li>
+<li><p><strong>pydantic.ValidationError</strong> – Quando o número solto é inválido.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">retomada</span></code> guarda outra busca.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, quando a coleta para com
+    números sem consulta; <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> traz a tabela da pasta.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – O WAF desafiou e o Playwright não está instalado.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Avisos<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>``UserWarning``</strong> – a busca não mostrou todos os derivados. Ela para em
+30 processos, sem paginador; o número sai também com uma linha
+<code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>, sem <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>.</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjpe</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjpe"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpe</span><span class="o">.</span><span class="n">vinculos</span><span class="p">(</span><span class="s2">"0000700-22.2024.8.17.3320"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span><span class="p">[[</span><span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">]]</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py method">
@@ -858,6 +913,54 @@ decisões), em <code class="docutils literal notranslate"><span class="pre">data
 <section id="schemas-de-entrada">
 <h2>Schemas de entrada<a class="headerlink" href="#schemas-de-entrada" title="Link para este cabeçalho">¶</a></h2>
 <p>Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.</p>
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.schemas.consulta.</span></span><span class="sig-name descname"><span class="pre">InputVinculos</span></span></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos()</span></code> e do <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> dos demais.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">processos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">replace</span><span class="p"><span class="pre">(</span></span><span class="pre">IDS_CNJ_DO_LOTE</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">recusa</span></span><span class="o"><span class="pre">=</span></span><span class="pre">Recusa</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'processos</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">um</span> <span class="pre">número</span> <span class="pre">CNJ</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">deles'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">coluna</span></span><span class="o"><span class="pre">=</span></span><span class="s"><span class="pre">'id_cnj'</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">NumeroDeProcessoConferido</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">ImpressaoNaIdentidade</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"> <span class="pre">[Required]</span></span></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
+<li><p><strong>id_solto</strong> = True</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f00d1a3e020&gt;</p></li>
+<li><p><strong>digitos</strong> = (20,)</p></li>
+<li><p><strong>na_lista</strong> = False</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span></dt>
+<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
+<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
+<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+</dd></dl>
+
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.tjpe.schemas.InputCJSGTJPE">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjpe.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGTJPE</span></span><a class="headerlink" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE" title="Link para esta definição">¶</a></dt>
@@ -1010,9 +1113,10 @@ decisões), em <code class="docutils literal notranslate"><span class="pre">data
 <li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.set_download_path()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cpopg_download"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.cpopg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cpopg_parse"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.cpopg_parse()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.cpopg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.intervalo_entre_pedidos</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.vinculos"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.vinculos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJPEScraper.cjsg()</span></code></a></li>
 </ul>

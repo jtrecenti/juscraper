@@ -8,6 +8,7 @@ Consulta processual pública (`cpopg`) da Justiça Federal da 5ª Região (AL, C
 | cposg            | Não          |
 | cjsg             | Não          |
 | cjpg             | Não          |
+| vinculos         | Sim          |
 
 ## Consulta de um processo
 

@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/trf1.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TRF1: processo de 1ª instância e processo de 2ª instância. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador: O que dá ..." />
-<meta name="description" content="O que o juscraper coleta do TRF1: processo de 1ª instância e processo de 2ª instância. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador: O que dá ..." />
+<meta property="og:description" content="O que o juscraper coleta do TRF1: processo de 1ª instância, processo de 2ª instância e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resul..." />
+<meta name="description" content="O que o juscraper coleta do TRF1: processo de 1ª instância, processo de 2ª instância e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resul..." />
 
 <link rel="alternate" type="text/markdown" href="trf1.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TRF1: Tribunal Regional Federal da 1ª Região" href="../notebooks/trf1.html"><link rel="prev" title="TJTO: Tribunal de Justiça do Estado do Tocantins" href="../notebooks/tjto.html">
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="trf1-tribunal-regional-federal-da-1a-regiao">
 <h1>TRF1: Tribunal Regional Federal da 1ª Região<a class="headerlink" href="#trf1-tribunal-regional-federal-da-1a-regiao" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TRF1: processo de 1ª instância e processo de 2ª instância. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TRF1: processo de 1ª instância, processo de 2ª instância e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">trf1</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"trf1"</span><span class="p">)</span>
@@ -478,11 +478,13 @@
     direction LR
     M_cpopg[&quot;&lt;b&gt;cpopg&lt;/b&gt;&lt;br/&gt;Processo de 1ª instância&quot;]
     M_cposg[&quot;&lt;b&gt;cposg&lt;/b&gt;&lt;br/&gt;Processo de 2ª instância&quot;]
+    M_vinculos[&quot;&lt;b&gt;vinculos&lt;/b&gt;&lt;br/&gt;Processos ligados (recursos, cumprimentos de sentença)&quot;]
   end
   S --&gt; G_processo
   G_processo --&gt; O_processo[/&quot;Tabela com os dados dos processos&quot;/]
   click M_cpopg &quot;../reference/trf1.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg&quot; &quot;Abrir cpopg na referência&quot;
   click M_cposg &quot;../reference/trf1.html#juscraper.courts.trf1.client.TRF1Scraper.cposg&quot; &quot;Abrir cposg na referência&quot;
+  click M_vinculos &quot;../reference/trf1.html#juscraper.courts.trf1.client.TRF1Scraper.vinculos&quot; &quot;Abrir vinculos na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -496,6 +498,9 @@
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/trf1.html#juscraper.courts.trf1.client.TRF1Scraper.cposg" title="juscraper.courts.trf1.client.TRF1Scraper.cposg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cposg</span></code></a></p></td>
 <td><p>Consulta processos de 2º grau na consulta pública do PJe.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/trf1.html#juscraper.courts.trf1.client.TRF1Scraper.vinculos" title="juscraper.courts.trf1.client.TRF1Scraper.vinculos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos</span></code></a></p></td>
+<td><p>Lista os processos ligados a cada número: o recurso com o mesmo número e o processo principal.</p></td>
 </tr>
 </tbody>
 </table>

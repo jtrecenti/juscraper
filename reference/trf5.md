@@ -163,9 +163,94 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
+#### vinculos(processos, `*`, retomada=None)
+
+Lista os processos ligados a cada número pelo campo “Processo referência” do PJe, nos dois sentidos.
+
+O detalhe do derivado (embargos à execução, cumprimento de sentença)
+mostra o número do principal, e a busca por esse campo lista os
+derivados do número pedido. Só o 1º grau é consultado: a apelação e o
+agravo de instrumento não aparecem. Nada é inferido por partes ou
+assunto. São os pedidos do [`cpopg()`](#juscraper.courts.trf5.client.TRF5Scraper.cpopg) sem as páginas extras das
+tabelas, e mais um por número.
+
+* **Parâmetros:**
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, com ou sem máscara.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, como no [`cpopg()`](#juscraper.courts.trf5.client.TRF5Scraper.cpopg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `processos` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * **pydantic.ValidationError** – Quando o número solto é inválido, antes
+        de qualquer pedido.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
+        corrompida, tem arquivos alheios ou é usada por outra
+        execução. Subclasse de `ValueError`.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
+        números sem consulta; `.resultado` traz a tabela da pasta.
+* **Retorna:**
+  Uma linha por vínculo, com `fonte` `cpopg`; o número sem vínculo
+  : a mostrar sai numa linha só, e todo número pedido aparece.
+    `situacao` é `vinculado` ou `nao_informado`; nunca
+    `sem_vinculo`, porque parte dos derivados não preenche o
+    campo. `motivo_falha` diz por que a consulta não respondeu e
+    fica vazio quando ela respondeu sem vínculo. `sentido` é o
+    que o outro processo é para o pedido: `principal` ou
+    `derivado`. `tipo` é `cumprimento`, `recurso` ou
+    `outro`, só pelo nome da classe, que o PJe não dá para o
+    principal. `id_vinculado` é o código do derivado no PJe, e
+    `data` sai vazia. As falhas saem também num `UserWarning`.
+* **Avisos:**
+  **\`\`UserWarning\`\`** – a busca não mostrou todos os derivados. Ela para em
+  30 processos, sem paginador, e às vezes conta mais do que
+  mostra. O número sai com os derivados mostrados e mais uma
+  linha `nao_informado`, sem `motivo_falha`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> trf5 = jus.scraper("trf5")
+>>> df = trf5.vinculos(["0801032-05.2019.4.05.8103", "0031394-13.2025.4.05.8103"])
+>>> df[["id_cnj", "situacao", "sentido", "processo_vinculado", "classe"]]
+```
+
 ## Schemas de entrada
 
 Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+### *pydantic model* juscraper.schemas.consulta.InputVinculos
+
+Base: `RetomadaMixin`
+
+Filtros de `vinculos()` e do `vinculos` dos demais.
+
+#### *field* processos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], replace(IDS_CNJ_DO_LOTE, recusa=Recusa('processos deve ser um número CNJ ou uma coleção deles', coluna='id_cnj')), NumeroDeProcessoConferido(), ImpressaoNaIdentidade()]* *[Required]*
+
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7fafdb934220>
+  - **digitos** = (20,)
+  - **na_lista** = False
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ### *pydantic model* juscraper.courts._trf.schemas.InputCpopgTRF
 

@@ -1287,7 +1287,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 Base: `RetomadaMixin`
 
-Filtros de `vinculos()`.
+Filtros de `vinculos()` e do `vinculos` dos demais.
 
 #### *field* processos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], replace(IDS_CNJ_DO_LOTE, recusa=Recusa('processos deve ser um número CNJ ou uma coleção deles', coluna='id_cnj')), NumeroDeProcessoConferido(), ImpressaoNaIdentidade()]* *[Required]*
 
@@ -1295,7 +1295,7 @@ Filtros de `vinculos()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f20e3b3c040>
+  - **item** = <function \_sem_celula_vazia at 0x7fafdb934220>
   - **digitos** = (20,)
   - **na_lista** = False
 

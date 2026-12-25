@@ -436,9 +436,100 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
+#### vinculos(processos, `*`, retomada=None)
+
+Lista os processos ligados a cada número: o recurso com o mesmo número e o processo principal.
+
+Consulta cada número nos dois graus, e `fonte` diz de qual veio a
+linha. A busca no 2º grau (`cposg`) traz a apelação e o outro recurso
+que mantém o número do 1º grau; o “processo referência” dos dois graus
+leva do derivado ao principal (dos embargos à execução fiscal, por
+exemplo). O caminho de volta não existe nesta API: o principal não
+lista os embargos, os cumprimentos nem os agravos de instrumento, que
+têm número próprio. Nada é inferido por partes ou assunto. São dois
+pedidos por número em cada grau.
+
+* **Parâmetros:**
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, com ou sem máscara.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, com uma subpasta por grau,
+    `cpopg` e `cposg`: a chamada repetida consulta de novo só
+    o que falhou em cada um.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `processos` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * **pydantic.ValidationError** – Quando o número solto é inválido, antes
+        de qualquer pedido.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
+        corrompida, tem arquivos alheios ou é usada por outra
+        execução. Subclasse de `ValueError`.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando o lote de um grau para
+        com números sem consulta (o bloqueio anti-bot), depois de
+        consultado o outro grau; `.resultado` traz as linhas dos dois.
+  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – Sem o extra `juscraper[tls]`, que o 2º grau do
+        TRF1 e os dois do TRF3 exigem.
+* **Retorna:**
+  Uma linha por vínculo em cada `fonte`, na ordem de `processos`;
+  : o grau sem vínculo a mostrar sai numa linha só, e todo número
+    pedido aparece nos dois. `situacao` é `vinculado` ou
+    `nao_informado`; nunca `sem_vinculo`, porque a API não
+    declara que não há. `motivo_falha` diz por que a consulta não
+    respondeu e fica vazio quando ela respondeu sem vínculo ou sem
+    o processo (inexistente ou em segredo de justiça). `sentido`
+    é o que o outro processo é para o pedido: `derivado` (o
+    recurso) ou `principal` (o processo referência). `tipo` é
+    `cumprimento`, `recurso` ou `outro`, só pelo nome da
+    classe, que a API não dá para o principal.
+    `processo_vinculado` do recurso é o próprio número pedido.
+    `id_vinculado` sai vazio: o código da API muda a cada busca.
+    `data` é a da distribuição do recurso. As falhas saem também
+    num `UserWarning`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> trf1 = jus.scraper("trf1")
+>>> df = trf1.vinculos(["1008828-35.2021.4.01.3502", "1014683-55.2022.4.01.3600"])
+>>> df[["id_cnj", "fonte", "situacao", "sentido", "processo_vinculado", "classe"]]
+```
+
 ## Schemas de entrada
 
 Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+### *pydantic model* juscraper.schemas.consulta.InputVinculos
+
+Base: `RetomadaMixin`
+
+Filtros de `vinculos()` e do `vinculos` dos demais.
+
+#### *field* processos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], replace(IDS_CNJ_DO_LOTE, recusa=Recusa('processos deve ser um número CNJ ou uma coleção deles', coluna='id_cnj')), NumeroDeProcessoConferido(), ImpressaoNaIdentidade()]* *[Required]*
+
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7fafdb934220>
+  - **digitos** = (20,)
+  - **na_lista** = False
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ### *pydantic model* juscraper.courts.trf3.schemas.InputCpopgTRF3
 
@@ -521,8 +612,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7f20e31dc540>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f20e3cfd6c0>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7fafdafcab60>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7fafdbaf5760>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

@@ -98,6 +98,19 @@ A coluna `situacao` separa três respostas:
 #### WARNING
 `sem_vinculo` vale só para a consulta da coluna `fonte`. A página de 1º grau pode dizer que não há recursos quando há, porque a apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau. No TJSP, veja a linha do `cposg`: `nao_encontrado` em `motivo_falha` quer dizer que a consulta pública de 2º grau não mostra o número, porque não há recurso ou porque ele corre em segredo de justiça. No TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` só consulta o 1º grau: não conte `sem_vinculo` como “processo sem recurso”.
 
+Em quatro tribunais que usam o PJe, `vinculos` devolve a mesma tabela, mas cada sistema mostra uma parte:
+
+| Tribunal    | Do processo ao que saiu dele                                                                                             | De volta ao principal                                     |
+|-------------|--------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
+| TRF1 e TRF3 | só o recurso que mantém o número do 1º grau, como a apelação                                                             | sim, quando o campo “Processo referência” está preenchido |
+| TRF5 e TJPE | os processos de 1º grau que citam o número em “Processo referência”, como embargos à execução e cumprimentos de sentença | sim, pelo mesmo campo                                     |
+
+No TRF1 e no TRF3, `vinculos` consulta os dois graus, e cada número sai com pelo menos uma linha de cada um; a coluna `fonte` diz qual (`cpopg` é o 1º grau, `cposg`, o 2º). Os embargos, os cumprimentos com número próprio e os agravos de instrumento não aparecem a partir do principal. No TRF5 e no TJPE, a consulta é só do 1º grau, e a apelação e o agravo não aparecem.
+
+Nesses quatro, `situacao` nunca sai `sem_vinculo`. O campo “Processo referência” fica vazio em parte dos processos que têm um principal, e o sistema não diz que não há. O número sem nada a mostrar sai `nao_informado`, com `motivo_falha` vazio.
+
+No TRF5 e no TJPE, a busca do PJe mostra no máximo 30 processos, sem segunda página. Quando ela chega a esse limite, ou conta mais do que mostra, o número sai com os vínculos encontrados e mais uma linha `nao_informado`, e um aviso diz quais números ficaram incompletos.
+
 O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame `vinculos` de novo com o número dele.
 
 O TRF6 também tem `vinculos`, com a mesma tabela, lida dos “Processos relacionados” da página de 1º grau:

@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/tjpe.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TJPE: processo de 1ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador: O que dá..." />
-<meta name="description" content="O que o juscraper coleta do TJPE: processo de 1ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador: O que dá..." />
+<meta property="og:description" content="O que o juscraper coleta do TJPE: processo de 1ª instância, jurisprudência (acórdãos) e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resu..." />
+<meta name="description" content="O que o juscraper coleta do TJPE: processo de 1ª instância, jurisprudência (acórdãos) e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resu..." />
 
 <link rel="alternate" type="text/markdown" href="tjpe.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJPE: Tribunal de Justiça de Pernambuco" href="../notebooks/tjpe.html"><link rel="prev" title="TJPB: Tribunal de Justiça da Paraíba" href="../notebooks/tjpb.html">
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjpe-tribunal-de-justica-de-pernambuco">
 <h1>TJPE: Tribunal de Justiça de Pernambuco<a class="headerlink" href="#tjpe-tribunal-de-justica-de-pernambuco" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJPE: processo de 1ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJPE: processo de 1ª instância, jurisprudência (acórdãos) e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjpe</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjpe"</span><span class="p">)</span>
@@ -483,11 +483,13 @@
   subgraph G_processo[&quot;Abrir pelo número&quot;]
     direction LR
     M_cpopg[&quot;&lt;b&gt;cpopg&lt;/b&gt;&lt;br/&gt;Processo de 1ª instância&quot;]
+    M_vinculos[&quot;&lt;b&gt;vinculos&lt;/b&gt;&lt;br/&gt;Processos ligados (recursos, cumprimentos de sentença)&quot;]
   end
   S --&gt; G_processo
   G_processo --&gt; O_processo[/&quot;Tabela com os dados dos processos&quot;/]
   click M_cjsg &quot;../reference/tjpe.html#juscraper.courts.tjpe.client.TJPEScraper.cjsg&quot; &quot;Abrir cjsg na referência&quot;
   click M_cpopg &quot;../reference/tjpe.html#juscraper.courts.tjpe.client.TJPEScraper.cpopg&quot; &quot;Abrir cpopg na referência&quot;
+  click M_vinculos &quot;../reference/tjpe.html#juscraper.courts.tjpe.client.TJPEScraper.vinculos&quot; &quot;Abrir vinculos na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -501,6 +503,9 @@
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjpe.html#juscraper.courts.tjpe.client.TJPEScraper.cjsg" title="juscraper.courts.tjpe.client.TJPEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg</span></code></a></p></td>
 <td><p>Busca jurisprudência no +Jurisprudência do TJPE.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjpe.html#juscraper.courts.tjpe.client.TJPEScraper.vinculos" title="juscraper.courts.tjpe.client.TJPEScraper.vinculos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos</span></code></a></p></td>
+<td><p>Lista os processos ligados a cada número pelo campo “Processo referência” do PJe de 1º grau.</p></td>
 </tr>
 </tbody>
 </table>

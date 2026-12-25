@@ -14,6 +14,11 @@ Referência completa do raspador do TJPE. Para uma visão geral, com exemplos e 
 Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
 
 ```{eval-rst}
+.. autopydantic_model:: juscraper.schemas.consulta.InputVinculos
+   :no-index:
+```
+
+```{eval-rst}
 .. autopydantic_model:: juscraper.courts.tjpe.schemas.InputCJSGTJPE
 ```
 

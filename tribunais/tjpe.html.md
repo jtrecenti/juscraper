@@ -1,6 +1,6 @@
 # TJPE: Tribunal de Justiça de Pernambuco
 
-O que o juscraper coleta do TJPE: processo de 1ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJPE: processo de 1ª instância, jurisprudência (acórdãos) e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,10 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                | O que faz                                                         |
-|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
-| [`cpopg`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cpopg) | Consulta processos de 1º grau na consulta pública do PJe do TJPE. |
-| [`cjsg`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cjsg)   | Busca jurisprudência no +Jurisprudência do TJPE.                  |
+| Método                                                                                                      | O que faz                                                                                    |
+|-------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| [`cpopg`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cpopg)       | Consulta processos de 1º grau na consulta pública do PJe do TJPE.                            |
+| [`cjsg`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cjsg)         | Busca jurisprudência no +Jurisprudência do TJPE.                                             |
+| [`vinculos`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.vinculos) | Lista os processos ligados a cada número pelo campo “Processo referência” do PJe de 1º grau. |
 
 ## O site que o juscraper consulta
 

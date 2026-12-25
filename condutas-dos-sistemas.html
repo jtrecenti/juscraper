@@ -1299,6 +1299,13 @@
 <p><strong>O efeito na pesquisa.</strong> A taxa de recorribilidade sai menor do que é. Em 24/12/2026, conferimos quatro processos que tinham agravo de instrumento julgado: a página de 1º grau não mostrava o agravo em nenhum, e em três dizia que não havia recursos. Nos quatro, a consulta de 2º grau com o mesmo número trazia o agravo.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1383">issue #1383</a>. O <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do juscraper consulta os dois graus no TJSP e diz em <code class="docutils literal notranslate"><span class="pre">fonte</span></code> de qual consulta veio cada resposta; <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code> vale só para ela.</p>
 </section>
+<section id="o-processo-ligado-que-nem-sempre-aparece-como-ligado">
+<h3>O processo ligado que nem sempre aparece como ligado<a class="headerlink" href="#o-processo-ligado-que-nem-sempre-aparece-como-ligado" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> O PJe tem um campo “Processo referência”, em que os embargos à execução ou o cumprimento de sentença trazem o número do processo principal. A consulta pública do TRF5 e do TJPE também permite buscar por esse campo, e assim achar o que saiu de um processo. Só que o campo fica vazio em parte dos processos, e a busca mostra no máximo 30, sem segunda página. No TRF5, ela às vezes conta mais processos do que mostra.</p>
+<p><strong>Por que passa despercebido.</strong> O campo vazio não aparece na página, como se o processo não tivesse principal. A busca que parou em 30 avisa no alto que “somente os 30 primeiros serão exibidos”, mas a contagem embaixo diz “30 resultados encontrados”, e nada informa o total. Quem lê só a tabela toma 30 pelo total.</p>
+<p><strong>O efeito na pesquisa.</strong> Contar embargos ou cumprimentos por esse caminho dá um número menor do que o real, e a diferença é maior nas ações coletivas, que geram muitos cumprimentos. Em 25/12/2026, três de quatro embargos à execução fiscal do TRF5 não traziam o campo. No TJPE, dois processos com muitos cumprimentos deram exatamente 30 cada um. No TRF5, uma busca contava 30 processos e outra 18, e cada uma mostrava um só; não descobrimos o motivo.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1389">issue #1389</a>. O <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do juscraper nunca registra “sem vínculo” nesses tribunais, e avisa quando a busca não mostrou tudo.</p>
+</section>
 <section id="a-ligacao-que-so-um-dos-processos-mostra">
 <h3>A ligação que só um dos processos mostra<a class="headerlink" href="#a-ligacao-que-so-um-dos-processos-mostra" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> No eproc do TRF6, a página do processo de 1º grau pode trazer a lista “Processos relacionados”. Quando não há nada a listar, essa parte some da página, sem nenhum aviso. E a ligação pode aparecer num processo e faltar no outro: em 25/12/2026, o 1005229-55.2023.4.06.3801 listava o 1002345-87.2022.4.06.3801 como “Dependente”, e a página deste não listava processo nenhum.</p>
@@ -1452,6 +1459,7 @@
 <li><a class="reference internal" href="#o-que-e-publico-no-processo-nao-e-aleatorio">O que é público no processo não é aleatório</a></li>
 <li><a class="reference internal" href="#processo-que-aparece-na-busca-e-so-abre-com-senha">Processo que aparece na busca e só abre com senha</a></li>
 <li><a class="reference internal" href="#a-pagina-que-diz-nao-haver-recursos-quando-ha">A página que diz não haver recursos quando há</a></li>
+<li><a class="reference internal" href="#o-processo-ligado-que-nem-sempre-aparece-como-ligado">O processo ligado que nem sempre aparece como ligado</a></li>
 <li><a class="reference internal" href="#a-ligacao-que-so-um-dos-processos-mostra">A ligação que só um dos processos mostra</a></li>
 </ul>
 </li>

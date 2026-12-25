@@ -1039,11 +1039,129 @@ uma pasta temporária é criada no primeiro uso.</p>
 </div>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.vinculos">
+<span class="sig-name descname"><span class="pre">vinculos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.vinculos" title="Link para esta definição">¶</a></dt>
+<dd><p>Lista os processos ligados a cada número: o recurso com o mesmo número e o processo principal.</p>
+<p>Consulta cada número nos dois graus, e <code class="docutils literal notranslate"><span class="pre">fonte</span></code> diz de qual veio a
+linha. A busca no 2º grau (<code class="docutils literal notranslate"><span class="pre">cposg</span></code>) traz a apelação e o outro recurso
+que mantém o número do 1º grau; o “processo referência” dos dois graus
+leva do derivado ao principal (dos embargos à execução fiscal, por
+exemplo). O caminho de volta não existe nesta API: o principal não
+lista os embargos, os cumprimentos nem os agravos de instrumento, que
+têm número próprio. Nada é inferido por partes ou assunto. São dois
+pedidos por número em cada grau.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>processos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(em Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Número CNJ ou coleção deles, com ou sem máscara.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável, com uma subpasta por grau,
+<code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg</span></code>: a chamada repetida consulta de novo só
+o que falhou em cada um.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">processos</span></code> não é texto nem coleção, ou é a
+    tabela inteira, um dicionário ou <code class="docutils literal notranslate"><span class="pre">bytes</span></code>.</p></li>
+<li><p><strong>pydantic.ValidationError</strong> – Quando o número solto é inválido, antes
+    de qualquer pedido.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">retomada</span></code> guarda outra busca, está
+    corrompida, tem arquivos alheios ou é usada por outra
+    execução. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, quando o lote de um grau para
+    com números sem consulta (o bloqueio anti-bot), depois de
+    consultado o outro grau; <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> traz as linhas dos dois.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Sem o extra <code class="docutils literal notranslate"><span class="pre">juscraper[tls]</span></code>, que o 2º grau do
+    TRF1 e os dois do TRF3 exigem.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>Uma linha por vínculo em cada <code class="docutils literal notranslate"><span class="pre">fonte</span></code>, na ordem de <code class="docutils literal notranslate"><span class="pre">processos</span></code>;</dt><dd><p>o grau sem vínculo a mostrar sai numa linha só, e todo número
+pedido aparece nos dois. <code class="docutils literal notranslate"><span class="pre">situacao</span></code> é <code class="docutils literal notranslate"><span class="pre">vinculado</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>; nunca <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>, porque a API não
+declara que não há. <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> diz por que a consulta não
+respondeu e fica vazio quando ela respondeu sem vínculo ou sem
+o processo (inexistente ou em segredo de justiça). <code class="docutils literal notranslate"><span class="pre">sentido</span></code>
+é o que o outro processo é para o pedido: <code class="docutils literal notranslate"><span class="pre">derivado</span></code> (o
+recurso) ou <code class="docutils literal notranslate"><span class="pre">principal</span></code> (o processo referência). <code class="docutils literal notranslate"><span class="pre">tipo</span></code> é
+<code class="docutils literal notranslate"><span class="pre">cumprimento</span></code>, <code class="docutils literal notranslate"><span class="pre">recurso</span></code> ou <code class="docutils literal notranslate"><span class="pre">outro</span></code>, só pelo nome da
+classe, que a API não dá para o principal.
+<code class="docutils literal notranslate"><span class="pre">processo_vinculado</span></code> do recurso é o próprio número pedido.
+<code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code> sai vazio: o código da API muda a cada busca.
+<code class="docutils literal notranslate"><span class="pre">data</span></code> é a da distribuição do recurso. As falhas saem também
+num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">trf1</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"trf1"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">trf1</span><span class="o">.</span><span class="n">vinculos</span><span class="p">([</span><span class="s2">"1008828-35.2021.4.01.3502"</span><span class="p">,</span> <span class="s2">"1014683-55.2022.4.01.3600"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span><span class="p">[[</span><span class="s2">"id_cnj"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">,</span> <span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">]]</span>
+</pre></div>
+</div>
+</dd></dl>
+
 </dd></dl>
 
 <section id="schemas-de-entrada">
 <h2>Schemas de entrada<a class="headerlink" href="#schemas-de-entrada" title="Link para este cabeçalho">¶</a></h2>
 <p>Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.</p>
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.schemas.consulta.</span></span><span class="sig-name descname"><span class="pre">InputVinculos</span></span></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos()</span></code> e do <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> dos demais.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">processos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">replace</span><span class="p"><span class="pre">(</span></span><span class="pre">IDS_CNJ_DO_LOTE</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">recusa</span></span><span class="o"><span class="pre">=</span></span><span class="pre">Recusa</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'processos</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">um</span> <span class="pre">número</span> <span class="pre">CNJ</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">deles'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">coluna</span></span><span class="o"><span class="pre">=</span></span><span class="s"><span class="pre">'id_cnj'</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">NumeroDeProcessoConferido</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">ImpressaoNaIdentidade</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"> <span class="pre">[Required]</span></span></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
+<li><p><strong>id_solto</strong> = True</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f00d1a3e020&gt;</p></li>
+<li><p><strong>digitos</strong> = (20,)</p></li>
+<li><p><strong>na_lista</strong> = False</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span></dt>
+<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
+<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
+<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+</dd></dl>
+
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCpopgTRF3">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.trf3.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCpopgTRF3</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3" title="Link para esta definição">¶</a></dt>
@@ -1159,8 +1277,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7f4c41946fc0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7f4c425f7240&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7f00d0f9d620&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7f00d1a172e0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>
@@ -1314,6 +1432,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.download_path"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.intervalo_entre_pedidos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.set_download_path()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.vinculos"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.vinculos()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>

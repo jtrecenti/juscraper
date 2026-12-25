@@ -10,6 +10,7 @@ Instale o extra `tls` (`pip install 'juscraper[tls]'`), que envia os pedidos com
 | cposg            | Sim          |
 | cjsg             | Sim          |
 | cjpg             | Não          |
+| vinculos         | Sim          |
 
 ## Consulta de um processo
 

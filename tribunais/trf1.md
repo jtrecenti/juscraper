@@ -1,6 +1,6 @@
 # TRF1: Tribunal Regional Federal da 1ª Região
 
-O que o juscraper coleta do TRF1: processo de 1ª instância e processo de 2ª instância. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TRF1: processo de 1ª instância, processo de 2ª instância e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,10 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                | O que faz                                                 |
-|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------|
-| [`cpopg`](../reference/trf1.md#juscraper.courts.trf1.client.TRF1Scraper.cpopg) | Consulta processos de 1º grau na consulta pública do PJe. |
-| [`cposg`](../reference/trf1.md#juscraper.courts.trf1.client.TRF1Scraper.cposg) | Consulta processos de 2º grau na consulta pública do PJe. |
+| Método                                                                                                      | O que faz                                                                                      |
+|-------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`cpopg`](../reference/trf1.md#juscraper.courts.trf1.client.TRF1Scraper.cpopg)       | Consulta processos de 1º grau na consulta pública do PJe.                                      |
+| [`cposg`](../reference/trf1.md#juscraper.courts.trf1.client.TRF1Scraper.cposg)       | Consulta processos de 2º grau na consulta pública do PJe.                                      |
+| [`vinculos`](../reference/trf1.md#juscraper.courts.trf1.client.TRF1Scraper.vinculos) | Lista os processos ligados a cada número: o recurso com o mesmo número e o processo principal. |
 
 ## O site que o juscraper consulta
 
