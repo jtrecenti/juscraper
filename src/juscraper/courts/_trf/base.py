@@ -25,6 +25,7 @@ from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVOS_QUE_ENCERRAM,
     avisar_falhas_de_processos,
@@ -508,13 +509,16 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 a mostrar sai numa linha só, e todo número pedido aparece.
                 ``situacao`` é ``vinculado`` ou ``nao_informado``; nunca
                 ``sem_vinculo``, porque parte dos derivados não preenche o
-                campo. ``motivo_falha`` diz por que a consulta não respondeu e
-                fica vazio quando ela respondeu sem vínculo. ``sentido`` é o
-                que o outro processo é para o pedido: ``principal`` ou
-                ``derivado``. ``tipo`` é ``cumprimento``, ``recurso`` ou
-                ``outro``, só pelo nome da classe, que o PJe não dá para o
-                principal. ``id_vinculado`` é o código do derivado no PJe, e
-                ``data`` sai vazia. As falhas saem também num ``UserWarning``.
+                campo. ``motivo_falha`` fica vazio quando a consulta tem o
+                processo e não mostra vínculo; sai ``nao_encontrado`` quando
+                ela não tem o número (que não existe ou está em segredo de
+                justiça), numa linha a mais se ainda assim houver derivados, e
+                o motivo da falha quando não respondeu. ``sentido`` é o que o
+                outro processo é para o pedido: ``principal`` ou ``derivado``.
+                ``tipo`` é ``cumprimento``, ``recurso`` ou ``outro``, só pelo
+                nome da classe, que o PJe não dá para o principal.
+                ``id_vinculado`` é o código do derivado no PJe, e ``data`` sai
+                vazia. As falhas saem também num ``UserWarning``.
 
         Avisos:
             ``UserWarning``: a busca não mostrou todos os derivados. Ela para em
@@ -550,16 +554,18 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         A segunda busca é feita também para o número que a primeira não acha: o principal em segredo de justiça
         ou fora do PJe pode ter derivado público.
         """
-        principal, motivo = self._consultar_vinculos(self._principal_na_sessao, numero)
+        do_detalhe, motivo = self._consultar_vinculos(self._principal_na_sessao, numero)
         # Com o bloqueio ou a sessão que não se renova, outro pedido só insiste na recusa.
         if motivo in MOTIVOS_QUE_ENCERRAM or self._renovacoes_falhas:
             return VinculosLidos([], motivo=motivo)
         self.intervalo_entre_pedidos.marcar_pedido()
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             derivados, motivo_da_busca = self._consultar_vinculos(self._derivados_na_sessao, numero)
-        lidos = derivados or VinculosLidos([])
+        principal, lidos = do_detalhe or VinculosLidos([]), derivados or VinculosLidos([])
         return VinculosLidos(
-            [*(principal or []), *lidos.vinculos], lidos.incompletos, motivo_de_varios_pedidos(motivo, motivo_da_busca)
+            [*principal.vinculos, *lidos.vinculos],
+            lidos.incompletos,
+            motivo_de_varios_pedidos(motivo, principal.motivo, motivo_da_busca),
         )
 
     def _consultar_vinculos(self, consultar: Callable[[str], _T], numero: str) -> tuple[_T | None, str | None]:
@@ -568,9 +574,11 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             partial(self._renovando_a_sessao, consultar), numero, tribunal=self.TRIBUNAL_NAME, logger=logger
         )
 
-    def _principal_na_sessao(self, numero: str) -> list[dict[str, Any]]:
+    def _principal_na_sessao(self, numero: str) -> VinculosLidos:
         ca = ca_da_busca(self._buscar(numero=numero), self.TRIBUNAL_NAME)
-        return principal_do_detalhe(fetch_detail(self, self.BASE_URL, ca), numero) if ca else []
+        if not ca:
+            return VinculosLidos([], motivo=MOTIVO_NAO_ENCONTRADO)
+        return VinculosLidos(principal_do_detalhe(fetch_detail(self, self.BASE_URL, ca), numero))
 
     def _derivados_na_sessao(self, numero: str) -> VinculosLidos:
         return derivados_da_busca(self._buscar(referencia=numero), numero, self.TRIBUNAL_NAME)
