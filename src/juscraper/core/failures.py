@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import contextlib
 import enum
+import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -287,17 +288,31 @@ def motivo_de_varios_pedidos(*motivos: str | None) -> str | None:
     return motivo_que_encerra(falhas) or next(passageiros, None) or next(iter(falhas), None)
 
 
-_MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
-    ((InvalidJSONResponseError, requests.JSONDecodeError), "json_invalido"),
-    # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
-    ((requests.ConnectionError, requests.exceptions.ChunkedEncodingError), "conexao"),
-    ((requests.Timeout,), "timeout"),
-    ((BotChallengeBlockedError,), MOTIVO_BLOQUEIO_ANTI_BOT),
-    # Corpo comprimido que não descomprime: a conexão entregou tudo (a queda
-    # no meio do gzip sai ChunkedEncodingError), mas a resposta é inválida.
-    ((requests.exceptions.ContentDecodingError, PaginaInesperadaError), MOTIVO_RESPOSTA_INESPERADA),
+_MOTIVO_POR_TIPO_LOCAL: tuple[tuple[type[BaseException], str], ...] = (
+    (InvalidJSONResponseError, "json_invalido"),
+    (BotChallengeBlockedError, MOTIVO_BLOQUEIO_ANTI_BOT),
+    (PaginaInesperadaError, MOTIVO_RESPOSTA_INESPERADA),
 )
-"""Motivo das exceções sem status, na ordem em que :func:`motivo_falha` testa."""
+
+
+def _motivo_do_requests(exc: BaseException) -> str | None:
+    """Motivo de falha das exceções do ``requests``, consultado só quando o pacote já está carregado."""
+    if "requests" not in sys.modules:
+        return None
+    if isinstance(exc, requests.HTTPError):
+        if exc.response is None:
+            raise TypeError("HTTPError sem resposta não tem motivo de falha.") from exc
+        return f"http_{exc.response.status_code}"
+    regras: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
+        ((requests.JSONDecodeError,), "json_invalido"),
+        # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
+        ((requests.ConnectionError, requests.exceptions.ChunkedEncodingError), "conexao"),
+        ((requests.Timeout,), "timeout"),
+        # Corpo comprimido que não descomprime: a conexão entregou tudo (a queda
+        # no meio do gzip sai ChunkedEncodingError), mas a resposta é inválida.
+        ((requests.exceptions.ContentDecodingError,), MOTIVO_RESPOSTA_INESPERADA),
+    )
+    return next((motivo for tipos, motivo in regras if isinstance(exc, tipos)), None)
 
 
 def motivo_falha(exc: BaseException) -> str:
@@ -312,13 +327,11 @@ def motivo_falha(exc: BaseException) -> str:
         if exc.status_code is None:
             raise TypeError("RetryExhaustedError sem status não tem motivo de falha.") from exc
         return f"retry_esgotado_{exc.status_code}"
-    if isinstance(exc, requests.HTTPError):
-        if exc.response is None:
-            raise TypeError("HTTPError sem resposta não tem motivo de falha.") from exc
-        return f"http_{exc.response.status_code}"
-    for tipos, motivo in _MOTIVO_POR_TIPO:
-        if isinstance(exc, tipos):
+    for tipo, motivo in _MOTIVO_POR_TIPO_LOCAL:
+        if isinstance(exc, tipo):
             return motivo
+    if (motivo_req := _motivo_do_requests(exc)) is not None:
+        return motivo_req
     raise TypeError(f"Exceção sem motivo de falha no vocabulário: {type(exc).__name__}.") from exc
 
 
@@ -402,7 +415,7 @@ def capturar_falha_do_item(motivo_de: Callable[[BaseException], str] | None = No
 
 def status_http(exc: BaseException) -> int | None:
     """O status da resposta de ``exc`` quando ele é ``HTTPError``; ``None`` para outra exceção e sem resposta."""
-    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+    if "requests" in sys.modules and isinstance(exc, requests.HTTPError) and exc.response is not None:
         return exc.response.status_code
     return None
 

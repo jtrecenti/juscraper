@@ -15,9 +15,7 @@ from functools import cache, partial
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
-import requests
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 
 from ...common.datas import converter_intervalo_usuario
 from ...common.opcoes import CatalogosLidos, Opcoes
@@ -69,7 +67,6 @@ from .parse import RESPOSTA, data_juntada, parse_documentos, tabela_de_documento
 from .schemas import COLECOES, DATA_INICIO_PISO_DATE, InputListarDecisoesFalcao, valores_do_filtro
 
 logger = logging.getLogger(__name__)
-
 
 # Onde a contagem do backend (``quantidadeTotal``, do Elasticsearch) para: no teto, ela não distingue
 # "exatamente 10000" de "10000 ou mais"; abaixo dele, é o total real.

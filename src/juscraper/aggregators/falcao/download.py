@@ -15,7 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.opcoes import Opcao, Opcoes
 from ...core.corpo_json import corpo_json_objeto

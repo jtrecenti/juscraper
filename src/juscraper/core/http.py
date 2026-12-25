@@ -11,31 +11,37 @@ Uso interno; não exportado em ``juscraper.__init__``.
 """
 from __future__ import annotations
 
+import functools
 import logging
 import math
 import numbers
+import sys
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
+from importlib import import_module
 from importlib.metadata import version
-from typing import Any, ClassVar, Protocol, TypeAlias
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeAlias
 
-import requests
-from requests.structures import CaseInsensitiveDict
-from urllib3.exceptions import ProtocolError
-
-from juscraper.common.sob_demanda import np
+from juscraper.common.sob_demanda import np, requests, tipos_carregados
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
-from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 from juscraper.core.failures import STATUS_TOKEN_INVALIDO
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.sessao import (
+from juscraper.core.prazos import (
     CompressaoNaoSuportadaError,
-    nova_sessao,
     numero_positivo,
     timeout_em_tupla,
     timeout_valido,
 )
+
+if TYPE_CHECKING:
+    from requests.structures import CaseInsensitiveDict
+
+    ERROS_DE_REDE: tuple[type[requests.RequestException], ...]
+
+_TRAVA_SESSAO = threading.Lock()
 
 __all__ = [
     "DEFAULT_POLICY",
@@ -69,7 +75,6 @@ STATUS_PASSAGEIROS: frozenset[int] = RETRYABLE_STATUSES - {403}
 No PDPJ e no JusBR, com token válido, o 403 nega um recurso (uma peça
 sigilosa, por exemplo); na busca do TSE, o caminho de um TRE o devolve sempre."""
 
-
 USER_AGENT_DO_JUSCRAPER = f"juscraper/{version('juscraper')} (https://github.com/jtrecenti/juscraper)"
 """O ``User-Agent`` da sessão de todo raspador (:class:`HTTPScraper`); o de navegador é o de :mod:`.waf`."""
 
@@ -79,14 +84,26 @@ def _max_retries_valido(valor: object) -> bool:
     return not isinstance(valor, bool) and isinstance(valor, numbers.Integral) and int(valor) >= 1
 
 
-_ERROS_DE_CONEXAO: tuple[type[requests.RequestException], ...] = (
-    requests.ConnectionError,
-    requests.exceptions.ChunkedEncodingError,
-)
-"""Falhas que ``RequestPolicy.retry_on_connection_error`` retenta."""
+@functools.cache
+def _erros_de_conexao() -> tuple[type[requests.RequestException], ...]:
+    """Falhas que ``RequestPolicy.retry_on_connection_error`` retenta."""
+    return (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)
 
-ERROS_DE_REDE: tuple[type[requests.RequestException], ...] = (*_ERROS_DE_CONEXAO, requests.Timeout)
-"""Falhas de rede que ``HTTPScraper._request_with_retry`` submete à política; o eSAJ as repete nos laços próprios."""
+@functools.cache
+def _erros_de_rede() -> tuple[type[requests.RequestException], ...]:
+    """Falhas de rede que ``HTTPScraper._request_with_retry`` submete à política; o eSAJ as repete nos laços próprios."""
+    return (*_erros_de_conexao(), requests.Timeout)
+
+
+if not TYPE_CHECKING:
+
+    def __getattr__(nome: str) -> object:
+        """Carrega ``ERROS_DE_REDE`` sob demanda para não importar ``requests`` na criação do raspador."""
+        if nome == "ERROS_DE_REDE":
+            valor = _erros_de_rede()
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 
 def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
@@ -97,10 +114,11 @@ def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
     Host fora do ar, conexão recusada, prazo de conexão (``MaxRetryError``) e
     queda no meio do corpo (``ChunkedEncodingError``) ficam de fora.
     """
-    if not isinstance(exc, requests.ConnectionError) or not exc.args:
+    if "requests" not in sys.modules or not isinstance(exc, requests.ConnectionError) or not exc.args:
         return False
     causa = exc.args[0]
-    if isinstance(causa, ProtocolError) and len(causa.args) > 1:
+    protocol_error = tipos_carregados("urllib3.exceptions", "ProtocolError")
+    if isinstance(causa, BaseException) and isinstance(causa, protocol_error) and len(causa.args) > 1:
         causa = causa.args[1]
     # ``RemoteDisconnected`` herda de ``ConnectionResetError``.
     return isinstance(causa, (ConnectionResetError, BrokenPipeError))
@@ -230,7 +248,7 @@ class RequestPolicy:
 
     def retries_network_error(self, exc: requests.RequestException) -> bool:
         """Diz se ``exc`` (timeout ou erro de conexão) merece nova tentativa; ``ConnectTimeout`` conta como conexão."""
-        if isinstance(exc, _ERROS_DE_CONEXAO):
+        if isinstance(exc, _erros_de_conexao()):
             return self.retry_on_connection_error
         return self.retry_on_timeout
 
@@ -240,7 +258,7 @@ DEFAULT_POLICY = RequestPolicy()
 
 _POLICY_FIELDS: frozenset[str] = frozenset(f.name for f in fields(RequestPolicy))
 
-RequestFn: TypeAlias = Callable[..., requests.Response]
+RequestFn: TypeAlias = Callable[..., "requests.Response"]
 """Tipo do callable bound do ``HTTPScraper._request_with_retry``, repassado aos módulos de download.
 
 Centraliza retry e ``raise_for_status`` sem expor a ``session`` do client;
@@ -268,6 +286,7 @@ class HTTPScraper(BaseScraper):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {}
     headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = {}
     credencial_de_quem_usa: ClassVar[bool] = False
+    _session: requests.Session | None = None
 
     def __init__(
         self,
@@ -277,7 +296,7 @@ class HTTPScraper(BaseScraper):
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         **kwargs: Any,
     ) -> None:
-        """Cria a sessão HTTP e resolve os perfis de requisição.
+        """Resolve os perfis de requisição; a sessão HTTP nasce no primeiro uso.
 
         Args:
             tribunal_name: Sigla do tribunal; vazio usa o nome da classe.
@@ -293,13 +312,25 @@ class HTTPScraper(BaseScraper):
         )
         super().__init__(tribunal_name or type(self).__name__)
         self._perfis_http = self._merge_politica(politica)
-        self.session = nova_sessao()
-        self.session.headers.update({
-            "User-Agent": USER_AGENT_DO_JUSCRAPER,
-        })
-        self._configure_session(self.session)
+        self._session = None
         self.sleep_time = sleep_time
         self._intervalo = IntervaloEntrePedidos()
+
+    @property
+    def session(self) -> requests.Session:
+        """Sessão HTTP do raspador, criada por ``nova_sessao`` e configurada na primeira leitura."""
+        if self._session is None:
+            with _TRAVA_SESSAO:
+                if self._session is None:
+                    sessao: requests.Session = import_module("juscraper.core.sessao").nova_sessao()
+                    sessao.headers.update({"User-Agent": USER_AGENT_DO_JUSCRAPER})
+                    self._configure_session(sessao)
+                    self._session = sessao
+        return self._session
+
+    @session.setter
+    def session(self, valor: requests.Session) -> None:
+        self._session = valor
 
     @property
     def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
@@ -418,7 +449,7 @@ class HTTPScraper(BaseScraper):
             da_tentativa = kwargs if kwargs_da_tentativa is None else {**kwargs, **kwargs_da_tentativa(attempt)}
             try:
                 resp = _pedir_de_novo_se_a_conexao_caiu(sess, method, url, da_tentativa)
-            except ERROS_DE_REDE as exc:
+            except (requests.ConnectionError, requests.exceptions.ChunkedEncodingError, requests.Timeout) as exc:
                 falha, wait = type(exc).__name__, policy.espera_do_erro(exc, attempt)
             else:
                 if on_response is not None:
@@ -452,7 +483,8 @@ class HTTPScraper(BaseScraper):
                 resp.raise_for_status()
             except requests.HTTPError as exc:
                 if self.credencial_de_quem_usa and resp.status_code == STATUS_TOKEN_INVALIDO:
-                    raise CredencialRecusadaError(*exc.args, request=exc.request, response=resp) from None
+                    credencial_recusada = import_module("juscraper.core.exceptions").CredencialRecusadaError
+                    raise credencial_recusada(*exc.args, request=exc.request, response=resp) from None
                 raise
             ultima = True  # o status de 600 em diante, que o ``raise_for_status`` deixa passar
         if ultima:
@@ -464,7 +496,7 @@ class HTTPScraper(BaseScraper):
         do_perfil = self.headers_por_perfil.get(perfil) if perfil is not None else None
         if not do_perfil:
             return kwargs
-        headers: CaseInsensitiveDict[str | None] = CaseInsensitiveDict(do_perfil)
+        headers: CaseInsensitiveDict[str | None] = requests.structures.CaseInsensitiveDict(do_perfil)
         headers.update(kwargs.get("headers") or {})
         return {**kwargs, "headers": headers}
 

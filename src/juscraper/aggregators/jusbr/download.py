@@ -7,10 +7,12 @@ Nenhum absorve erro (``HTTPError``, ``RetryExhaustedError``, ``Timeout``,
 documento sai de :func:`~juscraper.aggregators._pdpj_sso.ausencia.motivo_do_documento`.
 """
 
+from __future__ import annotations
+
 import logging
 from typing import Any
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.cnj import clean_cnj
 from ...common.logging_cfg import redact_headers
@@ -20,7 +22,6 @@ from ...core.failures import e_status
 from ...core.http import RequestFn
 
 logger = logging.getLogger(__name__)
-
 
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "

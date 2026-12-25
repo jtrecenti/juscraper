@@ -18,10 +18,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, Literal, cast, overload
 
-import requests
 from pydantic import BaseModel
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 
 from ...common.avisos import avisar
 from ...common.celula import texto_da_celula

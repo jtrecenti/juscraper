@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, NamedTuple, Protocol
 from urllib.parse import urljoin
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.avisos import avisar
 from ...common.caminhos import safe_path_component

@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     import lxml.html as lxml_html
     import numpy as np
     import pandas as pd
+    import requests
     from lxml import etree as lxml_etree
     from tqdm import tqdm
     from tqdm.auto import tqdm as tqdm_auto
@@ -50,6 +51,7 @@ else:
     jwt = _ModuloDinamico("jwt")
     lxml_html = _ModuloDinamico("lxml.html")
     lxml_etree = _ModuloDinamico("lxml.etree")
+    requests = _ModuloDinamico("requests")
 
     class _BarraDesligada:
         """Iterável e gerenciador de contexto para ``tqdm(..., disable=True)`` sem carregar o ``tqdm``."""
@@ -92,7 +94,7 @@ else:
         """Abre ``tqdm.auto.tqdm`` sob demanda; com ``disable=True``, evita carregar o pacote."""
         return _abrir_barra("tqdm.auto", args, kwargs)
 
-__all__ = ["jwt", "lxml_etree", "lxml_html", "np", "pd", "tipos_carregados", "tqdm", "tqdm_auto"]
+__all__ = ["jwt", "lxml_etree", "lxml_html", "np", "pd", "requests", "tipos_carregados", "tqdm", "tqdm_auto"]
 
 
 def tipos_carregados(modulo: str, *nomes: str) -> tuple[type, ...]:

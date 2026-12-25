@@ -7,9 +7,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar
 
-import requests
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 
 from ...common.datas import converter_intervalo_usuario, ler_data_iso
 from ...common.opcoes import CatalogosLidos, Opcoes

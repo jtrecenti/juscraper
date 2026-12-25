@@ -25,11 +25,9 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-import requests
-
 from juscraper.common.celula import texto_da_celula
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, RetryExhaustedError, _RecriaSemInit

@@ -6,14 +6,14 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from functools import cached_property, partial
+from importlib import import_module
 from typing import TYPE_CHECKING, ClassVar, cast
-
-import requests
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
     import pandas as pd
+    import requests
 
 
 class _RecriaSemInit(Exception):
@@ -393,21 +393,28 @@ class FalhaDeAutenticacaoError(Exception):
     interrupcao: ClassVar[str] = "da falha de autenticação"
 
 
-class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
-    """HTTP 401 da credencial de quem usa a biblioteca: a chave do DataJud, o token da PDPJ e do JusBR.
+if TYPE_CHECKING:
 
-    É ``requests.HTTPError``, com a mesma resposta, e propaga em todo laço. O
-    401 dos demais raspadores (sessão aberta pelo portal) vira falha da linha.
-    """
+    class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
+        """HTTP 401 da credencial de quem usa a biblioteca."""
 
-    interrupcao = "do 401"
+        interrupcao: ClassVar[str]
 
+    class PrazoTotalEsgotadoError(requests.Timeout):
+        """O pedido HTTP passou do prazo total."""
+else:
+    _EXCECOES_HTTP = frozenset({"CredencialRecusadaError", "PrazoTotalEsgotadoError"})
 
-class PrazoTotalEsgotadoError(requests.Timeout):
-    """O pedido HTTP passou do prazo total (``juscraper.core.sessao.prazo_total``), embora cada leitura viesse a tempo.
+    def __getattr__(nome: str) -> object:
+        """Carrega as exceções que herdam de ``requests`` só quando referenciadas."""
+        if nome not in _EXCECOES_HTTP:
+            raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+        valor = getattr(import_module("juscraper.core._excecoes_http"), nome)
+        globals()[nome] = valor
+        return valor
 
-    É ``requests.Timeout`` e é tratado como qualquer timeout.
-    """
+    def __dir__() -> list[str]:
+        return sorted({*globals(), *_EXCECOES_HTTP})
 
 
 class PastaRecusadaError(ValueError):

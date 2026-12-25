@@ -7,8 +7,9 @@ schemas em :mod:`.schemas` (``InputCJPGEsaj``/``OutputCJPGEsaj``). O limite de
 """
 from __future__ import annotations
 
+from importlib import import_module
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast, overload
 
 from juscraper.common.sob_demanda import np, pd
 
@@ -16,8 +17,6 @@ from ...core.exceptions import ColetaParcialError
 from ...core.tabelas import sem_repetidos
 from ...utils.params import trocar_datas_renomeadas
 from .base import EsajSearchScraper
-from .cjpg_download import cjpg_download as cjpg_download_mod
-from .cjpg_download import fetch_cjpg_first_page
 from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
 from .janelas import BuscaDoEsaj
 from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
@@ -243,7 +242,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         :func:`~juscraper.courts._esaj.janelas.dividir_em_janelas` e
         :func:`~juscraper.courts._esaj.janelas.somar_contagens_por_janela`.
         """
-        r0 = fetch_cjpg_first_page(self, inp)
+        r0 = import_module("juscraper.courts._esaj.cjpg_download").fetch_cjpg_first_page(self, inp)
         return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
     def cjpg_download(
@@ -280,7 +279,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
     def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:
         """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
-        return cjpg_download_mod(self, inp, diretorio, retomada)
+        baixar = import_module("juscraper.courts._esaj.cjpg_download").cjpg_download
+        return cast("str", baixar(self, inp, diretorio, retomada))
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.

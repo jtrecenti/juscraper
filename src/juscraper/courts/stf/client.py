@@ -4,14 +4,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Mapping
 from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any, ClassVar, TypeVar
 
-import requests
-
 from juscraper.common.celula import texto_da_celula
 from juscraper.common.datas import converter_intervalo_usuario
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import corpo_json_objeto, exigir_json
 from juscraper.core.download import baixar_arquivo
@@ -43,7 +42,6 @@ from juscraper.utils.params import (
 )
 
 from ._coleta import Coleta, LimitesDatas
-from ._tls import _STFTLSAdapter
 from .download import BASE_URL, build_contagem_payload, build_payload
 from .parse import parse_contagem, parse_facetas, validate_search_response
 from .pecas import (
@@ -173,7 +171,8 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
-        session.mount("https://jurisprudencia.stf.jus.br", _STFTLSAdapter())
+        adaptador = import_module("juscraper.courts.stf._tls").adaptador_tls_stf()
+        session.mount("https://jurisprudencia.stf.jus.br", adaptador)
         session.headers.update({
             "User-Agent": USER_AGENT,
             "Accept": "application/json, text/plain, */*",

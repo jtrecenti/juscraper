@@ -4,19 +4,19 @@ from __future__ import annotations
 import functools
 import logging
 from collections.abc import Callable, Iterator, Mapping
+from importlib import import_module
 from typing import TYPE_CHECKING, Any, ClassVar
 
-import requests
 from pydantic import ValidationError
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 from juscraper.common.sob_demanda import tqdm_auto as tqdm
 
-from ...core.exceptions import ColetaParcialError, CredencialRecusadaError
+from ...core.exceptions import ColetaParcialError
 from ...core.failures import capturar_falha_do_item, repetir_resolve, texto_do_erro
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.sessao import timeout_valido
+from ...core.prazos import timeout_valido
 from ...core.tabelas import juntar_tabelas
 from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
@@ -269,8 +269,10 @@ class DatajudScraper(HTTPScraper):
                     lambda linhas: pd.DataFrame(linhas, columns=colunas).astype({"count": "Int64"}),
                 ),
             )
-        except CredencialRecusadaError as exc:
-            anotar_chave_recusada(exc, falhas, "contagem(ns) de tribunal", chave_padrao=self._usa_chave_padrao)
+        except requests.HTTPError as exc:
+            credencial_recusada = import_module("juscraper.core.exceptions").CredencialRecusadaError
+            if isinstance(exc, credencial_recusada):
+                anotar_chave_recusada(exc, falhas, "contagem(ns) de tribunal", chave_padrao=self._usa_chave_padrao)
             raise
 
     def _contar_alias(
@@ -415,7 +417,8 @@ class DatajudScraper(HTTPScraper):
                 frame = exc.resultado
                 parciais.append((alias, exc))
             except requests.HTTPError as exc:
-                if isinstance(exc, CredencialRecusadaError):  # A chave inválida recusa todos os aliases.
+                credencial_recusada = import_module("juscraper.core.exceptions").CredencialRecusadaError
+                if isinstance(exc, credencial_recusada):  # A chave inválida recusa todos os aliases.
                     anotar_chave_recusada(
                         exc,
                         parciais,

@@ -7,9 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import requests
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError

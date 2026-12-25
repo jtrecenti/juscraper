@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
@@ -19,7 +19,7 @@ from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import falha_propaga, falha_vira_linha
 from ...core.html import HtmlElement, parse_html
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.sessao import CompressaoNaoSuportadaError
+from ...core.prazos import CompressaoNaoSuportadaError
 from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
 from ...utils.pagination.laco import OpcoesDoLaco
 from .cjpg_parse import AVISO_VAZIO_CJPG, cjpg_chaves, cjpg_ler_paginas, cjpg_n_itens, cjpg_n_pags, cjpg_n_results

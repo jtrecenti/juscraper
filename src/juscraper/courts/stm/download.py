@@ -7,10 +7,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-import requests
-
 from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
+from juscraper.common.sob_demanda import requests
 from juscraper.core.html import css_select, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal

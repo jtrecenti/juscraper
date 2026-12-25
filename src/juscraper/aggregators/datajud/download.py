@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, Protocol
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj

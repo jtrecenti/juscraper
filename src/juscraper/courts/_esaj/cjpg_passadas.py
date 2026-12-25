@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.avisos import avisar
 from ...core.download import gravar_arquivo

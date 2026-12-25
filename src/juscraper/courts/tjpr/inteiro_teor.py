@@ -21,8 +21,7 @@ import re
 from collections.abc import Collection
 from urllib.parse import urljoin
 
-import requests
-
+from juscraper.common.sob_demanda import requests
 from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit

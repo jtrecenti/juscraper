@@ -12,9 +12,7 @@ import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn, cast
 
-import requests
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import pd, requests
 
 from ...common.avisos import avisar
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError

@@ -69,3 +69,8 @@ class _STFTLSAdapter(ContextoTLSAdapter):
     def contexto_ssl(self) -> ssl.SSLContext:
         """Contexto com o certifi e a intermediaria."""
         return _contexto_ssl()
+
+
+def adaptador_tls_stf() -> ContextoTLSAdapter:
+    """Cria o adaptador TLS do portal de jurisprudência do STF."""
+    return _STFTLSAdapter()

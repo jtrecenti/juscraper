@@ -7,9 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import requests
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy

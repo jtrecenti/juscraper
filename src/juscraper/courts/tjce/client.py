@@ -1,22 +1,14 @@
 """Scraper for the Tribunal de Justiça do Ceará (TJCE)."""
-import ssl
+from __future__ import annotations
 
-import requests
-from urllib3.util.ssl_ import create_urllib3_context
+from importlib import import_module
+from typing import TYPE_CHECKING
 
-from ...core.tls import ContextoTLSAdapter
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cposg import EsajCposgScraper
 
-
-class _TJCETLSAdapter(ContextoTLSAdapter):
-    """TJCE requires TLS SECLEVEL=1 due to its server configuration."""
-
-    def contexto_ssl(self) -> ssl.SSLContext:
-        """Contexto com ``SECLEVEL=1``."""
-        ctx = create_urllib3_context()
-        ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
-        return ctx
+if TYPE_CHECKING:
+    import requests
 
 
 class TJCEScraper(EsajCposgScraper, EsajAcordaoCjsgScraper):
@@ -37,4 +29,14 @@ class TJCEScraper(EsajCposgScraper, EsajAcordaoCjsgScraper):
     CPOSG_PATH = "cposg5/"
 
     def _configure_session(self, session: requests.Session) -> None:
-        session.mount("https://", _TJCETLSAdapter())
+        adaptador = import_module("juscraper.courts.tjce._tls").adaptador_tls_tjce()
+        session.mount("https://", adaptador)
+
+
+def __getattr__(nome: str) -> object:
+    """Mantém ``_TJCETLSAdapter`` importável daqui sob demanda."""
+    if nome == "_TJCETLSAdapter":
+        valor = vars(import_module("juscraper.courts.tjce._tls"))[nome]
+        globals()[nome] = valor
+        return valor
+    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
