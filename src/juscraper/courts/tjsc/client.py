@@ -10,7 +10,7 @@ from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
 
 from .acordao import LOTE_ACORDAOS, PERFIL_ACORDAO, conteudo_do_documento, id_da_linha, url_do_documento
@@ -194,10 +194,4 @@ class TJSCScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJSC]):
             >>> df = tjsc.baixar_acordaos(df, diretorio="tjsc", retomada="tjsc_acordaos")
         """
         inp = InputBaixarAcordaosTJSC(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.id_jurisprudencia, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJSC", "TJSCScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJSC", "TJSCScraper.baixar_acordaos"))

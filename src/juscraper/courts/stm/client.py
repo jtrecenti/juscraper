@@ -16,7 +16,7 @@ from juscraper.core.base import PastaDeDownloadMixin, rotulo_do_metodo_chamado
 from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
     PastaDeRetomada,
@@ -52,12 +52,7 @@ from .sessoes_download import pautas_download_manager, sessoes_download_manager
 logger = logging.getLogger("juscraper.stm")
 
 _LOTE_INTEIRO_TEOR = DownloadEmLote(
-    origem="cjsg",
-    colunas=("url_inteiro_teor",),
-    coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
-    descricao="download(s) de inteiro teor",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "url_inteiro_teor"),
+    colunas=("url_inteiro_teor",), logger=logger, coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR
 )
 
 
@@ -324,12 +319,8 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> df = stm.baixar_inteiros_teores(df, diretorio="stm", retomada="stm_inteiro_teor")
         """
         inp = InputBaixarInteirosTeoresSTM(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_inteiro_teor(linha.url_inteiro_teor, inp.diretorio),
-            _LOTE_INTEIRO_TEOR,
-            Chamada("STM", "STMScraper.baixar_inteiros_teores"),
-            inp=inp,
+        return baixar_do_cjsg(
+            self.baixar_inteiro_teor, inp, _LOTE_INTEIRO_TEOR, Chamada("STM", "STMScraper.baixar_inteiros_teores")
         )
 
     def baixar_modais(

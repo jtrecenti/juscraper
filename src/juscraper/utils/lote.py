@@ -18,7 +18,7 @@ from typing import Any, Generic, NamedTuple, TypeVar
 import pandas as pd
 
 from juscraper.common.celula import celula_vazia, texto_da_celula
-from juscraper.core.download import arquivo_ja_baixado
+from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, arquivo_ja_baixado
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVOS_QUE_ENCERRAM,
@@ -26,6 +26,7 @@ from juscraper.core.failures import (
     capturar_falha_do_item,
     motivo_que_encerra,
 )
+from juscraper.schemas.lote import BaixarDoCjsgBase
 from juscraper.schemas.mixins import RetomadaMixin
 from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from juscraper.utils.pagination import (
@@ -43,16 +44,17 @@ _Item = TypeVar("_Item")
 
 @dataclass(frozen=True)
 class DownloadEmLote:
-    """O que muda entre os downloads em lote.
+    """O que muda entre os downloads em lote; os padrões são os do ``baixar_acordaos``.
 
     Attributes:
+        colunas: Colunas que o download de uma linha lê, obrigatórias na tabela.
+        logger: Logger do módulo do download, que registra a falha de cada linha.
         origem: De onde vem a tabela (``"cjsg"``, ``"cjpg"``), para a
             mensagem da coluna que falta.
-        colunas: Colunas que o download de uma linha lê, obrigatórias na tabela.
         coluna_caminho: Coluna com o caminho do arquivo (``None`` na falha).
         descricao: O que falhou, no plural, para o aviso agregado.
-        logger: Logger do módulo do download, que registra a falha de cada linha.
-        rotulo: Identifica a linha (de ``itertuples``) no log e no aviso agregado.
+        rotulo: Identifica a linha (de ``itertuples``) no log e no aviso agregado;
+            ``None`` usa o ``processo`` e, sem ele, a primeira das ``colunas``.
         encerrar: Recebe os downloads das linhas já processadas (cada um com
             o ``motivo``, ``None`` no sucesso) e diz se o lote acaba; as linhas
             seguintes saem com o motivo da última, sem pedido. Ver
@@ -64,15 +66,21 @@ class DownloadEmLote:
             ``colunas``, identificam a tabela na pasta da retomada.
     """
 
-    origem: str
     colunas: tuple[str, ...]
-    coluna_caminho: str
-    descricao: str
     logger: logging.Logger
-    rotulo: Callable[[Any], str]
+    origem: str = "cjsg"
+    coluna_caminho: str = COLUNA_CAMINHO_ACORDAO
+    descricao: str = "download(s) de inteiro teor"
+    rotulo: Callable[[Any], str] | None = None
     encerrar: Callable[[list[_Download]], bool] | None = None
     sinal_nao_encontrado: str | None = None
     opcionais: tuple[str, ...] = ()
+
+    def rotular(self, linha: object) -> str:
+        """O texto que identifica ``linha`` no log e no aviso; ver :attr:`rotulo`."""
+        if self.rotulo is not None:
+            return self.rotulo(linha)
+        return rotulo_da_linha(linha, *dict.fromkeys(("processo", self.colunas[0])))
 
 
 def rotulo_da_linha(linha: object, *colunas: str) -> str:
@@ -145,11 +153,24 @@ def baixar_em_lote(
     downloads = consultar_em_lote(
         linhas, LoteDeItens(baixar_linha, _sem_pedido, sleep_time=0, encerrar=lote.encerrar)
     )
-    falhas = [f"{lote.rotulo(linha)}: {d.motivo}" for linha, d in zip(linhas, downloads, strict=True) if d.motivo]
+    falhas = [f"{lote.rotular(linha)}: {d.motivo}" for linha, d in zip(linhas, downloads, strict=True) if d.motivo]
     avisar_falhas(falhas, chamada.metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
     colunas = {lote.coluna_caminho: [d.caminho for d in downloads], COLUNA_MOTIVO_FALHA: [d.motivo for d in downloads]}
     # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
     return tabela.assign(**colunas)  # type: ignore[arg-type]
+
+
+def baixar_do_cjsg(
+    baixar: Callable[..., str], inp: BaixarDoCjsgBase, lote: DownloadEmLote, chamada: Chamada
+) -> pd.DataFrame:
+    """:func:`baixar_em_lote` das linhas de ``inp.cjsg``, com ``baixar(<lote.colunas da linha>, inp.diretorio)``."""
+    return baixar_em_lote(
+        inp.cjsg,
+        lambda linha: baixar(*(getattr(linha, coluna) for coluna in lote.colunas), inp.diretorio),
+        lote,
+        chamada,
+        inp=inp,
+    )
 
 
 def _sem_pedido(_linha: object, motivo: str | None) -> _Download:
@@ -162,7 +183,7 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
         return _Download(baixar(linha), None)
     # A falha que encerra o lote sai em WARNING: é ela que deixa os itens seguintes sem pedido.
     nivel = logging.WARNING if falha.motivo in MOTIVOS_QUE_ENCERRAM else logging.INFO
-    lote.logger.log(nivel, "%s: %s: %s", metodo, lote.rotulo(linha), falha.exc)
+    lote.logger.log(nivel, "%s: %s: %s", metodo, lote.rotular(linha), falha.exc)
     return _Download(None, falha.motivo)
 
 
@@ -241,7 +262,7 @@ def _baixar_com_pasta(
     for coluna in colunas:
         resultado[coluna] = lida[coluna].to_numpy()
     falhas = [
-        f"{lote.rotulo(linha)}: {motivo}"
+        f"{lote.rotular(linha)}: {motivo}"
         for linha, motivo in zip(resultado.itertuples(index=False), resultado[COLUNA_MOTIVO_FALHA], strict=True)
         if not celula_vazia(motivo)
     ]

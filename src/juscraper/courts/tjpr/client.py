@@ -14,7 +14,7 @@ from juscraper.core.download import arquivo_no_destino, gravar_arquivo
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
     PastaDeRetomada,
@@ -384,10 +384,4 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             >>> df = tjpr.baixar_acordaos(df.head(5), diretorio="tjpr")
         """
         inp = InputBaixarAcordaosTJPR(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.id_documento, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJPR", "TJPRScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJPR", "TJPRScraper.baixar_acordaos"))

@@ -26,9 +26,11 @@ from types import GenericAlias
 from typing import Any
 
 import pandas as pd
-from pydantic import GetCoreSchemaHandler
+from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
+
+from .mixins import DiretorioMixin, RetomadaMixin
 
 #: O que não é coleção de ids, embora se percorra: a tabela e o dicionário (pelos
 #: nomes das colunas ou pelas chaves) e os bytes (um a um).
@@ -129,3 +131,18 @@ class IdsDoLote:
     def __get_pydantic_core_schema__(self, source_type: object, handler: GetCoreSchemaHandler) -> CoreSchema:
         """O schema do tipo guardado, com :meth:`validar` antes."""
         return core_schema.no_info_before_validator_function(self.validar, handler(source_type))
+
+
+class BaixarDoCjsgBase(DiretorioMixin, RetomadaMixin):
+    """Filtros dos downloads em lote que partem da tabela do ``cjsg`` (``baixar_acordaos`` e afins)."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class AcordaoBaixadoMixin(BaseModel):
+    """Colunas que ``baixar_acordaos`` acrescenta às do ``cjsg``: o arquivo e o motivo da falha."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None

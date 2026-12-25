@@ -31,8 +31,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...core.download import COLUNA_CAMINHO_ACORDAO, baixar_pdf
-from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...core.download import baixar_pdf
+from ...utils.lote import DownloadEmLote, baixar_em_lote
 from ...utils.pagination import Chamada
 from .acordao import codigo_da_linha, so_do_esaj
 from .base import EsajSearchScraper
@@ -45,12 +45,7 @@ _CODIGO = re.compile(r"[0-9]+")
 
 
 _LOTE_ACORDAO_CJSG = DownloadEmLote(
-    origem="cjsg",
-    colunas=("cd_acordao", "cd_foro"),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de acórdão",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "cd_acordao"),
+    colunas=("cd_acordao", "cd_foro"), logger=logger, descricao="download(s) de acórdão"
 )
 
 

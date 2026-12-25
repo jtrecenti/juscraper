@@ -1,18 +1,17 @@
 """Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJPR."""
 from __future__ import annotations
 
-import pandas as pd
-from pydantic import ConfigDict, Field, StrictBool, field_validator
+from pydantic import Field, StrictBool, field_validator
 
 from ...schemas import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
-    DiretorioMixin,
     OutputCJSGBase,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
 
 
 def exigir_bool_incluir_corte_idh(valor: object) -> None:
@@ -62,16 +61,9 @@ class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):
     caso: str | None = None
 
 
-class InputBaixarAcordaosTJPR(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJPR(BaixarDoCjsgBase):
     """Filtros de :meth:`TJPRScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJPR(OutputCJSGTJPR):
+class OutputBaixarAcordaosTJPR(AcordaoBaixadoMixin, OutputCJSGTJPR):
     """Colunas de :meth:`TJPRScraper.baixar_acordaos`: as do :class:`OutputCJSGTJPR`, o arquivo e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

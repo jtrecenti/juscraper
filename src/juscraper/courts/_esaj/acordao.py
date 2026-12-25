@@ -52,7 +52,7 @@ from ...common.caminhos import safe_path_component
 from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, format_cnj
 from ...common.datas import ler_data_br, ler_data_usuario
-from ...core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
+from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
     MOTIVO_NAO_ENCONTRADO,
@@ -63,7 +63,7 @@ from ...core.failures import (
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.html import HtmlElement, css_first, element_text
-from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...utils.lote import DownloadEmLote, baixar_em_lote
 from ...utils.pagination import Chamada
 from .base import EsajSearchScraper
 from .escolha_da_decisao import TIPOS_DECISAO, DecisaoDaLinha, por_que_nao_e_o_acordao
@@ -298,13 +298,10 @@ def so_do_esaj(baixar: Callable[[Any], str], fontes: frozenset[str]) -> Callable
 
 # O que a checagem de empate entre incidentes engole: ela roda depois do PDF gravado.
 _LOTE_ACORDAO = DownloadEmLote(
-    origem="cjsg",
     colunas=("processo", "data_julgamento"),
     opcionais=("data_publicacao", "tipo_decisao"),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de acórdão",
     logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo"),
+    descricao="download(s) de acórdão",
     sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
 )
 

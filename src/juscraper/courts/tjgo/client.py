@@ -14,7 +14,7 @@ from juscraper.core.download import baixar_pdf
 from juscraper.core.http import RequestPolicy
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, Retomada
 
 from .acordao import LOTE_ACORDAOS, baixar_inteiro_teor, id_da_linha
@@ -243,10 +243,4 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
             ...     df = tjgo.baixar_acordaos(df, diretorio="tjgo")
         """
         inp = InputBaixarAcordaosTJGO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.id_arquivo, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJGO", "TJGOScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJGO", "TJGOScraper.baixar_acordaos"))

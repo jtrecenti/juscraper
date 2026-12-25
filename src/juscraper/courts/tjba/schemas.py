@@ -3,14 +3,12 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-import pandas as pd
-from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
     DataPublicacaoMixin,
-    DiretorioMixin,
     NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -20,6 +18,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
@@ -99,16 +98,9 @@ class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     inteiro_teor: str | None = None
 
 
-class InputBaixarAcordaosTJBA(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJBA(BaixarDoCjsgBase):
     """Filtros de :meth:`TJBAScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJBA(OutputCJSGTJBA):
+class OutputBaixarAcordaosTJBA(AcordaoBaixadoMixin, OutputCJSGTJBA):
     """Colunas de :meth:`TJBAScraper.baixar_acordaos`: as do :class:`OutputCJSGTJBA`, o arquivo e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

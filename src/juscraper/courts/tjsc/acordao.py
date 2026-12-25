@@ -25,10 +25,9 @@ import re
 import requests
 
 from juscraper.common.celula import texto_da_celula
-from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote
 
 from .download import CONTROLADOR_URL
 
@@ -129,12 +128,4 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
     )
 
 
-LOTE_ACORDAOS = DownloadEmLote(
-    origem="cjsg",
-    colunas=("id_jurisprudencia",),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de inteiro teor",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "id_jurisprudencia"),
-    sinal_nao_encontrado=_SEM_DOCUMENTO,
-)
+LOTE_ACORDAOS = DownloadEmLote(colunas=("id_jurisprudencia",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

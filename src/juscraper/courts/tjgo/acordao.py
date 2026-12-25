@@ -24,12 +24,12 @@ from collections.abc import Callable
 import requests
 
 from juscraper.common.celula import texto_da_celula
-from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
+from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_CAPTCHA_ESGOTADO, MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
 from juscraper.utils.consulta_em_lote import seguidos
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote
 
 from .download import CODIFICACAO, TurnstileRecusadoError
 from .parse import mensagem_do_portal
@@ -109,12 +109,8 @@ def baixar_inteiro_teor(
 
 
 LOTE_ACORDAOS = DownloadEmLote(
-    origem="cjsg",
     colunas=("id_arquivo",),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de inteiro teor",
     logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "id_arquivo"),
     encerrar=seguidos(MOTIVO_CAPTCHA_ESGOTADO, RECUSAS_SEGUIDAS),
     sinal_nao_encontrado=_SEM_DOCUMENTO,
 )
