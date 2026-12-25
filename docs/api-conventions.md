@@ -2581,9 +2581,9 @@ aviso.
 ### TJBA `cjsg`
 
 - **`ementa` traz o texto que a API chama de ementa, que muitas vezes é a
-  decisão inteira.** O juscraper copia o campo da API e só limpa os
-  caracteres invisíveis e os de controle, que no SAJ tomam o lugar dos
-  travessões e das aspas. Medido em
+  decisão inteira.** O juscraper tira os caracteres invisíveis do campo
+  da API e troca os de controle, comuns no SAJ, pelos travessões e pelas aspas
+  que eles representam. Medido em
   30/11/2026 (`cjsg('"apostas online"')`, 12 acórdãos): mediana de cerca de
   8.300 caracteres, começando pelo cabeçalho do tribunal, as partes e os
   seus advogados, e metade deles com o relatório. Trate a coluna como o
