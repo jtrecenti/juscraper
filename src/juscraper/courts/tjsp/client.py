@@ -272,6 +272,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 eproc, ``processo`` é o CNJ sem o sufixo ``/TJSP``,
                 ``classe``, o nome da classe sem a sigla, e
                 ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.
+                Nelas, ``decisao`` traz a decisão inteira nas monocráticas, que
+                não têm ementa, e só o resultado do julgamento nos acórdãos
+                ("decidiu, por unanimidade, negar provimento..."): o relatório
+                e o voto não vêm na busca, e o :meth:`baixar_acordaos` só
+                atende às linhas do eSAJ.
                 As datas vêm em ``date`` nas duas fontes; a que falta, e a que o
                 eSAJ grava como 30/12/1899 no lugar dela, sai vazia (``NaT``).
 

@@ -47,10 +47,12 @@ from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movim
 # dos contratos dependem disso.
 from juscraper.courts.tjsp.client import HEADERS_DE_CHROME as TJSP_CHROME_HEADERS
 from juscraper.courts.tjsp.eproc.busca import (
+    INTERVALO_MINIMO_DO_EPROC,
     ORIGEM_COLEGIO_RECURSAL,
     ORIGEM_PRIMEIRO_GRAU,
     ORIGEM_SEGUNDO_GRAU,
     TIPO_ACORDAO,
+    TIPO_MONOCRATICA,
     BuscaNoEproc,
     Periodo,
     corpo_da_busca,
@@ -900,7 +902,7 @@ def _so_uma_quebra(texto: str | None) -> str | None:
     return "\n" if "\n" in texto else (" " if texto else texto)
 
 
-def _encurtar_eproc(conteudo: bytes) -> bytes:
+def _encurtar_eproc(conteudo: bytes, *, texto_inteiro: bool = False) -> bytes:
     """A resposta do eproc sem o texto das decisões, sem o menu de ações e com as listas curtas.
 
     O parser não lê o menu de cada decisão (inteiro teor, citação, PDF) nem as
@@ -908,7 +910,8 @@ def _encurtar_eproc(conteudo: bytes) -> bytes:
     campo longo cortado guarda a abertura, com o aviso no fim, e os CPFs e as
     OABs saem zerados (:func:`zerar_documentos`). A indentação vira uma quebra só. O resto da página fica como veio, e
     a leitura do sample tem de dar o mesmo total, as mesmas facetas e as
-    mesmas decisões que a da resposta.
+    mesmas decisões que a da resposta. Com ``texto_inteiro``, a ementa e a
+    decisão ficam sem corte.
     """
     doc = parse_html(conteudo)
     for menu in css_select(doc, "span.menu-actions-responsive"):
@@ -920,7 +923,7 @@ def _encurtar_eproc(conteudo: bytes) -> bytes:
         if elemento.tag != "script":
             elemento.text = _so_uma_quebra(elemento.text)
         elemento.tail = _so_uma_quebra(elemento.tail)
-    for valor in css_select(doc, "div.resValue"):
+    for valor in [] if texto_inteiro else css_select(doc, "div.resValue"):
         pai = valor.getparent()
         rotulo = css_first(pai, "div.resLabel") if pai is not None else None
         texto = element_text(valor)
@@ -1002,6 +1005,28 @@ def capture_eproc() -> None:
     logger.info("[tjsp] eproc divisão: %d respostas salvas", len(respostas))
 
 
+# Uma decisão de cada tipo do 2º grau, pelo número do processo, com o texto sem corte. Escolhidas à mão em
+# 25/12/2026, curtas e sem nome de parte nem de advogado. Ao trocar uma, leia o sample inteiro antes de commitar.
+EPROC_TEXTOS_INTEIROS = {
+    "acordao": ("4002460-93.2025.8.26.0266", TIPO_ACORDAO),
+    "monocratica": ("4166742-39.2026.8.26.0000", TIPO_MONOCRATICA),
+}
+
+
+def capture_eproc_texto_completo() -> None:
+    """Grava ``eproc_texto_completo_<tipo>.html``: a busca de um processo do 2º grau, com ``DECISÃO`` sem corte."""
+    pedir = _pedir_ao_eproc(build_session(headers={"User-Agent": USER_AGENT_DO_JUSCRAPER}), [])
+    for nome, (processo, tipo) in EPROC_TEXTOS_INTEIROS.items():
+        time.sleep(INTERVALO_MINIMO_DO_EPROC)
+        busca = BuscaNoEproc(ORIGEM_SEGUNDO_GRAU, processo=processo, tipo_documento=tipo)
+        bruto = pedir(corpo_da_busca(busca, Periodo(None, None)))
+        if len(ler_pagina_do_eproc(bruto).linhas) != 1:
+            raise RuntimeError(f"eproc: o processo {processo} já não traz uma decisão só; escolha outro")
+        destino = samples_dir_for("tjsp", "cjsg") / f"eproc_texto_completo_{nome}.html"
+        dump(destino, _encurtar_eproc(bruto, texto_inteiro=True))
+        logger.info("[tjsp] %s salvo", destino.name)
+
+
 # ---------- orchestrator -------------------------------------------------
 
 def main() -> None:
@@ -1014,7 +1039,7 @@ def main() -> None:
         choices=[
             "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
             "cpopg_partes_criminais", "cpopg_secoes", "cpopg_movimentacao_1899",
-            "cposg_html", "cposg_vinculos", "acordao", "documentos", "arvores", "eproc",
+            "cposg_html", "cposg_vinculos", "acordao", "documentos", "arvores", "eproc", "eproc_texto_completo",
         ],
         help="Flows to skip",
     )
@@ -1035,6 +1060,7 @@ def main() -> None:
         ("documentos", capture_documentos),
         ("arvores", capture_arvores),
         ("eproc", capture_eproc),
+        ("eproc_texto_completo", capture_eproc_texto_completo),
     ]
     for name, fn in flows:
         if name in args.skip:

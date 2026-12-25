@@ -287,6 +287,46 @@ class TestTextoEmLinhas:
         assert html_para_texto("<p>A.\u2029B.</p>") == "A. B."
 
 
+CONTROLES = "".join(map(chr, range(0x20)))
+
+
+class TestControles:
+    r"""Os controles C0 que o Excel recusa saem de todo leitor de texto; ``\t``, ``\n`` e ``\r`` são espaço."""
+
+    def test_quebra_de_pagina_e_de_linha_viram_linha_e_os_demais_saem(self):
+        assert normalizar_texto("A\fB\x0bC\tD\nE\rF\r\nG\x00\x01\x08\x0e\x1a\x1f.") == "A\nB\nC\tD\nE\nF\nG."
+
+    @pytest.mark.parametrize(
+        ("ler", "esperado"),
+        [
+            (clean_document_text, "VOTO\nFIM\nx"),
+            (texto_em_linhas, "VOTO\nFIM\nx"),
+            (html_para_texto, "VOTO FIM x"),
+            (clean_html, "VOTO FIM x"),
+        ],
+    )
+    def test_leitores_de_texto(self, ler, esperado):
+        assert ler("VO\x00\x02TO\fFIM\x0b\x13x\x15") == esperado
+
+    @pytest.mark.parametrize(
+        ("fonte", "esperado"),
+        [("A <\x01abc texto > B", "A <abc texto > B"), ("A <\x00b> B", "A <b> B"), ('A <p x="a\x0bb', "A")],
+        ids=["menor-solto", "menor-solto-nul", "tag-cortada"],
+    )
+    def test_controle_nao_muda_o_que_e_tag(self, fonte, esperado):
+        assert html_para_texto(fonte) == esperado
+
+    def test_excel_aceita_o_texto(self, tmp_path):
+        bruto = pd.DataFrame({"texto": [f"a{CONTROLES}b"]})
+        with pytest.raises(Exception, match="cannot be used in worksheets"):
+            bruto.to_excel(tmp_path / "bruto.xlsx")
+
+        limpo = normalizar_colunas_texto(bruto.copy(), ["texto"])
+        limpo.to_excel(tmp_path / "limpo.xlsx", index=False)
+
+        assert pd.read_excel(tmp_path / "limpo.xlsx")["texto"].tolist() == limpo["texto"].tolist()
+
+
 class TestCampoDeTexto:
     @pytest.mark.parametrize("valor", [None, "", "EMENTA"], ids=["ausente", "vazio", "texto"])
     def test_texto_ou_ausente_passa_calado(self, valor, recwarn):
