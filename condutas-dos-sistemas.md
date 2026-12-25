@@ -200,6 +200,16 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 *Fontes:* [#350](https://github.com/jtrecenti/juscraper/issues/350) (medições de 23/09, 03/10, 14/10 e 22/12/2026) e [#390](https://github.com/jtrecenti/juscraper/pull/390). No bloqueio, o juscraper levanta erro com a hora da liberação e guarda as páginas já baixadas. Ele não usa o “saldo” para frear as consultas, porque esse campo não antecipa o bloqueio.
 
+### Data de julgamento repetida em outra decisão do processo
+
+**O que o sistema faz.** Na jurisprudência de 2º grau do eSAJ, parte das decisões monocráticas aparece com a data de julgamento de uma decisão anterior do mesmo processo. Num processo do TJAC, sete monocráticas dadas entre 19/09/2017 e 04/01/2018 aparecem, todas, como julgadas em 19/09/2017. Em outros casos, a monocrática que admite um recurso ao STJ, ou que homologa um acordo, leva a data do julgamento do acórdão, de anos antes. A data de publicação, ao lado, é a da própria decisão. Também há acórdãos com data de julgamento anterior ao processo: no TJSP, processos distribuídos em 2024 aparecem como julgados em 01/09/2017.
+
+**Por que passa despercebido.** A data vem preenchida, no formato certo, e nada na página diz que ela é de outra decisão.
+
+**O efeito na pesquisa.** O tempo até a decisão sai menor do que foi, e as decisões por mês vão para o mês errado. Quem procura o texto pela data de julgamento acha outra decisão do processo. Em 24/12/2026, numa amostra de 142 decisões do TJAC, do TJAL, do TJAM e do TJSP, com datas de julgamento de 2014 a 2026, 18 das 68 monocráticas tinham a data de uma decisão anterior; as outras, a sua. Para achar o documento, o juscraper usa a data de publicação: ele entrou no processo nesse dia, ou até três dias antes, em todas as 67 monocráticas baixadas. Nos acórdãos de 2014 do TJAM, a data de publicação é a de uma carga feita meses depois, e vale a do julgamento.
+
+*Fonte:* [#1341](https://github.com/jtrecenti/juscraper/issues/1341) (dezembro de 2026).
+
 ## 3. “Sucesso” que esconde uma falha
 
 ### O DataJud entrega resposta parcial como completa

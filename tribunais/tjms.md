@@ -19,8 +19,8 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | [`cpopg`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.cpopg)                       | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
 | [`cjsg`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.cjsg)                         | Pesquisa jurisprudência de segundo grau do tribunal (CJSG).                                          |
 | [`cjpg`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.cjpg)                         | Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).                                         |
-| [`baixar_acordao`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao)     | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.                                         |
-| [`baixar_acordaos`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos)   | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`.                                  |
+| [`baixar_acordao`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao)     | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.                 |
+| [`baixar_acordaos`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos)   | Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.          |
 | [`baixar_sentenca`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_sentenca)   | Baixa o PDF da sentença de uma linha do cjpg.                                                        |
 | [`baixar_sentencas`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_sentencas) | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`.                                |
 | [`vinculos`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.vinculos)                 | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |

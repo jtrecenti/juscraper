@@ -18,8 +18,8 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 |---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`cpopg`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.cpopg)                     | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
 | [`cjsg`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.cjsg)                       | Pesquisa jurisprudência de segundo grau do tribunal (CJSG).                                          |
-| [`baixar_acordao`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao)   | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.                                         |
-| [`baixar_acordaos`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos) | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`.                                  |
+| [`baixar_acordao`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao)   | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.                 |
+| [`baixar_acordaos`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos) | Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.          |
 | [`vinculos`](../reference/tjce.md#juscraper.courts.tjce.client.TJCEScraper.vinculos)               | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
 
 ## O site que o juscraper consulta

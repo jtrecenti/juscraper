@@ -60,10 +60,10 @@ flowchart LR
 | {py:meth}`cposg <juscraper.courts.tjsp.client.TJSPScraper.cposg>` | Consulta processos de segundo grau pelo número CNJ. |
 | {py:meth}`cjsg <juscraper.courts.tjsp.client.TJSPScraper.cjsg>` | Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG). |
 | {py:meth}`cjpg <juscraper.courts.tjsp.client.TJSPScraper.cjpg>` | Pesquisa jurisprudência de primeiro grau do TJSP (CJPG). |
-| {py:meth}`baixar_acordao <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao>` | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg. |
-| {py:meth}`baixar_acordao_por_processo <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo>` | Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo. |
-| {py:meth}`baixar_acordaos <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos>` | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`. |
-| {py:meth}`baixar_acordaos_por_processo <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo>` | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
+| {py:meth}`baixar_acordao <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao>` | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática. |
+| {py:meth}`baixar_acordao_por_processo <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo>` | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo. |
+| {py:meth}`baixar_acordaos <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos>` | Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`. |
+| {py:meth}`baixar_acordaos_por_processo <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo>` | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
 | {py:meth}`baixar_sentenca <juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca>` | Baixa o PDF da sentença de uma linha do cjpg. |
 | {py:meth}`baixar_sentencas <juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas>` | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`. |
 | {py:meth}`vinculos <juscraper.courts.tjsp.client.TJSPScraper.vinculos>` | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |

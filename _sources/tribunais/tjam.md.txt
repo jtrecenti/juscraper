@@ -46,8 +46,8 @@ flowchart LR
 | --- | --- |
 | {py:meth}`cpopg <juscraper.courts.tjam.client.TJAMScraper.cpopg>` | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas. |
 | {py:meth}`cjsg <juscraper.courts.tjam.client.TJAMScraper.cjsg>` | Pesquisa jurisprudência de segundo grau do tribunal (CJSG). |
-| {py:meth}`baixar_acordao_por_processo <juscraper.courts.tjam.client.TJAMScraper.baixar_acordao_por_processo>` | Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo. |
-| {py:meth}`baixar_acordaos_por_processo <juscraper.courts.tjam.client.TJAMScraper.baixar_acordaos_por_processo>` | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
+| {py:meth}`baixar_acordao_por_processo <juscraper.courts.tjam.client.TJAMScraper.baixar_acordao_por_processo>` | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo. |
+| {py:meth}`baixar_acordaos_por_processo <juscraper.courts.tjam.client.TJAMScraper.baixar_acordaos_por_processo>` | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
 | {py:meth}`vinculos <juscraper.courts.tjam.client.TJAMScraper.vinculos>` | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
 
 ## O site que o juscraper consulta

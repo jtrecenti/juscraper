@@ -182,7 +182,7 @@ Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repe
   - **ge** = 10
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7ff3350e9260>
+  - **func** = <function \_reject_bool at 0x7f71b80e1440>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

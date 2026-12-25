@@ -511,13 +511,17 @@ que orienta a usar <code class="docutils literal notranslate"><span class="pre">
 
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo">
-<span class="sig-name descname"><span class="pre">baixar_acordao_por_processo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_julgamento</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.</p>
+<span class="sig-name descname"><span class="pre">baixar_acordao_por_processo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_julgamento</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">data_publicacao</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tipo_decisao</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.</p>
 <p>Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
-extração de texto fica com quem usa a biblioteca. O PDF do acórdão
-escolhido que já está no destino (o arquivo começa com <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code>)
-volta sem pedir a pasta nem o PDF de novo; o processo ainda é
-consultado, para achar o documento. O arquivo que não começa com
+extração de texto fica com quem usa a biblioteca. Passe os quatro
+valores da linha do cjsg: a <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> é o que identifica o
+documento quando o processo tem mais de uma decisão, porque o portal
+repete a <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> da primeira em monocráticas dadas depois.
+O documento que não corresponde à linha não é entregue.</p>
+<p>O PDF escolhido que já está no destino (o arquivo começa com
+<code class="docutils literal notranslate"><span class="pre">%PDF-</span></code>) volta sem pedir a pasta nem o PDF de novo; o processo ainda
+é consultado, para achar o documento. O arquivo que não começa com
 <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code> (vazio, uma página HTML) é baixado outra vez. No TJSP, a
 decisão do eproc (<code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> no cjsg) não está na consulta de
 2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.</p>
@@ -526,28 +530,39 @@ decisão do eproc (<code class="docutils literal notranslate"><span class="pre">
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>processo</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Número CNJ, como na coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code> do cjsg.</p></li>
 <li><p><strong>data_julgamento</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.date" title="(em Python v3.15)"><em>date</em></a>) – <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code> ou <code class="docutils literal notranslate"><span class="pre">date</span></code>, como na
-coluna <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> do cjsg. Escolhe o acórdão quando o
-processo tem mais de um: vale o primeiro documento de acórdão
-com data de movimentação igual ou posterior a ela. No empate de
-data entre incidentes, vale o que a busca lista primeiro, e um
-aviso no log cita o acórdão do outro.</p></li>
+coluna <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> do cjsg. Nenhum documento anterior a
+ela é olhado.</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino. Default
-<a class="reference internal" href="#juscraper.courts.tjal.client.TJALScraper.download_path" title="juscraper.courts.tjal.client.TJALScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O PDF vai para
-<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;cnj&gt;_&lt;cdProcesso&gt;_&lt;cdDocumento&gt;.pdf</span></code>.</p></li>
+<a class="reference internal" href="#juscraper.courts.tjal.client.TJALScraper.download_path" title="juscraper.courts.tjal.client.TJALScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O acórdão vai para
+<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;cnj&gt;_&lt;cdProcesso&gt;_&lt;cdDocumento&gt;.pdf</span></code>, e
+a monocrática, para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/monocraticas/</span></code>, com o mesmo nome.</p></li>
+<li><p><strong>data_publicacao</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.date" title="(em Python v3.15)"><em>date</em></a><em> | </em><em>None</em>) – Como na coluna <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> do cjsg. Vale o
+documento desse dia; a monocrática, sem ele, a de até três dias
+antes. O acórdão que não estiver ali, ou sem <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, é o
+primeiro a partir de <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, desde que o processo
+não tenha outro julgamento entre os dois; a monocrática sem
+<code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> só vale no dia do julgamento. No empate de
+data entre acórdãos de incidentes, vale o que a busca lista
+primeiro, e um aviso no log cita o do outro; entre monocráticas
+do mesmo dia, nenhuma é entregue.</p></li>
+<li><p><strong>tipo_decisao</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(em Python v3.15)"><em>Literal</em></a><em>[</em><em>'acordao'</em><em>, </em><em>'monocratica'</em><em>] </em><em>| </em><em>None</em>) – <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, como na coluna
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> do cjsg. Sem ele, só acórdão é entregue, e não
+quando os documentos indicam que a linha é de monocrática.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">processo</span></code> sem 20 dígitos, ou
-    <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">NaT</span></code>), fora dos
-    formatos aceitos ou impossível (31/02). Herda de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">processo</span></code> sem 20 dígitos,
+    <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">NaT</span></code>), data
+    fora dos formatos aceitos ou impossível (31/02), ou
+    <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> desconhecido. Herda de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
 <li><p><strong>ProcessoNaoEncontradoError</strong> – Número inexistente ou processo em
     segredo de justiça (o eSAJ não distingue os dois).</p></li>
-<li><p><strong>AcordaoNaoEncontradoError</strong> – Nenhum documento de acórdão acessível a
-    partir de <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>.</p></li>
+<li><p><strong>AcordaoNaoEncontradoError</strong> – Nenhum documento acessível corresponde à
+    decisão da linha.</p></li>
 <li><p><strong>RespostaNaoPdfError</strong> – <code class="docutils literal notranslate"><span class="pre">getPDF.do</span></code> respondeu sem <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code>.</p></li>
 <li><p><strong>RespostaInesperadaError</strong> – Página do cposg ou da pasta fora do formato
-    conhecido; a busca para em vez de cair no acórdão seguinte.</p></li>
+    conhecido; a busca para em vez de cair na decisão seguinte.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
@@ -568,12 +583,16 @@ aviso no log cita o acórdão do outro.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo">
 <span class="sig-name descname"><span class="pre">baixar_acordaos_por_processo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do acórdão de cada linha do cjsg; ver <a class="reference internal" href="#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo" title="juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao_por_processo()</span></code></a>.</p>
+<dd><p>Baixa o PDF da decisão de cada linha do cjsg; ver <a class="reference internal" href="#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo" title="juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao_por_processo()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, ou qualquer tabela com as
-colunas <code class="docutils literal notranslate"><span class="pre">processo</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>.</p></li>
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, de acórdãos ou de monocráticas, ou
+qualquer tabela com as colunas <code class="docutils literal notranslate"><span class="pre">processo</span></code> e
+<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>. As colunas <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> e
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, que a saída do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> traz, dizem qual
+documento é o da linha; sem elas, a linha de monocrática não é
+baixada, e o acórdão se escolhe só pela data de julgamento.</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino. Default <a class="reference internal" href="#juscraper.courts.tjal.client.TJALScraper.download_path" title="juscraper.courts.tjal.client.TJALScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável. Com ela, cada linha vai para a
 pasta assim que baixada, e repetir a chamada com a mesma tabela e
@@ -1292,7 +1311,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f6896deafc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f67aa7fb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1306,7 +1325,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f6896deafc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f67aa7fb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1338,7 +1357,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f6896deafc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f67aa7fb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1352,7 +1371,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f6896deafc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f67aa7fb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1400,7 +1419,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f6896c19940&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f67aa125bc0&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

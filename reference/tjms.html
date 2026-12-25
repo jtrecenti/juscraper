@@ -530,7 +530,7 @@ como <code class="docutils literal notranslate"><span class="pre">politica</span
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.baixar_acordao">
 <span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cd_acordao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cd_foro</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.</p>
+<dd><p>Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.</p>
 <p>Um pedido por acórdão, sem login e sem captcha. Devolve o PDF como o
 tribunal o publica; a extração de texto fica com quem usa a biblioteca.
 O PDF que já está no destino (o arquivo começa com <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code>) volta
@@ -576,7 +576,7 @@ inteiro da coluna lida de CSV também vale.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos">
 <span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do acórdão de cada linha do cjsg; ver <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao" title="juscraper.courts.tjms.client.TJMSScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
+<dd><p>Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao" title="juscraper.courts.tjms.client.TJMSScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1597,7 +1597,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f6896deafc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f67aa7fb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1611,7 +1611,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f6896deafc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f67aa7fb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1643,7 +1643,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f6896deafc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f67aa7fb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1657,7 +1657,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f6896deafc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f67aa7fb240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1705,7 +1705,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f6896c19940&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f67aa125bc0&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1774,7 +1774,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f6896deaac0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f67aa7fad40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1788,7 +1788,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f6896deaac0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f67aa7fad40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1802,7 +1802,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f6896deaac0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f67aa7fad40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1816,7 +1816,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f6896deaac0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f67aa7fad40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>

@@ -40,7 +40,7 @@ Cria a sessão HTTP e resolve os perfis de requisição.
 
 #### baixar_acordao(cd_acordao, cd_foro, diretorio=None)
 
-Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.
+Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.
 
 Um pedido por acórdão, sem login e sem captcha. Devolve o PDF como o
 tribunal o publica; a extração de texto fica com quem usa a biblioteca.
@@ -78,7 +78,7 @@ baixado outra vez.
 
 #### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o PDF do acórdão de cada linha do cjsg; ver [`baixar_acordao()`](#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao).
+Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver [`baixar_acordao()`](#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao).
 
 * **Parâmetros:**
   * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de `cjsg`, ou qualquer tabela com as
@@ -648,7 +648,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7ff3350e94e0>
+  - **func** = <function \_ja_convertida at 0x7f71b80e16c0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -656,7 +656,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7ff3350e94e0>
+  - **func** = <function \_ja_convertida at 0x7f71b80e16c0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -676,7 +676,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7ff3350e94e0>
+  - **func** = <function \_ja_convertida at 0x7f71b80e16c0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -684,7 +684,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7ff3350e94e0>
+  - **func** = <function \_ja_convertida at 0x7f71b80e16c0>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -717,7 +717,7 @@ Filtros de `vinculos()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7ff3350ebba0>
+  - **item** = <function \_sem_celula_vazia at 0x7f71b80e3d80>
   - **digitos** = (20,)
   - **na_lista** = False
 

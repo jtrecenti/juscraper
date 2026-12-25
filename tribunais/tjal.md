@@ -18,8 +18,8 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 |-----------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`cpopg`](../reference/tjal.md#juscraper.courts.tjal.client.TJALScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
 | [`cjsg`](../reference/tjal.md#juscraper.courts.tjal.client.TJALScraper.cjsg)                                                 | Pesquisa jurisprudência de segundo grau do tribunal (CJSG).                                          |
-| [`baixar_acordao_por_processo`](../reference/tjal.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo)   | Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.                           |
-| [`baixar_acordaos_por_processo`](../reference/tjal.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo) | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                     |
+| [`baixar_acordao_por_processo`](../reference/tjal.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo)   | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.  |
+| [`baixar_acordaos_por_processo`](../reference/tjal.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo) | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                     |
 | [`vinculos`](../reference/tjal.md#juscraper.courts.tjal.client.TJALScraper.vinculos)                                         | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
 
 ## O site que o juscraper consulta

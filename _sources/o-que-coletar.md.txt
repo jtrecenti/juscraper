@@ -134,9 +134,9 @@ O cumprimento de sentença que corre nos mesmos autos não aparece, porque o nú
 
 A busca de jurisprudência traz a ementa, mas o texto completo (o **inteiro teor**) costuma estar num PDF à parte. Os métodos `baixar_*` baixam esses arquivos para uma pasta do seu computador.
 
-- `baixar_acordao` e `baixar_acordaos` baixam acórdãos (um ou vários).
+- `baixar_acordao` e `baixar_acordaos` baixam acórdãos (um ou vários) e, onde o `cjsg` as traz, decisões monocráticas.
 - `baixar_sentenca` e `baixar_sentencas` baixam sentenças.
-- `baixar_acordaos_por_processo` acha o acórdão pelo número do processo.
+- `baixar_acordaos_por_processo` acha o acórdão ou a monocrática pelo número do processo e pelas datas da decisão.
 - `baixar_inteiro_teor`, no TSE e no STM.
 
 **O que volta:** os arquivos numa pasta e uma tabela que diz, para cada decisão, onde o arquivo foi salvo (por exemplo, na coluna `caminho_acordao`) ou, na coluna `motivo_falha`, por que não deu para baixar.

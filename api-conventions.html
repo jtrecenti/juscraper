@@ -2897,7 +2897,8 @@ sistema de login) do eSAJ. Quando ninguém está logado, ela volta à mesma
 URL com <code class="docutils literal notranslate"><span class="pre">casChecked=true</span></code>, que entrega o PDF de forma anônima. O método
 manda <code class="docutils literal notranslate"><span class="pre">casChecked=true</span></code> desde o começo, em todos os tribunais desse caminho;
 o TJCE entrega o PDF com ou sem ele.</p>
-<p>O <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> já identifica um acórdão; por isso, não há escolha por data.
+<p>O <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> já identifica a decisão, acórdão ou monocrática; por isso, não
+há escolha por data. O PDF da monocrática também vai para <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code>.
 Quando o tribunal responde com uma página HTML em vez do PDF (“Arquivo não
 localizado” para um código desconhecido, ou uma página de captcha ou de
 login), <code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code> levanta <code class="docutils literal notranslate"><span class="pre">DocumentoNaoPdfError</span></code>, de
@@ -2911,8 +2912,9 @@ linha recebe <code class="docutils literal notranslate"><span class="pre">nao_pd
 movimentações do processo na consulta de segundo grau, como o pacote de R
 <a class="reference external" href="https://github.com/jjesusfilho/tjsp"><code class="docutils literal notranslate"><span class="pre">tjsp</span></code></a>, de José de Jesus Filho, faz
 em <code class="docutils literal notranslate"><span class="pre">tjsp_baixar_acordaos_cposg</span></code>: sem login e sem captcha.
-<code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo(df)</span></code> lê as colunas <code class="docutils literal notranslate"><span class="pre">processo</span></code> e
-<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>:</p>
+<code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo(df)</span></code> lê as colunas <code class="docutils literal notranslate"><span class="pre">processo</span></code>,
+<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> e <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> da saída do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, de
+acórdãos ou de monocráticas:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tjac</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjac"</span><span class="p">)</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">tjac</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">tjac</span><span class="o">.</span><span class="n">baixar_acordaos_por_processo</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
@@ -2920,16 +2922,28 @@ em <code class="docutils literal notranslate"><span class="pre">tjsp_baixar_acor
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><strong>Qual acórdão.</strong> Um processo pode ter mais de um (o recurso e os seus
-embargos de declaração, muitas vezes com o próprio <code class="docutils literal notranslate"><span class="pre">cdProcesso</span></code>). O
-método pega o primeiro documento cujo tipo é acórdão e cuja data de
-movimentação é igual ou posterior a <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>. A movimentação vem
-no dia do julgamento ou alguns dias depois, e o acórdão seguinte do mesmo
-processo vem depois dela. Quando dois incidentes têm acórdão no mesmo
-dia, a data não os distingue: o método devolve o do incidente listado
-primeiro pela busca, e um aviso de <code class="docutils literal notranslate"><span class="pre">logging</span></code> cita o outro.</p></li>
+<li><p><strong>Qual documento.</strong> Um processo pode ter várias decisões (uma monocrática,
+o recurso, os seus embargos de declaração, muitas vezes com o próprio
+<code class="docutils literal notranslate"><span class="pre">cdProcesso</span></code>). O método pega o documento do tipo da linha
+(<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>) que entrou no processo no dia da <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>; a
+monocrática também vale até três dias antes. O acórdão que não está ali é o primeiro a partir da
+<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, desde que o processo não tenha outro julgamento entre os
+dois. Se nenhum documento corresponde à linha, ela sai <code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code>, em
+vez de levar outra decisão do processo. Por que a data de julgamento não
+basta: <a class="reference internal" href="condutas-dos-sistemas.html#data-de-julgamento-repetida-em-outra-decisao-do-processo"><span class="std std-ref">Condutas dos sistemas</span></a>.</p></li>
+<li><p><strong>Duas decisões no mesmo dia.</strong> Quando dois incidentes têm acórdão no mesmo
+dia, a linha não os distingue: o método devolve o do incidente listado
+primeiro pela busca, e um aviso de <code class="docutils literal notranslate"><span class="pre">logging</span></code> cita o outro. Com duas
+monocráticas no mesmo dia, nenhuma é entregue (<code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code>).</p></li>
+<li><p><strong>Tabela sem as duas colunas.</strong> Com só <code class="docutils literal notranslate"><span class="pre">processo</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, só
+acórdão é procurado, a partir da data de julgamento. A linha de monocrática
+sai <code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code> quando o processo mostra que ela não é de acórdão (uma
+monocrática no dia do julgamento, ou outro julgamento antes do acórdão
+achado). Nem todo caso deixa esse sinal: passe as quatro colunas.</p></li>
 <li><p><strong>O que volta.</strong> O PDF como o tribunal o publica, em
-<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;cnj&gt;_&lt;cdProcesso&gt;_&lt;cdDocumento&gt;.pdf</span></code>. A extração
+<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;cnj&gt;_&lt;cdProcesso&gt;_&lt;cdDocumento&gt;.pdf</span></code>, ou em
+<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/monocraticas/</span></code>, com o mesmo nome, na linha de monocrática. O
+caminho vai para <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> nos dois casos. A extração
 do texto fica com quem chama. PDFs longos (100 páginas ou mais nas
 câmaras criminais do TJSP) são um único acórdão com votos longos, e não um
 pedaço maior dos autos.</p></li>
@@ -2939,16 +2953,17 @@ pedaço maior dos autos.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ProcessoNaoEncontradoError</span></code> quando a consulta pública não mostra o
 processo: o eSAJ responde do mesmo jeito para um número que não existe e
 para um processo em segredo de justiça.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">AcordaoNaoEncontradoError</span></code> quando nenhum acórdão está acessível a
-partir daquela data; a mensagem conta os documentos que pediram a senha
-do processo.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">AcordaoNaoEncontradoError</span></code> quando nenhum documento acessível
+corresponde à decisão da linha; a mensagem diz por quê e conta os
+documentos que pediram a senha do processo.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">RespostaNaoPdfError</span></code> quando o endereço do PDF responde com outra coisa
 (nada é gravado).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">RespostaInesperadaError</span></code> quando uma página não está no formato
 conhecido.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">EntradaInvalidaError</span></code>, um <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, quando <code class="docutils literal notranslate"><span class="pre">processo</span></code> não tem 20
-dígitos ou <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> está vazio (<code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">NaT</span></code>), num
-formato desconhecido ou é impossível (31/02); nenhum pedido é feito.</p></li>
+dígitos, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> está vazio (<code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">NaT</span></code>), uma das
+datas está num formato desconhecido ou é impossível (31/02), ou
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> não é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> nem <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>; nenhum pedido é feito.</p></li>
 <li><p>Em <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, esses erros viram os valores de
 <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, <code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code>, <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>,
 <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code> e <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>; um PDF que não pôde ser
@@ -2960,9 +2975,8 @@ isso, mantenha-a na tabela.</p></li>
 </ul>
 </li>
 <li><p><strong>Documentos protegidos por senha.</strong> Os documentos que pedem a senha do
-processo são pulados. Se o acórdão da data pedida é um deles, o método
-devolve o acórdão seguinte do processo; um aviso de <code class="docutils literal notranslate"><span class="pre">logging</span></code> diz então
-quantos documentos protegidos foram pulados antes do devolvido.</p></li>
+processo são pulados, e um aviso de <code class="docutils literal notranslate"><span class="pre">logging</span></code> diz quantos foram pulados
+antes do devolvido, que pode não ser o da linha se o dela pede senha.</p></li>
 <li><p><strong>Bloqueio anti-robô.</strong> A primeira linha que recebe <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code>
 encerra o lote, porque o bloqueio vale para a sessão inteira: as linhas
 seguintes recebem o mesmo motivo sem pedido, e as linhas já baixadas
@@ -3188,7 +3202,7 @@ continua; o traceback (o rastro do erro) fica no log.</p></li>
 <td><p>O endereço do PDF respondeu com outra coisa; nada foi gravado.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code></p></td>
-<td><p>O processo foi achado, mas sem acórdão acessível naquela data.</p></td>
+<td><p>O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code></p></td>
 <td><p>Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido.</p></td>
