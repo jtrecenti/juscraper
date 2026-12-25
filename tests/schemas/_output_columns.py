@@ -532,6 +532,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 
 #: Download em lote cujo método de um documento não sai de tirar o "s" da segunda palavra.
 _SINGULAR_IRREGULAR = {"baixar_inteiros_teores": "baixar_inteiro_teor"}
+#: Lote que leva cada linha a uma de duas rotas: sem trocar a segunda, o teste pediria os documentos ao portal.
+_SEGUNDA_ROTA = {("tjsp", "baixar_acordaos"): "baixar_acordao_eproc"}
 
 
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
@@ -550,7 +552,8 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
         tabela = pd.DataFrame(_parser(tribunal, origem, leitura)(*entrada))
         verbo, plural, *resto = metodo.split("_")
         singular = _SINGULAR_IRREGULAR.get(metodo, "_".join([verbo, plural.removesuffix("s"), *resto]))
-        setattr(raspador, singular, lambda *_args, **_kwargs: "documento.pdf")
+        for nome in filter(None, (singular, _SEGUNDA_ROTA.get((tribunal, metodo)))):
+            setattr(raspador, nome, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
 

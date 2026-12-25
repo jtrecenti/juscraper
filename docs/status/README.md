@@ -92,6 +92,7 @@ Tabelas geradas em 2026-12-25.
 | TJSP | `cjpg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `baixar_acordao` | Não verificado | - | - |
 | TJSP | `baixar_acordaos` | Não verificado | - | - |
+| TJSP | `baixar_acordao_eproc` | Não verificado | - | - |
 | TJSP | `baixar_acordao_por_processo` | Não verificado | - | - |
 | TJSP | `baixar_acordaos_por_processo` | Não verificado | - | - |
 | TJSP | `baixar_sentenca` | Não verificado | - | - |

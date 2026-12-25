@@ -2145,6 +2145,35 @@ login), `baixar_acordao` levanta `DocumentoNaoPdfError`, de
 linha recebe `nao_pdf`. Um código vazio ou que não tem só dígitos levanta
 `EntradaInvalidaError` (`entrada_invalida`) antes de qualquer pedido.
 
+### Acórdãos do eproc (TJSP)
+
+O acórdão do eproc não está no eSAJ. Em `baixar_acordaos`, a coluna `fonte`,
+que o `cjsg` do TJSP preenche, escolhe a rota de cada linha: a de
+`fonte="eproc"` é baixada pelo `id_jurisprudencia`, e as demais, pelo
+`cd_acordao`. A mesma chamada serve à tabela de `fonte="ambos"`:
+
+```python
+df = tjsp.cjsg("usucapião", fonte="ambos",
+               data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026")
+df = tjsp.baixar_acordaos(df)
+```
+
+- **O que volta.** Uma página HTML (ISO-8859-1), e não um PDF, gravada como
+  veio em `<diretorio>/acordaos/<id_jurisprudencia>.html`, com o relatório, os
+  votos, a ementa, o acórdão e, quando há, o extrato da ata.
+  `juscraper.common.texto.html_para_texto` tira o texto dela.
+- **Um documento só.** `baixar_acordao_eproc(id_jurisprudencia)`.
+- **Pausa.** 3 s ou mais entre dois pedidos ao eproc, mesmo com `sleep_time`
+  menor. O bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
+  o outro, passe só as linhas dele.
+- **Tabela lida de CSV.** Use `dtype={"id_jurisprudencia": str}`: o id tem 30
+  dígitos, e como número perde os últimos (`entrada_invalida`).
+- **Erros.** O id que o portal não conhece recebe `resposta_inesperada`
+  (`PaginaInesperadaError` em `baixar_acordao_eproc`).
+
+`baixar_acordaos_por_processo` e `baixar_sentencas` continuam só do eSAJ: neles,
+a linha do eproc sai com `entrada_invalida`, sem pedido.
+
 ### Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)
 
 `baixar_acordao_por_processo(processo, data_julgamento)` segue as
