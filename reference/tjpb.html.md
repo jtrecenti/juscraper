@@ -4,7 +4,7 @@ Referência completa do raspador do TJPB. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpb.client.TJPBScraper
 
-Base: `CjsgDownloadScraper`[[`InputCJSGTJPB`](#juscraper.courts.tjpb.schemas.InputCJSGTJPB)]
+Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`[[`InputCJSGTJPB`](#juscraper.courts.tjpb.schemas.InputCJSGTJPB)]
 
 Raspador do Tribunal de Justiça da Paraíba (TJPB).
 
@@ -39,12 +39,15 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJPB`](#juscraper.courts.tjpb.schemas.InputCJSGTJPB)
 
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Cria o raspador.
 
 * **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da primeira.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira e entre dois inteiros teores.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos). `None` usa um
+    diretório temporário.
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP
     (`RequestPolicy`), como
     `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
@@ -80,12 +83,19 @@ sozinho passa do teto vem até o teto.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada;
         `resultado` traz o que foi baixado, com o mesmo refiltro por
         data, e a mensagem, as páginas ou o intervalo que faltam.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O Cloudflare do portal desafiou o pedido.
 * **Avisos:**
   * **\`\`UserWarning\`\`** – Busca acima de 10.000 resultados, na primeira divisão
   * **por data ou, com \`\`auto_chunk=False\`\`, ao parar no teto.**
 * **Retorna:**
-  Uma linha por decisão, só com `processo`, `ementa` e
-  : `data_julgamento`.
+  Uma linha por decisão, com `processo`, `ementa`,
+  : `data_julgamento` e `id_documento`, que
+    [`baixar_acordaos()`](#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) recebe para trazer o texto inteiro. O
+    portal corta a `ementa` em 500 caracteres, com “…” no fim.
+    Nas monocráticas (`decisoes=True`) e em parte dos acórdãos,
+    `ementa` e `data_julgamento` são as do acórdão do
+    processo, e não as do documento da linha; o recorte por
+    `data_julgamento_*` também usa a data do acórdão.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -112,6 +122,85 @@ Lê as respostas de [`cjsg_download()`](#juscraper.courts.tjpb.client.TJPBScrape
   Uma linha por decisão, como em [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg).
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### baixar_acordao(id_documento, diretorio=None)
+
+Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.
+
+É o texto que o portal mostra em “Inteiro Teor” ao abrir o resultado:
+ele o serve em HTML, e não em PDF. O arquivo sai em UTF-8, com o HTML
+como o portal o manda; o texto puro sai, por exemplo, com
+`juscraper.common.texto.html_para_texto`.
+
+Um pedido por decisão, a `sleep_time` segundos ou mais do anterior.
+O arquivo que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **id_documento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_documento` do [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpb.client.TJPBScraper.download_path). O
+    HTML vai para `<diretorio>/acordaos/<id_documento>-<crc>.html`;
+    o CRC-32 do id separa os que só diferem na caixa das letras.
+* **Levanta:**
+  * **EntradaInvalidaError** – `id_documento` vazio ou fora da forma do
+        portal; antes do pedido. Subclasse de `ValueError`.
+  * **DocumentoIndisponivelError** – O portal não conhece o id, ou o
+        registro dele vem sem o texto; nada é gravado.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem o registro da decisão.
+  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem JSON depois das tentativas do
+        perfil `"acordao"`, ou JSON que não é objeto.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O Cloudflare do portal desafiou o pedido.
+* **Retorna:**
+  Caminho do HTML gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpb = jus.scraper("tjpb")
+>>> df = tjpb.cjsg("dano moral", paginas=1)
+>>> caminho = tjpb.baixar_acordao(df["id_documento"].iloc[0])
+```
+
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
+
+Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao).
+
+Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
+em `diretorio` não faz pedido, e a falha de uma linha não interrompe
+o lote.
+
+* **Parâmetros:**
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg), ou tabela com a coluna `id_documento`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpb.client.TJPBScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
+    que baixada, e repetir a chamada pede só as que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no
+    caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida`, `nao_encontrado` (o
+    portal não tem o texto), `resposta_inesperada` ou um motivo de
+    rede de `MOTIVOS_FALHA`, num
+    `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
+    `erro_de_gravacao` encerra o lote, e as linhas seguintes saem
+    com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpb = jus.scraper("tjpb")
+>>> df = tjpb.cjsg("dano moral", paginas=1)
+>>> df = tjpb.baixar_acordaos(df, diretorio="tjpb", retomada="tjpb_acordaos")
+```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -140,12 +229,34 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScr
 >>> paginas = tjba.cjsg_download("dano moral", paginas=1)
 ```
 
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -182,6 +293,26 @@ ID interno do relator no PJe.
 #### *field* decisoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
 Só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal).
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tjpb.schemas.InputBaixarAcordaosTJPB
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `TJPBScraper.baixar_acordaos()`.
+
+#### *field* cjsg *: pd.DataFrame* *[Required]*
 
 #### model_post_init(context, `/`)
 

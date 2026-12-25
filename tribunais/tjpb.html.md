@@ -1,6 +1,6 @@
 # TJPB: Tribunal de Justiça da Paraíba
 
-O que o juscraper coleta do TJPB: jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJPB: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,9 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg) | Busca jurisprudência no TJPB. |
+| Método                                                                                                                    | O que faz                                                                      |
+|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg)                       | Busca jurisprudência no TJPB.                                                  |
+| [`baixar_acordao`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML. |
+| [`baixar_acordaos`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
 
 ## O site que o juscraper consulta
 
