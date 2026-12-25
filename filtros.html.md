@@ -67,7 +67,7 @@ Filtros de `InputCJSGTSE`, passados por `**kwargs`.
 * `tribunal` (`str`, padrão `'tse'`). `"tse"`, `"tres"` (os 27 TREs juntos) ou um TRE (`"tre-sp"`).
 * `tipo_decisao` (`str | list[str] | None`, padrão `None`). Tipos de decisão, [pelo nome da opção](api-conventions.html.md#id1): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` soma o texto completo da decisão aos campos da busca padrão, como a caixa “Incluir inteiro teor” do portal; `None` usa o padrão.
-* `tamanho_pagina` (`int | None`, padrão `100`, de 1 a 250). Cada página pede um token do captcha; `None` usa o padrão.
+* `tamanho_pagina` (`int | None`, padrão `250`, de 1 a 250). Cada página pede um token do captcha; `None` usa o padrão.
 
 <a id="inputcjsgstm"></a>
 
@@ -179,7 +179,7 @@ Filtros de `InputCJSGTJDFT`, passados por `**kwargs`.
 * `sinonimos` (`bool`, padrão `True`). Inclui sinônimos do termo na busca.
 * `espelho` (`bool`, padrão `True`). Busca no espelho do acórdão, que traz a ementa.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` soma o inteiro teor ao espelho e amplia o resultado; `None` usa o padrão.
-* `tamanho_pagina` (`int | None`, padrão `10`, de 1 a 40). Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
+* `tamanho_pagina` (`int | None`, padrão `40`, de 1 a 40). Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 
 <a id="inputcjpgtjes"></a>
 
@@ -210,7 +210,7 @@ Filtros de `InputCJSGTJES`, passados por `**kwargs`.
 * `orgao_julgador` (`str | None`, padrão `None`).
 * `classe` (`str | None`, padrão `None`).
 * `assunto` (`str | None`, padrão `None`).
-* `tamanho_pagina` (`int`, padrão `20`, mínimo 1).
+* `tamanho_pagina` (`int`, padrão `250`, mínimo 1).
 * `core` (`Literal["pje2g", "pje2g_mono", "legado", "turma_recursal_legado"]`, padrão `'pje2g'`). `pje2g` traz os acórdãos e `pje2g_mono`, as decisões monocráticas; `legado` e `turma_recursal_legado`, as bases antigas do Tribunal e da Turma Recursal. Filtros de cada core: `relator`, `orgao_julgador`, `classe`, `assunto` e `jurisdicao` no `pje2g` e no `pje2g_mono`; `relator` e `orgao_julgador` no `legado`; `relator`, `orgao_julgador` e `classe` no `turma_recursal_legado`.
 * `jurisdicao` (`str | None`, padrão `None`).
 * `ordenacao` (`Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc", "data_julgamento desc", "data_julgamento asc", "data_publicacao desc", "data_publicacao asc", "numero_processo_legado asc", "numero_processo_legado desc", "num_processo asc", "num_processo desc"] | None`, padrão `None`). Sem valor, por relevância. Por core, em `asc` ou `desc`: `dt_juntada` e `nr_processo` no `pje2g` e no `pje2g_mono`; `data_julgamento`, `data_publicacao` e `numero_processo_legado` no `legado`; `data_julgamento` e `num_processo` no `turma_recursal_legado`.
@@ -595,7 +595,7 @@ Filtros de `InputCJSGTRF3`, passados por `**kwargs`.
 * `numero_classe` (`str | None`, padrão `None`). Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 1708075`, nos acórdãos antigos). Só na base `acordaos`.
 * `sistema_interamericano` (`int | str | None`, padrão `None`). Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 * `legislacao` (`str | None`, padrão `None`). Texto pesquisado nas referências legislativas (`LEI-8080`, `LEI PELÉ FED LEI 9615 1998`). Só na base `acordaos`.
-* `tamanho_pagina` (`Literal[10, 30, 50]`, padrão `10`).
+* `tamanho_pagina` (`Literal[10, 30, 50]`, padrão `50`).
 
 <a id="inputcpopgtrf3"></a>
 
@@ -634,7 +634,7 @@ Filtros de `InputListarComunicacoesComunicaCNJ`, passados por `**kwargs`.
 * `numero_processo` (`str | None`, padrão `None`). Com ou sem máscara; vai à API (`numeroProcesso`) só com os dígitos. Para as comunicações de um processo, use este filtro: o termo livre não acha o processo pelo número. Obrigatório sem `pesquisa`; sem dígitos, conta como ausente.
 * `sigla_tribunal` (`str | None`, padrão `None`). Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"TJSP"`); vai à API como `siglaTribunal`. Restringe a busca e não dispensa `pesquisa` nem `numero_processo`.
 * `data_disponibilizacao_inicio`, `data_disponibilizacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-* `itens_por_pagina` (`int`, padrão `100`, de 5 a 100). Abaixo de 5, a API serve 5 por página assim mesmo.
+* `itens_por_pagina` (`int`, padrão `1000`, de 5 a 1.000). Abaixo de 5, a API serve 5 por página assim mesmo.
 
 <a id="inputcontarprocessosdatajud"></a>
 

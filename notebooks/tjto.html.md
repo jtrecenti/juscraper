@@ -26,7 +26,7 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(20, 12)
+(100, 12)
 ```
 
 ## Colunas disponíveis
@@ -76,15 +76,15 @@ dados_decisoes[['processo', 'classe', 'data_julgamento']].head(3)
 ```
 
 ```myst-ansi
-(20, 12)
-count       20.000000
-mean      9264.800000
-std       3726.251335
-min       1173.000000
-25%       7854.250000
-50%       9106.000000
-75%      10583.000000
-max      20348.000000
+(100, 12)
+count      100.00000
+mean      8846.03000
+std       3716.26728
+min       1173.00000
+25%       6346.25000
+50%       8790.50000
+75%      11359.00000
+max      20348.00000
 Name: inteiro_teor, dtype: float64
 ```
 
@@ -104,7 +104,7 @@ dados_cjpg.head(3)
 
 ```myst-ansi
 Pages downloaded: 1
-Raw HTML size (page 1): 1536148 chars
+Raw HTML size (page 1): 2824020 chars
 
-Parsed shape: (20, 12)
+Parsed shape: (100, 12)
 ```

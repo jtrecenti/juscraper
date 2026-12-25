@@ -374,6 +374,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pedidos-aos-portais.html">Menos pedidos aos portais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../uso-responsavel.html">Dados públicos e uso responsável</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Referência</span></p>
@@ -485,7 +486,7 @@
 primeira. Default 0,5.</p></li>
 <li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP do raspador (ver
 <code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>), por exemplo
-<code class="docutils literal notranslate"><span class="pre">{&quot;listagem&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">60,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">{&quot;listagem&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">90,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
@@ -605,7 +606,7 @@ processo, que sai em <code class="docutils literal notranslate"><span class="pre
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fac6c6176a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f7f24a036a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -619,7 +620,7 @@ processo, que sai em <code class="docutils literal notranslate"><span class="pre
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fac6c6176a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f7f24a036a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -628,15 +629,15 @@ processo, que sai em <code class="docutils literal notranslate"><span class="pre
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.itens_por_pagina">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">itens_por_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TamanhoPagina</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">100</span></span><a class="headerlink" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.itens_por_pagina" title="Link para esta definição">¶</a></dt>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">itens_por_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TamanhoPagina</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1000</span></span><a class="headerlink" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.itens_por_pagina" title="Link para esta definição">¶</a></dt>
 <dd><p>Abaixo de 5, a API serve 5 por página assim mesmo.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>ge</strong> = 5</p></li>
-<li><p><strong>le</strong> = 100</p></li>
+<li><p><strong>le</strong> = 1000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fac6c617420&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f7f24a03420&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

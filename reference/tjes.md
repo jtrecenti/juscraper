@@ -107,7 +107,7 @@ o dia em UTC, e `dt_juntada` sai no dia de Brasília: a juntada das 21:00
 ...                data_julgamento_inicio="2024-01-01")
 ```
 
-#### cjpg_download(pesquisa=None, paginas=None, tamanho_pagina=20, \*\*kwargs)
+#### cjpg_download(pesquisa=None, paginas=None, tamanho_pagina=250, \*\*kwargs)
 
 Baixa as respostas JSON de [`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.cjpg), sem montar a tabela.
 
@@ -134,7 +134,7 @@ Lê as respostas de [`cjpg_download()`](#juscraper.courts.tjes.client.TJESScrape
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### cjpg(pesquisa=None, paginas=None, tamanho_pagina=20, \*\*kwargs)
+#### cjpg(pesquisa=None, paginas=None, tamanho_pagina=250, \*\*kwargs)
 
 Busca sentenças de 1º grau do TJES, no core `pje1g`.
 

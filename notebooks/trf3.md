@@ -173,7 +173,7 @@ df_cjsg[["processo", "classe", "orgao_julgador", "relator", "data_julgamento", "
 ```
 
 ```myst-ansi
-(20, 13)
+(100, 13)
 ```
 
 ```myst-ansi
@@ -199,9 +199,9 @@ for base in ["turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"
 ```
 
 ```myst-ansi
-turmas_recursais (10, 13) Juíza Federal MAIRA FELIPE LOURENCO
-monocraticas (10, 13) Desembargadora Federal GISELLE DE AMARO E FRANCA
-monocraticas_turmas_recursais (10, 13) Juíza Federal LIN PEI JENG
+turmas_recursais (50, 13) Juíza Federal MAIRA FELIPE LOURENCO
+monocraticas (50, 13) Desembargadora Federal GISELLE DE AMARO E FRANCA
+monocraticas_turmas_recursais (50, 13) Juíza Federal LIN PEI JENG
 ```
 
 ### Filtros

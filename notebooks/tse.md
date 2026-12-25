@@ -28,7 +28,7 @@ tse = jus.scraper("tse")
 
 ## Busca de jurisprudência (`cjsg`)
 
-`cjsg` recebe o termo de busca e as páginas desejadas (`paginas=1` é a primeira; sem `paginas`, vêm todas). Cada página traz até 100 decisões e pede um token novo do CAPTCHA, e por isso uma janela do Chrome abre e fecha enquanto a célula roda. Se o CAPTCHA mostrar um desafio na janela (escolher imagens, por exemplo), a coleta para com `TokenDoCaptchaError`; espere alguns minutos e tente de novo.
+`cjsg` recebe o termo de busca e as páginas desejadas (`paginas=1` é a primeira; sem `paginas`, vêm todas). Cada página traz até 250 decisões e pede um token novo do CAPTCHA, e por isso uma janela do Chrome abre e fecha enquanto a célula roda. Se o CAPTCHA mostrar um desafio na janela (escolher imagens, por exemplo), a coleta para com `TokenDoCaptchaError`; espere alguns minutos e tente de novo.
 
 A API só entrega os primeiros 10.000 resultados de uma busca. Para ir além, divida a busca por data.
 

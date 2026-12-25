@@ -374,6 +374,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pedidos-aos-portais.html">Menos pedidos aos portais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../uso-responsavel.html">Dados públicos e uso responsável</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Referência</span></p>
@@ -513,7 +514,7 @@
 </div>
 <section id="busca-de-jurisprudencia-cjsg">
 <h2>Busca de jurisprudência (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>)<a class="headerlink" href="#busca-de-jurisprudencia-cjsg" title="Link para este cabeçalho">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> recebe o termo de busca e as páginas desejadas (<code class="docutils literal notranslate"><span class="pre">paginas=1</span></code> é a primeira; sem <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, vêm todas). Cada página traz até 100 decisões e pede um token novo do CAPTCHA, e por isso uma janela do Chrome abre e fecha enquanto a célula roda. Se o CAPTCHA mostrar um desafio na janela (escolher imagens, por exemplo), a coleta para com <code class="docutils literal notranslate"><span class="pre">TokenDoCaptchaError</span></code>; espere alguns minutos e tente de novo.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> recebe o termo de busca e as páginas desejadas (<code class="docutils literal notranslate"><span class="pre">paginas=1</span></code> é a primeira; sem <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, vêm todas). Cada página traz até 250 decisões e pede um token novo do CAPTCHA, e por isso uma janela do Chrome abre e fecha enquanto a célula roda. Se o CAPTCHA mostrar um desafio na janela (escolher imagens, por exemplo), a coleta para com <code class="docutils literal notranslate"><span class="pre">TokenDoCaptchaError</span></code>; espere alguns minutos e tente de novo.</p>
 <p>A API só entrega os primeiros 10.000 resultados de uma busca. Para ir além, divida a busca por data.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">

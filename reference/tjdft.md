@@ -180,14 +180,14 @@ Busca no espelho do acórdão, que traz a ementa.
 
 `inteiro_teor` soma o inteiro teor ao espelho e amplia o resultado; `None` usa o padrão.
 
-#### *field* tamanho_pagina *: NoneUsaOPadrao[TamanhoPagina]* *= 10*
+#### *field* tamanho_pagina *: NoneUsaOPadrao[TamanhoPagina]* *= 40*
 
 Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fc29f7c98a0>
+  - **func** = <function \_reject_bool at 0x7f367b8f58a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

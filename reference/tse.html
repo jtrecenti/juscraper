@@ -374,6 +374,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pedidos-aos-portais.html">Menos pedidos aos portais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../uso-responsavel.html">Dados públicos e uso responsável</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Referência</span></p>
@@ -543,7 +544,7 @@ palavras comuns.</p></li>
 </dd>
 </dl>
 <p>A API só entrega os primeiros 10.000 resultados de uma busca: com
-<code class="docutils literal notranslate"><span class="pre">tamanho_pagina=100</span></code>, as 100 primeiras páginas. Para ir além,
+<code class="docutils literal notranslate"><span class="pre">tamanho_pagina=250</span></code>, o padrão, as 40 primeiras páginas. Para ir além,
 divida a busca por data.</p>
 <p>A API desempata de um jeito diferente a cada pedido as decisões da
 mesma data: uma página pode repetir uma decisão de outra e deixar
@@ -984,9 +985,9 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = int | numpy.integer | float | str</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7fac6b93a980&gt;)</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7f7f23d26980&gt;)</p></li>
 <li><p><strong>id_solto</strong> = False</p></li>
-<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7fac6b93b240&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7f7f23d27240&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1035,7 +1036,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac6c6172e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f7f24a032e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1050,14 +1051,14 @@ uma pasta temporária é criada no primeiro uso.</p>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.tamanho_pagina">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tamanho_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><span class="pre">TamanhoPagina</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">100</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tamanho_pagina" title="Link para esta definição">¶</a></dt>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tamanho_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><span class="pre">TamanhoPagina</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">250</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tamanho_pagina" title="Link para esta definição">¶</a></dt>
 <dd><p>Cada página pede um token do captcha; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa o padrão.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 250</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fac6c617420&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f7f24a03420&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

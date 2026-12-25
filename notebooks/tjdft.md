@@ -18,11 +18,11 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(20, 26)
+(80, 26)
 ```
 
 ```myst-ansi
-Baixando páginas TJDFT: 100%|██████████| 2/2 [00:01<00:00,  1.62it/s]
+Baixando páginas TJDFT: 100%|██████████| 2/2 [00:01<00:00,  1.19it/s]
 ```
 
 ```ipython3
@@ -30,7 +30,7 @@ print(dados_cjsg['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-Ementa.  DIREITO PROCESSUAL PENAL. “HABEAS CORPUS”. VIAS DE FATO E INJÚRIA. VIOLÊNCIA DOMÉSTICA E FAMILIAR CONTRA A MULHER. PRISÃO EM FLAGRANTE CONVERTIDA EM PREVENTIVA. PRÉVIA PROVOCAÇÃO MINISTERIAL PARA APLICAÇÃO DE MEDIDAS CAUTELARES DIVERSAS. DECRETAÇÃO DE OFÍCIO NÃO CONFIGURADA. GRAVIDADE CONCR
+Poder Judiciário da União TRIBUNAL DE JUSTIÇA DO DISTRITO FEDERAL E DOS TERRITÓRIOS Plantão Judicial do Conselho da Magistratura Número do processo: 0761681-50.2026.8.07.0000 Classe judicial: HABEAS CORPUS CRIMINAL (307) PACIENTE: WEVERTON LUCAS PEREIRA DE OLIVEIRA AUTORIDADE: JUIZ DE DIREITO DO NÚC
 ```
 
 ```ipython3

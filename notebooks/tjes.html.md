@@ -30,11 +30,11 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(40, 25)
+(500, 25)
 ```
 
 ```myst-ansi
-Baixando páginas TJES: 100%|██████████| 2/2 [00:01<00:00,  1.62it/s]
+Baixando páginas TJES: 100%|██████████| 2/2 [00:04<00:00,  2.18s/it]
 ```
 
 ```ipython3
@@ -81,7 +81,7 @@ dados_filtrados[['processo', 'relator', 'classe', 'dt_juntada']].head(5)
 ```
 
 ```myst-ansi
-(20, 25)
+(250, 25)
 ```
 
 ## Outras bases (cores)
@@ -97,7 +97,7 @@ dados_mono[['processo', 'relator', 'classe']].head(3)
 ```
 
 ```myst-ansi
-Monocratic results: 20 rows
+Monocratic results: 250 rows
 ```
 
 ## Primeiro grau (`cjpg`)
@@ -115,7 +115,7 @@ dados_1g[['processo', 'relator', 'classe', 'dt_juntada']].head(5)
 ```
 
 ```myst-ansi
-First instance results: 20 rows
+First instance results: 250 rows
 ```
 
 ## Baixar e ler em etapas separadas
@@ -136,8 +136,8 @@ print(f"Docs in this page: {len(brutos[0]['docs'])}")
 ```myst-ansi
 Pages downloaded: 1
 Keys in response: ['core_used', 'docs', 'facets', 'page', 'per_page', 'total', 'total_pages']
-Total results available: 229317
-Docs in this page: 20
+Total results available: 229335
+Docs in this page: 250
 ```
 
 ```ipython3

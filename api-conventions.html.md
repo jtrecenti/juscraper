@@ -437,9 +437,11 @@ mantêm laços de páginas próprios (ver [Falhas por linha]()).
 
 ### Tamanho da página
 
-| Parâmetro        | Tipo   | Descrição                                                                                                                                                         |
-|------------------|--------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `tamanho_pagina` | `int`  | Resultados por página (padrão `10`; `20` no TJES, por causa do servidor Elasticsearch, `100` no TSE e `250` no TJBA e no STF, para pedir menos páginas ao portal) |
+| Parâmetro        | Tipo   | Descrição                                                                                                                                             |
+|------------------|--------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `tamanho_pagina` | `int`  | Resultados por página. O padrão é o maior que o portal serve com folga (ver [Menos pedidos aos portais](pedidos-aos-portais.html.md)) |
+
+No ComunicaCNJ e no PDPJ, o parâmetro se chama `itens_por_pagina`.
 
 `tamanho_pagina` é o nome canônico em todos os tribunais que deixam escolher
 o tamanho da página. O nome histórico que cada tribunal aceitava até a 0.5.0

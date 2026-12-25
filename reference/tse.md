@@ -67,7 +67,7 @@ coleta para.
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 A API só entrega os primeiros 10.000 resultados de uma busca: com
-`tamanho_pagina=100`, as 100 primeiras páginas. Para ir além,
+`tamanho_pagina=250`, o padrão, as 40 primeiras páginas. Para ir além,
 divida a busca por data.
 
 A API desempata de um jeito diferente a cada pedido as decisões da
@@ -425,9 +425,9 @@ Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7fc29ea27740>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f367ab53740>)
   - **id_solto** = False
-  - **tabela** = <function \_codigos_da_tabela at 0x7fc29ea27f60>
+  - **tabela** = <function \_codigos_da_tabela at 0x7f367ab53f60>
 
 #### model_post_init(context, `/`)
 
@@ -458,21 +458,21 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fc29f7c9760>
+  - **func** = <function \_sem_item_vazio at 0x7f367b8f5760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
 
 `inteiro_teor` soma o texto completo da decisão aos campos da busca padrão, como a caixa “Incluir inteiro teor” do portal; `None` usa o padrão.
 
-#### *field* tamanho_pagina *: NoneUsaOPadrao[TamanhoPagina]* *= 100*
+#### *field* tamanho_pagina *: NoneUsaOPadrao[TamanhoPagina]* *= 250*
 
 Cada página pede um token do captcha; `None` usa o padrão.
 
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fc29f7c98a0>
+  - **func** = <function \_reject_bool at 0x7f367b8f58a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

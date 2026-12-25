@@ -374,6 +374,7 @@
 <li class="toctree-l1"><a class="reference internal" href="filtros.html">Filtros</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="pedidos-aos-portais.html">Menos pedidos aos portais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="uso-responsavel.html">Dados públicos e uso responsável</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Referência</span></p>
@@ -954,11 +955,12 @@ mantêm laços de páginas próprios (ver <a class="reference internal" href="#f
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
-<td><p>Resultados por página (padrão <code class="docutils literal notranslate"><span class="pre">10</span></code>; <code class="docutils literal notranslate"><span class="pre">20</span></code> no TJES, por causa do servidor Elasticsearch, <code class="docutils literal notranslate"><span class="pre">100</span></code> no TSE e <code class="docutils literal notranslate"><span class="pre">250</span></code> no TJBA e no STF, para pedir menos páginas ao portal)</p></td>
+<td><p>Resultados por página. O padrão é o maior que o portal serve com folga (ver <a class="reference internal" href="pedidos-aos-portais.html"><span class="std std-doc">Menos pedidos aos portais</span></a>)</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>No ComunicaCNJ e no PDPJ, o parâmetro se chama <code class="docutils literal notranslate"><span class="pre">itens_por_pagina</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code> é o nome canônico em todos os tribunais que deixam escolher
 o tamanho da página. O nome histórico que cada tribunal aceitava até a 0.5.0
 saiu na 0.7.0 e levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>:</p>

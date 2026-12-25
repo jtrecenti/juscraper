@@ -374,6 +374,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pedidos-aos-portais.html">Menos pedidos aos portais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../uso-responsavel.html">Dados públicos e uso responsável</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Referência</span></p>
@@ -484,10 +485,10 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 26)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(80, 26)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJDFT: 100%|██████████| 2/2 [00:01&lt;00:00,  1.62it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJDFT: 100%|██████████| 2/2 [00:01&lt;00:00,  1.19it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -513,96 +514,96 @@
       <th>subbase</th>
       <th>uuid</th>
       <th>identificador</th>
-      <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>data_hora_publicacao</th>
-      <th>decisao</th>
       <th>ementa</th>
+      <th>processo</th>
+      <th>relator</th>
       <th>...</th>
-      <th>turmaRecursal</th>
-      <th>orgao_julgador</th>
-      <th>versao</th>
-      <th>codigoClasseCnj</th>
-      <th>codigoSistjOrgaoJulgador</th>
-      <th>marcadores</th>
-      <th>jurisprudenciaEmFoco</th>
+      <th>descricaoOrgao</th>
       <th>possuiInteiroTeor</th>
       <th>inteiro_teor</th>
-      <th>descricaoOrgao</th>
+      <th>data_julgamento</th>
+      <th>decisao</th>
+      <th>localDePublicacao</th>
+      <th>relatorAtivo</th>
+      <th>uf</th>
+      <th>segredoJustica</th>
+      <th>turmaRecursal</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
       <td>1</td>
-      <td>acordaos</td>
-      <td>acordaos</td>
-      <td>a51d80a3-3fda-409b-8a86-1de73935cb69</td>
-      <td>2216638</td>
-      <td>2026-12-17</td>
-      <td>2026-12-23</td>
-      <td>2026-12-23 17:34:49</td>
-      <td>CONHECER E DENEGAR A ORDEM. UNÂNIME.</td>
-      <td>Ementa.&nbsp;&nbsp;DIREITO PROCESSUAL PENAL. “HABEAS COR...</td>
+      <td>decisoes</td>
+      <td>decisoes-monocraticas</td>
+      <td>5992bc37-ca16-40b4-97af-0fb63b667f9e</td>
+      <td>93868110</td>
+      <td>2026-12-24</td>
+      <td>2026-12-24 00:00:00</td>
+      <td>Poder Judiciário da União TRIBUNAL DE JUSTIÇA ...</td>
+      <td>0761681-50.2026.8.07.0000</td>
+      <td>ARNOLDO CAMANHO DE ASSIS</td>
       <td>...</td>
+      <td>Secretaria do Núcleo Permanente de Plantão do ...</td>
       <td>False</td>
-      <td>3ª TURMA CRIMINAL</td>
-      <td>01</td>
-      <td>307</td>
-      <td>53</td>
-      <td>{'ementa': ['Ementa.  &lt;mark&gt;DIREITO&lt;/mark&gt; PRO...</td>
-      <td>[]</td>
-      <td>True</td>
-      <td>Poder Judiciário da UniãoTRIBUNAL DE JUSTIÇA D...</td>
+      <td>Poder Judiciário da União TRIBUNAL DE JUSTIÇA ...</td>
+      <td>NaT</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
       <td>None</td>
     </tr>
     <tr>
       <th>1</th>
       <td>2</td>
-      <td>acordaos</td>
-      <td>acordaos</td>
-      <td>afc417eb-26db-4073-8578-a2c60135c8bc</td>
-      <td>2216060</td>
-      <td>2026-12-09</td>
-      <td>2026-12-23</td>
-      <td>2026-12-23 17:26:35</td>
-      <td>CONHECER E DENEGAR A ORDEM. UNÂNIME.</td>
-      <td>DIREITO PROCESSUAL PENAL. HABEAS CORPUS. VIOLÊ...</td>
+      <td>decisoes</td>
+      <td>decisoes-monocraticas</td>
+      <td>f7ca9af7-af63-43fe-8ddd-203ef8a51227</td>
+      <td>93829743</td>
+      <td>2026-12-24</td>
+      <td>2026-12-24 00:00:00</td>
+      <td>Trata-se de habeas corpus, com pedido de limin...</td>
+      <td>0761253-68.2026.8.07.0000</td>
+      <td>FRANCISCO ANTONIO ALVES DE OLIVEIRA</td>
       <td>...</td>
+      <td>3ª Turma Criminal</td>
       <td>False</td>
-      <td>3ª TURMA CRIMINAL</td>
-      <td>01</td>
-      <td>307</td>
-      <td>53</td>
-      <td>{'ementa': ['&lt;mark&gt;DIREITO&lt;/mark&gt; PROCESSUAL &lt;...</td>
-      <td>[]</td>
-      <td>True</td>
-      <td>Poder Judiciário da UniãoTRIBUNAL DE JUSTIÇA D...</td>
+      <td>Trata-se de habeas corpus, com pedido de limin...</td>
+      <td>NaT</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
+      <td>None</td>
       <td>None</td>
     </tr>
     <tr>
       <th>2</th>
       <td>3</td>
-      <td>decisoes</td>
-      <td>decisoes-presidencia</td>
-      <td>98b12af0-6e3d-47c5-91f6-2576f283d4b9</td>
-      <td>93745119</td>
-      <td>NaT</td>
-      <td>2026-12-22</td>
-      <td>2026-12-22 23:29:56</td>
-      <td>None</td>
-      <td>Poder Judiciário da União TRIBUNAL DE JUSTIÇA ...</td>
+      <td>acordaos</td>
+      <td>acordaos</td>
+      <td>a51d80a3-3fda-409b-8a86-1de73935cb69</td>
+      <td>2216638</td>
+      <td>2026-12-23</td>
+      <td>2026-12-23 17:34:49</td>
+      <td>Ementa.&nbsp;&nbsp;DIREITO PROCESSUAL PENAL. “HABEAS COR...</td>
+      <td>0756918-06.2026.8.07.0000</td>
+      <td>FERNANDO TAVERNARD</td>
       <td>...</td>
       <td>None</td>
-      <td>Presidência do Tribunal</td>
-      <td>1</td>
-      <td>213</td>
-      <td>12</td>
-      <td>{'ementa': ['Poder Judiciário da União TRIBUNA...</td>
-      <td>[]</td>
+      <td>True</td>
+      <td>Poder Judiciário da UniãoTRIBUNAL DE JUSTIÇA D...</td>
+      <td>2026-12-17</td>
+      <td>CONHECER E DENEGAR A ORDEM. UNÂNIME.</td>
+      <td>PJe</td>
+      <td>True</td>
+      <td>DF</td>
       <td>False</td>
-      <td>Poder Judiciário da União TRIBUNAL DE JUSTIÇA ...</td>
-      <td>Presidência do Tribunal</td>
+      <td>False</td>
     </tr>
   </tbody>
 </table>
@@ -616,7 +617,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Ementa.  DIREITO PROCESSUAL PENAL. “HABEAS CORPUS”. VIAS DE FATO E INJÚRIA. VIOLÊNCIA DOMÉSTICA E FAMILIAR CONTRA A MULHER. PRISÃO EM FLAGRANTE CONVERTIDA EM PREVENTIVA. PRÉVIA PROVOCAÇÃO MINISTERIAL PARA APLICAÇÃO DE MEDIDAS CAUTELARES DIVERSAS. DECRETAÇÃO DE OFÍCIO NÃO CONFIGURADA. GRAVIDADE CONCR
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Poder Judiciário da União TRIBUNAL DE JUSTIÇA DO DISTRITO FEDERAL E DOS TERRITÓRIOS Plantão Judicial do Conselho da Magistratura Número do processo: 0761681-50.2026.8.07.0000 Classe judicial: HABEAS CORPUS CRIMINAL (307) PACIENTE: WEVERTON LUCAS PEREIRA DE OLIVEIRA AUTORIDADE: JUIZ DE DIREITO DO NÚC
 </pre></div>
 </div>
 </div>
@@ -646,7 +647,7 @@ CONHECER E DENEGAR A ORDEM. UNÂNIME.
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>'0756918-06.2026.8.07.0000'
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>'0761681-50.2026.8.07.0000'
 </pre></div>
 </div>
 </div>
