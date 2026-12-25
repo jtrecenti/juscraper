@@ -19,6 +19,7 @@ and ``main()`` calls them in order. If one flow breaks (e.g., eSAJ returns
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import logging
 import re
@@ -27,6 +28,7 @@ import time
 from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import requests
@@ -38,7 +40,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError, RetryExhaustedEr
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from juscraper.courts._esaj.pasta import _ACESSO_NAO_VALIDADO, parse_parametros_pasta
-from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movimentacoes
+from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movimentacoes, processos_da_busca
 
 # Mesmos headers que o raspador do TJSP manda ao eSAJ (``headers_por_perfil``), com o UA de
 # Chrome: o eSAJ responde diferente a UAs que não são de navegador, e os matchers de payload
@@ -69,6 +71,7 @@ from ._util import (
     capture_cjsg_samples,
     capture_getarquivo_nao_pdf,
     dump,
+    dump_por_processo,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
     make_tjsp_cjsg_body,
@@ -618,6 +621,42 @@ def capture_cposg_html(cnj: str) -> None:
     logger.info("[tjsp] cposg html show for codigo=%s → saved", cd)
 
 
+# Principal com dois agravos de instrumento, de CNJ próprio, que a busca de 2º grau lista; e uma ação
+# originária do tribunal cuja página declara que não há 1ª instância, subprocessos nem apensos.
+VINCULOS_PRINCIPAL = "0016674-44.2023.8.26.0100"
+VINCULOS_SEM_NENHUM = "2293941-83.2023.8.26.0000"
+
+
+def capture_cposg_vinculos() -> None:
+    """Grava a busca do principal (``search_vinculos.html``), as páginas dos agravos e a ação originária."""
+    dest = samples_dir_for("tjsp", "cposg")
+    session = build_session(headers=TJSP_CHROME_HEADERS)
+    get = functools.partial(session.get, timeout=60)
+    get(f"{ESAJ_BASE}cposg/open.do", params={"gateway": "true"}).raise_for_status()
+    buscas: list[requests.Response] = []
+
+    def guardar(url: str, **kwargs: Any) -> requests.Response:
+        time.sleep(3)
+        resposta = get(url, **kwargs)
+        resposta.raise_for_status()
+        if url.endswith("search.do"):
+            buscas.append(resposta)
+        return resposta
+
+    agravos = processos_da_busca(guardar, f"{ESAJ_BASE}cposg/", VINCULOS_PRINCIPAL, "TJSP") or []
+    originaria = processos_da_busca(guardar, f"{ESAJ_BASE}cposg/", VINCULOS_SEM_NENHUM, "TJSP") or []
+    if len(agravos) != 2 or len(originaria) != 1:
+        raise RuntimeError(f"[tjsp] vinculos: esperados 2 agravos e 1 ação, vieram {len(agravos)} e {len(originaria)}")
+    arquivos = {
+        "search_vinculos.html": buscas[0].content,
+        **{f"vinculos_agravo_{n}.html": html.encode("utf-8") for n, (_, html) in enumerate(agravos, start=1)},
+        "vinculos_sem_nenhum.html": originaria[0][1].encode("utf-8"),
+    }
+    # "Paulo" sobra em "São Paulo": é também o prenome de um advogado dos agravos.
+    with lote_pseudonimizado(ignorar=("Paulo",)):
+        dump_por_processo(dest, arquivos, [[nome for nome in arquivos if nome != "vinculos_sem_nenhum.html"]])
+
+
 # ---------- acordao (movimentacao) --------------------------------------
 
 # modal_incidentes: apelação com dois embargos, o 50000 já unificado ao principal.
@@ -975,7 +1014,7 @@ def main() -> None:
         choices=[
             "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
             "cpopg_partes_criminais", "cpopg_secoes", "cpopg_movimentacao_1899",
-            "cposg_html", "acordao", "documentos", "arvores", "eproc",
+            "cposg_html", "cposg_vinculos", "acordao", "documentos", "arvores", "eproc",
         ],
         help="Flows to skip",
     )
@@ -991,6 +1030,7 @@ def main() -> None:
         ("cpopg_partes_criminais", capture_cpopg_partes_criminais),
         ("cpopg_movimentacao_1899", capture_cpopg_movimentacao_1899),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
+        ("cposg_vinculos", capture_cposg_vinculos),
         ("acordao", capture_acordao),
         ("documentos", capture_documentos),
         ("arvores", capture_arvores),
