@@ -38,7 +38,6 @@ from juscraper.courts._esaj.cjpg_download import (
     _pedir_pagina,
 )
 from juscraper.courts._esaj.cpopg_download import _PecasPublicas
-from juscraper.courts._esaj.cpopg_parse import _ler_arquivos
 from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
 from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
@@ -138,8 +137,7 @@ def _acordao_por_processo(exc: BaseException, request: pytest.FixtureRequest, mo
     mov = Movimentacao("CD1", date(2024, 1, 2), "DOC1", "Acórdão", 0)
     monkeypatch.setattr(scraper, "_abrir_processo", lambda _cnj: [("CD1", "<html></html>")])
     monkeypatch.setattr(scraper, "_carregar_movimentacoes", lambda *_args: [mov])
-    monkeypatch.setattr(scraper, "_destino_do_acordao", lambda *_args: tmp_path / "acordao.pdf")
-    monkeypatch.setattr(scraper, "_parametros_do_acordao", lambda *_args: {"cdDocumento": "DOC1"})
+    monkeypatch.setattr(scraper, "_parametros_da_pasta", lambda *_args: "deTipoDocDigital=Ac%F3rd%E3o")
     monkeypatch.setattr(scraper, "_gravar_pdf", lambda *_args: str(tmp_path / "acordao.pdf"))
     monkeypatch.setattr(scraper, "_avisar_empate_entre_incidentes", levantar(exc))
     return sobe_ou(exc, lambda: scraper.baixar_acordao_por_processo("1000149-71.2024.8.26.0346", "01/01/2024")) or LINHA
@@ -336,12 +334,11 @@ def _pdf_da_monocratica_do_tjrr(
     return subiu or (LINHA if pdfs[0]["0"]["motivo"] else "sem falha")
 
 
-def _leitura_do_cpopg(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+def _leitura_do_cpopg(exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """O parse do arquivo levanta ``exc``: o arquivo vai para as falhas, que viram linha ``resposta_inesperada``."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
-    monkeypatch.setattr(cpopg_parse, "cpopg_parse_single", levantar(exc))
     lidos: list[Any] = []
-    subiu = sobe_ou(exc, lambda: lidos.append(_ler_arquivos([tmp_path / "a.html"])))
+    subiu = sobe_ou(exc, lambda: lidos.append(cpopg_parse.ler_arquivos([tmp_path / "a.html"], levantar(exc))))
     return subiu or (LINHA if lidos[0][1] else "sem falha")
 
 
@@ -413,7 +410,7 @@ PONTOS: dict[str, Ponto] = {
     "courts/_esaj/cpopg_download.py:_PecasPublicas.baixar": Ponto(
         esperado_sem_encerramento, _documento_publico_do_tjsp,
     ),
-    "courts/_esaj/cpopg_parse.py:_ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
+    "courts/_esaj/cpopg_parse.py:ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
     "courts/tjrr/download.py:_BaixarPdfs.__call__": Ponto(esperado_sem_encerramento, _pdf_da_monocratica_do_tjrr),
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
     "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),

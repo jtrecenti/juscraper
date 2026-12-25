@@ -10,15 +10,28 @@ import juscraper as jus
 from juscraper.core.download import MARCA_DO_RECAPTCHA
 
 from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_mais_partes
-from ._util import PaginaNoLugarDoPdf, capture_acordao_samples, capture_cjsg_samples, capture_getarquivo_nao_pdf
+from ._util import (
+    CasoDeAcordao,
+    PaginaNoLugarDoPdf,
+    capture_acordao_samples,
+    capture_cjsg_samples,
+    capture_getarquivo_nao_pdf,
+)
 
 # Processo com dois acórdãos: apelação (julgada em 13/04/2026) e embargos
 # (27/10/2026), este tipado como "Embargos de Declaração" na pasta. Com
 # 22/04/2026 a busca passa pelas certidões que pedem senha antes dos embargos.
+# monocratica_e_acordao: monocrática de 30/06/2023, no agravo interno, e acórdão
+# de 27/07/2023; sem o tipo da linha, a busca vai da monocrática ao acórdão (#1341).
 ACORDAO_CASOS = [
-    ("dois_acordaos", "0700021-98.2018.8.01.0001", "13/04/2026"),
-    ("dois_acordaos", "0700021-98.2018.8.01.0001", "22/04/2026"),
-    ("sem_informacoes", "0700000-00.2026.8.01.0001", "01/01/2026"),
+    CasoDeAcordao("dois_acordaos", "0700021-98.2018.8.01.0001", "13/04/2026"),
+    CasoDeAcordao("dois_acordaos", "0700021-98.2018.8.01.0001", "22/04/2026"),
+    CasoDeAcordao("sem_informacoes", "0700000-00.2026.8.01.0001", "01/01/2026"),
+    CasoDeAcordao(
+        "monocratica_e_acordao", "1000687-53.2023.8.01.0000", "30/06/2023",
+        data_publicacao="30/06/2023", tipo_decisao="monocratica",
+    ),
+    CasoDeAcordao("monocratica_e_acordao", "1000687-53.2023.8.01.0000", "30/06/2023"),
 ]
 
 # O TJAC serve, no lugar do PDF de ``getArquivo.do``, uma página com o widget

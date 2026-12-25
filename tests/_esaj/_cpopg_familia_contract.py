@@ -69,8 +69,10 @@ def registrar_uuid(sigla: str, uuid: str = UUID_FICTICIO) -> None:
     )
 
 
-def registrar_busca(sigla: str, cnj: str, sample: str = "cpopg/search.html", token: str = TOKEN_FICTICIO) -> None:
-    """``search.do`` de ``cnj`` respondendo com ``sample``, com os parâmetros que o raspador manda.
+def registrar_busca(
+    sigla: str, cnj: str, sample: str = "cpopg/search.html", token: str = TOKEN_FICTICIO, corpo: str | None = None,
+) -> None:
+    """``search.do`` de ``cnj`` respondendo com ``sample`` (ou ``corpo``), com os parâmetros que o raspador manda.
 
     No tribunal com reCAPTCHA, registra também o ``uuidCaptcha`` da sessão, e a
     busca só casa com ``token`` e o :data:`UUID_FICTICIO`.
@@ -82,7 +84,7 @@ def registrar_busca(sigla: str, cnj: str, sample: str = "cpopg/search.html", tok
     responses.add(
         responses.GET,
         f"{url_cpopg(sigla)}search.do",
-        body=load_sample_bytes(sigla, sample),
+        body=load_sample_bytes(sigla, sample) if corpo is None else corpo,
         content_type=_HTML,
         match=[query_param_matcher(parametros)],
     )
