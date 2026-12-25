@@ -313,7 +313,8 @@ def anexar_json(pagina: str, id_do_script: str, valores: Mapping[str, object]) -
 def ler_json_anexado(pagina: str, id_do_script: str) -> dict[str, Any] | None:
     """O que :func:`anexar_json` pôs em ``pagina``, de um ou mais ``script``; ``None`` sem nenhum."""
     # Lido no texto, e não no HTML montado, que descarta o que vem depois do ``</html>``.
-    scripts = re.findall(rf'<script type="application/json" id="{id_do_script}">(.*?)</script>', pagina, re.DOTALL)
+    padrao = rf'<script type="application/json" id="{re.escape(id_do_script)}">(.*?)</script>'
+    scripts = re.findall(padrao, pagina, re.DOTALL)
     if not scripts:
         return None
     return {chave: valor for script in scripts for chave, valor in json.loads(script).items()}
