@@ -1,6 +1,15 @@
 """Avisos do TJBA."""
 
 
+class AcordaosDoSajForaWarning(UserWarning):
+    """A busca do ``cjsg`` sem as monocráticas deixa de fora os acórdãos do SAJ, que o portal rotula assim.
+
+    São as decisões das Câmaras publicadas de 2012 a junho de 2022 (ver ``docs/condutas-dos-sistemas.md``, "Acórdão
+    sem o voto, e acórdão com rótulo de monocrática"). Subclasse de ``UserWarning``, para quem já sabe disso silenciar
+    só este aviso: ``warnings.filterwarnings("ignore", category=AcordaosDoSajForaWarning)``.
+    """
+
+
 class DecisoesRepetidasWarning(UserWarning):
     """A tabela do ``cjsg`` traz a mesma decisão mais de uma vez, e outra decisão pode ter ficado de fora.
 

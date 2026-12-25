@@ -3,6 +3,7 @@
 import functools
 from datetime import date
 
+from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -10,7 +11,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
-from .exceptions import DecisoesNaoServidasWarning
+from .exceptions import AcordaosDoSajForaWarning, DecisoesNaoServidasWarning
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJBA
 
@@ -32,6 +33,10 @@ PISO_DATA_PUBLICACAO = date(1980, 2, 1)
 # ``dataPublicacao`` e ``relevancia``): em 14/03/2024 (1.020 decisões, 10 por página), uma passada trouxe 996
 # distintas, duas passadas 1.016, e mais duas, nada a mais: o portal informa 1.020 e serve 1.016.
 REPASSADAS = 4
+
+# O período de publicação das decisões do SAJ, em ``AAAA-MM-DD``. Medido em 25/12/2026: até 30/06/2012, o portal não
+# tem nenhuma decisão rotulada de monocrática, e, das de julho de 2022 a dezembro de 2024, nenhuma é do SAJ.
+PERIODO_DO_SAJ = ("2012-07-01", "2022-06-30")
 
 FILTER_QUERY = """
 query filter(
@@ -152,9 +157,7 @@ def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> di
         "segundoGrau": inp.segundo_grau,
         "turmasRecursais": inp.turmas_recursais,
         "tipoAcordaos": inp.tipo_acordaos,
-        # Vai como o formulario o manda. Com ele, a busca de acordaos traz tambem as decisoes do SAJ, que o portal
-        # rotula de monocraticas, e, sem termo, as monocraticas do PJe (24/12/2026; ver ``tipo_acordaos`` no schema).
-        "tipoDecisoesMonocraticas": True,
+        "tipoDecisoesMonocraticas": inp.tipo_decisoes_monocraticas,
         "ordenadoPor": inp.ordenado_por,
     }
     if fim:
@@ -162,6 +165,22 @@ def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> di
     if inp.numero_recurso:
         filtro["numeroRecurso"] = inp.numero_recurso
     return filtro
+
+
+def _avisar_do_saj(inp: InputCJSGTJBA) -> None:
+    """Avisa que a busca sem as monocráticas perde os acórdãos do SAJ, se o período e a instância os alcançam."""
+    if inp.tipo_decisoes_monocraticas or not inp.segundo_grau:
+        return
+    primeira, ultima = PERIODO_DO_SAJ
+    if (inp.data_publicacao_inicio or primeira) > ultima or (inp.data_publicacao_fim or ultima) < primeira:
+        return
+    avisar(
+        "TJBA: tipo_decisoes_monocraticas=False deixa de fora os acórdãos das Câmaras que vieram do SAJ, o sistema "
+        "anterior, publicados de 2012 a junho de 2022: o portal os rotula de decisão monocrática. Para tê-los, busque "
+        f'também com tipo_acordaos=False e data_publicacao_fim="{ultima}" e fique com as linhas que têm hash: as '
+        "monocráticas do PJe, o sistema atual, vêm sem ele. A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.",
+        AcordaosDoSajForaWarning,
+    )
 
 
 def _to_iso(date_str: str | None) -> str | None:
@@ -245,6 +264,8 @@ def cjsg_download(
             página dentro do total vem sem a lista de decisões, sem decisão ou
             com as decisões de outra.
     """
+    _avisar_do_saj(inp)
+
     # A lista é lida antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     conferido = functools.cache(lambda: conferir_relatores(inp, request_fn, catalogos or CatalogosLidos()))
 

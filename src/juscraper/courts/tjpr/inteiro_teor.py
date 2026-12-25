@@ -16,7 +16,6 @@ acórdão, os votos vencidos) de 2018 em diante; as de 1998, 2004 e 2008 não t�
 from __future__ import annotations
 
 import html as html_lib
-import json
 import logging
 import re
 from collections.abc import Collection
@@ -37,8 +36,6 @@ from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError,
 from juscraper.core.http import RequestFn
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
 
-from .parse import ID_DOS_TEXTOS
-
 logger = logging.getLogger("juscraper.tjpr")
 
 DECISAO_URL = "https://portal.tjpr.jus.br/jurisprudencia/j/"
@@ -54,8 +51,8 @@ _DECISAO_RE = re.compile(r'name="idsSelecionadosImp"[^>]*value="(\d+)"')
 _TEXTO_RE = re.compile(r'<div id="texto(\d+)">(.*?)</div>\s*</td>', re.DOTALL)
 _SEGREDO_RE = re.compile(r"Segredo de Justiça:</b>\s*Sim\b")
 # O portal não escapa o texto: "<http://...>" e o lixo binário de 1998 viram tag. Só o ``<br>`` é marcação (a única
-# tag nos 328 textos vistos em 24/12/2026, sem nenhuma entidade completa).
-_MENOR_SOLTO_RE = re.compile(r"<(?!/?br\b[^<>]*>)", re.IGNORECASE)
+# tag nos 328 textos vistos em 24/12/2026, sem nenhuma entidade completa) e, na ementa, o ``<span>`` do destaque.
+_MENOR_SOLTO_RE = re.compile(r"<(?!/?(?:br|span)\b[^<>]*>)", re.IGNORECASE)
 # O HTML lê ``&sect`` e ``&copy`` como entidade também sem o ``;``, e estragaria a URL citada na decisão.
 _E_COMERCIAL_SOLTO_RE = re.compile(r"&(?!#?\w+;)")
 _CONTROLES_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -74,7 +71,8 @@ def conferir_bloqueio(resp: requests.Response) -> None:
     Em 24/12/2026, uns 60 pedidos em poucos minutos, parte em paralelo,
     levaram ao 403 em todo o portal. Ele ainda vinha 2 minutos depois, e
     não vinha mais depois de outros 8 sem pedidos; a mensagem padrão, de
-    aguardar alguns minutos, serve.
+    aguardar alguns minutos, serve. No mesmo dia, um por vez, com 1 s entre
+    eles, 601 pedidos em 19 minutos passaram.
     """
     if resp.status_code == 403 and resp.headers.get("Server", "").lower() == "cloudfront":
         raise BotChallengeBlockedError("TJPR", resp.url, bot_manager="CloudFront")
@@ -85,9 +83,13 @@ def url_da_decisao(id_documento: str) -> str:
     return f"{DECISAO_URL}{id_documento}/decisao"
 
 
+def escapar_soltos(bruto: str) -> str:
+    """O texto do portal com o ``<`` e o ``&`` que não são marcação escapados, para o leitor de HTML não os comer."""
+    return _MENOR_SOLTO_RE.sub("&lt;", _E_COMERCIAL_SOLTO_RE.sub("&amp;", bruto))
+
+
 def _texto_da_decisao(bruto: str) -> str:
-    sem_controles = _CONTROLES_RE.sub("", bruto)
-    return html_para_texto(_MENOR_SOLTO_RE.sub("&lt;", _E_COMERCIAL_SOLTO_RE.sub("&amp;", sem_controles))) or ""
+    return html_para_texto(escapar_soltos(_CONTROLES_RE.sub("", bruto))) or ""
 
 
 def ler_textos(html: str) -> dict[str, str | None]:
@@ -109,37 +111,36 @@ def ler_textos(html: str) -> dict[str, str | None]:
     return textos
 
 
-def buscar_textos(request_fn: RequestFn, ids: Collection[str]) -> dict[str, str | None]:
-    """O texto das decisões ``ids`` (até 50), num pedido só; ver :func:`ler_textos`.
+def pedir_selecionadas(request_fn: RequestFn, ids: Collection[str], *, exigir_todas: bool) -> str:
+    """A página com as decisões ``ids`` (até 50): a ementa completa e o texto de cada uma, num pedido só.
+
+    Args:
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        ids: O ``id_documento`` de cada decisão.
+        exigir_todas: Recusa a página que não traz exatamente as ``ids``. Sem
+            isso, basta que traga uma, ou que só uma tenha sido pedida, para
+            quem sabe pedir as que faltam.
 
     Raises:
         PaginaInesperadaError: O portal devolveu outras decisões. A seleção
             fica na sessão, e o texto sairia na linha errada ou em nenhuma.
-        BotChallengeBlockedError: O CloudFront bloqueou o pedido.
     """
-    resp = request_fn(
+    html = request_fn(
         "POST",
         SELECIONADAS_URL,
         data=[*_CAMPOS_DAS_SELECIONADAS, *(("idsSelecionados", i) for i in ids)],
         perfil="inteiro_teor",
-        on_response=conferir_bloqueio,
+    ).text
+    trazidas, pedidas = set(_DECISAO_RE.findall(html)), set(ids)
+    if trazidas == pedidas or (not exigir_todas and (trazidas & pedidas or len(pedidas) == 1)):
+        return html
+    raise PaginaInesperadaError(
+        f"TJPR: a página das decisões selecionadas trouxe {len(trazidas)} decisão(ões), e não as "
+        f"{len(pedidas)} pedidas.",
+        tribunal="TJPR",
+        etapa="decisões selecionadas",
+        url=SELECIONADAS_URL,
     )
-    textos = ler_textos(resp.text)
-    if textos.keys() != set(ids):
-        raise PaginaInesperadaError(
-            f"TJPR: a página do inteiro teor trouxe {len(textos)} decisão(ões), e não as {len(set(ids))} pedidas.",
-            tribunal="TJPR",
-            etapa="inteiro teor",
-            url=SELECIONADAS_URL,
-        )
-    return textos
-
-
-def com_os_textos(html: str, textos: dict[str, str | None]) -> str:
-    """A página de resultados com o ``script`` que o parser lê (:data:`~.parse.ID_DOS_TEXTOS`)."""
-    # ``<\/`` mantém o JSON válido e impede que um texto com ``</script>`` feche o elemento.
-    dados = json.dumps(textos, ensure_ascii=False).replace("</", "<\\/")
-    return f'{html}<script type="application/json" id="{ID_DOS_TEXTOS}">{dados}</script>'
 
 
 # --- arquivo da decisão ---

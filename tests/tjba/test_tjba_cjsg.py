@@ -12,6 +12,7 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
 from juscraper.courts.tjba.client import TJBAScraper
 from juscraper.courts.tjba.download import _RESPOSTA, COLUNAS_DA_DECISAO
+from juscraper.courts.tjba.exceptions import AcordaosDoSajForaWarning
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -119,10 +120,31 @@ class TestCJSGTJBA(CJSGComum):
         assert not df["orgao_julgador"].str.contains("TURMA RECURSAL", case=False).any()
 
     def test_filtro_tipo_acordaos(self, scraper: TJBAScraper, brutos: list) -> None:
-        """Sem os acórdãos, só as decisões monocráticas, que o padrão exclui."""
+        """Sem os acórdãos, só as decisões rotuladas de monocráticas."""
         com = scraper.cjsg_download(TERMO, paginas=1, tipo_acordaos=False)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["tipo_decisao"]) == {"DECISAO_MONOCRATICA"}
+
+    def test_filtro_tipo_decisoes_monocraticas(self, scraper: TJBAScraper) -> None:
+        """Sem as monocráticas, só acórdãos, e o total é o do padrão menos o das monocráticas.
+
+        Sem termo e num mês fechado: com termo, o padrão já deixa de fora as monocráticas do PJe.
+        """
+        mes: dict[str, Any] = {"data_publicacao_inicio": "2025-06-01", "data_publicacao_fim": "2025-06-30"}
+        todas = total_da_pagina_1(_RESPOSTA, scraper.cjsg_download("", paginas=1, **mes))
+        so_monocraticas = scraper.cjsg_download("", paginas=1, tipo_acordaos=False, **mes)
+        com = scraper.cjsg_download("", paginas=1, tipo_decisoes_monocraticas=False, **mes)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) == todas - total_da_pagina_1(_RESPOSTA, so_monocraticas) < todas
+        assert set(scraper.cjsg_parse(com)["tipo_decisao"]) == {"ACORDAO"}
+
+    def test_sem_as_monocraticas_saem_os_acordaos_do_saj(self, scraper: TJBAScraper) -> None:
+        """Em junho de 2016, o 2º grau inteiro é do SAJ: sem as monocráticas, não sobra nada."""
+        camaras: dict[str, Any] = {
+            "turmas_recursais": False, "data_publicacao_inicio": "2016-06-01", "data_publicacao_fim": "2016-06-30",
+        }
+        assert set(scraper.cjsg("", paginas=1, **camaras)["tipo_decisao"]) == {"DECISAO_MONOCRATICA"}
+        with pytest.warns(AcordaosDoSajForaWarning):
+            assert scraper.cjsg("", paginas=1, tipo_decisoes_monocraticas=False, **camaras).empty
 
     def test_retomada_da_divisao_interrompida_no_meio_de_uma_janela(self, scraper: TJBAScraper, tmp_path, monkeypatch):
         """A divisão por data com ``retomada``, interrompida no meio de uma janela e retomada.
