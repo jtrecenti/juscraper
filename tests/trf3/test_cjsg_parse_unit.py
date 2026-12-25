@@ -88,9 +88,25 @@ def test_nenhum_bloco_tem_mais_de_uma_linha_em_branco_seguida(nome: str) -> None
     """Em todas as páginas capturadas, ementa e inteiro teor não têm duas linhas em branco seguidas."""
     df = jus.scraper("trf3").cjsg_parse([sample(nome).decode("utf-8")])
 
-    textos = [t for coluna in ("ementa", "inteiro_teor") for t in df[coluna] if isinstance(t, str)]
+    textos = [t for coluna in ("ementa", "decisao", "inteiro_teor") for t in df[coluna] if isinstance(t, str)]
     assert textos
     assert not any("\n\n\n" in t for t in textos)
+
+
+def test_acordao_inteiro_do_sistema_antigo_fica_no_inteiro_teor() -> None:
+    """O que separa é o texto, e não o sistema: 3 dos 4.160 acórdãos lidos fora do PJe vinham inteiros (#1344)."""
+    numero = "0000164-41.2007.4.03.6000"
+    inicio = '<span class="info info-acordao">'
+    html = sample("acordaos_2012.html").decode("utf-8")
+    assert inicio in html
+
+    df = jus.scraper("trf3").cjsg_parse([html.replace(inicio, f"{inicio}APELAÇÃO CÍVEL (198) Nº {numero} ", 1)])
+
+    df = df.set_index("processo")
+    assert str(df.loc[numero, "inteiro_teor"]).startswith("APELAÇÃO CÍVEL (198)")
+    assert df.loc[numero, "decisao"] is None
+    assert df.drop(numero)["inteiro_teor"].isna().all()
+    assert df.drop(numero)["decisao"].notna().all()
 
 
 def test_titulo_de_base_desconhecida_deixa_base_vazia_e_le_os_documentos() -> None:

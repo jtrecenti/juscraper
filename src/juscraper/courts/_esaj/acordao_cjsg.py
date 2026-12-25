@@ -1,10 +1,12 @@
-"""PDF do acórdão pelo ``cd_acordao`` do cjsg do eSAJ, sem login nem captcha.
+"""PDF da decisão, acórdão ou monocrática, pelo ``cd_acordao`` do cjsg do eSAJ, sem login nem captcha.
 
 O link de inteiro teor da página do cjsg leva a
 ``cjsg/getArquivo.do?cdAcordao=...&cdForo=...``, e a linha do cjsg já traz os
 dois códigos (``cd_acordao`` e ``cd_foro``): um pedido por acórdão, numa
-sessão nova. Como o código é do próprio acórdão, não há escolha entre os
-acórdãos do processo.
+sessão nova. Como o código é da própria decisão, não há escolha entre as do
+processo. A linha de monocrática traz o código do mesmo jeito: em 24/12/2026, 15
+de 15 no TJSP e no TJMS, julgadas em 2015, 2021 e 2026, deram o PDF com o número
+do processo da linha (#1342).
 
 No TJSP (sonda de 2026-11-19) e no TJMS (desde dezembro de 2026; sonda de
 2026-12-16), essa URL redireciona para ``cjsg/jsp/verificarLoginArquivo.jsp``,
@@ -58,7 +60,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
     def baixar_acordao(
         self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | Path | None = None
     ) -> str:
-        """Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.
+        """Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.
 
         Um pedido por acórdão, sem login e sem captcha. Devolve o PDF como o
         tribunal o publica; a extração de texto fica com quem usa a biblioteca.
@@ -105,7 +107,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao`.
+        """Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver :meth:`baixar_acordao`.
 
         Args:
             cjsg: Saída de ``cjsg``, ou qualquer tabela com as

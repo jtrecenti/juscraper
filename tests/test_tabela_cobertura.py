@@ -127,18 +127,18 @@ def test_heranca_e_stubs_na_cobertura():
     grupos = tabela_cobertura.cobertura()
     # TJAC herda o cpopg do mixin eSAJ, o cjsg da base eSAJ e o download de acórdão da base de movimentação.
     assert grupos["tribunais"]["tjac"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJAL, idem, com a consulta de 2º grau em cposg5/ (#467).
     assert grupos["tribunais"]["tjal"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJAM, idem, com a consulta de 2º grau em cposgcr/ (#468).
     assert grupos["tribunais"]["tjam"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
+        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJMG implementa cposg; o cpopg dele é stub.
-    assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg"]
+    assert grupos["tribunais"]["tjmg"] == ["cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]
     # TRF1 recebe o cpopg e o cposg da base ``_pje_api``.
     assert grupos["tribunais"]["trf1"] == ["cpopg", "cposg"]
     assert set(grupos["tribunais"]) | set(grupos["agregadores"]) == set(tabela_cobertura.REGISTRO)
@@ -161,7 +161,7 @@ def test_check_reprova_tabela_desatualizada(tmp_path, monkeypatch):
     texto = arquivo.read_text(encoding="utf-8")
     assert texto.startswith("antes\n")
     assert texto.endswith("\ndepois\n")
-    assert "| TJMG     | cposg, cjsg |" in texto
+    assert "| TJMG     | cposg, cjsg, baixar_acordao, baixar_acordaos |" in texto
     resumo = readme.read_text(encoding="utf-8")
     assert resumo.startswith("antes\n")
     assert resumo.endswith("\ndepois\n")
@@ -199,5 +199,6 @@ def test_json(capsys):
     ]
     assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
-    assert {"sigla": "trf3", "nome": "TRF3", "metodos": ["cpopg", "cposg", "cjsg"]} in saida["tribunais"]
+    metodos_trf3 = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos"]
+    assert {"sigla": "trf3", "nome": "TRF3", "metodos": metodos_trf3} in saida["tribunais"]
     assert {"sigla": "comunica_cnj", "nome": "ComunicaCNJ", "metodos": ["listar_comunicacoes"]} in saida["agregadores"]

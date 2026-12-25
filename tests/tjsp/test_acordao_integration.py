@@ -40,6 +40,19 @@ def test_baixar_acordaos(tjsp: TJSPScraper, tmp_path):
     assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")
 
 
+def test_baixar_acordaos_de_monocraticas(tjsp: TJSPScraper, tmp_path):
+    """O ``cd_acordao`` da monocrática baixa o PDF dela pela mesma rota (#1342)."""
+    cjsg = tjsp.cjsg(
+        "recurso", paginas=1, tipo_decisao="monocratica",
+        data_julgamento_inicio="01/05/2021", data_julgamento_fim="30/06/2021",
+    ).head(2)
+
+    resultado = tjsp.baixar_acordaos(cjsg, diretorio=str(tmp_path))
+
+    assert resultado["motivo_falha"].tolist() == [None, None]
+    assert all(Path(caminho).read_bytes().startswith(b"%PDF") for caminho in resultado["caminho_acordao"])
+
+
 def test_baixar_acordao_por_processo(tjsp: TJSPScraper, tmp_path):
     caminho = tjsp.baixar_acordao_por_processo(CNJ_EMBARGOS, "25/11/2026", diretorio=str(tmp_path))
 

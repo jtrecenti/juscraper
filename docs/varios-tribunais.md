@@ -53,7 +53,7 @@ Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo t
 
 Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz uma delas fica com ela vazia (`None`, ou `NaT` nas datas). Depois delas vêm as colunas próprias de cada tribunal, vazias nas linhas dos outros: nada do que o `cjsg` do tribunal devolve se perde.
 
-Mesmo nome não quer dizer mesmo valor. A classe sai "Apelação Cível" num tribunal, "APELAÇÃO CÍVEL" em outro e "AC - Apelação Cível" num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o TJBA, por exemplo). Confira os valores antes de comparar tribunais.
+Mesmo nome não quer dizer mesmo valor. A classe sai "Apelação Cível" num tribunal, "APELAÇÃO CÍVEL" em outro e "AC - Apelação Cível" num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o do TJBA, nas Turmas Recursais, por exemplo). Confira os valores antes de comparar tribunais.
 
 No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `cjsg` do TJRS, separa: "Tribunal de Justiça do RS", "Turmas Recursais" e "Tribunal de Alçada do RS", o tribunal extinto em 1998. Numa busca por "dano" sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre `nome_tribunal == "Tribunal de Justiça do RS"`.
 
@@ -124,7 +124,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJAM | Como TJAC | 10 | Como TJAC |
 | TJMS | Como TJAC | 100 | Como TJAC |
 | TJSP | Só acórdãos de 2º grau, sem o Colégio Recursal, só do eSAJ (`fonte`, `baixar_sg`) | 20 | No acórdão e na ementa, até 120 caracteres |
-| TJBA | Acórdãos do 2º grau e das turmas recursais; as monocráticas só com `tipo_acordaos=False` | 10 | Sem regra documentada |
+| TJBA | Acórdãos do 2º grau e das turmas recursais, inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False` | 10 | Sem regra documentada |
 | TJDFT | Acórdãos e monocráticas | 10 | Na ementa, com sinônimos |
 | TJES | Só acórdãos do PJe de 2º grau (`core`) | 20 | Busca do Solr; `busca_exata` põe aspas |
 | TJGO | Todas as instâncias do seletor, com as turmas recursais | 10 | Aspas buscam a frase exata |
