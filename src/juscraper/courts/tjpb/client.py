@@ -118,9 +118,11 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         coluna ``data_julgamento``. Sem ``pesquisa``, aplica-o à data do próprio
         documento, que a busca não traz, e o ``cjsg`` descarta as linhas com
         ``data_julgamento`` fora da janela ou vazia: em páginas sorteadas em
-        25/12/2026, 119 de 120 monocráticas e 69 de 120 acórdãos. A busca sem
-        ``pesquisa`` e com data volta, por isso, incompleta; :meth:`cjsg_parse`
-        lê as respostas de :meth:`cjsg_download` sem esse descarte.
+        25/12/2026, 119 de 120 monocráticas e 69 de 120 acórdãos. Com data e
+        sem ``pesquisa``, portanto, a tabela vem incompleta: faltam as linhas
+        descartadas e as decisões com ``data_julgamento`` na janela e documento
+        de fora dela. :meth:`cjsg_download` com :meth:`cjsg_parse` traz todas as
+        da janela pela data do documento.
 
         Com ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é
         dividida pela data que o backend filtra, a partir de 01/01/1990 sem data

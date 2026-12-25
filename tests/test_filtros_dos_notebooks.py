@@ -38,7 +38,7 @@ def test_ha_listas_para_conferir():
 def test_filtros_listados_existem_no_schema(sigla):
     # Entre parênteses vêm os valores aceitos, e depois do ponto, outros assuntos, como as colunas.
     lista = _ENTRE_PARENTESES.sub("", LISTAS[sigla]).split(".")[0]
-    citados = set(re.findall(r"`(\w+)`", lista))
+    citados = set(re.findall(r"`([^`]+)`", lista))
     assert citados, f"{sigla}.ipynb: nenhum filtro lido em {lista!r}"
     schema = resolve(*EXPECTED_COURT_SCHEMAS[sigla, "cjsg"])
     assert citados <= set(schema.model_fields), f"{sigla}.ipynb cita filtros que {schema.__name__} não tem"
