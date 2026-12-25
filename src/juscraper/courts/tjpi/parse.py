@@ -26,7 +26,7 @@ _ROTULO_DA_EMENTA = re.compile(r"\Aementa\b[\s:.–-]*", re.IGNORECASE)
 
 # Nas decisões terminativas e nas teses, a ementa própria fica entre o cabeçalho (partes e, em parte delas, o
 # título "DECISÃO TERMINATIVA") e o corpo. O texto vem sem quebras de linha: dois ou mais espaços separam os blocos.
-_TITULO = r"(?i:DECISÃO|JULGAMENTO)(?: (?i:TERMINATIVA|MONOCRÁTIC[AO]))+"
+_TITULO = r"(?:DECISÃO|Decisão|JULGAMENTO|Julgamento)(?: (?i:TERMINATIVA|MONOCRÁTIC[AO]))+"
 # O rótulo ("EMENDA" é erro de digitação do portal) ou, sem ele, uma frase em maiúsculas com ponto ou travessão
 # ("DIREITO CIVIL. APELAÇÃO"). O bloco que segue dois-pontos é citação de precedente.
 _ROTULO = r"(?:EMEN[TD]A|Ementa)\b[\s:.–-]*"
@@ -37,9 +37,9 @@ _INICIO_DA_EMENTA = re.compile(
 # O título, o relatório ou a frase que abre o corpo. O título seguido de outra palavra em maiúsculas é frase da
 # ementa ("DECISÃO MONOCRÁTICA MANTIDA"), e "Trata-se" só abre o corpo depois de um título ou da troca de bloco.
 _INICIO_DO_CORPO = re.compile(
-    rf"(?<!\s)\s{{2,}}(?:{_TITULO}|DECISÃO(?=\s{{2,}})|(?:(?:[IVX]+|\d+)\s*[-–.]?\s*)?(?:DO )?(?i:RELAT(?:ÓRIO|O))\b)"
-    r"(?!\.| (?!RELAT|VISTOS)[A-ZÀ-Ú]{2,})"
-    rf"|(?:{_TITULO}\s+)?\b(?:Vistos|VISTOS|Visto etc)\b"
+    rf"(?<!\s)\s{{2,}}(?:{_TITULO}|DECISÃO\b)(?!\.| (?!RELAT|VISTOS)[A-ZÀ-Ú]{{2,}})|\s{_TITULO}(?=\s{{2,}})"
+    r"|(?<!\s)\s{2,}(?:(?:[IVX]+|\d+)\s*[-–.]?\s*)?(?:DO )?(?i:RELAT(?:ÓRIO|O))\b"
+    rf"|(?<=[^\w,]\s)(?:{_TITULO}\s+)?(?:Vistos|VISTOS|Visto etc)\b"
     rf"|(?:(?<!\s)\s{{2,}}|(?:{_TITULO}|DECISÃO)\s+)(?i:(?:trata|cuida)m?(?:-se| os autos))\b"
 )
 
