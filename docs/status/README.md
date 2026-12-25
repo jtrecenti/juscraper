@@ -75,6 +75,8 @@ Tabelas geradas em 2026-12-25.
 | TJPE | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPE | `vinculos` | Não verificado | - | - |
 | TJPI | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJPI | `baixar_acordao` | Não verificado | - | - |
+| TJPI | `baixar_acordaos` | Não verificado | - | - |
 | TJPR | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPR | `baixar_acordao` | Não verificado | - | - |
 | TJPR | `baixar_acordaos` | Não verificado | - | - |

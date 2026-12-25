@@ -71,7 +71,7 @@ def test_falha_na_pagina_2_devolve_a_pagina_1_lida(mocker):
         jus.scraper("tjpi").cjsg("dano moral", paginas=[1, 2])
 
     resultado = erro.value.resultado
-    assert resultado.shape == (25, 9)
+    assert resultado.shape == (25, 11)
     assert resultado["processo"].iloc[0] == "0800002-98.2022.8.18.0062"
 
 
