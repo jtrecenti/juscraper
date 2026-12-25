@@ -20,7 +20,8 @@ from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPI
 
-BASE_URL = "https://jurisprudencia.tjpi.jus.br/jurisprudences/search"
+PORTAL = "https://jurisprudencia.tjpi.jus.br"
+BASE_URL = f"{PORTAL}/jurisprudences/search"
 RESULTS_PER_PAGE = 25
 
 

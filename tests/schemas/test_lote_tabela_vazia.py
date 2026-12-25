@@ -49,6 +49,7 @@ def test_casos_cobrem_os_lotes_sobre_cjsg_e_cjpg():
         ("tjpr", "baixar_acordaos"),
         ("trf3", "baixar_acordaos"),
         ("tjpb", "baixar_acordaos"),
+        ("tjpi", "baixar_acordaos"),
     }
 
 
