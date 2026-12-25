@@ -9,11 +9,10 @@ import pandas as pd
 import requests
 
 from juscraper.common.datas import ler_data_usuario
-from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, tabela_da_retomada
 
@@ -54,7 +53,7 @@ def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: obje
     return df[mask].reset_index(drop=True)
 
 
-class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
+class TJPBScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPB]):
     """Raspador do Tribunal de Justiça da Paraíba (TJPB).
 
     Usa a busca de jurisprudência do PJe em ``pje-jurisprudencia.tjpb.jus.br``,
@@ -63,6 +62,7 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJPB"
     INPUT_CJSG = InputCJSGTJPB
     _cjsg_download = staticmethod(cjsg_download_manager)
 
@@ -73,27 +73,6 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60, expect_json=True),
     }
-
-    def __init__(
-        self,
-        *,
-        sleep_time: float = 1.0,
-        download_path: str | None = None,
-        politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> None:
-        """Cria o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira e entre dois inteiros teores.
-            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
-                diretório temporário.
-            politica: Ajustes por campo dos perfis HTTP
-                (:class:`~juscraper.core.http.RequestPolicy`), como
-                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
-        """
-        super().__init__("TJPB", sleep_time=sleep_time, politica=politica)
-        self.set_download_path(download_path)
 
     def _request_with_retry(self, method: str, url: str, **kwargs: Any) -> requests.Response:
         kwargs.setdefault("on_response", conferir_bloqueio)

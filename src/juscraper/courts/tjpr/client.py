@@ -9,11 +9,10 @@ import numpy as np
 import pandas as pd
 import requests
 
-from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import arquivo_no_destino, gravar_arquivo
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
@@ -38,11 +37,19 @@ from .parse import PAGINA_DE_RESULTADOS, ajustar_tabela_gravada, cjsg_parse
 from .schemas import InputBaixarAcordaosTJPR, InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
-class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
-    """Raspador do Tribunal de Justiça do Paraná."""
+class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
+    """Raspador do Tribunal de Justiça do Paraná.
+
+    ``sleep_time`` é a pausa entre um pedido e outro ao portal, dois por página
+    de resultados; o padrão, 1 s, trouxe 300 páginas seguidas sem bloqueio em
+    24/12/2026. Os perfis de ``politica`` são ``"cjsg"`` (home e busca),
+    ``"inteiro_teor"`` (ementas completas, texto e arquivo da decisão) e
+    ``"ementa"`` (a ementa pedida sozinha).
+    """
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJPR"
     INPUT_CJSG = InputCJSGTJPR
 
     USER_AGENT = (
@@ -55,28 +62,6 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         "ementa": RequestPolicy(timeout=30),
         "inteiro_teor": RequestPolicy(timeout=60),
     }
-
-    def __init__(
-        self,
-        *,
-        sleep_time: float = 1.0,
-        download_path: str | None = None,
-        politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> None:
-        """Cria o raspador do TJPR.
-
-        Args:
-            sleep_time: Pausa, em segundos, entre um pedido e outro ao
-                portal. São 2 por página de resultados. O padrão, 1 s, trouxe
-                300 páginas seguidas sem bloqueio em 24/12/2026.
-            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
-                diretório temporário.
-            politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca),
-                ``"inteiro_teor"`` (ementas completas, texto e arquivo da
-                decisão) e ``"ementa"`` (a ementa pedida sozinha), como ``{"cjsg": {"timeout": 120}}``.
-        """
-        super().__init__("TJPR", sleep_time=sleep_time, politica=politica)
-        self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         """O portal recusa pedidos sem o User-Agent do Chrome."""
