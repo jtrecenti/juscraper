@@ -676,27 +676,21 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 continue
             parametros = self._parametros_da_pasta(cnj, mov)
             if parametros is None:
-                logger.warning(
-                    "%s: o incidente %s tem documento com senha em %s (documento %s), que pode ser outro "
-                    "acórdão do dia; devolvido o do incidente %s (documento %s), listado antes na busca.",
-                    cnj,
-                    mov.cd_processo,
-                    f"{mov.data:%d/%m/%Y}",
-                    mov.cd_documento,
-                    escolhido.cd_processo,
-                    escolhido.cd_documento,
-                )
+                achado = "tem documento com senha em %s (documento %s), que pode ser outro acórdão do dia"
             elif tipo_documento(parametros) in self.TIPOS_DOCUMENTO_ACORDAO:
-                logger.warning(
-                    "%s: o incidente %s também tem acórdão em %s (documento %s); devolvido o do incidente %s "
-                    "(documento %s), listado antes na busca.",
-                    cnj,
-                    mov.cd_processo,
-                    f"{mov.data:%d/%m/%Y}",
-                    mov.cd_documento,
-                    escolhido.cd_processo,
-                    escolhido.cd_documento,
-                )
+                achado = "também tem acórdão em %s (documento %s)"
+            else:
+                continue
+            aviso = f"%s: o incidente %s {achado}; devolvido o do incidente %s (documento %s), listado antes na busca."
+            logger.warning(
+                aviso,
+                cnj,
+                mov.cd_processo,
+                f"{mov.data:%d/%m/%Y}",
+                mov.cd_documento,
+                escolhido.cd_processo,
+                escolhido.cd_documento,
+            )
 
     def _url_da_pasta(self, cnj: str, mov: Movimentacao) -> str | None:
         """URL da pasta digital do documento, ou ``None`` quando ele não abre sem senha."""

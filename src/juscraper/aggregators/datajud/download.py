@@ -107,27 +107,12 @@ def _condicao_data_ajuizamento(
     inp: InputListarProcessosDataJud | InputContarProcessosDataJud,
 ) -> dict[str, Any] | None:
     """A condição de ``dataAjuizamento`` (``ano_ajuizamento`` ou intervalo de datas), ou ``None`` sem filtro de data."""
+    inicio, fim = inp.data_ajuizamento_inicio, inp.data_ajuizamento_fim
     if inp.ano_ajuizamento:
-        date_range_iso = {
-            "gte": f"{inp.ano_ajuizamento}-01-01",
-            "lte": f"{inp.ano_ajuizamento}-12-31",
-        }
-        date_range_compact = {
-            "gte": f"{inp.ano_ajuizamento}0101000000",
-            "lte": f"{inp.ano_ajuizamento}1231235959",
-        }
-        return {
-            "bool": {
-                "should": [
-                    {"range": {"dataAjuizamento": date_range_iso}},
-                    {"range": {"dataAjuizamento": date_range_compact}},
-                ],
-                "minimum_should_match": 1,
-            }
-        }
-    if inp.data_ajuizamento_inicio is None and inp.data_ajuizamento_fim is None:
+        inicio, fim = f"{inp.ano_ajuizamento}-01-01", f"{inp.ano_ajuizamento}-12-31"
+    if inicio is None and fim is None:
         return None
-    # Mesmo padrao dual-format do ``ano_ajuizamento`` (refs #51): TRF3/TRF4
+    # Dois formatos, no ano e no intervalo (refs #51): TRF3/TRF4
     # armazenam ``dataAjuizamento`` no formato compacto ``YYYYMMDDhhmmss``
     # e ignoram ``range`` ISO-only. ``minimum_should_match: 1`` cobre os
     # dois universos.
@@ -141,16 +126,10 @@ def _condicao_data_ajuizamento(
     # (o TJAC guarda nos dois formatos); TRF4, 4.834 + 5.175 = 10.009.
     range_iso: dict[str, str] = {}
     range_compact: dict[str, str] = {}
-    if inp.data_ajuizamento_inicio is not None:
-        range_iso["gte"] = inp.data_ajuizamento_inicio
-        range_compact["gte"] = (
-            inp.data_ajuizamento_inicio.replace("-", "") + "000000"
-        )
-    if inp.data_ajuizamento_fim is not None:
-        range_iso["lte"] = inp.data_ajuizamento_fim
-        range_compact["lte"] = (
-            inp.data_ajuizamento_fim.replace("-", "") + "235959"
-        )
+    if inicio is not None:
+        range_iso["gte"], range_compact["gte"] = inicio, f"{inicio.replace('-', '')}000000"
+    if fim is not None:
+        range_iso["lte"], range_compact["lte"] = fim, f"{fim.replace('-', '')}235959"
     return {
         "bool": {
             "should": [

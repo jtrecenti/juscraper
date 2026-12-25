@@ -49,6 +49,10 @@ BASE_URL_2G = "https://pje2g-consultapublica.trf3.jus.br"
 APLICACAO_1G = AplicacaoPJe("TRF3", BASE_URL_1G, origem_url=BASE_URL_1G, tls_navegador=True)
 APLICACAO_2G = AplicacaoPJe("TRF3", BASE_URL_2G, origem_url=BASE_URL_2G, tls_navegador=True)
 
+# Portal de jurisprudência: parte das requisições fica pendurada atrás do
+# Akamai; o timeout curto com nova tentativa recupera esses casos em segundos.
+_DO_PORTAL = RequestPolicy(timeout=(10, 60), max_retries=4, retry_on_timeout=True, retry_on_connection_error=True)
+
 # Parte das requisições fica sem resposta atrás do Akamai até o cliente
 # desistir; uma nova tentativa costuma responder em menos de um segundo. Por
 # isso o timeout de leitura é curto e timeout e erro de conexão são retentados.
@@ -66,22 +70,9 @@ _PERFIS_HTTP: dict[str, RequestPolicy] = {
         retry_on_timeout=True,
         retry_on_connection_error=True,
     ),
-    # Busca de jurisprudência: parte das requisições ao portal também fica
-    # pendurada atrás do Akamai; o timeout curto com nova tentativa recupera
-    # esses casos em segundos.
-    PERFIL_CJSG: RequestPolicy(
-        timeout=(10, 60),
-        max_retries=4,
-        retry_on_timeout=True,
-        retry_on_connection_error=True,
-    ),
+    PERFIL_CJSG: _DO_PORTAL,
     # Lista de acórdãos do processo e documento, no mesmo servidor da busca.
-    PERFIL_ACORDAO: RequestPolicy(
-        timeout=(10, 60),
-        max_retries=4,
-        retry_on_timeout=True,
-        retry_on_connection_error=True,
-    ),
+    PERFIL_ACORDAO: _DO_PORTAL,
 }
 
 

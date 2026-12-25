@@ -174,16 +174,11 @@ class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
         datas = inp.model_dump(include=set(DATE_CANONICAL))
         if any(datas.values()):
             avisar_expressao_exata(inp.pesquisa, inp.buscar_em)
-        return cjsg_download_manager(
-            inp.pesquisa,
-            inp.paginas_normalizadas,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            retomada=retomada,
-            buscar_em=inp.buscar_em,
-            datas=datas,
-            **inp.model_dump(include=set(FILTROS_DO_CJSG)),
+        filtros = inp.model_dump(include={"buscar_em", *FILTROS_DO_CJSG})
+        baixar = self._com_pedidos(
+            cjsg_download_manager, inp.pesquisa, inp.paginas_normalizadas, datas=datas, **filtros
         )
+        return baixar(retomada)
 
     def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.

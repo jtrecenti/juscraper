@@ -234,6 +234,21 @@ _HEADERS_AJAX = {
 }
 
 
+def _post_ajax(request_fn: RequestFn, fonte: str, evento: str, campos: dict, perfil: str = "cjsg") -> str:
+    """O POST que o PrimeFaces dispara no ``evento`` do componente ``fonte``, com os ``campos`` do formulário."""
+    data = {
+        **campos,
+        "javax.faces.partial.ajax": "true",
+        "javax.faces.source": fonte,
+        "javax.faces.partial.execute": fonte,
+        "javax.faces.behavior.event": evento,
+        "javax.faces.partial.event": evento,
+    }
+    resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil=perfil)
+    resp.encoding = "utf-8"
+    return resp.text
+
+
 def _selecionar_relatores(request_fn: RequestFn, viewstate: str, lista: str, valores: list[str]) -> str:
     """Marca os relatores de ``lista`` no servidor, como o ``change`` do checkbox, e devolve o ViewState novo.
 
@@ -250,23 +265,18 @@ def _selecionar_relatores(request_fn: RequestFn, viewstate: str, lista: str, val
         PaginaInesperadaError: A resposta não confirma a seleção (sem o
             ``update`` de ``menuinicial:labelListaRelator``).
     """
-    data = {
-        "javax.faces.partial.ajax": "true",
-        "javax.faces.source": f"menuinicial:{lista}",
-        "javax.faces.partial.execute": f"menuinicial:{lista}",
+    fonte = f"menuinicial:{lista}"
+    campos = {
         "javax.faces.partial.render": "menuinicial:labelListaRelator",
-        "javax.faces.behavior.event": "change",
-        "javax.faces.partial.event": "change",
         "menuinicial": "menuinicial",
-        f"menuinicial:{lista}": valores,
+        fonte: valores,
         "javax.faces.ViewState": viewstate,
     }
-    resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="formulario")
-    resp.encoding = "utf-8"
-    exigir_pagina(resp.text, _RELATORES_SELECIONADOS, url=BASE_URL)
+    resposta = _post_ajax(request_fn, fonte, "change", campos, perfil="formulario")
+    exigir_pagina(resposta, _RELATORES_SELECIONADOS, url=BASE_URL)
     # A seleção fica no servidor: a busca com o ViewState de antes do AJAX
     # também vem filtrada (17/12/2026). O novo vale quando vem, como no navegador.
-    return _viewstate_da_resposta(resp.text) or viewstate
+    return _viewstate_da_resposta(resposta) or viewstate
 
 
 def _campos_de_data(inp: InputCJSGTJRR) -> dict[str, str]:
@@ -424,29 +434,19 @@ def _paginate(
     ``_first`` é absoluto e o ViewState é reaproveitável, então cada página
     sai do ``form`` da página 1 (:func:`_pagination_form`).
     """
-    rows = RESULTS_PER_PAGE
-    first = (page - 1) * rows
-
     # O formulário inteiro, com os parâmetros da paginação por cima.
-    data = {
+    campos = {
         **form,
-        "javax.faces.partial.ajax": "true",
-        "javax.faces.source": datatable_id,
-        "javax.faces.partial.execute": datatable_id,
         "javax.faces.partial.render": datatable_id,
-        "javax.faces.behavior.event": "page",
-        "javax.faces.partial.event": "page",
         f"{datatable_id}_pagination": "true",
-        f"{datatable_id}_first": str(first),
-        f"{datatable_id}_rows": str(rows),
+        f"{datatable_id}_first": str((page - 1) * RESULTS_PER_PAGE),
+        f"{datatable_id}_rows": str(RESULTS_PER_PAGE),
         f"{datatable_id}_skipChildren": "true",
         f"{datatable_id}_encodeFeature": "true",
         "formPesquisa": "formPesquisa",
     }
-
-    resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="cjsg")
-    resp.encoding = "utf-8"
-    return _extract_cdata(resp.text, datatable_id, page), _viewstate_da_resposta(resp.text)
+    resposta = _post_ajax(request_fn, datatable_id, "page", campos)
+    return _extract_cdata(resposta, datatable_id, page), _viewstate_da_resposta(resposta)
 
 
 def _div_da_tabela(doc: HtmlElement, dtid: str, nome: str) -> HtmlElement:
@@ -572,21 +572,15 @@ def _url_do_pdf(request_fn: RequestFn, form: dict, monocratica: _Monocratica) ->
             etapa="inteiro teor",
             url=BASE_URL,
         )
-    data = {
+    campos = {
         **form,
-        "javax.faces.partial.ajax": "true",
-        "javax.faces.source": acordeao,
-        "javax.faces.partial.execute": acordeao,
-        "javax.faces.behavior.event": "tabChange",
-        "javax.faces.partial.event": "tabChange",
         f"{acordeao}_newTab": aba,
         f"{acordeao}_tabindex": "0",
         f"{acordeao}_active": "0",
         "formPesquisa": "formPesquisa",
     }
-    resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="cjsg")
-    resp.encoding = "utf-8"
-    args = _ARGS_RE.search(resp.text)
+    resposta = _post_ajax(request_fn, acordeao, "tabChange", campos)
+    args = _ARGS_RE.search(resposta)
     url = json.loads(html_lib.unescape(args.group(1))).get("documentoUrl") if args else None
     if not url:
         raise PaginaInesperadaError(
@@ -596,7 +590,7 @@ def _url_do_pdf(request_fn: RequestFn, form: dict, monocratica: _Monocratica) ->
             etapa="inteiro teor",
             url=BASE_URL,
         )
-    return urljoin(BASE_URL, url), _viewstate_da_resposta(resp.text)
+    return urljoin(BASE_URL, url), _viewstate_da_resposta(resposta)
 
 
 def _gravar_pdf(request_fn: RequestFn, url: str, monocratica: _Monocratica, pasta: Path) -> str:
