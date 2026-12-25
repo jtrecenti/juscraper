@@ -17,10 +17,10 @@ para defeito ou para mudar esta lista. Entre parênteses, o que confere cada um.
 
 **Limites conhecidos**, medidos em 25/12/2026, que não pedem sessão:
 
-* Com 10 decisões por página, as duas cópias quase nunca caem juntas (1 par em 150 linhas de 14/03/2018), e nada as
-  distingue da troca de ordem: a coleta completa faz duas passadas a mais, e o aviso diz as duas causas. Quem precisa
-  da diferença, ou de menos pedidos, usa ``tamanho_pagina`` maior (1.000 ou 2.000 respondem). O padrão
-  segue 10 porque o tamanho entra na identidade da pasta de ``retomada`` e muda o que ``paginas=1`` traz.
+* No dia com mais decisões que ``tamanho_pagina`` (250), as cópias que caem em páginas diferentes não se distinguem da
+  troca de ordem: a coleta completa faz duas passadas a mais, e o aviso diz as duas causas. Quem precisa da diferença
+  usa página maior, num período curto (2.000 responde num dia só). O padrão para em 250 pelo peso: em "dano moral", 250
+  decisões são 11 MB, e 1.000 são 44 MB, em mais de 60 s.
 * A pasta de ``retomada`` com ``paginas=`` não guarda na tabela a página de cada linha: o aviso não separa as cópias.
 * Os totais do portal contam as cópias, e o raspador não os corrige.
 * A decisão com ``hash`` se identifica por ele, pelo processo, pelo dia e pelo órgão. Uma chave do SAJ, em 15/03/2016,

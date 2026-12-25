@@ -19,6 +19,7 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 | ComunicaCNJ `listar_comunicacoes` | 1.000 | 19,5 MB em 4,2 s | `itens_por_pagina`, de 5 a 1.000 |
 | STM `cjsg` | 200 | 3 MB em 4,7 s | não |
 | STM `listar_sessoes` | 1.000 | todas as 308 sessões num pedido | não |
+| TJBA `cjsg` | 250 | 11 MB em 23 s | `tamanho_pagina` |
 | TJDFT `cjsg` | 40 | 1,6 MB em 0,7 s | `tamanho_pagina`, até 40 (o máximo do portal) |
 | TJES `cjsg` | 250 | 18,5 MB em 2,3 s | `tamanho_pagina` |
 | TJES `cjpg` | 250 | 12,5 MB em 3,6 s | `tamanho_pagina` |

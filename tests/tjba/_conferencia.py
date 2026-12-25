@@ -6,13 +6,16 @@ from functools import partial
 from juscraper.courts.tjba.download import _RESPOSTA, cjsg_download
 from juscraper.courts.tjba.schemas import InputCJSGTJBA
 from tests._conferencia import CasoDeConferencia, casos_json, json_do_sample, responder, sem_chave
+from tests.tjba._cjsg_contract import TAMANHO_DOS_SAMPLES
 
 _PAGINA_1 = "cjsg/results_normal_page_01.json"
 _PAGINA_2 = "cjsg/results_normal_page_02.json"
 
 
 def _baixar(*respostas, paginas, auto_chunk=False):
-    inp = InputCJSGTJBA(pesquisa="dano moral", paginas=paginas, auto_chunk=auto_chunk)
+    inp = InputCJSGTJBA(
+        pesquisa="dano moral", paginas=paginas, auto_chunk=auto_chunk, tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )
     return cjsg_download(inp, request_fn=responder(*respostas), sleep_time=0)
 
 

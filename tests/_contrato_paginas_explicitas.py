@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from collections.abc import Callable
 from functools import partial
 from typing import Any, cast
@@ -114,8 +115,10 @@ BUSCAS = {
     "tjrs": (responses.POST, tjrs_download.BASE_URL, "json", _pagina_tjrs),
 }
 
-#: Filtros que a busca do portal leva além do termo: o tamanho de página dos samples, menor que o padrão.
-FILTROS: dict[str, dict[str, Any]] = {"tjes": {"tamanho_pagina": TAMANHO_TJES}}
+# O que vai ao ``cjsg`` além da pesquisa: o tamanho de página dos samples, menor que o padrão destes raspadores.
+ARGUMENTOS: defaultdict[str, dict[str, Any]] = defaultdict(
+    dict, {"tjba": {"tamanho_pagina": 10}, "tjes": {"tamanho_pagina": TAMANHO_TJES}}
+)
 
 MODULOS_COM_TETO = {"tjba": tjba_download, "tjpb": tjpb_download, "tjro": tjro_download}
 

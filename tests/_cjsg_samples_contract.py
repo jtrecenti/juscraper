@@ -17,6 +17,7 @@ from juscraper.courts.tjrn.download import build_cjsg_payload as payload_tjrn
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests._esaj import cjsg as esaj
 from tests._helpers import load_sample
+from tests.tjba._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJBA
 from tests.tjba._cjsg_contract import _add_page as pagina_tjba
 from tests.tjdft._cjsg_contract import CJSG_MIN_COLUMNS as COLUNAS_TJDFT
 from tests.tjdft._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJDFT
@@ -55,7 +56,8 @@ class Portal:
     o que vem antes dela (sessão, formulário). ``linhas`` são as do cenário de
     duas páginas e as do de página única, buscado com ``unica``. ``pausas``
     conta as da busca de duas páginas; ``argumentos`` vai ao ``cjsg`` (a
-    janela de anos do TJRJ, o tamanho de página dos samples do TJDFT e do TJES).
+    janela de anos do TJRJ, o tamanho de página dos samples do TJBA, do TJDFT
+    e do TJES).
     """
 
     pagina: Registro
@@ -118,10 +120,13 @@ PORTAIS: dict[str, Portal] = {
     "tjms": _esaj("tjms", (200, 2)),
     "tjsp": _esaj("tjsp", (40, 20), inicio=post_tjsp),
     "tjba": Portal(
-        lambda pesquisa, numero, sample: pagina_tjba(pesquisa, numero - 1, sample),
+        lambda pesquisa, numero, sample: pagina_tjba(
+            pesquisa, numero - 1, sample, tamanho_pagina=TAMANHO_TJBA
+        ),
         {"processo", "relator", "orgao_julgador", "classe", "data_publicacao", "ementa"},
         (20, 10),
         unica="consumidor",
+        argumentos={"tamanho_pagina": TAMANHO_TJBA},
     ),
     "tjdft": Portal(
         pagina_tjdft,

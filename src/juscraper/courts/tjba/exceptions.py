@@ -29,8 +29,8 @@ class DecisoesNaoServidasWarning(UserWarning):
     O portal desempata de um jeito diferente a cada pedido as decisões publicadas no mesmo dia, e o raspador pede as
     páginas de novo até as decisões distintas e as cópias da mesma página somarem o total; duas passadas seguidas sem
     decisão nova as encerram. O que sobra são cópias separadas em páginas diferentes ou decisões que ficaram de fora
-    (``docs/condutas-dos-sistemas.md``, "A mesma decisão guardada duas vezes"). Com ``tamanho_pagina=1000``, as
-    cópias caem quase todas na mesma página e são reconhecidas. Subclasse de ``UserWarning``, para silenciar só este
-    aviso:
+    (``docs/condutas-dos-sistemas.md``, "A mesma decisão guardada duas vezes"). Quanto maior
+    o ``tamanho_pagina``, mais cópias caem na mesma página e são reconhecidas. Subclasse de ``UserWarning``, para
+    silenciar só este aviso:
     ``warnings.filterwarnings("ignore", category=DecisoesNaoServidasWarning)``.
     """

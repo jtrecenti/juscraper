@@ -367,8 +367,9 @@ def _portal_de_uma_url(sigla: str, metodo: str = "cjsg") -> Callable[[Any], Cham
     def registrar(_mocker) -> Chamada:
         portais.PORTAIS[sigla][0]()
         raspador = jus.scraper(sigla, sleep_time=0)
-        filtros = portais.FILTROS.get(sigla, {})
-        return lambda pasta: getattr(raspador, metodo)("dano moral", paginas=[1, 2], retomada=pasta, **filtros)
+        return lambda pasta: getattr(raspador, metodo)(
+            "dano moral", paginas=[1, 2], retomada=pasta, **portais.ARGUMENTOS[sigla]
+        )
 
     return registrar
 
@@ -390,7 +391,7 @@ def _tjes_cjpg(_mocker) -> Chamada:
     corpo = load_sample("tjes", "cjpg/results_normal_page_02.json")
     portais.registrar_busca("tjes", corpo_de=partial(corpo_da_pagina, corpo))
     return lambda pasta: jus.scraper("tjes", sleep_time=0).cjpg_download(
-        "dano moral", paginas=[3, 2], retomada=pasta, **portais.FILTROS["tjes"]
+        "dano moral", paginas=[3, 2], retomada=pasta, **portais.ARGUMENTOS["tjes"]
     )
 
 

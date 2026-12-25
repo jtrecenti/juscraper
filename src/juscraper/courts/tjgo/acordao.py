@@ -23,13 +23,12 @@ from collections.abc import Callable
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_CAPTCHA_ESGOTADO, MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
 from juscraper.utils.consulta_em_lote import seguidos
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 
 from .download import CODIFICACAO, TurnstileRecusadoError
 from .parse import mensagem_do_portal
@@ -62,10 +61,8 @@ class ArquivoIndisponivelError(InteiroTeorIndisponivelError):
 
 def id_da_linha(valor: object) -> str:
     """O ``id_arquivo`` da busca, em texto; levanta ``EntradaInvalidaError`` vazio ou com algo além de dígitos."""
-    texto = texto_da_celula(valor)
-    if texto is None or not _ID_ARQUIVO.fullmatch(texto):
-        raise EntradaInvalidaError(f"TJGO: id_arquivo {valor!r} fora da forma do portal (só dígitos).")
-    return texto
+    erro = EntradaInvalidaError(f"TJGO: id_arquivo {valor!r} fora da forma do portal (só dígitos).")
+    return codigo_da_celula(valor, _ID_ARQUIVO.fullmatch, erro)
 
 
 def parametros_do_arquivo(id_arquivo: str, token: str) -> dict[str, str]:
