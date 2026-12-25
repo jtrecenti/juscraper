@@ -29,8 +29,24 @@ _DICA_DA_RETOMADA = (
 _DIAS_NO_AVISO = 10
 
 
-def anunciar_divisao(busca: BuscaComTeto, total: int) -> None:
-    """Avisa, na primeira divisão, o total da busca e as requisições da coleta que começa."""
+# A partir de quantas requisições a divisão em dias da busca que cabe no alcance avisa.
+REQUISICOES_SEM_AVISO = 100
+
+
+def anunciar_divisao(busca: BuscaComTeto, total: int, n_janelas: int) -> None:
+    """Avisa, na primeira divisão, o total da busca e as requisições da coleta que começa.
+
+    A busca que cabe no alcance, dividida em dias (``busca.por_dia``), só avisa
+    acima de :data:`REQUISICOES_SEM_AVISO` requisições.
+    """
+    if not busca.passa_do_alcance(total):
+        requisicoes = n_janelas + total // busca.por_pagina
+        if requisicoes > REQUISICOES_SEM_AVISO:
+            avisar(
+                f"{busca.tribunal}: a busca tem {total} resultados e será baixada um dia por vez, em até "
+                f"{requisicoes} requisições.{busca.nota_da_divisao}{_DICA_DA_RETOMADA}"
+            )
+        return
     quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_parou(total) else ("cerca de", "")
     if busca.lista_acima_do_teto:
         teto = f"o portal só entrega os {busca.alcance} primeiros"

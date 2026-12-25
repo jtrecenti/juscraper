@@ -1,17 +1,20 @@
 """Baixa as respostas da pesquisa de jurisprudência do TJPB (API Laravel)."""
 import functools
+from datetime import date
 from urllib.parse import unquote
 
+from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.divisao import REQUISICOES_SEM_AVISO, BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada
 
-from .parse import cjsg_parse_manager
+from .acordao import BASE_URL, PERFIL_ACORDAO, DocumentoIndisponivelError, campo_do_registro, url_do_documento
+from .parse import DATA_DO_DOCUMENTO, cjsg_parse_manager
 from .schemas import InputCJSGTJPB
 
-BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 CLASSES_URL = f"{BASE_URL}/api/pje/classes/list"
 SEARCH_URL = f"{BASE_URL}/api/jurisprudencia/pesquisar"
 RESULTS_PER_PAGE = 10
@@ -33,6 +36,9 @@ PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
 _RESPOSTA = RespostaJson(("total",), ("hits",), "_id")
+
+
+_SEM_A_DATA = " Para baixar só as páginas, sem data_documento, passe auto_chunk=False."
 
 
 def fetch_csrf_token(request_fn: RequestFn) -> str:
@@ -99,6 +105,65 @@ def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
     }
 
 
+def filtra_pela_data_do_documento(pesquisa: str | None) -> bool:
+    """Se o portal aplica as datas à do documento, ``dt_teor``: a busca sem termo (:func:`build_cjsg_payload`).
+
+    O termo só de espaços conta como termo: em 25/12/2026, as monocráticas de
+    agosto de 2025 eram 3.039 com ``""`` e 1.126 com ``"   "``, estas com a
+    ``dt_ementa`` no mês.
+    """
+    return not pesquisa
+
+
+class _DatasDosDocumentos:
+    """Põe em cada decisão da página a data do documento, que a resposta da busca não traz.
+
+    Na busca de um dia só, sem termo, é o próprio dia. Na de vários dias,
+    com ``consultar``, sai do registro de cada documento, um pedido por
+    decisão: a busca baixada inteira só chega aqui assim com menos decisões
+    que dias, porque as demais são divididas em dias (``BuscaComTeto.por_dia``).
+    """
+
+    def __init__(self, request_fn: RequestFn, sleep_time: float, *, consultar: bool) -> None:
+        self._request_fn = request_fn
+        self._sleep_time = sleep_time
+        self._consultar = consultar
+        self._entre_registros = IntervaloEntrePedidos()
+        self._avisou = False
+
+    def completar(self, pagina: dict, inicio: str | None, fim: str | None) -> None:
+        """Grava a data em ``DATA_DO_DOCUMENTO`` de cada item de ``pagina``, no formato do portal."""
+        itens = _RESPOSTA.lista(pagina) or []
+        if inicio and inicio == fim:
+            for item in itens:
+                item[DATA_DO_DOCUMENTO] = to_br_date(inicio)
+        elif self._consultar:
+            total = _RESPOSTA.n_resultados(pagina) or 0
+            # A página 1 da busca que vai ser dividida em dias não paga a consulta: as janelas a pedem de novo.
+            if not inicio or not fim or total > (date.fromisoformat(fim) - date.fromisoformat(inicio)).days:
+                return
+            self._avisar(total)
+            self._entre_registros.marcar_pedido()
+            for item in itens:
+                item[DATA_DO_DOCUMENTO] = self._do_registro(item["_id"])
+
+    def _avisar(self, total: int) -> None:
+        if total > REQUISICOES_SEM_AVISO and not self._avisou:
+            self._avisou = True
+            avisar(
+                f"TJPB: a busca tem {total} resultados, e a data de cada documento custa um pedido: são cerca de "
+                f"{total + total // RESULTS_PER_PAGE} requisições.{_SEM_A_DATA}"
+            )
+
+    def _do_registro(self, id_documento: str) -> str | None:
+        with self._entre_registros.pedido(self._sleep_time):
+            resposta = self._request_fn("GET", url_do_documento(id_documento), perfil=PERFIL_ACORDAO)
+        try:
+            return campo_do_registro(resposta, id_documento, "dt_teor")
+        except DocumentoIndisponivelError:
+            return None
+
+
 def cjsg_download_manager(
     inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list:
@@ -120,6 +185,16 @@ def cjsg_download_manager(
     def headers() -> dict[str, str]:
         return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": fetch_csrf_token(request_fn)}
 
+    pela_do_documento = filtra_pela_data_do_documento(inp.pesquisa)
+    # A busca inteira e com data; as páginas escolhidas a dedo não pagam os pedidos a mais.
+    inteira = (
+        pela_do_documento
+        and inp.auto_chunk
+        and inp.paginas_normalizadas is None
+        and bool(inp.data_julgamento_inicio and inp.data_julgamento_fim)
+    )
+    datas = _DatasDosDocumentos(request_fn, sleep_time, consultar=inteira)
+
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
         payload = build_cjsg_payload(janela, page=pagina_1based)
@@ -130,7 +205,10 @@ def cjsg_download_manager(
             headers=headers(),
             perfil="cjsg",
         )
-        return exigir_json(resp, dict)
+        pagina: dict = exigir_json(resp, dict)
+        if pela_do_documento:
+            datas.completar(pagina, inicio, fim)
+        return pagina
 
     busca: BuscaComTeto[dict] = BuscaComTeto(
         **leitores_json(_RESPOSTA),
@@ -143,6 +221,8 @@ def cjsg_download_manager(
         parse=cjsg_parse_manager,
         sleep_time=sleep_time,
         nome_dos_itens="decisões",
+        por_dia=inteira,
+        nota_da_divisao=_SEM_A_DATA if inteira else "",
     )
     return baixar_com_teto(
         busca,

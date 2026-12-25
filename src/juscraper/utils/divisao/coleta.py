@@ -323,7 +323,7 @@ class _Coleta(Generic[_Pagina]):
         if filhas and not self.dividiu:
             self.total_da_busca = total
             if nova:
-                anunciar_divisao(busca, total)
+                anunciar_divisao(busca, total, len(filhas))
         elif not filhas and self._sem_lista(total):
             self.dias_cortados.append((self._dia(janela), total, ""))
         if nova:
@@ -332,6 +332,8 @@ class _Coleta(Generic[_Pagina]):
 
     def _janelas_filhas(self, janela: IntervaloDeDatas, total: int) -> list[IntervaloDeDatas]:
         """As janelas que substituem ``janela`` se ela passa do alcance, a mais antiga primeiro; vazio se é baixada.
+
+        Com ``busca.por_dia``, a que cabe no alcance também pode ser partida, em dias.
 
         O limite aberto é fechado em ``self.fim`` (o fixado na retomada) ou
         hoje, e em ``busca.piso``. Com o total real, a janela é cortada de uma
@@ -343,6 +345,8 @@ class _Coleta(Generic[_Pagina]):
         (:meth:`avisando_dias_cortados`).
         """
         busca = self.busca
+        if busca.divide_em_dias(total, *janela) and janela[0] and janela[1]:
+            return list(partir_em(janela[0], janela[1], (janela[1] - janela[0]).days + 1))
         if not busca.passa_do_alcance(total):
             return []
         janela = (janela[0], janela[1] or self.fim)

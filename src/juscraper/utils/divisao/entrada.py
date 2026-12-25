@@ -11,6 +11,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from juscraper.common.avisos import avisar
@@ -104,13 +105,22 @@ def baixar_com_teto(
     if primeira is None:
         primeira = _abrir_busca(busca, buscar, intervalo, retomada, dividir=dividir)
     total = busca.contar_resultados(primeira)
-    if dividir and total is not None and busca.passa_do_alcance(total):
+    if dividir and total is not None and _divide(busca, total, inicio, fim):
         return _iniciar_divisao(busca, inicio, fim, primeira, retomada)
     listas = _listas_da_busca(busca, primeira, intervalo)  # a recusa do portal precede o erro de contagem ausente
     if listas is None:
         return _LacoComum(busca, paginas, intervalo).baixar_lista(buscar, primeira, retomada)
     laco = _LacoComum(busca, paginas, intervalo, busca.exigir_total(total, "da busca"))
     return laco.baixar_listas(listas, retomada)
+
+
+def _divide(busca: BuscaComTeto, total: int, inicio: str | None, fim: str | None) -> bool:
+    """Se a busca vai à divisão: passa do alcance, ou é dividida em dias (``busca.por_dia``)."""
+    if busca.passa_do_alcance(total):
+        return True
+    if not (inicio and fim):
+        return False
+    return busca.divide_em_dias(total, date.fromisoformat(inicio), date.fromisoformat(fim))
 
 
 def _decidida_na_pasta(

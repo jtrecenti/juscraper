@@ -1543,7 +1543,8 @@ baixada. A data usada muda por portal:
 - data de juntada (`data_juntada`) no Falcão;
 - no TJPB, a data que o servidor filtra em `data_julgamento_*`: a da coluna
   `data_julgamento` na busca com termo e a do documento, que a busca não traz,
-  na busca sem termo (veja
+  na busca sem termo, que é dividida em dias mesmo abaixo do teto, para trazer
+  essa data em `data_documento` (veja
   [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.md)).
 
 A divisão segue a contagem que o portal informa, e por isso não é preciso

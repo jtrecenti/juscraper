@@ -1,9 +1,11 @@
 """Integration tests for the TJPB scraper."""
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from juscraper.courts.tjpb.acordao import campo_do_registro, url_do_documento
 from juscraper.courts.tjpb.client import TJPBScraper
 from juscraper.courts.tjpb.download import _RESPOSTA
 from tests._cjsg_integracao import TERMO, CJSGComum
@@ -68,6 +70,15 @@ class TestCJSGTJPB(CJSGComum):
 
         assert na_janela(TERMO).all()
         assert not na_janela("").all()
+
+    def test_busca_sem_termo_traz_a_data_do_documento(self, scraper: TJPBScraper) -> None:
+        """Dois dias com 20 monocráticas (9 e 11 em 25/12/2026), uma janela por dia; o registro confirma a data."""
+        df = scraper.cjsg("", decisoes=True, data_julgamento_inicio="2025-08-16", data_julgamento_fim="2025-08-17")
+        assert set(df["data_documento"]) == {date(2025, 8, 16), date(2025, 8, 17)}
+        linha = df.iloc[0]
+        url = url_do_documento(linha["id_documento"])
+        resposta = scraper._request_with_retry("GET", url)  # noqa: SLF001 - o método público só dá o HTML
+        assert campo_do_registro(resposta, linha["id_documento"], "dt_teor") == f"{linha['data_documento']:%d/%m/%Y}"
 
     def test_baixar_acordaos(self, scraper: TJPBScraper, tmp_path: Path) -> None:
         """O inteiro teor de um acórdão da busca e o de uma monocrática, da busca com ``decisoes``."""
