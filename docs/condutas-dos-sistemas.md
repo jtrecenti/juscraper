@@ -429,13 +429,13 @@ Em 24/12/2026 foram lidos 6.850 acórdãos, em 106 semanas de julgamento sortead
 | 2023 | 500 | 4 | 496 |
 | 2024 a 2026 | 300 | 0 | 300 |
 
-Os 2.690 do PJe traziam o texto inteiro, com 13.632 caracteres na mediana. Dos 4.160 do sistema anterior, 4.155 traziam só o resultado, com 281 caracteres na mediana, ou nada: o campo vinha vazio em 256 dos 343 lidos de 1989 a 1992.
+Os 2.690 do PJe traziam o texto inteiro, com 13.632 caracteres na mediana. Dos 4.160 do sistema anterior, três (de 2020 e 2023) traziam o texto inteiro, e os outros 4.157, só o resultado ou nada: o campo vinha vazio em 256 dos 343 lidos de 1989 a 1992.
 
 **Por que passa despercebido.** O campo vem preenchido nos dois casos, com o mesmo nome, e o texto curto é parte verdadeira do acórdão. O portal não avisa que falta o voto.
 
 **O efeito na pesquisa.** Quem procura um argumento no texto dos acórdãos do TRF3 não acha quase nada até 2016 e acha muito a partir de 2020, sem que o tribunal tenha mudado de entendimento. Uma série que atravesse esses anos mede a troca de sistema.
 
-*Fonte:* [#1344](https://github.com/jtrecenti/juscraper/issues/1344) (medição de 24/12/2026). O acórdão completo está em outra página do portal, que o `baixar_acordaos` do TRF3 lê: de 96 acórdãos do sistema anterior, julgados entre 1989 e 2022, 94 estavam lá com a data de publicação da busca. Até 2002, o documento é uma imagem digitalizada, que só vira texto com OCR.
+*Fonte:* [#1344](https://github.com/jtrecenti/juscraper/issues/1344) (medição de 24/12/2026). O juscraper entrega o resultado na coluna `decisao` e deixa `inteiro_teor` vazio nessas linhas; o que as separa é o texto inteiro citar o número do próprio processo. O acórdão completo está em outra página do portal, que o `baixar_acordaos` do TRF3 lê: de 96 acórdãos do sistema anterior, julgados entre 1989 e 2022, 94 estavam lá com a data de publicação da busca. Até 2002, o documento é uma imagem digitalizada, que só vira texto com OCR.
 
 ### Movimentações atrás de um botão
 

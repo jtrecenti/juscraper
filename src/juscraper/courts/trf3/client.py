@@ -122,9 +122,10 @@ class TRF3Scraper(PJeAPIScraper):
 
         A lista resumida já traz a ementa e o ``inteiro_teor``; a busca custa
         três requisições e mais uma por página. Nos acórdãos que não saíram do
-        PJe (quase todos até 2016 e parte dos de 2017 a 2023), o ``inteiro_teor`` do portal é só o parágrafo do
-        resultado ("decide a Egrégia Turma..."), sem o relatório e o voto: o
-        documento completo vem por :meth:`baixar_acordaos`. Instale o extra ``juscraper[tls]``:
+        PJe (quase todos até 2016 e parte dos de 2017 a 2023), o portal só
+        manda o parágrafo do resultado ("decide a Egrégia Turma..."), sem o
+        relatório e o voto: ele sai em ``decisao``, e ``inteiro_teor`` fica
+        vazio. O documento completo vem por :meth:`baixar_acordaos`. Instale o extra ``juscraper[tls]``:
         sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
         resposta até o timeout.
 
@@ -159,7 +160,9 @@ class TRF3Scraper(PJeAPIScraper):
             Uma linha por documento, com ``processo``, ``classe``,
                 ``orgao_julgador`` (vazio nas monocráticas), ``relator``, ``relator_acordao``,
                 ``data_julgamento``, ``data_publicacao``, ``meio_publicacao``,
-                ``ementa`` (nas monocráticas, o texto da decisão), ``base``,
+                ``ementa`` (nas monocráticas, o texto da decisão), ``decisao``
+                (o resultado do julgamento, só nos acórdãos sem o texto
+                inteiro na busca; nos mais antigos, também pode faltar), ``base``,
                 ``url_inteiro_teor`` (vazio nas monocráticas; nos acórdãos, a
                 página que lista os acórdãos do processo) e ``inteiro_teor``
                 (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas
@@ -229,8 +232,8 @@ class TRF3Scraper(PJeAPIScraper):
     ) -> str:
         """Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.
 
-        Serve sobretudo aos acórdãos que não saíram do PJe, em que a busca só
-        traz o resultado do julgamento. O arquivo é gravado como o portal o
+        Serve sobretudo aos acórdãos que não saíram do PJe, que na busca vêm
+        com ``inteiro_teor`` vazio e só o resultado do julgamento, em ``decisao``. O arquivo é gravado como o portal o
         serve, e o formato depende da data de publicação: PDF digitalizado, sem
         texto, até 2002; PDF com texto, de 2003 ao começo de 2010; e HTML
         (UTF-8), com a ementa, o relatório e o voto, daí em diante.

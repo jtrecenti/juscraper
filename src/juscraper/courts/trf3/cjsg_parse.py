@@ -2,7 +2,8 @@
 
 Cada documento é um ``li.acordao-retorno`` com o processo (``div.processo``),
 os ``span.info`` sem rótulo de ``div.informacoes-basicas``, a ementa ou decisão
-(``div.ementa``) e o inteiro teor oculto (``div.acordao``).
+(``div.ementa``) e um bloco oculto (``div.acordao``) com o inteiro teor ou,
+nos acórdãos antigos, só o resultado do julgamento.
 """
 from __future__ import annotations
 
@@ -38,7 +39,7 @@ SELETOR_DOCUMENTO = "li.acordao-retorno"
 #: Colunas na ordem do DataFrame; a busca sem resultado também as traz.
 COLUNAS_PRINCIPAIS = [
     "processo", "classe", "orgao_julgador", "relator", "relator_acordao",
-    "data_julgamento", "data_publicacao", "meio_publicacao", "ementa",
+    "data_julgamento", "data_publicacao", "meio_publicacao", "ementa", "decisao",
     "base", "url_inteiro_teor", "inteiro_teor",
 ]
 
@@ -126,14 +127,30 @@ def _informacoes_basicas(item: HtmlElement) -> dict[str, str | None]:
     return {chave: (valor or None) for chave, valor in info.items()}
 
 
+def _decisao_e_inteiro_teor(texto: str | None, processo: str | None, base: str | None) -> tuple[str | None, str | None]:
+    """Separa o resultado do julgamento do acórdão inteiro, que o portal põe no mesmo bloco.
+
+    Nos acórdãos que não vieram do PJe, o bloco costuma ter só o resultado
+    ("decide a Egrégia Terceira Turma..."). O acórdão inteiro traz o número do
+    processo no cabeçalho, e o resultado não: a regra separou os 6.850
+    acórdãos lidos em 24/12/2026 (#1344). Vale só para a base de acórdãos do
+    TRF3, a que foi medida.
+    """
+    if texto is None or processo is None or base != "acordaos" or processo in texto:
+        return None, texto
+    return texto, None
+
+
 def _parse_item(item: HtmlElement, base: str | None) -> dict:
-    processo = _texto(css_first(item, "div.processo > span.info"))
+    processo = format_cnj(_texto(css_first(item, "div.processo > span.info")), strict=False)
+    decisao, inteiro_teor = _decisao_e_inteiro_teor(_texto_com_quebras(css_first(item, "div.acordao")), processo, base)
     integra = css_first(item, "button.btn-integra-acordao[data-link]")
     return {
         "processo": processo,
         **_informacoes_basicas(item),
         "ementa": _texto_com_quebras(css_first(item, "div.ementa")),
-        "inteiro_teor": _texto_com_quebras(css_first(item, "div.acordao")),
+        "decisao": decisao,
+        "inteiro_teor": inteiro_teor,
         "url_inteiro_teor": integra.get("data-link") if integra is not None else None,
         "base": base,
     }
@@ -156,5 +173,4 @@ def cjsg_parse_manager(resultados_brutos: list[str]) -> pd.DataFrame:
 
     df = pd.DataFrame(registros, columns=COLUNAS_PRINCIPAIS)
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
-    df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
     return df

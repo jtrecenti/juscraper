@@ -36,7 +36,7 @@ from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, sa
 
 CJSG_MIN_COLUMNS = {
     "processo", "classe", "orgao_julgador", "relator", "relator_acordao",
-    "data_julgamento", "data_publicacao", "meio_publicacao", "ementa",
+    "data_julgamento", "data_publicacao", "meio_publicacao", "ementa", "decisao",
     "base", "url_inteiro_teor", "inteiro_teor",
 }
 
@@ -90,6 +90,7 @@ def test_cjsg_relator_para_acordao_e_publicacao(mocker):
     assert "obtenção do medicamento Dordaviprona" in primeira["ementa"]
     assert primeira["ementa"].startswith("PODER JUDICIÁRIO\n")
     assert "Relatora do Acórdão" in primeira["inteiro_teor"]
+    assert df["decisao"].isna().all()
     assert df["meio_publicacao"].isin({"DJEN", "Intimação via sistema"}).all()
 
 
@@ -199,6 +200,8 @@ def test_cjsg_outras_bases(mocker, base, sample_name, orgao_preenchido, tem_url)
     assert df["ementa"].notna().all()
     assert df["data_julgamento"].notna().all()
     assert df["orgao_julgador"].notna().all() == orgao_preenchido
+    assert df["inteiro_teor"].notna().all()
+    assert df["decisao"].isna().all()
     assert df["url_inteiro_teor"].notna().all() == tem_url
     assert responses.calls[0].request.url == INDEX_URL.format(indice={"turmas_recursais": 1}.get(base, 2))
 
@@ -215,6 +218,9 @@ def test_cjsg_parse_layout_antigo():
     assert primeira["orgao_julgador"] == "TERCEIRA TURMA"
     assert primeira["relator"] == "DESEMBARGADOR FEDERAL CARLOS MUTA"
     assert df["data_publicacao"].notna().all()
+    # O portal só manda o resultado do julgamento, sem o relatório e o voto.
+    assert df["inteiro_teor"].isna().all()
+    assert df["decisao"].str.contains("decide a Egrégia").all()
 
 
 @responses.activate(registry=OrderedRegistry)
