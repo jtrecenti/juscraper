@@ -25,7 +25,7 @@ from juscraper.courts.tjpb.acordao import url_do_documento
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload, fetch_csrf_token
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 
-from ._pseudonimizar import lote_pseudonimizado
+from ._pseudonimizar import hash_do_nome, lote_pseudonimizado
 from ._util import dump, request_fn_da_sessao, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
@@ -73,9 +73,10 @@ def capturar_documentos(session: requests.Session, dest) -> None:
         response = session.get(url_do_documento(id_documento), timeout=60)
         response.raise_for_status()
         respostas[filename] = _minify(response.content)
-    # O voto cita a parte também só pelo prenome, que o extrator não acha.
-    prenomes = {nome.capitalize() for corpo in respostas.values() for nome in _PRENOME.findall(corpo.decode())}
-    with lote_pseudonimizado(partes=sorted(prenomes)):
+    # O voto cita a parte também só pelo prenome, que o extrator não acha. Sai da resposta, porque o hash
+    # de uma palavra só, escrito aqui, deixaria descobrir o nome.
+    prenomes = {hash_do_nome(nome) for corpo in respostas.values() for nome in _PRENOME.findall(corpo.decode())}
+    with lote_pseudonimizado(partes_hash=sorted(prenomes)):
         for filename, corpo in respostas.items():
             dump(dest / filename, corpo)
             logger.info("[tjpb] wrote %s (bytes=%s)", filename, len(corpo))
