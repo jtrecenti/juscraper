@@ -24,15 +24,39 @@ _CITACAO = re.compile(
 )
 _ROTULO_DA_EMENTA = re.compile(r"\Aementa\b[\s:.–-]*", re.IGNORECASE)
 
+# Nas decisões terminativas e nas teses, a ementa própria fica entre o cabeçalho (partes e, em parte delas, o
+# título "DECISÃO TERMINATIVA") e o corpo. O texto vem sem quebras de linha: dois ou mais espaços separam os blocos.
+_TITULO = r"(?i:DECISÃO|JULGAMENTO)(?: (?i:TERMINATIVA|MONOCRÁTIC[AO]))+"
+# O rótulo ("EMENDA" é erro de digitação do portal) ou, sem ele, uma frase em maiúsculas com ponto ou travessão
+# ("DIREITO CIVIL. APELAÇÃO"). O bloco que segue dois-pontos é citação de precedente.
+_INICIO_DA_EMENTA = re.compile(
+    rf"(?:\A|(?<![:\s])\s{{2,}}(?:{_TITULO}\s+)*)(?:EMEN[TD]A|Ementa)\b[\s:.–-]*"
+    rf"|(?<![:\s])\s{{2,}}(?:{_TITULO}\s+)*(?!{_TITULO}|EMEN[TD]A\b)"
+    r"(?=[A-ZÀ-Ú]{4,},?(?: [A-ZÀ-Ú/,-]+)*(?:\.| –) [A-Z\d])"
+)
+# O título, o relatório ou a frase que abre o corpo. "1. Trata-se" e "Caso em exame Trata-se" são itens da ementa.
+_INICIO_DO_CORPO = re.compile(
+    rf"\s{{2,}}(?:{_TITULO}(?!\.)|DECISÃO(?=\s{{2,}})"
+    r"|(?:(?:[IVX]+|\d+)\s*[-–.]?\s*)?(?:DO )?(?i:RELAT(?:ÓRIO|O))\b(?!\.| [A-ZÀ-Ú]{2,}))"
+    rf"|(?<!\d\. )(?<!(?i:exame) )\b(?:{_TITULO}\s+)?(?:Vistos|Visto etc|(?:Trata|Cuida)m?-se)\b"
+)
+
+
+def _ementa_propria(texto: str) -> str | None:
+    """A ementa da própria decisão, sem o rótulo; ``None`` quando o corpo vem antes dela ou não se acha onde acaba."""
+    inicio = _INICIO_DA_EMENTA.search(texto)
+    if not inicio or _INICIO_DO_CORPO.search(texto, 0, inicio.start()):
+        return None
+    corpo = _INICIO_DO_CORPO.search(texto, inicio.end())
+    return texto[inicio.end():corpo.start()].strip() if corpo else None
+
 
 def _extrair_campos_inteiro_teor(full_text: str) -> dict:
-    campos: dict = {"inteiro_teor": full_text}
+    campos: dict = {"inteiro_teor": full_text, "ementa": _ementa_propria(full_text)}
     if classe := re.search(r"CLASSE:\s*(.+?)(?:\s*\(\d+\))", full_text, re.IGNORECASE):
         campos["classe"] = classe.group(1).strip()
     if assunto := re.search(r"ASSUNTO\(?S?\)?\s*:\s*\[(.+?)\]", full_text, re.IGNORECASE):
         campos["assunto"] = assunto.group(1).strip()
-    if ementa_match := re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL):
-        campos["ementa"] = ementa_match.group(1).strip()
     return campos
 
 
@@ -68,11 +92,9 @@ def _campos_do_texto(full_text: str, visiveis: dict[str, str]) -> dict[str, str 
     citacao = _CITACAO.search(full_text)
     if visiveis.get("tipo", "").startswith("Acórdão"):
         ementa = full_text[:citacao.start()] if citacao else full_text
-        campos = {"ementa": _ROTULO_DA_EMENTA.sub("", ementa.strip()), "inteiro_teor": None}
+        campos = {"ementa": _ROTULO_DA_EMENTA.sub("", ementa.strip()) or None, "inteiro_teor": None}
     else:
         campos = _extrair_campos_inteiro_teor(full_text)
-    if not campos.get("ementa") and "resumo" in visiveis:  # sem ementa no texto, o trecho visível
-        campos["ementa"] = visiveis["resumo"]
     if citacao:
         campos |= {campo: valor.strip() for campo, valor in citacao.groupdict().items() if valor.strip()}
     return campos
