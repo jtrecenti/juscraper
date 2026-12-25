@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from juscraper.common.cnj import cnj_da_entrada
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_pdf
+from juscraper.core.failures import COLUNA_MOTIVO_FALHA
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
 from juscraper.utils.lote import baixar_em_lote
@@ -35,9 +36,8 @@ from .acordao import (
 )
 from .cposg_download import (
     PERFIL_CPOSG,
-    NaRetomada,
+    ConsultaDoTJMG,
     avisar_falhas_do_lote,
-    avisar_falhas_dos_vinculos,
     baixar_numeros,
     falhas_da_tabela,
 )
@@ -49,6 +49,14 @@ from .padrao import padronizar_cposg
 from .parse import cjsg_parse as _cjsg_parse
 from .schemas import DIGITOS_TJMG, InputBaixarAcordaosTJMG, InputCJSGTJMG, InputCPOSGTJMG
 from .vinculos_parse import vinculos_do_item
+
+_CONSULTA_VINCULOS = ConsultaDoTJMG(
+    nome="vinculos",
+    digitos=(20,),
+    com_partes=False,
+    tabela_do_item=vinculos_do_item,
+    onde_saem_as_falhas=f"Cada uma sai com situacao nao_informado e o motivo em {COLUNA_MOTIVO_FALHA}.",
+)
 
 
 class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
@@ -326,7 +334,7 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 numeros,
                 self._request_with_retry,
                 sleep_time=self.sleep_time,
-                na_retomada=NaRetomada(retomada, lambda item: _cposg_parse([item])),
+                retomada=retomada,
             )
 
         pasta = str(
@@ -481,8 +489,8 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 numeros,
                 self._request_with_retry,
                 sleep_time=self.sleep_time,
-                na_retomada=NaRetomada(pasta, vinculos_do_item),
-                metodo="vinculos",
+                retomada=pasta,
+                consulta=_CONSULTA_VINCULOS,
             )
             return itens
 
@@ -494,5 +502,7 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             tribunal="TJMG",
             metodo="vinculos",
         )
-        avisar_falhas_dos_vinculos(tabela, sem_consulta, "TJMGScraper.vinculos")
+        avisar_falhas_do_lote(
+            falhas_da_tabela(tabela), sem_consulta, "TJMGScraper.vinculos", consulta=_CONSULTA_VINCULOS
+        )
         return tabela

@@ -22,7 +22,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Any, Literal, NamedTuple
+from typing import Any, NamedTuple
 
 import pandas as pd
 
@@ -44,7 +44,7 @@ from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
-from .cposg_parse import extract_partes_ids, format_numero_tjmg, motivo_do_resultado
+from .cposg_parse import cposg_parse, extract_partes_ids, format_numero_tjmg, motivo_do_resultado
 from .schemas import DIGITOS_TJMG
 
 logger = logging.getLogger("juscraper.tjmg")
@@ -111,9 +111,32 @@ def _falha_de_captcha(exc: Exception) -> bool:
     return isinstance(exc, CaptchaEsgotadoError) or e_status(exc, STATUS_SESSAO_EXPIRADA)
 
 
+@dataclass(frozen=True)
+class ConsultaDoTJMG:
+    """O que muda entre os metodos que leem a consulta de 2a instancia: o ``cposg`` e o ``vinculos``."""
+
+    nome: str
+    digitos: tuple[int, ...]
+    com_partes: bool
+    tabela_do_item: Callable[[dict[str, Any]], pd.DataFrame]
+    onde_saem_as_falhas: str
+
+
+CONSULTA_CPOSG = ConsultaDoTJMG(
+    nome="cposg",
+    digitos=DIGITOS_TJMG,
+    com_partes=True,
+    tabela_do_item=lambda item: cposg_parse([item]),
+    onde_saem_as_falhas=(
+        f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
+        "de partes no recurso, com partes=None."
+    ),
+)
+
+
 @dataclass
 class _Lote:
-    """Paginas de um lote do ``cposg``, com a contagem das falhas de captcha seguidas.
+    """Paginas de um lote do ``cposg`` ou do ``vinculos``, com a contagem das falhas de captcha seguidas.
 
     A validacao do captcha vale para a sessao inteira: falhas seguidas indicam
     pane geral (OCR errando sempre, corpo do DWR mudado, portal que ignora a
@@ -125,13 +148,13 @@ class _Lote:
 
     request_fn: RequestFn
     sleep_time: float
-    metodo: Literal["cposg", "vinculos"] = "cposg"
+    consulta: ConsultaDoTJMG = CONSULTA_CPOSG
     falhas_de_captcha_seguidas: int = 0
     sem_consulta: int = 0
     intervalo: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
 
     def numero(self, numero: str) -> _Consulta:
-        """O resultado e as partes de um numero, como o item de :func:`cposg_download`.
+        """O resultado de um numero e, se a consulta as le, as partes, como o item de :func:`cposg_download`.
 
         Cada pagina sai a ``sleep_time`` ou mais do fim da anterior do lote; a primeira, sem espera.
         O numero invalido da colecao nao chega aqui: o laco comum o recusa (:func:`baixar_numeros`).
@@ -141,7 +164,7 @@ class _Lote:
         resultado, motivo = self.pagina(RESULTADO_URL, numero)
         if resultado is not None:
             motivo = motivo_do_resultado(resultado)
-            for n in extract_partes_ids(resultado) if self.metodo == "cposg" else ():
+            for n in extract_partes_ids(resultado) if self.consulta.com_partes else ():
                 partes[n], motivos_partes[n] = self.pagina(PARTES_URL, n)
         return _Consulta({
             "id_cnj": numero,
@@ -174,7 +197,7 @@ class _Lote:
                 html = _get(self.request_fn, url, numero)
             self.falhas_de_captcha_seguidas = 0
             return html, None
-        logger.warning("TJMG %s: falha ao consultar %s: %s", self.metodo, numero, falha.exc)
+        logger.warning("TJMG %s: falha ao consultar %s: %s", self.consulta.nome, numero, falha.exc)
         self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(falha.exc) else 0
         return None, falha.motivo
 
@@ -237,32 +260,15 @@ def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
     ]
 
 
-_ONDE_SAEM_NO_CPOSG = (
-    f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
-    "de partes no recurso, com partes=None."
-)
-
-
-def avisar_falhas_dos_vinculos(tabela: pd.DataFrame, sem_consulta: int, metodo: str) -> None:
-    """O aviso de :func:`avisar_falhas_do_lote` com as falhas lidas da tabela do ``vinculos``."""
-    com_motivo = tabela[tabela[COLUNA_MOTIVO_FALHA].notna()]
-    falhas = [
-        _falha_do_numero(cnj, motivo)
-        for cnj, motivo in zip(com_motivo["id_cnj"], com_motivo[COLUNA_MOTIVO_FALHA], strict=True)
-    ]
-    onde = f"Cada uma sai com situacao nao_informado e o motivo em {COLUNA_MOTIVO_FALHA}."
-    avisar_falhas_do_lote(falhas, sem_consulta, metodo, onde)
-
-
 def avisar_falhas_do_lote(
-    falhas: list[tuple[str, str]], sem_consulta: int, metodo: str, onde: str = _ONDE_SAEM_NO_CPOSG
+    falhas: list[tuple[str, str]], sem_consulta: int, metodo: str, consulta: ConsultaDoTJMG = CONSULTA_CPOSG
 ) -> None:
-    """Um ``UserWarning`` resumido com as falhas ``(pagina, motivo)``; ``onde`` diz como elas saem na tabela.
+    """Um ``UserWarning`` resumido com as falhas ``(pagina, motivo)``, aberto por ``metodo``.
 
     Com ``sem_consulta`` (o lote parou pelo captcha), o aviso diz quantas paginas ficaram sem consulta.
     """
     motivos = {motivo for _, motivo in falhas}
-    frases = [onde]
+    frases = [consulta.onde_saem_as_falhas]
     if sem_consulta:
         frases.append(
             f"O captcha falhou em {MAX_FALHAS_DE_CAPTCHA_SEGUIDAS} paginas seguidas (recusado em todas as "
@@ -270,8 +276,7 @@ def avisar_falhas_do_lote(
             f"{sem_consulta} pagina(s) ficaram sem consulta, com {MOTIVO_CAPTCHA_ESGOTADO}."
         )
     if motivos - MOTIVOS_DEFINITIVOS:
-        consulta = "vinculos" if metodo.endswith(".vinculos") else "cposg"
-        frases.append(f"Rode o {consulta} de novo mais tarde para os que falharam.")
+        frases.append(f"Rode o {consulta.nome} de novo mais tarde para os que falharam.")
     avisar_falhas(
         [f"{pagina}: {motivo}" for pagina, motivo in falhas],
         metodo,
@@ -305,44 +310,34 @@ def cposg_download(
     return out
 
 
-class NaRetomada(NamedTuple):
-    """A pasta da retomada (``None`` sem ela) e a tabela de um item que vai para ela."""
-
-    retomada: Retomada | None
-    tabela_do_item: Callable[[dict[str, Any]], pd.DataFrame]
-
-
 def baixar_numeros(
     numeros: list[str],
     request_fn: RequestFn,
     *,
     sleep_time: float,
-    na_retomada: NaRetomada | None = None,
-    metodo: Literal["cposg", "vinculos"] = "cposg",
+    retomada: Retomada | None = None,
+    consulta: ConsultaDoTJMG = CONSULTA_CPOSG,
 ) -> tuple[list[dict], int]:
     """Os itens de :func:`cposg_download`, sem o aviso, e quantas paginas o captcha deixou sem consulta.
 
     O laco e o de itens comum (:func:`~juscraper.utils.consulta_em_lote.consultar_em_lote`).
-    Com ``na_retomada``, cada numero vai para a pasta como
-    ``tabela_do_item(item)`` (unidade ``item``), e o retorno traz so os
+    Com ``retomada``, cada numero vai para a pasta como
+    ``consulta.tabela_do_item(item)`` (unidade ``item``), e o retorno traz so os
     numeros consultados nesta sessao. O numero invalido da colecao
-    (:data:`~.schemas.DIGITOS_TJMG`) sai ``entrada_invalida`` no laco, sem
-    pedido nem espera. O ``vinculos`` lê só a página de resultado, e as de
-    partes não são pedidas.
+    (``consulta.digitos``) sai ``entrada_invalida`` no laco, sem
+    pedido nem espera.
     """
-    lote = _Lote(request_fn, sleep_time, metodo)
+    lote = _Lote(request_fn, sleep_time, consulta)
     consultas = consultar_em_lote(
         numeros,
         LoteDeItens(
             lote.numero,
             _sem_pedido,
             sleep_time=0,  # o intervalo e por pagina, no _Lote
-            tabela_do_item=(
-                None if na_retomada is None else lambda _numero, consulta: na_retomada.tabela_do_item(consulta.item)
-            ),
-            valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
+            tabela_do_item=lambda _numero, feita: consulta.tabela_do_item(feita.item),
+            valido=partial(numero_de_processo_valido, digitos=consulta.digitos),
         ),
-        retomada=None if na_retomada is None else na_retomada.retomada,
-        descricao=f"TJMG {metodo}",
+        retomada=retomada,
+        descricao=f"TJMG {consulta.nome}",
     )
-    return [consulta.item for consulta in consultas], lote.sem_consulta
+    return [feita.item for feita in consultas], lote.sem_consulta

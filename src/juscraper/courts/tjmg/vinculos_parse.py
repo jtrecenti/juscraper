@@ -14,7 +14,7 @@ from typing import Any
 
 import pandas as pd
 
-from ...common.cnj import clean_cnj, cnj_formatado, format_cnj, numero_de_processo_valido
+from ...common.cnj import clean_cnj, cnj_formatado, format_cnj, numero_de_processo_valido, split_cnj
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos, tipo_da_classe
 from .cposg_parse import format_numero_tjmg, parse_resultado
 
@@ -73,11 +73,10 @@ def _de_outros_numeros(origens: _Origens, id_cnj: str, principais: set[str]) -> 
         numero = recurso["processo"]
         if numero == id_cnj or numero in principais or origem in principais:
             continue
-        # A apelação também tem o próprio número na origem, o do processo; os embargos, o do recurso embargado.
-        um_nivel_abaixo = origem in da_pagina and (origem != numero or _recurso_de_origem(recurso) is not None)
         if origem == id_cnj:
             vinculos.append(_recurso(recurso, "derivado", numero))
-        elif not um_nivel_abaixo:
+        # A apelação também tem o próprio número na origem, o do processo; os embargos, o do recurso embargado.
+        elif origem not in da_pagina or (origem == numero and _recurso_de_origem(recurso) is None):
             vinculos.append(_recurso(recurso, "relacionado", numero))
     return vinculos
 
@@ -107,7 +106,6 @@ def _principal(recurso: dict[str, Any], origem: str) -> dict[str, Any]:
     e_cnj = numero_de_processo_valido(origem)
     return {
         "sentido": "principal",
-        "tipo": "outro",
         "processo_vinculado": origem if e_cnj else None,
         "id_vinculado": None if e_cnj else origem,
         "relacao": _relacao(recurso),
@@ -137,7 +135,7 @@ def _relacao(recurso: dict[str, Any]) -> str:
 
 def _nasceu_no_segundo_grau(id_cnj: str) -> bool:
     """Se o número é de processo originário do tribunal: a unidade de origem é ``0000`` (Resolução CNJ 65/2008)."""
-    return id_cnj.endswith(".0000")
+    return bool(split_cnj(id_cnj)["orgao"] == "0000")
 
 
 def _recurso_de_origem(recurso: dict[str, Any]) -> str | None:
@@ -148,5 +146,5 @@ def _recurso_de_origem(recurso: dict[str, Any]) -> str | None:
 
 def _numero_antigo(cnj: str) -> str:
     """O número do Siscom de um CNJ do 1º grau: 0037050-21.2010.8.13.0439 é o 0439 10 003705-0."""
-    digitos = clean_cnj(cnj)
-    return digitos[16:] + digitos[11:13] + digitos[:7]
+    partes = split_cnj(cnj)
+    return f"{partes['orgao']}{partes['ano'][2:]}{partes['num']}"

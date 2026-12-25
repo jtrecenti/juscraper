@@ -10,7 +10,7 @@ import responses
 import juscraper as jus
 from juscraper.courts.tjmg.vinculos_parse import vinculos_do_item
 from juscraper.schemas import OutputVinculos
-from tests._helpers import linhas_com_none, load_sample, load_sample_bytes, rotas_enviadas, trocar, trocar_todas
+from tests._helpers import linhas_com_none, load_sample, rotas_enviadas, trocar, trocar_todas
 from tests.tjmg._helpers import MULTI, NAO_ENCONTRADO, NUMEROS_401, RESULTADO_URL, add_captcha_cposg, add_cposg
 
 DO_PROCESSO = "5000344-57.2025.8.13.0461"
@@ -218,6 +218,15 @@ def test_captcha_recusado_para_o_lote_e_o_aviso_manda_rodar_o_vinculos():
     assert "partes" not in str(avisos[0].message)
 
 
+@responses.activate
+def test_numero_tjmg_na_colecao_sai_sem_pedido():
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        df = jus.scraper("tjmg").vinculos(["1.0000.26.149284-7/001"])
+
+    assert _linhas(df, ["id_cnj", "motivo_falha"]) == [["1.0000.26.149284-7/001", "entrada_invalida"]]
+    assert not rotas_enviadas()
+
+
 def test_lote_vazio_nao_pede_nada():
     df = jus.scraper("tjmg").vinculos([])
 
@@ -227,8 +236,7 @@ def test_lote_vazio_nao_pede_nada():
 
 def test_cposg_traz_a_origem_e_a_marca_principal():
     """A marca sai em todo recurso de que outro dependa: na página de 25/12/2026, só na apelação embargada."""
-    df = jus.scraper("tjmg").cposg_parse([{"id_cnj": "", "resultado": load_sample_bytes(
-        "tjmg", "cposg/resultado_agravos.html").decode("iso-8859-1")}])
+    df = jus.scraper("tjmg").cposg_parse([{"id_cnj": "", "resultado": _html("agravos")}])
 
     assert df[["documento_origem", "tipo_documento_origem", "principal"]].to_numpy().tolist() == [
         ["50000905320218130064", "Petição inicial", False],
