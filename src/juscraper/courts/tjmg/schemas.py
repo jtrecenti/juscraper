@@ -117,5 +117,8 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     orgao_julgador: str | None = None
     data_cadastramento: datetime.date | None = None
     data_distribuicao: datetime.date | None = None
+    documento_origem: str | None = None
+    tipo_documento_origem: str | None = None
+    principal: bool | None = None
     partes: list[dict] | None = None
     motivo_falha: str | None = None

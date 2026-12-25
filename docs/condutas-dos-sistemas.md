@@ -726,6 +726,10 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 *Fonte:* [issue #1383](https://github.com/jtrecenti/juscraper/issues/1383). O `vinculos` do juscraper consulta os dois graus no TJSP e diz em `fonte` de qual consulta veio cada resposta; `sem_vinculo` vale só para ela.
 
+**No TJMG, a ida e a volta não batem.** O agravo de instrumento traz, em "Documento Origem", o número do processo de 1º grau, mas a consulta de 2º grau por esse número pode responder "Nenhum processo encontrado". Foi o que vimos em 25/12/2026 num processo de 2022 com agravo de 2024. Em outro, que também tinha apelação, a consulta pelo número do processo trouxe a apelação, os embargos e os dois agravos. São dois casos só: a apelação, que corre com o número do processo, parece ser o que leva a consulta aos agravos.
+
+*Fonte:* [issue #1408](https://github.com/jtrecenti/juscraper/issues/1408).
+
 ### O processo ligado que nem sempre aparece como ligado
 
 **O que o sistema faz.** O PJe tem um campo "Processo referência", em que os embargos à execução ou o cumprimento de sentença trazem o número do processo principal. A consulta pública do TRF5 e do TJPE também permite buscar por esse campo, e assim achar o que saiu de um processo. Só que o campo fica vazio em parte dos processos, e a busca mostra no máximo 30, sem segunda página. No TRF5, ela às vezes conta mais processos do que mostra.
