@@ -61,7 +61,9 @@ def _linha(documento: dict) -> dict:
         for chave, valor in documento.items()
         if chave != CAMPO_INTEIRO_TEOR
     }
-    return {**linha, "inteiro_teor": _inteiro_teor(documento)} if CAMPO_INTEIRO_TEOR in documento else linha
+    if CAMPO_INTEIRO_TEOR in documento:
+        linha["inteiro_teor"] = _inteiro_teor(documento)
+    return linha
 
 
 def validate_search_response(response: dict) -> None:

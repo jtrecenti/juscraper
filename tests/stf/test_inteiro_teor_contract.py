@@ -76,12 +76,15 @@ def test_texto_que_nao_e_texto_sai_vazio_com_aviso():
     assert df["inteiro_teor"].isna().all()
 
 
+@pytest.mark.parametrize("com_retomada", [False, True])
 @responses.activate
-def test_api_que_deixa_de_mandar_o_campo_avisa_e_mantem_a_coluna():
+def test_api_que_deixa_de_mandar_o_campo_avisa_e_mantem_a_coluna(com_retomada, tmp_path):
     Source(_acordaos_ficticios(2)).install()
 
     with pytest.warns(UserWarning, match="não devolveu o campo inteiro_teor_texto"):
-        df = jus.scraper("stf").listar_decisoes("x", base="acordaos", incluir_inteiro_teor=True)
+        df = jus.scraper("stf").listar_decisoes(
+            "x", base="acordaos", incluir_inteiro_teor=True, retomada=tmp_path if com_retomada else None
+        )
     assert list(df["inteiro_teor"].isna()) == [True, True]
 
 

@@ -161,6 +161,7 @@ class Coleta:
         # Eixo e limites da divisão saem só dos limites do usuário, já lidos como ``date`` por ``search_input``.
         self.eixo = "publicacao" if any(limites["publicacao"]) else "julgamento"
         self.inicio, self.fim = limites[self.eixo]
+        self._tabela = partial(tabela_de_decisoes, com_inteiro_teor=entrada.incluir_inteiro_teor)
         self.selecao = entrada.paginas_normalizadas
         if self.selecao is not None:  # A maior página valida as demais, sem percorrer o ``range``.
             build_payload(entrada, pagina=maior_pagina(self.selecao), tamanho_pagina=entrada.tamanho_pagina)
@@ -175,10 +176,7 @@ class Coleta:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
         brutos = baixar_com_retomada(self.inp, tribunal="STF", metodo="listar_decisoes", baixar=self._baixar)
         return tabela_da_retomada(
-            brutos,
-            partial(tabela_de_decisoes, com_inteiro_teor=self.inp.incluir_inteiro_teor),
-            tribunal="STF",
-            metodo="listar_decisoes",
+            brutos, self._tabela, tribunal="STF", metodo="listar_decisoes",
         )
 
     def _baixar(self, retomada: Retomada | None) -> list[dict]:
@@ -431,6 +429,6 @@ class Coleta:
             self.linhas += rows
         else:
             # As datas já em ``date`` na página gravada, e assim no resultado parcial, como no inteiro.
-            tabela_da_pagina = tabela_de_decisoes(rows)
+            tabela_da_pagina = self._tabela(rows)
             parte.gravar(pagina, tabela_da_pagina, (len(rows), ids))
         return ids

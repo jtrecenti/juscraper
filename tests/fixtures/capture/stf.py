@@ -42,14 +42,13 @@ logger = logging.getLogger(__name__)
 _CAMPOS_LONGOS = ("decisao_texto", "ementa_texto", "partes_lista_texto")
 
 
-def _sanear(resposta: dict) -> dict:
+def _sanear(resposta: dict) -> None:
     for hit in resposta["result"]["hits"]["hits"]:
         hit.pop("highlight", None)
         for campo in _CAMPOS_LONGOS:
             valor = hit["_source"].get(campo)
             if isinstance(valor, str):
                 hit["_source"][campo] = valor[:300]
-    return resposta
 
 
 def _capture(
