@@ -5,11 +5,11 @@ import requests
 from ...core.corpo_json import corpo_json_objeto
 from ...core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, motivo_do_item, status_http
 
-SINAL_DOCUMENTO_NAO_ENCONTRADO = "a API respondeu 404 com a mensagem de que não há registro do documento"
-"""Sinal do ``nao_encontrado`` no aviso do ``download_documents`` do JusBR e do PDPJ."""
-
 _MENSAGEM_SEM_REGISTRO = "encontrados registros"
 """Trecho da ``message`` do 404 da ``pesquisa`` do PDPJ e dos documentos, "Não foram encontrados registros"."""
+
+_MENSAGEM_PROCESSO_INEXISTENTE = "processo informado não existe"
+"""Trecho da ``message`` do 404 ao CNJ inexistente, "Processo informado não existe no ambiente consultado."."""
 
 _MENSAGEM_ID_INVALIDO = "id do documento inválido"
 """Trecho da ``message`` do 400 dos documentos, "Filtro Id do Documento inválido"."""
@@ -18,6 +18,11 @@ _MENSAGEM_ID_INVALIDO = "id do documento inválido"
 def e_sem_registro(exc: BaseException) -> bool:
     """Exige a mensagem de ausência para não confundir um 404 de roteamento com o que não existe."""
     return _resposta_diz(exc, 404, _MENSAGEM_SEM_REGISTRO)
+
+
+def e_processo_inexistente(exc: BaseException) -> bool:
+    """Diz se o 404 nega o processo do pedido, e não o documento; cada raspador decide o que isso significa."""
+    return _resposta_diz(exc, 404, _MENSAGEM_PROCESSO_INEXISTENTE)
 
 
 def e_id_de_documento_invalido(exc: BaseException) -> bool:
@@ -31,9 +36,9 @@ def motivo_do_documento(exc: BaseException) -> str:
     Medido num processo real, com as mesmas mensagens no JusBR (24/12/2026, #1030) e no PDPJ (25/12/2026, #1393):
     o id de documento inexistente dá 404 com "Não foram encontrados registros" (``nao_encontrado``), e o fora do
     formato, 400 com "Filtro Id do Documento inválido" (``entrada_invalida``). Sem essas mensagens, saem
-    ``http_404`` e ``http_400``, inclusive o 404 de "Processo informado não existe no ambiente consultado.", que
-    no JusBR contradiz a listagem de onde o processo veio. A falha que interrompe o lote sobe, como em
-    :func:`~juscraper.core.failures.motivo_do_item`.
+    ``http_404`` e ``http_400``, inclusive o 404 de :func:`e_processo_inexistente`, que no JusBR contradiz a
+    listagem de onde o processo veio; o PDPJ o lê antes, como ausência. A falha que interrompe o lote sobe, como
+    em :func:`~juscraper.core.failures.motivo_do_item`.
     """
     motivo = motivo_do_item(exc)
     if e_sem_registro(exc):

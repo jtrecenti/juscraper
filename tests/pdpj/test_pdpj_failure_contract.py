@@ -670,7 +670,7 @@ def test_texto_e_binario_falhando_com_motivos_diferentes():
     ("status", "corpo", "motivo"),
     [
         (404, SEM_REGISTROS, "nao_encontrado"),
-        (404, PROCESSO_INEXISTENTE, "http_404"),
+        (404, PROCESSO_INEXISTENTE, "nao_encontrado"),
         (404, "<html>Not Found</html>", "http_404"),
         (400, ID_INVALIDO, "entrada_invalida"),
         (400, json.dumps({"code": 400, "message": "Requisição inválida"}), "http_400"),
@@ -686,7 +686,7 @@ def test_motivo_do_documento_sai_do_corpo(status, corpo, motivo):
         out = _mk_scraper().download_documents(_docs_df(), with_binary=True)
 
     assert out.iloc[0]["motivo_falha"] == motivo
-    sinal = "nao_encontrado: a API respondeu 404 com a mensagem de que não há registro do documento."
+    sinal = "nao_encontrado: a API respondeu 404 com a mensagem de que não há registro do documento ou "
     assert (sinal in str(avisos[0].message)) is (motivo == "nao_encontrado")
 
 

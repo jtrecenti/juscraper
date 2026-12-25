@@ -46,7 +46,6 @@ from ...utils.pagination import (
 from ...utils.pagination.retomada import OpcoesDaPasta
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
-from .._pdpj_sso.ausencia import SINAL_DOCUMENTO_NAO_ENCONTRADO
 from .download import (
     BASE_URL,
     PERFIL_DOCUMENTO,
@@ -111,6 +110,9 @@ _SINAL_NAO_ENCONTRADO = (
     "a API respondeu 404 no endpoint do processo, ou 500 com 404 na pesquisa por numeroProcesso"
 )
 """Sinal do ``nao_encontrado`` no aviso dos métodos por processo; ver :class:`PdpjScraper`."""
+_SINAL_DOCUMENTO_NAO_ENCONTRADO = (
+    "a API respondeu 404 com a mensagem de que não há registro do documento ou de que o processo não existe"
+)
 
 
 class _Recurso(NamedTuple):
@@ -720,10 +722,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         :mod:`juscraper.core.failures`; com texto e binário, guarda o do texto
         quando o texto falhou, senão o do binário, e o ``None`` de cada coluna
         diz qual conteúdo faltou. O documento que a API diz não existir (404 com
-        "Não foram encontrados registros") sai ``nao_encontrado``, e o de id fora
-        do formato (400 com "Filtro Id do Documento inválido"),
-        ``entrada_invalida``: a ``retomada`` não pede nenhum dos dois de novo,
-        salvo se outro conteúdo do processo falhou por motivo passageiro, que
+        "Não foram encontrados registros"), ou cujo processo ela diz não existir
+        (404 com "Processo informado não existe no ambiente consultado."), sai
+        ``nao_encontrado``, e o de id fora do formato (400 com "Filtro Id do
+        Documento inválido"), ``entrada_invalida``: a ``retomada`` não pede
+        nenhum dos dois de novo, salvo se outro conteúdo do processo falhou por motivo passageiro, que
         prevalece na coluna. Ao fim, um único ``UserWarning`` informa
         quantos downloads falharam e cita alguns, com processo, documento,
         conteúdo e motivo. O 401 propaga, porque token inválido atinge o lote
@@ -847,7 +850,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             falhas = falhas_do_download(df)
         avisar_falhas(
             falhas, "PdpjScraper.download_documents", _ITEM_DOWNLOAD,
-            sinal_nao_encontrado=SINAL_DOCUMENTO_NAO_ENCONTRADO,
+            sinal_nao_encontrado=_SINAL_DOCUMENTO_NAO_ENCONTRADO,
         )
         return df
 

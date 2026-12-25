@@ -61,6 +61,10 @@ def test_download_documents_retoma_por_processo(pdpj, tmp_path):
     ("resposta", "motivo"),
     [
         ({"status": 404, "json": {"message": "Não foram encontrados registros"}}, "nao_encontrado"),
+        (
+            {"status": 404, "json": {"message": "Processo informado não existe no ambiente consultado."}},
+            "nao_encontrado",
+        ),
         ({"status": 400, "json": {"message": "Filtro Id do Documento inválido"}}, "entrada_invalida"),
     ],
 )

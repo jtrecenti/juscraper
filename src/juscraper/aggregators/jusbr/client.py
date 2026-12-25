@@ -28,7 +28,7 @@ from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, 
 from ...utils.pagination import Chamada
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
-from .._pdpj_sso.ausencia import SINAL_DOCUMENTO_NAO_ENCONTRADO, motivo_do_documento
+from .._pdpj_sso.ausencia import motivo_do_documento
 from .download import (
     USER_AGENT,
     fetch_document_binary,
@@ -55,6 +55,7 @@ logger = logging.getLogger(__name__)
 # Descrição das falhas no aviso agregado e na nota do 401 de cada método.
 _DESCRICAO_FALHAS_CPOPG = "consulta(s) de processo"
 _DESCRICAO_FALHAS_DOCUMENTOS = "download(s) de documento"
+_SINAL_DOCUMENTO_NAO_ENCONTRADO = "a API respondeu 404 com a mensagem de que não há registro do documento"
 
 
 def _tentar(
@@ -521,6 +522,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             falhas = falhas_do_download(df)
         avisar_falhas(
             falhas, "JusbrScraper.download_documents", _DESCRICAO_FALHAS_DOCUMENTOS,
-            sinal_nao_encontrado=SINAL_DOCUMENTO_NAO_ENCONTRADO,
+            sinal_nao_encontrado=_SINAL_DOCUMENTO_NAO_ENCONTRADO,
         )
         return df
