@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, NamedTuple, Protocol
 from urllib.parse import urljoin
 
-import lxml.html
 import requests
 
 from ...common.avisos import avisar
@@ -33,7 +32,7 @@ from ...core.failures import (
     falha_vira_linha,
     motivo_falha_ou_inesperada,
 )
-from ...core.html import HtmlElement, css_first, css_select, parse_html
+from ...core.html import HtmlElement, css_first, css_select, html_para_str, parse_html
 from ...core.http import RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.token_no_navegador import TOKENS_POR_RECUSA
@@ -681,7 +680,7 @@ def _anexar_paginas_seguintes(portal: _Portal, bloco: HtmlElement, codigo_proces
     outras_paginas = css_first(bloco, 'tbody#tabelaOutrasPaginasMovimentacoes')
     vistos: set[str] = set()
     anterior = [
-        lxml.html.tostring(linha, encoding='unicode') for linha in css_select(bloco, 'tr.containerMovimentacao')
+        html_para_str(linha) for linha in css_select(bloco, 'tr.containerMovimentacao')
     ]
     while cursor:
         if outras_paginas is None or cursor in vistos:
@@ -693,7 +692,7 @@ def _anexar_paginas_seguintes(portal: _Portal, bloco: HtmlElement, codigo_proces
         linhas = css_select(pagina, 'tr.containerMovimentacao')
         if not linhas:
             raise _paginacao_parada(portal, codigo_processo, f"página sem linhas no cursor {cursor!r}")
-        atual = [lxml.html.tostring(linha, encoding='unicode') for linha in linhas]
+        atual = [html_para_str(linha) for linha in linhas]
         if atual == anterior:
             raise _paginacao_parada(portal, codigo_processo, f"o cursor {cursor!r} repetiu a página anterior")
         anterior = atual

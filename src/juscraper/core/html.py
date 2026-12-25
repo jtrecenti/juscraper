@@ -61,28 +61,48 @@ import html
 import json
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from typing import Any, TypeVar, cast
-
-import lxml.html
-from cssselect import HTMLTranslator
-from lxml import etree
+from importlib import import_module
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from juscraper.common.avisos import avisar
+from juscraper.common.sob_demanda import lxml_etree, lxml_html, tipos_carregados
 from juscraper.common.texto import traduzir_c1_cp1252_utf8
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 
-HtmlElement = lxml.html.HtmlElement
+if TYPE_CHECKING:
+    from cssselect import HTMLTranslator
 
-_CSS_TRANSLATOR = HTMLTranslator()
+    HtmlElement = lxml_html.HtmlElement
+else:
 
-# A classe de cada nó, sem as próprias dos campos de formulário (``InputElement``, ``FormElement``), que o
-# pacote não usa: para dá-las, o ``lxml.html.HTMLParser`` chama uma função Python a cada nó que se lê da árvore.
-_CLASSES_DOS_NOS = etree.ElementDefaultClassLookup(
-    element=lxml.html.HtmlElement,
-    comment=lxml.html.HtmlComment,
-    pi=lxml.html.HtmlProcessingInstruction,
-    entity=lxml.html.HtmlEntity,
-)
+    class _MetaHtmlElement(type):
+        """Permite ``isinstance(x, HtmlElement)`` sem carregar o ``lxml`` enquanto nenhum nó foi criado."""
+
+        def __instancecheck__(cls, instance: object) -> bool:
+            return isinstance(instance, tipos_carregados("lxml.html", "HtmlElement"))
+
+        def __subclasscheck__(cls, subclass: type) -> bool:
+            return issubclass(subclass, tipos_carregados("lxml.html", "HtmlElement"))
+
+    class HtmlElement(metaclass=_MetaHtmlElement):
+        """Tipo de nó HTML (``lxml.html.HtmlElement``) para anotações e ``isinstance`` sem carregar o ``lxml``."""
+
+
+@functools.cache
+def _tradutor_css() -> HTMLTranslator:
+    """Instancia ``cssselect.HTMLTranslator`` sob demanda, na primeira compilação de seletor CSS."""
+    return cast("HTMLTranslator", import_module("cssselect").HTMLTranslator())
+
+
+@functools.cache
+def _classes_dos_nos() -> lxml_etree.ElementDefaultClassLookup:
+    """Lookup de classes dos nós HTML sem as classes de formulário (``InputElement``, ``FormElement``)."""
+    return lxml_etree.ElementDefaultClassLookup(
+        element=lxml_html.HtmlElement,
+        comment=lxml_html.HtmlComment,
+        pi=lxml_html.HtmlProcessingInstruction,
+        entity=lxml_html.HtmlEntity,
+    )
 
 _MB = 1024 * 1024
 
@@ -113,7 +133,7 @@ _T = TypeVar("_T")
 @functools.cache
 def _avisar_libxml2_antiga() -> None:
     """Avisa, na primeira leitura, que a ``libxml2`` é anterior a ``_LIBXML2_MINIMA``, a mais antiga medida."""
-    versao = etree.LIBXML_VERSION
+    versao = lxml_etree.LIBXML_VERSION
     if versao >= _LIBXML2_MINIMA:
         return
     avisar(
@@ -147,9 +167,9 @@ def parse_html(origem: str | bytes | HtmlElement) -> HtmlElement:
             ou a ``libxml2`` parou de ler antes do fim (aninhamento além de
             256 níveis, nó de texto ou atributo com mais de 10 MB).
     """
-    if isinstance(origem, lxml.html.HtmlElement):
+    if isinstance(origem, HtmlElement):
         return origem
-    return _ler(origem, lxml.html.document_fromstring, lambda: lxml.html.Element("html"))
+    return _ler(origem, lxml_html.document_fromstring, lambda: lxml_html.Element("html"))
 
 
 def fragmentos_html(origem: str | bytes) -> list[str | HtmlElement]:
@@ -161,7 +181,7 @@ def fragmentos_html(origem: str | bytes) -> list[str | HtmlElement]:
     Raises:
         HtmlForaDosLimitesError: Nos mesmos casos de :func:`parse_html`.
     """
-    return _ler(origem, lxml.html.fragments_fromstring, list)
+    return _ler(origem, lxml_html.fragments_fromstring, list)
 
 
 def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -> _T:
@@ -192,14 +212,14 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     # de qualquer ``split`` do parser, que comeria o ``\x85`` ("…") como espaço.
     dados = traduzir_c1_cp1252_utf8(texto.encode("utf-8"))
     _exigir_tamanho(len(dados))
-    parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
-    parser.set_element_class_lookup(_CLASSES_DOS_NOS)
+    parser = lxml_html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
+    parser.set_element_class_lookup(_classes_dos_nos())
     try:
         lido = ler(dados, parser=parser)
-    except etree.ParserError:
+    except lxml_etree.ParserError:
         lido = vazio()
     for erro in parser.error_log:
-        if erro.level == etree.ErrorLevels.FATAL or erro.type == etree.ErrorTypes.ERR_NO_MEMORY:
+        if erro.level == lxml_etree.ErrorLevels.FATAL or erro.type == lxml_etree.ErrorTypes.ERR_NO_MEMORY:
             raise HtmlForaDosLimitesError(
                 f"A libxml2 parou de ler o HTML (linha {erro.line}, coluna {erro.column}): "
                 f"{erro.message.strip()}. A resposta foi recusada para não perder em silêncio "
@@ -229,7 +249,7 @@ def _xpath_do_css(seletor: str) -> str:
     """
     simples = _CSS_SIMPLES.fullmatch(seletor)
     if simples is None:
-        return _CSS_TRANSLATOR.css_to_xpath(seletor, prefix="descendant::")
+        return _tradutor_css().css_to_xpath(seletor, prefix="descendant::")
     tag, tipo, nome = simples.groups()
     elemento = f"descendant::{tag.lower() if tag else '*'}"
     if tipo == "#":
@@ -239,15 +259,15 @@ def _xpath_do_css(seletor: str) -> str:
 
 
 @functools.lru_cache(maxsize=1024)
-def _compilar_css(seletor: str) -> etree.XPath:
+def _compilar_css(seletor: str) -> lxml_etree.XPath:
     """Compila um seletor CSS em XPath descendente (mesma semântica de ``Tag.select``)."""
-    return etree.XPath(_xpath_do_css(seletor))
+    return lxml_etree.XPath(_xpath_do_css(seletor))
 
 
 @functools.lru_cache(maxsize=1024)
-def _compilar_css_primeiro(seletor: str) -> etree.XPath:
+def _compilar_css_primeiro(seletor: str) -> lxml_etree.XPath:
     """Compila um seletor CSS para o primeiro descendente, sem materializar a lista inteira."""
-    return etree.XPath(f"({_xpath_do_css(seletor)})[1]")
+    return lxml_etree.XPath(f"({_xpath_do_css(seletor)})[1]")
 
 
 def css_select(node: HtmlElement, seletor: str) -> list[HtmlElement]:
@@ -306,6 +326,11 @@ def element_classes(node: HtmlElement) -> list[str]:
     return (node.get("class") or "").split()
 
 
+def html_para_str(node: HtmlElement, *, with_tail: bool = True) -> str:
+    """Serializa ``node`` em HTML unicode, adiando o import de ``lxml.html``."""
+    return lxml_html.tostring(node, encoding="unicode", with_tail=with_tail)
+
+
 def inner_html(node: HtmlElement) -> str:
     """HTML interno dos filhos de ``node``, equivalente a ``Tag.decode_contents()``.
 
@@ -313,7 +338,7 @@ def inner_html(node: HtmlElement) -> str:
     é escapado aqui, como o ``tostring`` escapa o dos filhos e o ``tail``.
     """
     partes: list[str] = [html.escape(node.text, quote=False)] if node.text else []
-    partes.extend(lxml.html.tostring(filho, encoding="unicode") for filho in node)
+    partes.extend(lxml_html.tostring(filho, encoding="unicode") for filho in node)
     return "".join(partes)
 
 

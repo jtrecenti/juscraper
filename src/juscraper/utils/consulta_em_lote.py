@@ -16,10 +16,9 @@ from dataclasses import KW_ONLY, dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
-from tqdm import tqdm
-
 from juscraper.common.avisos import avisar
 from juscraper.common.celula import rotulo_da_celula
+from juscraper.common.sob_demanda import tqdm
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,

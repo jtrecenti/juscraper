@@ -6,9 +6,7 @@ from collections.abc import Iterable, Iterator
 from datetime import date
 from pathlib import Path
 
-from tqdm import tqdm
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import pd, tqdm
 
 from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta

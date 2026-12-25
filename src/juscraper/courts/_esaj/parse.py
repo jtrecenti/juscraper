@@ -18,10 +18,7 @@ from datetime import date
 from pathlib import Path
 from typing import NoReturn, TypeVar
 
-from lxml import etree
-from tqdm import tqdm
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import lxml_etree, pd, tqdm
 
 from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.texto import normalizar_texto, para_ascii
@@ -522,7 +519,7 @@ def _coletar_arvore(doc: HtmlElement) -> dict[str, list]:
     """Percorre ``<li>`` e ``<span>`` em C (``iterwalk``), preenchendo ancestrais de forma preguiçosa."""
     colunas: dict[str, list] = {nome: [] for nome in _ARVORE_COLUNAS}
     pilha: list[tuple[str | None, str] | None] = []
-    for evento, elem in etree.iterwalk(doc, events=("start", "end"), tag=("li", "span")):
+    for evento, elem in lxml_etree.iterwalk(doc, events=("start", "end"), tag=("li", "span")):
         if elem.tag == "li":
             if evento == "start":
                 pilha.append(None)

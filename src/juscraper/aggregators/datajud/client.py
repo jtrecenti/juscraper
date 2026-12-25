@@ -7,9 +7,10 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import requests
-from tqdm.auto import tqdm
+from pydantic import ValidationError
 
 from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import tqdm_auto as tqdm
 
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError
 from ...core.failures import capturar_falha_do_item, repetir_resolve, texto_do_erro
