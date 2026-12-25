@@ -6,7 +6,7 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, ler_json_anexado, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 
@@ -72,7 +72,7 @@ def _ementa(text_div: HtmlElement) -> str:
     O portal marca os termos da busca com ``<mark>``, e ``SIMPLES.
     <mark>DANO</mark> <mark>MORAL</mark> NÃO`` saía ``SIMPLES.DANOMORALNÃO``.
     """
-    return element_text(text_div).strip()
+    return normalizar_texto(element_text(text_div)).strip()
 
 
 # O acordeão "INTEIRO TEOR" do acórdão traz o texto inteiro numa ``div`` oculta,

@@ -150,7 +150,7 @@ class TestNormalizarTexto:
     def test_espaco_nao_separavel_vira_espaco_comum(self):
         assert normalizar_texto("art.\xa014,\xa0do\xa0CDC") == "art. 14, do CDC"
 
-    @pytest.mark.parametrize("invisivel", ["\xad", "\u200b", "\u200c", "\u200d"])
+    @pytest.mark.parametrize("invisivel", list("\x7f\xad\u200b\u200c\u200d\u200e\u202c\u2060\ufeff"))
     def test_remove_invisiveis(self, invisivel):
         assert normalizar_texto(f"MANDADO{invisivel} {invisivel}DE") == "MANDADO DE"
 
@@ -182,6 +182,11 @@ class TestLimparTextos:
 
     def test_sem_nada_a_trocar_volta_a_mesma_tabela(self):
         df = pd.DataFrame({"ementa": ["a\nb", None], "partes": [[{"nome": "a"}], None]})
+        assert limpar_textos(df) is df
+
+    @pytest.mark.parametrize("coluna", ["file_path", "caminho_acordao", "pecas"])
+    def test_caminho_no_disco_fica(self, coluna):
+        df = pd.DataFrame({coluna: [["/Meus\xa0PDFs/a.pdf"]], "p": [[{"arquivo": "/x\u200d/a.pdf"}]]})
         assert limpar_textos(df) is df
 
     def test_colunas_de_mesmo_nome(self):

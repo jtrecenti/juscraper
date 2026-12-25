@@ -22,7 +22,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from ...common.caminhos import ler_arquivo_ou_pasta
-from ...common.texto import para_ascii
+from ...common.texto import normalizar_texto, para_ascii
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
@@ -304,13 +304,13 @@ def _extract_ementa(detail_row: HtmlElement) -> str:
     divs = css_select(detail_row, 'div[align="justify"]')
     ocultas = [div for div in divs if "display: none" in (div.get("style") or "")]
     fonte = ocultas[0] if ocultas else divs[0] if divs else detail_row
-    text = element_text(fonte, " ", strip=True)
+    text = normalizar_texto(element_text(fonte, " ", strip=True))
     return text.removeprefix("Ementa:").strip()
 
 
 def _extract_labeled_value(detail_row: HtmlElement, label: str) -> tuple[str, str] | None:
     full_text = element_text(detail_row, " ", strip=True)
-    value = full_text.replace(label, "", 1).strip().lstrip(":").strip()
+    value = normalizar_texto(full_text).replace(label, "", 1).strip().lstrip(":").strip()
     key = _normalize_key(label)
     if key == "outros_numeros":
         return None

@@ -227,15 +227,11 @@ def chave_de_comparacao(texto: str) -> str:
     return " ".join(para_ascii(texto).split()).casefold()
 
 
-# Caracteres invisíveis que separam letras de uma mesma palavra: ``"MANDADO\u200c
-# \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
-# largura zero (espaço, não-agregador e agregador).
-_INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
-
-# Os controles C0 que somem em :func:`normalizar_texto`, que troca o ``\f`` e o ``\x0b`` por ``\n``: lixo binário
-# de documento antigo e marcas do Word (``"\x13 PAGE \x144\x15"`` no TJES). O ``DataFrame.to_excel``
-# recusa a célula com eles.
-_CONTROLES_RE = re.compile(r"[\x00-\x08\x0e-\x1f]")
+# O que some em :func:`normalizar_texto`, que troca o ``\f`` e o ``\x0b`` por ``\n``. Os controles C0 e o DEL: lixo
+# binário de documento antigo e marcas do Word (``"\x13 PAGE \x144\x15"`` no TJES), com que o ``DataFrame.to_excel``
+# recusa a célula. E os invisíveis que separam letras de uma mesma palavra (``"MANDADO\u200c \u200cDE"`` no TJES,
+# ``"§\xad 3º"`` no TJPI): hífen discricionário, largura zero, marcas de direção e BOM.
+_SOMEM_RE = re.compile("[\x00-\x08\x0e-\x1f\x7f\xad\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
 
 # Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
 # (ver :func:`traduzir_c1_cp1252`). Os bytes 0x81, 0x8D, 0x8F, 0x90 e 0x9D não têm
@@ -502,9 +498,8 @@ def normalizar_texto(texto: object) -> object:
     (:func:`~juscraper.core.tabelas.limpar_textos`); o parser só a chama quando
     precisa do texto limpo para o ler. Traduz os controles C1
     (:func:`traduzir_c1_cp1252`), troca por ``\n`` o ``\r\n``, o ``\r``, o ``\f``
-    (a quebra de página do PDF) e o ``\x0b`` (a de linha do Word), e ``\xa0`` por espaço, e remove ``\xad``, os
-    caracteres de largura zero e os demais controles C0, que o
-    ``DataFrame.to_excel`` recusa; o ``\t`` fica. Não colapsa espaços nem junta
+    (a quebra de página do PDF) e o ``\x0b`` (a de linha do Word), e ``\xa0`` por espaço, e remove os
+    invisíveis de :data:`_SOMEM_RE`; o ``\t`` fica. Não colapsa espaços nem junta
     linhas.
     O que não for ``str`` volta sem alteração.
     """
@@ -512,13 +507,8 @@ def normalizar_texto(texto: object) -> object:
     if not isinstance(texto, str) or texto.isprintable():
         return texto
     texto = traduzir_c1_cp1252(texto)
-    texto = _CONTROLES_RE.sub("", texto).replace("\f", "\n").replace("\x0b", "\n")
-    texto = texto.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
-    # ``replace`` em sequência sai bem mais barato que ``translate`` em texto
-    # acentuado, e não aloca nada quando o caractere não aparece.
-    for invisivel in _INVISIVEIS:
-        texto = texto.replace(invisivel, "")
-    return texto
+    texto = _SOMEM_RE.sub("", texto).replace("\r\n", "\n").replace("\r", "\n")
+    return texto.replace("\f", "\n").replace("\x0b", "\n").replace("\xa0", " ")
 
 
 def clean_document_text(text: str | None) -> str | None:

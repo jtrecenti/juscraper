@@ -21,18 +21,22 @@ import functools
 import json
 import re
 import unicodedata
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import pytest
 
 from juscraper.core.base import _normalizar_saida
+from juscraper.core.html import decodificar_html
 from juscraper.core.tabelas import COLUNA_CRUA
-from tests.schemas._output_columns import CASOS, celulas, resultados_lidos, tabelas_do_resultado
+from tests.schemas._output_columns import CASOS, TESTS, celulas, resultados_lidos, tabelas_do_resultado
 
 #: Entre duas palavras em minúsculas, para não tocar em número, rótulo, código nem marcação.
 _ENTRE_PALAVRAS = re.compile(r"(?<=[a-zà-ú]{3}) (?=[a-zà-ú]{3})")
-_TEXTO_DO_HTML = re.compile(r">[^<>{}]*<")
+#: O texto entre tags, menos o da contagem ("nenhum resultado", "N documentos encontrados"): trocado, o parser
+#: não reconheceria a página.
+_TEXTO_DO_HTML = re.compile(r">(?![^<>{}]*(?i:resultado|encontrados))[^<>{}]*<")
 
 
 def _saida(resultado: Any) -> dict[str, pd.DataFrame]:
@@ -66,30 +70,41 @@ def test_nenhum_caractere_invisivel_sai(tribunal, endpoint):
 
 def _texto_com_troca(texto: str, troca: str) -> str:
     """O texto com a ``troca`` entre as palavras: no JSON, em cada valor; no HTML, só fora das tags."""
-    if texto.lstrip()[:1] == "<":
+    if "</" in texto and texto.lstrip()[:1] not in {"{", "["}:
         return _TEXTO_DO_HTML.sub(lambda trecho: _ENTRE_PALAVRAS.sub(troca, trecho.group()), texto)
     with contextlib.suppress(ValueError):  # o texto que não é JSON
-        return json.dumps(_com_troca(json.loads(texto), troca))
-    return _ENTRE_PALAVRAS.sub(troca, texto)
+        return json.dumps(_com_troca(json.loads(texto), troca, Path()))
+    # Também nas pontas do texto corrido: para o ``str.strip``, o ``\x85`` é espaço.
+    trocado = _ENTRE_PALAVRAS.sub(troca, texto)
+    return trocado if trocado == texto else f"{troca[1:-1]}{trocado}{troca[1:-1]}"
 
 
-def _com_troca(entrada: Any, troca: str) -> Any:
-    """A entrada do parser com cada texto por :func:`_texto_com_troca`; o caminho do arquivo fica."""
-    if isinstance(entrada, str):
-        return _texto_com_troca(entrada, troca)
+def _arquivo_com_troca(arquivo: Path, troca: str, pasta: Path) -> Path:
+    copia = pasta / arquivo.parent.name / arquivo.name  # o eSAJ lê o número do processo no nome da pasta
+    copia.parent.mkdir(parents=True, exist_ok=True)
+    copia.write_text(_texto_com_troca(decodificar_html(arquivo.read_bytes()), troca), encoding="utf-8")
+    return copia
+
+
+def _com_troca(entrada: Any, troca: str, pasta: Path) -> Any:
+    """A entrada do parser com cada texto por :func:`_texto_com_troca`; o arquivo vai trocado para a ``pasta``."""
+    if isinstance(entrada, (str, Path)) and str(entrada).startswith(str(TESTS)):
+        return type(entrada)(_arquivo_com_troca(Path(entrada), troca, pasta))
+    if isinstance(entrada, (str, bytes)):
+        return _texto_com_troca(decodificar_html(entrada), troca)
     if isinstance(entrada, dict):
-        return {chave: _com_troca(valor, troca) for chave, valor in entrada.items()}
+        return {chave: _com_troca(valor, troca, pasta) for chave, valor in entrada.items()}
     if isinstance(entrada, (list, tuple)):
-        itens = [_com_troca(item, troca) for item in entrada]
+        itens = [_com_troca(item, troca, pasta) for item in entrada]
         return type(entrada)(*itens) if hasattr(entrada, "_replace") else type(entrada)(itens)  # NamedTuple
     return entrada
 
 
 @pytest.mark.parametrize(("tribunal", "endpoint"), CASOS)
-def test_controle_c1_sai_como_o_caractere_do_windows_1252(tribunal, endpoint):
+def test_controle_c1_sai_como_o_caractere_do_windows_1252(tribunal, endpoint, tmp_path):
     com_c1, com_caractere = (
-        resultados_lidos(tribunal, endpoint, trocar=functools.partial(_com_troca, troca=troca))
-        for troca in (" \x96 \x85 ", " – … ")
+        resultados_lidos(tribunal, endpoint, trocar=functools.partial(_com_troca, troca=troca, pasta=tmp_path / nome))
+        for nome, troca in (("c1", " \x96 \x85 "), ("caractere", " – … "))
     )
     for arquivo, resultado in com_c1.items():
         esperadas = celulas(_saida(com_caractere[arquivo]))

@@ -4,6 +4,7 @@ from typing import Final
 import pandas as pd
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.tabelas import (
     coerce_iso_date_and_datetime_columns,
     coerce_iso_date_columns,
@@ -81,9 +82,9 @@ _COLUNAS_DE_NOME = frozenset(
 def _aparado(valor: object) -> object:
     """O nome sem espaço nas pontas; na lista, cada item; o que não é texto segue como veio."""
     if isinstance(valor, str):
-        return valor.strip()
+        return normalizar_texto(valor).strip()
     if isinstance(valor, list):
-        return [item.strip() if isinstance(item, str) else item for item in valor]
+        return [_aparado(item) for item in valor]
     return valor
 
 

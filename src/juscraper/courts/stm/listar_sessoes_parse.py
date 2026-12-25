@@ -16,6 +16,7 @@ from urllib.parse import quote, urljoin
 import pandas as pd
 
 from ...common.datas import ler_data_br, ler_data_hora_br
+from ...common.texto import normalizar_texto
 from ...core.exceptions import PaginaInesperadaError
 
 EPROC_URL = "https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php"
@@ -79,7 +80,7 @@ _LINK = re.compile(r"window\.open\('([^']+)'")
 def _texto(valor: object) -> object:
     """``None`` no texto vazio; o resto como veio."""
     if isinstance(valor, str):
-        return valor.strip() or None
+        return normalizar_texto(valor).strip() or None
     return valor
 
 
