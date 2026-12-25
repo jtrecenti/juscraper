@@ -102,8 +102,11 @@ a data que a página mostra é a do julgamento.
         baixada, vem dentro do `ColetaParcialError`. Com o aviso do
         portal no lugar da busca, sai a subclasse `BuscaRecusadaError`.
 * **Retorna:**
-  Uma linha por decisão. `ementa` e `texto` trazem o mesmo
-  : texto, a ementa que a página mostra; `data_julgamento` vem
+  Uma linha por decisão. `processo` sai no formato CNJ, também nas
+  : decisões antigas, que o portal mostra com ponto no lugar do
+    hífen; sem número reconhecível, sai `None`, com
+    `UserWarning`. `ementa` e `texto` trazem o mesmo
+    texto, a ementa que a página mostra; `data_julgamento` vem
     do “Julgado em” da página; `id_arquivo` é o do inteiro
     teor, que [`baixar_acordaos()`](#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) baixa em PDF.
 * **Tipo de retorno:**
@@ -315,7 +318,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fefcc7054e0>
+  - **func** = <function \_id_como_texto at 0x7fb25e2f94e0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -323,7 +326,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fefcc7054e0>
+  - **func** = <function \_id_como_texto at 0x7fb25e2f94e0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -331,7 +334,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7fefcc7054e0>
+  - **func** = <function \_id_como_texto at 0x7fb25e2f94e0>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -344,7 +347,7 @@ Itens por página (`qtdeItensPagina`).
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fefcc7056c0>
+  - **func** = <function \_reject_bool at 0x7fb25e2f96c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

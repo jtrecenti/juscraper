@@ -596,7 +596,10 @@ a data que a página mostra é a do julgamento.</p>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">texto</span></code> trazem o mesmo</dt><dd><p>texto, a ementa que a página mostra; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> vem
+<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">processo</span></code> sai no formato CNJ, também nas</dt><dd><p>decisões antigas, que o portal mostra com ponto no lugar do
+hífen; sem número reconhecível, sai <code class="docutils literal notranslate"><span class="pre">None</span></code>, com
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">texto</span></code> trazem o mesmo
+texto, a ementa que a página mostra; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> vem
 do “Julgado em” da página; <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code> é o do inteiro
 teor, que <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos" title="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a> baixa em PDF.</p>
 </dd>
@@ -860,7 +863,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f4282413060&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f9bb3f0b060&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -874,7 +877,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f4282413060&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f9bb3f0b060&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -888,7 +891,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f4282413060&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f9bb3f0b060&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -909,7 +912,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f4282413240&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f9bb3f0b240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
