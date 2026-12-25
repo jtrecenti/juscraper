@@ -1,9 +1,11 @@
 """Lê o HTML da pesquisa de jurisprudência do TJPI."""
+
+from __future__ import annotations
+
 import re
 
-import pandas as pd
-
 from juscraper.common.cnj import CNJ_FORMATADO_RE
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns

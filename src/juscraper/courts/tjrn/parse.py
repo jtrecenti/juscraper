@@ -1,12 +1,14 @@
 """Lê as respostas da pesquisa de jurisprudência do TJRN."""
+
+from __future__ import annotations
+
 import re
 from datetime import date
 from itertools import pairwise
 
-import pandas as pd
-
 from juscraper.common.cnj import format_cnj
 from juscraper.common.datas import e_data_ausente
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
 

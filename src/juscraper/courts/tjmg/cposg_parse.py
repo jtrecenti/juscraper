@@ -13,9 +13,8 @@ from __future__ import annotations
 
 import re
 
-import pandas as pd
-
 from juscraper.common.cnj import CNJ_FORMATADO
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import clean_html
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html, remover_elemento

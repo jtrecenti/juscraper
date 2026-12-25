@@ -4,7 +4,6 @@ from __future__ import annotations
 import datetime
 from typing import Annotated, Any, Literal
 
-import pandas as pd
 from pydantic import ConfigDict, Field, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
@@ -21,6 +20,7 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
 )
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
@@ -89,7 +89,7 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
 class InputBaixarAcordaosTJMG(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJMGScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
+    cjsg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

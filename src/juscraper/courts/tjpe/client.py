@@ -1,15 +1,14 @@
 """Raspador do Tribunal de Justiça de Pernambuco (TJPE)."""
 
+from __future__ import annotations
 
 import functools
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
-
 from juscraper.common.opcoes import CatalogosLidos
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg

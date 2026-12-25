@@ -11,8 +11,9 @@ import base64
 import logging
 import re
 
-import numpy as np
 import requests
+
+from juscraper.common.sob_demanda import np
 
 from ...core.anti_bot import conferir_desafio_f5
 from ...core.captcha import decifrar_captcha

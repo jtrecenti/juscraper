@@ -24,10 +24,9 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any, NamedTuple
 
-import pandas as pd
-
 from juscraper.common.celula import rotulo_da_celula
 from juscraper.common.cnj import numero_de_processo_valido
+from juscraper.common.sob_demanda import pd
 from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,

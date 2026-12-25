@@ -9,8 +9,7 @@ Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
   pesadas (apenas ``pydantic``); qualquer nova dependência pesada reprova,
   assim como manter uma já eliminada.
 - ``juscraper.scraper(sigla)`` não carrega o ``pandas`` nem o ``numpy``, que
-  ``juscraper.common.sob_demanda`` traz no primeiro uso; as siglas de
-  ``COM_PANDAS_NA_CRIACAO`` ainda carregam, e a lista só diminui.
+  ``juscraper.common.sob_demanda`` traz no primeiro uso.
 - Todos os módulos L0 (``src/juscraper/common/``) têm orçamento vazio: zero
   dependências pesadas no import.
 """
@@ -55,12 +54,6 @@ DEPENDENCIAS_PESADAS: frozenset[str] = frozenset(
 ORCAMENTO_SCHEMAS: dict[str, str] = {
     "pydantic": "permanente: schemas/ define modelos pydantic da API pública",
 }
-
-_IMPORT_DIRETO = "os módulos do raspador importam o pandas direto, e não por common/sob_demanda.py"
-#: Raspadores que ainda carregam o pandas na criação. A lista só diminui.
-COM_PANDAS_NA_CRIACAO: dict[str, str] = dict.fromkeys(
-    ("tjmg", "tjmt", "tjpa", "tjpe", "tjpi", "tjrn", "trf6"), _IMPORT_DIRETO
-)
 
 
 def _importar(codigo: str) -> set[str]:
@@ -146,11 +139,10 @@ def _criar(siglas: Iterable[str]) -> set[str]:
 
 
 def test_criar_raspador_nao_carrega_o_pandas() -> None:
-    siglas = juscraper._SCRAPERS.keys()  # noqa: SLF001 - não há lista pública das siglas
-    leves = sorted(siglas - COM_PANDAS_NA_CRIACAO)
+    siglas = sorted(juscraper._SCRAPERS)  # noqa: SLF001 - não há lista pública das siglas
     # Com a união das criações limpa, cada uma é limpa; o processo por sigla só roda para nomear a culpada.
-    if _criar(leves):
-        culpadas = [sigla for sigla in leves if _criar([sigla])]
+    if _criar(siglas):
+        culpadas = [sigla for sigla in siglas if _criar([sigla])]
         pytest.fail(f"a criação carrega o pandas ou o numpy: {culpadas}; importe-os de juscraper.common.sob_demanda")
 
 
@@ -169,11 +161,6 @@ def test_tipos_carregados(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sob_demanda.tipos_carregados("numpy", "inexistente") == ()
     monkeypatch.delitem(sys.modules, "numpy")
     assert sob_demanda.tipos_carregados("numpy", "bool_") == ()
-
-
-@pytest.mark.parametrize("sigla", COM_PANDAS_NA_CRIACAO)
-def test_excecao_ainda_carrega_o_pandas(sigla: str) -> None:
-    assert _criar([sigla]), f"tire {sigla} de COM_PANDAS_NA_CRIACAO: a criação já não carrega o pandas"
 
 
 def test_pandas_sob_demanda_e_o_proprio_pandas() -> None:
