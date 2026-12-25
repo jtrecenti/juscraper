@@ -177,7 +177,7 @@ def _avisar_do_saj(inp: InputCJSGTJBA) -> None:
     avisar(
         "TJBA: tipo_decisoes_monocraticas=False deixa de fora os acórdãos das Câmaras que vieram do SAJ, o sistema "
         "anterior, publicados de 2012 a junho de 2022: o portal os rotula de decisão monocrática. Para tê-los, busque "
-        'também com tipo_acordaos=False e data_publicacao_fim="2022-06-30" e fique com as linhas que têm hash: as '
+        f'também com tipo_acordaos=False e data_publicacao_fim="{ultima}" e fique com as linhas que têm hash: as '
         "monocráticas do PJe, o sistema atual, vêm sem ele. A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.",
         AcordaosDoSajForaWarning,
     )

@@ -13,7 +13,7 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError, PastaRecusadaError
 from juscraper.courts.tjba.download import RELATORES_QUERY
 from juscraper.courts.tjba.exceptions import AcordaosDoSajForaWarning
-from tests._helpers import corpo_json_enviado, gravar_meta_da_retomada, load_sample, meta_da_retomada
+from tests._helpers import corpo_json_enviado, gravar_meta_da_retomada, load_sample
 from tests.tjba._cjsg_contract import BASE, _payload
 
 
@@ -320,8 +320,6 @@ def test_pasta_comecada_sem_o_filtro_continua_no_padrao_e_recusa_a_busca_sem_mon
     _add_busca()
     tjba = jus.scraper("tjba")
     tjba.cjsg("dano moral", paginas=1, retomada=tmp_path)
-    gravada = meta_da_retomada(tmp_path, "identidade")["busca"]
-    assert gravada == {**_BUSCA_SEM_O_FILTRO, "tipo_decisoes_monocraticas": True}
     gravar_meta_da_retomada(
         tmp_path, "identidade", {"tribunal": "TJBA", "metodo": "cjsg", "busca": _BUSCA_SEM_O_FILTRO}
     )

@@ -1341,10 +1341,8 @@ Na 0.7.0, saíram sem ciclo de deprecação os filtros que nunca filtraram: o
 servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 17/12/2026, #1127). Passá-los levanta `TypeError`.
 
-O `tipo_decisoes_monocraticas` do `cjsg` do TJBA também saiu na 0.7.0, por
-engano, e voltou na versão seguinte com o mesmo nome e o mesmo padrão
-(`True`): ele filtra, mas a busca com termo da auditoria não o mostrava (ver
-[TJBA `cjsg`](#tjba-cjsg)).
+O `tipo_decisoes_monocraticas` do TJBA, que também saiu, voltou na versão
+seguinte, porque filtra (ver [TJBA `cjsg`](#tjba-cjsg)).
 
 | Tribunal | Filtro removido | O que fazer |
 | --- | --- | --- |
