@@ -78,10 +78,24 @@ def test_referencia_ao_proprio_numero_nao_e_vinculo():
 def test_numero_que_a_busca_nao_acha_ainda_mostra_os_derivados():
     registrar_portal("trf5", ausentes=frozenset({PRINCIPAL["trf5"]}))
 
-    df = jus.scraper("trf5").vinculos(PRINCIPAL["trf5"])
+    with pytest.warns(UserWarning, match=rf"{PRINCIPAL['trf5']}: nao_encontrado"):
+        df = jus.scraper("trf5").vinculos(PRINCIPAL["trf5"])
 
-    assert valores_das_linhas(df, ["sentido", "processo_vinculado"]) == [["derivado", DERIVADO["trf5"]]]
+    assert valores_das_linhas(df, ["sentido", "processo_vinculado", "motivo_falha"]) == [
+        ["derivado", DERIVADO["trf5"], None], [None, None, "nao_encontrado"],
+    ]
     assert URLS["trf5"][1] not in [url.split("?")[0] for url in urls_enviadas()]
+
+
+@pytest.mark.parametrize("sigla", SIGLAS)
+@responses.activate
+def test_numero_que_a_consulta_nao_tem_sai_nao_encontrado(sigla):
+    registrar_portal(sigla, ausentes=frozenset({OUTRO}))
+
+    with pytest.warns(UserWarning, match=rf"^{sigla.upper()}Scraper\.vinculos: .*{OUTRO}: nao_encontrado.*segredo"):
+        df = jus.scraper(sigla).vinculos(OUTRO)
+
+    assert valores_das_linhas(df, ["situacao", "motivo_falha"]) == [["nao_informado", "nao_encontrado"]]
 
 
 @responses.activate
