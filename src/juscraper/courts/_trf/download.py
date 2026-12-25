@@ -217,8 +217,9 @@ def build_search_payload(
     numero_processo: str,
     field_ids: FormFieldIds,
     classe_fields: dict[str, str],
+    processo_referencia: str = "",
 ) -> dict[str, str]:
-    """Corpo do ``POST`` da busca por CNJ.
+    """Corpo do ``POST`` da busca por CNJ ou, com ``numero_processo`` vazio, por ``processo_referencia``.
 
     Os outros filtros vão vazios, como o JS do PJe os envia: o backend só os
     aceita vazios com os campos de controle (rádio/seleção) presentes.
@@ -230,7 +231,7 @@ def build_search_payload(
             numero_processo
         ),
         "mascaraProcessoReferenciaRadio": "on",
-        f"fPP:{field_ids.processo_referencia}:processoReferenciaInput": "",
+        f"fPP:{field_ids.processo_referencia}:processoReferenciaInput": processo_referencia,
         "fPP:dnp:nomeParte": "",
         f"fPP:{field_ids.nome_advogado}:nomeAdv": "",
         **classe_fields,

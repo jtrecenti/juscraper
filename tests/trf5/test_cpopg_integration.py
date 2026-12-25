@@ -76,3 +76,11 @@ def test_cpopg_missing_process_yields_id_only_row() -> None:
     row = df.iloc[0]
     assert row["id_cnj"] == CNJ_AUSENTE
     assert pd.isna(row.get("processo")) or row.get("processo") is None
+
+
+@pytest.mark.integration
+def test_vinculos_liga_a_execucao_e_os_embargos_nos_dois_sentidos() -> None:
+    execucao, embargos = "0801032-05.2019.4.05.8103", "0031394-13.2025.4.05.8103"
+    df = jus.scraper("trf5", sleep_time=3).vinculos([execucao, embargos])
+    vinculos = set(df[["id_cnj", "sentido", "processo_vinculado"]].itertuples(index=False, name=None))
+    assert {(execucao, "derivado", embargos), (embargos, "principal", execucao)} <= vinculos

@@ -23,14 +23,31 @@ from ...core.http import HTTPScraper
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
 from ...core.tls import montar_tls_navegador
+from ...schemas import InputVinculos
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from ...utils.consulta_padrao import Padronizar, padronizar_pje
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
-from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
+from ...utils.vinculos import (
+    FonteDeVinculos,
+    VinculosLidos,
+    avisar_falhas_dos_vinculos,
+    coletar_nos_graus,
+    coletar_vinculos,
+)
+from .download import (
+    API_HEADERS,
+    AplicacaoPJe,
+    baixar_dados_do_numero,
+    baixar_documento,
+    baixar_processo,
+    motivo_dos_recursos,
+    token_valido,
+)
 from .parse import COLUNAS_DETALHE, _itens, parse_processo, tabela_de_processos
 from .schemas import CnjInputPJe
+from .vinculos import vinculos_dos_dados
 
 _Consulta = ConsultaComPecas[dict[str, Any]]
 """Consulta de um CNJ, com os envelopes JSON em ``bruto``."""
@@ -465,3 +482,74 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> df = trf.cposg("0000000-00.0000.0.00.0000")
         """
         return self._consulta("cposg", id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs)
+
+    def vinculos(self, processos: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
+        """Lista os processos ligados a cada número: o recurso com o mesmo número e o processo principal.
+
+        Consulta cada número nos dois graus, e ``fonte`` diz de qual veio a
+        linha. A busca no 2º grau (``cposg``) traz a apelação e o outro recurso
+        que mantém o número do 1º grau; o "processo referência" dos dois graus
+        leva do derivado ao principal (dos embargos à execução fiscal, por
+        exemplo). O caminho de volta não existe nesta API: o principal não
+        lista os embargos, os cumprimentos nem os agravos de instrumento, que
+        têm número próprio. Nada é inferido por partes ou assunto. São dois
+        pedidos por número em cada grau.
+
+        Args:
+            processos: Número CNJ ou coleção deles, com ou sem máscara.
+            retomada: Pasta da coleta retomável, com uma subpasta por grau,
+                ``cpopg`` e ``cposg``: a chamada repetida consulta de novo só
+                o que falhou em cada um.
+
+        Raises:
+            TypeError: Quando ``processos`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
+            pydantic.ValidationError: Quando o número solto é inválido, antes
+                de qualquer pedido.
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
+                corrompida, tem arquivos alheios ou é usada por outra
+                execução. Subclasse de ``ValueError``.
+            ColetaParcialError: Com ``retomada``, quando o lote de um grau para
+                com números sem consulta (o bloqueio anti-bot), depois de
+                consultado o outro grau; ``.resultado`` traz as linhas dos dois.
+            ExtraAusenteError: Sem o extra ``juscraper[tls]``, que o 2º grau do
+                TRF1 e os dois do TRF3 exigem.
+
+        Returns:
+            Uma linha por vínculo em cada ``fonte``, na ordem de ``processos``;
+                o grau sem vínculo a mostrar sai numa linha só, e todo número
+                pedido aparece nos dois. ``situacao`` é ``vinculado`` ou
+                ``nao_informado``; nunca ``sem_vinculo``, porque a API não
+                declara que não há. ``motivo_falha`` diz por que a consulta não
+                respondeu e fica vazio quando ela respondeu sem vínculo ou sem
+                o processo (inexistente ou em segredo de justiça). ``sentido``
+                é o que o outro processo é para o pedido: ``derivado`` (o
+                recurso) ou ``principal`` (o processo referência). ``tipo`` é
+                ``cumprimento``, ``recurso`` ou ``outro``, só pelo nome da
+                classe, que a API não dá para o principal.
+                ``processo_vinculado`` do recurso é o próprio número pedido.
+                ``id_vinculado`` sai vazio: o código da API muda a cada busca.
+                ``data`` é a da distribuição do recurso. As falhas saem também
+                num ``UserWarning``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf1 = jus.scraper("trf1")
+            >>> df = trf1.vinculos(["1008828-35.2021.4.01.3502", "1014683-55.2022.4.01.3600"])
+            >>> df[["id_cnj", "fonte", "situacao", "sentido", "processo_vinculado", "classe"]]
+        """
+        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        tabela = coletar_nos_graus(inp, self._vinculos_do_grau)
+        avisar_falhas_dos_vinculos(tabela, f"{type(self).__name__}.vinculos")
+        return tabela
+
+    def _vinculos_do_grau(self, inp: InputVinculos, grau: str) -> pd.DataFrame:
+        """A tabela do :meth:`vinculos` com o que a consulta de ``grau`` diz."""
+        _, app = self._alvo(grau)
+
+        def ler(numero: str) -> VinculosLidos:
+            brutos = baixar_dados_do_numero(self._request_with_retry, app, numero, sleep_time=self.sleep_time)
+            return VinculosLidos(vinculos_dos_dados(brutos, numero, grau))
+
+        fonte = FonteDeVinculos(self.TRIBUNAL_NAME, grau, ler, self._logger)
+        return coletar_vinculos(inp, fonte, sleep_time=self.sleep_time)
