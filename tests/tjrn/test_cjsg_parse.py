@@ -125,6 +125,7 @@ def test_cjsg_parse_linha_inteira_do_pje():
         "data_hora_publicacao": datetime.fromisoformat("2026-04-23T09:27:39.016"),
         "sistema": "PJE",
         "sigiloso": False,
+        "id_documento": "38138257",
     }
     assert ementa.startswith("RELATOR: JUIZ JOÃO AFONSO MORAIS PORDEUS\nEMENTA: DIREITO PROCESSUAL CIVIL")
     assert "<" not in ementa
@@ -149,6 +150,7 @@ def test_cjsg_parse_linha_inteira_do_saj():
         "data_hora_publicacao": pd.NaT,
         "sistema": "SAJ",
         "sigiloso": False,
+        "id_documento": "2271339",
     }
     assert ementa.startswith("EMENTA: PROCESSUAL CIVIL. EMBARGOS DE DECLARAÇÃO.")
 
