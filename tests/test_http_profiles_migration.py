@@ -27,6 +27,7 @@ from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
         ('courts.tjpa', 'TJPAScraper', 'cjsg', 30),
         ('courts.tjpb', 'TJPBScraper', 'classes', 30),
         ('courts.tjpb', 'TJPBScraper', 'cjsg', 30),
+        ('courts.tjpb', 'TJPBScraper', 'acordao', 60),
         ('courts.tjpe', 'TJPEScraper', 'cjsg', 30),
         ('courts.tjpe', 'TJPEScraper', 'cpopg', 30),
         ('courts.tjpi', 'TJPIScraper', 'cjsg', 30),
@@ -91,15 +92,15 @@ def test_tjpe_repassa_politica_ao_cliente_cpopg():
 @responses.activate
 @pytest.mark.usefixtures("pausas")
 def test_tjpr_requisicoes_usam_os_timeouts_ajustados():
-    """Home e busca saem pelo perfil ``cjsg``; a ementa completa das linhas truncadas, pelo ``ementa``."""
+    """Home e busca saem pelo perfil ``cjsg``; as ementas da página, pelo ``inteiro_teor``; a individual, ``ementa``."""
     add_home()
     add_search_page("teste", 1, "cjsg/results_normal_page_01.html")
-    add_ementa_completa()
-    scraper = TJPRScraper(politica={"cjsg": {"timeout": 7}, "ementa": {"timeout": 5}})
+    add_ementa_completa(cidh=True)
+    scraper = TJPRScraper(politica={"cjsg": {"timeout": 7}, "inteiro_teor": {"timeout": 6}, "ementa": {"timeout": 5}})
 
     brutos = scraper.cjsg_download("teste", paginas=1)
-    assert [timeout_enviado(chamada.request) for chamada in responses.calls] == [7, 7]
+    assert [timeout_enviado(chamada.request) for chamada in responses.calls] == [7, 7, 6]
 
     responses.calls.reset()
-    scraper.cjsg_parse(brutos)
+    scraper.cjsg_parse(brutos, incluir_corte_idh=True)
     assert {timeout_enviado(chamada.request) for chamada in responses.calls} == {5}

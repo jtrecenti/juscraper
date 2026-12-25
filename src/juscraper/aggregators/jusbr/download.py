@@ -4,7 +4,7 @@ Os ``fetch_*`` recebem ``request_fn``, em geral o ``_request_with_retry`` do ras
 Nenhum absorve erro (``HTTPError``, ``RetryExhaustedError``, ``Timeout``,
 ``ConnectionError``, ``InvalidJSONResponseError`` sobem ao :mod:`client`), exceto o
 404 da listagem, que a API usa para CNJ inexistente. O motivo da falha de um
-documento sai de :func:`motivo_do_documento`.
+documento sai de :func:`~juscraper.aggregators._pdpj_sso.ausencia.motivo_do_documento`.
 """
 
 import logging
@@ -17,8 +17,7 @@ from ...common.cnj import clean_cnj
 from ...common.logging_cfg import redact_headers
 from ...core.corpo_json import exigir_json
 from ...core.exceptions import InvalidJSONResponseError
-from ...core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, e_status, motivo_do_item
-from .._pdpj_sso.ausencia import e_id_de_documento_invalido, e_sem_registro
+from ...core.failures import e_status
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +35,11 @@ USER_AGENT = (
 
 # A listagem responde 404 com JSON de erro para CNJ inexistente, nunca 200 com
 # ``content`` vazio (``tests/fixtures/capture/README.md``). Nos detalhes, o CNJ
-# inexistente responde 401, com o corpo do token inválido (medido em 24/12/2026,
-# #1030): o 404 deles nunca foi visto e conta como falha. O 404 dos documentos se
-# lê pelo corpo, em ``motivo_do_documento``.
+# inexistente responde 401, igual ao do token recusado no corpo e no
+# ``WWW-Authenticate`` (medido em 25/12/2026, #1393): por isso o 401 interrompe
+# sempre, e não vira ausência. Em 3 processos reais, não se observou listagem que
+# devolve o processo com detalhes que falham. O 404 dos detalhes nunca foi visto e
+# conta como falha. O 404 dos documentos se lê pelo corpo, em ``motivo_do_documento``.
 _STATUS_CNJ_INEXISTENTE = 404
 
 
@@ -91,23 +92,6 @@ def fetch_process_details(
     if isinstance(data, list) and data and isinstance(data[0], dict):
         return data
     raise InvalidJSONResponseError.fora_da_forma(response, url=url)
-
-
-def motivo_do_documento(exc: BaseException) -> str:
-    """O motivo da falha no texto ou no binário, com os dois definitivos que a API declara no corpo.
-
-    Em 24/12/2026 (#1030), num processo real, o ``idDocumento`` inexistente deu 404 com "Não foram encontrados
-    registros" (``nao_encontrado``), e o fora do formato, 400 com "Filtro Id do Documento inválido"
-    (``entrada_invalida``). Sem essas mensagens, saem ``http_404`` e ``http_400``, inclusive o 404 de "Processo
-    informado não existe no ambiente consultado.", que contradiz a listagem de onde o processo veio. A falha que
-    interrompe o lote sobe, como em :func:`~juscraper.core.failures.motivo_do_item`.
-    """
-    motivo = motivo_do_item(exc)
-    if e_sem_registro(exc):
-        return MOTIVO_NAO_ENCONTRADO
-    if e_id_de_documento_invalido(exc):
-        return MOTIVO_ENTRADA_INVALIDA
-    return motivo
 
 
 def fetch_document_text(

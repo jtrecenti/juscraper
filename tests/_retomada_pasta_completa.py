@@ -67,6 +67,7 @@ from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
 from tests.tjms import _cjpg_contract as tjms_cjpg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
+from tests.tjpb import _acordao_contract as tjpb_acordao
 from tests.tjpe import _cpopg_contract as tjpe
 from tests.tjpr import _inteiro_teor_contract as tjpr_acordao
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
@@ -78,6 +79,7 @@ from tests.tjrr import _cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
 from tests.tjsc import _acordao_contract as tjsc_acordao
 from tests.tjsp import _acordao_contract as tjsp_acordao
+from tests.tjsp import _cposg_contract as tjsp_cposg
 from tests.tjsp import _sentenca_contract as tjsp_sentenca
 from tests.tjto import _acordao_contract as tjto_acordao
 from tests.tjto._cjsg_contract import _add_post as tjto_add_post
@@ -106,6 +108,15 @@ def _tjgo_baixar_acordaos(_mocker) -> Chamada:
     cjsg = tjgo_acordao.tabela(tjgo_acordao.IDS[0])
     # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
     return lambda pasta: jus.scraper("tjgo", sleep_time=0).baixar_acordaos(
+        cjsg, pasta.parent / "destino", retomada=pasta
+    )
+
+
+def _tjpb_baixar_acordaos(_mocker) -> Chamada:
+    tjpb_acordao.registrar(tjpb_acordao.ID_ACORDAO)
+    cjsg = tjpb_acordao.tabela(tjpb_acordao.ID_ACORDAO)
+    # O destino fica fora da pasta: o HTML já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
+    return lambda pasta: jus.scraper("tjpb", sleep_time=0).baixar_acordaos(
         cjsg, pasta.parent / "destino", retomada=pasta
     )
 
@@ -235,6 +246,7 @@ DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("stm", "baixar_inteiros_teores"): _stm_baixar_inteiros_teores,
     ("tjgo", "baixar_acordaos"): _tjgo_baixar_acordaos,
     ("tjmg", "baixar_acordaos"): _tjmg_baixar_acordaos,
+    ("tjpb", "baixar_acordaos"): _tjpb_baixar_acordaos,
     ("tjrj", "baixar_acordaos"): _tjrj_baixar_acordaos,
     ("tjba", "baixar_acordaos"): _tjba_baixar_acordaos,
     ("tjsc", "baixar_acordaos"): _tjsc_baixar_acordaos,
@@ -479,6 +491,12 @@ def _cpopg(sigla: str, metodo: str = "cpopg") -> Callable[[Any], Chamada]:
     return registrar
 
 
+def _tjsp_vinculos(mocker) -> Chamada:
+    """O ``vinculos`` do TJSP, com uma pasta por grau: a busca cai no processo nos dois."""
+    tjsp_cposg.registrar_busca_do_cposg(tjsp_cposg.CNJ, load_sample("tjsp", "cposg/search_listagem.html"))
+    return _cpopg("tjsp", "vinculos")(mocker)
+
+
 def _trf5(_mocker) -> Chamada:
     trf5_cpopg.registrar_ate_o_detalhe()
     return lambda pasta: jus.scraper("trf5", sleep_time=0).cpopg([trf5_cpopg.CNJ], retomada=pasta)
@@ -555,7 +573,8 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf5", "cpopg"): _trf5,
     ("tjpe", "cpopg"): _tjpe,
     **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
-    **{(sigla, "vinculos"): _cpopg(sigla, "vinculos") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")},
+    **{(sigla, "vinculos"): _cpopg(sigla, "vinculos") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
+    ("tjsp", "vinculos"): _tjsp_vinculos,
     **{(sigla, "cjpg"): _esaj_cjpg(sigla) for sigla in ("tjms", "tjsp")},
     ("tjmt", "cjsg"): _tjmt,
     **{("tjto", metodo): _tjto(metodo) for metodo in ("cjsg", "cjpg")},

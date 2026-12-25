@@ -12,11 +12,12 @@ from bs4 import BeautifulSoup
 
 import juscraper.core.html as modulo_html
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.courts.tjpr.download import VISUALIZAR_URL, buscador_de_ementa
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from juscraper.courts.tjpr.download import VISUALIZAR_URL, completar_pagina
 from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
-from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse
-from tests._helpers import load_sample
+from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL
+from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse, ementas_cortadas
+from tests._helpers import load_sample, trocar
 
 EXPECTED_COLUMNS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
 TRUNCATED_WITH_ID = "Resumo truncado. Leia mais..."
@@ -48,7 +49,7 @@ PAGINA_COM_BORDAS = """\
     </tr>
     <tr>
         <td>
-            <input name="idsSelecionados" value="div-id">
+            <input name="idsSelecionados" value="222">
             <div><span>Processo:</span><div>0000002-22.2024.8.16.0002</div></div>
             <span>Relator:</span> Relator Irmão
             <div>Órgão Julgador: Câmara Irmã</div>
@@ -91,17 +92,14 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
     # saida por ``_texto_ausente_como_none``, que mantem texto ausente como
     # None tambem no pandas 3. O teste confere o valor que o usuario recebe.
     result = _texto_ausente_como_none(
-        cjsg_parse(
-            [PAGINA_COM_BORDAS],
-            criterio=None,
-        )
+        cjsg_parse([PAGINA_COM_BORDAS])
     )
 
     colunas = [*EXPECTED_COLUMNS, "id_documento", "tipo_decisao", "url_documento"]
     assert result.columns.tolist() == colunas
     assert result.dtypes.astype(str).to_dict() == dict.fromkeys(colunas, "object")
     # Sem o ``<input>`` ou sem o link da decisão, as colunas dela saem vazias.
-    assert result["id_documento"].tolist() == ["link-id", "div-id", None, None, None]
+    assert result["id_documento"].tolist() == ["link-id", "222", None, None, None]
     assert result[["tipo_decisao", "url_documento"]].isna().all().all()
     result = result[EXPECTED_COLUMNS]
     assert result.shape == (5, 5)
@@ -139,10 +137,7 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
 
 
 def test_cjsg_parse_ignores_corte_idh_row_and_keeps_judicial_results():
-    result = cjsg_parse(
-        [load_sample("tjpr", "cjsg/results_normal_page_02.html")],
-        criterio=None,
-    )
+    result = cjsg_parse([load_sample("tjpr", "cjsg/results_normal_page_02.html")])
 
     # A página traz 50 linhas: 40 do TJPR e 10 da Corte IDH.
     assert len(result) == 40
@@ -153,32 +148,51 @@ def test_cjsg_parse_ignores_corte_idh_row_and_keeps_judicial_results():
     )
 
 
-@pytest.mark.parametrize(("criterio", "criterio_enviado"), [("dano moral", "dano moral"), (None, ""), ("", "")])
-def test_cjsg_parse_fetches_full_ementa_with_injected_request(mocker, criterio, criterio_enviado):
-    # Texto puro, com quebra de linha própria e o destaque no meio da palavra.
-    request_fn = mocker.Mock(
-        return_value=SimpleNamespace(text="Ementa <span class='high'>DANO</span>S MORAIS\nSegunda linha\n")
+def _portal(mocker, resposta_do_get):
+    """O ``request_fn`` em que a página das selecionadas traz a decisão 222 sem o trecho da lista."""
+    pagina = (
+        '<input name="idsSelecionadosImp" value="222">'
+        '<div id="ementa222">Outra ementa.</div>\n<div style="display: none;" id="ementaRef222">'
     )
 
-    result = cjsg_parse(
-        [PAGINA_COM_BORDAS],
-        criterio=criterio,
-        buscar_ementa=buscador_de_ementa(request_fn),
-    )
+    def pedir(method, _url, **_kwargs):
+        if method == "POST":
+            return SimpleNamespace(text=pagina)
+        if isinstance(resposta_do_get, Exception):
+            raise resposta_do_get
+        return SimpleNamespace(text=resposta_do_get)
+
+    return mocker.Mock(side_effect=pedir)
+
+
+def _so_as_selecionadas(pagina):
+    """O ``request_fn`` que responde ``pagina`` ao pedido das selecionadas e falha em qualquer outro."""
+
+    def pedir(method, url, **_kwargs):
+        assert (method, url) == ("POST", SELECIONADAS_URL)
+        return SimpleNamespace(text=pagina)
+
+    return pedir
+
+
+@pytest.mark.parametrize("criterio", ["dano moral", ""])
+def test_ementa_que_nao_casa_vem_do_pedido_individual(mocker, criterio):
+    # Texto puro, com quebra de linha própria e o destaque no meio da palavra.
+    request_fn = _portal(mocker, "Ementa <span class='high'>DANO</span>S MORAIS\nSegunda linha\n")
+
+    result = cjsg_parse([completar_pagina(PAGINA_COM_BORDAS, request_fn, criterio)])
 
     assert result.loc[0, "ementa"] == "Ementa curta sem expansão."
     assert result.loc[1, "ementa"] == "Ementa DANOS MORAIS\nSegunda linha"
     # Linhas com "Leia mais..." sem id documental utilizável ficam truncadas, sem requisição.
     assert result.loc[3, "ementa"] == TRUNCATED_WITHOUT_INPUT
     assert result.loc[4, "ementa"] == TRUNCATED_WITHOUT_VALUE
-    request_fn.assert_called_once()
-    method, url = request_fn.call_args.args
-    assert method == "GET"
-    assert url == VISUALIZAR_URL
+    assert [chamada.args[0] for chamada in request_fn.call_args_list] == ["POST", "GET"]
+    assert request_fn.call_args.args == ("GET", VISUALIZAR_URL)
     assert request_fn.call_args.kwargs["params"] == {
         "actionType": "exibirTextoCompleto",
-        "idProcesso": "div-id",
-        "criterio": criterio_enviado,
+        "idProcesso": "222",
+        "criterio": criterio,
     }
 
 
@@ -186,80 +200,103 @@ def test_cjsg_parse_fetches_full_ementa_with_injected_request(mocker, criterio, 
     "corpo",
     [
         pytest.param(load_sample("tjpr", "cjsg/pagina_intranet.html"), id="pagina-do-portal"),
-        pytest.param("", id="vazia"),
         pytest.param("<div>javax.servlet.ServletException</div>", id="fragmento-html"),
     ],
 )
-def test_cjsg_parse_recusa_resposta_que_nao_e_a_ementa(mocker, corpo):
-    """A página do portal (menu da intranet) ou a resposta vazia não viram ementa.
+def test_pagina_do_portal_no_lugar_da_ementa_levanta(mocker, corpo):
+    """É falha passageira do portal: a ementa cortada não vai para a ``retomada`` como definitiva.
 
     ``pagina_intranet.html`` é o que ``pesquisa.do?actionType=exibirTextoCompleto``
-    devolvia no lugar da ementa; ``visualizarDecisao.do`` responde vazio a id
-    desconhecido. O texto da ementa só traz o ``<span>`` do destaque; outra
-    marcação também é recusada. A linha fica truncada e ganha o aviso de erro.
+    devolvia no lugar da ementa.
     """
-    request_fn = mocker.Mock(return_value=SimpleNamespace(text=corpo))
-
-    result = cjsg_parse(
-        [PAGINA_COM_BORDAS],
-        criterio="dano moral",
-        buscar_ementa=buscador_de_ementa(request_fn),
-    )
-
-    assert result["ementa"].loc[1].startswith(f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: ")
-    assert "não trouxe o texto da ementa" in result["ementa"].loc[1]
-    assert "Intranet" not in result["ementa"].loc[1]
-    assert "ServletException" not in result["ementa"].loc[1]
+    with pytest.raises(PaginaInesperadaError, match="'222' trouxe uma página do portal"):
+        completar_pagina(PAGINA_COM_BORDAS, _portal(mocker, corpo), "dano moral")
 
 
-def test_cjsg_parse_keeps_truncated_ementa_after_row_request_error(mocker):
-    request_fn = mocker.Mock(side_effect=requests.RequestException("indisponível"))
+def test_resposta_vazia_deixa_a_ementa_cortada_com_aviso(mocker):
+    """``visualizarDecisao.do`` responde vazio a id desconhecido: a ementa fica como a lista a traz."""
+    request_fn = _portal(mocker, "")
+    completada = completar_pagina(PAGINA_COM_BORDAS, request_fn, "dano moral")
 
-    result = cjsg_parse(
-        [PAGINA_COM_BORDAS],
-        criterio="dano moral",
-        buscar_ementa=buscador_de_ementa(request_fn),
-    )
+    with pytest.warns(UserWarning, match=r"1 ementa\(s\) saem cortadas.*São as dos ids 222\."):
+        result = cjsg_parse([completada])
 
-    assert result.loc[1, "ementa"] == (
-        f"{TRUNCATED_WITH_ID}\n"
-        "[Erro ao buscar ementa completa: indisponível]"
-    )
-    assert result.loc[2, "ementa"] == "Ementa sem metadados."
-    assert result.loc[3, "ementa"] == TRUNCATED_WITHOUT_INPUT
-    assert result.loc[4, "ementa"] == TRUNCATED_WITHOUT_VALUE
-    request_fn.assert_called_once()
-
-
-def test_cjsg_parse_erro_do_raspador_na_ementa_completa_fica_na_linha(mocker):
-    """Pela matriz de falhas, o erro do raspador é falha da linha: a ementa fica truncada, com o aviso."""
-    request_fn = mocker.Mock(side_effect=AttributeError("contrato inválido"))
-
-    result = cjsg_parse(
-        [PAGINA_COM_BORDAS],
-        criterio="dano moral",
-        buscar_ementa=buscador_de_ementa(request_fn),
-    )
-
-    assert result.loc[1, "ementa"] == f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: contrato inválido]"
+    assert result.loc[1, "ementa"] == TRUNCATED_WITH_ID
+    # O portal já respondeu que não a tem: a página não a pede de novo.
+    n_pedidos = request_fn.call_count
+    assert completar_pagina(completada, request_fn, "dano moral") == completada
+    assert request_fn.call_count == n_pedidos
 
 
 @pytest.mark.parametrize(
     "erro",
     [
-        pytest.param(ImportError("extra"), id="propaga"),
-        pytest.param(BotChallengeBlockedError("TJPR", "https://portal", bot_manager="Akamai"), id="encerra"),
+        pytest.param(requests.RequestException("indisponível"), id="rede"),
+        pytest.param(AttributeError("contrato inválido"), id="raspador"),
+        pytest.param(BotChallengeBlockedError("TJPR", "https://portal", bot_manager="CloudFront"), id="bloqueio"),
     ],
 )
-def test_cjsg_parse_falha_que_nao_e_da_linha_sobe(mocker, erro):
-    request_fn = mocker.Mock(side_effect=erro)
-
+def test_falha_ao_pedir_a_ementa_sobe(mocker, erro):
+    """A página com a ementa cortada não passa por completa: a falha é da página, que a ``retomada`` pede de novo."""
     with pytest.raises(type(erro)):
-        cjsg_parse(
-            [PAGINA_COM_BORDAS],
-            criterio="dano moral",
-            buscar_ementa=buscador_de_ementa(request_fn),
-        )
+        completar_pagina(PAGINA_COM_BORDAS, _portal(mocker, erro), "dano moral")
+
+
+def test_ementa_da_pagina_das_selecionadas_sai_como_na_lista():
+    """Resposta real para as 3 linhas cortadas do ``single_page.html``, sem nenhum pedido individual."""
+    lista = load_sample("tjpr", "cjsg/single_page.html")
+    selecionadas = load_sample("tjpr", "cjsg/ementas_das_selecionadas.html")
+    cortadas = {cortada.id_registro: cortada.trecho for cortada in ementas_cortadas(lista, incluir_corte_idh=False)}
+
+    df = cjsg_parse([completar_pagina(lista, _so_as_selecionadas(selecionadas), "quilombola")])
+
+    ementas = df.set_index("id_documento")["ementa"]
+    assert len(cortadas) == 3
+    for id_documento, trecho in cortadas.items():
+        assert ementas[id_documento].startswith(trecho)
+        assert len(ementas[id_documento]) > len(trecho) + 50
+    assert not ementas.dropna().str.contains(r"\.\.\.$|<|\xa0|\s{2}").any()
+
+
+def test_ementa_da_pagina_das_selecionadas_perde_o_dispositivo_e_os_espacos_repetidos():
+    """Como o portal a dá sozinha: sem o "DECISÃO: ... EMENTA:" e com um espaço por sequência de espaços.
+
+    A quebra simples e o espaço estreito (U+202F), que não é ASCII, ficam.
+    """
+    lista = trocar(
+        PAGINA_COM_BORDAS,
+        "<td>Resumo truncado. Leia mais...</td>",
+        '<td><div id="ementa222">APELAÇÃO CÍVEL - <span class="high">DANO</span>S...</div><a>Leia mais..</a></td>',
+    )
+    bruta = (
+        "DECISÃO: ACORDAM, à unanimidade.\r\nEMENTA: APELAÇÃO  CÍVEL - DANOS \r\nMORAIS.\xa0"
+        " 1.\xa0Um.\u202f\n2. Dois. "
+    )
+    selecionadas = (
+        f'<input name="idsSelecionadosImp" value="222"><div id="ementa222">{bruta}</div>\n'
+        '<div style="display: none;" id="ementaRef222">'
+    )
+
+    df = cjsg_parse([completar_pagina(lista, _so_as_selecionadas(selecionadas), "")])
+
+    assert df.loc[1, "ementa"] == "APELAÇÃO CÍVEL - DANOS MORAIS. 1. Um.\u202f\n2. Dois."
+
+
+def test_ementa_unica_que_nao_vem_nas_selecionadas_e_pedida_sozinha(mocker):
+    """Com uma só pedida, a página sem ela não é sinal de página trocada."""
+    request_fn = mocker.Mock(side_effect=[SimpleNamespace(text="<html></html>"), SimpleNamespace(text="Inteira.")])
+
+    df = cjsg_parse([completar_pagina(PAGINA_COM_BORDAS, request_fn, "")])
+
+    assert df.loc[1, "ementa"] == "Inteira."
+
+
+def test_ementa_mantem_o_menor_e_o_e_comercial_que_o_portal_nao_escapa(mocker):
+    request_fn = _portal(mocker, "Site <http://x.y/z?a=1&copy=2> e <span class='high'>DANO</span>S.")
+
+    df = cjsg_parse([completar_pagina(PAGINA_COM_BORDAS, request_fn, "")])
+
+    assert df.loc[1, "ementa"] == "Site <http://x.y/z?a=1&copy=2> e DANOS."
 
 
 def test_decisao_sem_ementa_sai_ausente():

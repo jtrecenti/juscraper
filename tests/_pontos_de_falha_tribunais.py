@@ -25,7 +25,6 @@ import requests
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
-from juscraper.core.html import css_first, parse_html
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.sessao import CompressaoNaoSuportadaError
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
@@ -44,7 +43,7 @@ from juscraper.courts._esaj.parse import ler_diretorio
 from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
-from juscraper.courts.tjpr.parse import _extract_ementa
+from juscraper.courts.tjpr import client as tjpr_client
 from juscraper.courts.tjrr import download as tjrr_download
 from juscraper.courts.tjrr.download import _BaixarPdfs, _Monocratica
 from juscraper.courts.tjsp import cposg_parse
@@ -69,7 +68,7 @@ from tests._amostras_de_falha import (
     levantar,
     sobe_ou,
 )
-from tests._helpers import resposta_falsa
+from tests._helpers import load_sample, resposta_falsa
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 
@@ -263,15 +262,11 @@ def _lista_de_pecas_do_stf(
     return subiu or (LINHA if pedidos == incidentes else ENCERRA)
 
 
-def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
-    """A ementa truncada; o pedido da completa levanta ``exc``. A linha fica com a truncada e o aviso."""
-    celula = css_first(parse_html('<td><div id="ementa1">Texto truncado</div><a>Leia mais..</a></td>'), "td")
-    assert celula is not None
-    ementa: list[str | None] = []
-    subiu = sobe_ou(exc, lambda: ementa.append(_extract_ementa(celula, "1", "dano", levantar(exc))))
-    if subiu:
-        return subiu
-    return LINHA if ementa[0] and "Erro ao buscar ementa completa" in ementa[0] else "sem aviso"
+def _parse_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Duas páginas sem as ementas anexadas: a 1ª se completa, e o pedido da 2ª levanta ``exc``."""
+    html = load_sample("tjpr", "cjsg/single_page.html")
+    monkeypatch.setattr(tjpr_client, "completar_pagina", Mock(side_effect=[html, exc]))
+    return sobe_ou(exc, lambda: jus.scraper("tjpr").cjsg_parse([html, html])) or LINHA
 
 
 # ---------------------------------------------------------------------------
@@ -409,7 +404,7 @@ PONTOS: dict[str, Ponto] = {
     "courts/_esaj/parse.py:ler_diretorio": Ponto(esperado_sem_encerramento, _leitura_do_diretorio),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
-    "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),
+    "courts/tjpr/client.py:TJPRScraper._completar_paginas": Ponto(esperado_na_pagina, _parse_do_tjpr),
     "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),
     "courts/_esaj/cpopg_download.py:_PecasPublicas.baixar": Ponto(
@@ -419,5 +414,5 @@ PONTOS: dict[str, Ponto] = {
     "courts/tjrr/download.py:_BaixarPdfs.__call__": Ponto(esperado_sem_encerramento, _pdf_da_monocratica_do_tjrr),
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
     "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),
-    "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._juntar_com_o_esaj": Ponto(esperado_na_pagina, _ambos_no_tjsp),
+    "courts/tjsp/duas_consultas.py:somar_a_segunda": Ponto(esperado_na_pagina, _ambos_no_tjsp),
 }

@@ -1,5 +1,6 @@
 """Raspador do Tribunal de Justiça do Paraná (TJPR)."""
 
+import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
@@ -10,13 +11,21 @@ import requests
 
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import arquivo_no_destino, gravar_arquivo
+from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_em_lote
-from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, tabela_da_retomada
+from juscraper.utils.pagination import (
+    Chamada,
+    PastaDeRetomada,
+    Retomada,
+    exigir_pagina,
+    levantar_coleta_parcial,
+    tabela_da_retomada,
+)
 from juscraper.utils.params import normalize_pesquisa
 
-from .download import buscador_de_ementa, cjsg_download
+from .download import baixar_paginas, completar_pagina
 from .inteiro_teor import (
     LOTE_ACORDAOS,
     conferir_bloqueio,
@@ -25,7 +34,7 @@ from .inteiro_teor import (
     url_da_decisao,
     url_do_arquivo,
 )
-from .parse import ajustar_tabela_gravada, cjsg_parse
+from .parse import PAGINA_DE_RESULTADOS, ajustar_tabela_gravada, cjsg_parse
 from .schemas import InputBaixarAcordaosTJPR, InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
@@ -57,13 +66,14 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         """Cria o raspador do TJPR.
 
         Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira e entre os pedidos do inteiro teor.
+            sleep_time: Pausa, em segundos, entre um pedido e outro ao
+                portal. São 2 por página de resultados. O padrão, 1 s, trouxe
+                300 páginas seguidas sem bloqueio em 24/12/2026.
             download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
                 diretório temporário.
             politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca),
-                ``"ementa"`` (ementa completa) e ``"inteiro_teor"`` (texto e
-                arquivo da decisão), como ``{"cjsg": {"timeout": 120}}``.
+                ``"inteiro_teor"`` (ementas completas, texto e arquivo da
+                decisão) e ``"ementa"`` (a ementa pedida sozinha), como ``{"cjsg": {"timeout": 120}}``.
         """
         super().__init__("TJPR", sleep_time=sleep_time, politica=politica)
         self.set_download_path(download_path)
@@ -81,8 +91,9 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         """Baixa o HTML das páginas de :meth:`cjsg`, sem ``incluir_corte_idh``.
 
         Returns:
-            Um HTML por página, que :meth:`cjsg_parse` lê, com o texto das
-                decisões anexado se ``incluir_inteiro_teor``; com ``retomada``,
+            Um HTML por página, que :meth:`cjsg_parse` lê, com as ementas
+                completas anexadas e, se ``incluir_inteiro_teor``, o texto das
+                decisões; com ``retomada``,
                 a pasta, gravada sem as linhas da Corte IDH.
 
         Raises:
@@ -98,26 +109,21 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         return super().cjsg_download(pesquisa, paginas, **kwargs)
 
     def _baixar_cjsg(self, inp: InputCJSGTJPR, retomada: Retomada | None) -> list:
-        # Sem ``retomada``, a leitura do parcial não faz requisição, e as
-        # ementas longas ficam truncadas. Com ela, cada página gravada é a
-        # tabela de ``cjsg_parse``, com a ementa completa.
-        buscar_ementa = None if retomada is None else buscador_de_ementa(self._request_with_retry)
-        brutos = cjsg_download(
+        return baixar_paginas(
             inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
+            request_fn=self._pedir,
             ler_parcial=lambda paginas: cjsg_parse(
                 paginas,
-                inp.pesquisa,
-                buscar_ementa=buscar_ementa,
                 incluir_corte_idh=inp.incluir_corte_idh,
                 incluir_inteiro_teor=inp.incluir_inteiro_teor,
             ),
             retomada=retomada,
         )
-        # O download de arquivo logo depois da busca espera a partir do fim dela.
-        self.intervalo_entre_pedidos.marcar_pedido()
-        return brutos
+
+    def _pedir(self, method: str, url: str, **kwargs: Any) -> requests.Response:
+        """Todo pedido ao portal: a ``sleep_time`` do anterior, com o bloqueio do CloudFront conferido."""
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            return self._request_with_retry(method, url, on_response=conferir_bloqueio, **kwargs)
 
     def cjsg_parse(
         self,
@@ -126,7 +132,11 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         *,
         incluir_corte_idh: bool = False,
     ) -> pd.DataFrame:
-        """Lê as páginas de :meth:`cjsg_download`, completando as ementas truncadas.
+        """Lê as páginas de :meth:`cjsg_download`.
+
+        As ementas já vêm completas de lá. Só pede ao portal as que faltam: as
+        da Corte IDH, com ``incluir_corte_idh``, e as das páginas baixadas por
+        uma versão anterior.
 
         Args:
             resultados_brutos: HTMLs de :meth:`cjsg_download`, ou a pasta de
@@ -142,17 +152,52 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
 
         Raises:
             TypeError: ``incluir_corte_idh`` que não é ``bool``.
-            PaginaInesperadaError: HTML que não é página de resultados.
+            PaginaInesperadaError: HTML que não é página de resultados, ou
+                página do portal no lugar de uma ementa.
+            BotChallengeBlockedError: O CloudFront do portal bloqueou o pedido
+                de uma ementa da primeira página da lista.
+            ColetaParcialError: Um pedido de ementa falhou depois de outras
+                páginas completadas, que estão em ``.resultado``; a mensagem
+                diz de onde continuar.
             ValueError: ``incluir_corte_idh=True`` com uma pasta de ``retomada``
                 coletada sem a Corte IDH.
         """
         exigir_bool_incluir_corte_idh(incluir_corte_idh)
-        return self._ler_paginas(resultados_brutos, criterio, incluir_corte_idh=incluir_corte_idh)
+        if not isinstance(resultados_brutos, (str, os.PathLike)):
+            resultados_brutos = self._completar_paginas(
+                list(resultados_brutos), criterio or "", incluir_corte_idh=incluir_corte_idh
+            )
+        return self._ler_paginas(resultados_brutos, incluir_corte_idh=incluir_corte_idh)
+
+    def _completar_paginas(self, brutas: list[str], criterio: str, *, incluir_corte_idh: bool) -> list[str]:
+        """As páginas de :meth:`cjsg_parse` com as ementas que faltam."""
+        for html in brutas:  # antes do primeiro pedido
+            exigir_pagina(html, PAGINA_DE_RESULTADOS)
+        completas: list[str] = []
+        try:
+            # Na falha, ``extend`` já pôs na lista as anteriores.
+            completas.extend(
+                completar_pagina(html, self._pedir, criterio, incluir_corte_idh=incluir_corte_idh) for html in brutas
+            )
+        except Exception as exc:
+            n = len(completas)
+            mensagem = (
+                f"TJPR: a leitura parou na {n + 1}ª de {len(brutas)} páginas, ao pedir uma ementa "
+                f"({descrever_erro(exc)}). As anteriores estão, já lidas, no atributo .resultado do erro; para "
+                f"continuar, leia resultados_brutos[{n}:]."
+            )
+            levantar_coleta_parcial(
+                lambda paginas: self._ler_paginas(paginas, incluir_corte_idh=incluir_corte_idh),
+                completas,
+                exc,
+                lambda: mensagem,
+            )
+            raise
+        return completas
 
     def _ler_paginas(
         self,
         resultados_brutos: list | PastaDeRetomada,
-        criterio: str | None,
         *,
         incluir_corte_idh: bool,
         incluir_inteiro_teor: bool = False,
@@ -161,8 +206,6 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             resultados_brutos,
             lambda paginas: cjsg_parse(
                 paginas,
-                criterio,
-                buscar_ementa=buscador_de_ementa(self._request_with_retry),
                 incluir_corte_idh=incluir_corte_idh,
                 incluir_inteiro_teor=incluir_inteiro_teor,
             ),
@@ -188,15 +231,18 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
 
         O portal mistura à tabela até 10 precedentes da Corte IDH por página.
         Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
-        contagem do portal soma as duas fontes. Com ``retomada``, cada página
-        gravada já traz as ementas completas (uma requisição por linha
-        truncada) e a Corte IDH só se ``incluir_corte_idh`` estava ligado; a
-        mesma pasta não serve às duas opções.
+        contagem do portal soma as duas fontes. Com ``retomada``, a pasta só
+        tem a Corte IDH se ``incluir_corte_idh`` estava ligado; a mesma pasta
+        não serve às duas opções.
+
+        São 2 pedidos por página: a lista, que corta as ementas longas, e a
+        página que traz todas elas inteiras. As da Corte IDH vêm uma por
+        pedido, até 10 por página.
 
         A busca não traz o texto das decisões. Com ``incluir_inteiro_teor``,
         ele vem na coluna ``inteiro_teor``, em texto puro e um parágrafo por
-        linha, com um pedido a mais por página de resultados (cerca de 1 MB),
-        também nas monocráticas, que o portal publica sem ementa. É a
+        linha, no mesmo pedido das ementas (cerca de 1 MB por página), também
+        nas monocráticas, que o portal publica sem ementa. É a
         transcrição que o portal mostra, sem as imagens e sem o voto vencido;
         o documento original é o de :meth:`baixar_acordaos`. Na busca de
         muitas páginas, use ``retomada``, que não guarda as páginas na memória.
@@ -208,15 +254,14 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
                 páginas (:func:`juscraper.utils.pagination.resolve_total_pages`).
             PaginaInesperadaError: Resposta que não é a página de resultados (a
                 da intranet, uma página de erro), ou página dentro do total vazia
-                ou repetida; com ``incluir_inteiro_teor``, texto de outras
-                decisões que não as da página.
-            BotChallengeBlockedError: Com ``incluir_inteiro_teor``, o
-                CloudFront do portal bloqueou o pedido do texto.
-            ColetaParcialError: Falha depois de outras páginas baixadas.
-                ``resultado`` traz as anteriores, com as ementas longas
-                truncadas em "Leia mais.." (com ``retomada``, completas), e a
-                mensagem diz as que faltam. Na primeira requisição, sobe a
-                exceção original.
+                ou repetida, ou ementas e textos de outras decisões que não as
+                da página.
+            BotChallengeBlockedError: O CloudFront do portal bloqueou os
+                pedidos na primeira página.
+            ColetaParcialError: Falha, inclusive o bloqueio, depois de outras
+                páginas baixadas. ``resultado`` traz as anteriores, completas,
+                e a mensagem diz as que faltam. Com ``retomada``, repetir a
+                chamada continua de onde parou.
 
         Avisos:
             ``EmentaPendenteWarning``: Decisões cuja ementa o portal ainda não
@@ -249,7 +294,6 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         brutos = super().cjsg_download(pesquisa, paginas, **kwargs)
         return self._ler_paginas(
             brutos,
-            pesquisa,
             incluir_corte_idh=kwargs.get("incluir_corte_idh", False),
             incluir_inteiro_teor=kwargs.get("incluir_inteiro_teor", False),
         )
@@ -295,13 +339,9 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         baixado = arquivo_no_destino(pasta, codigo, (".pdf", ".zip"))
         if baixado is not None:
             return str(baixado)
-        pagina = self._pedir_inteiro_teor(url_da_decisao(codigo))
-        arquivo = self._pedir_inteiro_teor(url_do_arquivo(pagina, codigo))
+        pagina = self._pedir("GET", url_da_decisao(codigo), perfil="inteiro_teor")
+        arquivo = self._pedir("GET", url_do_arquivo(pagina, codigo), perfil="inteiro_teor")
         return str(gravar_arquivo(arquivo.content, pasta / f"{codigo}{extensao_do_arquivo(arquivo)}"))
-
-    def _pedir_inteiro_teor(self, url: str) -> requests.Response:
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry("GET", url, perfil="inteiro_teor", on_response=conferir_bloqueio)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -311,8 +351,8 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         Dois pedidos por linha, na ordem da tabela; a linha cujo arquivo já
         está em ``diretorio`` não faz pedido, e a falha de uma linha não
         interrompe o lote. Para só o texto,
-        ``cjsg(..., incluir_inteiro_teor=True)`` faz um pedido por página de
-        até 50 decisões.
+        ``cjsg(..., incluir_inteiro_teor=True)`` faz 2 pedidos por página
+        de até 50 decisões.
 
         Args:
             cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``.

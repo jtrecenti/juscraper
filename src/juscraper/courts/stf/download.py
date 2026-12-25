@@ -17,6 +17,8 @@ from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .parse import CAMPO_INTEIRO_TEOR
+
 if TYPE_CHECKING:
     from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
 
@@ -99,6 +101,7 @@ def build_payload(
     pagina: int = 1,
     tamanho_pagina: int = 10,
     reference_time: str | None = None,
+    incluir_inteiro_teor: bool = False,
 ) -> dict:
     """O corpo JSON da busca em ``BASE_URL``, compartilhado com o script de captura de samples.
 
@@ -109,6 +112,7 @@ def build_payload(
         tamanho_pagina: Documentos por página. ``0`` pede só total e agregações.
         reference_time: Referência UTC fixa para o decaimento do score.
             ``None`` mantém o ``now`` do portal.
+        incluir_inteiro_teor: Pede também o texto do acórdão, que o portal não pede.
 
     Raises:
         ValueError: A página pedida começa depois do registro 10.000.
@@ -122,6 +126,8 @@ def build_payload(
         )
 
     body = copy.deepcopy(_template(filtros.base))
+    if incluir_inteiro_teor:
+        body["_source"].append(CAMPO_INTEIRO_TEOR)
     if reference_time is not None:
         body["query"]["function_score"]["functions"][0]["exp"]["julgamento_data"]["origin"] = reference_time
     # O score empata com frequencia (sem pesquisa, todas as decisoes julgadas no mesmo dia
