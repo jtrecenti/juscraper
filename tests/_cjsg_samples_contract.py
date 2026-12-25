@@ -172,6 +172,7 @@ PORTAIS: dict[str, Portal] = {
         (80, 5),
         unica="quilombola",
         inicio=_inicio_tjpr,
+        pausas=4,
         extensao="html",
     ),
     "tjrj": Portal(

@@ -38,8 +38,8 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     )
     incluir_inteiro_teor: StrictBool = Field(
         default=False,
-        description="Traz o texto inteiro de cada decisão na coluna ``inteiro_teor``, com um pedido a mais por página "
-        "de resultados.",
+        description="Traz o texto inteiro de cada decisão na coluna ``inteiro_teor``, que vem no mesmo pedido das "
+        "ementas completas.",
     )
 
     @field_validator("incluir_corte_idh", mode="before")
