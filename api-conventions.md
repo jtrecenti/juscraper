@@ -1734,9 +1734,10 @@ O que esperar de uma busca dividida:
 - **Total que cresce.** O portal continua indexando durante uma coleta
   longa; por isso, o número de linhas pode passar do total que a primeira
   página informou.
-- **Tempo e memória.** A coleta é lenta e fica toda na memória: um pedido
-  por segundo, 10 resultados por página no TJRO (10.000 resultados levam
-  cerca de 17 minutos; “dano moral”, com mais de 120.000, leva horas). No
+- **Tempo e memória.** A coleta é lenta e fica toda na memória: no TJRO,
+  com 100 decisões por página, 10.000 resultados são 100 pedidos, de uns 4 a
+  12 segundos cada (25/12/2026), com 1 segundo de pausa entre eles; “dano
+  moral”, com mais de 120.000, leva horas. No
   TJBA e no TJMT, `tamanho_pagina` reduz o número de pedidos. Estreite a
   busca por data quando não precisar de tudo: uma decisão do TJBA ocupa
   cerca de 35 KB de memória com o texto completo (medido em 1.299

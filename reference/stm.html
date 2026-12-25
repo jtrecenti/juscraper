@@ -528,7 +528,7 @@ pedidos de inteiro teor (default 1).</p></li>
 <li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca, com os operadores do portal: <code class="docutils literal notranslate"><span class="pre">E</span></code>
 (padrão entre palavras), <code class="docutils literal notranslate"><span class="pre">OU</span></code>, <code class="docutils literal notranslate"><span class="pre">NÃO</span></code>, aspas para expressão
 exata e os curingas <code class="docutils literal notranslate"><span class="pre">*</span></code> e <code class="docutils literal notranslate"><span class="pre">?</span></code>.</p></li>
-<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 100 documentos; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 200 documentos; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgstm"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGSTM</span></code>.
 Os de “Filtrar por” (<code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">relator_acordao</span></code>,
 <code class="docutils literal notranslate"><span class="pre">revisor</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code>) casam com o valor exato que o portal
@@ -996,7 +996,7 @@ traz também as sessões marcadas. Os processos de cada sessão vêm de
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 100 sessões; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 1.000 sessões; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputlistarsessoesstm"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputListarSessoesSTM</span></code>.
 As datas recortam a data da sessão, e o lado que falta fica aberto
 (sem data, todas as sessões).</p></li>
@@ -1307,8 +1307,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7fb61dbc0900&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7fb61dbc09a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7f67399b49a0&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f67399b4a40&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1418,7 +1418,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7fb61dbc0860&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7f67399b4900&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1488,7 +1488,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7fb61dbc0860&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7f67399b4900&gt;</p></li>
 </ul>
 </dd>
 </dl>

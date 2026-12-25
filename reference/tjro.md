@@ -55,7 +55,7 @@ Busca jurisprudência no TJRO.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 10 decisões; `None` baixa todas. O
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. O
     portal entrega só os 10.000 primeiros resultados.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjsgtjro) de `InputCJSGTJRO`.
 * **Tipo de retorno:**
@@ -67,7 +67,7 @@ data inicial, com `UserWarning` na primeira divisão; a ordem por
 relevância vale dentro de cada janela, e a soma pode diferir do total
 inicial, porque o portal segue indexando. O dia que sozinho passa do
 teto vem até o teto, também com aviso. Com `auto_chunk=False`, `None`
-baixa as 1.000 primeiras páginas, com aviso.
+baixa as 100 primeiras páginas, com aviso.
 
 * **Levanta:**
   * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O firewall serve a “Página Bloqueada” no
@@ -196,7 +196,7 @@ Filtros de `TJROScraper.cjsg()`.
 Tipos de documento, em maiúsculas e com acento: `EMENTA`, `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`; sem valor, `["EMENTA", "ACÓRDÃO"]`. `ACORDAO` ou `ementa` devolvem zero resultados. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`; só as ementas, `["EMENTA"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f5b2ebe1760>
+  - **func** = <function \_sem_item_vazio at 0x7f226fef1760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -224,7 +224,7 @@ Nome inteiro e com acento, como na coluna `classe`, como `APELAÇÃO CÍVEL`; ca
 Como `[2]` ou `[1, 2]`. Com o `tipo` padrão, só de 2º grau, `[1]` devolve zero resultados sem `SENTENÇA`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f5b2ebe1760>
+  - **func** = <function \_sem_item_vazio at 0x7f226fef1760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* termo_exato *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*

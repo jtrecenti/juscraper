@@ -16,7 +16,7 @@ stm = jus.scraper("stm")
 
 ## Busca básica
 
-Cada página tem 100 decisões, do julgamento mais recente ao mais antigo. `paginas` começa em 1; `None` (o padrão) baixa todas as páginas.
+Cada página tem 200 decisões, do julgamento mais recente ao mais antigo. `paginas` começa em 1; `None` (o padrão) baixa todas as páginas.
 
 ```ipython3
 df = stm.cjsg("deserção", paginas=1)
@@ -26,7 +26,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(100, 13)
+(200, 13)
 ```
 
 ## Colunas disponíveis
@@ -55,7 +55,7 @@ print(df_ou.shape, df_frase.shape)
 ```
 
 ```myst-ansi
-(100, 13) (100, 13)
+(200, 13) (200, 13)
 ```
 
 ```ipython3
@@ -74,7 +74,7 @@ df_apelacao["classe"].value_counts()
 ```
 
 ```myst-ansi
-(100, 13)
+(200, 13)
 ```
 
 ## Intervalo de datas
@@ -125,5 +125,5 @@ print(len(brutos), df_parsed.shape)
 ```
 
 ```myst-ansi
-1 (100, 13)
+1 (200, 13)
 ```

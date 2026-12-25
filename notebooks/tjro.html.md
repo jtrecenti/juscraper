@@ -21,7 +21,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(10, 17)
+(100, 17)
 ```
 
 ## Baixar e ler em etapas separadas
@@ -37,7 +37,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 17)
+(100, 17)
 ```
 
 ## Ver uma ementa
@@ -103,7 +103,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 17)
+(100, 17)
 ```
 
 ## Linhas repetidas

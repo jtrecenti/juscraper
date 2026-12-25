@@ -55,7 +55,7 @@ Busca jurisprudência do STM.
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca, com os operadores do portal: `E`
     (padrão entre palavras), `OU`, `NÃO`, aspas para expressão
     exata e os curingas `*` e `?`.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 documentos; `None` baixa todas.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 200 documentos; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgstm) de `InputCJSGSTM`.
     Os de “Filtrar por” (`classe`, `relator`, `relator_acordao`,
     `revisor` e `assunto`) casam com o valor exato que o portal
@@ -401,7 +401,7 @@ traz também as sessões marcadas. Os processos de cada sessão vêm de
 [`pautas()`](#juscraper.courts.stm.client.STMScraper.pautas).
 
 * **Parâmetros:**
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 sessões; `None` baixa todas.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 1.000 sessões; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistarsessoesstm) de `InputListarSessoesSTM`.
     As datas recortam a data da sessão, e o lado que falta fica aberto
     (sem data, todas as sessões).
@@ -617,8 +617,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7f5b2dec14e0>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7f5b2dec1580>
+  - **item** = <function \_acordao at 0x7f226f1d14e0>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7f226f1d1580>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -688,7 +688,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f5b2dec1440>
+  - **item** = <function \_celula at 0x7f226f1d1440>
 
 #### model_post_init(context, `/`)
 
@@ -734,7 +734,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f5b2dec1440>
+  - **item** = <function \_celula at 0x7f226f1d1440>
 
 #### model_post_init(context, `/`)
 
