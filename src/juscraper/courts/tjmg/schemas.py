@@ -26,6 +26,7 @@ from ...schemas import (
 )
 from ...schemas.cjsg import exigir_algum_criterio, informado
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from .acervos import ACERVOS
 
 #: Tamanhos do numero do ``cposg``: o CNJ (20) e o numero interno do TJMG (17).
@@ -213,19 +214,12 @@ class OutputBaixarSentencasTJMG(OutputCJPGTJMG):
     motivo_falha: str | None = None
 
 
-class InputBaixarAcordaosTJMG(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJMG(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJMGScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJMG(OutputCJSGTJMG):
+class OutputBaixarAcordaosTJMG(OutputBaixarAcordaosBase, OutputCJSGTJMG):
     """Colunas de :meth:`TJMGScraper.baixar_acordaos`: as do :class:`OutputCJSGTJMG`, o PDF e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None
 
 
 class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
@@ -252,5 +246,8 @@ class OutputCPOSGTJMG(OutputCnjConsultaBase):
     orgao_julgador: str | None = None
     data_cadastramento: datetime.date | None = None
     data_distribuicao: datetime.date | None = None
+    documento_origem: str | None = None
+    tipo_documento_origem: str | None = None
+    principal: bool | None = None
     partes: list[dict] | None = None
     motivo_falha: str | None = None

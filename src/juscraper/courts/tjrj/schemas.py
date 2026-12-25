@@ -3,12 +3,10 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-import pandas as pd
-from pydantic import BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
 from ...schemas import (
-    DiretorioMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -16,6 +14,7 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import exigir_algum_criterio, exigir_alguma_ligada
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
 Competencia = Literal["1", "2", "3"]
@@ -149,16 +148,9 @@ class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     decisoes: list[dict[str, Any]] | None = None
 
 
-class InputBaixarAcordaosTJRJ(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJRJ(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJRJScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJRJ(OutputCJSGTJRJ):
+class OutputBaixarAcordaosTJRJ(OutputBaixarAcordaosBase, OutputCJSGTJRJ):
     """Colunas de :meth:`TJRJScraper.baixar_acordaos`: as do :class:`OutputCJSGTJRJ`, o PDF e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

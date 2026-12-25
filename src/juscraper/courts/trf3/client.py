@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from ...core.download import arquivo_no_destino, gravar_arquivo
+from ...core.download import baixar_com_extensao
 from ...core.http import RequestPolicy
 from ...utils.lote import baixar_em_lote, recusar_monocratica
 from ...utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -271,25 +271,25 @@ class TRF3Scraper(PJeAPIScraper):
         numero, publicacao = numero_da_linha(processo), publicacao_da_linha(data_publicacao)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
         nome = f"{numero}_{publicacao.isoformat()}"
-        if (gravado := arquivo_no_destino(pasta, nome, (".html", ".pdf"))) is not None:
-            return str(gravado)
-        with build_cjsg_session() as session, nota_sem_tls(session, LISTA_URL):
 
-            def pedir(url: str, **params: str) -> requests.Response:
-                with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                    return self._request_with_retry(
-                        "GET",
-                        url,
-                        params=params,
-                        session=session,
-                        perfil=PERFIL_ACORDAO,
-                        on_response=partial(guarda_anti_bot, tribunal="TRF3"),
-                    )
+        def pedir(session: requests.Session, url: str, **params: str) -> requests.Response:
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                return self._request_with_retry(
+                    "GET",
+                    url,
+                    params=params,
+                    session=session,
+                    perfil=PERFIL_ACORDAO,
+                    on_response=partial(guarda_anti_bot, tribunal="TRF3"),
+                )
 
-            url = url_do_documento(pedir(LISTA_URL, processo=numero), numero, publicacao)
-            documento = pedir(url)
-        destino = pasta / f"{nome}{extensao_do_documento(documento, url, numero)}"
-        return str(gravar_arquivo(documento.content, destino))
+        def pedir_documento() -> tuple[bytes, str]:
+            with build_cjsg_session() as session, nota_sem_tls(session, LISTA_URL):
+                url = url_do_documento(pedir(session, LISTA_URL, processo=numero), numero, publicacao)
+                documento = pedir(session, url)
+            return documento.content, extensao_do_documento(documento, url, numero)
+
+        return baixar_com_extensao(pasta, nome, (".html", ".pdf"), pedir_documento)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

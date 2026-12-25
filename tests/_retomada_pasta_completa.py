@@ -66,8 +66,10 @@ from tests.tjmg import _acordao_contract as tjmg_acordao
 from tests.tjmg import _decisoes_contract as tjmg_decisoes
 from tests.tjmg._cjsg_auto_chunk_contract import HOJE, TETO
 from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
+from tests.tjmg._helpers import MULTI as TJMG_MULTI
+from tests.tjmg._helpers import RESULTADO_URL as TJMG_RESULTADO_URL
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
-from tests.tjmg._helpers import add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import add_captcha, add_cposg, add_dwr, add_form
 from tests.tjms import _cjpg_contract as tjms_cjpg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpb import _acordao_contract as tjpb_acordao
@@ -343,6 +345,11 @@ def _tjmg(mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", retomada=pasta)
 
 
+def _tjmg_vinculos(_mocker) -> Chamada:
+    add_cposg(TJMG_RESULTADO_URL, TJMG_MULTI, "resultado_multi")
+    return lambda pasta: jus.scraper("tjmg", sleep_time=0).vinculos(TJMG_MULTI, retomada=pasta)
+
+
 def _portal_de_uma_url(sigla: str, metodo: str = "cjsg") -> Callable[[Any], Chamada]:
     """Os portais JSON ou HTML de uma URL só de ``test_contrato_paginas_explicitas.py``, as páginas 1 e 2."""
 
@@ -605,6 +612,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("tjrj", "cjsg"): _tjrj,
     ("tjmg", "cjsg"): _tjmg,
     ("tjmg", "cjpg"): _tjmg_cjpg,
+    ("tjmg", "vinculos"): _tjmg_vinculos,
     **{(sigla, "cjsg"): _portal_de_uma_url(sigla) for sigla in portais.PORTAIS},
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjpr", "cjsg"): _tjpr,

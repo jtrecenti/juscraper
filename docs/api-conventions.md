@@ -1908,6 +1908,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   `retomada`, um item por vez em vez de uma página:
   - o `cpopg` do TJSP, TJPE, TRF1, TRF3, TRF5, TRF6, JusBR e PDPJ;
   - o `cposg` do TJSP, TJMG, TRF1 e TRF3;
+  - o `vinculos` do TJMG e do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS);
   - `documentos`, `movimentos`, `partes` e `existe` do PDPJ;
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e

@@ -3,17 +3,16 @@ from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-import pandas as pd
-from pydantic import ConfigDict, Field
+from pydantic import Field
 
 from ...schemas import (
     AutoChunkMixin,
     DataJulgamentoMixin,
-    DiretorioMixin,
     OutputCJSGBase,
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPBScraper``.
 IdOrigem = Literal["8", "2", "8,2"]
@@ -48,16 +47,9 @@ class OutputCJSGTJPB(OutputCJSGBase):
     id_documento: str | None = None
 
 
-class InputBaixarAcordaosTJPB(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJPB(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJPBScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJPB(OutputCJSGTJPB):
+class OutputBaixarAcordaosTJPB(OutputBaixarAcordaosBase, OutputCJSGTJPB):
     """Colunas de :meth:`TJPBScraper.baixar_acordaos`: as do :class:`OutputCJSGTJPB`, o HTML e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

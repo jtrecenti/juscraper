@@ -17,6 +17,9 @@ A mensagem do ``TypeError`` sai de :class:`Recusa`, com a mesma forma em todo
 campo; o tribunal passa só o texto do campo e a coluna. A marca
 :class:`~juscraper.utils.pagination.ImpressaoNaIdentidade` (campo de schema
 com ``retomada``) continua no mesmo ``Annotated``.
+
+O download que recebe a tabela do ``cjsg`` herda :class:`InputBaixarDoCjsgBase`,
+e a saída do ``baixar_acordaos``, :class:`OutputBaixarAcordaosBase`.
 """
 from __future__ import annotations
 
@@ -26,9 +29,11 @@ from types import GenericAlias
 from typing import Any
 
 import pandas as pd
-from pydantic import GetCoreSchemaHandler
+from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
+
+from .mixins import DiretorioMixin, RetomadaMixin
 
 #: O que não é coleção de ids, embora se percorra: a tabela e o dicionário (pelos
 #: nomes das colunas ou pelas chaves) e os bytes (um a um).
@@ -129,3 +134,18 @@ class IdsDoLote:
     def __get_pydantic_core_schema__(self, source_type: object, handler: GetCoreSchemaHandler) -> CoreSchema:
         """O schema do tipo guardado, com :meth:`validar` antes."""
         return core_schema.no_info_before_validator_function(self.validar, handler(source_type))
+
+
+class InputBaixarDoCjsgBase(DiretorioMixin, RetomadaMixin):
+    """Filtros do download em lote sobre a tabela do ``cjsg`` (``baixar_acordaos``, ``baixar_inteiros_teores``)."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosBase(BaseModel):
+    """Colunas que o ``baixar_acordaos`` acrescenta às da tabela do ``cjsg``."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None

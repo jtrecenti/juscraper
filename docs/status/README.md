@@ -60,6 +60,7 @@ Tabelas geradas em 2026-12-25.
 | TJMG | `baixar_acordaos` | Não verificado | - | - |
 | TJMG | `baixar_sentenca` | Não verificado | - | - |
 | TJMG | `baixar_sentencas` | Não verificado | - | - |
+| TJMG | `vinculos` | Não verificado | - | - |
 | TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjpg` | Não verificado | - | - |
 | TJMS | `cpopg` | Não verificado | - | - |

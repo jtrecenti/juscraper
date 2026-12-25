@@ -1,7 +1,9 @@
 """Funções auxiliares de download: o cabeçalho do PDF e a gravação em disco.
 
-Todo download de PDF passa por :func:`baixar_pdf` e grava por
-:func:`gravar_arquivo`; nenhum raspador confere o ``%PDF-`` por conta própria.
+O documento passa por :func:`baixar_arquivo`, ou por :func:`baixar_com_extensao`
+quando só a resposta diz a extensão; os dois conferem o destino antes do pedido
+e gravam por :func:`gravar_arquivo`. Nenhum raspador confere o ``%PDF-`` por
+conta própria.
 """
 from __future__ import annotations
 
@@ -99,11 +101,7 @@ def pdf_ja_baixado(destino: Path) -> bool:
 
 
 def arquivo_ja_baixado(destino: Path) -> bool:
-    """Se ``destino`` já tem o arquivo: o ``.pdf`` por :func:`pdf_ja_baixado`; outro, se não está vazio.
-
-    Para os downloads que gravam também arquivo que não é PDF (as peças HTML
-    da família ``_trf``).
-    """
+    """Se ``destino`` já tem o arquivo: o ``.pdf`` por :func:`pdf_ja_baixado`; outro, se não está vazio."""
     if destino.suffix.lower() == ".pdf":
         return pdf_ja_baixado(destino)
     try:
@@ -113,25 +111,38 @@ def arquivo_ja_baixado(destino: Path) -> bool:
     return stat.S_ISREG(info.st_mode) and info.st_size > 0
 
 
-def arquivo_no_destino(pasta: Path, nome: str, extensoes: tuple[str, ...]) -> Path | None:
-    """O arquivo ``nome`` já baixado em ``pasta``, com qualquer das ``extensoes``, quando só a resposta a diz."""
-    candidatos = (pasta / f"{nome}{extensao}" for extensao in extensoes)
-    return next((destino for destino in candidatos if arquivo_ja_baixado(destino)), None)
+def baixar_arquivo(destino: Path, pedir: Callable[[], bytes]) -> str:
+    """O caminho de ``destino``, com o que ``pedir`` devolve gravado nele, se ainda não estiver lá.
 
-
-def baixar_pdf(destino: Path, pedir: Callable[[], bytes]) -> str:
-    """O caminho de ``destino``, com o PDF que ``pedir`` devolve gravado nele, se ainda não estiver lá.
-
-    O PDF que já está no destino (:func:`pdf_ja_baixado`) volta sem chamar
-    ``pedir``. ``pedir`` faz o pedido e levanta a :class:`RespostaSemPdfError`
-    do raspador quando a resposta não é PDF.
+    O arquivo que já está no destino (:func:`arquivo_ja_baixado`) volta sem
+    chamar ``pedir``. ``pedir`` faz o pedido, com a pausa, e levanta o erro do
+    raspador quando a resposta não é o documento (no PDF, a
+    :class:`RespostaSemPdfError`): nada é gravado.
 
     Raises:
         ErroDeGravacaoError: O ``OSError`` da gravação (:func:`gravar_arquivo`).
     """
-    if not pdf_ja_baixado(destino):
+    if not arquivo_ja_baixado(destino):
         gravar_arquivo(pedir(), destino)
     return str(destino)
+
+
+def baixar_com_extensao(
+    pasta: Path, nome: str, extensoes: tuple[str, ...], pedir: Callable[[], tuple[bytes, str]]
+) -> str:
+    """:func:`baixar_arquivo` do documento cuja extensão só a resposta diz.
+
+    Procura em ``pasta`` o ``nome`` com cada uma das ``extensoes``, nesta
+    ordem; sem nenhum, ``pedir`` devolve o conteúdo e a extensão dele.
+
+    Raises:
+        ErroDeGravacaoError: O ``OSError`` da gravação (:func:`gravar_arquivo`).
+    """
+    for extensao in extensoes:
+        if arquivo_ja_baixado(destino := pasta / f"{nome}{extensao}"):
+            return str(destino)
+    conteudo, extensao = pedir()
+    return str(gravar_arquivo(conteudo, pasta / f"{nome}{extensao}"))
 
 
 class RespostaSemPdfError(ErroComMotivo):

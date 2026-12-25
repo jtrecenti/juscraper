@@ -325,7 +325,7 @@ def _documento_publico_do_tjsp(
     tmp_path: Path = request.getfixturevalue("tmp_path")
     documento = SimpleNamespace(cd_documento="D1", publico=True, url="/doc")
     monkeypatch.setattr(tjsp_cpopg, "documentos_vinculados", lambda _html: [documento])
-    monkeypatch.setattr(tjsp_cpopg, "baixar_pdf", levantar(exc))
+    monkeypatch.setattr(tjsp_cpopg, "baixar_arquivo", levantar(exc))
     pecas = _PecasPublicas(0.0, IntervaloEntrePedidos())
     subiu = sobe_ou(exc, lambda: pecas.baixar("<html></html>", Mock(), "https://esaj.exemplo", tmp_path, "1"))
     return subiu or (LINHA if pecas.falhas else "sem falha")
