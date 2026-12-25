@@ -33,8 +33,10 @@ citam os nomes sem trazer a tabela de partes.
 Quando a conferência de sobras recusa o lote (o helper levanta ``RuntimeError`` com as palavras, e nada é
 gravado), a saída depende da palavra: nome de alguém que o extrator não acha, ``--parte``/``--representante``; texto
 livre que o sample não precisa, cortar no ``preparar`` da família; palavra em outro sentido (a comarca de mesmo nome, o
-sobrenome do juiz), ``--ignorar``. Na captura, as mesmas opções vão em ``lote_pseudonimizado(ignorar=..., partes=...,
-representantes=...)`` ou ``gravacao_conjunta(...)``; os arquivos de um mesmo processo vão juntos num
+sobrenome do juiz), ``--ignorar``. Na captura, as mesmas opções vão em ``lote_pseudonimizado(ignorar=...,
+partes_hash=..., representantes_hash=...)`` ou ``gravacao_conjunta(...)``: o script é commitado, e o nome entra nele
+só pelo SHA-256 do nome normalizado (:func:`hash_do_nome`, impresso por ``--hash "NOME"``); a troca acha o nome pelo
+hash das sequências de palavras do lote (decisão da #1354). Os arquivos de um mesmo processo vão juntos num
 ``lote_pseudonimizado()`` (ou ``dump_por_processo``), porque só um deles costuma trazer a tabela de partes, e
 processos diferentes vão em lotes diferentes. Família nova: uma ``Familia`` em ``FAMILIAS`` (padrão de caminho,
 extrator, texto neutro e ``preparar``); sample sem família entra em ``SEM_PESSOAS``
@@ -45,16 +47,38 @@ JSON que se decodifica num HTML, em qualquer campo e também dentro de lista, é
 dos nomes, na troca (com os mesmos fictícios do resto do lote), na conferência de sobras e na guarda dos samples; se a
 troca a muda, ela volta ao Base64, no mesmo encoding e com o mesmo espaço no fim (ver :func:`separar_base64`).
 
+Na jurisprudência (ementas, acórdãos, despachos e as respostas JSON das buscas), o extrator acha (#1354):
+
+- o nome depois do papel com dois-pontos ou travessão ("APELANTE: FULANA", "Agravante - FULANA"), do papel com "(S)"
+  ("APELANTE(S) FULANA", também colado no nome, como no cabeçalho do TJDFT) e da abreviação no começo da linha;
+- a lista depois do papel, separada por vírgula ou " E ", ou um nome por linha, também numerada e com linha em branco
+  entre os itens ("1. FULANA", linha em branco, "2. BELTRANO", no PJe da Justiça do Trabalho);
+- o papel sem dois-pontos na prosa, na frase do "em que" ("em que é RECORRENTE FULANA e é RECORRIDO BELTRANO", "em que
+  figuram como apelante FULANA e como apelado o ESTADO") e no verbo ("ação proposta por FULANA", "em face de
+  BELTRANO", "substituto processual de FULANA", "FULANA ajuizou");
+- o nome antes do CPF e antes do registro profissional, também da OAB sem rótulo entre parênteses ("FULANA (RS -
+  123456)"), cujo número :func:`zerar_documentos` zera.
+
+O nome com " E " no meio não se parte: o sobrenome de uma palavra é do nome de antes ("FULANA DE TAL E SILVA"), e a
+razão social fica pela palavra de empresa ("AGRICULTURA E PECUARIA LTDA"). Os campos de metadado da busca (os temas
+do Falcão, as facetas e agregações) não são lidos.
+
 Limites: um nome citado em texto livre, sem papel processual, sem CPF ou registro profissional ao lado e fora da
-tabela de partes, só sai pelo corte ou pela troca manual; sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa
-pela conferência quando aparece sozinho; o procurador é trocado como representante sem distinguir parte privada de
-ente público.
+tabela de partes, só sai pelo corte ou pela troca manual (como as visitantes citadas numa ementa do TJSC); a string
+solta numa lista do JSON (``"ementa": ["..."]``) não é lida pelo extrator, só pela troca; a lista de partes sem número
+e com linha em branco entre os nomes rende só o primeiro (os advogados, a OAB depois de cada um acha); a razão social
+com " E " no meio e sem palavra de empresa antes dele ("FANTASIA E PECUARIA LTDA") sai como pessoa e empresa, porque
+não se distingue de "FULANA E CLARO S.A."; o cabeçalho antigo do TJDFT, de antes do PJe, que lista as partes sem
+papel, não é lido (nenhum sample o tem); sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa pela
+conferência quando aparece sozinho; o procurador é trocado como representante sem distinguir parte privada de ente
+público.
 
 Para pseudonimizar samples já gravados, cujo processo não se pode mais
 capturar::
 
     python -m tests.fixtures.capture._pseudonimizar <arquivos do mesmo processo> \
         [--ignorar PALAVRA] [--parte NOME] [--representante NOME]
+    python -m tests.fixtures.capture._pseudonimizar --hash NOME   # o hash do nome, para o script de captura
 """
 
 from __future__ import annotations
@@ -62,6 +86,7 @@ from __future__ import annotations
 import argparse
 import base64
 import binascii
+import hashlib
 import html
 import json
 import logging
@@ -75,6 +100,7 @@ from html.entities import codepoint2name
 from pathlib import Path
 from typing import Any
 
+from juscraper.common.texto import sem_acento
 from juscraper.core.html import css_select, element_text, parse_html
 from juscraper.courts._esaj.cpopg_parse import _party_rows, _split_party_cell
 from juscraper.courts._pje_api.parse import _parse_partes as partes_pje_api
@@ -112,6 +138,7 @@ PESSOA_JURIDICA = re.compile(
     r"|\btelef[ôo]nica\b|\btelemar\b|\bunimed\b|\benergisa\b|\bequatorial\b|\bintermedica\b|\btecidos\b|\bjoalheria\b"
     r"|plano de sa[úu]de|mercado livre|\bcasas (?:bahia|pernambucanas)\b|ponto frio|\bsicoob\b|\bviagens\b"
     r"|\blog[íi]stica\b|\bconsultoria\b|\bautogest[ãa]o\b|\bderivados\b|\bcouros\b|\bgeap\b"
+    r"|\bagricultura\b|\bagr[íi]cola\b|\b(?:agro)?pecu[áa]ria\b"
     # Partes da Justiça Eleitoral que são pessoa jurídica (TSE): partido, coligação, federação, diretório.
     r"|\bpartido\b|\bcoliga[çc][ãa]o\b|\bfedera[çc][ãa]o\b|\bdiret[óo]rio\b|\bcomiss[ãa]o provis[óo]ria\b"
     r"|^\S+\s+sa$",  # "METALURGICA SA"; com mais palavras, "Sa" é sobrenome ("ANTONIO CARLOS SA")
@@ -278,6 +305,15 @@ REGISTRO = re.compile(
     rf"(\b(?:{_CONSELHO})\b{_SEPARADOR}(?:[A-Z]{{2}}\b{_SEPARADOR})?(?:(?:sob(?:{_ESPACO}+o)?{_ESPACO}*)?{_NUMERO}{_SEPARADOR})?"
     rf"(?:[A-Z]{{2}}{_SEPARADOR})?)(\d[\d.]*)"
 )
+_UF = "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"
+# O travessão cru ou em entidade HTML e no escape do JSON.
+_TRAVESSAO = r"(?:[-–—]|&#821[12];|&[nm]dash;|\\u201[34])"
+# OAB sem rótulo, entre parênteses depois do nome: "FULANA DE TAL (RS - 123456)", "FULANA ( SP  -  123456 )" (a lista
+# de advogados do PJe da Justiça do Trabalho). O número tem de fechar o parêntese: "(RR-1000-00.2021...)" é processo;
+# e "(DF - 10.03.2020)", data.
+OAB_ENTRE_PARENTESES = re.compile(
+    rf"(\({_ESPACO}*(?:{_UF}){_ESPACO}*{_TRAVESSAO}{_ESPACO}*)(?!\d{{1,2}}\.\d{{1,2}}\.\d)(\d[\d.]*)(?=-?[A-Z]?{_ESPACO}*\))"
+)
 # Número de OAB em campo de JSON: "numero_oab": "8204" (Comunica CNJ).
 OAB_JSON = re.compile(r'("(?:numero_?oab|num_?oab|oab)"\s*:\s*")(\d[\d.]*)', re.I)
 # Uma string JSON com as aspas e os escapes, na forma sem alternância por caractere: dez vezes mais rápida na
@@ -295,10 +331,12 @@ def zerar_documentos(texto: str) -> str:
     texto = CPF.sub(lambda m: m.group(0) if set(re.sub(r"\D", "", m.group(0))) == {"9"} else _zerar(m.group(0)), texto)
     texto = CPF_SOLTO.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
     texto = OAB_JSON.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
+
     # O número de uma só casa diferente de zero ("000001") já é fictício e fica.
-    return REGISTRO.sub(
-        lambda m: m.group(0) if len(m.group(2).lstrip("0")) <= 1 else m.group(1) + _zerar(m.group(2)), texto
-    )
+    def zerar_registro(m: re.Match[str]) -> str:
+        return m.group(0) if len(m.group(2).lstrip("0")) <= 1 else m.group(1) + _zerar(m.group(2))
+
+    return OAB_ENTRE_PARENTESES.sub(zerar_registro, REGISTRO.sub(zerar_registro, texto))
 
 
 def _variantes(nome: str) -> list[str]:
@@ -593,21 +631,25 @@ def nomes_antes_do_cpf(texto: str) -> list[str]:
 def nomes_antes_do_registro(texto: str) -> Nomes:
     """Nomes seguidos do número de registro num conselho profissional, em qualquer ponto do texto.
 
-    Quem tem OAB entra como representante; o médico, o dentista e os outros, como parte. Sem o número
-    depois do conselho, não há registro ("EXAME DA ORDEM (OAB)"), e o nome com palavra de texto fica de fora.
+    Quem tem OAB entra como representante, também com a OAB sem rótulo entre parênteses ("FULANA (RS - 123456)");
+    o médico, o dentista e os outros, como parte. Sem o número depois do conselho, não há registro ("EXAME DA
+    ORDEM (OAB)"), e o nome com palavra de texto fica de fora.
     """
-    if not _TEM_CONSELHO.search(texto):  # atalho: sem conselho, não monta o texto legível
+    # Atalho: sem conselho nem OAB entre parênteses, não monta o texto legível.
+    if not _TEM_CONSELHO.search(texto) and not OAB_ENTRE_PARENTESES.search(texto):
         return [], []
     legivel = _texto_legivel(texto)
     partes: list[str] = []
     representantes: list[str] = []
-    for registro in REGISTRO.finditer(legivel):
-        achado = _NOME_ANTES_DO_REGISTRO.search(legivel, max(0, registro.start() - 200), registro.start())
+    registros = [(registro.start(), registro.group(1).startswith("OAB")) for registro in REGISTRO.finditer(legivel)]
+    registros += [(oab.start(), True) for oab in OAB_ENTRE_PARENTESES.finditer(legivel)]
+    for inicio, advogado in registros:
+        achado = _NOME_ANTES_DO_REGISTRO.search(legivel, max(0, inicio - 200), inicio)
         if achado is None:
             continue
         nome = _fim_do_nome(achado.group(1))
         if _parece_nome(nome) and not fica_no_sample(nome):
-            (representantes if registro.group(1).startswith("OAB") else partes).append(nome)
+            (representantes if advogado else partes).append(nome)
     return partes, representantes
 
 
@@ -634,14 +676,15 @@ _ABREVIACAO_DE_PARTE = (
 )
 # Papel de parte seguido de dois-pontos ou travessão: "APELANTE:", "Requerido(a):", "AGDO.(A/S) :", "APELADO 2:",
 # "Agravante - " (o SAJ antigo do TJRN).
-_ROTULO_DE_PARTE = (
+_PAPEL_DE_PARTE = (
     r"apelantes?|apelad[oa]s?|agravantes?|agravad[oa]s?|autor(?:a|es|as)?|r[ée]us?|ré|requerentes?|requerid[oa]s?"
     r"|recorrentes?|recorrid[oa]s?|embargantes?|embargad[oa]s?|impetrantes?|impetrad[oa]s?|pacientes?|exequentes?"
     r"|executad[oa]s?|reclamantes?|reclamad[oa]s?|interessad[oa]s?|v[íi]timas?|querelantes?|querelad[oa]s?"
     r"|indiciad[oa]s?|denunciad[oa]s?|acusad[oa]s?|investigad[oa]s?|representad[oa]s?|partes?|demandantes?"
     r"|demandad[oa]s?|litisconsortes?|assistentes?|suscitantes?|suscitad[oa]s?|polo (?:ativo|passivo)"
-    r"|sucedid[oa]s?|sucessor(?:a|es|as)?|" + _ABREVIACAO_DE_PARTE
+    r"|sucedid[oa]s?|sucessor(?:a|es|as)?|benefici[áa]ri[oa]s?"
 )
+_ROTULO_DE_PARTE = f"{_PAPEL_DE_PARTE}|{_ABREVIACAO_DE_PARTE}"
 # Papel de representante: "Advogado do(a) APELANTE:", "ADV.(A/S) :", "REPRESENTANTE(S) POLO ATIVO:".
 _ROTULO_DE_REPRESENTANTE = (
     r"advogad[oa]s?|adv|procurador(?:a|es|as)?|proc|curador(?:a|es)?|defensor(?:a|es)?"
@@ -659,16 +702,44 @@ _ROTULO = re.compile(
     # O papel com "(S)" também sem dois-pontos: "APELANTE(S) FULANA" (cabeçalho do acórdão do TJDFT, descolado).
     rf"|(?<![\w.])(?:{_ROTULO_DE_PARTE})\(s\)(?=[ \t\xa0]+[^\W\d_])"
     # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO",
-    # "ação que lhe move FULANA".
+    # "ação que lhe move FULANA", "substituto processual de FULANA".
     r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
     r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b"
-    r"|\blhe\s+mov(?:e|em)\b",
+    r"|\bsubstitut[oa] processual d[eoa]s?\b|\blhe\s+mov(?:e|em)\b",
 )
 # As letras que o ``re.I`` também casa com "i" e "s" e que o ``lower`` não troca, ou troca por duas ("İ").
 _COMO_NO_RE_I = str.maketrans("İıſ", "iis")
 
 
-def _rotulos(legivel: str) -> list[re.Match[str]]:
+# O papel sem dois-pontos na prosa do acórdão, depois de "é", "são", "como" ou "e", e o artigo depois dele: "em que é
+# RECORRENTE FULANA e é RECORRIDO BELTRANO", "em que figuram como apelante FULANA e como apelado o ESTADO", "como
+# recorrentes/recorridos o Ministério Público e FULANA". Em minúsculas, como o ``_ROTULO``.
+_PAPEL_NA_PROSA = re.compile(
+    rf"(?<![\w.])(?:é|são|como|e)\s+(?:parte\s+)?(?:{_PAPEL_DE_PARTE})(?:/(?:{_PAPEL_DE_PARTE}))?"
+    r"(?:\s+(?:o|a|os|as))?(?=\s+[^\W\d_])"
+)
+# A frase do papel na prosa: do "em que" ao ponto que fecha a frase, até 400 letras.
+# Sem o "\b" do começo, que impediria a busca de pular até o literal; o vizinho de antes se confere à parte.
+_EM_QUE = re.compile(r"em que\b")
+_FRASE_DO_EM_QUE = 400
+# Fim de frase: o ponto e a palavra que começa a seguinte ("FULANA. ACORDAM", "FULANA. Os"), e não o ponto da
+# abreviação seguido da conjunção ("EMPRESA S.A. e BELTRANO", "LTDA. E SICRANO") nem o da inicial do nome ("FULANA M.
+# TAL").
+_FIM_DE_FRASE = re.compile(r"(?<![\s(][A-ZÀ-Ý])\.\s+(?:[A-ZÀ-Ý]{2}|[A-ZÀ-Ý][a-zà-ÿ])")
+
+
+@dataclass(frozen=True)
+class _Rotulo:
+    """Onde está um rótulo no texto legível e de que tipo ele é."""
+
+    inicio: int
+    fim: int
+    representante: bool = False
+    # Onde acaba a frase do papel na prosa, e com ela o trecho dele.
+    limite: int | None = None
+
+
+def _rotulos(legivel: str) -> list[_Rotulo]:
     """Os rótulos de ``legivel``, procurados no texto em minúsculas, com as mesmas posições.
 
     As letras do padrão são todas minúsculas. Com ``re.I``, cada começo de palavra tentaria as
@@ -676,10 +747,38 @@ def _rotulos(legivel: str) -> list[re.Match[str]]:
     busca leva menos da metade do tempo, com os mesmos achados (o grupo achado vem em minúsculas).
 
     O rótulo com travessão ("Agravante - FULANA", do SAJ antigo do TJRN) só conta no começo da linha: no
-    meio dela, o travessão separa os tópicos da ementa ("RECURSO DO AUTOR - CULPA EXCLUSIVA").
+    meio dela, o travessão separa os tópicos da ementa ("RECURSO DO AUTOR - CULPA EXCLUSIVA"). O papel na prosa
+    só conta na frase que o "em que" abre: fora dela, "PARTE AUTORA E RÉ CONHECIDOS" não cita parte. Ele é
+    procurado só nessas frases: no texto inteiro, o "e" antes de cada papel custaria um quarto do tempo da busca.
     """
-    achados = _ROTULO.finditer(legivel.translate(_COMO_NO_RE_I).lower())
-    return [rotulo for rotulo in achados if not rotulo.group("travessao") or _abre_a_linha(legivel, rotulo.start())]
+    minusculo = legivel.translate(_COMO_NO_RE_I).lower()
+    rotulos = [
+        _Rotulo(rotulo.start(), rotulo.end(), representante=rotulo.group("representante") is not None)
+        for rotulo in _ROTULO.finditer(minusculo)
+        if not rotulo.group("travessao") or _abre_a_linha(legivel, rotulo.start())
+    ]
+    rotulos += _papeis_na_prosa(legivel, minusculo)
+    return sorted(rotulos, key=lambda rotulo: rotulo.inicio)
+
+
+def _papeis_na_prosa(legivel: str, minusculo: str) -> list[_Rotulo]:
+    """Os papéis sem dois-pontos de cada frase aberta por "em que" ("autos de Apelação, em que é apelante")."""
+    papeis: list[_Rotulo] = []
+    visto = 0
+    for em_que in _EM_QUE.finditer(minusculo):
+        antes = minusculo[em_que.start() - 1 : em_que.start()]
+        if antes.isalnum() or antes == "_":
+            continue
+        fim_da_frase = _FIM_DE_FRASE.search(legivel, em_que.end(), em_que.end() + _FRASE_DO_EM_QUE)
+        limite = fim_da_frase.start() if fim_da_frase else em_que.end() + _FRASE_DO_EM_QUE
+        # O papel que começa antes do fim da frase, com folga para o fim dele e o começo do nome depois.
+        papeis.extend(
+            _Rotulo(papel.start(), papel.end(), limite=limite)
+            for papel in _PAPEL_NA_PROSA.finditer(minusculo, max(em_que.end(), visto), limite + 40)
+            if papel.start() < limite
+        )
+        visto = max(visto, limite)
+    return papeis
 
 
 def _abre_a_linha(texto: str, posicao: int) -> bool:
@@ -696,7 +795,7 @@ _FIM_DO_TRECHO = re.compile(
     r"|\bdesa?\.(?!\w))"
 )
 # Separa os nomes de uma lista: "FULANA, BELTRANA E SICRANO", "FULANA - SP123456", "FULANA (OAB 1/SP)".
-_ENTRE_NOMES = re.compile(r"[,;(]|\s[–—-]\s|\s+[eE]\s+|\s{3,}")
+_ENTRE_NOMES = re.compile(r"([,;(]|\s[–—-]\s|\s+[eE]\s+|\s{3,})")
 _PREFIXO_DO_NOME = re.compile(
     r"^(?:(?:dr|dra|sr|sra|des|exm[oa]|ilm[oa])\.?\s+|(?:esp[óo]lio|herdeiros?|sucessores?|massa falida)\s+d[aeo]s?\s+"
     r"|(?:representad[oa]s?|assistid[oa]s?)(?:\s+legalmente)?(?:\s+neste ato)?\s+por\s+)+",
@@ -707,7 +806,6 @@ _CONECTIVO = r"(?:d[aeo]s?|d'|e|di|del|du|van|von|der)"
 _NOME_NO_INICIO = re.compile(rf"^{_PALAVRA_DO_NOME}(?:[ \t\xa0]+(?:{_CONECTIVO}[ \t\xa0]+)*{_PALAVRA_DO_NOME})*")
 # Palavras que não são de nome e encerram o nome antes delas (o rótulo seguinte sem dois-pontos,
 # o cargo, a ementa em maiúsculas que vem depois do rótulo).
-_UF = "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"
 _NAO_E_NOME = frozenset(
     {
         "APELANTE", "APELANTES", "APELADO", "APELADA", "APELADOS", "AGRAVANTE", "AGRAVADO", "AGRAVADA", "AUTOR",
@@ -816,18 +914,46 @@ _TAG_EM_LINHA = re.compile(r"</?(?:b|i|u|em|strong|span|font|a|mark|small|sup|su
 
 
 @lru_cache(maxsize=4)  # o extrator da família e o de nomes antes do registro leem o mesmo texto
-def _texto_legivel(texto: str) -> str:
+def _texto_legivel(texto: str, *, todas: bool = False) -> str:
     """O texto de ``texto`` sem JSON, entidades e tags: os valores do JSON e o texto de HTML ou XML.
 
-    Tag de bloco vira quebra de linha, e a quebra encerra o trecho de um rótulo.
+    Tag de bloco vira quebra de linha, e a quebra encerra o trecho de um rótulo. ``todas`` é passado a
+    :func:`_textos_do_json`.
     """
     dado = _json(texto)
     if dado is not None:
-        texto = "\n".join(valor for _, valor in _andar(dado) if isinstance(valor, str))
+        texto = "\n".join(_textos_do_json(dado, todas=todas))
     for _ in range(2):  # o XML do TJPE e do TJRR traz o HTML da ementa escapado
         texto = html.unescape(texto)
     texto = _TAG_EM_LINHA.sub("", descolar_rotulos(texto))
     return re.sub(r"<[^>]*>", "\n", texto).replace("\xa0", " ")
+
+
+# Metadado da busca, que não cita parte: os temas do Falcão ("Horas Extras", que o rótulo de antes tomaria por nome)
+# e as facetas e agregações dos portais (magistrados, órgãos, contagens). O extrator e o texto neutro não o leem.
+_CHAVE_DE_METADADO = re.compile(r"temasTopFive|agrega[cç][oõ]es|aggregations|facet", re.I)
+
+
+def _textos_do_json(dado: Any, *, todas: bool = False) -> Iterator[str]:
+    """Os valores em string das chaves de ``dado``, fora os do metadado da busca (:data:`_CHAVE_DE_METADADO`).
+
+    Como em :func:`_andar`, a string solta numa lista (``"ementa": ["..."]``) não entra. Com ``todas``, entram as
+    duas, que :func:`nomes_pelo_hash` também lê.
+    """
+    if isinstance(dado, dict):
+        for chave, valor in dado.items():
+            if not todas and _CHAVE_DE_METADADO.match(chave):
+                continue
+            if isinstance(valor, str):
+                yield valor
+            else:
+                yield from _textos_do_json(valor, todas=todas)
+    elif isinstance(dado, list):
+        for item in dado:
+            if not isinstance(item, str):
+                yield from _textos_do_json(item, todas=todas)
+            elif todas:
+                yield item
 
 
 def _parece_nome(nome: str) -> bool:
@@ -854,6 +980,27 @@ def _fora_do_nome(palavra: str, *, inicio: bool) -> bool:
     return len(palavra) == 1 and inicio
 
 
+def _nomes_da_lista(trecho: str) -> list[str]:
+    """Os nomes da lista ``trecho`` ("FULANA, BELTRANA E SICRANO"), um por item, sem partir o nome no " E ".
+
+    O pedaço de uma palavra só depois do " E " é do nome de antes, se o de antes é nome e os dois juntos também: o
+    sobrenome ("FULANA DE TAL E SILVA") e o da firma individual ("FULANA E SILVA ME"). Com outra palavra, como a marca
+    de empresa, ou com a empresa de uma palavra, o pedaço é outro item ("FULANA E CLARO S.A.", "FULANA E UNIMED"); a
+    razão social com " E " no meio ("AGRICULTURA E PECUARIA LTDA") fica pela palavra de empresa.
+    """
+    itens = _ENTRE_NOMES.split(trecho)
+    pedacos = [itens[0]]
+    for separador, pedaco in zip(itens[1::2], itens[2::2], strict=True):
+        palavras = [p for p in pedaco.split() if p.upper().strip(".") not in _MARCA_DE_FIRMA]
+        junto = pedacos[-1] + separador + pedaco
+        e_de_um_nome = len(palavras) == 1 and _nome_do_pedaco(pedacos[-1]) and _nome_do_pedaco(junto)
+        if separador.strip() in ("e", "E") and e_de_um_nome:
+            pedacos[-1] = junto
+        else:
+            pedacos.append(pedaco)
+    return [nome for pedaco in pedacos if (nome := _nome_do_pedaco(pedaco))]
+
+
 def _nome_do_pedaco(pedaco: str) -> str | None:
     """O nome de pessoa no começo de ``pedaco``, até a primeira palavra que não é de nome."""
     pedaco = pedaco.strip()
@@ -872,9 +1019,10 @@ def _inicio_do_nome(pedaco: str) -> str:
     for palavra in achado.group(0).split():
         if _fora_do_nome(palavra, inicio=not palavras):
             break
-        palavras.append(palavra)
         if len(palavra) > 2 and palavra.endswith("."):  # fim da frase ou abreviação ("Serv. da Sec.")
+            palavras.append(palavra.rstrip("."))
             break
+        palavras.append(palavra)
     while palavras and re.fullmatch(_CONECTIVO, palavras[-1], re.I):
         palavras.pop()
     return " ".join(palavras)
@@ -893,27 +1041,44 @@ def nomes_por_rotulo(texto: str) -> Nomes:
     partes: list[str] = []
     representantes: list[str] = []
     for indice, rotulo in enumerate(rotulos):
-        fim = rotulos[indice + 1].start() if indice + 1 < len(rotulos) else len(legivel)
-        trecho = _linhas_de_nomes(legivel[rotulo.end() : min(fim, rotulo.end() + 400)].lstrip(" \t\n\r["))
+        fim = rotulos[indice + 1].inicio if indice + 1 < len(rotulos) else len(legivel)
+        fim = min(fim, rotulo.fim + 400, rotulo.limite or fim)
+        trecho = _linhas_de_nomes(legivel[rotulo.fim : fim].lstrip(" \t\n\r["))
         corte = _FIM_DO_TRECHO.search(trecho)
         trecho = trecho[: corte.start()] if corte else trecho
-        destino = representantes if rotulo.group("representante") else partes
-        destino.extend(nome for pedaco in _ENTRE_NOMES.split(trecho) if (nome := _nome_do_pedaco(pedaco)))
+        destino = representantes if rotulo.representante else partes
+        destino.extend(_nomes_da_lista(trecho))
     for verbo in _VERBO_DA_PARTE.finditer(legivel):
         # Só a frase antes do verbo, até 200 letras: "Vistos. FULANA e BELTRANO ajuizaram" dá "FULANA e BELTRANO".
         trecho = re.split(r"[\n.;:]", legivel[max(0, verbo.start() - 200) : verbo.start()])[-1]
-        partes.extend(nome for pedaco in _ENTRE_NOMES.split(trecho) if (nome := _nome_do_pedaco(pedaco)))
+        partes.extend(_nomes_da_lista(trecho))
     return partes, representantes
 
 
+# O número do item de uma lista: "1. FULANA", "2 .   BELTRANO" (o PJe da Justiça do Trabalho).
+_ITEM_DE_LISTA = re.compile(r"^[ \t]*\d{1,2}[ \t]*[.)][ \t]+")
+
+
 def _linhas_de_nomes(trecho: str) -> str:
-    """A primeira linha de ``trecho`` e as seguintes que começam por nome ("Agravado(s): FULANO", "BELTRANO")."""
+    """A primeira linha de ``trecho`` e as seguintes que começam por nome ("Agravado(s): FULANO", "BELTRANO").
+
+    Na lista numerada ("1. FULANA", "2. BELTRANO"), o número sai, e a linha em branco antes do item não encerra a
+    lista; fora dela, encerra.
+    """
     linhas = trecho.split("\n")
-    fica = [linhas[0]]
+    fica = [_ITEM_DE_LISTA.sub("", linhas[0], count=1)]
+    em_branco = False
     for linha in linhas[1:]:
-        if not linha.strip() or _nome_do_pedaco(_ENTRE_NOMES.split(linha.strip())[0]) is None:
+        if not linha.strip():
+            em_branco = True
+            continue
+        nomes = _ITEM_DE_LISTA.sub("", linha, count=1)
+        if em_branco and nomes == linha:
             break
-        fica.append(linha)
+        if _nome_do_pedaco(_ENTRE_NOMES.split(nomes.strip())[0]) is None:
+            break
+        fica.append(nomes)
+        em_branco = False
     return " ; ".join(fica)
 
 
@@ -1490,24 +1655,74 @@ def _pessoas(partes: Iterable[str], representantes: Iterable[str]) -> list[str]:
     return sorted({nome.strip() for nome in (*partes, *representantes) if not fica_no_sample(nome)})
 
 
-def pseudonimizar_lote(
+_HASH = re.compile(r"[0-9a-f]{64}")
+
+
+def hash_do_nome(nome: str) -> str:
+    """O SHA-256 do nome normalizado: sem acento, em minúsculas e com um espaço entre as palavras.
+
+    É como o script de captura cita o nome que o extrator não acha (``partes_hash=``), sem pôr o nome no repositório:
+    ``python -m tests.fixtures.capture._pseudonimizar --hash "NOME"`` o imprime.
+    """
+    return hashlib.sha256(" ".join(sem_acento(nome).casefold().split()).encode()).hexdigest()
+
+
+# Uma palavra de nome e uma sequência delas, só com espaço entre as palavras.
+_PALAVRA = r"[^\W\d_]+(?:['’-][^\W\d_]+)*"
+_SEQUENCIA_DE_PALAVRAS = re.compile(rf"{_PALAVRA}(?:\s+{_PALAVRA})*")
+# Palavras do nome mais longo que se procura pelo hash.
+_PALAVRAS_DO_HASH = 10
+
+
+def nomes_pelo_hash(hashes: Iterable[str], textos: Iterable[str]) -> list[str]:
+    """Os nomes dos ``textos`` cujo :func:`hash_do_nome` está em ``hashes``, como aparecem no texto.
+
+    Cada sequência de até dez palavras seguidas é candidata, também a quebrada em linhas, em qualquer string do JSON
+    (a da lista e a do metadado da busca, que o extrator não lê) e no texto do HTML.
+    """
+    procurados = set(hashes)
+    if not procurados:
+        return []
+    achados: dict[str, None] = {}
+    for texto in textos:
+        for sequencia in _SEQUENCIA_DE_PALAVRAS.finditer(_texto_legivel(texto, todas=True)):
+            palavras = sequencia.group(0).split()
+            for inicio in range(len(palavras)):
+                for fim in range(inicio + 1, min(inicio + _PALAVRAS_DO_HASH, len(palavras)) + 1):
+                    nome = " ".join(palavras[inicio:fim])
+                    if hash_do_nome(nome) in procurados:
+                        achados[nome] = None
+    return list(achados)
+
+
+def pseudonimizar_lote(  # noqa: PLR0913 - as opções do CLI e dos blocos, cada uma com o seu nome
     arquivos: dict[Path, bytes],
     ignorar: Iterable[str] = (),
     partes: Iterable[str] = (),
     representantes: Iterable[str] = (),
+    partes_hash: Iterable[str] = (),
+    representantes_hash: Iterable[str] = (),
 ) -> dict[Path, bytes]:
     """Os arquivos de um processo com os nomes trocados, achados em qualquer um deles.
 
     ``ignorar`` são palavras dos nomes que o arquivo usa em outro sentido (a
     cidade da comarca, o sobrenome de um juiz) e que a conferência de sobras
     deixa passar. ``partes`` e ``representantes`` são nomes que o extrator não
-    acha (o advogado citado com outra grafia no texto livre), trocados também.
+    acha (o advogado citado com outra grafia no texto livre), trocados também;
+    ``partes_hash`` e ``representantes_hash``, os mesmos pelo :func:`hash_do_nome`,
+    como os scripts de captura os passam.
     O HTML em Base64 das strings dos samples JSON entra decodificado em cada passo.
 
     Raises:
         RuntimeError: Sobrou em algum arquivo uma palavra de nome trocado, ou
             um nome real que o extrator acha; nada é devolvido.
+        ValueError: Um valor de ``partes_hash`` ou ``representantes_hash``
+            não tem a forma de :func:`hash_do_nome` (64 hexadecimais).
     """
+    partes_hash, representantes_hash = tuple(partes_hash), tuple(representantes_hash)
+    if invalidos := [valor for valor in (*partes_hash, *representantes_hash) if not _HASH.fullmatch(valor)]:
+        # O valor não entra na mensagem: o erro mais provável é o nome escrito no lugar do hash.
+        raise ValueError(f"{len(invalidos)} valor(es) de partes_hash/representantes_hash sem a forma do hash_do_nome")
     pseudonimizar = Pseudonimizador()
     # O nome que fica (ente, empresa) é neutro: "AMORIM & AMORIM LTDA" não é sobra de "Fulano Amorim".
     mantidos: list[str] = []
@@ -1527,7 +1742,8 @@ def pseudonimizar_lote(
     # vários processos, e nos outros não tomaria número nem viraria palavra a conferir.
     textos = [texto for separado in separados.values() for texto in separado.textos]
     pseudonimizar.adicionar(
-        [nome for nome in partes if _no_lote(nome, textos)], [nome for nome in representantes if _no_lote(nome, textos)]
+        [nome for nome in partes if _no_lote(nome, textos)] + nomes_pelo_hash(partes_hash, textos),
+        [nome for nome in representantes if _no_lote(nome, textos)] + nomes_pelo_hash(representantes_hash, textos),
     )
     saida: dict[Path, bytes] = {}
     for caminho, conteudo in arquivos.items():
@@ -1659,8 +1875,8 @@ def pdf_ficticio(original: bytes) -> bytes:
 class _Bloco:
     """Arquivos guardados até o fim de um bloco; ``pseudonimiza`` diz se o bloco os troca ao sair.
 
-    ``opcoes`` são as de :func:`pseudonimizar_lote` (``ignorar``, ``partes``,
-    ``representantes``): as do próprio bloco somadas às dos blocos de fora.
+    ``opcoes`` são as de :func:`pseudonimizar_lote` (``ignorar``, ``partes_hash``,
+    ``representantes_hash``): as do próprio bloco somadas às dos blocos de fora.
     """
 
     pseudonimiza: bool
@@ -1680,13 +1896,15 @@ def _opcoes_em_vigor() -> dict[str, tuple[str, ...]]:
 
 @contextmanager
 def _bloco(
-    *, pseudonimiza: bool, ignorar: Iterable[str], partes: Iterable[str], representantes: Iterable[str]
+    *, pseudonimiza: bool, ignorar: Iterable[str], partes_hash: Iterable[str], representantes_hash: Iterable[str]
 ) -> Generator[None, None, None]:
     de_fora = _opcoes_em_vigor()
     opcoes = {
-        # Um nome só, passado sem a tupla, não vira uma letra por item.
+        # Um valor só, passado sem a tupla, não vira uma letra por item.
         chave: (*de_fora.get(chave, ()), *((valores,) if isinstance(valores, str) else valores))
-        for chave, valores in (("ignorar", ignorar), ("partes", partes), ("representantes", representantes))
+        for chave, valores in (
+            ("ignorar", ignorar), ("partes_hash", partes_hash), ("representantes_hash", representantes_hash)
+        )
     }
     bloco = _Bloco(pseudonimiza=pseudonimiza, opcoes=opcoes)
     _BLOCOS.append(bloco)
@@ -1699,7 +1917,7 @@ def _bloco(
 
 @contextmanager
 def lote_pseudonimizado(
-    ignorar: Iterable[str] = (), partes: Iterable[str] = (), representantes: Iterable[str] = ()
+    ignorar: Iterable[str] = (), partes_hash: Iterable[str] = (), representantes_hash: Iterable[str] = ()
 ) -> Generator[None, None, None]:
     """Junta o que ``dump`` gravaria no bloco e grava tudo pseudonimizado ao sair.
 
@@ -1707,18 +1925,19 @@ def lote_pseudonimizado(
     tabela de partes; por isso a troca vale para o lote inteiro. Se o bloco ou
     a conferência falham, nada é gravado. Serve também de decorador.
 
-    As opções são as do CLI (``--ignorar``, ``--parte``, ``--representante``)
-    e valem também para os blocos abertos dentro deste, que as somam às suas:
-    o script pode envolver num bloco com opções a função de captura que abre
-    os lotes por conta própria.
+    As opções são as do CLI (``--ignorar``, ``--parte``, ``--representante``),
+    com o nome que o extrator não acha pelo hash (:func:`hash_do_nome`), para o
+    script commitado não guardar o nome. Valem também para os blocos abertos
+    dentro deste, que as somam às suas: o script pode envolver num bloco com
+    opções a função de captura que abre os lotes por conta própria.
     """
-    with _bloco(pseudonimiza=True, ignorar=ignorar, partes=partes, representantes=representantes):
+    with _bloco(pseudonimiza=True, ignorar=ignorar, partes_hash=partes_hash, representantes_hash=representantes_hash):
         yield
 
 
 @contextmanager
 def gravacao_conjunta(
-    ignorar: Iterable[str] = (), partes: Iterable[str] = (), representantes: Iterable[str] = ()
+    ignorar: Iterable[str] = (), partes_hash: Iterable[str] = (), representantes_hash: Iterable[str] = ()
 ) -> Generator[None, None, None]:
     """Grava ao sair, e só se nada falhar, os arquivos já pseudonimizados no bloco.
 
@@ -1726,7 +1945,7 @@ def gravacao_conjunta(
     sozinho), sem trocar os nomes de um no outro. As opções passam aos lotes
     de dentro, como em :func:`lote_pseudonimizado`.
     """
-    with _bloco(pseudonimiza=False, ignorar=ignorar, partes=partes, representantes=representantes):
+    with _bloco(pseudonimiza=False, ignorar=ignorar, partes_hash=partes_hash, representantes_hash=representantes_hash):
         yield
 
 
@@ -1780,11 +1999,20 @@ def main(argv: list[str] | None = None) -> None:
     """Pseudonimiza no lugar samples já gravados de um mesmo processo."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     parser = argparse.ArgumentParser(description=main.__doc__)
-    parser.add_argument("arquivos", nargs="+", type=Path)
+    parser.add_argument("arquivos", nargs="*", type=Path)
     parser.add_argument("--ignorar", action="append", default=[], help="palavra de nome usada em outro sentido")
     parser.add_argument("--parte", action="append", default=[], help="nome de parte que o extrator não acha")
     parser.add_argument("--representante", action="append", default=[], help="idem, de representante")
+    parser.add_argument(
+        "--hash", action="append", default=[], help="imprime o hash do nome, para o partes_hash= do script de captura"
+    )
     args = parser.parse_args(argv)
+    if not args.arquivos and not args.hash:
+        parser.error("passe os arquivos a pseudonimizar ou --hash NOME")
+    for nome in args.hash:
+        print(hash_do_nome(nome))  # noqa: T201 - a saída do comando
+    if not args.arquivos:
+        return
     lote = {caminho: caminho.read_bytes() for caminho in args.arquivos}
     for caminho, conteudo in pseudonimizar_lote(lote, args.ignorar, args.parte, args.representante).items():
         if conteudo != lote[caminho]:

@@ -15,6 +15,9 @@ As opções do CLI do `_pseudonimizar`
 (`--ignorar`, `--parte`, `--representante`) entram na captura pelo
 `lote_pseudonimizado` ou pela `gravacao_conjunta` de fora, que passam aos
 lotes de dentro, e, no acórdão do eSAJ, pelo `CasoDeAcordao` de cada caso.
+O nome que o extrator não acha entra no script pelo hash (`partes_hash=`,
+`representantes_hash=`), e nunca escrito: o script é commitado. O hash sai de
+`python -m tests.fixtures.capture._pseudonimizar --hash "NOME"`.
 
 ## Páginas de recusa e de erro
 
