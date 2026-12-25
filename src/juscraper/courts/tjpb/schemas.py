@@ -1,6 +1,7 @@
 """Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJPB."""
 from __future__ import annotations
 
+from datetime import date
 from typing import ClassVar, Literal
 
 from pydantic import Field
@@ -44,6 +45,7 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 class OutputCJSGTJPB(OutputCJSGBase):
     """Colunas de :meth:`TJPBScraper.cjsg`, tudo o que a busca do portal entrega."""
 
+    data_documento: date | None = None
     id_documento: str | None = None
 
 

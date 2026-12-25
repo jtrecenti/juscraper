@@ -1,7 +1,7 @@
 """Testes granulares para ``juscraper.courts.tjmg.download``.
 
 Cobrem os helpers privados do modulo (``_build_params``,
-``_extract_total``, ``_fetch_page``, ``resolver_captcha``, ``_jsessionid``) isoladamente.
+``_extract_total``, ``_fetch_page``, ``resolver_captcha``, ``jsessionid``) isoladamente.
 A intencao e detectar drift de assinatura/comportamento mesmo sem
 promove-los a publicos: testes podem importar privados com ``_`` e o
 projeto ja segue esse padrao (ver ``tests/jusbr/test_download_granular.py``
@@ -30,8 +30,8 @@ from juscraper.courts.tjmg.download import (
     _build_params,
     _extract_total,
     _fetch_page,
-    _fetch_page_revalidating,
-    _jsessionid,
+    fetch_page_revalidating,
+    jsessionid,
 )
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import load_sample_bytes, query_param_subset_matcher, resposta_falsa
@@ -249,7 +249,7 @@ class TestFetchPage:
 
 
 # ---------------------------------------------------------------------------
-# resolver_captcha e _jsessionid
+# resolver_captcha e jsessionid
 # ---------------------------------------------------------------------------
 
 
@@ -296,7 +296,7 @@ def test_jsessionid_le_o_cookie_do_www5_quando_a_sessao_tem_o_do_www4():
     session.cookies.set("JSESSIONID", "WWW4", domain="www4.tjmg.jus.br", path="/juridico/sf")
     session.cookies.set("JSESSIONID", "WWW5", domain="www5.tjmg.jus.br", path="/jurisprudencia")
 
-    assert _jsessionid(session) == "WWW5"
+    assert jsessionid(session) == "WWW5"
 
 
 def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(txtcaptcha_falso):
@@ -315,7 +315,7 @@ def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(txtcaptcha_falso):
 
 
 # ---------------------------------------------------------------------------
-# _fetch_page_revalidating
+# fetch_page_revalidating
 # ---------------------------------------------------------------------------
 
 
@@ -330,7 +330,7 @@ def test_revalidacao_com_captcha_falho_levanta_captcha_esgotado(mocker):
         return MagicMock(text=load_sample_bytes("tjmg", "cjsg/form_acordao.html").decode("iso-8859-1"))
 
     with pytest.raises(CaptchaEsgotadoError, match="after 3 attempts") as erro:
-        _fetch_page_revalidating(request_fn, requests.Session(), {"numeroRegistro": "11"})
+        fetch_page_revalidating(request_fn, requests.Session(), {"numeroRegistro": "11"})
 
     assert isinstance(erro.value.__context__, requests.HTTPError)
     assert motivo_falha_ou_inesperada(erro.value) == MOTIVO_CAPTCHA_ESGOTADO

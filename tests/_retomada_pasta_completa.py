@@ -63,6 +63,7 @@ from tests.tjba import _acordao_contract as tjba_acordao
 from tests.tjgo import _acordao_contract as tjgo_acordao
 from tests.tjgo._helpers import responder as tjgo_responder
 from tests.tjmg import _acordao_contract as tjmg_acordao
+from tests.tjmg import _decisoes_contract as tjmg_decisoes
 from tests.tjmg._cjsg_auto_chunk_contract import HOJE, TETO
 from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
 from tests.tjmg._helpers import MULTI as TJMG_MULTI
@@ -159,6 +160,15 @@ def _tjmg_baixar_acordaos(_mocker) -> Chamada:
     # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
     return lambda pasta: jus.scraper("tjmg", sleep_time=0).baixar_acordaos(
         cjsg, pasta.parent / "destino", retomada=pasta
+    )
+
+
+def _tjmg_baixar_sentencas(_mocker) -> Chamada:
+    tjmg_decisoes.registrar_arquivo(tjmg_decisoes.ID_SENTENCA)
+    cjpg = pd.DataFrame({"processo": ["p0"], "id_sentenca": [tjmg_decisoes.ID_SENTENCA]})
+    # O destino fica fora da pasta, como no baixar_acordaos.
+    return lambda pasta: jus.scraper("tjmg", sleep_time=0).baixar_sentencas(
+        cjpg, pasta.parent / "destino", retomada=pasta
     )
 
 
@@ -260,6 +270,7 @@ DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("stm", "baixar_inteiros_teores"): _stm_baixar_inteiros_teores,
     ("tjgo", "baixar_acordaos"): _tjgo_baixar_acordaos,
     ("tjmg", "baixar_acordaos"): _tjmg_baixar_acordaos,
+    ("tjmg", "baixar_sentencas"): _tjmg_baixar_sentencas,
     ("tjpb", "baixar_acordaos"): _tjpb_baixar_acordaos,
     ("tjpi", "baixar_acordaos"): _tjpi_baixar_acordaos,
     ("tjrj", "baixar_acordaos"): _tjrj_baixar_acordaos,
@@ -596,12 +607,22 @@ def _datajud(_mocker) -> Chamada:
     )
 
 
+def _tjmg_cjpg(_mocker) -> Chamada:
+    add_form()
+    add_captcha()
+    add_dwr()
+    tjmg_decisoes.add_pagina("sentencas", 1, "cjpg/sentencas_page_01.html")
+    tjmg_decisoes.add_pagina("sentencas", 2, "cjpg/sentencas_page_02.html")
+    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjpg("dano moral", retomada=pasta)
+
+
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cjsg"): _trf3,
     ("tjrr", "cjsg"): _tjrr,
     ("tjgo", "cjsg"): _tjgo,
     ("tjrj", "cjsg"): _tjrj,
     ("tjmg", "cjsg"): _tjmg,
+    ("tjmg", "cjpg"): _tjmg_cjpg,
     ("tjmg", "vinculos"): _tjmg_vinculos,
     **{(sigla, "cjsg"): _portal_de_uma_url(sigla) for sigla in portais.PORTAIS},
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},

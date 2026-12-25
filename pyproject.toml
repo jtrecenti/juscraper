@@ -93,6 +93,8 @@ dev = [
     "types-tqdm>=4.67",
     "pre-commit>=3.0.0",
     "nbmake>=1.5.0",
+    # Confere o formato dos notebooks do site (tests/test_limpar_notebooks.py).
+    "nbformat>=5.10",
     "pytest-xdist>=3.0.0",
     "pytest-timeout>=2.3.0",
     "lizard==1.23.0",

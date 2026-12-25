@@ -20,7 +20,7 @@ import requests
 
 from ...core.download import baixar_com_extensao
 from ...core.http import RequestPolicy
-from ...utils.lote import baixar_em_lote
+from ...utils.lote import baixar_em_lote, recusar_monocratica
 from ...utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
@@ -33,7 +33,6 @@ from .acordao import (
     extensao_do_documento,
     numero_da_linha,
     publicacao_da_linha,
-    recusar_monocratica,
     url_do_documento,
 )
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager, nota_sem_tls
@@ -340,8 +339,11 @@ class TRF3Scraper(PJeAPIScraper):
 
         return baixar_em_lote(
             inp.cjsg,
+            # O processo da monocrática pode ter acórdão publicado no mesmo dia, e ele não é a decisão da linha.
             recusar_monocratica(
-                lambda linha: self.baixar_acordao(linha.processo, linha.data_publicacao, inp.diretorio)
+                lambda linha: self.baixar_acordao(linha.processo, linha.data_publicacao, inp.diretorio),
+                "TRF3",
+                lambda base: base.startswith("monocraticas"),
             ),
             LOTE_ACORDAOS,
             Chamada("TRF3", "TRF3Scraper.baixar_acordaos"),

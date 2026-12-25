@@ -142,7 +142,8 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 | Tribunal e método | O que o portal exige |
 |---|---|
 | `cjpg` do TJSP e do TJMS | um de `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` ou uma data de julgamento |
-| `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam) |
+| `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam); com `base` diferente de `"acordaos"`, `pesquisa` |
+| `cjpg` do TJMG | `pesquisa` |
 | `cjsg` do TJPE | `pesquisa`, `relator`, `classe`, `assunto` ou uma data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam: sem um critério, a busca devolve o acervo inteiro) |
 | `cjsg` do TJPI | `pesquisa` (os filtros não bastam) |
 | `cjsg` do TJRJ | `pesquisa` |
@@ -255,6 +256,10 @@ categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
+- No `cjpg` do TJMG e no `cjsg` dele com `base` diferente de `"acordaos"`, o
+  portal aceita um código só por filtro, e um mesmo juiz pode ter mais de um.
+  Esse nome levanta `ValueError` com as opções, e o código entre parênteses
+  escolhe uma: `"FULANO (123)"`.
 - O nome que não está entre as opções levanta `ValueError` (ou
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
@@ -1603,10 +1608,11 @@ baixada. A data usada muda por portal:
 - data de julgamento no TJPA e no TJRO;
 - data de disponibilização no ComunicaCNJ;
 - data de juntada (`data_juntada`) no Falcão;
-- no TJPB, a data que o servidor filtra em `data_julgamento_*`, uma data
-  interna de liberação, e não o `dt_ementa` de cada linha. Assim, uma janela
-  pode devolver linhas cuja `data_julgamento` cai fora dela. O `cjsg` ainda
-  aplica o seu filtro local em `data_julgamento` quando você passa datas.
+- no TJPB, a data que o servidor filtra em `data_julgamento_*`: a da coluna
+  `data_julgamento` na busca com termo e a do documento, que a busca não traz,
+  na busca sem termo, que é dividida em dias mesmo abaixo do teto, para trazer
+  essa data em `data_documento` (veja
+  [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.md)).
 
 A divisão segue a contagem que o portal informa, e por isso não é preciso
 adivinhar o tamanho das janelas.
@@ -1624,8 +1630,9 @@ adivinhar o tamanho das janelas.
 A primeira página de cada janela faz a contagem e, quando a janela cabe no
 teto, é também a primeira página de resultados. Assim, uma janela dividida
 custa um pedido que só conta. Uma busca que cabe no teto é enviada
-exatamente como antes. Uma pasta de `retomada` registra a regra de corte
-com que começou: uma pasta dividida antes do corte proporcional (dezembro
+exatamente como antes, salvo a do TJPB com data e sem termo, feita um dia por
+vez ou com um pedido a mais por decisão, o que custar menos. Uma pasta de
+`retomada` registra a regra de corte com que começou: uma pasta dividida antes do corte proporcional (dezembro
 de 2026) continua partindo ao meio, e por isso retoma com as mesmas janelas
 e não pede de novo o que já tem.
 
@@ -1814,7 +1821,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   páginas compartilhado ou pela divisão por data: o `cjsg` e o
   `listar_processos` do STM; o `cjsg` do TJBA, TJDFT, TJES, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO e
-  TRF3; o `cjpg` do TJES e do TJTO; o `listar_sessoes` do STM; o
+  TRF3; o `cjpg` do TJES, do TJMG e do TJTO; o `listar_sessoes` do STM; o
   `listar_comunicacoes` do ComunicaCNJ; e o `listar_decisoes` e o
   `listar_decisoes_download` do Falcão.
   - Funciona também na família eSAJ (`cjsg` do TJSP, TJAC, TJAL, TJAM, TJCE
@@ -1970,6 +1977,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
+  - `baixar_sentencas` do TJMG;
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
     do TJRJ, do TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
@@ -2004,7 +2012,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
+    e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
     do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
@@ -2405,6 +2413,14 @@ O TJMS tem o mesmo `cjpg`, com os mesmos filtros e colunas, e os mesmos
 `listar_varas` e `grau="1"` em `listar_classes` e `listar_assuntos` existem
 nos dois tribunais, que compartilham o formulário do `cjpg`.
 
+**Sentenças do TJMG.** O portal não mostra o texto na busca: o `inteiro_teor`
+do `cjpg` sai vazio, e o arquivo vem à parte, em PDF ou em HTML, conforme o
+sistema de origem. `baixar_sentenca(id_sentenca)` e `baixar_sentencas(df)`
+usam a coluna `id_sentenca` do `cjpg`, com as mesmas `caminho_sentenca` e
+`motivo_falha`. O arquivo vai para `<diretorio>/sentencas/<id_sentenca>.pdf`
+(ou `.html`), num pedido só e sem captcha. Parte das sentenças antigas não abre
+nem no navegador e sai com `nao_pdf`.
+
 ## Funções de normalização
 
 O módulo `juscraper.utils.params` traz funções de normalização usadas por
@@ -2441,7 +2457,7 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
+  tribunais do eSAJ, `baixar_sentencas` no TJMG, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
   no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;
 - os métodos em lote do JusBR e do PDPJ.
 
@@ -2509,8 +2525,8 @@ erro, qualquer que seja o método:
 | `json_invalido` | A resposta não é o JSON esperado. |
 | `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam. |
 | `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. |
-| `nao_pdf` | O endereço do PDF respondeu com outra coisa; nada foi gravado. |
-| `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). |
+| `nao_pdf` | O endereço do arquivo respondeu com outra coisa; nada foi gravado. |
+| `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). No `baixar_acordaos` do TJMG, a linha das monocráticas e da Vice-Presidência, cujo texto já veio na busca. |
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |
