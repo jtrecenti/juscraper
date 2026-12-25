@@ -10,12 +10,13 @@ Raspador do Tribunal de Justiça de Minas Gerais.
 
 A busca de jurisprudência pede um captcha de 5 dígitos, que o raspador
 resolve com o [txtcaptcha](https://github.com/jtrecenti/txtcaptcha)
-uma vez por sessão; o `cposg` pede o mesmo captcha em parte do dia.
-Quando a validação expira (HTTP 401), o raspador resolve de novo e repete
-o pedido. O `baixar_acordaos` e o `baixar_sentencas` não pedem captcha. Os perfis HTTP
-`"cjsg"`, `"cposg"` e `"acordao"` repetem a requisição em
-timeout, conexão derrubada e status 403, 429 e 5xx, que os portais dão de
-forma intermitente (#440); ajuste-os com `politica=`.
+uma vez por busca; o `cposg` pede o mesmo captcha em parte do dia.
+Quando a validação expira (HTTP 401, depois de 15 páginas de resultado), o
+raspador resolve de novo e repete o pedido. O `baixar_acordaos` e o
+`baixar_sentencas` não pedem captcha. Os perfis HTTP `"cjsg"`,
+`"cposg"` e `"acordao"` repetem a requisição em timeout, conexão
+derrubada e status 403, 429 e 5xx, que os portais dão de forma
+intermitente (#440); ajuste-os com `politica=`.
 
 #### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cposg': <function padronizar_cposg>}*
 
@@ -96,7 +97,8 @@ filtro; o nome de juiz com mais de um código no formulário levanta
 entre as páginas e muda o total durante a busca: a coleta vai até a
 página vazia, tira os repetidos e avisa que pode faltar decisão. A
 página de 10 resultados (o padrão) recuperou mais documentos que a de
-50. A busca das turmas no PJe diferencia o acento do termo, ao
+50. Nenhuma delas tem o teto de 5.000 dos acórdãos, e `auto_chunk=False`
+é recusado. A busca das turmas no PJe diferencia o acento do termo, ao
 contrário das outras.
 
 `orgao_julgador`, `relator`, `classe` e `assunto` seguem a regra
@@ -613,7 +615,7 @@ Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou 
 Só nas turmas recursais: nome como no formulário, como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f226f34fce0>
+  - **func** = <function \_sem_branco at 0x7fc29ec27ce0>
 
 #### *field* pesquisar_por *: Literal['ementa', 'acordao']* *= 'ementa'*
 
@@ -630,7 +632,7 @@ Só nas turmas recursais: nome como no formulário, como `Uberlândia`.
 Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um. Nas turmas recursais, um só, da `comarca` informada; as outras bases não o têm.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f226fef1760>
+  - **func** = <function \_sem_item_vazio at 0x7fc29f7c9760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -638,7 +640,7 @@ Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer
 Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele. Fora dos acórdãos, um só, e o nome com mais de uma opção é recusado.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f226fef1760>
+  - **func** = <function \_sem_item_vazio at 0x7fc29f7c9760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -646,7 +648,7 @@ Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `New
 Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f226fef1760>
+  - **func** = <function \_sem_item_vazio at 0x7fc29f7c9760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -654,7 +656,7 @@ Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f226fef1760>
+  - **func** = <function \_sem_item_vazio at 0x7fc29f7c9760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -706,21 +708,21 @@ Filtros de `TJMGScraper.cjpg()`; as duas datas filtram a publicação, a única 
 Nome como no formulário, como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f226f34fce0>
+  - **func** = <function \_sem_branco at 0x7fc29ec27ce0>
 
 #### *field* orgao_julgador *: UmNome* *= None*
 
 Nome da vara como no formulário, depois de escolhida a `comarca`, que ele exige.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f226f34fce0>
+  - **func** = <function \_sem_branco at 0x7fc29ec27ce0>
 
 #### *field* relator *: UmNome* *= None*
 
 Nome do juiz como no formulário ou na coluna `relator`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f226f34fce0>
+  - **func** = <function \_sem_branco at 0x7fc29ec27ce0>
 
 #### model_post_init(context, `/`)
 
@@ -766,7 +768,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f226fd30400>
+  - **item** = <function \_sem_celula_vazia at 0x7fc29f608400>
   - **digitos** = (17, 20)
   - **na_lista** = False
 
@@ -794,7 +796,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f226fd30400>
+  - **item** = <function \_sem_celula_vazia at 0x7fc29f608400>
   - **digitos** = (20,)
   - **na_lista** = False
 

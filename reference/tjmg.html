@@ -470,12 +470,13 @@
 <p>Raspador do Tribunal de Justiça de Minas Gerais.</p>
 <p>A busca de jurisprudência pede um captcha de 5 dígitos, que o raspador
 resolve com o <a class="reference external" href="https://github.com/jtrecenti/txtcaptcha">txtcaptcha</a>
-uma vez por sessão; o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> pede o mesmo captcha em parte do dia.
-Quando a validação expira (HTTP 401), o raspador resolve de novo e repete
-o pedido. O <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> e o <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> não pedem captcha. Os perfis HTTP
-<code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cposg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> repetem a requisição em
-timeout, conexão derrubada e status 403, 429 e 5xx, que os portais dão de
-forma intermitente (#440); ajuste-os com <code class="docutils literal notranslate"><span class="pre">politica=</span></code>.</p>
+uma vez por busca; o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> pede o mesmo captcha em parte do dia.
+Quando a validação expira (HTTP 401, depois de 15 páginas de resultado), o
+raspador resolve de novo e repete o pedido. O <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> e o
+<code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> não pedem captcha. Os perfis HTTP <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;cposg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> repetem a requisição em timeout, conexão
+derrubada e status 403, 429 e 5xx, que os portais dão de forma
+intermitente (#440); ajuste-os com <code class="docutils literal notranslate"><span class="pre">politica=</span></code>.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.PADRAO_DA_CONSULTA">
 <span class="sig-name descname"><span class="pre">PADRAO_DA_CONSULTA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Padronizar</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cposg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cposg&gt;}</span></span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.PADRAO_DA_CONSULTA" title="Link para esta definição">¶</a></dt>
@@ -592,7 +593,8 @@ filtro; o nome de juiz com mais de um código no formulário levanta
 entre as páginas e muda o total durante a busca: a coleta vai até a
 página vazia, tira os repetidos e avisa que pode faltar decisão. A
 página de 10 resultados (o padrão) recuperou mais documentos que a de
-50. A busca das turmas no PJe diferencia o acento do termo, ao
+50. Nenhuma delas tem o teto de 5.000 dos acórdãos, e <code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code>
+é recusado. A busca das turmas no PJe diferencia o acento do termo, ao
 contrário das outras.</p>
 <p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> seguem a regra
 dos <a class="reference external" href="../api-conventions.html#filtros-pelo-nome-da-opcao">filtros pelo nome da opção</a>,
@@ -1247,7 +1249,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7f6739b36160&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7fac6bb42200&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1277,7 +1279,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f673a60b2e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac6c6172e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1291,7 +1293,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f673a60b2e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac6c6172e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1305,7 +1307,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f673a60b2e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac6c6172e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1319,7 +1321,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f673a60b2e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac6c6172e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1395,7 +1397,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7f6739b36160&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7fac6bb42200&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1408,7 +1410,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7f6739b36160&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7fac6bb42200&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1421,7 +1423,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7f6739b36160&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7fac6bb42200&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1491,7 +1493,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f673a62e200&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fac6c63a200&gt;</p></li>
 <li><p><strong>digitos</strong> = (17, 20)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1533,7 +1535,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f673a62e200&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fac6c63a200&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

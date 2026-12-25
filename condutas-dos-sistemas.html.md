@@ -377,7 +377,7 @@ As decisões do PJe, o sistema atual, quase nunca vêm em dobro. É um dia por a
 
 **O que os sistemas fazem.** No TJPA, a página pedida além das 10.000 decisões que o portal entrega devolve a última página de novo; abaixo desse teto, a página além do total vem vazia (22/12/2026). No TJRR, o portal ignorava o número da página e devolvia sempre a primeira. O DataJud e o PDPJ às vezes devolvem o mesmo marcador de “próxima página” que receberam. No TJSP, a mesma página de movimentações volta com um marcador novo a cada pedido.
 
-Nas turmas recursais do TJMG, muitas páginas seguidas trazem as mesmas decisões, com a numeração da página certa (“Listando documentos de 11 até 20”), e o total anunciado cresce de uma página para outra. Em 25/12/2026, “dano moral” publicado de março a junho de 2023 teve 28 páginas até a primeira vazia, com 15 documentos diferentes.
+Nas turmas recursais do TJMG, muitas páginas seguidas trazem as mesmas decisões, com a numeração da página certa (“Listando documentos de 11 até 20”), e o total anunciado cresce de uma página para outra. Em 25/12/2026, “dano moral” publicado de março a junho de 2023 teve 28 páginas até a primeira vazia, com 15 documentos diferentes. O tamanho da página muda o que se recupera: a de 10 resultados trouxe mais documentos que a de 50.
 
 **Por que passa despercebido.** Cada página é válida.
 
