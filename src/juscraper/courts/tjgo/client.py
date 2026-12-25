@@ -108,6 +108,14 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         O formulário filtra só pela data de publicação (``data_publicacao_*``);
         a data que a página mostra é a do julgamento.
 
+        O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
+        todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
+        uma página sem nenhuma levanta ``PaginaInesperadaError``: colete o
+        período até 21/03/2021 e o que começa em 28/10/2022 em buscas
+        separadas. Fora dele, as páginas também trazem um pouco menos
+        decisões que o tamanho pedido, e a tabela fica menor que o total do
+        portal, sem aviso.
+
         Args:
             pesquisa: Termo de busca livre; aspas duplas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas.
