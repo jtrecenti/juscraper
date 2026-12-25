@@ -21,6 +21,7 @@ COBERTOS: dict[tuple[str, str], str] = {
     ("tjmg", "cposg"): _LOTE,
     ("trf1", "cpopg"): _LOTE,
     ("trf6", "cpopg"): _LOTE,
+    ("trf6", "vinculos"): "trf6/test_vinculos_contract.py::test_retomada_da_a_mesma_tabela_e_completa_nao_pede_nada",
     ("jusbr", "cpopg"): _LOTE,
     ("tjms", "baixar_acordaos"): _LOTE,
     ("pdpj", "documentos"): _LOTE,

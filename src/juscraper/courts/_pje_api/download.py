@@ -15,10 +15,10 @@ from typing import Any, TypeGuard
 
 import requests
 
-from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
+from ...core.anti_bot import BROWSER_HEADERS, conferir_desafio_cloudflare, guarda_akamai
 from ...core.corpo_json import exigir_json
 from ...core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
-from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import falha_vira_linha, motivo_falha_ou_inesperada
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
@@ -111,27 +111,10 @@ def documento_download_url(api_url: str, id_documento: str) -> str:
 def guarda_anti_bot(resp: requests.Response, tribunal: str) -> None:
     """Levanta :class:`BotChallengeBlockedError` no bloqueio do anti-bot da frente da API.
 
-    Reconhece o Akamai (TRF3) e o desafio do Cloudflare (2º grau do TRF1), pelo
-    cabeçalho ``cf-mitigated: challenge`` em qualquer status, inclusive 503.
+    Reconhece o Akamai (TRF3) e o desafio do Cloudflare (2º grau do TRF1).
     """
     guarda_akamai(resp, tribunal)
-    # Só a família _pje_api fala com o Cloudflare hoje; com um segundo portal, o
-    # predicado do cabeçalho sobe para o core, ao lado de core/anti_bot.py.
-    # Em 23/12/2026, o TRF1 desafiou o requests e não o curl_cffi, que o raspador
-    # já usa: a saída do desafio com o TLS de navegador não foi conferida.
-    if resp.headers.get("cf-mitigated") == "challenge":
-        ray_id = resp.headers.get("cf-ray")
-        mensagem = (
-            f"O Cloudflare do {tribunal} respondeu com um desafio (HTTP {resp.status_code}) em {resp.url}. "
-            "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
-            "Aguarde alguns minutos ou troque de IP antes de tentar de novo, o que pode não bastar "
-            "enquanto o Cloudflare desafiar essa conexão."
-        )
-        if ray_id:
-            mensagem += f" Ray ID: {ray_id}."
-        raise BotChallengeBlockedError(
-            tribunal, resp.url, reference=ray_id, bot_manager="Cloudflare", mensagem=mensagem
-        )
+    conferir_desafio_cloudflare(resp, tribunal)
 
 
 def _get_json(
@@ -243,11 +226,10 @@ def _paginacao(
     return contagem.n_pags, conferencia
 
 
-def _escolher_processo(app: AplicacaoPJe, busca: dict[str, Any], numero_processo: str) -> dict[str, Any] | None:
-    """Escolhe, entre os resultados da busca, o processo com o número pedido.
+def _processos_do_numero(app: AplicacaoPJe, busca: dict[str, Any], numero_processo: str) -> list[dict[str, Any]]:
+    """Os resultados da busca com o número pedido.
 
     Conferir o número evita aceitar outro processo se a busca ficar aproximada.
-    Com mais de um igual, fica o primeiro, com aviso no log.
 
     Raises:
         PaginaInesperadaError: Envelope sem a lista ``result``.
@@ -259,7 +241,16 @@ def _escolher_processo(app: AplicacaoPJe, busca: dict[str, Any], numero_processo
             tribunal=app.tribunal,
             etapa="busca",
         )
-    iguais = [item for item in resultados if item.get("numeroProcesso") == numero_processo]
+    return [item for item in resultados if item.get("numeroProcesso") == numero_processo]
+
+
+def _escolher_processo(app: AplicacaoPJe, busca: dict[str, Any], numero_processo: str) -> dict[str, Any] | None:
+    """O processo com o número pedido; com mais de um, o primeiro, com aviso no log.
+
+    Raises:
+        PaginaInesperadaError: Envelope sem a lista ``result``.
+    """
+    iguais = _processos_do_numero(app, busca, numero_processo)
     if len(iguais) > 1:
         app.logger.warning(
             "%s: a busca de %s devolveu %d processos com esse número; só o primeiro é consultado",
@@ -268,6 +259,42 @@ def _escolher_processo(app: AplicacaoPJe, busca: dict[str, Any], numero_processo
             len(iguais),
         )
     return iguais[0] if iguais else None
+
+
+def _baixar_dados(request_fn: RequestFn, app: AplicacaoPJe, item: dict[str, Any], numero: str) -> dict[str, Any]:
+    """``{"busca": item, "dados": envelope de /dados}`` de um resultado da busca.
+
+    Raises:
+        ValueError: ``idProcesso`` ausente ou inválido.
+    """
+    id_processo = item.get("idProcesso")
+    if not token_valido(id_processo):
+        raise ValueError(f"{app.tribunal}: idProcesso inválido na busca de {numero}: {id_processo!r}")
+    dados = _get_json(
+        request_fn, app, recurso_url(app.api_url, id_processo, "dados"), rota=f"/processo/{id_processo}"
+    )
+    return {"busca": item, "dados": dados}
+
+
+def baixar_dados_do_numero(
+    request_fn: RequestFn, app: AplicacaoPJe, numero_processo: str, *, sleep_time: float = 0.0
+) -> list[dict[str, Any]]:
+    """A busca do número e o ``/dados`` de cada processo que o tem, sem partes, movimentações nem documentos.
+
+    Devolve ``{"busca", "dados"}`` por processo, como em :func:`baixar_processo`; vazio se a busca não o achar.
+
+    Raises:
+        PaginaInesperadaError: Busca sem a lista ``result``.
+        ValueError: ``idProcesso`` ausente ou inválido.
+    """
+    intervalo = IntervaloEntrePedidos()
+    with intervalo.pedido(sleep_time):
+        busca = buscar_processo(request_fn, app, numero_processo)
+    brutos = []
+    for item in _processos_do_numero(app, busca, numero_processo):
+        with intervalo.pedido(sleep_time):
+            brutos.append(_baixar_dados(request_fn, app, item, numero_processo))
+    return brutos
 
 
 FALHAS_DOS_RECURSOS = "falhas_recursos"
@@ -297,13 +324,8 @@ def baixar_processo(
     item = _escolher_processo(app, busca, numero_processo)
     if item is None:
         return None
-    id_processo = item.get("idProcesso")
-    if not token_valido(id_processo):
-        raise ValueError(f"{app.tribunal}: idProcesso inválido na busca de {numero_processo}: {id_processo!r}")
-    bruto: dict[str, Any] = {"busca": item}
-    bruto["dados"] = _get_json(
-        request_fn, app, recurso_url(app.api_url, id_processo, "dados"), rota=f"/processo/{id_processo}"
-    )
+    bruto = _baixar_dados(request_fn, app, item, numero_processo)
+    id_processo = item["idProcesso"]
     for recurso in RECURSOS_PAGINADOS:
         try:
             bruto[recurso] = baixar_recurso_paginado(request_fn, app, id_processo, recurso, sleep_time=sleep_time)

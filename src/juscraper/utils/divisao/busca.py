@@ -186,11 +186,12 @@ class BuscaComTeto(Generic[_Pagina]):
             :attr:`JanelaDaColeta.anotada`.
         repassadas: Quantas vezes, no máximo, as páginas de uma janela são
             pedidas de novo quando o portal, sem ordem estável, entrega menos
-            decisões distintas que o total que informa (cada decisão repetida
-            toma o lugar de outra, que fica de fora; TJBA). Duas passadas
-            seguidas sem decisão nova encerram o repasse: o portal não serve o resto. ``0`` desliga.
-        aviso_do_repasse: A classe do ``UserWarning`` de quando o repasse termina com menos itens
-            distintos que o total (a do tribunal, para o filtro dos testes ao vivo). Com
+            decisões distintas que o total que informa (a decisão repetida em
+            outra página toma o lugar de uma que fica de fora; TJBA). A cópia
+            na mesma página conta para o total. Duas passadas seguidas sem
+            decisão nova encerram o repasse. ``0`` desliga.
+        aviso_do_repasse: A classe do ``UserWarning`` de quando o repasse termina sem explicar
+            o total (a do tribunal, para o filtro dos testes ao vivo). Com
             ele, a coleta sem ``paginas`` retira da janela as decisões
             repetidas (``chave`` igual) e cada passada guarda só as que ainda
             faltam. Não vale para a janela acima do alcance, cujo total real o

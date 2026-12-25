@@ -21,6 +21,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.courts.tjmg import download as tjmg_download
+from juscraper.courts.trf1.client import APLICACAO_1G as TRF1_APLICACAO_1G
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL
@@ -40,6 +41,7 @@ from tests._helpers import (
     registrar_rota_acordao,
     trocar_o_chrome_dos_tokens,
 )
+from tests._trf import _vinculos as pje_vinculos
 from tests.datajud._listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP
 from tests.datajud._listar_processos_retomada_contract import TAMANHO as DATAJUD_TAMANHO
 from tests.datajud._listar_processos_retomada_contract import _Indice as _IndiceDataJud
@@ -63,8 +65,10 @@ from tests.tjgo._helpers import responder as tjgo_responder
 from tests.tjmg import _acordao_contract as tjmg_acordao
 from tests.tjmg._cjsg_auto_chunk_contract import HOJE, TETO
 from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
+from tests.tjmg._helpers import MULTI as TJMG_MULTI
+from tests.tjmg._helpers import RESULTADO_URL as TJMG_RESULTADO_URL
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
-from tests.tjmg._helpers import add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import add_captcha, add_cposg, add_dwr, add_form
 from tests.tjms import _cjpg_contract as tjms_cjpg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpb import _acordao_contract as tjpb_acordao
@@ -330,6 +334,11 @@ def _tjmg(mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", retomada=pasta)
 
 
+def _tjmg_vinculos(_mocker) -> Chamada:
+    add_cposg(TJMG_RESULTADO_URL, TJMG_MULTI, "resultado_multi")
+    return lambda pasta: jus.scraper("tjmg", sleep_time=0).vinculos(TJMG_MULTI, retomada=pasta)
+
+
 def _portal_de_uma_url(sigla: str, metodo: str = "cjsg") -> Callable[[Any], Chamada]:
     """Os portais JSON ou HTML de uma URL só de ``test_contrato_paginas_explicitas.py``, as páginas 1 e 2."""
 
@@ -497,6 +506,31 @@ def _tjsp_vinculos(mocker) -> Chamada:
     return _cpopg("tjsp", "vinculos")(mocker)
 
 
+def _trf1_vinculos(_mocker) -> Chamada:
+    """O ``vinculos`` do TRF1, com uma pasta por grau."""
+    _pje_api.registrar_dados(TRF1_APLICACAO_1G, trf1_cposg.SAMPLES.parent / "cpopg", "normal")
+    _pje_api.registrar_dados(TRF1_APLICACAO_2G, trf1_cposg.SAMPLES, "normal")
+    return lambda pasta: jus.scraper("trf1", sleep_time=0).vinculos(trf1_cposg.CNJ_APELACAO, retomada=pasta)
+
+
+def _trf3_vinculos(_mocker) -> Chamada:
+    trf3_api.registrar_dados(BASE_URL_1G, "cpopg", "normal")
+    trf3_api.registrar_dados(BASE_URL_2G, "cposg", "normal")
+    return lambda pasta: jus.scraper("trf3", sleep_time=0).vinculos("50211226520184036100", retomada=pasta)
+
+
+def _pje_vinculos(sigla: str) -> Callable[[Any], Chamada]:
+    """O ``vinculos`` do PJe em HTML, do principal aos derivados."""
+
+    def registrar(_mocker) -> Chamada:
+        pje_vinculos.registrar_portal(sigla)
+        return lambda pasta: jus.scraper(sigla, sleep_time=0).vinculos(
+            pje_vinculos.PRINCIPAL[sigla], retomada=pasta
+        )
+
+    return registrar
+
+
 def _trf5(_mocker) -> Chamada:
     trf5_cpopg.registrar_ate_o_detalhe()
     return lambda pasta: jus.scraper("trf5", sleep_time=0).cpopg([trf5_cpopg.CNJ], retomada=pasta)
@@ -557,6 +591,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("tjgo", "cjsg"): _tjgo,
     ("tjrj", "cjsg"): _tjrj,
     ("tjmg", "cjsg"): _tjmg,
+    ("tjmg", "vinculos"): _tjmg_vinculos,
     **{(sigla, "cjsg"): _portal_de_uma_url(sigla) for sigla in portais.PORTAIS},
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjpr", "cjsg"): _tjpr,
@@ -571,6 +606,9 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cpopg"): _trf3_processual("cpopg", BASE_URL_1G, "50211226520184036100"),
     ("trf3", "cposg"): _trf3_processual("cposg", BASE_URL_2G, "50211226520184036100"),
     ("trf5", "cpopg"): _trf5,
+    ("trf1", "vinculos"): _trf1_vinculos,
+    ("trf3", "vinculos"): _trf3_vinculos,
+    **{(sigla, "vinculos"): _pje_vinculos(sigla) for sigla in ("trf5", "tjpe")},
     ("tjpe", "cpopg"): _tjpe,
     **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     **{(sigla, "vinculos"): _cpopg(sigla, "vinculos") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
