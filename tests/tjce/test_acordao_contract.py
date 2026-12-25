@@ -21,6 +21,7 @@ from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlocke
 from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
+from tests._samples import arquivo_do_sample
 
 URL = "https://esaj.tjce.jus.br/cjsg/getArquivo.do"
 SAMPLES = Path(__file__).parent / "samples"
@@ -29,7 +30,7 @@ SAMPLES = Path(__file__).parent / "samples"
 def _cjsg():
     """A tabela como ``cjsg()`` a devolve: o embrulho público troca o ausente por ``None``."""
     return _texto_ausente_como_none(
-        jus.scraper("tjce").cjsg_parse(str(SAMPLES / "cjsg" / "results_normal_page_01.html"))
+        jus.scraper("tjce").cjsg_parse(str(arquivo_do_sample(SAMPLES / "cjsg" / "results_normal_page_01.html")))
     )
 
 

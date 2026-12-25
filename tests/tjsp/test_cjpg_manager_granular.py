@@ -15,6 +15,7 @@ import pytest
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts._esaj import cjpg_parse
 from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_manager
+from tests._samples import arquivo_do_sample
 
 _COM_RESULTADO = (
     '<div id="divDadosResultado"><tr class="fundocinza1"><table>'
@@ -117,11 +118,12 @@ def test_diretorio_so_com_paginas_sem_resultado_devolve_vazio(tmp_path):
 def test_pagina_sem_resultado_nao_muda_as_colunas_das_demais(tmp_path):
     """As colunas da página vazia não entram na junção: a tabela sai como a da página com resultados."""
     amostras = Path(__file__).parent / "samples" / "cjpg"
-    shutil.copy(amostras / "no_results.html", tmp_path / "pagina_1.html")
-    shutil.copy(amostras / "results_normal_page_01.html", tmp_path / "pagina_2.html")
+    shutil.copy(arquivo_do_sample(amostras / "no_results.html"), tmp_path / "pagina_1.html")
+    shutil.copy(arquivo_do_sample(amostras / "results_normal_page_01.html"), tmp_path / "pagina_2.html")
 
     pd.testing.assert_frame_equal(
-        cjpg_parse_manager(tmp_path), cjpg_parse_manager(amostras / "results_normal_page_01.html")
+        cjpg_parse_manager(tmp_path),
+        cjpg_parse_manager(arquivo_do_sample(amostras / "results_normal_page_01.html")),
     )
 
 

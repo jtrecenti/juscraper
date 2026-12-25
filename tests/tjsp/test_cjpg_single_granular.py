@@ -25,6 +25,7 @@ import pytest
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_single
 from tests._helpers import linhas_com_none
+from tests._samples import arquivo_do_sample
 
 _TESTS = Path(__file__).parents[1]
 _SAMPLES = _TESTS / "tjsp" / "samples" / "cjpg"
@@ -92,7 +93,7 @@ def test_capturas_reais_tem_saida_fixada(captura):
     quer fixar.
     """
     esperado = json.loads(_ESPERADO.read_text(encoding="utf-8"))[captura]
-    obtido = _resumir(cjpg_parse_single(_SAMPLES / captura))
+    obtido = _resumir(cjpg_parse_single(arquivo_do_sample(_SAMPLES / captura)))
 
     assert obtido["colunas"] == esperado["colunas"]
     assert len(obtido["linhas"]) == len(esperado["linhas"])
@@ -113,7 +114,7 @@ def test_rotulo_magistrado_sai_na_coluna_relator(tribunal, captura):
 
     É o nome canônico do ``cjsg`` e dos demais tribunais, também no 1º grau.
     """
-    df = cjpg_parse_single(_TESTS / tribunal / "samples" / "cjpg" / captura)
+    df = cjpg_parse_single(arquivo_do_sample(_TESTS / tribunal / "samples" / "cjpg" / captura))
 
     assert "magistrado" not in df.columns
     assert df["relator"].notna().all()
@@ -155,7 +156,7 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
 
 def test_pagina_unica_sem_a_linha_da_classe():
     """``single_page.html`` ("jurimétrica"): duas sentenças, e a segunda vem sem a linha "Classe:"."""
-    df = cjpg_parse_single(_SAMPLES / "single_page.html")
+    df = cjpg_parse_single(arquivo_do_sample(_SAMPLES / "single_page.html"))
     assert df["processo"].tolist()[0] == "0003880-96.2022.8.26.0529"
     assert df.iloc[0]["cd_processo"] == "EP0005URT0000"
     assert df.iloc[0]["classe"] == "Cumprimento de sentença"

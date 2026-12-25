@@ -20,11 +20,12 @@ import responses
 from responses import matchers
 
 from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, AplicacaoPJe, busca_url, recurso_url
+from tests._samples import ler_sample, samples_em
 
 
 def carregar(pasta: Path, nome: str) -> dict[str, Any]:
     """Lê um sample JSON da pasta do endpoint."""
-    resultado: dict[str, Any] = json.loads((pasta / nome).read_text(encoding="utf-8"))
+    resultado: dict[str, Any] = json.loads(ler_sample(pasta / nome))
     return resultado
 
 
@@ -36,12 +37,12 @@ def primeiro_resultado(pasta: Path, cenario: str) -> dict[str, Any]:
 
 def paginas_do_recurso(pasta: Path, cenario: str, recurso: str) -> list[Path]:
     """Arquivos de página do recurso, em ordem numérica de ``page``."""
-    return sorted(pasta.glob(f"{cenario}_{recurso}_page_*.json"), key=lambda p: int(p.stem.rsplit("_", 1)[1]))
+    return sorted(samples_em(pasta, f"{cenario}_{recurso}_page_*.json"), key=lambda p: int(p.stem.rsplit("_", 1)[1]))
 
 
 def envelopes_do_recurso(pasta: Path, cenario: str, recurso: str) -> list[dict[str, Any]]:
     """Os envelopes de todas as páginas de um recurso do cenário, na ordem da API."""
-    return [json.loads(a.read_text(encoding="utf-8")) for a in paginas_do_recurso(pasta, cenario, recurso)]
+    return [json.loads(ler_sample(a)) for a in paginas_do_recurso(pasta, cenario, recurso)]
 
 
 def bruto_do_cenario(pasta: Path, cenario: str) -> dict[str, Any]:
@@ -121,7 +122,7 @@ def registrar_processo(
             envelopes = list(enumerate(substituir[recurso]))
         else:
             envelopes = [
-                (int(arquivo.stem.rsplit("_", 1)[1]), json.loads(arquivo.read_text(encoding="utf-8")))
+                (int(arquivo.stem.rsplit("_", 1)[1]), json.loads(ler_sample(arquivo)))
                 for arquivo in paginas_do_recurso(pasta, cenario, recurso)
             ]
         if not envelopes:

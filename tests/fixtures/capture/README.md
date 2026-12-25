@@ -19,6 +19,23 @@ O nome que o extrator não acha entra no script pelo hash (`partes_hash=`,
 `representantes_hash=`), e nunca escrito: o script é commitado. O hash sai de
 `python -m tests.fixtures.capture._pseudonimizar --hash "NOME"`.
 
+## Samples grandes ficam com gzip
+
+O sample a partir de 16 KB fica no repositório como `<nome>.gz`. O `dump` grava
+o arquivo comum; depois da captura, rode
+
+```bash
+python -m tests._samples
+```
+
+que comprime os grandes e apaga o `.gz` da captura anterior. Sem isso, o sample
+regravado fica ao lado do antigo, e `tests/test_samples_comprimidos.py` reprova.
+Os testes leem pelo nome sem `.gz`, por `load_sample`, `load_sample_bytes` ou
+`tests/_samples.py`. Para ver um sample, `gzip -dc <arquivo>.gz`; para editá-lo
+ou passá-lo ao CLI do `_pseudonimizar`, `python -m tests._samples --abrir
+<arquivo>` e, no fim, o comando acima. Para o `git diff` mostrar o texto de
+dentro, rode uma vez `git config diff.gzip.textconv "gzip -dc"`.
+
 ## Páginas de recusa e de erro
 
 A captura que grava uma página de recusa ou de erro conferindo um marcador no
