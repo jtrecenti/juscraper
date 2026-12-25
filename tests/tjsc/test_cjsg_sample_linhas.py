@@ -57,6 +57,17 @@ def test_cjsg_parse_linha_inteira_do_sample():
     assert len(decisao) == 545
 
 
+def test_ementa_sai_com_o_travessao_no_lugar_do_controle_c1():
+    r"""O portal declara ISO-8859-1 e manda windows-1252: o travessão chegava como ``\x96``, invisível."""
+    html = _html("dia_1900_sem_julgamento.html")
+    assert "DECLARATÓRIOS \x96 OMISSÃO" in html
+
+    ementas = cjsg_parse_manager([html])["ementa"].str.cat(sep="\n")
+
+    assert "DECLARATÓRIOS – OMISSÃO" in ementas
+    assert "\x96" not in ementas
+
+
 def test_cjsg_parse_datas_do_dia_1900_saem_vazias():
     """Sample real: 01/01/1900 é como o portal grava a data que falta; as duas colunas saem vazias."""
     df = cjsg_parse_manager([_html("dia_1900_sem_julgamento.html")])

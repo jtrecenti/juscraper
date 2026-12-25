@@ -12,6 +12,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.tabelas import limpar_textos
 from juscraper.courts.tjes.download import _q
 from juscraper.courts.tjes.parse import cjsg_parse
 from juscraper.courts.tjes.schemas import InputCJSGTJES
@@ -74,7 +75,7 @@ def test_parse_normaliza_ementa_e_acordao_do_legado():
     for campo in ("conteudo_decisao_html", "conteudo_decisao_completa_html"):
         assert any(c in doc.get(campo, "") for doc in bruto["docs"] for c in "\xa0\r"), campo
 
-    df = cjsg_parse([bruto])
+    df = limpar_textos(cjsg_parse([bruto]))
 
     for coluna in ("ementa", "acordao"):
         textos = df[coluna].dropna()

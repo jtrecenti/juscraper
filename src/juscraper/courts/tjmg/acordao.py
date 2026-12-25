@@ -23,12 +23,16 @@ from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
 
+from .documento import pedido_do_documento
 from .download import BASE
 
 logger = logging.getLogger("juscraper.tjmg")
 
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do PDF do inteiro teor, declarado em ``TJMGScraper.perfis_http``."""
+
+BASES_SEM_ACORDAO = frozenset({"monocraticas", "vice_presidencia"})
+"""As bases do ``cjsg`` cujo texto vem na busca, sem arquivo para baixar."""
 
 INTEIRO_TEOR_URL = f"{BASE}/relatorioEspelhoAcordao.do"
 
@@ -62,10 +66,11 @@ def id_da_linha(valor: object) -> str:
         EntradaInvalidaError: Célula vazia ou fora da forma da coluna.
     """
     texto = texto_da_celula(valor)
-    if texto is None or not _ID.fullmatch(texto):
+    if texto is None or not (_ID.fullmatch(texto) or pedido_do_documento(texto)):
         raise EntradaInvalidaError(
             f"TJMG: id_acordao {valor!r} fora da forma da coluna id_acordao do cjsg (seis números separados por "
-            "hífen, como 24-1-0-506095-1-0). O número do processo não serve."
+            "hífen, como 24-1-0-506095-1-0, ou o código do arquivo das turmas recursais). O número do processo não "
+            "serve."
         )
     return texto
 
@@ -98,4 +103,5 @@ LOTE_ACORDAOS = DownloadEmLote(
     # O id antes do processo, que é o mesmo nos acórdãos de um recurso.
     rotulo=lambda linha: rotulo_da_linha(linha, "id_acordao", "processo"),
     sinal_nao_encontrado=_SEM_ACORDAO,
+    opcionais=("base",),
 )

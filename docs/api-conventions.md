@@ -142,7 +142,8 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 | Tribunal e método | O que o portal exige |
 |---|---|
 | `cjpg` do TJSP e do TJMS | um de `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` ou uma data de julgamento |
-| `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam) |
+| `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam); com `base` diferente de `"acordaos"`, `pesquisa` |
+| `cjpg` do TJMG | `pesquisa` |
 | `cjsg` do TJPE | `pesquisa`, `relator`, `classe`, `assunto` ou uma data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam: sem um critério, a busca devolve o acervo inteiro) |
 | `cjsg` do TJPI | `pesquisa` (os filtros não bastam) |
 | `cjsg` do TJRJ | `pesquisa` |
@@ -255,6 +256,10 @@ categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
+- No `cjpg` do TJMG e no `cjsg` dele com `base` diferente de `"acordaos"`, o
+  portal aceita um código só por filtro, e um mesmo juiz pode ter mais de um.
+  Esse nome levanta `ValueError` com as opções, e o código entre parênteses
+  escolhe uma: `"FULANO (123)"`.
 - O nome que não está entre as opções levanta `ValueError` (ou
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
@@ -1278,6 +1283,43 @@ if "inteiroTeor" in df and "inteiro_teor" in df:  # páginas de antes e de depoi
     df["inteiro_teor"] = df["inteiro_teor"].fillna(df.pop("inteiroTeor"))
 ```
 
+### TJPI `cjsg`: `inteiro_teor` vazio nos acórdãos (depois da 0.7.0)
+
+Nos acórdãos, a busca do TJPI só dá a ementa, com uma citação no fim (classe,
+número, relator, órgão e data). O texto saía em `inteiro_teor`, como se fosse
+a decisão, e `ementa` trazia só o começo dele. Agora, nas linhas de acórdão:
+
+- `ementa` traz a ementa inteira;
+- `inteiro_teor` fica vazio (`None`);
+- a classe, o relator e o órgão da citação saem em `classe` e nas colunas
+  novas `relator` e `orgao_julgador`, também nas decisões terminativas.
+
+O acórdão com o relatório e o voto vem por `baixar_acordaos`. Nas decisões
+terminativas, nas súmulas e nas teses, `ementa` e `inteiro_teor` não mudam.
+Não há ciclo de deprecação: a coluna não tem como avisar quem a lê, e manter a
+ementa nas duas duplicaria o dado.
+
+```python
+tjpi = jus.scraper("tjpi")
+df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
+
+# Antes: a ementa inteira, com a citação
+df["inteiro_teor"]
+
+# Depois: a ementa inteira
+df["ementa"]
+
+# O acórdão com o relatório e o voto, em HTML
+df = tjpi.baixar_acordaos(df, diretorio="tjpi")
+
+# Para voltar a ter o texto de todos os tipos numa coluna só
+df["texto"] = df["inteiro_teor"].fillna(df["ementa"])
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com a `ementa` cortada, com o texto em `inteiro_teor` e
+sem as colunas novas: colete numa pasta nova.
+
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
 
 Em dezembro de 2026, o TJPE passou a sua busca de jurisprudência para o
@@ -1754,7 +1796,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   páginas compartilhado ou pela divisão por data: o `cjsg` e o
   `listar_processos` do STM; o `cjsg` do TJBA, TJDFT, TJES, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO e
-  TRF3; o `cjpg` do TJES e do TJTO; o `listar_sessoes` do STM; o
+  TRF3; o `cjpg` do TJES, do TJMG e do TJTO; o `listar_sessoes` do STM; o
   `listar_comunicacoes` do ComunicaCNJ; e o `listar_decisoes` e o
   `listar_decisoes_download` do Falcão.
   - Funciona também na família eSAJ (`cjsg` do TJSP, TJAC, TJAL, TJAM, TJCE
@@ -1910,8 +1952,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
-  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR, do TJRJ, do
-    TJSC, do TJTO e do TRF3;
+  - `baixar_sentencas` do TJMG;
+  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
+    do TJRJ, do TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -1944,8 +1987,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR,
-    do TJRJ, do TJSC, do TJTO e do TRF3,
+    e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
+    do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2148,6 +2191,35 @@ login), `baixar_acordao` levanta `DocumentoNaoPdfError`, de
 linha recebe `nao_pdf`. Um código vazio ou que não tem só dígitos levanta
 `EntradaInvalidaError` (`entrada_invalida`) antes de qualquer pedido.
 
+### Acórdãos do eproc (TJSP)
+
+O acórdão do eproc não está no eSAJ. Em `baixar_acordaos`, a coluna `fonte`,
+que o `cjsg` do TJSP preenche, escolhe a rota de cada linha: a de
+`fonte="eproc"` é baixada pelo `id_jurisprudencia`, e as demais, pelo
+`cd_acordao`. A mesma chamada serve à tabela de `fonte="ambos"`:
+
+```python
+df = tjsp.cjsg("usucapião", fonte="ambos",
+               data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026")
+df = tjsp.baixar_acordaos(df)
+```
+
+- **O que volta.** Uma página HTML (ISO-8859-1), e não um PDF, gravada como
+  veio em `<diretorio>/acordaos/<id_jurisprudencia>.html`, com o relatório, os
+  votos, a ementa, o acórdão e, quando há, o extrato da ata.
+  `juscraper.common.texto.html_para_texto` tira o texto dela.
+- **Um documento só.** `baixar_acordao_eproc(id_jurisprudencia)`.
+- **Pausa.** 3 s ou mais entre dois pedidos ao eproc, mesmo com `sleep_time`
+  menor. O bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
+  o outro, passe só as linhas dele.
+- **Tabela lida de CSV.** Use `dtype={"id_jurisprudencia": str}`: o id tem 30
+  dígitos, e como número perde os últimos (`entrada_invalida`).
+- **Erros.** O id que o portal não conhece recebe `resposta_inesperada`
+  (`PaginaInesperadaError` em `baixar_acordao_eproc`).
+
+`baixar_acordaos_por_processo` e `baixar_sentencas` continuam só do eSAJ: neles,
+a linha do eproc sai com `entrada_invalida`, sem pedido.
+
 ### Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)
 
 `baixar_acordao_por_processo(processo, data_julgamento)` segue as
@@ -2316,6 +2388,14 @@ O TJMS tem o mesmo `cjpg`, com os mesmos filtros e colunas, e os mesmos
 `listar_varas` e `grau="1"` em `listar_classes` e `listar_assuntos` existem
 nos dois tribunais, que compartilham o formulário do `cjpg`.
 
+**Sentenças do TJMG.** O portal não mostra o texto na busca: o `inteiro_teor`
+do `cjpg` sai vazio, e o arquivo vem à parte, em PDF ou em HTML, conforme o
+sistema de origem. `baixar_sentenca(id_sentenca)` e `baixar_sentencas(df)`
+usam a coluna `id_sentenca` do `cjpg`, com as mesmas `caminho_sentenca` e
+`motivo_falha`. O arquivo vai para `<diretorio>/sentencas/<id_sentenca>.pdf`
+(ou `.html`), num pedido só e sem captcha. Parte das sentenças antigas não abre
+nem no navegador e sai com `nao_pdf`.
+
 ## Funções de normalização
 
 O módulo `juscraper.utils.params` traz funções de normalização usadas por
@@ -2352,8 +2432,8 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPR,
-  no TJRJ, no TJSC, no TJTO e no TRF3;
+  tribunais do eSAJ, `baixar_sentencas` no TJMG, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
+  no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:
@@ -2420,8 +2500,8 @@ erro, qualquer que seja o método:
 | `json_invalido` | A resposta não é o JSON esperado. |
 | `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam. |
 | `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. |
-| `nao_pdf` | O endereço do PDF respondeu com outra coisa; nada foi gravado. |
-| `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). |
+| `nao_pdf` | O endereço do arquivo respondeu com outra coisa; nada foi gravado. |
+| `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). No `baixar_acordaos` do TJMG, a linha das monocráticas e da Vice-Presidência, cujo texto já veio na busca. |
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |

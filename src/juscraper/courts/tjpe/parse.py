@@ -7,7 +7,7 @@ from datetime import date
 import pandas as pd
 
 from juscraper.common.datas import ler_data_e_hora_iso, ler_data_iso
-from juscraper.common.texto import normalizar_texto
+from juscraper.common.texto import clean_document_text
 from juscraper.core.exceptions import PaginaInesperadaError
 
 COLUNAS = [
@@ -39,12 +39,12 @@ def _texto(valor: object) -> str | None:
     Sai também a marca de destaque da busca (``<mark>danos</mark>``), a única
     tag dos textos (18/12/2026): é da busca, não do documento, e a mesma
     decisão viria marcada de outro jeito com outro termo. As quebras de linha
-    ficam (:func:`~juscraper.common.texto.normalizar_texto`).
+    ficam (:func:`~juscraper.common.texto.clean_document_text`).
     """
     if not isinstance(valor, str):
         return None
     sem_marca = valor.replace("<mark>", "").replace("</mark>", "")
-    return normalizar_texto(html.unescape(sem_marca)).strip() or None
+    return clean_document_text(html.unescape(sem_marca))
 
 
 def data_julgamento(item: dict) -> date | None:

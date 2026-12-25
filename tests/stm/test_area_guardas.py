@@ -1,17 +1,16 @@
 """Guardas da área STM: as regras que valem para todos os métodos.
 
 Cada teste cobre uma regra inteira, e não um método: o id inválido como linha
-``entrada_invalida``, a pasta de ``retomada`` sem a lista de ids e o texto sem
-os controles C1 do windows-1252, a resposta vazia pedida de novo numa
-segunda rodada. O caminho único dos pedidos e o motivo comum da resposta vazia, que leem o fonte, ficam em
+``entrada_invalida``, a pasta de ``retomada`` sem a lista de ids e a resposta
+vazia pedida de novo numa segunda rodada. O caminho único dos pedidos e o motivo
+comum da resposta vazia, que leem o fonte, ficam em
 ``tests/stm/test_area_guardas_gates.py``.
 """
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterator
-from typing import Any
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -19,13 +18,11 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.common.texto import traduzir_c1_cp1252
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL as MODAL_DAS_MOVIMENTACOES_URL
 from tests._helpers import avisos_de_falha, meta_da_retomada, queda_do_keep_alive
-from tests.schemas._output_columns import LEITURAS, resultados_lidos
 
 _IDS_INVALIDOS = [None, float("nan"), "", "nao-e-id"]
 _LOTES: dict[str, Callable[..., pd.DataFrame]] = {
@@ -161,37 +158,3 @@ def test_conexao_derrubada_pelo_portal_e_pedida_de_novo(metodo, mocker):
         assert len(rsps.calls) == 3
 
     assert avisos_de_falha(avisos) == []
-
-
-def _textos(valor: Any) -> Iterator[str]:
-    if isinstance(valor, str):
-        yield valor
-    elif isinstance(valor, dict):
-        for item in valor.values():
-            yield from _textos(item)
-    elif isinstance(valor, (list, tuple)):
-        for item in valor:
-            yield from _textos(item)
-
-
-# O fragmento bruto, que fica como o portal o serve.
-_COLUNAS_COMO_VIERAM = {"html"}
-
-
-def test_nenhum_controle_c1_sai_nas_tabelas_dos_samples():
-    r"""As aspas e os travessões do windows-1252 (``\x93``, ``\x96``) não saem como controles C1 em método nenhum.
-
-    Lê cada sample de cada método do STM pelo parser dele
-    (``tests/schemas/_output_columns.py::LEITURAS``) e confere que nenhum
-    texto da saída muda em :func:`~juscraper.common.texto.traduzir_c1_cp1252`.
-    """
-    com_c1 = [
-        f"{endpoint}/{arquivo}: {coluna}"
-        for tribunal, endpoint in LEITURAS
-        if tribunal == "stm"
-        for arquivo, tabela in resultados_lidos(tribunal, endpoint).items()
-        for coluna in tabela.columns
-        if coluna not in _COLUNAS_COMO_VIERAM
-        and any(traduzir_c1_cp1252(texto) != texto for valor in tabela[coluna] for texto in _textos(valor))
-    ]
-    assert not com_c1, f"Controles C1 na saída: {com_c1}"

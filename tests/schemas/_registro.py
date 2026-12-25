@@ -44,7 +44,10 @@ _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 
 #: Downloads do documento de uma linha ja coletada: os unicos nomes de
 #: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
-DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_peca", "baixar_sentenca")
+DOCUMENTOS = (
+    "baixar_acordao", "baixar_acordao_eproc", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_peca",
+    "baixar_sentenca",
+)
 
 #: Metodos publicos que nao pedem schema, pelo nome, com o motivo. A chave e o nome
 #: e nao a classe que define o metodo: o nome tem o mesmo papel em toda a
@@ -105,6 +108,8 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjgo", "baixar_acordaos"): ("juscraper.courts.tjgo.schemas", "InputBaixarAcordaosTJGO"),
     ("tjmg", "cjsg"): ("juscraper.courts.tjmg.schemas", "InputCJSGTJMG"),
     ("tjmg", "baixar_acordaos"): ("juscraper.courts.tjmg.schemas", "InputBaixarAcordaosTJMG"),
+    ("tjmg", "cjpg"): ("juscraper.courts.tjmg.schemas", "InputCJPGTJMG"),
+    ("tjmg", "baixar_sentencas"): ("juscraper.courts.tjmg.schemas", "InputBaixarSentencasTJMG"),
     ("tjmg", "cposg"): ("juscraper.courts.tjmg.schemas", "InputCPOSGTJMG"),
     ("tjmg", "vinculos"): ("juscraper.schemas.consulta", "InputVinculos"),
     ("tjmt", "cjsg"): ("juscraper.courts.tjmt.schemas", "InputCJSGTJMT"),
@@ -113,6 +118,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjpb", "baixar_acordaos"): ("juscraper.courts.tjpb.schemas", "InputBaixarAcordaosTJPB"),
     ("tjpe", "cjsg"): ("juscraper.courts.tjpe.schemas", "InputCJSGTJPE"),
     ("tjpi", "cjsg"): ("juscraper.courts.tjpi.schemas", "InputCJSGTJPI"),
+    ("tjpi", "baixar_acordaos"): ("juscraper.courts.tjpi.schemas", "InputBaixarAcordaosTJPI"),
     ("stm", "cjsg"): ("juscraper.courts.stm.schemas", "InputCJSGSTM"),
     ("stm", "baixar_inteiros_teores"): ("juscraper.courts.stm.schemas", "InputBaixarInteirosTeoresSTM"),
     ("stm", "baixar_modais"): ("juscraper.courts.stm.schemas", "InputBaixarModaisSTM"),
@@ -242,6 +248,8 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjgo", "baixar_acordaos"): ("juscraper.courts.tjgo.schemas", "OutputBaixarAcordaosTJGO"),
     ("tjmg", "cjsg"): ("juscraper.courts.tjmg.schemas", "OutputCJSGTJMG"),
     ("tjmg", "baixar_acordaos"): ("juscraper.courts.tjmg.schemas", "OutputBaixarAcordaosTJMG"),
+    ("tjmg", "cjpg"): ("juscraper.courts.tjmg.schemas", "OutputCJPGTJMG"),
+    ("tjmg", "baixar_sentencas"): ("juscraper.courts.tjmg.schemas", "OutputBaixarSentencasTJMG"),
     ("tjmg", "cposg"): ("juscraper.courts.tjmg.schemas", "OutputCPOSGTJMG"),
     ("tjmg", "vinculos"): ("juscraper.schemas.consulta", "OutputVinculos"),
     ("tjmt", "cjsg"): ("juscraper.courts.tjmt.schemas", "OutputCJSGTJMT"),
@@ -250,6 +258,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjpb", "baixar_acordaos"): ("juscraper.courts.tjpb.schemas", "OutputBaixarAcordaosTJPB"),
     ("tjpe", "cjsg"): ("juscraper.courts.tjpe.schemas", "OutputCJSGTJPE"),
     ("tjpi", "cjsg"): ("juscraper.courts.tjpi.schemas", "OutputCJSGTJPI"),
+    ("tjpi", "baixar_acordaos"): ("juscraper.courts.tjpi.schemas", "OutputBaixarAcordaosTJPI"),
     ("stm", "cjsg"): ("juscraper.courts.stm.schemas", "OutputCJSGSTM"),
     ("stm", "baixar_inteiros_teores"): ("juscraper.courts.stm.schemas", "OutputBaixarInteirosTeoresSTM"),
     ("stm", "baixar_modais"): ("juscraper.courts.stm.schemas", "OutputBaixarModaisSTM"),

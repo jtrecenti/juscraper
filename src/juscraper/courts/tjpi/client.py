@@ -1,20 +1,34 @@
 """Raspador do Tribunal de Justiça do Piauí (TJPI)."""
 
 from collections.abc import Mapping
+from functools import partial
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.pagination import Chamada
 
-from .download import cjsg_download_manager
+from .acordao import (
+    LOTE_ACORDAOS,
+    PERFIL_ACORDAO,
+    conferir_encontrado,
+    conteudo_do_documento,
+    id_da_linha,
+    url_do_documento,
+)
+from .download import PORTAL, cjsg_download_manager
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJPI
+from .schemas import InputBaixarAcordaosTJPI, InputCJSGTJPI
 
 
-class TJPIScraper(CjsgScraper[InputCJSGTJPI]):
+class TJPIScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJPI]):
     """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
     Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
@@ -27,21 +41,31 @@ class TJPIScraper(CjsgScraper[InputCJSGTJPI]):
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
-    BASE_URL = "https://jurisprudencia.tjpi.jus.br"
+    BASE_URL = PORTAL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30),
+        PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        sleep_time: float = 1.0,
+        download_path: str | None = None,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
         """Configura o raspador.
 
         Args:
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
-            politica: Ajustes do perfil HTTP ``cjsg``.
+                primeira e entre dois inteiros teores. Default 1.
+            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
+                diretório temporário.
+            politica: Ajustes dos perfis HTTP ``cjsg`` e ``acordao``.
         """
         super().__init__("TJPI", sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
 
     def cjsg(
         self,
@@ -65,11 +89,13 @@ class TJPIScraper(CjsgScraper[InputCJSGTJPI]):
 
         Returns:
             Uma linha por decisão, com ``data_publicacao``; o portal não mostra a
-                data de julgamento. ``inteiro_teor`` é o texto que o portal dá para copiar,
-                com a citação no fim: a decisão inteira nas decisões terminativas, e
-                só a ementa nos acórdãos. O acórdão com o relatório e o voto está na
-                página da decisão no portal, pelo ``id_documento``:
-                ``https://jurisprudencia.tjpi.jus.br/jurisprudences/<id_documento>/public``.
+                data de julgamento. Nos acórdãos, a busca só traz a ementa, que sai inteira
+                em ``ementa``, e ``inteiro_teor`` fica vazio: o acórdão com o relatório
+                e o voto vem por :meth:`baixar_acordaos`, pelo ``id_documento``. Nos
+                demais tipos, ``inteiro_teor`` é o texto que o portal dá para copiar
+                (nas decisões terminativas, a decisão inteira), com a citação no fim.
+                ``relator`` e ``orgao_julgador`` vêm dessa citação, como a
+                ``classe``; nas súmulas, saem vazios.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -78,3 +104,103 @@ class TJPIScraper(CjsgScraper[InputCJSGTJPI]):
             ...                data_julgamento_inicio="2024-01-01")
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
+
+    def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.
+
+        No acórdão, a página traz a ementa e o acórdão, com o relatório e o
+        voto. Serve também às decisões terminativas e às teses de
+        uniformização, cujo texto a busca já traz em ``inteiro_teor``. O portal
+        não abre a página das súmulas, que a busca traz inteiras (erro HTTP 500
+        em 25/12/2026).
+
+        O arquivo é a página inteira, como veio, com o cabeçalho do portal e o
+        quadro "Detalhes" (órgão, relator, classe e partes); o texto puro sai,
+        por exemplo, com ``juscraper.common.texto.html_para_texto``.
+
+        Um pedido por decisão, a ``sleep_time`` segundos ou mais do anterior.
+        O arquivo que já está no destino volta sem pedido.
+
+        Args:
+            id_documento: Coluna ``id_documento`` do :meth:`cjsg`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<id_documento>.html``.
+
+        Raises:
+            EntradaInvalidaError: ``id_documento`` vazio ou fora da forma do
+                portal; antes do pedido. Subclasse de ``ValueError``.
+            DocumentoIndisponivelError: O portal não conhece o id, ou a página
+                dele vem sem o texto; nada é gravado.
+            PaginaInesperadaError: Resposta que não é a página da decisão.
+            RetryExhaustedError: Erro do portal depois das tentativas do perfil
+                ``"acordao"``, como nas súmulas.
+
+        Returns:
+            Caminho do HTML gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpi = jus.scraper("tjpi")
+            >>> df = tjpi.cjsg("dano moral", paginas=1)
+            >>> caminho = tjpi.baixar_acordao(df["id_documento"].iloc[0])
+        """
+        codigo = id_da_linha(id_documento)
+        pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
+
+        def pedir() -> bytes:
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                resposta = self._request_with_retry(
+                    "GET",
+                    url_do_documento(codigo),
+                    perfil=PERFIL_ACORDAO,
+                    on_response=partial(conferir_encontrado, id_documento=codigo),
+                )
+            return conteudo_do_documento(resposta, codigo)
+
+        return baixar_arquivo(pasta / f"{codigo}.html", pedir)
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o inteiro teor de cada linha da busca, em HTML; ver :meth:`baixar_acordao`.
+
+        Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
+        em ``diretorio`` não faz pedido, e a falha de uma linha não interrompe
+        o lote.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: cada linha vai para ela assim
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo arquivo não está mais no
+                caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida``, ``nao_encontrado`` (o
+                portal não tem o texto), ``resposta_inesperada`` ou um motivo de
+                rede de :data:`~juscraper.core.failures.MOTIVOS_FALHA`, como
+                ``retry_esgotado_500`` nas súmulas, num ``UserWarning`` ao fim. O primeiro
+                ``bloqueio_anti_bot`` ou ``erro_de_gravacao`` encerra o lote, e
+                as linhas seguintes saem com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpi = jus.scraper("tjpi")
+            >>> df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
+            >>> df = tjpi.baixar_acordaos(df, diretorio="tjpi", retomada="tjpi_acordaos")
+        """
+        inp = InputBaixarAcordaosTJPI(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_em_lote(
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.id_documento, inp.diretorio),
+            LOTE_ACORDAOS,
+            Chamada("TJPI", "TJPIScraper.baixar_acordaos"),
+            inp=inp,
+        )

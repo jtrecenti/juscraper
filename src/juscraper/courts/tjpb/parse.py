@@ -1,7 +1,6 @@
 """Lê as respostas da pesquisa de jurisprudência do TJPB."""
 import pandas as pd
 
-from juscraper.common.texto import normalizar_texto
 from juscraper.core.tabelas import coerce_br_date_columns
 
 # O nome do campo no registro do documento. A busca não o traz: quem o põe em cada item é o download.
@@ -20,7 +19,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         registros.extend(
             {
                 "processo": hit.get("numero_processo"),
-                "ementa": normalizar_texto(hit.get("ementa")),
+                "ementa": hit.get("ementa"),
                 "data_julgamento": hit.get("dt_ementa"),
                 "data_documento": hit.get(DATA_DO_DOCUMENTO),
                 "id_documento": hit.get("_id"),
