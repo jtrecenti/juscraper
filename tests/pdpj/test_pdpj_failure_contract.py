@@ -656,21 +656,21 @@ def test_texto_e_binario_falhando_com_motivos_diferentes():
     assert "doc-a, binario: retry_esgotado_500" in mensagem
 
 
-# HIPÓTESE, não medida no host do PDPJ (#1393): são os corpos que o JusBR deu em 24/12/2026 (#1030).
-SEM_REGISTROS_NAO_MEDIDO = json.dumps({"code": 404, "message": "Não foram encontrados registros"})
-PROCESSO_INEXISTENTE_NAO_MEDIDO = json.dumps(
+# Os corpos medidos por @jtrecenti no texto e no binário do PDPJ em 25/12/2026 (#1393).
+SEM_REGISTROS = json.dumps({"code": 404, "message": "Não foram encontrados registros"})
+PROCESSO_INEXISTENTE = json.dumps(
     {"code": 404, "message": "Processo informado não existe no ambiente consultado."}
 )
-ID_INVALIDO_NAO_MEDIDO = json.dumps({"code": 400, "message": "Filtro Id do Documento inválido"})
+ID_INVALIDO = json.dumps({"code": 400, "message": "Filtro Id do Documento inválido"})
 
 
 @pytest.mark.parametrize(
     ("status", "corpo", "motivo"),
     [
-        (404, SEM_REGISTROS_NAO_MEDIDO, "nao_encontrado"),
-        (404, PROCESSO_INEXISTENTE_NAO_MEDIDO, "http_404"),
+        (404, SEM_REGISTROS, "nao_encontrado"),
+        (404, PROCESSO_INEXISTENTE, "http_404"),
         (404, "<html>Not Found</html>", "http_404"),
-        (400, ID_INVALIDO_NAO_MEDIDO, "entrada_invalida"),
+        (400, ID_INVALIDO, "entrada_invalida"),
         (400, json.dumps({"code": 400, "message": "Requisição inválida"}), "http_400"),
     ],
     ids=["sem_registros", "processo_inexistente", "404_sem_mensagem", "id_invalido", "400_com_outra_mensagem"],
@@ -690,7 +690,7 @@ def test_motivo_do_documento_sai_do_corpo(status, corpo, motivo):
 
 @responses.activate
 def test_falha_passageira_do_binario_vence_o_texto_nao_encontrado():
-    _mock(f"/processos/{PROC}/documentos/doc-a/texto", status=404, body=SEM_REGISTROS_NAO_MEDIDO)
+    _mock(f"/processos/{PROC}/documentos/doc-a/texto", status=404, body=SEM_REGISTROS)
     _mock(f"/processos/{PROC}/documentos/doc-a/binario", status=403)
 
     with pytest.warns(UserWarning, match="texto: nao_encontrado.*binario: http_403"):

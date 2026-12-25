@@ -9,10 +9,10 @@ SINAL_DOCUMENTO_NAO_ENCONTRADO = "a API respondeu 404 com a mensagem de que não
 """Sinal do ``nao_encontrado`` no aviso do ``download_documents`` do JusBR e do PDPJ."""
 
 _MENSAGEM_SEM_REGISTRO = "encontrados registros"
-"""Trecho da ``message`` do 404 da ``pesquisa`` do PDPJ e dos documentos do JusBR, "Não foram encontrados registros"."""
+"""Trecho da ``message`` do 404 da ``pesquisa`` do PDPJ e dos documentos, "Não foram encontrados registros"."""
 
 _MENSAGEM_ID_INVALIDO = "id do documento inválido"
-"""Trecho da ``message`` do 400 dos documentos do JusBR, "Filtro Id do Documento inválido"."""
+"""Trecho da ``message`` do 400 dos documentos, "Filtro Id do Documento inválido"."""
 
 
 def e_sem_registro(exc: BaseException) -> bool:
@@ -28,12 +28,11 @@ def e_id_de_documento_invalido(exc: BaseException) -> bool:
 def motivo_do_documento(exc: BaseException) -> str:
     """O motivo da falha no texto ou no binário, com os dois definitivos que a API declara no corpo.
 
-    Em 24/12/2026 (#1030), no JusBR e num processo real, o ``idDocumento`` inexistente deu 404 com "Não foram
-    encontrados registros" (``nao_encontrado``), e o fora do formato, 400 com "Filtro Id do Documento inválido"
-    (``entrada_invalida``). Sem essas mensagens, saem ``http_404`` e ``http_400``, inclusive o 404 de "Processo
+    Medido num processo real, com as mesmas mensagens no JusBR (24/12/2026, #1030) e no PDPJ (25/12/2026, #1393):
+    o id de documento inexistente dá 404 com "Não foram encontrados registros" (``nao_encontrado``), e o fora do
+    formato, 400 com "Filtro Id do Documento inválido" (``entrada_invalida``). Sem essas mensagens, saem ``http_404`` e ``http_400``, inclusive o 404 de "Processo
     informado não existe no ambiente consultado.", que no JusBR contradiz a listagem de onde o processo veio.
-    O host do PDPJ não foi medido (#1393): se o corpo dele for outro, nada muda ali. A falha que interrompe o
-    lote sobe, como em :func:`~juscraper.core.failures.motivo_do_item`.
+    O corpo do 404 ao documento sem arquivo não foi medido. A falha que interrompe o lote sobe, como em :func:`~juscraper.core.failures.motivo_do_item`.
     """
     motivo = motivo_do_item(exc)
     if e_sem_registro(exc):

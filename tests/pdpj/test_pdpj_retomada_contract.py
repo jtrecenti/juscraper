@@ -60,7 +60,6 @@ def test_download_documents_retoma_por_processo(pdpj, tmp_path):
 @pytest.mark.parametrize(
     ("resposta", "motivo"),
     [
-        # HIPÓTESE, não medida no host do PDPJ (#1393): são as mensagens do JusBR.
         ({"status": 404, "json": {"message": "Não foram encontrados registros"}}, "nao_encontrado"),
         ({"status": 400, "json": {"message": "Filtro Id do Documento inválido"}}, "entrada_invalida"),
     ],

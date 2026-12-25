@@ -35,9 +35,11 @@ USER_AGENT = (
 
 # A listagem responde 404 com JSON de erro para CNJ inexistente, nunca 200 com
 # ``content`` vazio (``tests/fixtures/capture/README.md``). Nos detalhes, o CNJ
-# inexistente responde 401, com o corpo do token inválido (medido em 24/12/2026,
-# #1030): o 404 deles nunca foi visto e conta como falha. O 404 dos documentos se
-# lê pelo corpo, em ``motivo_do_documento``.
+# inexistente responde 401, igual ao do token recusado no corpo e no
+# ``WWW-Authenticate`` (medido em 25/12/2026, #1393): por isso o 401 interrompe
+# sempre, e não vira ausência. Em 3 processos reais, não se observou listagem que
+# devolve o processo com detalhes que falham. O 404 dos detalhes nunca foi visto e
+# conta como falha. O 404 dos documentos se lê pelo corpo, em ``motivo_do_documento``.
 _STATUS_CNJ_INEXISTENTE = 404
 
 
