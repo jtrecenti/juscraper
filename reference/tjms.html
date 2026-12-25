@@ -586,7 +586,7 @@ colunas <code class="docutils literal notranslate"><span class="pre">cd_acordao<
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável. Com ela, cada linha vai para a
 pasta assim que baixada, e repetir a chamada com a mesma tabela e
 a mesma pasta baixa só as que faltam, que falharam por motivo
-passageiro (a de falha definitiva, como <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>, fica) ou
+passageiro, inclusive <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code> (a de <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> fica), ou
 cujo PDF não está mais no caminho gravado; a
 tabela devolvida é a da pasta, com índice novo. A pasta com
 outra tabela levanta <code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code> antes de qualquer
@@ -691,7 +691,7 @@ colunas <code class="docutils literal notranslate"><span class="pre">cd_processo
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável. Com ela, cada linha vai para a
 pasta assim que baixada, e repetir a chamada com a mesma tabela e
 a mesma pasta baixa só as que faltam, que falharam por motivo
-passageiro (a de falha definitiva, como <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>, fica) ou
+passageiro, inclusive <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code> (a de <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> fica), ou
 cujo PDF não está mais no caminho gravado; a
 tabela devolvida é a da pasta, com índice novo. A pasta com
 outra tabela levanta <code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code> antes de qualquer
@@ -1597,7 +1597,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f1f9e81b240&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fe044807240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1611,7 +1611,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f1f9e81b240&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fe044807240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1643,7 +1643,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f1f9e81b240&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fe044807240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1657,7 +1657,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f1f9e81b240&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fe044807240&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1705,7 +1705,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f1f9e845bc0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fe04482dbc0&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1774,7 +1774,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f1f9e81ad40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fe044806d40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1788,7 +1788,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f1f9e81ad40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fe044806d40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1802,7 +1802,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f1f9e81ad40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fe044806d40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1816,7 +1816,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f1f9e81ad40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fe044806d40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>

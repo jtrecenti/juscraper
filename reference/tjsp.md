@@ -317,7 +317,7 @@ Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver [`
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Com ela, cada linha vai para a
     pasta assim que baixada, e repetir a chamada com a mesma tabela e
     a mesma pasta baixa só as que faltam, que falharam por motivo
-    passageiro (a de falha definitiva, como `nao_pdf`, fica) ou
+    passageiro, inclusive `nao_pdf` (a de `entrada_invalida` fica), ou
     cujo PDF não está mais no caminho gravado; a
     tabela devolvida é a da pasta, com índice novo. A pasta com
     outra tabela levanta `PastaRecusadaError` antes de qualquer
@@ -455,7 +455,7 @@ Baixa o PDF da sentença de cada linha do cjpg; ver [`baixar_sentenca()`](#juscr
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Com ela, cada linha vai para a
     pasta assim que baixada, e repetir a chamada com a mesma tabela e
     a mesma pasta baixa só as que faltam, que falharam por motivo
-    passageiro (a de falha definitiva, como `nao_pdf`, fica) ou
+    passageiro, inclusive `nao_pdf` (a de `entrada_invalida` fica), ou
     cujo PDF não está mais no caminho gravado; a
     tabela devolvida é a da pasta, com índice novo. A pasta com
     outra tabela levanta `PastaRecusadaError` antes de qualquer
@@ -1279,7 +1279,7 @@ Filtros de `vinculos()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f78c9cefd80>
+  - **item** = <function \_sem_celula_vazia at 0x7f4e135f7d80>
   - **digitos** = (20,)
   - **na_lista** = False
 

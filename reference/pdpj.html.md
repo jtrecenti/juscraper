@@ -434,7 +434,13 @@ retentado), o retry de 429/5xx/timeout esgotado e o erro de conexão.
 A coluna `motivo_falha` guarda o motivo, no vocabulário de
 `juscraper.core.failures`; com texto e binário, guarda o do texto
 quando o texto falhou, senão o do binário, e o `None` de cada coluna
-diz qual conteúdo faltou. Ao fim, um único `UserWarning` informa
+diz qual conteúdo faltou. O documento que a API diz não existir (404 com
+“Não foram encontrados registros”), ou cujo processo ela diz não existir
+(404 com “Processo informado não existe no ambiente consultado.”), sai
+`nao_encontrado`, e o de id fora do formato (400 com “Filtro Id do
+Documento inválido”), `entrada_invalida`: a `retomada` não pede
+nenhum dos dois de novo, salvo se outro conteúdo do processo falhou por motivo passageiro, que
+prevalece na coluna. Ao fim, um único `UserWarning` informa
 quantos downloads falharam e cita alguns, com processo, documento,
 conteúdo e motivo. O 401 propaga, porque token inválido atinge o lote
 inteiro.
@@ -587,7 +593,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f78c9cefd80>
+  - **item** = <function \_sem_celula_vazia at 0x7f4e135f7d80>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -631,7 +637,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f78c9ced440>
+  - **func** = <function \_reject_bool at 0x7f4e135f5440>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
