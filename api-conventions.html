@@ -944,7 +944,7 @@ mantêm laços de páginas próprios (ver <a class="reference internal" href="#f
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
-<td><p>Resultados por página (padrão <code class="docutils literal notranslate"><span class="pre">10</span></code>; <strong>o TJES usa <code class="docutils literal notranslate"><span class="pre">20</span></code></strong> por causa do servidor Elasticsearch)</p></td>
+<td><p>Resultados por página (padrão <code class="docutils literal notranslate"><span class="pre">10</span></code>; <code class="docutils literal notranslate"><span class="pre">20</span></code> no TJES, por causa do servidor Elasticsearch, <code class="docutils literal notranslate"><span class="pre">100</span></code> no TSE e <code class="docutils literal notranslate"><span class="pre">250</span></code> no TJBA e no STF, para pedir menos páginas ao portal)</p></td>
 </tr>
 </tbody>
 </table>
@@ -3590,15 +3590,22 @@ de outra decisão. Os dois avisos são subclasses de <code class="docutils liter
 <code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjba.exceptions</span></code>.</p></li>
 </ul>
 </li>
+<li><p><strong>250 decisões por página.</strong> O padrão era 10 até a 0.7.0 e subiu para mandar
+25 vezes menos pedidos ao portal. A página pesa mais: em “dano moral”, a
+busca de texto mais pesado, 250 decisões são 11 MB e levaram 23 segundos
+(25/12/2026); 1.000 são 44 MB e passam de 60 segundos. Para ver só uma
+amostra, use <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=10</span></code> com <code class="docutils literal notranslate"><span class="pre">paginas=1</span></code>. A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
+começada com o padrão antigo pede <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=10</span></code> para continuar.</p></li>
 <li><p><strong>O total do portal conta decisões em dobro.</strong> De 2015 a 2023, o portal
 guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
 14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
 sai sem as cópias, e não pelo total do portal.</p>
 <ul>
-<li><p><strong>Nesses anos, use <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=1000</span></code> na coleta completa.</strong> Com 10 por
-página, o padrão, as duas cópias caem em páginas diferentes e parecem troca
-de ordem: a coleta sai certa, mas pede cada página três vezes e termina com
-o aviso. Numa página grande, as cópias são reconhecidas:</p>
+<li><p><strong>Nesses anos, aumente <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code> ao coletar um período curto.</strong> O
+dia com mais de 250 decisões, o padrão, se parte em páginas, e as cópias
+que caem em páginas diferentes parecem troca de ordem: a coleta sai certa,
+mas pede cada página três vezes e termina com o aviso. Com o dia inteiro
+numa página, as cópias são reconhecidas:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
     <span class="s2">""</span><span class="p">,</span> <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"14/03/2018"</span><span class="p">,</span> <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"14/03/2018"</span><span class="p">,</span> <span class="n">tamanho_pagina</span><span class="o">=</span><span class="mi">2000</span>
 <span class="p">)</span>

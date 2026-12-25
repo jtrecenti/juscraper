@@ -574,9 +574,10 @@ publicadas de 2015 a 2023, e conta as cópias no total.
 Com <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, a coleta tira as repetidas e pede as páginas de
 cada janela de novo, até 4 vezes, até as decisões distintas e as cópias
 da mesma página somarem o total; duas passadas seguidas sem decisão nova
-a encerram, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. Nesses anos, <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=1000</span></code>
-poupa pedidos: com 10, as cópias caem em páginas diferentes, não se
-distinguem da troca de ordem, e cada página é pedida três vezes. Com
+a encerram, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. Nesses anos, o dia com mais de 250
+decisões se parte em páginas, as cópias separadas não se distinguem da
+troca de ordem, e cada página é pedida três vezes; <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code>
+maior, com um período curto, evita isso. Com
 <code class="docutils literal notranslate"><span class="pre">paginas</span></code> explícito, a tabela fica como o portal entrega, e a decisão
 repetida sai em <code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code>.</p>
 <dl class="field-list simple">
@@ -866,7 +867,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fa20420b380&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd254a03380&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -880,7 +881,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fa20420b380&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd254a03380&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -894,7 +895,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fa20420b380&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd254a03380&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -932,12 +933,13 @@ uma pasta temporária é criada no primeiro uso.</p>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.tamanho_pagina">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tamanho_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TamanhoPagina</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tamanho_pagina" title="Link para esta definição">¶</a></dt>
-<dd><dl class="field-list simple">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tamanho_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TamanhoPagina</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">250</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tamanho_pagina" title="Link para esta definição">¶</a></dt>
+<dd><p>Decisões por página. O padrão poupa pedidos ao portal; para uma amostra pequena, use um valor menor com <code class="docutils literal notranslate"><span class="pre">paginas=1</span></code>. Acima de 500, a página pode passar de 20 MB.</p>
+<dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fa20420b4c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fd254a034c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

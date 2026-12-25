@@ -87,9 +87,10 @@ publicadas de 2015 a 2023, e conta as cópias no total.
 Com `paginas=None`, a coleta tira as repetidas e pede as páginas de
 cada janela de novo, até 4 vezes, até as decisões distintas e as cópias
 da mesma página somarem o total; duas passadas seguidas sem decisão nova
-a encerram, com `UserWarning`. Nesses anos, `tamanho_pagina=1000`
-poupa pedidos: com 10, as cópias caem em páginas diferentes, não se
-distinguem da troca de ordem, e cada página é pedida três vezes. Com
+a encerram, com `UserWarning`. Nesses anos, o dia com mais de 250
+decisões se parte em páginas, as cópias separadas não se distinguem da
+troca de ordem, e cada página é pedida três vezes; `tamanho_pagina`
+maior, com um período curto, evita isso. Com
 `paginas` explícito, a tabela fica como o portal entrega, e a decisão
 repetida sai em `DecisoesRepetidasWarning`.
 
@@ -320,7 +321,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f338e4f1760>
+  - **func** = <function \_sem_item_vazio at 0x7f1e00ef1760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -328,7 +329,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f338e4f1760>
+  - **func** = <function \_sem_item_vazio at 0x7f1e00ef1760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -336,7 +337,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f338e4f1760>
+  - **func** = <function \_sem_item_vazio at 0x7f1e00ef1760>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -357,11 +358,13 @@ Ids de classe, como na coluna `classe_id`.
 
 #### *field* ordenado_por *: OrdenadoPor* *= 'dataPublicacao'*
 
-#### *field* tamanho_pagina *: TamanhoPagina* *= 10*
+#### *field* tamanho_pagina *: TamanhoPagina* *= 250*
+
+Decisões por página. O padrão poupa pedidos ao portal; para uma amostra pequena, use um valor menor com `paginas=1`. Acima de 500, a página pode passar de 20 MB.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f338e4f18a0>
+  - **func** = <function \_reject_bool at 0x7f1e00ef18a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
