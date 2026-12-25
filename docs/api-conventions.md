@@ -2638,7 +2638,8 @@ aviso.
 - **Só acórdãos, ou só monocráticas.** `tipo_decisoes_monocraticas=False`
   traz só o que o portal rotula de acórdão, e `tipo_acordaos=False`, só o que
   ele rotula de monocrática. Os dois em `False` levantam `ValidationError`,
-  porque o portal ignoraria os dois.
+  porque o portal ignoraria os dois. O mesmo vale para as instâncias:
+  `segundo_grau=False` com `turmas_recursais=False` levanta `ValidationError`.
   - **O rótulo erra no SAJ.** As decisões das Câmaras vindas do SAJ,
     publicadas de 2012 a junho de 2022, têm o rótulo de monocrática, e as
     210 examinadas eram acórdãos. Sem as monocráticas, elas também saem, e a
@@ -2668,14 +2669,37 @@ aviso.
   - Uma coleta completa (`paginas=None`) tira as linhas repetidas (`hash`,
     `processo`, `data_publicacao` e `orgao_julgador_id` identificam uma
     decisão) e pede de novo as páginas de cada janela, até quatro passadas
-    a mais, até as decisões distintas somarem o total da janela. Duas
-    passadas seguidas sem nada novo param o processo, e um `UserWarning` diz
-    quantas decisões o portal nunca entregou (em 14/03/2024, ele informa
-    1.020 e entrega 1.016).
+    a mais, até as decisões distintas e as cópias da mesma página somarem o
+    total da janela. Duas passadas seguidas sem nada novo param o processo, e
+    um `DecisoesNaoServidasWarning` diz quantos resultados do total ficaram
+    sem explicação: cópias separadas em páginas diferentes ou decisões que
+    ficaram de fora.
   - Com `paginas=` explícito, as linhas ficam como foram entregues, e um
-    `DecisoesRepetidasWarning` (uma subclasse de `UserWarning` em
-    `juscraper.courts.tjba.exceptions`) dá o número de linhas repetidas.
-  - Mais em `docs/condutas-dos-sistemas.md`.
+    `DecisoesRepetidasWarning` conta à parte as repetidas na mesma página, que
+    são cópias, e as repetidas em outra página, que podem ter tomado o lugar
+    de outra decisão. Os dois avisos são subclasses de `UserWarning`, em
+    `juscraper.courts.tjba.exceptions`.
+- **O total do portal conta decisões em dobro.** De 2015 a 2023, o portal
+  guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
+  14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
+  sai sem as cópias, e não pelo total do portal.
+  - **Nesses anos, use `tamanho_pagina=1000` na coleta completa.** Com 10 por
+    página, o padrão, as duas cópias caem em páginas diferentes e parecem troca
+    de ordem: a coleta sai certa, mas pede cada página três vezes e termina com
+    o aviso. Numa página grande, as cópias são reconhecidas:
+
+    ```python
+    df = tjba.cjsg(
+        "", data_publicacao_inicio="14/03/2018", data_publicacao_fim="14/03/2018", tamanho_pagina=2000
+    )
+    ```
+
+  - Limite conhecido: na tabela lida de uma pasta de `retomada`, o aviso não
+    separa as cópias, porque a pasta não guarda a página de cada linha.
+  - Limite conhecido: duas decisões do mesmo processo, dia e órgão podem ter o
+    mesmo `hash` e textos diferentes (um caso achado, no SAJ, em 15/03/2016).
+    A coleta completa fica com a primeira, sem aviso; com `paginas=`, vêm as duas.
+  - Mais em [Condutas dos sistemas](condutas-dos-sistemas.md).
 
 ### STF `listar_decisoes`
 

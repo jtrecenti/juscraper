@@ -2,7 +2,9 @@
 
 Rodar da raiz do repositório::
 
-    uv run python -m tests.fixtures.capture.trf5
+    uv run python -m tests.fixtures.capture.trf5 [cpopg] [vinculos]
+
+Sem argumento, captura os dois.
 
 Grava em ``tests/trf5/samples/cpopg/`` ``form_initial.html``,
 ``search_one_result.html``, ``detail_normal.html``, ``search_no_results.html``,
@@ -18,6 +20,9 @@ primeira peça do processo paginado, pelo visualizador) e ``peca_erro.html``
 (a página de erro do PJe, aonde vai a peça com um ``idProcessoDoc`` que não
 existe).
 
+O ``vinculos`` grava na mesma pasta ``search_derivados.html``,
+``detail_derivado.html`` e ``search_derivados_incompletos.html``.
+
 Os arquivos saem do ``cpopg_download`` de :class:`TRF5Scraper`, o fluxo de
 produção, por um hook de resposta na sessão: se o TRF5 deixar de aceitar o que
 o raspador manda, este script quebra antes, em vez de gravar samples velhos.
@@ -27,10 +32,12 @@ conferidas todas as respostas.
 from __future__ import annotations
 
 import logging
+import sys
 
 from juscraper.courts._trf.download import DETAIL_PATH, DOCUMENTOS, LISTVIEW_PATH, MOVIMENTACOES, MovsPagination
 from juscraper.courts.trf5.client import TRF5Scraper
 
+from ._pje_vinculos import PROCESSOS_DO_VINCULOS_PJE, capturar_derivados_incompletos, capturar_vinculos
 from ._util import (
     PROCESSOS_DO_CPOPG_PJE,
     capturar_busca_sem_resultado,
@@ -63,6 +70,15 @@ CONTAGENS_DO_PAGINADO = ((MOVIMENTACOES, 24), (DOCUMENTOS, 3))
 MISSING_CNJ = "00000000020994050000"
 
 
+# Execução fiscal e os embargos dela, cujo detalhe traz o número da execução em "Processo referência".
+PRINCIPAL_CNJ = "0801032-05.2019.4.05.8103"
+DERIVADO_CNJ = "0031394-13.2025.4.05.8103"
+
+# Ação coletiva cuja busca por processo referência contava 30 processos e mostrava só este (25/12/2026).
+INCOMPLETO_CNJ = "0000360-74.1998.4.05.8100"
+MOSTRADO_CNJ = "0021304-46.2025.4.05.8102"
+
+
 def capturar_consulta(scraper: TRF5Scraper) -> tuple[dict[str, bytes], MovsPagination, dict[str, str]]:
     """Formulário, buscas, detalhes e página 2 das movimentações, pelo ``cpopg_download``.
 
@@ -92,7 +108,7 @@ def capturar_consulta(scraper: TRF5Scraper) -> tuple[dict[str, bytes], MovsPagin
     return arquivos | paginado, paginador, busca
 
 
-def main() -> None:
+def _main_cpopg() -> None:
     """Grava os samples do ``cpopg`` do TRF5, só depois de conferir todas as respostas."""
     dest = samples_dir_for("trf5", "cpopg")
     scraper = TRF5Scraper(sleep_time=0.5)
@@ -104,6 +120,25 @@ def main() -> None:
     dump_por_processo(dest, arquivos, PROCESSOS_DO_CPOPG_PJE)
 
 
+def _main_vinculos() -> None:
+    """Grava os samples do ``vinculos`` do TRF5, só depois de conferir todas as respostas."""
+    scraper = TRF5Scraper(sleep_time=3)
+    arquivos = capturar_vinculos(scraper, PRINCIPAL_CNJ, DERIVADO_CNJ)
+    arquivos["search_derivados_incompletos.html"] = capturar_derivados_incompletos(
+        scraper, INCOMPLETO_CNJ, MOSTRADO_CNJ
+    )
+    dump_por_processo(samples_dir_for("trf5", "cpopg"), arquivos, PROCESSOS_DO_VINCULOS_PJE)
+
+
+CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos}
+
+
+def main(metodos: list[str]) -> None:
+    """Grava os samples dos ``metodos`` pedidos, ou de todos."""
+    for metodo in metodos or CAPTURAS:
+        CAPTURAS[metodo]()
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    main(sys.argv[1:])

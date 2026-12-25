@@ -1,0 +1,17 @@
+{
+ "status": "ok",
+ "code": "200",
+ "messages": [],
+ "result": {
+  "numeroProcesso": "1014683-55.2022.4.01.3600",
+  "dataDistribuicao": "2022-06-28T15:14:38.698",
+  "classeJudicial": "EMBARGOS À EXECUÇÃO FISCAL (1118)",
+  "assunto": "DIREITO ADMINISTRATIVO E OUTRAS MATÉRIAS DE DIREITO PÚBLICO (9985) - Dívida Ativa não-tributária (10394) - Multas e demais Sanções (10395) - Metrológica (10398)",
+  "jurisdicao": "Seção Judiciária de Mato Grosso",
+  "orgaoJulgador": "4ª Vara Federal de Execução Fiscal da SJMT",
+  "orgaoJulgadorColegiado": "",
+  "endereco": "Avenida Historiador Rubens de Mendonça, 4888, Centro Político Administrativo, Bosque da Saúde, CUIABá - MT - CEP: 78050-910",
+  "enderecoOrgaoJulgadorColegiado": "",
+  "numeroProcessoReferencia": "1007839-60.2020.4.01.3600"
+ }
+}
