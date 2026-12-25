@@ -8,6 +8,7 @@ resposta do Projudi por uns 15 minutos (23/12/2026).
 """
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +22,12 @@ def _playwright():
     pytest.importorskip("playwright", reason="o cjsg do TJGO precisa do extra navegador")
 
 
+def _conferir_pdf(caminho: str) -> None:
+    pdf = Path(caminho).read_bytes()
+    assert pdf.startswith(b"%PDF-")
+    assert b"%%EOF" in pdf[-1024:]
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(
     sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"),
@@ -30,7 +37,7 @@ class TestCJSGTJGO(CJSGComum):
     """O ``cjsg`` do TJGO ao vivo."""
 
     raspador = TJGOScraper
-    colunas_minimas = ("processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto")
+    colunas_minimas = ("processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto", "ementa")
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -78,3 +85,14 @@ class TestCJSGTJGO(CJSGComum):
         df = scraper.cjsg("", numero_processo=numero)
         assert not df.empty
         assert (df["processo"] == numero).all()
+
+    def test_baixar_acordaos(self, scraper, tmp_path):
+        """O arquivo da própria busca vem sem token e chega inteiro."""
+        df = scraper.cjsg("dano moral", paginas=1).head(1)
+        baixados = scraper.baixar_acordaos(df, diretorio=tmp_path)
+        assert list(baixados["motivo_falha"]) == [None]
+        _conferir_pdf(baixados["caminho_acordao"].iloc[0])
+
+    def test_baixar_acordao_de_outra_sessao(self, scraper, tmp_path):
+        """O arquivo que a sessão não listou (de "usucapião extraordinária", em 24/12/2026) vem com um token."""
+        _conferir_pdf(scraper.baixar_acordao("588056327", diretorio=tmp_path))

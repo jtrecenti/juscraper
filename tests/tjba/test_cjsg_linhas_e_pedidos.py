@@ -25,6 +25,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
     assert list(df.columns) == [
         "processo", "relator", "orgao_julgador", "classe", "tipo_decisao",
         "data_publicacao", "ementa", "hash", "relator_id", "orgao_julgador_id", "classe_id",
+        "inteiro_teor",
     ]
     assert len(df) == 10
     primeira, ultima = df.iloc[0].to_dict(), df.iloc[-1].to_dict()
@@ -40,6 +41,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "relator_id": "137",
         "orgao_julgador_id": "9",
         "classe_id": "198",
+        "inteiro_teor": None,
     }
     assert ementa_da_primeira.startswith("PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTADO DA BAHIA")
     assert len(ementa_da_primeira) == 3538
@@ -54,6 +56,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "relator_id": "76",
         "orgao_julgador_id": "4",
         "classe_id": "460",
+        "inteiro_teor": None,
     }
     assert ementa_da_ultima.endswith("pelo sistema. Ivana Carvalho Silva Fernandes Juíza Relatora")
 

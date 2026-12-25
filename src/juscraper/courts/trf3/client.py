@@ -3,25 +3,42 @@
 ``cpopg`` e ``cposg`` usam a API JSON da consulta pública do PJe (família
 :mod:`juscraper.courts._pje_api`, com o TRF1). ``cjsg`` pesquisa
 ``web.trf3.jus.br/jurisprudencia``, aplicação separada, com sessão própria a
-cada busca (:mod:`.cjsg_download`).
+cada busca (:mod:`.cjsg_download`), e ``baixar_acordao`` e ``baixar_acordaos``
+baixam o inteiro teor de ``web.trf3.jus.br/acordaos`` (:mod:`.acordao`).
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
+from functools import partial
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
+import requests
 
+from ...core.download import arquivo_no_destino, gravar_arquivo
 from ...core.http import RequestPolicy
-from ...utils.pagination import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
+from ...utils.lote import baixar_em_lote
+from ...utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
-from .._pje_api.download import AplicacaoPJe
+from .._pje_api.download import AplicacaoPJe, guarda_anti_bot
 from .._pje_api.schemas import CnjInputPJe
-from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
+from .acordao import (
+    LISTA_URL,
+    LOTE_ACORDAOS,
+    PERFIL_ACORDAO,
+    extensao_do_documento,
+    numero_da_linha,
+    publicacao_da_linha,
+    recusar_monocratica,
+    url_do_documento,
+)
+from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager, nota_sem_tls
 from .cjsg_parse import cjsg_parse_manager
-from .cjsg_schemas import InputCJSGTRF3
+from .cjsg_schemas import InputBaixarAcordaosTRF3, InputCJSGTRF3
 from .schemas import InputCpopgTRF3, InputCposgTRF3
 
 BASE_URL_1G = "https://pje1g-consultapublica.trf3.jus.br"
@@ -58,6 +75,13 @@ _PERFIS_HTTP: dict[str, RequestPolicy] = {
         retry_on_timeout=True,
         retry_on_connection_error=True,
     ),
+    # Lista de acórdãos do processo e documento, no mesmo servidor da busca.
+    PERFIL_ACORDAO: RequestPolicy(
+        timeout=(10, 60),
+        max_retries=4,
+        retry_on_timeout=True,
+        retry_on_connection_error=True,
+    ),
 }
 
 
@@ -71,8 +95,9 @@ class TRF3Scraper(PJeAPIScraper):
 
     Perfis HTTP ajustáveis com ``politica=``: ``"api"`` (busca e detalhe,
     timeout de leitura de 20 s, 4 tentativas), ``"documento"`` (PDF das
-    peças, timeout de leitura de 60 s, 3 tentativas) e ``"cjsg"`` (busca de
-    jurisprudência, timeout de leitura de 60 s, 4 tentativas).
+    peças, timeout de leitura de 60 s, 3 tentativas), ``"cjsg"`` (busca de
+    jurisprudência) e ``"acordao"`` (inteiro teor dos acórdãos), os dois com
+    timeout de leitura de 60 s e 4 tentativas.
     """
 
     #: Raiz da aplicação de 1º grau, só informativa: o ``cpopg`` consulta :attr:`APLICACAO_1G`.
@@ -95,8 +120,12 @@ class TRF3Scraper(PJeAPIScraper):
     ) -> pd.DataFrame:
         """Pesquisa jurisprudência no portal do TRF3 (``web.trf3.jus.br/jurisprudencia``).
 
-        A lista resumida já traz ementa e inteiro teor; a busca custa três
-        requisições e mais uma por página. Instale o extra ``juscraper[tls]``:
+        A lista resumida já traz a ementa e o ``inteiro_teor``; a busca custa
+        três requisições e mais uma por página. Nos acórdãos que não saíram do
+        PJe (quase todos até 2016 e parte dos de 2017 a 2023), o portal só
+        manda o parágrafo do resultado ("decide a Egrégia Turma..."), sem o
+        relatório e o voto: ele sai em ``decisao``, e ``inteiro_teor`` fica
+        vazio. O documento completo vem por :meth:`baixar_acordaos`. Instale o extra ``juscraper[tls]``:
         sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
         resposta até o timeout.
 
@@ -131,9 +160,12 @@ class TRF3Scraper(PJeAPIScraper):
             Uma linha por documento, com ``processo``, ``classe``,
                 ``orgao_julgador`` (vazio nas monocráticas), ``relator``, ``relator_acordao``,
                 ``data_julgamento``, ``data_publicacao``, ``meio_publicacao``,
-                ``ementa`` (nas monocráticas, o texto da decisão), ``base``,
-                ``url_inteiro_teor`` (vazio nas monocráticas) e
-                ``inteiro_teor``. Parte dos acórdãos antigos das Turmas
+                ``ementa`` (nas monocráticas, o texto da decisão), ``decisao``
+                (o resultado do julgamento, só nos acórdãos sem o texto
+                inteiro na busca; nos mais antigos, também pode faltar), ``base``,
+                ``url_inteiro_teor`` (vazio nas monocráticas; nos acórdãos, a
+                página que lista os acórdãos do processo) e ``inteiro_teor``
+                (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas
                 Recursais vem sem ementa, que o portal manda vazia. Busca sem
                 resultados devolve DataFrame vazio.
 
@@ -194,3 +226,124 @@ class TRF3Scraper(PJeAPIScraper):
             Uma linha por documento; colunas descritas em :meth:`cjsg`.
         """
         return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TRF3", metodo="cjsg")
+
+    def baixar_acordao(
+        self, processo: str, data_publicacao: str | date, diretorio: str | Path | None = None
+    ) -> str:
+        """Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.
+
+        Serve sobretudo aos acórdãos que não saíram do PJe, que na busca vêm
+        com ``inteiro_teor`` vazio e só o resultado do julgamento, em ``decisao``. O arquivo é gravado como o portal o
+        serve, e o formato depende da data de publicação: PDF digitalizado, sem
+        texto, até 2002; PDF com texto, de 2003 ao começo de 2010; e HTML
+        (UTF-8), com a ementa, o relatório e o voto, daí em diante.
+
+        São dois pedidos por acórdão, cada um a ``sleep_time`` segundos ou mais
+        do anterior. O arquivo que já está no destino volta sem pedido.
+
+        Args:
+            processo: Coluna ``processo`` do :meth:`cjsg`, com ou sem máscara.
+            data_publicacao: Coluna ``data_publicacao`` do :meth:`cjsg`, que
+                separa os acórdãos do mesmo processo.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                arquivo vai para
+                ``<diretorio>/acordaos/<processo>_<AAAA-MM-DD>.html`` (ou ``.pdf``).
+
+        Raises:
+            EntradaInvalidaError: ``processo`` ou ``data_publicacao`` vazios ou
+                fora do formato; antes do pedido. Subclasse de ``ValueError``.
+            ProcessoSemAcordaoError: O portal não lista acórdão do processo.
+            AcordaoDeOutraDataError: O portal só tem acórdãos do processo
+                publicados em outras datas, que a mensagem lista.
+            PaginaInesperadaError: O portal respondeu com outra página, ou
+                lista mais de um acórdão na data.
+            BotChallengeBlockedError: 403 do Akamai.
+            requests.Timeout: O portal não respondeu. Sem o extra
+                ``juscraper[tls]``, o erro diz como instalá-lo.
+
+        Returns:
+            Caminho do arquivo gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf3 = jus.scraper("trf3")
+            >>> caminho = trf3.baixar_acordao("0000164-41.2007.4.03.6000", "2012-12-19")
+        """
+        numero, publicacao = numero_da_linha(processo), publicacao_da_linha(data_publicacao)
+        pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
+        nome = f"{numero}_{publicacao.isoformat()}"
+        if (gravado := arquivo_no_destino(pasta, nome, (".html", ".pdf"))) is not None:
+            return str(gravado)
+        with build_cjsg_session() as session, nota_sem_tls(session, LISTA_URL):
+
+            def pedir(url: str, **params: str) -> requests.Response:
+                with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                    return self._request_with_retry(
+                        "GET",
+                        url,
+                        params=params,
+                        session=session,
+                        perfil=PERFIL_ACORDAO,
+                        on_response=partial(guarda_anti_bot, tribunal="TRF3"),
+                    )
+
+            url = url_do_documento(pedir(LISTA_URL, processo=numero), numero, publicacao)
+            documento = pedir(url)
+        destino = pasta / f"{nome}{extensao_do_documento(documento, url, numero)}"
+        return str(gravar_arquivo(documento.content, destino))
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o inteiro teor de cada acórdão da busca, em HTML ou PDF; ver :meth:`baixar_acordao`.
+
+        Dois pedidos por linha, na ordem da tabela. A linha cujo arquivo já
+        está em ``diretorio`` não faz pedido, e a falha de uma linha não
+        interrompe o lote. As monocráticas não estão nesse acervo, nem parte
+        dos acórdãos das Turmas Recursais; o texto dos dois já vem inteiro no
+        ``inteiro_teor`` da busca. Sem o extra ``juscraper[tls]``, o portal pode
+        não responder, e cada linha espera o tempo limite.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg`, ou tabela com as colunas ``processo``
+                e ``data_publicacao``. Com a coluna ``base``, a linha de
+                monocrática sai ``sem_acordao``, sem pedido.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: cada linha vai para ela assim
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo arquivo não está mais no
+                caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida``, ``nao_encontrado`` (o
+                portal não lista acórdão do processo), ``sem_acordao`` (só
+                lista os de outras datas, ou a linha é de monocrática), ``resposta_inesperada`` ou um motivo
+                de rede de :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
+                ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
+                ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
+                com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> trf3 = jus.scraper("trf3")
+            >>> df = trf3.cjsg("medicamento", paginas=1, data_julgamento_inicio="2012-01-01",
+            ...                data_julgamento_fim="2012-12-31")
+            >>> df = trf3.baixar_acordaos(df, diretorio="trf3", retomada="trf3_acordaos")
+        """
+        inp = InputBaixarAcordaosTRF3(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+
+        return baixar_em_lote(
+            inp.cjsg,
+            recusar_monocratica(
+                lambda linha: self.baixar_acordao(linha.processo, linha.data_publicacao, inp.diretorio)
+            ),
+            LOTE_ACORDAOS,
+            Chamada("TRF3", "TRF3Scraper.baixar_acordaos"),
+            inp=inp,
+        )

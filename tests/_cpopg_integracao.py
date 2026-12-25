@@ -1,4 +1,4 @@
-"""Teste de integração comum do ``cpopg`` do eSAJ, com os documentos públicos das movimentações.
+"""Testes de integração comuns do ``cpopg`` do eSAJ, com os documentos públicos, e do ``vinculos``.
 
 Cada tribunal herda de :class:`CpopgComumEsaj` numa classe ``TestCpopg<SIGLA>``
 em ``tests/<sigla>/test_cpopg_integration.py``, com o marker ``integration``,
@@ -29,3 +29,9 @@ class CpopgComumEsaj:
         caminhos = tabelas["movimentacoes"]["caminho_documento"].dropna().unique()
         assert len(caminhos) > 0
         assert all(Path(caminho).read_bytes().startswith(b"%PDF") for caminho in caminhos)
+
+    def test_vinculos_le_a_pagina_do_processo(self, tmp_path: Path) -> None:
+        vinculos = jus.scraper(self.sigla, download_path=str(tmp_path)).vinculos(self.cnj)
+
+        assert set(vinculos["id_cnj"]) == {self.cnj}
+        assert set(vinculos["situacao"]) <= {"vinculado", "sem_vinculo"}

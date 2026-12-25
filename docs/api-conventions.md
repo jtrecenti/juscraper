@@ -797,6 +797,42 @@ antes da mudança, elas continuam com `decisao`, e só as páginas novas trazem
 `inteiro_teor`: colete numa pasta nova ou junte as duas colunas como acima. A
 subpasta `eproc` é relida a cada vez e sai já com `inteiro_teor`.
 
+### TRF3 `cjsg`: o resultado dos acórdãos antigos em `decisao` (depois da 0.7.0)
+
+Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o
+portal do TRF3 só manda na busca o parágrafo do resultado ("decide a Egrégia
+Terceira Turma..., por unanimidade, negar provimento"), no campo em que os
+outros trazem o acórdão inteiro. Esse parágrafo sai agora na coluna nova
+`decisao`, e `inteiro_teor` fica vazio (`None`) nessas linhas. O documento
+completo vem por `baixar_acordaos` (#1344).
+
+```python
+trf3 = jus.scraper("trf3")
+df = trf3.cjsg("medicamento", data_julgamento_inicio="2012-01-01", data_julgamento_fim="2012-12-31")
+
+# Antes
+df["inteiro_teor"]  # "Vistos e relatados estes autos..., decide a Egrégia Terceira Turma..."
+
+# Depois
+df["decisao"]
+baixados = trf3.baixar_acordaos(df[df["inteiro_teor"].isna()])
+
+# DataFrames do cjsg do TRF3 gravados antes da mudança: o acórdão inteiro cita o próprio número
+so_resultado = [
+    base == "acordaos" and isinstance(texto, str) and isinstance(processo, str) and processo not in texto
+    for base, processo, texto in zip(df["base"], df["processo"], df["inteiro_teor"])
+]
+# decisao já existe na retomada com páginas de antes e de depois da mudança
+df["decisao"] = df["decisao"].astype(object) if "decisao" in df else None
+df.loc[so_resultado, "decisao"] = df.loc[so_resultado, "inteiro_teor"]
+df.loc[so_resultado, "inteiro_teor"] = None
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com o parágrafo em `inteiro_teor`: colete numa pasta
+nova ou use a receita acima, que serve também à tabela com páginas dos dois
+tipos.
+
 ### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
 
 O filtro `tipo` do TJRO escolhe os documentos: `EMENTA`, `ACÓRDÃO`,
@@ -1307,7 +1343,7 @@ servidor devolvia o mesmo resultado com qualquer valor (auditoria de
 
 | Tribunal | Filtro removido | O que fazer |
 | --- | --- | --- |
-| TJBA `cjsg` | `tipo_decisoes_monocraticas` | `tipo_acordaos=False` traz só as monocráticas; o padrão traz só os acórdãos |
+| TJBA `cjsg` | `tipo_decisoes_monocraticas` | `tipo_acordaos=False` traz só o que o portal rotula de monocrática; o padrão traz os acórdãos e as decisões do SAJ e, sem termo de busca, também as monocráticas do PJe |
 | TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
 | TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
 | TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
@@ -1869,7 +1905,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
-  - `baixar_acordaos` do TJPR, do TJRJ, do TJSC e do TJTO;
+  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPR, do TJRJ, do
+    TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -1902,8 +1939,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJPR, do TJRJ, do TJSC
-    e do TJTO,
+    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPR,
+    do TJRJ, do TJSC, do TJTO e do TRF3,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2097,7 +2134,8 @@ URL com `casChecked=true`, que entrega o PDF de forma anônima. O método
 manda `casChecked=true` desde o começo, em todos os tribunais desse caminho;
 o TJCE entrega o PDF com ou sem ele.
 
-O `cd_acordao` já identifica um acórdão; por isso, não há escolha por data.
+O `cd_acordao` já identifica a decisão, acórdão ou monocrática; por isso, não
+há escolha por data. O PDF da monocrática também vai para `caminho_acordao`.
 Quando o tribunal responde com uma página HTML em vez do PDF ("Arquivo não
 localizado" para um código desconhecido, ou uma página de captcha ou de
 login), `baixar_acordao` levanta `DocumentoNaoPdfError`, de
@@ -2111,8 +2149,9 @@ linha recebe `nao_pdf`. Um código vazio ou que não tem só dígitos levanta
 movimentações do processo na consulta de segundo grau, como o pacote de R
 [`tjsp`](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho, faz
 em `tjsp_baixar_acordaos_cposg`: sem login e sem captcha.
-`baixar_acordaos_por_processo(df)` lê as colunas `processo` e
-`data_julgamento`:
+`baixar_acordaos_por_processo(df)` lê as colunas `processo`,
+`data_julgamento`, `data_publicacao` e `tipo_decisao` da saída do `cjsg`, de
+acórdãos ou de monocráticas:
 
 ```python
 tjac = jus.scraper("tjac")
@@ -2121,16 +2160,28 @@ df = tjac.baixar_acordaos_por_processo(df)
 df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
 ```
 
-- **Qual acórdão.** Um processo pode ter mais de um (o recurso e os seus
-  embargos de declaração, muitas vezes com o próprio `cdProcesso`). O
-  método pega o primeiro documento cujo tipo é acórdão e cuja data de
-  movimentação é igual ou posterior a `data_julgamento`. A movimentação vem
-  no dia do julgamento ou alguns dias depois, e o acórdão seguinte do mesmo
-  processo vem depois dela. Quando dois incidentes têm acórdão no mesmo
-  dia, a data não os distingue: o método devolve o do incidente listado
-  primeiro pela busca, e um aviso de `logging` cita o outro.
+- **Qual documento.** Um processo pode ter várias decisões (uma monocrática,
+  o recurso, os seus embargos de declaração, muitas vezes com o próprio
+  `cdProcesso`). O método pega o documento do tipo da linha
+  (`tipo_decisao`) que entrou no processo no dia da `data_publicacao`; a
+  monocrática também vale até três dias antes. O acórdão que não está ali é o primeiro a partir da
+  `data_julgamento`, desde que o processo não tenha outro julgamento entre os
+  dois. Se nenhum documento corresponde à linha, ela sai `sem_acordao`, em
+  vez de levar outra decisão do processo. Por que a data de julgamento não
+  basta: [Condutas dos sistemas](condutas-dos-sistemas.md#data-de-julgamento-repetida-em-outra-decisao-do-processo).
+- **Duas decisões no mesmo dia.** Quando dois incidentes têm acórdão no mesmo
+  dia, a linha não os distingue: o método devolve o do incidente listado
+  primeiro pela busca, e um aviso de `logging` cita o outro. Com duas
+  monocráticas no mesmo dia, nenhuma é entregue (`sem_acordao`).
+- **Tabela sem as duas colunas.** Com só `processo` e `data_julgamento`, só
+  acórdão é procurado, a partir da data de julgamento. A linha de monocrática
+  sai `sem_acordao` quando o processo mostra que ela não é de acórdão (uma
+  monocrática no dia do julgamento, ou outro julgamento antes do acórdão
+  achado). Nem todo caso deixa esse sinal: passe as quatro colunas.
 - **O que volta.** O PDF como o tribunal o publica, em
-  `<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf`. A extração
+  `<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf`, ou em
+  `<diretorio>/monocraticas/`, com o mesmo nome, na linha de monocrática. O
+  caminho vai para `caminho_acordao` nos dois casos. A extração
   do texto fica com quem chama. PDFs longos (100 páginas ou mais nas
   câmaras criminais do TJSP) são um único acórdão com votos longos, e não um
   pedaço maior dos autos.
@@ -2139,16 +2190,17 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
   - `ProcessoNaoEncontradoError` quando a consulta pública não mostra o
     processo: o eSAJ responde do mesmo jeito para um número que não existe e
     para um processo em segredo de justiça.
-  - `AcordaoNaoEncontradoError` quando nenhum acórdão está acessível a
-    partir daquela data; a mensagem conta os documentos que pediram a senha
-    do processo.
+  - `AcordaoNaoEncontradoError` quando nenhum documento acessível
+    corresponde à decisão da linha; a mensagem diz por quê e conta os
+    documentos que pediram a senha do processo.
   - `RespostaNaoPdfError` quando o endereço do PDF responde com outra coisa
     (nada é gravado).
   - `RespostaInesperadaError` quando uma página não está no formato
     conhecido.
   - `EntradaInvalidaError`, um `ValueError`, quando `processo` não tem 20
-    dígitos ou `data_julgamento` está vazio (`None`, `NaN`, `NaT`), num
-    formato desconhecido ou é impossível (31/02); nenhum pedido é feito.
+    dígitos, `data_julgamento` está vazio (`None`, `NaN`, `NaT`), uma das
+    datas está num formato desconhecido ou é impossível (31/02), ou
+    `tipo_decisao` não é `"acordao"` nem `"monocratica"`; nenhum pedido é feito.
   - Em `baixar_acordaos_por_processo`, esses erros viram os valores de
     `motivo_falha` `nao_encontrado`, `sem_acordao`, `nao_pdf`,
     `resposta_inesperada` e `entrada_invalida`; um PDF que não pôde ser
@@ -2158,9 +2210,8 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
     acórdão dela não está no eSAJ. A conferência lê a coluna `fonte`; por
     isso, mantenha-a na tabela.
 - **Documentos protegidos por senha.** Os documentos que pedem a senha do
-  processo são pulados. Se o acórdão da data pedida é um deles, o método
-  devolve o acórdão seguinte do processo; um aviso de `logging` diz então
-  quantos documentos protegidos foram pulados antes do devolvido.
+  processo são pulados, e um aviso de `logging` diz quantos foram pulados
+  antes do devolvido, que pode não ser o da linha se o dela pede senha.
 - **Bloqueio anti-robô.** A primeira linha que recebe `bloqueio_anti_bot`
   encerra o lote, porque o bloqueio vale para a sessão inteira: as linhas
   seguintes recebem o mesmo motivo sem pedido, e as linhas já baixadas
@@ -2296,8 +2347,8 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, e `baixar_acordaos` no TJPR, no TJRJ, no TJSC
-  e no TJTO;
+  tribunais do eSAJ, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPR,
+  no TJRJ, no TJSC, no TJTO e no TRF3;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:
@@ -2365,7 +2416,7 @@ erro, qualquer que seja o método:
 | `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam. |
 | `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. |
 | `nao_pdf` | O endereço do PDF respondeu com outra coisa; nada foi gravado. |
-| `sem_acordao` | O processo foi achado, mas sem acórdão acessível naquela data. |
+| `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). |
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |
@@ -2534,6 +2585,22 @@ aviso.
   seus advogados, e metade deles com o relatório. Trate a coluna como o
   texto da decisão e procure a ementa dentro dela se a análise precisar só
   dessa parte. Os filtros de data são de publicação (`data_publicacao_*`).
+- **`inteiro_teor` só vem preenchida quando a API entrega o texto inteiro.**
+  O critério é o sistema de onde a decisão veio (o campo `source` da API),
+  conferido em 24/12/2026 contra o documento que o portal serve:
+
+  | Sistema | Decisões | `ementa` | `inteiro_teor` |
+  | --- | --- | --- | --- |
+  | Projudi | Turmas Recursais | a decisão inteira | a decisão inteira |
+  | SAJ | Câmaras, até 2021 | só a ementa | a decisão inteira |
+  | PJe, monocráticas | desde 2020 | a decisão inteira | a decisão inteira |
+  | PJe, acórdãos | Câmaras e, em 2026, Turmas Recursais | cabeçalho, ementa e acórdão | `None` |
+
+  Para os acórdãos do PJe, `baixar_acordaos(df)` baixa o documento com o
+  relatório e o voto: `df[df["inteiro_teor"].isna()]` são as linhas que
+  precisam dele. O arquivo é HTML no PJe, HTML, PDF ou DOC no Projudi e PDF
+  no SAJ. As monocráticas do PJe não têm `hash` nem arquivo, e saem com
+  `motivo_falha="entrada_invalida"`.
 - **A mesma decisão duas vezes, e outra faltando.** O portal desempata de
   um jeito diferente a cada pedido as decisões publicadas no mesmo dia, e
   não aceita outra ordenação além de `dataPublicacao` e `relevancia`. A

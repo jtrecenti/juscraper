@@ -23,6 +23,9 @@ _RENOMEAR = {
 }
 # Os textos que a API manda em HTML.
 _HTML = frozenset({"textoEmenta", "textoDecisao"})
+# Os tipos em que ``textoDecisao`` é a decisão inteira: em 24/12/2026, 100 monocráticas do TSE (2008 a 2012 e 2024),
+# 70 de 17 TREs e 50 sentenças, sem sinal de corte. Nos demais, é só o resultado, também na decisão sem PDF (38261).
+_TIPOS_COM_TEXTO_INTEIRO = ("Decisão monocrática", "Sentença")
 # A marcação com que a API destaca o termo buscado, em qualquer campo da busca
 # (``assuntos[].nomeAssunto``, ``catalogos[].nomeTema``...).
 _DESTAQUE = re.compile(r"""<span class=['"]highlighted['"]>(.*?)</span>""", re.DOTALL)
@@ -38,6 +41,7 @@ _COLUNAS_CANONICAS = [
     "data_publicacao",
     "ementa",
     "decisao",
+    "inteiro_teor",
     "codigo_decisao",
 ]
 
@@ -122,13 +126,19 @@ def _data_publicacao(publicacoes: object) -> str | None:
     return next((p["dataPublicacao"] for p in publicacoes if isinstance(p, dict) and p.get("dataPublicacao")), None)
 
 
+def _inteiro_teor(linha: dict[str, Any]) -> str | None:
+    """O texto de ``decisao``, nos tipos em que ele é a decisão inteira."""
+    return linha.get("decisao") if linha.get("tipo_decisao") in _TIPOS_COM_TEXTO_INTEIRO else None
+
+
 def cjsg_parse(registros: list[dict]) -> list[dict]:
     """Uma linha por decisão da API.
 
     ``processo`` é o número único formatado (CNJ) e, nas decisões antigas
     sem ele, o ``numeroProcesso``; ``relator`` e ``data_publicacao`` saem
     das listas ``relatores`` e ``publicacoes``, que também ficam como vêm, e
-    ``assunto`` da lista ``assuntos``, que sai no lugar dela.
+    ``assunto`` da lista ``assuntos``, que sai no lugar dela. Nas decisões
+    monocráticas e nas sentenças, ``inteiro_teor`` repete ``decisao``, que ali é o texto inteiro.
     Ementa e decisão chegam em HTML e saem em texto, e a marcação com que a
     API destaca o termo buscado sai de todos os campos.
     """
@@ -147,6 +157,7 @@ def cjsg_parse(registros: list[dict]) -> list[dict]:
             linha[_RENOMEAR.get(chave, chave)] = (
                 html_para_texto(campo_de_texto(item, chave, linha["processo"])) if chave in _HTML else valor
             )
+        linha["inteiro_teor"] = _inteiro_teor(linha)
         linhas.append({**{coluna: linha.get(coluna) for coluna in _COLUNAS_CANONICAS}, **linha})
     return linhas
 

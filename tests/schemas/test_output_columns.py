@@ -79,13 +79,20 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
     ("pdpj", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "existe"): "a linha sai do client com o booleano da resposta, sem parser; colunas fixas em pdpj/client.py",
     ("tse", "baixar_inteiros_teores"): (
-        "a tabela sai da lista de códigos, sem sample de DataFrame; colunas fixas em tse/client.py, "
-        "conferidas por test_output_parity e por tests/tse/test_inteiro_teor_contract.py"
+        "a tabela sai da lista de códigos ou é a do cjsg, já conferida; as duas colunas que o método soma são "
+        "conferidas por test_output_parity e por tests/tse/test_inteiro_teor_tabela_contract.py"
     ),
     ("datajud", "contar_processos"): (
         "a linha da contagem sai do client a partir de hits.total, sem parser; colunas fixas "
         "em datajud/client.py, conferidas por test_output_parity"
     ),
+    **{
+        (sigla, "vinculos"): (
+            "lê os samples do cpopg com o CNJ da pasta do download; "
+            "colunas conferidas em tests/_esaj/test_vinculos_contract.py"
+        )
+        for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")
+    },
 }
 
 

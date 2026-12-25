@@ -41,7 +41,7 @@ from pydantic import BaseModel
 
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
 from juscraper.schemas.cjsg import OutputCJSGBase
-from juscraper.schemas.consulta import OutputCnjConsultaBase
+from juscraper.schemas.consulta import OutputCnjConsultaBase, OutputVinculos
 from juscraper.schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 from tests.schemas._registro import (
     INPUT_SCHEMAS,
@@ -61,6 +61,8 @@ BASES_CONTRATUAIS: tuple[type[BaseModel], ...] = (
     OutputCnjConsultaBase,
     OutputRelatoriaMixin,
     OutputDataPublicacaoMixin,
+    # As colunas saem deste schema (``utils/vinculos.py::tabela_de_vinculos``), e nao de cada parser.
+    OutputVinculos,
 )
 
 PARES = schemas_mapeados(OUTPUT_SCHEMAS)
@@ -138,7 +140,7 @@ def _parser_sources(par: SchemaMapeado) -> str:
 def _own_fields(par: SchemaMapeado) -> set[str]:
     """Campos do Output menos os das bases contratuais no seu MRO e, no lote, os do Output da tabela de entrada."""
     descontadas = BASES_CONTRATUAIS + (OUTPUTS_MAPEADOS if _colunas_do_lote(par) else ())
-    herdados = {nome for base in par.schema.__mro__[1:] if base in descontadas for nome in base.model_fields}
+    herdados = {nome for base in par.schema.__mro__ if base in descontadas for nome in base.model_fields}
     return set(par.schema.model_fields) - herdados
 
 

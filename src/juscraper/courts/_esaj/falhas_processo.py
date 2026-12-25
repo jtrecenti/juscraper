@@ -161,7 +161,7 @@ def baixar_processos(
     return falhas
 
 
-def _cnjs_unicos(ids: list) -> list:
+def cnjs_unicos(ids: list) -> list:
     """``ids`` sem as entradas que repetem a chave (:func:`chave_do_registro`) de uma anterior."""
     unicos: dict[str, object] = {}
     for id_cnj in ids:
@@ -177,7 +177,7 @@ def motivos_da_pasta(retomada: Retomada, ids: list) -> dict[str, str]:
     ``download_pecas``, ele traz também o da peça que falhou, que a tabela
     não tem (:class:`_Processo`).
     """
-    unicos = _cnjs_unicos(ids)
+    unicos = cnjs_unicos(ids)
     return {
         chave_do_registro(unicos[posicao - 1]): motivo
         for posicao, gravada in sorted(retomada.gravadas().items())
@@ -207,6 +207,15 @@ class _Processo:
         return self.motivo or self.pecas
 
 
+def arquivos_do_processo(pasta: Path, id_cnj: object, motivo: str | None) -> tuple[list[Path], dict[str, str]]:
+    """Os ``.html`` do processo em ``pasta``, a do grau, ou ``{CNJ: motivo}`` do que não foi baixado."""
+    if motivo is not None:
+        return [], {chave_do_registro(id_cnj): motivo}
+    if not numero_de_processo_valido(id_cnj):
+        return [], {}
+    return sorted((pasta / clean_cnj(id_cnj)).rglob("*.html")), {}
+
+
 def _baixar_na_retomada(
     ids: list,
     pasta: Path,
@@ -222,19 +231,16 @@ def _baixar_na_retomada(
         return _Processo(None, na_retomada.motivo_das_pecas(clean_cnj(str(id_cnj))))
 
     def tabela(id_cnj: object, processo: _Processo) -> pd.DataFrame | dict[str, pd.DataFrame]:
-        do_processo = pasta / clean_cnj(id_cnj) if numero_de_processo_valido(id_cnj) else None
-        sem_arquivo = {} if processo.motivo is None else {chave_do_registro(id_cnj): processo.motivo}
-        arquivos = sorted(do_processo.rglob("*.html")) if do_processo is not None and not sem_arquivo else []
-        tabelas = na_retomada.tabela_do_processo(arquivos, sem_arquivo)
+        tabelas = na_retomada.tabela_do_processo(*arquivos_do_processo(pasta, id_cnj, processo.motivo))
         # Só depois da leitura, que já tem o que vai para a pasta: o erro inesperado do parse sobe
         # com os arquivos do processo no lugar, para o diagnóstico.
-        if do_processo is not None:
-            shutil.rmtree(do_processo, ignore_errors=True)
+        if numero_de_processo_valido(id_cnj):
+            shutil.rmtree(pasta / clean_cnj(id_cnj), ignore_errors=True)
         return tabelas
 
     consultar_em_lote(
         # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
-        _cnjs_unicos(ids),
+        cnjs_unicos(ids),
         LoteDeItens(
             consultar,
             lambda _id_cnj, motivo: _Processo(motivo),

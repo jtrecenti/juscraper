@@ -54,6 +54,7 @@ query filter(
       ementa
       hash
       numeroProcesso
+      source
     }
     relatores { key value }
     orgaos { key value }
@@ -151,8 +152,8 @@ def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> di
         "segundoGrau": inp.segundo_grau,
         "turmasRecursais": inp.turmas_recursais,
         "tipoAcordaos": inp.tipo_acordaos,
-        # O servidor ignora o campo: as monocraticas vem so com
-        # ``tipoAcordaos=False`` (17/12/2026). Vai como o formulario o manda.
+        # Vai como o formulario o manda. Com ele, a busca de acordaos traz tambem as decisoes do SAJ, que o portal
+        # rotula de monocraticas, e, sem termo, as monocraticas do PJe (24/12/2026; ver ``tipo_acordaos`` no schema).
         "tipoDecisoesMonocraticas": True,
         "ordenadoPor": inp.ordenado_por,
     }

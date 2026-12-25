@@ -35,6 +35,7 @@ from ...utils.pagination import (
     resolve_total_pages,
 )
 from .processo import mensagem_do_esaj
+from .schemas import TipoDecisao
 
 logger = logging.getLogger("juscraper._esaj.parse")
 
@@ -144,10 +145,15 @@ def contar_pelo_texto(doc: HtmlElement, *, seletor_linhas: str, aviso: AvisoVazi
     _levantar_sem_contagem(doc, tribunal)
 
 
+# O input oculto com o total da busca; o fim do ``id`` é a aba, como no ``tipoDeDecisao`` da URL.
+_INPUT_DO_TOTAL = 'input[id^="totalResultadoAbaRetornoFiltro-"]'
+_TIPO_POR_ABA: dict[str, TipoDecisao] = {"A": "acordao", "D": "monocratica"}
+
+
 def _total_declarado(doc: HtmlElement) -> int | None:
     # A página de ``trocaDePagina.do`` traz um único input, o da aba pedida
     # em ``tipoDeDecisao``: ``-A`` (acórdãos) ou ``-D`` (monocráticas).
-    inputs = css_select(doc, 'input[id^="totalResultadoAbaRetornoFiltro-"]')
+    inputs = css_select(doc, _INPUT_DO_TOTAL)
     if len(inputs) != 1:
         return None
     valor = (inputs[0].get("value") or "").strip()
@@ -252,7 +258,7 @@ def cjsg_n_itens(pagina: str | bytes | HtmlElement) -> int | None:
     o formulário, a página de erro e a sessão expirada, não.
     """
     doc = parse_html(pagina)
-    if not css_select(doc, 'input[id^="totalResultadoAbaRetornoFiltro-"]'):
+    if not css_select(doc, _INPUT_DO_TOTAL):
         return None
     return len(css_select(doc, SELETOR_LINHAS_CJSG))
 
@@ -396,7 +402,7 @@ def _parse_result_row(result_row: HtmlElement) -> dict | None:
 # nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
 _COLUNAS_CJSG = [
     "processo", "cd_acordao", "cd_foro", "classe_assunto", "classe", "assunto", "relator", "comarca",
-    "orgao_julgador", "data_julgamento", "data_publicacao", "ementa",
+    "orgao_julgador", "data_julgamento", "data_publicacao", "tipo_decisao", "ementa",
 ]
 
 
@@ -438,14 +444,21 @@ def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
     return juntar_tabelas(tabelas, pd.DataFrame(columns=_COLUNAS_CJSG))
 
 
+def _tipo_decisao(doc: HtmlElement) -> TipoDecisao | None:
+    """A aba da página, ``"acordao"`` ou ``"monocratica"``, pelo ``id`` do input do total; ``None`` sem ele."""
+    abas = {no.get("id", "").rpartition("-")[2] for no in css_select(doc, _INPUT_DO_TOTAL)}
+    return _TIPO_POR_ABA.get(abas.pop()) if len(abas) == 1 else None
+
+
 def _parse_html(content: str) -> pd.DataFrame:
     doc = parse_html(content)
+    tipo_decisao = _tipo_decisao(doc)
     processos: list[dict] = []
 
     for result_row in css_select(doc, SELETOR_LINHAS_CJSG):
         process = _parse_result_row(result_row)
         if process is not None:
-            processos.append(process)
+            processos.append({**process, "tipo_decisao": tipo_decisao})
 
     return _to_dataframe(processos)
 

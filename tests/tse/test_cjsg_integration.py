@@ -2,7 +2,9 @@
 import os
 import sys
 from datetime import date
+from pathlib import Path
 
+import pandas as pd
 import pytest
 
 import juscraper as jus
@@ -70,3 +72,45 @@ def test_cjsg_sem_resultado(tse):
     df = tse.cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
 
     assert df.empty
+
+
+def test_baixar_inteiros_teores_da_tabela_com_acordao_e_monocratica(tse, tmp_path):
+    """A monocrática vem com o texto inteiro na busca e sem PDF; o acórdão, com o resultado e o PDF."""
+    tabelas = [
+        tse.cjsg(
+            "propaganda",
+            paginas=1,
+            tamanho_pagina=1,
+            tipo_decisao=tipo,
+            data_julgamento_inicio="01/01/2024",
+            data_julgamento_fim="31/12/2024",
+        )
+        for tipo in ("Acórdão", "Decisão monocrática")
+    ]
+    df = pd.concat(tabelas, ignore_index=True)
+
+    with pytest.warns(UserWarning, match="nao_encontrado: a busca marca a decisão como sem PDF"):
+        baixados = tse.baixar_inteiros_teores(df, tmp_path)
+
+    assert baixados["temInteiroTeorPDF"].tolist() == ["true", "false"]
+    assert baixados["motivo_falha"].tolist() == [None, "nao_encontrado"]
+    assert Path(baixados["caminho_inteiro_teor"][0]).read_bytes().startswith(b"%PDF-")
+    assert baixados["inteiro_teor"].notna().tolist() == [False, True]
+    assert baixados["inteiro_teor"][1] == baixados["decisao"][1]
+
+
+def test_sentenca_traz_o_texto_inteiro_e_nao_tem_pdf(tse):
+    df = tse.cjsg(
+        "propaganda",
+        paginas=1,
+        tamanho_pagina=3,
+        tribunal="tres",
+        tipo_decisao="Sentença",
+        data_julgamento_inicio="01/03/2025",
+        data_julgamento_fim="31/03/2025",
+    )
+
+    assert len(df) > 0
+    assert set(df["temInteiroTeorPDF"]) == {"false"}
+    assert df["inteiro_teor"].tolist() == df["decisao"].tolist()
+    assert df["inteiro_teor"].str.len().min() > 500

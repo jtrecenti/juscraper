@@ -28,24 +28,22 @@ já listou (probe 2026-10: o mesmo ``cdDocumento`` devolve uma página HTML em
 vez da URL quando a página de movimentações que o contém não foi carregada).
 Por isso as movimentações são carregadas antes de qualquer verificação.
 
-O acórdão se escolhe pela ``data_julgamento`` do cjsg: é o primeiro documento
-de tipo de acórdão com data de movimentação igual ou posterior a ela. A
-movimentação sai no dia do julgamento ou depois (TJAC: julgado em 27/10,
-movimentação de 28/10; TJSP: cjsg com 28/10, acórdão registrado em 30/10), e o
-acórdão seguinte do mesmo processo (embargos) vem depois deste.
+O documento se escolhe pelas datas e pelo tipo da linha do cjsg, com a regra de
+:mod:`.escolha_da_decisao`. Sem documento que corresponda, a linha sai
+``sem_acordao``, em vez de levar outra decisão do processo (#1341).
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import pandas as pd
 import requests
@@ -68,15 +66,17 @@ from ...core.html import HtmlElement, css_first, element_text
 from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
 from .base import EsajSearchScraper
+from .escolha_da_decisao import TIPOS_DECISAO, DecisaoDaLinha, por_que_nao_e_o_acordao
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
 from .processo import (
     SINAL_NAO_ENCONTRADO,
+    datas_dos_julgamentos,
     linhas_movimentacao,
     paginas_movimentacoes,
     processos_da_busca,
     rota_das_movimentacoes,
 )
-from .schemas import InputBaixarAcordaosEsaj
+from .schemas import InputBaixarAcordaosEsaj, TipoDecisao
 
 logger = logging.getLogger("juscraper._esaj.acordao")
 
@@ -104,7 +104,7 @@ class ProcessoNaoEncontradoError(AcordaoIndisponivelError):
 
 
 class AcordaoNaoEncontradoError(AcordaoIndisponivelError):
-    """Nenhum documento acessível de tipo de acórdão a partir da data de julgamento."""
+    """Nenhum documento acessível corresponde à decisão da linha, acórdão ou monocrática."""
 
     motivo = MOTIVO_SEM_ACORDAO
 
@@ -135,10 +135,10 @@ class EntradaInvalidaError(_EntradaInvalida):
 
 
 def _avisar_com_senha_antes(cnj: str, restritos: int, escolhido: Movimentacao, data: date) -> None:
-    """Avisa quando ``restritos`` documentos com senha vieram antes do acórdão escolhido: pode ser um deles."""
+    """Avisa quando ``restritos`` documentos com senha foram olhados antes do escolhido: pode ser um deles."""
     if restritos:
         logger.warning(
-            "%s: %d documento(s) com senha pulado(s) antes do documento %s; o acórdão devolvido "
+            "%s: %d documento(s) com senha pulado(s) antes do documento %s; o devolvido "
             "pode não ser o da data %s, se o da data estava entre eles.",
             cnj,
             restritos,
@@ -252,12 +252,21 @@ def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem:
     return texto
 
 
-def _como_data(valor: object) -> date:
-    """``data_julgamento`` do usuário nos formatos de :func:`ler_data_usuario`."""
+def _como_data(valor: object, campo: str) -> date:
+    """A data ``campo`` do usuário nos formatos de :func:`ler_data_usuario`."""
     data = ler_data_usuario(valor)
     if data is None:
-        raise EntradaInvalidaError(f"data_julgamento inválida: {valor!r}. Use DD/MM/AAAA ou date.")
+        raise EntradaInvalidaError(f"{campo} inválida: {valor!r}. Use DD/MM/AAAA ou date.")
     return data
+
+
+def _como_tipo(valor: object) -> TipoDecisao | None:
+    """``tipo_decisao`` da linha; a célula vazia é ``None``."""
+    if celula_vazia(valor):
+        return None
+    if valor not in TIPOS_DECISAO:
+        raise EntradaInvalidaError(f'tipo_decisao inválido: {valor!r}. Use "acordao" ou "monocratica".')
+    return cast("TipoDecisao", valor)
 
 
 def _como_cnj(valor: object) -> str:
@@ -291,6 +300,7 @@ def so_do_esaj(baixar: Callable[[Any], str], fontes: frozenset[str]) -> Callable
 _LOTE_ACORDAO = DownloadEmLote(
     origem="cjsg",
     colunas=("processo", "data_julgamento"),
+    opcionais=("data_publicacao", "tipo_decisao"),
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de acórdão",
     logger=logger,
@@ -299,8 +309,113 @@ _LOTE_ACORDAO = DownloadEmLote(
 )
 
 
+class _Documentos:
+    """Os documentos do processo, abertos uma vez cada, e a escolha do que é o da linha."""
+
+    def __init__(
+        self,
+        linha: DecisaoDaLinha,
+        diretorio: Path,
+        tipos_de_acordao: frozenset[str],
+        abrir: Callable[[Movimentacao], str | None],
+    ) -> None:
+        self._linha = linha
+        self._tipos_de_acordao = tipos_de_acordao
+        self._abrir = abrir
+        # Uma pasta por tipo: o PDF que já está nela dispensa abrir o documento para saber se é acórdão ou monocrática.
+        self._pasta = diretorio / ("monocraticas" if linha.monocratica else "acordaos")
+        self._abertos: dict[Movimentacao, str | None] = {}
+
+    def destino(self, mov: Movimentacao) -> Path:
+        """``<pasta do tipo>/<cnj>_<cdProcesso>_<cdDocumento>.pdf``, que só se conhece com o documento."""
+        return self._pasta / f"{clean_cnj(self._linha.cnj)}_{mov.cd_processo}_{mov.cd_documento}.pdf"
+
+    def parametros(self, mov: Movimentacao) -> str | None:
+        """``parametros`` da pasta digital do documento; ``None`` se ele pede senha."""
+        if mov not in self._abertos:
+            self._abertos[mov] = self._abrir(mov)
+        return self._abertos[mov]
+
+    @property
+    def restritos(self) -> int:
+        """Quantos dos documentos abertos pediram senha."""
+        return sum(parametros is None for parametros in self._abertos.values())
+
+    def acordao(self, candidatas: list[Movimentacao], julgados: list[date]) -> Movimentacao:
+        """O acórdão da linha entre as ``candidatas``, em ordem de data.
+
+        Raises:
+            AcordaoNaoEncontradoError: Nenhum, ou só o de outro julgamento do processo.
+        """
+        publicacao = self._linha.dia_da_publicacao
+        # O dia da publicação primeiro; a ordenação é estável, e os outros dias seguem em ordem.
+        achado = next(self._do_tipo(sorted(candidatas, key=lambda mov: mov.data != publicacao)), None)
+        if achado is None:
+            raise self._nao_encontrado("nenhum documento de acórdão acessível nas movimentações")
+        if achado.data == publicacao:
+            return achado
+        monocraticas = {mov.data for mov, parametros in self._abertos.items() if _e_monocratica(parametros)}
+        if motivo := por_que_nao_e_o_acordao(self._linha, achado.data, julgados, monocraticas):
+            raise self._nao_encontrado(f"nenhum acórdão que corresponda à linha: {motivo}")
+        return achado
+
+    def monocratica(self, candidatas: list[Movimentacao]) -> Movimentacao:
+        """A monocrática da linha entre as ``candidatas``.
+
+        Raises:
+            AcordaoNaoEncontradoError: Nenhuma nos dias em que ela deve estar, ou mais de uma no mesmo dia.
+        """
+        for dia in self._linha.dias_da_monocratica():
+            achados = list(self._do_tipo(m for m in candidatas if m.data == dia))
+            if len(achados) > 1:
+                raise self._nao_encontrado(
+                    f"{len(achados)} decisões monocráticas em {dia:%d/%m/%Y}, e a linha não diz qual delas é a sua"
+                )
+            if achados:
+                return achados[0]
+        raise self._nao_encontrado("nenhuma decisão monocrática acessível nas datas da linha")
+
+    def _do_tipo(self, movs: Iterable[Movimentacao]) -> Iterator[Movimentacao]:
+        """Os ``movs`` cujo documento é do tipo da linha, abertos um a um; o já baixado não se abre."""
+        for mov in movs:
+            if pdf_ja_baixado(self.destino(mov)) or self._e_do_tipo(self.parametros(mov)):
+                yield mov
+
+    def _e_do_tipo(self, parametros: str | None) -> bool:
+        if self._linha.monocratica:
+            return _e_monocratica(parametros)
+        return parametros is not None and tipo_documento(parametros) in self._tipos_de_acordao
+
+    def _nao_encontrado(self, problema: str) -> AcordaoNaoEncontradoError:
+        linha = self._linha
+        datas = f"julgamento em {linha.julgamento:%d/%m/%Y}"
+        if linha.publicacao is not None:
+            datas += f", publicação em {linha.publicacao:%d/%m/%Y}"
+        mensagem = f"{problema} ({datas}; {len(self._abertos)} documento(s) olhado(s))."
+        if restritos := self.restritos:
+            mensagem += (
+                f" {restritos} pede(m) a senha do processo, exigida em segredo de "
+                "justiça e em peças restritas; a decisão pode estar entre eles."
+            )
+        if linha.tipo is None:
+            mensagem += (
+                " Sem tipo_decisao, só acórdão é procurado; passe a data_publicacao e o tipo_decisao da linha do cjsg."
+            )
+        return AcordaoNaoEncontradoError(linha.cnj, mensagem)
+
+
+def _e_monocratica(parametros: str | None) -> bool:
+    """O documento é uma decisão monocrática.
+
+    O ``deTipoDocDigital`` dela é "Decisão" no TJAL e "Decisão Monocrática
+    Terminativa" no TJAM e no TJSP, com "Com Resolução de Mérito" ou "Sem
+    Resolução de Mérito" no TJAC (sonda de 24/12/2026).
+    """
+    return parametros is not None and tipo_documento(parametros).startswith("Decisão")
+
+
 class EsajAcordaoScraper(EsajSearchScraper):
-    """Base eSAJ que baixa o PDF do acórdão a partir de linhas do cjsg; ver o docstring do módulo.
+    """Base eSAJ que baixa o PDF da decisão, acórdão ou monocrática, de linhas do cjsg; ver o docstring do módulo.
 
     Atributos que o tribunal define:
         CPOSG_PATH: Caminho da consulta de 2º grau, relativo a ``BASE_URL``
@@ -317,15 +432,26 @@ class EsajAcordaoScraper(EsajSearchScraper):
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
     def baixar_acordao_por_processo(
-        self, processo: str, data_julgamento: str | date, diretorio: str | Path | None = None
+        self,
+        processo: str,
+        data_julgamento: str | date,
+        diretorio: str | Path | None = None,
+        *,
+        data_publicacao: str | date | None = None,
+        tipo_decisao: TipoDecisao | None = None,
     ) -> str:
-        """Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.
+        """Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.
 
         Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
-        extração de texto fica com quem usa a biblioteca. O PDF do acórdão
-        escolhido que já está no destino (o arquivo começa com ``%PDF-``)
-        volta sem pedir a pasta nem o PDF de novo; o processo ainda é
-        consultado, para achar o documento. O arquivo que não começa com
+        extração de texto fica com quem usa a biblioteca. Passe os quatro
+        valores da linha do cjsg: a ``data_publicacao`` é o que identifica o
+        documento quando o processo tem mais de uma decisão, porque o portal
+        repete a ``data_julgamento`` da primeira em monocráticas dadas depois.
+        O documento que não corresponde à linha não é entregue.
+
+        O PDF escolhido que já está no destino (o arquivo começa com
+        ``%PDF-``) volta sem pedir a pasta nem o PDF de novo; o processo ainda
+        é consultado, para achar o documento. O arquivo que não começa com
         ``%PDF-`` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
         decisão do eproc (``fonte="eproc"`` no cjsg) não está na consulta de
         2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.
@@ -333,26 +459,37 @@ class EsajAcordaoScraper(EsajSearchScraper):
         Args:
             processo: Número CNJ, como na coluna ``processo`` do cjsg.
             data_julgamento: ``DD/MM/AAAA`` ou ``date``, como na
-                coluna ``data_julgamento`` do cjsg. Escolhe o acórdão quando o
-                processo tem mais de um: vale o primeiro documento de acórdão
-                com data de movimentação igual ou posterior a ela. No empate de
-                data entre incidentes, vale o que a busca lista primeiro, e um
-                aviso no log cita o acórdão do outro.
+                coluna ``data_julgamento`` do cjsg. Nenhum documento anterior a
+                ela é olhado.
             diretorio: Pasta de destino. Default
-                :attr:`download_path`. O PDF vai para
-                ``<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf``.
+                :attr:`download_path`. O acórdão vai para
+                ``<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf``, e
+                a monocrática, para ``<diretorio>/monocraticas/``, com o mesmo nome.
+            data_publicacao: Como na coluna ``data_publicacao`` do cjsg. Vale o
+                documento desse dia; a monocrática, sem ele, a de até três dias
+                antes. O acórdão que não estiver ali, ou sem ``data_publicacao``, é o
+                primeiro a partir de ``data_julgamento``, desde que o processo
+                não tenha outro julgamento entre os dois; a monocrática sem
+                ``data_publicacao`` só vale no dia do julgamento. No empate de
+                data entre acórdãos de incidentes, vale o que a busca lista
+                primeiro, e um aviso no log cita o do outro; entre monocráticas
+                do mesmo dia, nenhuma é entregue.
+            tipo_decisao: ``"acordao"`` ou ``"monocratica"``, como na coluna
+                ``tipo_decisao`` do cjsg. Sem ele, só acórdão é entregue, e não
+                quando os documentos indicam que a linha é de monocrática.
 
         Raises:
-            EntradaInvalidaError: ``processo`` sem 20 dígitos, ou
-                ``data_julgamento`` vazia (``None``, ``NaN``, ``NaT``), fora dos
-                formatos aceitos ou impossível (31/02). Herda de ``ValueError``.
+            EntradaInvalidaError: ``processo`` sem 20 dígitos,
+                ``data_julgamento`` vazia (``None``, ``NaN``, ``NaT``), data
+                fora dos formatos aceitos ou impossível (31/02), ou
+                ``tipo_decisao`` desconhecido. Herda de ``ValueError``.
             ProcessoNaoEncontradoError: Número inexistente ou processo em
                 segredo de justiça (o eSAJ não distingue os dois).
-            AcordaoNaoEncontradoError: Nenhum documento de acórdão acessível a
-                partir de ``data_julgamento``.
+            AcordaoNaoEncontradoError: Nenhum documento acessível corresponde à
+                decisão da linha.
             RespostaNaoPdfError: ``getPDF.do`` respondeu sem ``%PDF-``.
             RespostaInesperadaError: Página do cposg ou da pasta fora do formato
-                conhecido; a busca para em vez de cair no acórdão seguinte.
+                conhecido; a busca para em vez de cair na decisão seguinte.
 
         Returns:
             Caminho do PDF gravado.
@@ -362,46 +499,46 @@ class EsajAcordaoScraper(EsajSearchScraper):
             >>> tjsp = jus.scraper("tjsp")
             >>> caminho = tjsp.baixar_acordao_por_processo("1001667-32.2025.8.26.0356", "13/10/2026")
         """
-        data = _como_data(data_julgamento)
-        cnj = _como_cnj(processo)
+        julgamento = _como_data(data_julgamento, "data_julgamento")
+        publicacao = None if celula_vazia(data_publicacao) else _como_data(data_publicacao, "data_publicacao")
+        linha = DecisaoDaLinha(_como_cnj(processo), julgamento, publicacao, _como_tipo(tipo_decisao))
+        candidatas, julgados = self._documentos_do_processo(linha)
+        documentos = _Documentos(
+            linha,
+            Path(diretorio or self.download_path),
+            self.TIPOS_DOCUMENTO_ACORDAO,
+            partial(self._parametros_da_pasta, linha.cnj),
+        )
+        escolhido = (
+            documentos.monocratica(candidatas) if linha.monocratica else documentos.acordao(candidatas, julgados)
+        )
+        _avisar_com_senha_antes(linha.cnj, documentos.restritos, escolhido, julgamento)
+        destino = documentos.destino(escolhido)
+        if pdf_ja_baixado(destino):
+            return str(destino)
+        caminho = self._gravar_pdf(linha.cnj, escolhido, documentos.parametros(escolhido) or "", destino)
+        if not linha.monocratica:
+            self._conferir_empate_depois_de_gravar(linha.cnj, escolhido, candidatas[candidatas.index(escolhido) + 1 :])
+        return caminho
+
+    def _documentos_do_processo(self, linha: DecisaoDaLinha) -> tuple[list[Movimentacao], list[date]]:
+        """As movimentações em que o documento da linha pode estar, em ordem, e as datas dos julgamentos do processo."""
+        desde = min(linha.dias_da_monocratica()) if linha.monocratica else linha.julgamento
         # As páginas do cposg são conferidas ao ser lidas; a fora do formato vira RespostaInesperadaError.
-        with _resposta_inesperada(cnj):
-            paginas = self._abrir_processo(cnj)
-            movimentacoes = [m for cd, html in paginas for m in self._carregar_movimentacoes(cd, html, data)]
+        with _resposta_inesperada(linha.cnj):
+            paginas = self._abrir_processo(linha.cnj)
+            movimentacoes = [
+                m for cd, html in paginas for m in self._carregar_movimentacoes(cd, html, desde)
+            ]
         # Incidente na ordem da busca entre data e ``ordem``: ``ordem`` só se
         # compara dentro do mesmo processo, e o empate de data entre incidentes
         # precisa de regra fixa.
         incidente = {cd: i for i, (cd, _) in enumerate(paginas)}
         candidatas = sorted(
-            (m for m in movimentacoes if m.data >= data),
+            (m for m in movimentacoes if m.data >= desde),
             key=lambda m: (m.data, incidente[m.cd_processo], -m.ordem),
         )
-        restritos = 0
-        for posicao, mov in enumerate(candidatas):
-            destino = self._destino_do_acordao(cnj, mov, diretorio)
-            if pdf_ja_baixado(destino):
-                _avisar_com_senha_antes(cnj, restritos, mov, data)
-                return str(destino)
-            parametros = self._parametros_do_acordao(cnj, mov)
-            if parametros is None:
-                restritos += 1
-                continue
-            if not parametros:
-                continue
-            _avisar_com_senha_antes(cnj, restritos, mov, data)
-            caminho = self._gravar_pdf(cnj, mov, parametros, destino)
-            self._conferir_empate_depois_de_gravar(cnj, mov, candidatas[posicao + 1 :])
-            return caminho
-        mensagem = (
-            f"nenhum documento de acórdão acessível nas movimentações a partir de "
-            f"{data:%d/%m/%Y} ({len(candidatas)} documento(s) olhado(s))."
-        )
-        if restritos:
-            mensagem += (
-                f" {restritos} pede(m) a senha do processo, exigida em segredo de "
-                "justiça e em peças restritas; o acórdão pode estar entre eles."
-            )
-        raise AcordaoNaoEncontradoError(cnj, mensagem)
+        return candidatas, [data for _, html in paginas for data in datas_dos_julgamentos(html)]
 
     def _conferir_empate_depois_de_gravar(
         self, cnj: str, escolhido: Movimentacao, seguintes: list[Movimentacao]
@@ -424,11 +561,15 @@ class EsajAcordaoScraper(EsajSearchScraper):
     def baixar_acordaos_por_processo(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o PDF do acórdão de cada linha do cjsg; ver :meth:`baixar_acordao_por_processo`.
+        """Baixa o PDF da decisão de cada linha do cjsg; ver :meth:`baixar_acordao_por_processo`.
 
         Args:
-            cjsg: Saída de ``cjsg``, ou qualquer tabela com as
-                colunas ``processo`` e ``data_julgamento``.
+            cjsg: Saída de ``cjsg``, de acórdãos ou de monocráticas, ou
+                qualquer tabela com as colunas ``processo`` e
+                ``data_julgamento``. As colunas ``data_publicacao`` e
+                ``tipo_decisao``, que a saída do ``cjsg`` traz, dizem qual
+                documento é o da linha; sem elas, a linha de monocrática não é
+                baixada, e o acórdão se escolhe só pela data de julgamento.
             diretorio: Pasta de destino. Default :attr:`download_path`.
             retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
                 pasta assim que baixada, e repetir a chamada com a mesma tabela e
@@ -469,7 +610,14 @@ class EsajAcordaoScraper(EsajSearchScraper):
         return baixar_em_lote(
             inp.cjsg,
             so_do_esaj(
-                lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, inp.diretorio),
+                lambda linha: self.baixar_acordao_por_processo(
+                    linha.processo,
+                    linha.data_julgamento,
+                    inp.diretorio,
+                    # Só a saída do cjsg traz as duas; a tabela feita à mão pode não ter.
+                    data_publicacao=getattr(linha, "data_publicacao", None),
+                    tipo_decisao=getattr(linha, "tipo_decisao", None),
+                ),
                 self.FONTES_FORA_DO_ESAJ,
             ),
             _LOTE_ACORDAO,
@@ -529,8 +677,8 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 break
         return movimentacoes
 
-    def _parametros_do_acordao(self, cnj: str, mov: Movimentacao) -> str | None:
-        """``parametros`` da pasta quando o documento é acórdão; ``""`` se é outro tipo, ``None`` se pede senha."""
+    def _parametros_da_pasta(self, cnj: str, mov: Movimentacao) -> str | None:
+        """``parametros`` da pasta digital do documento; ``None`` se ele pede senha."""
         url_pasta = self._url_da_pasta(cnj, mov)
         if url_pasta is None:
             return None
@@ -539,10 +687,6 @@ class EsajAcordaoScraper(EsajSearchScraper):
             raise RespostaInesperadaError(
                 cnj, f"a pasta digital do documento {mov.cd_documento} não traz 'parametros'."
             )
-        tipo = tipo_documento(parametros)
-        if tipo not in self.TIPOS_DOCUMENTO_ACORDAO:
-            logger.debug("%s: documento %s é %r, não acórdão.", cnj, mov.cd_documento, tipo)
-            return ""
         return parametros
 
     def _avisar_empate_entre_incidentes(self, cnj: str, escolhido: Movimentacao, seguintes: list[Movimentacao]) -> None:
@@ -557,7 +701,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 return
             if mov.cd_processo == escolhido.cd_processo:
                 continue
-            parametros = self._parametros_do_acordao(cnj, mov)
+            parametros = self._parametros_da_pasta(cnj, mov)
             if parametros is None:
                 logger.warning(
                     "%s: o incidente %s tem documento com senha em %s (documento %s), que pode ser outro "
@@ -569,7 +713,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                     escolhido.cd_processo,
                     escolhido.cd_documento,
                 )
-            elif parametros:
+            elif tipo_documento(parametros) in self.TIPOS_DOCUMENTO_ACORDAO:
                 logger.warning(
                     "%s: o incidente %s também tem acórdão em %s (documento %s); devolvido o do incidente %s "
                     "(documento %s), listado antes na busca.",
@@ -612,14 +756,6 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 f"pasta digital nem pediu senha; começa por {texto[:60]!r}.",
             )
         return texto
-
-    def _destino_do_acordao(self, cnj: str, mov: Movimentacao, diretorio: str | Path | None) -> Path:
-        """``<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf``, que só se conhece com o documento."""
-        return (
-            Path(diretorio or self.download_path)
-            / "acordaos"
-            / f"{clean_cnj(cnj)}_{mov.cd_processo}_{mov.cd_documento}.pdf"
-        )
 
     def _gravar_pdf(self, cnj: str, mov: Movimentacao, parametros: str, destino: Path) -> str:
         resposta = self._get_espacado(f"{self.BASE_URL}pastadigital/getPDF.do?{parametros}")

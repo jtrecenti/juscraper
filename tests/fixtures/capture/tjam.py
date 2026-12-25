@@ -7,7 +7,7 @@ Run from repo root::
 import logging
 
 from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_mais_partes
-from ._util import capture_acordao_samples, capture_cjsg_samples
+from ._util import CasoDeAcordao, capture_acordao_samples, capture_cjsg_samples
 
 # Consulta de 2º grau em ``cposgcr/``: ``cposg/open.do`` responde 503 e
 # ``cposg5/open.do`` leva ao login do portal (sonda de 15/12/2026). Casos:
@@ -18,10 +18,17 @@ from ._util import capture_acordao_samples, capture_cjsg_samples
 #   julgada em 26/05/2025, acórdão no documento 74 da apelação. Um dos 8
 #   processos com modal sondados em 17/12/2026 (#1103), todos aceitos pela
 #   pseudonimização sem opções.
+# - monocratica_e_acordao: monocráticas de 17/03/2020 e de 29/03/2022, a segunda
+#   com a data de julgamento da primeira no cjsg, e acórdãos entre as duas (#1341).
 ACORDAO_CASOS = [
-    ("apelacao", "0696361-10.2021.8.04.0001", "26/05/2025"),
-    ("sem_informacoes", "0700000-00.2026.8.04.0001", "01/01/2026"),
-    ("modal_incidentes", "0627605-27.2013.8.04.0001", "26/05/2025"),
+    CasoDeAcordao("apelacao", "0696361-10.2021.8.04.0001", "26/05/2025"),
+    CasoDeAcordao("sem_informacoes", "0700000-00.2026.8.04.0001", "01/01/2026"),
+    CasoDeAcordao("modal_incidentes", "0627605-27.2013.8.04.0001", "26/05/2025"),
+    CasoDeAcordao(
+        "monocratica_e_acordao", "4002717-65.2019.8.04.0000", "17/03/2020",
+        data_publicacao="29/03/2022", tipo_decisao="monocratica",
+    ),
+    CasoDeAcordao("monocratica_e_acordao", "4002717-65.2019.8.04.0000", "17/03/2020"),
 ]
 
 
