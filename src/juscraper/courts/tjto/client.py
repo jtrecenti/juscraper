@@ -18,7 +18,7 @@ from juscraper.core.waf import USER_AGENT
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_em_lote
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import Retomada
+from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .acordao import (
@@ -28,7 +28,7 @@ from .acordao import (
     conteudo_do_documento,
     uuid_da_linha,
 )
-from .download import _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
+from .download import RESULTS_PER_PAGE, _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJTO, InputCJPGTJTO, InputCJSGTJTO
 
@@ -41,6 +41,7 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
     INPUT_CJSG = InputCJSGTJTO
     INPUT_CJPG = InputCJPGTJTO
     _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
@@ -122,9 +123,9 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based; ``None`` baixa todas. A menor página
-                pedida sai primeiro, e o total dela descarta as páginas além do
-                fim da busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. A
+                menor página pedida sai primeiro, e o total dela descarta as
+                páginas além do fim da busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJTO) de :class:`InputCJSGTJTO`.
 
         Raises:
@@ -195,6 +196,7 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
             tribunal="TJTO",
             metodo="cjpg",
             baixar=lambda retomada: self._buscar(inp, "1", retomada),
+            opcoes=self._opcoes_da_pasta,
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:

@@ -30,11 +30,13 @@ def test_listar_sessoes_de_um_ano_ao_vivo(sessoes_2024):
     assert sessoes_2024["url_pauta"].str.startswith("https://eproc2g.stm.jus.br/").all()
 
 
-def test_listar_sessoes_paginada_ao_vivo(stm):
-    """Sem data, as duas primeiras páginas: 200 sessões distintas, a partir de agosto de 2022."""
-    df = stm.listar_sessoes(paginas=2)
+def test_listar_sessoes_sem_data_cabe_numa_pagina_ao_vivo(stm):
+    """Sem data, todas as sessões desde agosto de 2022 vêm num pedido só (308 em 25/12/2026)."""
+    brutos = stm.listar_sessoes_download()
+    df = stm.listar_sessoes_parse(brutos)
 
-    assert len(df) == 200
+    assert len(brutos) == 1
+    assert len(df) == brutos[0]["recordsTotal"] >= 308
     assert df["id_sessao"].is_unique
     assert df["data_sessao"].min().isoformat() == "2022-08-01"
 

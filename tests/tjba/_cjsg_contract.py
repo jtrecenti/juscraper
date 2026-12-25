@@ -7,6 +7,8 @@ from juscraper.courts.tjba.download import FILTER_QUERY
 from tests._helpers import load_sample
 
 BASE = "https://jurisprudenciaws.tjba.jus.br/graphql"
+#: Os samples de ``cjsg/`` são de páginas de 10; o padrão do raspador é 250.
+TAMANHO_DOS_SAMPLES = 10
 
 
 def _decisao_filter(  # noqa: PLR0913 - assinatura de um parâmetro por campo do payload
@@ -50,7 +52,7 @@ def _payload(
     pesquisa: str,
     page_number: int,
     *,
-    tamanho_pagina: int = 10,
+    tamanho_pagina: int = 250,
     **filters,
 ) -> dict:
     return {

@@ -227,15 +227,11 @@ def chave_de_comparacao(texto: str) -> str:
     return " ".join(para_ascii(texto).split()).casefold()
 
 
-# Caracteres invisíveis que separam letras de uma mesma palavra: ``"MANDADO\u200c
-# \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
-# largura zero (espaço, não-agregador e agregador).
-_INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
-
-# Os controles C0 que somem em :func:`normalizar_texto`, que troca o ``\f`` e o ``\x0b`` por ``\n``: lixo binário
-# de documento antigo e marcas do Word (``"\x13 PAGE \x144\x15"`` no TJES). O ``DataFrame.to_excel``
-# recusa a célula com eles.
-_CONTROLES_RE = re.compile(r"[\x00-\x08\x0e-\x1f]")
+# O que some em :func:`normalizar_texto`, que troca o ``\f`` e o ``\x0b`` por ``\n``. Os controles C0 e o DEL: lixo
+# binário de documento antigo e marcas do Word (``"\x13 PAGE \x144\x15"`` no TJES), com que o ``DataFrame.to_excel``
+# recusa a célula. E os invisíveis que separam letras de uma mesma palavra (``"MANDADO\u200c \u200cDE"`` no TJES,
+# ``"§\xad 3º"`` no TJPI): hífen discricionário, largura zero, marcas de direção e BOM.
+_SOMEM_RE = re.compile("[\x00-\x08\x0e-\x1f\x7f\xad\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
 
 # Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
 # (ver :func:`traduzir_c1_cp1252`). Os bytes 0x81, 0x8D, 0x8F, 0x90 e 0x9D não têm
@@ -360,8 +356,8 @@ def texto_em_linhas(texto: str | None) -> str | None:
     não apaga o que parece tag (``<https://...>``, ``x<y e z>w``) nem decodifica
     entidades (``&sect``). Os parágrafos se separam em todo fim de linha do
     ``str.splitlines``: ``\n``, ``\r\n``, ``\r``, os separadores de linha e de
-    parágrafo do Unicode (``\u2028``, ``\u2029``), ``\x0b``, ``\x0c``,
-    ``\x1c`` a ``\x1e`` e ``\x85``. No HTML, o navegador os mostra como espaço,
+    parágrafo do Unicode (``\u2028``, ``\u2029``), ``\x0b``, ``\x0c`` e
+    ``\x1c`` a ``\x1e``. No HTML, o navegador os mostra como espaço,
     e :func:`html_para_texto` também.
 
     Args:
@@ -376,7 +372,8 @@ def texto_em_linhas(texto: str | None) -> str | None:
     """
     if not texto:
         return texto
-    return "\n".join(_linhas(texto.splitlines()))
+    # O C1 antes: para o ``splitlines``, o ``\x85`` (as reticências do windows-1252) é fim de linha.
+    return "\n".join(_linhas(traduzir_c1_cp1252(texto).splitlines()))
 
 
 def _linhas(partes: Iterable[str]) -> list[str]:
@@ -463,6 +460,7 @@ def desfazer_mojibake(texto: str) -> str:
     pegar o texto misto, e repete até nada mudar (texto convertido mais de uma
     vez). Só caracteres de dois bytes; o "Ã" legítimo no fim da palavra
     (``"IRMÃ\xa0DE"``) fica, e a caixa não é adivinhada (``"ROGÃ©RIO"`` vira ``"ROGéRIO"``).
+    O controle C1 que sobra sem par sai por :func:`traduzir_c1_cp1252`.
 
     Examples: Exemplo
         >>> desfazer_mojibake("IntimaÃ§Ã£o do Ã³rgÃ£o")
@@ -473,7 +471,7 @@ def desfazer_mojibake(texto: str) -> str:
     # Cada troca encurta o texto (dois caracteres viram um), e o laço para quando nada mais muda.
     while (novo := _PAR_MOJIBAKE.sub(_desfazer_par, texto)) != texto:
         texto = novo
-    return texto
+    return traduzir_c1_cp1252(texto)
 
 
 def traduzir_c1_cp1252(texto: str) -> str:
@@ -496,22 +494,22 @@ def normalizar_texto(texto: object) -> object: ...
 def normalizar_texto(texto: object) -> object:
     r"""Normaliza fins de linha, espaço não separável, caracteres invisíveis e de controle.
 
-    Troca por ``\n`` o ``\r\n``, o ``\r``, o ``\f`` (a quebra de página do PDF) e o
-    ``\x0b`` (a de linha do Word), e ``\xa0`` por espaço, e remove ``\xad``, os
-    caracteres de largura zero e os demais controles C0, que o
-    ``DataFrame.to_excel`` recusa; o ``\t`` fica. Não colapsa espaços nem junta
-    linhas. Para texto corrido; colunas ``*_html`` e ``*_rtf`` ficam como vieram.
+    A fachada dos raspadores a aplica a toda tabela que sai
+    (:func:`~juscraper.core.tabelas.limpar_textos`); o parser só a chama quando
+    precisa do texto limpo para o ler. Traduz os controles C1
+    (:func:`traduzir_c1_cp1252`), troca por ``\n`` o ``\r\n``, o ``\r``, o ``\f``
+    (a quebra de página do PDF) e o ``\x0b`` (a de linha do Word), e ``\xa0`` por espaço, e remove os
+    invisíveis de :data:`_SOMEM_RE`; o ``\t`` fica. Não colapsa espaços nem junta
+    linhas.
     O que não for ``str`` volta sem alteração.
     """
-    if not isinstance(texto, str):
+    # Tudo o que a função troca conta como não imprimível, e o ``isprintable`` poupa o resto no texto limpo. O ``\n``,
+    # que também conta e fica, sai da conta: sem isso, nenhum inteiro teor seria poupado.
+    if not isinstance(texto, str) or texto.replace("\n", "").isprintable():
         return texto
-    texto = _CONTROLES_RE.sub("", texto).replace("\f", "\n").replace("\x0b", "\n")
-    texto = texto.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
-    # ``replace`` em sequência sai bem mais barato que ``translate`` em texto
-    # acentuado, e não aloca nada quando o caractere não aparece.
-    for invisivel in _INVISIVEIS:
-        texto = texto.replace(invisivel, "")
-    return texto
+    texto = traduzir_c1_cp1252(texto)
+    texto = _SOMEM_RE.sub("", texto).replace("\r\n", "\n").replace("\r", "\n")
+    return texto.replace("\f", "\n").replace("\x0b", "\n").replace("\xa0", " ")
 
 
 def clean_document_text(text: str | None) -> str | None:

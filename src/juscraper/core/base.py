@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from juscraper.common.sob_demanda import pd
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.tabelas import limpar_textos
 
 logger = logging.getLogger("juscraper.core.base")
 
@@ -82,16 +83,21 @@ _R = TypeVar("_R")
 _MARCA_SAIDA_NORMALIZADA = "_normaliza_saida"
 
 
+def _tabela_normalizada(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela como o usuário a recebe: o texto limpo e um só marcador do ausente."""
+    return _texto_ausente_como_none(limpar_textos(tabela))
+
+
 def _normalizar_saida(resultado: object) -> object:
     # Sem o pandas carregado não existe tabela a normalizar, e o ``pd.DataFrame`` abaixo o carregaria à toa.
     if "pandas" not in sys.modules:
         return resultado
     if isinstance(resultado, pd.DataFrame):
-        return _texto_ausente_como_none(resultado)
+        return _tabela_normalizada(resultado)
     # ``TJSPScraper.cpopg`` devolve um dicionário de tabelas.
     if isinstance(resultado, dict) and any(isinstance(valor, pd.DataFrame) for valor in resultado.values()):
         return {
-            chave: _texto_ausente_como_none(valor) if isinstance(valor, pd.DataFrame) else valor
+            chave: _tabela_normalizada(valor) if isinstance(valor, pd.DataFrame) else valor
             for chave, valor in resultado.items()
         }
     return resultado
@@ -122,7 +128,7 @@ def _com_saida_normalizada(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
             return cast("_R", _normalizar_saida(metodo(*args, **kwargs)))
         except ColetaParcialError as erro:
             # O parcial que sobe no erro sai normalizado como o retorno tabular.
-            erro.ajustar_resultado(_texto_ausente_como_none)
+            erro.ajustar_resultado(_tabela_normalizada)
             raise
         finally:
             if token is not None:
@@ -193,7 +199,7 @@ class BaseScraper:
     """Base scraper class for court data extraction."""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
-        """Embrulha os métodos públicos para que texto ausente saia como ``None``.
+        """Embrulha os métodos públicos: o texto sai limpo (:func:`limpar_textos`), e o ausente, como ``None``.
 
         Vale também para o ``resultado`` de um ``ColetaParcialError``, e o
         embrulho registra o método chamado para :func:`rotulo_do_metodo_chamado`.

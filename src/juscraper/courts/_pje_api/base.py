@@ -16,6 +16,7 @@ from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     avisar_falhas_de_processos,
     linha_com_colunas,
@@ -521,17 +522,19 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
                 o grau sem vínculo a mostrar sai numa linha só, e todo número
                 pedido aparece nos dois. ``situacao`` é ``vinculado`` ou
                 ``nao_informado``; nunca ``sem_vinculo``, porque a API não
-                declara que não há. ``motivo_falha`` diz por que a consulta não
-                respondeu e fica vazio quando ela respondeu sem vínculo ou sem
-                o processo (inexistente ou em segredo de justiça). ``sentido``
-                é o que o outro processo é para o pedido: ``derivado`` (o
-                recurso) ou ``principal`` (o processo referência). ``tipo`` é
-                ``cumprimento``, ``recurso`` ou ``outro``, só pelo nome da
-                classe, que a API não dá para o principal.
+                declara que não há. ``motivo_falha`` fica vazio quando o grau
+                tem o processo e não mostra vínculo; sai ``nao_encontrado``
+                quando ele não tem o número (que não existe, está em segredo de
+                justiça ou só corre no outro grau), e o motivo da falha quando
+                a consulta não respondeu. ``sentido`` é o que o outro processo
+                é para o pedido: ``derivado`` (o recurso) ou ``principal`` (o
+                processo referência). ``tipo`` é ``cumprimento``, ``recurso``
+                ou ``outro``, só pelo nome da classe, que a API não dá para o
+                principal.
                 ``processo_vinculado`` do recurso é o próprio número pedido.
                 ``id_vinculado`` sai vazio: o código da API muda a cada busca.
                 ``data`` é a da distribuição do recurso. As falhas saem também
-                num ``UserWarning``.
+                num ``UserWarning``, menos o ``nao_encontrado`` num grau só.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -550,7 +553,8 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
         def ler(numero: str) -> VinculosLidos:
             brutos = baixar_dados_do_numero(self._request_with_retry, app, numero, sleep_time=self.sleep_time)
-            return VinculosLidos(vinculos_dos_dados(brutos, numero, grau))
+            motivo = None if brutos else MOTIVO_NAO_ENCONTRADO
+            return VinculosLidos(vinculos_dos_dados(brutos, numero, grau), motivo=motivo)
 
         fonte = FonteDeVinculos(self.TRIBUNAL_NAME, grau, ler, self._logger)
         return coletar_vinculos(inp, fonte, sleep_time=self.sleep_time)

@@ -61,17 +61,22 @@ def test_pasta_com_o_tipo_padrao_antigo_continua_so_com_as_ementas(tmp_path):
     """A pasta gravada com o ``tipo`` vazio de antes, que era só ``EMENTA``, é a de ``tipo=["EMENTA"]``.
 
     A coleta com o padrão novo (ementa e acórdão) é recusada, em vez de juntar as páginas só de ementas às de
-    ementas e acórdãos; com ``tipo=["EMENTA"]``, a pasta continua.
+    ementas e acórdãos; com ``tipo=["EMENTA"]``, a pasta continua. A identidade leva o tamanho de página da época,
+    que o raspador de hoje recusa (``tests/test_tamanho_da_pagina_contract.py``).
     """
+    paginas_de_10 = {"tamanho_pagina": 10}
     pasta = tmp_path / "coleta"
     retomada = Retomada(pasta, {"tribunal": "TJRO", "metodo": "cjsg", "busca": BUSCA_ANTES_DA_1330}, None)
     retomada.gravar(1, pd.DataFrame({"processo": ["1"]}), None)
     retomada.fechar()
 
     padrao = InputCJSGTJRO(pesquisa="dano moral", retomada=pasta)
-    with pytest.raises(PastaRecusadaError, match="tipo"), abrir_retomada(padrao, tribunal="TJRO", metodo="cjsg"):
+    with (
+        pytest.raises(PastaRecusadaError, match="tipo"),
+        abrir_retomada(padrao, tribunal="TJRO", metodo="cjsg", identidade=paginas_de_10),
+    ):
         pass
     so_ementas = InputCJSGTJRO(pesquisa="dano moral", tipo=["EMENTA"], retomada=pasta)
-    with abrir_retomada(so_ementas, tribunal="TJRO", metodo="cjsg") as continuada:
+    with abrir_retomada(so_ementas, tribunal="TJRO", metodo="cjsg", identidade=paginas_de_10) as continuada:
         assert continuada is not None
         assert set(continuada.gravadas()) == {1}

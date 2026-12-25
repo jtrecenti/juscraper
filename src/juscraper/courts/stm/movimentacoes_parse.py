@@ -7,7 +7,7 @@ em ``<span class='tab bg-light'><a href='...'>``. O complemento é texto
 digitado com ``<br/>`` nas quebras de linha e ``<`` e ``>`` soltos (``-->``,
 ``<<MPM>>``), e por isso se lê por expressão regular, e não por um parser de
 HTML, que tomaria esses sinais por tags. O texto passa por
-:func:`~juscraper.courts.stm.parse.desfazer_windows_1252`.
+:func:`~juscraper.common.texto.desfazer_mojibake`.
 """
 from __future__ import annotations
 
@@ -19,10 +19,10 @@ from typing import Any, NamedTuple
 from juscraper.common.sob_demanda import pd
 
 from ...common.datas import ler_data_hora_br
+from ...common.texto import desfazer_mojibake
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import COLUNA_MOTIVO_FALHA
 from ...core.tabelas import coerce_br_date_and_datetime_columns
-from .parse import desfazer_windows_1252
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.movimentacoes`, na ordem.
 COLUNAS = [
@@ -85,7 +85,7 @@ def ler_movimentacoes(fragmento: str, *, id_processo: object = None) -> list[dic
     """
     movimentacoes = []
     # O mojibake sai antes do ``strip``, que cortaria o par ``"Ã\xa0"`` (o ``à``) no fim de um trecho.
-    for trecho in (pedaco.strip() for pedaco in _SEPARADOR.split(desfazer_windows_1252(fragmento))):
+    for trecho in (pedaco.strip() for pedaco in _SEPARADOR.split(desfazer_mojibake(fragmento))):
         if not trecho:
             continue
         urls = _DOCUMENTO.findall(trecho)

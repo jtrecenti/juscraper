@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from juscraper.common.sob_demanda import pd
-from juscraper.common.texto import campo_de_texto, normalizar_texto, texto_em_linhas
+from juscraper.common.texto import campo_de_texto, texto_em_linhas
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, coerce_iso_date_columns, tabela
 
 # Chaves da API com nome canonico no projeto (refs #12). As demais passam como
@@ -29,8 +29,7 @@ _COLUNAS_CANONICAS = [
 def cjsg_parse(resultados_brutos: list) -> list[dict]:
     """Uma linha por registro da API, com as chaves de :data:`_RENOMEAR` renomeadas.
 
-    A ``ementa`` passa por :func:`normalizar_texto`, e o ``inteiroTeor`` da API
-    sai em ``inteiro_teor``, por :func:`texto_em_linhas` (``None`` sem texto, e
+    O ``inteiroTeor`` da API sai em ``inteiro_teor``, por :func:`texto_em_linhas` (``None`` sem texto, e
     também, com aviso, quando o valor não é texto: :func:`campo_de_texto`). A
     API o manda em texto puro (em 24/12/2026, nenhum de cerca de 200 registros
     trazia HTML): o acórdão com um parágrafo por linha, entre linhas só de
@@ -41,9 +40,7 @@ def cjsg_parse(resultados_brutos: list) -> list[dict]:
 
 def _linha(item: dict) -> dict:
     linha = {
-        _RENOMEAR.get(chave, chave): normalizar_texto(valor) if chave == "ementa" else valor
-        for chave, valor in item.items()
-        if chave != "inteiroTeor"
+        _RENOMEAR.get(chave, chave): valor for chave, valor in item.items() if chave != "inteiroTeor"
     }
     inteiro_teor = campo_de_texto(item, "inteiroTeor", item.get("processo"))
     linha["inteiro_teor"] = texto_em_linhas(inteiro_teor) or None

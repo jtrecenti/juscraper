@@ -6,7 +6,7 @@ Este módulo é a fonte única da verdade das camadas de ``src/juscraper``:
 - **L1 (infraestrutura):** ``core/`` (rede, HTTP, TLS, WAF, captcha, HTML, arquivos, exceções, matriz de falhas).
 - **L2 (contratos):** ``schemas/`` (modelos e tipos pydantic; depende só de L0 e de si mesmo, nunca de L1).
 - **L3 (orquestração):** ``utils/`` (coleta, paginação, retomada, lotes, divisão por data, pipeline de parâmetros).
-- **L4 (famílias compartilhadas):** ``courts/_*`` (``_esaj``, ``_trf``, ``_pje_api``, ``_cjsg.py``) e
+- **L4 (famílias compartilhadas):** ``courts/_*`` (``_esaj``, ``_trf``, ``_pje_api``, ``_cjsg.py``, ``_eproc.py``) e
   ``aggregators/_*``.
 - **L5 (raspadores concretos):** ``courts/<tribunal>/`` e ``aggregators/<agregador>/``, isolados entre si.
 - **L6 (fachada pública):** ``__init__.py``, ``courts/__init__.py`` e ``aggregators/__init__.py``; ninguém importa dela.

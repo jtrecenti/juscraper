@@ -123,6 +123,29 @@ Limites conhecidos:
 - a coluna de data que não passou pelo conversor e não tem nenhuma data sai com `None`, e não `NaT`: a fachada reconhece a coluna de datas pelo valor (a toda em `NaT` é de datas). A `data_hora*` da tabela vazia fica em `object`, e não em `datetime64`;
 - a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo e sem as colunas `data_hora*`.
 
+## Texto na saída
+
+O caractere invisível não aparece na tela e faz a busca por palavra falhar sem aviso: o travessão que sai como `\x96`, o espaço que sai como `\xa0`, o hífen discricionário no meio da palavra. A regra é uma só, `normalizar_texto` (`juscraper.common.texto`), e a fachada dos raspadores (`core/base.py`) a aplica a todo texto da tabela de todo método público, também nas listas e nos dicionários dentro das células, por `limpar_textos` (`juscraper.core.tabelas`). O raspador novo a recebe sem chamar nada.
+
+O que ela troca: os controles C1 (U+0080 a U+009F) pelos caracteres do windows-1252, `\r\n`, `\r`, `\f` e `\x0b` por `\n` e `\xa0` por espaço; o hífen discricionário, os caracteres de largura zero, as marcas de direção, o BOM e os demais controles saem. Nenhum caractere visível muda.
+
+O PR que cria ou muda um parser confere:
+
+- [ ] ele não limpa o texto para a saída: nada de `.replace("\xa0", " ")` nem de `normalizar_texto` na coluna. O parser só chama `normalizar_texto` quando precisa do texto limpo para o ler (rótulo, expressão regular, comparação, pontas);
+- [ ] ele traduz o C1 antes de separar ou aparar o texto: para `str.split`, `str.strip` e `str.splitlines`, o `\x85` ("…") é espaço ou fim de linha, e some. `parse_html`, `html_para_texto`, `texto_em_linhas` e `desfazer_mojibake` já traduzem; o parser que lê o JSON ou o HTML sem nenhuma delas chama `normalizar_texto` primeiro;
+- [ ] a página em ISO-8859-1 se decodifica em `latin-1`, e não em `cp1252`, que levanta nos cinco bytes sem caractere (`0x81`, `0x8D`, `0x8F`, `0x90` e `0x9D`);
+- [ ] a coluna que tem de sair como o portal a manda (HTML, RTF, base64, JSON da API) ou que guarda um caminho no disco casa com `COLUNA_CRUA`, em `juscraper.core.tabelas`, pelo nome (`*_html`, `*_rtf`, `_raw*`, `caminho_*`, `pecas`) ou por uma entrada nova, com o motivo ao lado;
+- [ ] `desfazer_mojibake`, que adivinha, só entra na fonte em que o mojibake foi medido.
+
+A guarda é `tests/test_texto_na_saida.py`: reprova o caractere invisível na saída de todos os samples de todo endpoint, e o parser que dá um texto com o controle C1 e outro com o caractere que ele representa.
+
+Limites conhecidos:
+
+- os cinco códigos C1 sem caractere no windows-1252 ficam como vieram. No SAJ do TJBA, o `\x81` aparece antes de `§` e de aspas; em 25/12/2026, nenhuma das cerca de 230 decisões baixadas o trazia, e sem amostra não se decide se ele sai;
+- os `*_download` devolvem as páginas como o portal as manda, sem limpeza;
+- a tabela que o usuário passa a um método em lote (`baixar_acordaos`) volta com o texto das colunas dela também limpo;
+- a pasta de `retomada` guarda o texto como o parser o leu. A limpeza é feita na saída e vale também para as páginas gravadas por uma versão anterior, menos o `\x85` que aquela versão já tinha lido como espaço.
+
 ## Bloqueio anti-bot
 
 Todo bloqueio de bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5, WAF) sai como `BotChallengeBlockedError` ou subclasse. O PR que cria ou muda um chamador confere:

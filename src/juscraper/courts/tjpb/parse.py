@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from juscraper.common.sob_demanda import pd
-from juscraper.common.texto import normalizar_texto
 from juscraper.core.tabelas import coerce_br_date_columns
+
+# O nome do campo no registro do documento. A busca não o traz: quem o põe em cada item é o download.
+DATA_DO_DOCUMENTO = "dt_teor"
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -19,12 +21,13 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         registros.extend(
             {
                 "processo": hit.get("numero_processo"),
-                "ementa": normalizar_texto(hit.get("ementa")),
+                "ementa": hit.get("ementa"),
                 "data_julgamento": hit.get("dt_ementa"),
+                "data_documento": hit.get(DATA_DO_DOCUMENTO),
                 "id_documento": hit.get("_id"),
             }
             for hit in hits
         )
 
-    df = pd.DataFrame(registros, columns=["processo", "ementa", "data_julgamento", "id_documento"])
-    return coerce_br_date_columns(df, ["data_julgamento"])
+    df = pd.DataFrame(registros, columns=["processo", "ementa", "data_julgamento", "data_documento", "id_documento"])
+    return coerce_br_date_columns(df, ["data_julgamento", "data_documento"])

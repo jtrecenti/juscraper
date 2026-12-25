@@ -8,6 +8,7 @@ from typing import Any
 from juscraper.common.datas import FUSO_DE_BRASILIA
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
+from juscraper.core.tabelas import sem_repetidos
 
 _DATE_RE = re.compile(r"/Date\((-?\d+)\)/")
 
@@ -102,8 +103,17 @@ def _linha(doc: dict) -> dict[str, Any]:
     }
 
 
+def sem_processos_repetidos(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela sem o processo que outra página já trouxe, pelo ``cod_documento`` (a primeira decisão dele).
+
+    O portal repete o processo em cada página cuja janela tem uma decisão dele (``download.py::_ha_mais``). As cópias
+    só diferem na grafia de ``numero_antigo`` (com e sem pontos) e do ``orgao_julgador`` (o nome atual ou o antigo).
+    """
+    return sem_repetidos(tabela, "cod_documento")
+
+
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
-    """O DataFrame do ``cjsg``, uma linha por resultado das páginas JSON."""
+    """O DataFrame do ``cjsg``, uma linha por processo de cada página JSON; os repetidos entre elas ficam."""
     rows: list = []
     for page in raw_pages:
         if not page:

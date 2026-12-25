@@ -34,7 +34,7 @@ from juscraper.common.sob_demanda import pd
 from ...core.download import COLUNA_CAMINHO_ACORDAO, baixar_arquivo
 from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
-from .acordao import codigo_da_linha, so_do_esaj
+from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
 from .pasta import DocumentoNaoPdfError, conteudo_pdf
 from .schemas import InputBaixarAcordaosEsaj
@@ -135,9 +135,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
-                gravado (disco cheio, pasta sem permissão). No TJSP, a linha
-                que veio do eproc (``fonte="eproc"``) sai com
-                ``entrada_invalida``, sem pedido.
+                gravado (disco cheio, pasta sem permissão).
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -147,11 +145,8 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            self._tabela_do_lote(inp.cjsg, _LOTE_ACORDAO_CJSG.colunas),
-            so_do_esaj(
-                lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
-                self.FONTES_FORA_DO_ESAJ,
-            ),
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
             _LOTE_ACORDAO_CJSG,
             Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos"),
             inp=inp,

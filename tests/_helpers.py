@@ -44,6 +44,7 @@ from urllib3.exceptions import ProtocolError
 from juscraper import _classe
 from juscraper.common.cnj import cnj_da_entrada
 from juscraper.common.datas import FUSO_DE_BRASILIA
+from juscraper.common.texto import traduzir_c1_cp1252
 from juscraper.core import token_no_navegador
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.tabelas import _coluna_da_hora
@@ -169,7 +170,7 @@ def leituras_do_corpo(mocker: Any, corpo: bytes, encoding: str) -> list[str | by
     """
     original = lxml.html.document_fromstring
     texto = corpo.decode(encoding)
-    alvo_utf8 = texto.replace("\x00", "").encode("utf-8")
+    alvo_utf8 = traduzir_c1_cp1252(texto).replace("\x00", "").encode("utf-8")
     leituras: list[str | bytes] = []
 
     def contar(markup: Any, *args: Any, **kwargs: Any) -> Any:
@@ -1233,9 +1234,17 @@ def run_paginacao_data_unica(scraper) -> tuple[pd.DataFrame, pd.DataFrame]:
     return primeira, duas
 
 
+#: Tribunais cuja busca sem termo filtra outra data que não a ``data_julgamento`` da tabela (TJPB: a do documento,
+#: em ``data_documento``, conferida em ``tests/tjpb``): a janela é conferida com termo.
+_SEM_TERMO_FILTRA_OUTRA_DATA = frozenset({"tjpb"})
+
+
 def _call_cjsg_with_fallback(scraper, kwargs: dict) -> pd.DataFrame:
     """Tenta "direito" se pesquisa vazia for recusada ou não trouxer resultados."""
     df: pd.DataFrame | None
+    if _sigla(scraper) in _SEM_TERMO_FILTRA_OUTRA_DATA:
+        df = scraper.cjsg("direito", **kwargs)
+        return df
     try:
         df = scraper.cjsg("", **kwargs)
     except ValueError:

@@ -556,6 +556,32 @@ def extra_ausente(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
     return functools.partial(simular_extra_ausente, monkeypatch)
 
 
+#: Tamanho de página dos samples, por constante do ``download``. As páginas reais guardadas são menores que as que o
+#: raspador pede: no TJRO, a página de 100 decisões pesa 4,5 MB.
+_TAMANHO_DOS_SAMPLES = {
+    "juscraper.courts.stm.download.RESULTS_PER_PAGE": 100,
+    "juscraper.courts.stm.sessoes_download.RESULTADOS_POR_PAGINA": 100,
+    "juscraper.courts.tjro.download.RESULTS_PER_PAGE": 10,
+    "juscraper.courts.tjto.download.RESULTS_PER_PAGE": 20,
+}
+
+
+@pytest.fixture(autouse=True)
+def paginas_dos_samples(request) -> Iterator[None]:
+    """Nos testes offline, o raspador pede páginas do tamanho dos samples.
+
+    O tamanho de verdade se confere em ``tests/test_tamanho_da_pagina_contract.py``, que troca este fixture por um
+    vazio, e nos testes ``integration``, em que ele não vale.
+    """
+    if request.node.get_closest_marker("integration") is not None:
+        yield
+        return
+    with pytest.MonkeyPatch.context() as mp:
+        for constante, tamanho in _TAMANHO_DOS_SAMPLES.items():
+            mp.setattr(constante, tamanho)
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _intervalo_entre_tokens_novo(monkeypatch):
     """O intervalo entre tokens (eSAJ, TJGO) é do processo: sem isto, um teste esperaria pelo token do anterior."""

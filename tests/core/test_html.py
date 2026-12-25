@@ -9,6 +9,7 @@ import pytest
 from lxml import etree
 
 import juscraper.core.html as modulo_html
+from juscraper.common.texto import traduzir_c1_cp1252
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 from juscraper.core.failures import Destino, destino_da_falha, motivo_falha_ou_inesperada, repetir_resolve
 from juscraper.core.html import (
@@ -69,7 +70,7 @@ _MB = 1024 * 1024
 
 def _arvore_sem_limites(dados: bytes) -> bytes:
     """Oráculo: a árvore lida com ``huge_tree=True``, sem os limites da libxml2."""
-    texto = decodificar_html(dados).replace("\x00", "")
+    texto = traduzir_c1_cp1252(decodificar_html(dados)).replace("\x00", "")
     parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True, huge_tree=True)
     return etree.tostring(lxml.html.document_fromstring(texto.encode("utf-8"), parser=parser))
 

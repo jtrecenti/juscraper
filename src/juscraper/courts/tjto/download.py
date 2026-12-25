@@ -26,7 +26,9 @@ from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
 BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 EMENTA_URL = "https://jurisprudencia.tjto.jus.br/ementa.php"
-RESULTS_PER_PAGE = 20
+# Medido em 25/12/2026: a página de 100 veio em 3,8 s, com 1,9 MB. O WAF desafia
+# depois de 6 ou 7 pedidos, e a tela usa 20 por página.
+RESULTS_PER_PAGE = 100
 
 
 # Vale para o ``cjsg`` e o ``cjpg``, que usam a mesma busca.

@@ -20,7 +20,9 @@ from juscraper.common.sob_demanda import pd
 from juscraper.core.download import arquivo_ja_baixado
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVO_SEM_ACORDAO,
     MOTIVOS_QUE_ENCERRAM,
+    ErroComMotivo,
     avisar_falhas,
     capturar_falha_do_item,
     motivo_que_encerra,
@@ -94,9 +96,51 @@ def rotulo_da_linha(linha: object, *colunas: str) -> str:
     return f"(sem {' nem '.join(colunas)})"
 
 
+def codigo_da_celula(valor: object, conferir: Callable[[str], object], erro: ErroComMotivo) -> str:
+    """O código da célula, em texto (:func:`~juscraper.common.celula.texto_da_celula`); levanta ``erro`` fora da forma.
+
+    ``conferir`` recebe o texto (``""`` na célula vazia) e diz se ele tem a forma do portal.
+    """
+    texto = texto_da_celula(valor)
+    if texto is None or not conferir(texto):
+        raise erro
+    return texto
+
+
 class _Download(NamedTuple):
     caminho: str | None
     motivo: str | None
+
+
+class MonocraticaSemAcordaoError(ErroComMotivo):
+    """A linha da busca é de decisão sem acórdão, com o texto já na busca; no lote, ``sem_acordao``."""
+
+    motivo = MOTIVO_SEM_ACORDAO
+
+
+def recusar_monocratica(
+    baixar: Callable[[Any], str], sigla: str, sem_acordao: Callable[[str], bool]
+) -> Callable[[object], str]:
+    """``baixar`` só para as linhas com acórdão, pela coluna ``base`` do ``cjsg``, quando a tabela a tem.
+
+    Args:
+        baixar: O download de uma linha.
+        sigla: A sigla do tribunal, na mensagem.
+        sem_acordao: Diz se a ``base`` é de decisões sem acórdão (as monocráticas).
+
+    Raises:
+        MonocraticaSemAcordaoError: A ``base`` da linha não tem acórdão.
+    """
+
+    def baixar_acordao(linha: object) -> str:
+        base = texto_da_celula(getattr(linha, "base", None)) or ""
+        if sem_acordao(base):
+            raise MonocraticaSemAcordaoError(
+                f"{sigla}: linha da base {base!r}, sem acórdão; o texto da decisão está no inteiro_teor da busca."
+            )
+        return baixar(linha)
+
+    return baixar_acordao
 
 
 def baixar_em_lote(

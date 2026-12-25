@@ -41,7 +41,13 @@ from .contagem import (
     resolve_total_pages,
 )
 from .cursor import ColetaPorCursor
-from .laco import baixar_paginas_pedidas, coleta_completa, paginas_restantes, recusar_alem_do_teto
+from .laco import (
+    baixar_paginas_pedidas,
+    coleta_completa,
+    coleta_completa_ate_o_fim,
+    paginas_restantes,
+    recusar_alem_do_teto,
+)
 from .parcial import levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .pasta import (
     PastaDeRetomada,
@@ -80,6 +86,7 @@ __all__ = [
     "baixar_com_retomada",
     "baixar_paginas_pedidas",
     "coleta_completa",
+    "coleta_completa_ate_o_fim",
     "contagem_json",
     "contagem_pelos_resultados",
     "descrever_paginas",

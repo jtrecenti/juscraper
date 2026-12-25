@@ -1,4 +1,4 @@
-"""O eproc no ``cjpg`` e no ``cjsg`` do TJSP: o pedido, a coleta, as pastas e a junção com o eSAJ.
+"""O eproc no TJSP: a busca do ``cjpg`` e do ``cjsg``, as pastas, a junção com o eSAJ e o inteiro teor do acórdão.
 
 :class:`EprocTJSPMixin` dá ao :class:`~juscraper.courts.tjsp.client.TJSPScraper`
 a busca no eproc, que o ``fonte`` dos métodos públicos escolhe. Cada fonte tem a
@@ -21,6 +21,7 @@ from juscraper.common.sob_demanda import pd
 
 from ....common.avisos import avisar
 from ....common.datas import ler_data_usuario
+from ....core.download import baixar_arquivo
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
 from ....utils.divisao.coleta import hoje
 from ....utils.pagination import (
@@ -40,6 +41,7 @@ from ..._esaj.parse import ler_arquivo_ou_diretorio
 from ..cobertura import aviso_fora_do_esaj
 from ..duas_consultas import somar_a_segunda, subpasta
 from ..exceptions import DecisoesNoEprocWarning
+from .acordao import URL_DO_DOCUMENTO, conteudo_do_documento, id_da_linha
 from .busca import (
     INTERVALO_MINIMO_DO_EPROC,
     ORIGEM_COLEGIO_RECURSAL,
@@ -63,6 +65,7 @@ from .parse import ler_tabela as _ler_tabela
 from .schemas import InputCJPGEprocTJSP, InputCJSGEprocTJSP
 
 if TYPE_CHECKING:
+    import requests
     from pydantic import BaseModel
 
     from ....utils.pagination import Retomada
@@ -106,14 +109,59 @@ _FILTRO_NA_PASTA = "filtro_de_facetas"
 
 
 class EprocTJSPMixin(EsajSearchScraper):
-    """A busca de jurisprudência no eproc do TJSP, para o ``fonte`` do ``cjpg`` e do ``cjsg``."""
+    """O eproc do TJSP: a busca, para o ``fonte`` do ``cjpg`` e do ``cjsg``, e o inteiro teor do acórdão."""
+
+    def _resposta_do_eproc(self, metodo: str, url: str, **kwargs: Any) -> requests.Response:
+        """Um pedido a ``sleep_time`` do anterior, ou ao mínimo do eproc, que bloqueia quem corre."""
+        with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, INTERVALO_MINIMO_DO_EPROC)):
+            return self._request_with_retry(metodo, url, perfil="eproc", on_response=conferir_bloqueio, **kwargs)
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
-        """O ``POST`` da busca, a ``sleep_time`` do anterior, ou ao mínimo do eproc, que bloqueia quem corre."""
-        with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, INTERVALO_MINIMO_DO_EPROC)):
-            return self._request_with_retry(
-                "POST", URL, perfil="eproc", data=corpo, on_response=conferir_bloqueio
-            ).content
+        """O ``POST`` da busca."""
+        return self._resposta_do_eproc("POST", URL, data=corpo).content
+
+    def baixar_acordao_eproc(self, id_jurisprudencia: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o inteiro teor de uma decisão do eproc, em HTML, como o portal o serve.
+
+        Nos acórdãos, o :meth:`cjsg` com ``fonte="eproc"`` traz só a ementa e o
+        resultado; aqui vêm também o relatório, os votos e, quando há, o
+        extrato da ata. Vale também para as monocráticas, cujo texto a busca
+        já traz. O portal entrega uma página HTML (ISO-8859-1), e não um PDF, com
+        os nomes de pessoas físicas ocultados por ele. O arquivo é gravado como
+        veio; o texto sai, por exemplo, com
+        ``juscraper.common.texto.html_para_texto``.
+
+        Um pedido por documento, a 3 s ou mais do anterior (``sleep_time``, se
+        maior). O arquivo que já está no destino volta sem pedido.
+
+        Args:
+            id_jurisprudencia: Coluna ``id_jurisprudencia`` do :meth:`cjsg`, em
+                texto: são 30 dígitos, que um número arredonda.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<id_jurisprudencia>.html``.
+
+        Raises:
+            EntradaInvalidaError: ``id_jurisprudencia`` vazio ou sem os 30
+                dígitos; antes do pedido. Subclasse de ``ValueError``.
+            PaginaInesperadaError: O portal respondeu com outra página, como a
+                de erro, que ele dá ao id que não conhece; nada é gravado.
+            BotChallengeBlockedError: O portal bloqueou o IP.
+
+        Returns:
+            Caminho do HTML gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> df = tjsp.cjsg("usucapião", fonte="eproc", paginas=1)
+            >>> caminho = tjsp.baixar_acordao_eproc(df["id_jurisprudencia"].iloc[0])
+        """
+        codigo = id_da_linha(id_jurisprudencia)
+        destino = Path(diretorio or self.download_path) / "acordaos" / f"{codigo}.html"
+        return baixar_arquivo(
+            destino,
+            lambda: conteudo_do_documento(self._resposta_do_eproc("GET", f"{URL_DO_DOCUMENTO}{codigo}"), codigo),
+        )
 
     @staticmethod
     def _entrada_do_eproc(endpoint: Endpoint, inp: BaseModel) -> InputCJPGEprocTJSP | InputCJSGEprocTJSP:

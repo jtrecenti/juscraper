@@ -29,7 +29,7 @@ from .acordao import (
     nome_do_arquivo,
     url_do_documento,
 )
-from .download import cjsg_download_manager
+from .download import cjsg_download_manager, filtra_pela_data_do_documento
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJPB, InputCJSGTJPB
 
@@ -46,11 +46,11 @@ def _to_date(value: object, fallback: date) -> date:
 def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: object) -> pd.DataFrame:
     """As linhas com ``data_julgamento`` na janela pedida (o pós-filtro do ``cjsg``, também no parcial).
 
-    O filtro ``dt_inicio``/``dt_fim`` do backend age sobre uma data interna de
-    disponibilização, não sobre ``dt_ementa``, e volta linhas com
-    ``dt_ementa`` longe da janela pedida. Os limites abertos
-    (``date.min``/``date.max``) mantêm o filtro quando só um lado da janela
-    foi passado (refs #195).
+    Protege de linha fora da janela, que o portal já devolveu na busca com termo
+    (refs #195). Os limites abertos (``date.min``/``date.max``) mantêm o filtro
+    quando só um lado da janela foi passado. A busca sem termo não passa por
+    aqui: o portal a filtra pela data do documento, e não por esta coluna
+    (:func:`~juscraper.courts.tjpb.download.build_cjsg_payload`).
     """
     if df.empty or "data_julgamento" not in df.columns:
         return df
@@ -117,11 +117,18 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
                 portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPB) de :class:`InputCJSGTJPB`.
 
-        O backend aplica ``data_julgamento_*`` a uma data interna de
-        disponibilização, não à do julgamento, e devolve decisões fora da
-        janela; o ``cjsg`` refiltra o resultado por ``data_julgamento``. Com
-        ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é
-        dividida pela data que o backend filtra, a partir de 01/01/1990 sem data
+        O portal aplica ``data_julgamento_*`` a datas diferentes. Com
+        ``pesquisa``, à da coluna ``data_julgamento``, a da ementa, que é a do
+        acórdão do processo. Sem ``pesquisa``, à do próprio documento: vêm todas
+        as decisões dadas no período, com essa data em ``data_documento``, e
+        ``data_julgamento`` pode ser de outro período ou vazia. Para tê-la, a
+        busca sem ``pesquisa`` e com data é feita um dia por vez ou, com menos
+        decisões que dias no período, com um pedido a mais por decisão. Com
+        ``paginas`` explícito, para mais de um dia, ou ``auto_chunk=False``, não
+        há pedido a mais, e ``data_documento`` sai vazia.
+
+        Com ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é
+        dividida pela data que o portal filtra, a partir de 01/01/1990 sem data
         inicial; a ordem por relevância vale dentro de cada janela, e o dia que
         sozinho passa do teto vem até o teto.
 
@@ -132,23 +139,25 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
             ValidationError: Filtro inválido.
             ValueError: Página além da 1000, antes da requisição.
             ColetaParcialError: Falha depois de outra página baixada;
-                ``resultado`` traz o que foi baixado, com o mesmo refiltro por
-                data, e a mensagem, as páginas ou o intervalo que faltam.
+                ``resultado`` traz o que foi baixado, e a mensagem, as páginas
+                ou o intervalo que faltam.
             BotChallengeBlockedError: O Cloudflare do portal desafiou o pedido.
 
         Avisos:
             ``UserWarning``: Busca acima de 10.000 resultados, na primeira divisão
-            por data ou, com ``auto_chunk=False``, ao parar no teto.
+            por data ou, com ``auto_chunk=False``, ao parar no teto; e busca sem
+            ``pesquisa`` e com data que pede mais de 100 requisições para trazer
+            ``data_documento``.
 
         Returns:
             Uma linha por decisão, com ``processo``, ``ementa``,
-                ``data_julgamento`` e ``id_documento``, que
+                ``data_julgamento``, ``data_documento`` (só na busca sem
+                ``pesquisa`` e com data) e ``id_documento``, que
                 :meth:`baixar_acordaos` recebe para trazer o texto inteiro. O
                 portal corta a ``ementa`` em 500 caracteres, com "..." no fim.
                 Nas monocráticas (``decisoes=True``) e em parte dos acórdãos,
                 ``ementa`` e ``data_julgamento`` são as do acórdão do
-                processo, e não as do documento da linha; o recorte por
-                ``data_julgamento_*`` também usa a data do acórdão.
+                processo, e não as do documento da linha.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -161,15 +170,20 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         raw_inicio = kwargs.get("data_julgamento_inicio")
         raw_fim = kwargs.get("data_julgamento_fim")
 
+        def na_janela(tabela: pd.DataFrame) -> pd.DataFrame:
+            if filtra_pela_data_do_documento(pesquisa):
+                return tabela
+            return _na_janela_de_julgamento(tabela, raw_inicio, raw_fim)
+
         try:
             brutos = self.cjsg_download(pesquisa, paginas, **kwargs)
         except ColetaParcialError as exc:
-            exc.ajustar_resultado(lambda tabela: _na_janela_de_julgamento(tabela, raw_inicio, raw_fim))
+            exc.ajustar_resultado(na_janela)
             raise
-        return _na_janela_de_julgamento(self.cjsg_parse(brutos), raw_inicio, raw_fim)
+        return na_janela(self.cjsg_parse(brutos))
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
-        """Lê as respostas de :meth:`cjsg_download`, sem o refiltro por data de :meth:`cjsg`.
+        """Lê as respostas de :meth:`cjsg_download`, sem a conferência de datas de :meth:`cjsg`.
 
         Args:
             resultados_brutos: Lista de :meth:`cjsg_download`, ou a pasta de ``retomada``.

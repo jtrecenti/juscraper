@@ -11,6 +11,7 @@ from __future__ import annotations
 import functools
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from juscraper.common.avisos import avisar
@@ -69,7 +70,8 @@ def baixar_com_teto(
     É o ponto de entrada de todo portal com teto que declara a :class:`BuscaComTeto`: a escolha entre a divisão e o
     laço comum fica aqui, e não no raspador. Com ``paginas=None`` e ``auto_chunk``, a página 1 da busca decide: só a
     busca que passa do alcance vai à divisão; a que cabe nele vai ao laço comum, com os mesmos pedidos que com
-    ``auto_chunk=False``. Senão, as ``paginas`` saem de :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`,
+    ``auto_chunk=False``, salvo a dividida em dias (``busca.por_dia``). Senão, as ``paginas`` saem de
+    :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`,
     com os ganchos da ``busca``. Com a contagem que para no teto (``busca.teto_da_contagem`` igual a ``busca.teto``),
     a contagem no teto não diz se a busca passa dele: com ``paginas=None``, o aviso sai quando ela chega ao teto
     (:meth:`BuscaComTeto.avisar_contagem_no_teto`). Sem ``busca.lista_acima_do_teto``, o portal lista tudo ou nada.
@@ -104,13 +106,28 @@ def baixar_com_teto(
     if primeira is None:
         primeira = _abrir_busca(busca, buscar, intervalo, retomada, dividir=dividir)
     total = busca.contar_resultados(primeira)
-    if dividir and total is not None and busca.passa_do_alcance(total):
+    if dividir and total is not None and _divide(busca, total, (inicio, fim), retomada):
         return _iniciar_divisao(busca, inicio, fim, primeira, retomada)
     listas = _listas_da_busca(busca, primeira, intervalo)  # a recusa do portal precede o erro de contagem ausente
     if listas is None:
         return _LacoComum(busca, paginas, intervalo).baixar_lista(buscar, primeira, retomada)
     laco = _LacoComum(busca, paginas, intervalo, busca.exigir_total(total, "da busca"))
     return laco.baixar_listas(listas, retomada)
+
+
+def _divide(
+    busca: BuscaComTeto, total: int, janela: tuple[str | None, str | None], retomada: Retomada | None
+) -> bool:
+    """Se a busca vai à divisão: passa do alcance, ou é dividida em dias (``busca.por_dia``).
+
+    A pasta que já tem páginas da busca sem divisão segue sem ela: os dias não valem baixá-la de novo.
+    """
+    if busca.passa_do_alcance(total):
+        return True
+    inicio, fim = janela
+    if not (inicio and fim) or (retomada is not None and retomada.gravadas()):
+        return False
+    return busca.divide_em_dias(total, date.fromisoformat(inicio), date.fromisoformat(fim))
 
 
 def _decidida_na_pasta(

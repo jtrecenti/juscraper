@@ -4,22 +4,23 @@ from __future__ import annotations
 import html
 import re
 
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from juscraper.common.texto import clean_html, html_para_texto, normalizar_texto
 
 _CONTROLES = tuple(chr(codigo) for codigo in range(0x20) if chr(codigo) not in "\t\n\r")
-_SUJEIRA = (*_CONTROLES, "\r", "\xa0", "\xad", "\u200b", "‌", "‍")
+_SUJEIRA = (*_CONTROLES, "\r", "\xa0", "\x7f", "\xad", "\u200b", "\u200c", "\u200d", "\u200e", "\u2060", "\ufeff")
 _TEXTO_SUJO = st.lists(st.one_of(st.characters(), st.sampled_from(["\r\n", *_SUJEIRA, "\n"]))).map("".join)
-# Os controles que somem: o ``"\r\x00\n"`` dá uma quebra só.
-_SEM_LINHA = re.compile(r"[\x00-\x08\x0e-\x1f]")
+# O que some: o ``"\r\x00\n"`` dá uma quebra só.
+_SEM_LINHA = re.compile(r"[\x00-\x08\x0e-\x1f\x7f\xad\u200b-\u200f\u202a-\u202e\u2060\ufeff]")
 _PALAVRA = st.text(alphabet=st.characters(categories=["L", "N"]), min_size=1, max_size=12)
 _INLINE = st.sampled_from(["b", "i", "u", "em", "strong", "span", "font", "a", "sup"])
 _BLOCO = st.sampled_from(["p", "div", "li", "h3", "tr", "blockquote"])
 _ESCONDIDO = st.sampled_from(["<!--{}-->", "<style>{}</style>", "<script>{}</script>", "<title>{}</title>"])
 
 
+@example("\r\x0c")  # a quebra de página depois do ``\r`` são duas quebras, e não um ``\r\n``
 @given(_TEXTO_SUJO)
 def test_normalizar_texto_tira_a_sujeira_e_mantem_os_paragrafos(texto: str) -> None:
     r"""Sai sem ``\r``, ``\xa0``, invisíveis e controles, com uma quebra por fim de linha, e é idempotente.

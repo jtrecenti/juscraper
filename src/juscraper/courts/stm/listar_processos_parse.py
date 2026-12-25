@@ -15,9 +15,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from juscraper.common.sob_demanda import pd
 
-from ...common.texto import html_para_texto
+from ...common.texto import desfazer_mojibake, html_para_texto
 from ...core.tabelas import coerce_br_date_and_datetime_columns
-from .parse import desfazer_windows_1252, levantar_se_bloqueio
+from .parse import levantar_se_bloqueio
 
 COLUNAS = [
     "processo",
@@ -188,7 +188,7 @@ def parse_painel(painel: str) -> dict[str, Any]:
     """
     # O mojibake sai do painel inteiro, antes do ``unescape`` e da redução dos espaços, que cortaria o par
     # ``"Ã\xa0"`` (o ``à``): o ``&nbsp;`` do HTML não forma par.
-    painel = desfazer_windows_1252(painel)
+    painel = desfazer_mojibake(painel)
     uuid = _UUID.search(painel)
     link = _LINK_EPROC.search(painel)
     linha: dict[str, Any] = dict.fromkeys(COLUNAS)

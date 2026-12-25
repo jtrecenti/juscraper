@@ -6,10 +6,10 @@ from typing import Final
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
 from juscraper.common.sob_demanda import pd
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.tabelas import (
     coerce_iso_date_and_datetime_columns,
     coerce_iso_date_columns,
-    normalizar_colunas_texto,
 )
 
 DEFAULT_CORE: Final = "pje2g"
@@ -84,9 +84,9 @@ _COLUNAS_DE_NOME = frozenset(
 def _aparado(valor: object) -> object:
     """O nome sem espaço nas pontas; na lista, cada item; o que não é texto segue como veio."""
     if isinstance(valor, str):
-        return valor.strip()
+        return normalizar_texto(valor).strip()
     if isinstance(valor, list):
-        return [item.strip() if isinstance(item, str) else item for item in valor]
+        return [_aparado(item) for item in valor]
     return valor
 
 
@@ -229,7 +229,6 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
     # ``dt_juntada`` traz a hora; as datas dos cores legados são só a meia-noite de Brasília.
     coerce_iso_date_and_datetime_columns(df, ["dt_juntada"])
     coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
-    normalizar_colunas_texto(df, ["ementa", "acordao", "inteiro_teor"])
     return df
 
 

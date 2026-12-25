@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from types import MappingProxyType
@@ -10,11 +11,13 @@ from typing import Any, ClassVar, Literal, cast, overload
 
 from juscraper.common.sob_demanda import np, pd
 
+from ...common.celula import texto_da_celula
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...schemas import InputVinculos
 from ...utils.consulta_padrao import Padronizar
-from ...utils.pagination import e_pasta_de_retomada, tabela_da_retomada
+from ...utils.lote import baixar_em_lote
+from ...utils.pagination import Chamada, e_pasta_de_retomada, tabela_da_retomada
 from ...utils.pagination.retomada import (
     Retomada,
     recusar_diretorio_com_retomada,
@@ -34,11 +37,12 @@ from .._esaj.falhas_processo import (
 )
 from .._esaj.forms import campos_comuns_cjsg
 from .._esaj.retomada import ler_pasta_do_esaj
-from .._esaj.schemas import InputCJSGEsajBase
+from .._esaj.schemas import InputBaixarAcordaosEsaj, InputCJSGEsajBase
 from .._esaj.vinculos_parse import vinculos_do_processo
 from .cposg_download import baixar_cposg
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .duas_consultas import somar_a_segunda, subpasta
+from .eproc.acordao import LOTE_COM_EPROC
 from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
 from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
@@ -63,12 +67,15 @@ HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
 class TJSPScraper(  # pylint: disable=too-many-ancestors
     EprocTJSPMixin, EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper, EsajAcordaoScraper,
 ):
-    """Raspador principal do TJSP, pelas páginas do eSAJ e, no ``cjpg`` e no ``cjsg``, também pelo eproc.
+    """Raspador principal do TJSP, pelas páginas do eSAJ e, no ``cjpg``, no ``cjsg`` e no acórdão, também pelo eproc.
 
-    O inteiro teor do acórdão sai por duas rotas: ``baixar_acordao``, pelo
+    O inteiro teor do acórdão do eSAJ sai por duas rotas: ``baixar_acordao``, pelo
     ``cd_acordao`` do cjsg, num pedido (:mod:`juscraper.courts._esaj.acordao_cjsg`),
     e ``baixar_acordao_por_processo``, pela movimentação do processo, para quem
     só tem o número e a data de julgamento (:mod:`juscraper.courts._esaj.acordao`).
+    O do eproc sai por ``baixar_acordao_eproc``, pelo ``id_jurisprudencia``
+    (:mod:`juscraper.courts.tjsp.eproc.acordao`). ``baixar_acordaos`` escolhe entre
+    o ``cd_acordao`` e o ``id_jurisprudencia`` pela ``fonte`` de cada linha.
     O ``fonte`` do ``cjpg`` e do ``cjsg`` escolhe o eSAJ, o eproc
     (:mod:`juscraper.courts.tjsp.eproc`) ou os dois.
     """
@@ -274,8 +281,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 Nelas, ``decisao`` traz a decisão inteira nas monocráticas, que
                 não têm ementa, e só o resultado do julgamento nos acórdãos
                 ("decidiu, por unanimidade, negar provimento..."): o relatório
-                e o voto não vêm na busca, e o :meth:`baixar_acordaos` só
-                atende às linhas do eSAJ.
+                e o voto não vêm na busca, e saem pelo :meth:`baixar_acordaos`.
                 As datas vêm em ``date`` nas duas fontes; a que falta, e a que o
                 eSAJ grava como 30/12/1899 no lugar dela, sai vazia (``NaT``).
 
@@ -291,6 +297,79 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             >>> n = tjsp.cjsg("dano moral", count_only=True)
         """
         return self._buscar_por_fonte(self._busca_cjsg(), pesquisa, paginas, kwargs)
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o inteiro teor de cada linha do cjsg, acórdão ou monocrática, do eSAJ ou do eproc.
+
+        A coluna ``fonte``, que o :meth:`cjsg` preenche, escolhe a rota de cada
+        linha: ``"eproc"`` vai pelo :meth:`baixar_acordao_eproc`, que grava um
+        HTML; as demais, e a tabela sem a coluna, pelo :meth:`baixar_acordao`,
+        que grava um PDF. Um pedido por linha, na ordem da tabela, a 3 s ou mais
+        do anterior nas do eproc.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg`, ou tabela com ``cd_acordao`` e
+                ``cd_foro`` nas linhas do eSAJ e ``id_jurisprudencia`` e
+                ``fonte`` nas do eproc. Ao ler a tabela de um CSV, use
+                ``dtype={"id_jurisprudencia": str}``: como número, o id perde
+                dígitos.
+            diretorio: Pasta de destino. Default :attr:`download_path`.
+            retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
+                pasta assim que baixada, e repetir a chamada com a mesma tabela e
+                a mesma pasta baixa só as que faltam, que falharam por motivo
+                passageiro ou cujo arquivo não está mais no caminho gravado. A
+                pasta com outra tabela levanta ``PastaRecusadaError`` antes de
+                qualquer pedido. Ver ``docs/api-conventions.md`` > "Coleta retomável".
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            ValueError: Tabela sem as colunas da rota de alguma linha.
+
+        Returns:
+            As linhas de entrada com ``caminho_acordao`` (``None`` quando
+                falhou) e ``motivo_falha``: ``entrada_invalida``, ``nao_pdf`` (no
+                eSAJ), ``resposta_inesperada`` (no eproc, também para o id que o
+                portal não conhece) ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`; as falhas saem
+                também num único ``UserWarning`` ao fim. O primeiro
+                ``bloqueio_anti_bot`` ou ``erro_de_gravacao`` encerra o lote, e
+                as linhas seguintes, das duas fontes, saem com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> df = tjsp.cjsg("usucapião", fonte="ambos", data_julgamento_inicio="01/12/2026",
+            ...                data_julgamento_fim="01/12/2026")
+            >>> df = tjsp.baixar_acordaos(df, diretorio="acordaos")
+        """
+        inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        colunas = set(inp.cjsg.columns)
+
+        def do_eproc(fonte: object) -> bool:
+            return texto_da_celula(fonte) in self.FONTES_FORA_DO_ESAJ
+
+        rotas = {do_eproc(fonte) for fonte in inp.cjsg.get("fonte", ())}
+        if inp.cjsg.empty and "id_jurisprudencia" in colunas and "cd_acordao" not in colunas:
+            rotas = {True}  # a busca do eproc sem resultado
+        if True not in rotas:
+            return super().baixar_acordaos(inp.cjsg, inp.diretorio, retomada=inp.retomada)
+        lote = LOTE_COM_EPROC
+        if False in rotas:
+            lote = replace(lote, colunas=(*lote.colunas, "cd_acordao", "cd_foro"), opcionais=("fonte",))
+        return baixar_em_lote(
+            inp.cjsg,
+            lambda linha: (
+                self.baixar_acordao_eproc(linha.id_jurisprudencia, inp.diretorio)
+                if do_eproc(linha.fonte)
+                else self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio)
+            ),
+            lote,
+            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos"),
+            inp=inp,
+        )
 
     def cjsg_download(
         self,
