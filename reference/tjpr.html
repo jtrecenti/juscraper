@@ -521,13 +521,14 @@
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
-primeira e entre os pedidos do inteiro teor.</p></li>
+<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, entre um pedido e outro ao
+portal. São 2 por página de resultados. O padrão, 1 s, trouxe
+300 páginas seguidas sem bloqueio em 24/12/2026.</p></li>
 <li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta de <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos" title="juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa um
 diretório temporário.</p></li>
 <li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajuste dos perfis HTTP <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> (home e busca),
-<code class="docutils literal notranslate"><span class="pre">&quot;ementa&quot;</span></code> (ementa completa) e <code class="docutils literal notranslate"><span class="pre">&quot;inteiro_teor&quot;</span></code> (texto e
-arquivo da decisão), como <code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">120}}</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">&quot;inteiro_teor&quot;</span></code> (ementas completas, texto e arquivo da
+decisão) e <code class="docutils literal notranslate"><span class="pre">&quot;ementa&quot;</span></code> (a ementa pedida sozinha), como <code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">120}}</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
@@ -543,7 +544,8 @@ arquivo da decisão), como <code class="docutils literal notranslate"><span clas
 <dl class="field-list simple">
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Um HTML por página, que <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse" title="juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_parse()</span></code></a> lê, com o texto das</dt><dd><p>decisões anexado se <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor</span></code>; com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>,
+<dt>Um HTML por página, que <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse" title="juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_parse()</span></code></a> lê, com as ementas</dt><dd><p>completas anexadas e, se <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor</span></code>, o texto das
+decisões; com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>,
 a pasta, gravada sem as linhas da Corte IDH.</p>
 </dd>
 </dl>
@@ -569,7 +571,10 @@ a pasta, gravada sem as linhas da Corte IDH.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse">
 <span class="sig-name descname"><span class="pre">cjsg_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resultados_brutos</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">criterio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">incluir_corte_idh</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse" title="Link para esta definição">¶</a></dt>
-<dd><p>Lê as páginas de <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download" title="juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a>, completando as ementas truncadas.</p>
+<dd><p>Lê as páginas de <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download" title="juscraper.courts.tjpr.client.TJPRScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a>.</p>
+<p>As ementas já vêm completas de lá. Só pede ao portal as que faltam: as
+da Corte IDH, com <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh</span></code>, e as das páginas baixadas por
+uma versão anterior.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -591,7 +596,13 @@ completa; só muda o destaque, que o texto descarta.</p></li>
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh</span></code> que não é <code class="docutils literal notranslate"><span class="pre">bool</span></code>.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – HTML que não é página de resultados.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – HTML que não é página de resultados, ou
+    página do portal no lugar de uma ementa.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O CloudFront do portal bloqueou o pedido
+    de uma ementa da primeira página da lista.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Um pedido de ementa falhou depois de outras
+    páginas completadas, que estão em <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>; a mensagem
+    diz de onde continuar.</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh=True</span></code> com uma pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
     coletada sem a Corte IDH.</p></li>
 </ul>
@@ -620,14 +631,16 @@ completa; só muda o destaque, que o texto descarta.</p></li>
 </dl>
 <p>O portal mistura à tabela até 10 precedentes da Corte IDH por página.
 Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
-contagem do portal soma as duas fontes. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, cada página
-gravada já traz as ementas completas (uma requisição por linha
-truncada) e a Corte IDH só se <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh</span></code> estava ligado; a
-mesma pasta não serve às duas opções.</p>
+contagem do portal soma as duas fontes. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta só
+tem a Corte IDH se <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh</span></code> estava ligado; a mesma pasta
+não serve às duas opções.</p>
+<p>São 2 pedidos por página: a lista, que corta as ementas longas, e a
+página que traz todas elas inteiras. As da Corte IDH vêm uma por
+pedido, até 10 por página.</p>
 <p>A busca não traz o texto das decisões. Com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor</span></code>,
 ele vem na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto puro e um parágrafo por
-linha, com um pedido a mais por página de resultados (cerca de 1 MB),
-também nas monocráticas, que o portal publica sem ementa. É a
+linha, no mesmo pedido das ementas (cerca de 1 MB por página), também
+nas monocráticas, que o portal publica sem ementa. É a
 transcrição que o portal mostra, sem as imagens e sem o voto vencido;
 o documento original é o de <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos" title="juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. Na busca de
 muitas páginas, use <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, que não guarda as páginas na memória.</p>
@@ -640,15 +653,14 @@ muitas páginas, use <code class="docutils literal notranslate"><span class="pre
     páginas (<code class="xref py py-func docutils literal notranslate"><span class="pre">juscraper.utils.pagination.resolve_total_pages()</span></code>).</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Resposta que não é a página de resultados (a
     da intranet, uma página de erro), ou página dentro do total vazia
-    ou repetida; com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor</span></code>, texto de outras
-    decisões que não as da página.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – Com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor</span></code>, o
-    CloudFront do portal bloqueou o pedido do texto.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outras páginas baixadas.
-    <code class="docutils literal notranslate"><span class="pre">resultado</span></code> traz as anteriores, com as ementas longas
-    truncadas em “Leia mais..” (com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, completas), e a
-    mensagem diz as que faltam. Na primeira requisição, sobe a
-    exceção original.</p></li>
+    ou repetida, ou ementas e textos de outras decisões que não as
+    da página.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O CloudFront do portal bloqueou os
+    pedidos na primeira página.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha, inclusive o bloqueio, depois de outras
+    páginas baixadas. <code class="docutils literal notranslate"><span class="pre">resultado</span></code> traz as anteriores, completas,
+    e a mensagem diz as que faltam. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, repetir a
+    chamada continua de onde parou.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Avisos<span class="colon">:</span></dt>
@@ -751,8 +763,8 @@ arquivo vai para <code class="docutils literal notranslate"><span class="pre">&l
 <p>Dois pedidos por linha, na ordem da tabela; a linha cujo arquivo já
 está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido, e a falha de uma linha não
 interrompe o lote. Para só o texto,
-<code class="docutils literal notranslate"><span class="pre">cjsg(...,</span> <span class="pre">incluir_inteiro_teor=True)</span></code> faz um pedido por página de
-até 50 decisões.</p>
+<code class="docutils literal notranslate"><span class="pre">cjsg(...,</span> <span class="pre">incluir_inteiro_teor=True)</span></code> faz 2 pedidos por página
+de até 50 decisões.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -858,7 +870,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpr.schemas.InputCJSGTJPR.incluir_inteiro_teor">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">incluir_inteiro_teor</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">StrictBool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.incluir_inteiro_teor" title="Link para esta definição">¶</a></dt>
-<dd><p>Traz o texto inteiro de cada decisão na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, com um pedido a mais por página de resultados.</p>
+<dd><p>Traz o texto inteiro de cada decisão na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, que vem no mesmo pedido das ementas completas.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

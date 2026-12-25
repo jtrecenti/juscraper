@@ -369,7 +369,7 @@ Filtros de `InputCJSGTJPR`, passados por `**kwargs`.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `incluir_corte_idh` (`bool`, padrão `False`). Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data não valem. Só no `cjsg`.
-* `incluir_inteiro_teor` (`bool`, padrão `False`). Traz o texto inteiro de cada decisão na coluna `inteiro_teor`, com um pedido a mais por página de resultados.
+* `incluir_inteiro_teor` (`bool`, padrão `False`). Traz o texto inteiro de cada decisão na coluna `inteiro_teor`, que vem no mesmo pedido das ementas completas.
 
 <a id="inputcjsgtjrj"></a>
 

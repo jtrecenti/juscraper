@@ -41,13 +41,14 @@ apelido de [`InputCJSGTJPR`](#juscraper.courts.tjpr.schemas.InputCJSGTJPR)
 Cria o raspador do TJPR.
 
 * **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira e entre os pedidos do inteiro teor.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre um pedido e outro ao
+    portal. São 2 por página de resultados. O padrão, 1 s, trouxe
+    300 páginas seguidas sem bloqueio em 24/12/2026.
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos). `None` usa um
     diretório temporário.
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajuste dos perfis HTTP `"cjsg"` (home e busca),
-    `"ementa"` (ementa completa) e `"inteiro_teor"` (texto e
-    arquivo da decisão), como `{"cjsg": {"timeout": 120}}`.
+    `"inteiro_teor"` (ementas completas, texto e arquivo da
+    decisão) e `"ementa"` (a ementa pedida sozinha), como `{"cjsg": {"timeout": 120}}`.
 * **Tipo de retorno:**
   None
 
@@ -56,8 +57,9 @@ Cria o raspador do TJPR.
 Baixa o HTML das páginas de [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg), sem `incluir_corte_idh`.
 
 * **Retorna:**
-  Um HTML por página, que [`cjsg_parse()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse) lê, com o texto das
-  : decisões anexado se `incluir_inteiro_teor`; com `retomada`,
+  Um HTML por página, que [`cjsg_parse()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg_parse) lê, com as ementas
+  : completas anexadas e, se `incluir_inteiro_teor`, o texto das
+    decisões; com `retomada`,
     a pasta, gravada sem as linhas da Corte IDH.
 * **Levanta:**
   [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Com `incluir_corte_idh`: as páginas sempre trazem a Corte
@@ -71,7 +73,11 @@ Baixa o HTML das páginas de [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScrape
 
 #### cjsg_parse(resultados_brutos, criterio=None, `*`, incluir_corte_idh=False)
 
-Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download), completando as ementas truncadas.
+Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download).
+
+As ementas já vêm completas de lá. Só pede ao portal as que faltam: as
+da Corte IDH, com `incluir_corte_idh`, e as das páginas baixadas por
+uma versão anterior.
 
 * **Parâmetros:**
   * **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – HTMLs de [`cjsg_download()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg_download), ou a pasta de
@@ -85,7 +91,13 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjpr.client.TJPRScraper
   : das páginas baixadas com `incluir_inteiro_teor`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `incluir_corte_idh` que não é `bool`.
-  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – HTML que não é página de resultados.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – HTML que não é página de resultados, ou
+        página do portal no lugar de uma ementa.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O CloudFront do portal bloqueou o pedido
+        de uma ementa da primeira página da lista.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Um pedido de ementa falhou depois de outras
+        páginas completadas, que estão em `.resultado`; a mensagem
+        diz de onde continuar.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `incluir_corte_idh=True` com uma pasta de `retomada`
         coletada sem a Corte IDH.
 * **Tipo de retorno:**
@@ -104,15 +116,18 @@ Pesquisa jurisprudência do TJPR.
 
 O portal mistura à tabela até 10 precedentes da Corte IDH por página.
 Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
-contagem do portal soma as duas fontes. Com `retomada`, cada página
-gravada já traz as ementas completas (uma requisição por linha
-truncada) e a Corte IDH só se `incluir_corte_idh` estava ligado; a
-mesma pasta não serve às duas opções.
+contagem do portal soma as duas fontes. Com `retomada`, a pasta só
+tem a Corte IDH se `incluir_corte_idh` estava ligado; a mesma pasta
+não serve às duas opções.
+
+São 2 pedidos por página: a lista, que corta as ementas longas, e a
+página que traz todas elas inteiras. As da Corte IDH vêm uma por
+pedido, até 10 por página.
 
 A busca não traz o texto das decisões. Com `incluir_inteiro_teor`,
 ele vem na coluna `inteiro_teor`, em texto puro e um parágrafo por
-linha, com um pedido a mais por página de resultados (cerca de 1 MB),
-também nas monocráticas, que o portal publica sem ementa. É a
+linha, no mesmo pedido das ementas (cerca de 1 MB por página), também
+nas monocráticas, que o portal publica sem ementa. É a
 transcrição que o portal mostra, sem as imagens e sem o voto vencido;
 o documento original é o de [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos). Na busca de
 muitas páginas, use `retomada`, que não guarda as páginas na memória.
@@ -124,15 +139,14 @@ muitas páginas, use `retomada`, que não guarda as páginas na memória.
         páginas (`juscraper.utils.pagination.resolve_total_pages()`).
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta que não é a página de resultados (a
         da intranet, uma página de erro), ou página dentro do total vazia
-        ou repetida; com `incluir_inteiro_teor`, texto de outras
-        decisões que não as da página.
-  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – Com `incluir_inteiro_teor`, o
-        CloudFront do portal bloqueou o pedido do texto.
-  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outras páginas baixadas.
-        `resultado` traz as anteriores, com as ementas longas
-        truncadas em “Leia mais..” (com `retomada`, completas), e a
-        mensagem diz as que faltam. Na primeira requisição, sobe a
-        exceção original.
+        ou repetida, ou ementas e textos de outras decisões que não as
+        da página.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O CloudFront do portal bloqueou os
+        pedidos na primeira página.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Falha, inclusive o bloqueio, depois de outras
+        páginas baixadas. `resultado` traz as anteriores, completas,
+        e a mensagem diz as que faltam. Com `retomada`, repetir a
+        chamada continua de onde parou.
 * **Avisos:**
   * **\`\`EmentaPendenteWarning\`\`** – Decisões cuja ementa o portal ainda não
   * **liberou (“Conteúdo pendente de análise e liberação para consulta**
@@ -215,8 +229,8 @@ Baixa o arquivo de cada linha do cjsg, acórdão ou monocrática; ver [`baixar_a
 Dois pedidos por linha, na ordem da tabela; a linha cujo arquivo já
 está em `diretorio` não faz pedido, e a falha de uma linha não
 interrompe o lote. Para só o texto,
-`cjsg(..., incluir_inteiro_teor=True)` faz um pedido por página de
-até 50 decisões.
+`cjsg(..., incluir_inteiro_teor=True)` faz 2 pedidos por página
+de até 50 decisões.
 
 * **Parâmetros:**
   * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjpr.client.TJPRScraper.cjsg), ou tabela com a coluna `id_documento`.
@@ -298,7 +312,7 @@ Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os fi
 
 #### *field* incluir_inteiro_teor *: StrictBool* *= False*
 
-Traz o texto inteiro de cada decisão na coluna `inteiro_teor`, com um pedido a mais por página de resultados.
+Traz o texto inteiro de cada decisão na coluna `inteiro_teor`, que vem no mesmo pedido das ementas completas.
 
 * **Constraints:**
   - **strict** = True
