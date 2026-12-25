@@ -5,6 +5,7 @@ Raspador da busca de jurisprudência do TJMG, em `www5.tjmg.jus.br/jurisprudenci
 | Funcionalidade                                              | Disponível                             |
 |-------------------------------------------------------------|----------------------------------------|
 | `cposg` (consulta de processo de segundo grau)              | Sim                                    |
+| `vinculos` (recursos e processo principal)                  | Sim                                    |
 | `cjsg` (acórdãos)                                           | Sim                                    |
 | `baixar_acordao` e `baixar_acordaos` (inteiro teor, em PDF) | Sim                                    |
 | Filtros de data                                             | Sim (julgamento e publicação)          |

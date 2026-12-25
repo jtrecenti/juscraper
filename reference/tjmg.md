@@ -268,7 +268,11 @@ raspador resolve com o `txtcaptcha` (extra `[captcha]`).
     (`MOTIVOS_FALHA`). Recurso com
     `partes=None` e `motivo_falha` teve a página de partes
     falhando; sem motivo, está em segredo de justiça
-    (`segredo_justica=True`).
+    (`segredo_justica=True`). `documento_origem` é de onde o
+    recurso veio, como o portal escreve: o CNJ do processo, o número
+    antigo dele ou o número TJMG de outro recurso. `principal` diz
+    se a página traz a marca “Principal”, que sai em todo recurso de
+    que outro dependa (`None` em segredo de justiça).
 * **Avisos:**
   * **\`\`UserWarning\`\`** – Consulta que falhou, número que o portal não tem ou
   * **página de resultado fora do formato, com a contagem e os três**
@@ -287,6 +291,63 @@ raspador resolve com o `txtcaptcha` (extra `[captcha]`).
 >>> tjmg = jus.scraper("tjmg")
 >>> df = tjmg.cposg("5000344-57.2025.8.13.0461")
 >>> advs = df.explode("partes").dropna(subset=["partes"])
+```
+
+#### vinculos(processos, `*`, retomada=None)
+
+Lista os processos ligados a cada número, lidos da consulta de 2º grau: os recursos e o principal deles.
+
+Faz um pedido por número, o da página de resultado do [`cposg()`](#juscraper.courts.tjmg.client.TJMGScraper.cposg),
+sem as de partes. Nada é inferido por partes ou assunto. O que corre só
+no 1º grau, como o cumprimento de sentença, não aparece. Segue um nível
+só: para os embargos de um agravo que tem número próprio, chame de novo
+com o número do agravo.
+
+* **Parâmetros:**
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ (20 dígitos) ou coleção deles; o repetido é
+    consultado uma vez. O número TJMG, de 17 dígitos, não serve aqui.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, como no [`cposg()`](#juscraper.courts.tjmg.client.TJMGScraper.cposg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `processos` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * **pydantic.ValidationError** – Quando o número solto é inválido, antes
+        de qualquer pedido.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
+        corrompida, tem arquivos alheios ou é usada por outra
+        execução, antes de qualquer pedido. Subclasse de `ValueError`.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando um bloqueio para o lote
+        com número por consultar; `.resultado` traz a tabela da pasta.
+  * [**TxtcaptchaAusenteError**](excecoes.md#juscraper.core.exceptions.TxtcaptchaAusenteError) – O portal pede o captcha e o `txtcaptcha`
+        não está instalado.
+* **Retorna:**
+  Uma linha por vínculo, com as mesmas colunas em todo tribunal; todo
+  : número pedido aparece. `situacao` é `vinculado` ou
+    `nao_informado`, quando a consulta não respondeu (o motivo
+    fica em `motivo_falha`) ou a página só traz o próprio
+    processo; nunca `sem_vinculo`, que o portal não declara.
+    `sentido` é `derivado`, no recurso com o número pedido ou
+    cujo “Documento Origem” é ele; `principal`, no processo de
+    origem do agravo ou de outro que tem número próprio do
+    tribunal; ou `relacionado`, quando a busca lista o processo de
+    outro número sem dizer a origem (o segredo de justiça).
+    `tipo` é `recurso`, `cumprimento` ou `outro`, só pela
+    classe. `processo_vinculado` é o CNJ do outro processo, ou o
+    número antigo do principal, se a página só traz esse. O recurso
+    com o número pedido traz esse mesmo número e se distingue por
+    `id_vinculado`, o número TJMG (`1.0000.26.149284-7/001`).
+    `relacao` é o campo da página, com o tipo do
+    documento de origem, e `data`, a do cadastramento. As falhas
+    saem também num `UserWarning`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjmg = jus.scraper("tjmg")
+>>> df = tjmg.vinculos("5000344-57.2025.8.13.0461")
+>>> df[["sentido", "tipo", "id_vinculado", "classe"]]
 ```
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
@@ -370,7 +431,7 @@ Filtros de `TJMGScraper.cjsg()`; o download troca os nomes pelos códigos do for
 Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f3b49cf5620>
+  - **func** = <function \_sem_item_vazio at 0x7f6d044f9620>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -378,7 +439,7 @@ Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer
 Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f3b49cf5620>
+  - **func** = <function \_sem_item_vazio at 0x7f6d044f9620>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -386,7 +447,7 @@ Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `New
 Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f3b49cf5620>
+  - **func** = <function \_sem_item_vazio at 0x7f6d044f9620>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -394,7 +455,7 @@ Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f3b49cf5620>
+  - **func** = <function \_sem_item_vazio at 0x7f6d044f9620>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -441,7 +502,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f3b49b342c0>
+  - **item** = <function \_sem_celula_vazia at 0x7f6d043382c0>
   - **digitos** = (17, 20)
   - **na_lista** = False
 
@@ -456,3 +517,35 @@ It takes context as an argument since that’s what pydantic-core passes when ca
   * **context** (*Any*) – The context.
 * **Tipo de retorno:**
   None
+
+### *pydantic model* juscraper.schemas.consulta.InputVinculos
+
+Base: `RetomadaMixin`
+
+Filtros de `vinculos()` e do `vinculos` dos demais.
+
+#### *field* processos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], replace(IDS_CNJ_DO_LOTE, recusa=Recusa('processos deve ser um número CNJ ou uma coleção deles', coluna='id_cnj')), NumeroDeProcessoConferido(), ImpressaoNaIdentidade()]* *[Required]*
+
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7f6d043382c0>
+  - **digitos** = (20,)
+  - **na_lista** = False
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.

@@ -645,6 +645,60 @@
 <p>Nesses quatro, <code class="docutils literal notranslate"><span class="pre">situacao</span></code> nunca sai <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>. O campo “Processo referência” fica vazio em parte dos processos que têm um principal, e o sistema não diz que não há. O número sem nada a mostrar sai <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>, com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> vazio.</p>
 <p>No TRF5 e no TJPE, a busca do PJe mostra no máximo 30 processos, sem segunda página. Quando ela chega a esse limite, ou conta mais do que mostra, o número sai com os vínculos encontrados e mais uma linha <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>, e um aviso diz quais números ficaram incompletos.</p>
 <p>O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> de novo com o número dele.</p>
+<p>No TJMG, <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> lê só a consulta de 2º grau (<code class="docutils literal notranslate"><span class="pre">fonte</span></code> é <code class="docutils literal notranslate"><span class="pre">cposg</span></code>). Ele traz os recursos e, quando o número pedido é o de um agravo de instrumento, o processo de onde o agravo saiu:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">vinculos</span><span class="p">([</span><span class="s2">"5000090-53.2021.8.13.0064"</span><span class="p">,</span> <span class="s2">"0772240-74.2021.8.13.0000"</span><span class="p">])</span>
+<span class="n">df</span><span class="p">[[</span><span class="s2">"id_cnj"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">,</span> <span class="s2">"id_vinculado"</span><span class="p">]]</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>id_cnj</p></th>
+<th class="head"><p>sentido</p></th>
+<th class="head"><p>classe</p></th>
+<th class="head"><p>processo_vinculado</p></th>
+<th class="head"><p>id_vinculado</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>5000090-53.2021.8.13.0064</p></td>
+<td><p>derivado</p></td>
+<td><p>Apelação Cível</p></td>
+<td><p>5000090-53.2021.8.13.0064</p></td>
+<td><p>1.0000.21.077223-2/003</p></td>
+</tr>
+<tr class="row-odd"><td><p>5000090-53.2021.8.13.0064</p></td>
+<td><p>derivado</p></td>
+<td><p>Embargos de Declaração-Cv</p></td>
+<td><p>5000090-53.2021.8.13.0064</p></td>
+<td><p>1.0000.21.077223-2/004</p></td>
+</tr>
+<tr class="row-even"><td><p>5000090-53.2021.8.13.0064</p></td>
+<td><p>derivado</p></td>
+<td><p>Agravo de Instrumento-Cv</p></td>
+<td><p>0772240-74.2021.8.13.0000</p></td>
+<td><p>1.0000.21.077223-2/001</p></td>
+</tr>
+<tr class="row-odd"><td><p>5000090-53.2021.8.13.0064</p></td>
+<td><p>derivado</p></td>
+<td><p>Agravo de Instrumento-Cv</p></td>
+<td><p>1076781-77.2021.8.13.0000</p></td>
+<td><p>1.0000.21.077223-2/002</p></td>
+</tr>
+<tr class="row-even"><td><p>0772240-74.2021.8.13.0000</p></td>
+<td><p>principal</p></td>
+<td><p></p></td>
+<td><p>5000090-53.2021.8.13.0064</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A apelação e os embargos correm com o número do processo, e o que os distingue é o número do TJMG, em <code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code>. O cumprimento de sentença, que corre no 1º grau, não aparece.</p>
+<div class="admonition warning">
+<p class="admonition-title">Aviso</p>
+<p>No TJMG, <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> não quer dizer que o processo não teve recurso. Se ele só teve agravo de instrumento, que tem número próprio, a consulta pelo número do processo pode não achar nada, embora a consulta pelo número do agravo aponte o processo. A saída nunca traz <code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>, porque o portal não declara isso.</p>
+</div>
 <p>O TRF6 também tem <code class="docutils literal notranslate"><span class="pre">vinculos</span></code>, com a mesma tabela, lida dos “Processos relacionados” da página de 1º grau:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"trf6"</span><span class="p">)</span><span class="o">.</span><span class="n">vinculos</span><span class="p">([</span><span class="s2">"1005229-55.2023.4.06.3801"</span><span class="p">,</span> <span class="s2">"1002345-87.2022.4.06.3801"</span><span class="p">])</span>
 <span class="n">df</span><span class="p">[[</span><span class="s2">"id_cnj"</span><span class="p">,</span> <span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">,</span> <span class="s2">"relacao"</span><span class="p">]]</span>
