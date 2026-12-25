@@ -57,10 +57,11 @@ def test_documento_e_gravado_como_veio_e_nao_e_pedido_de_novo(tmp_path, corpo, c
         (b"", "text/html"),
         (b" \n", "text/html"),
         (b"<html><head><title>Request Rejected</title></head></html>", "text/html"),
+        (b'<html><body class="tribunal">Servico temporariamente indisponivel</body></html>', "text/html"),
         (b'{"erro": 1}', "application/json"),
         (b"<p>PDF que veio cortado</p>", "application/pdf"),
     ],
-    ids=["vazio", "espacos", "pagina-de-erro", "json", "pdf-sem-cabecalho"],
+    ids=["vazio", "espacos", "pagina-de-erro", "erro-sem-titulo", "json", "pdf-sem-cabecalho"],
 )
 @responses.activate
 def test_resposta_que_nao_e_o_documento_levanta_e_nao_grava(tmp_path, corpo, content_type):
@@ -81,6 +82,16 @@ def test_hash_que_o_portal_nao_conhece_nao_e_pedido_de_novo(tmp_path):
 
     assert erro.value.hash == HASH_PJE
     assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_404_com_pagina_nao_diz_que_o_documento_falta(tmp_path):
+    registrar(HASH_PJE, b"<html><body>404 Not Found</body></html>", status=404)
+
+    with pytest.warns(UserWarning, match="1 download"):
+        df = _tjba().baixar_acordaos(tabela(HASH_PJE), diretorio=tmp_path)
+
+    assert list(df["motivo_falha"]) == ["http_404"]
 
 
 @pytest.mark.parametrize("valor", [None, float("nan"), "", "abc", HASH_PJE[:-1], f"../{HASH_PJE}", 123])

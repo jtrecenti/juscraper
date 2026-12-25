@@ -36,9 +36,11 @@ INTEIRO_TEOR_URL = "https://jurisprudenciaws.tjba.jus.br/inteiroTeor/"
 
 _HASH = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _INICIO_DO_DOC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
-# Os documentos são só o miolo do HTML: nenhum dos 79 conferidos em 24/12/2026 tinha ``<title>``, que uma página
-# de erro ou de bloqueio traz.
+# A página de erro ou de bloqueio traz ``<title>`` ou não fala de julgamento. Dos 146 documentos em HTML conferidos em
+# 24/12/2026 (100 do Projudi e 46 do PJe, de 2010 a 2026), nenhum tinha ``<title>``, e todos tinham uma das palavras.
 _TITULO = re.compile(rb"<title\b", re.IGNORECASE)
+_TAG = re.compile(rb"<[^>]*>")
+_JULGAMENTO = re.compile(rb"tribunal|turma|recurso|voto|senten", re.IGNORECASE)
 _EXTENSOES = (".html", ".pdf", ".doc")
 _SEM_DOCUMENTO = "o portal não tem inteiro teor para o hash"
 
@@ -76,16 +78,23 @@ def arquivo_no_destino(pasta: Path, hash_: str) -> Path | None:
 
 
 def conferir_encontrado(resposta: requests.Response) -> None:
-    """Levanta :class:`DocumentoNaoEncontradoError` no HTTP 404; vai em ``on_response=``."""
-    if resposta.status_code == 404:
+    """Levanta :class:`DocumentoNaoEncontradoError` no HTTP 404 de corpo vazio; vai em ``on_response=``.
+
+    O 404 com uma página é de outra origem (proxy, implantação) e segue como ``http_404``, que a retomada pede de novo.
+    """
+    if resposta.status_code == 404 and not resposta.content.strip():
         raise DocumentoNaoEncontradoError(resposta.url.rsplit("/", 1)[-1])
+
+
+def _e_o_documento(html: bytes) -> bool:
+    return _TITULO.search(html) is None and _JULGAMENTO.search(_TAG.sub(b" ", html)) is not None
 
 
 def extensao_do_arquivo(resposta: requests.Response, hash_: str) -> str:
     """``.pdf``, ``.doc`` ou ``.html``, pelo conteúdo da resposta.
 
     Raises:
-        PaginaInesperadaError: Corpo vazio, de outro tipo ou com uma página HTML completa, que não é o documento.
+        PaginaInesperadaError: Corpo vazio, de outro tipo ou com um HTML que não é o documento.
     """
     conteudo = resposta.content
     if tem_cabecalho_pdf(conteudo):
@@ -93,7 +102,7 @@ def extensao_do_arquivo(resposta: requests.Response, hash_: str) -> str:
     if conteudo.startswith(_INICIO_DO_DOC):
         return ".doc"
     e_html = resposta.headers.get("Content-Type", "").lower().startswith("text/html")
-    if e_html and conteudo.strip() and not _TITULO.search(conteudo):
+    if e_html and _e_o_documento(conteudo):
         return ".html"
     raise PaginaInesperadaError(
         f"TJBA: a resposta ao hash {hash_} não é o inteiro teor (HTML, PDF ou DOC); nada foi gravado.",

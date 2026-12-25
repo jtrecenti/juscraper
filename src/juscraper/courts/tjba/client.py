@@ -249,9 +249,9 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
     ) -> pd.DataFrame:
         """Baixa o inteiro teor de cada linha da busca; ver :meth:`baixar_acordao`.
 
-        Um pedido por ``hash``, na ordem da tabela: a linha cujo arquivo já está
-        em ``diretorio`` não faz pedido, e a falha de uma linha não interrompe
-        o lote. As decisões que já trazem o texto em ``inteiro_teor`` dispensam
+        Um pedido por linha, na ordem da tabela, salvo a linha cujo arquivo já
+        está em ``diretorio``, como a que repete um ``hash`` já baixado. A falha
+        de uma linha não interrompe o lote. As decisões que já trazem o texto em ``inteiro_teor`` dispensam
         o download; para só as outras, passe
         ``df[df["inteiro_teor"].isna()]``.
 
@@ -274,9 +274,8 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
                 do PJe, sem ``hash``), ``nao_encontrado``,
                 ``resposta_inesperada`` ou um motivo de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
-                ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
-                ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
-                com ele, sem pedido.
+                ``UserWarning`` ao fim. O primeiro ``erro_de_gravacao``
+                encerra o lote, e as linhas seguintes saem com ele, sem pedido.
 
         Examples: Exemplo
             >>> import juscraper as jus
