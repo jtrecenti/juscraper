@@ -12,6 +12,8 @@ ID_ACORDAO = "AZGBeMGTVRNZWoBh1-rr"
 ID_MONOCRATICA = "AZGBeMCJVRNZWoBh1-rd"
 ID_INEXISTENTE = "AZYsPDrYEuDQsCBjfIGx"
 
+URL = "https://pje-jurisprudencia.tjpb.jus.br/api/jurisprudencia/view/"
+
 
 def documento(nome: str) -> dict[str, Any]:
     """O sample ``cjsg/documento_<nome>.json``, a resposta da API."""
@@ -23,7 +25,7 @@ def registrar(id_documento: str, corpo: dict[str, Any] | None = None) -> None:
     """A rota do inteiro teor para o ``id_documento``, com o acórdão do sample ou outro corpo."""
     responses.add(
         responses.GET,
-        f"https://pje-jurisprudencia.tjpb.jus.br/api/jurisprudencia/view/{id_documento}",
+        f"{URL}{id_documento}",
         json=documento("acordao") if corpo is None else corpo,
     )
 

@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
+import requests
 
 from juscraper.common.datas import ler_data_usuario
 from juscraper.core.base import PastaDeDownloadMixin
@@ -93,6 +94,10 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         """
         super().__init__("TJPB", sleep_time=sleep_time, politica=politica)
         self.set_download_path(download_path)
+
+    def _request_with_retry(self, method: str, url: str, **kwargs: Any) -> requests.Response:
+        kwargs.setdefault("on_response", conferir_bloqueio)
+        return super()._request_with_retry(method, url, **kwargs)
 
     def cjsg(
         self,
@@ -211,9 +216,7 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         destino = pasta / nome_do_arquivo(codigo)
         if not arquivo_ja_baixado(destino):
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                resposta = self._request_with_retry(
-                    "GET", url_do_documento(codigo), perfil=PERFIL_ACORDAO, on_response=conferir_bloqueio
-                )
+                resposta = self._request_with_retry("GET", url_do_documento(codigo), perfil=PERFIL_ACORDAO)
             gravar_arquivo(html_do_documento(resposta, codigo).encode(), destino)
         return str(destino)
 

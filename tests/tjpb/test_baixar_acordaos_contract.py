@@ -23,14 +23,13 @@ from juscraper.core.failures import (
 from juscraper.courts.tjpb.acordao import DocumentoIndisponivelError
 from juscraper.courts.tjpb.download import CLASSES_URL, SEARCH_URL
 from tests._helpers import load_sample
-from tests.tjpb._acordao_contract import ID_ACORDAO, ID_INEXISTENTE, ID_MONOCRATICA, documento, registrar, tabela
+from tests.tjpb._acordao_contract import ID_ACORDAO, ID_INEXISTENTE, ID_MONOCRATICA, URL, documento, registrar, tabela
 from tests.tjpb._helpers import add_get_classes
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
 ARQUIVO = f"{ID_ACORDAO}-b0326d53.html"
 OUTRO = "AZYsPDrYEuDQsCBjfIGY"
-URL = "https://pje-jurisprudencia.tjpb.jus.br/api/jurisprudencia/view/"
 
 
 def _tjpb():

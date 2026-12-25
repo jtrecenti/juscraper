@@ -35,8 +35,6 @@ logger = logging.getLogger("juscraper.tjpb")
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do inteiro teor, declarado em ``TJPBScraper.perfis_http``."""
 
-DOCUMENTO_URL = f"{BASE_URL}/api/jurisprudencia/view/"
-
 # O id automático do Elasticsearch: 20 caracteres do base64 de URL.
 _ID = re.compile(r"[A-Za-z0-9_-]{20}")
 # O portal manda só o miolo do HTML, e o navegador leria os acentos do arquivo em outro encoding.
@@ -74,7 +72,7 @@ def id_da_linha(valor: object) -> str:
 
 def url_do_documento(id_documento: str) -> str:
     """O endereço do registro do documento na API do portal."""
-    return f"{DOCUMENTO_URL}{id_documento}"
+    return f"{BASE_URL}/api/jurisprudencia/view/{id_documento}"
 
 
 def nome_do_arquivo(id_documento: str) -> str:
@@ -101,7 +99,7 @@ def html_do_documento(resposta: requests.Response, id_documento: str) -> str:
         registro = dados.get("_source")
         if isinstance(registro, dict) and "inteiro_teor" in registro:
             html = registro["inteiro_teor"] or ""
-            if not html_para_texto(html) and not _IMAGEM.search(html):
+            if not _IMAGEM.search(html) and not html_para_texto(html):
                 raise DocumentoIndisponivelError(id_documento)
             return f"{_CABECALHO}{html}"
     raise PaginaInesperadaError(
