@@ -588,7 +588,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf5').cpopg(id_cnj='0
 sigla = "trf6"
 nome = "TRF6"
 tipo = "tribunal"
-endpoints = ["cpopg"]
+endpoints = ["cpopg", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "indisponivel"

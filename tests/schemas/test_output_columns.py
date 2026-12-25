@@ -100,6 +100,7 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
         )
         for sigla, pasta in (("trf1", "trf1"), ("trf3", "trf3"), ("trf5", "_trf"), ("tjpe", "_trf"))
     },
+    ("trf6", "vinculos"): "lê os samples do cpopg; colunas conferidas em tests/trf6/test_vinculos_contract.py",
 }
 
 

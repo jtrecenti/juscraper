@@ -15,10 +15,10 @@ from typing import Any, TypeGuard
 
 import requests
 
-from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
+from ...core.anti_bot import BROWSER_HEADERS, conferir_desafio_cloudflare, guarda_akamai
 from ...core.corpo_json import exigir_json
 from ...core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
-from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import falha_vira_linha, motivo_falha_ou_inesperada
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
@@ -111,27 +111,10 @@ def documento_download_url(api_url: str, id_documento: str) -> str:
 def guarda_anti_bot(resp: requests.Response, tribunal: str) -> None:
     """Levanta :class:`BotChallengeBlockedError` no bloqueio do anti-bot da frente da API.
 
-    Reconhece o Akamai (TRF3) e o desafio do Cloudflare (2º grau do TRF1), pelo
-    cabeçalho ``cf-mitigated: challenge`` em qualquer status, inclusive 503.
+    Reconhece o Akamai (TRF3) e o desafio do Cloudflare (2º grau do TRF1).
     """
     guarda_akamai(resp, tribunal)
-    # Só a família _pje_api fala com o Cloudflare hoje; com um segundo portal, o
-    # predicado do cabeçalho sobe para o core, ao lado de core/anti_bot.py.
-    # Em 23/12/2026, o TRF1 desafiou o requests e não o curl_cffi, que o raspador
-    # já usa: a saída do desafio com o TLS de navegador não foi conferida.
-    if resp.headers.get("cf-mitigated") == "challenge":
-        ray_id = resp.headers.get("cf-ray")
-        mensagem = (
-            f"O Cloudflare do {tribunal} respondeu com um desafio (HTTP {resp.status_code}) em {resp.url}. "
-            "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
-            "Aguarde alguns minutos ou troque de IP antes de tentar de novo, o que pode não bastar "
-            "enquanto o Cloudflare desafiar essa conexão."
-        )
-        if ray_id:
-            mensagem += f" Ray ID: {ray_id}."
-        raise BotChallengeBlockedError(
-            tribunal, resp.url, reference=ray_id, bot_manager="Cloudflare", mensagem=mensagem
-        )
+    conferir_desafio_cloudflare(resp, tribunal)
 
 
 def _get_json(

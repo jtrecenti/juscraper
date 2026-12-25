@@ -60,7 +60,7 @@ FORA_DO_REGISTRO: dict[str, str] = {
 }
 
 #: Tribunais com ``vinculos``, nos mapas de Input e de Output, com o mesmo schema.
-_COM_VINCULOS = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjpe", "tjsp", "trf1", "trf3", "trf5")
+_COM_VINCULOS = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjpe", "tjsp", "trf1", "trf3", "trf5", "trf6")
 
 #: Tribunais com download em lote (``juscraper.utils.lote.baixar_em_lote``), nos mapas de Input e de Output.
 _COM_BAIXAR_ACORDAOS = ("tjce", "tjms", "tjsp")
