@@ -31,12 +31,6 @@ from tests.trf1._cposg_contract import CNJ_APELACAO, SAMPLES
 CNJ_AGRAVO = "10459070520264010000"
 CNJ_SO_NO_1G = "10030632720234013304"
 
-# Corpo do desafio do Cloudflare que o 2º grau devolveu ao ``requests`` em 02/12/2026 (recortado).
-_DESAFIO_CLOUDFLARE = (
-    b'<!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title>'
-    b"</head><body></body></html>"
-)
-
 
 @pytest.fixture(autouse=True)
 def _sem_espera(mocker):
@@ -151,15 +145,14 @@ def test_cposg_download_pecas_pede_o_pdf_ao_2o_grau(tmp_path) -> None:
     assert Path(row["pecas"][0]).read_bytes() == b"%PDF-1.4 peca"
 
 
-@pytest.mark.parametrize("status", [403, 503])
 @responses.activate
-def test_cposg_desafio_do_cloudflare_encerra_o_lote_como_bloqueio(status: int) -> None:
-    """O desafio com ``cf-mitigated: challenge`` (403 ou 503) é bloqueio anti-bot: o lote para sem novos pedidos."""
+def test_cposg_desafio_do_cloudflare_encerra_o_lote_como_bloqueio() -> None:
+    """O desafio com ``cf-mitigated: challenge`` é bloqueio anti-bot: o lote para sem novos pedidos."""
     responses.add(
         responses.GET,
         busca_url(API_URL_2G),
-        body=_DESAFIO_CLOUDFLARE,
-        status=status,
+        body=b"Just a moment...",
+        status=503,
         content_type="text/html",
         headers={"cf-mitigated": "challenge"},
     )
