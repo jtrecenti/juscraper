@@ -7,6 +7,9 @@ from tests._helpers import load_sample
 
 BASE = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 
+#: Decisões por página nos samples; o padrão do raspador é maior, e a busca que os usa tem de pedir este.
+TAMANHO_DOS_SAMPLES = 10
+
 CJSG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "data_julgamento", "data_publicacao"}
 
 
@@ -17,7 +20,7 @@ def _payload(  # noqa: PLR0913 - assinatura de um parâmetro por campo do payloa
     sinonimos: bool = True,
     espelho: bool = True,
     inteiro_teor: bool = False,
-    tamanho_pagina: int = 10,
+    tamanho_pagina: int = TAMANHO_DOS_SAMPLES,
     termos_acessorios: list | None = None,
 ) -> dict:
     return {

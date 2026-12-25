@@ -164,7 +164,8 @@ class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
             "``LEI PELÉ FED LEI 9615 1998``). Só na base ``acordaos``."
         ),
     )
-    tamanho_pagina: Literal[10, 30, 50] = 10
+    # O maior do formulário, para mandar menos pedidos (25/12/2026: 1,1 s, com 2,7 MB).
+    tamanho_pagina: Literal[10, 30, 50] = 50
 
     @model_validator(mode="after")
     def _combinacoes_do_formulario(self) -> InputCJSGTRF3:

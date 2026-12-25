@@ -28,6 +28,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from tests._contrato_paginas_explicitas import (
     BUSCAS,
+    FILTROS,
     MODULOS_COM_TETO,
     PORTAIS,
     _pagina_da_query,
@@ -56,7 +57,7 @@ def test_repetida_e_alem_do_total_sem_pedido(tribunal, mocker, caplog):
     registrar()
 
     with caplog.at_level(logging.WARNING, logger=f"juscraper.{tribunal}"):
-        brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[3, 2, 3, alem])
+        brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[3, 2, 3, alem], **FILTROS.get(tribunal, {}))
 
     assert _paginas_pedidas(tribunal) == [2, 3]
     assert len(brutos) == 2
@@ -71,7 +72,7 @@ def test_so_paginas_alem_do_total_pede_so_a_menor(tribunal, mocker):
     registrar, _, alem = PORTAIS[tribunal]
     registrar()
 
-    brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[alem, alem + 1])
+    brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[alem, alem + 1], **FILTROS.get(tribunal, {}))
 
     assert _paginas_pedidas(tribunal) == [alem]
     assert brutos == []
@@ -87,7 +88,7 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
     corpos = {2: pagina_2, 4: corpo_da_pagina(outra, 4), 5: corpo_da_pagina(outra, 5)}
     registrar_busca(tribunal, corpo_de=corpos.__getitem__)
 
-    brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[5, 2, 4])
+    brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[5, 2, 4], **FILTROS.get(tribunal, {}))
 
     esperado = [corpos[5], pagina_2, corpos[4]]
     assert _paginas_pedidas(tribunal) == [2, 5, 4]
@@ -131,12 +132,12 @@ def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribun
     scraper = jus.scraper(tribunal)
 
     with pytest.raises(ColetaParcialError, match=rf"^{tribunal.upper()}: a página 3 falhou") as erro:
-        getattr(scraper, metodo)("dano moral", paginas=[2, 3, 4])
+        getattr(scraper, metodo)("dano moral", paginas=[2, 3, 4], **FILTROS.get(tribunal, {}))
 
     assert erro.value.__cause__ is not None
     assert erro.value.falhas == [(None, None, erro.value.__cause__)]
     assert "faltam as páginas [3, 4]" in str(erro.value)
-    so_a_2 = scraper.cjsg("dano moral", paginas=[2])
+    so_a_2 = scraper.cjsg("dano moral", paginas=[2], **FILTROS.get(tribunal, {}))
     assert not so_a_2.empty
     pd.testing.assert_frame_equal(erro.value.resultado, so_a_2)
 
@@ -220,7 +221,7 @@ def test_tjes_cjpg_segue_o_mesmo_contrato(mocker, caplog):
     )
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjes"):
-        brutos = jus.scraper("tjes").cjpg_download("dano moral", paginas=[3, 2, 3, 10**6])
+        brutos = jus.scraper("tjes").cjpg_download("dano moral", paginas=[3, 2, 3, 10**6], **FILTROS["tjes"])
 
     assert _paginas_pedidas("tjes") == [2, 3]
     assert len(brutos) == 2

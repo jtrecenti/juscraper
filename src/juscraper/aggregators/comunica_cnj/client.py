@@ -59,7 +59,7 @@ class ComunicaCNJScraper(HTTPScraper):
     INPUT_LISTAR_COMUNICACOES = InputListarComunicacoesComunicaCNJ
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "listagem": RequestPolicy(timeout=30.0),
+        "listagem": RequestPolicy(timeout=60.0),
     }
 
     def __init__(
@@ -75,7 +75,7 @@ class ComunicaCNJScraper(HTTPScraper):
                 primeira. Default 0,5.
             politica: Ajustes por campo dos perfis HTTP do raspador (ver
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
-                ``{"listagem": {"timeout": 60, "max_retries": 5}}``.
+                ``{"listagem": {"timeout": 90, "max_retries": 5}}``.
         """
         super().__init__("ComunicaCNJ", sleep_time=sleep_time, politica=politica)
         logger.info("ComunicaCNJScraper initialized.")

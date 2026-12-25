@@ -23,7 +23,7 @@ import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.http import HTTPScraper
 from tests._cjsg_samples_contract import PORTAIS, rodar
-from tests._contrato_paginas_explicitas import registrar_busca
+from tests._contrato_paginas_explicitas import FILTROS, registrar_busca
 from tests.tjmt._cjsg_contract import TAMANHO_DOS_SAMPLES
 from tests.tjmt._cjsg_contract import _add_page as _add_pagina_tjmt
 from tests.tjrr._cjsg_contract import add_post_initial
@@ -96,7 +96,9 @@ def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, pausas):
     """
     registrar_busca(sigla)
 
-    jus.scraper(sigla, sleep_time=SLEEP_TIME).cjsg_download("dano moral", paginas=[2, 3])
+    jus.scraper(sigla, sleep_time=SLEEP_TIME).cjsg_download(
+        "dano moral", paginas=[2, 3], **FILTROS.get(sigla, {})
+    )
 
     assert pausas == [SLEEP_TIME]
 

@@ -7,6 +7,9 @@ from tests._helpers import load_sample
 
 BASE = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search"
 
+#: Decisões por página nos samples; o padrão do raspador é maior, e a busca que os usa tem de pedir este.
+TAMANHO_DOS_SAMPLES = 20
+
 
 def _clausula(campo: str, nome: str) -> str:
     """O filtro na ``q``: o nome com e sem espaço nas pontas, fora da nota de relevância."""
@@ -18,7 +21,7 @@ def _params(  # noqa: PLR0913 - assinatura de um parâmetro por campo do payload
     pagina: int,
     *,
     core: str = "pje2g",
-    tamanho_pagina: int = 20,
+    tamanho_pagina: int = TAMANHO_DOS_SAMPLES,
     busca_exata: bool = False,
     data_inicio: str | None = None,
     data_fim: str | None = None,
