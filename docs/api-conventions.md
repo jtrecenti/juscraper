@@ -819,11 +819,11 @@ baixados = trf3.baixar_acordaos(df[df["inteiro_teor"].isna()])
 
 # DataFrames do cjsg do TRF3 gravados antes da mudança: o acórdão inteiro cita o próprio número
 so_resultado = [
-    base == "acordaos" and isinstance(texto, str) and processo not in texto
+    base == "acordaos" and isinstance(texto, str) and isinstance(processo, str) and processo not in texto
     for base, processo, texto in zip(df["base"], df["processo"], df["inteiro_teor"])
 ]
-if "decisao" not in df:  # existe na retomada com páginas de antes e de depois da mudança
-    df["decisao"] = None
+# decisao já existe na retomada com páginas de antes e de depois da mudança
+df["decisao"] = df["decisao"].astype(object) if "decisao" in df else None
 df.loc[so_resultado, "decisao"] = df.loc[so_resultado, "inteiro_teor"]
 df.loc[so_resultado, "inteiro_teor"] = None
 ```

@@ -194,8 +194,11 @@ result sets the portal keeps apart:
 | `"monocraticas_turmas_recursais"` | single-judge decisions of the appeal panels |
 
 Each call opens its own session on the portal and reads the result list,
-which already carries the ementa and the full text of every document: the
-cost is three fixed requests (opening the tab, the search POST and the GET of
+which already carries the ementa and, for almost every recent document, the
+full text (`inteiro_teor`). For nearly all acórdãos judged up to 2016, and
+some from 2017 to 2023, the portal only sends the paragraph with the outcome:
+it goes to `decisao`, `inteiro_teor` stays empty, and `baixar_acordaos`
+downloads the full document. The cost is three fixed requests (opening the tab, the search POST and the GET of
 its redirect, which is page 1) plus one per extra page, with `sleep_time`
 between pages.
 """
