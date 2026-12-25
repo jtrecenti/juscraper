@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable
 from dataclasses import replace
 
-from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError
+from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
 from juscraper.utils.pagination import (
@@ -95,6 +95,27 @@ def _extract_total(html: str) -> int | None:
     )
 
 
+def _exigir_lista(html: str, page: int) -> None:
+    """Levanta se o portal conta decisões na busca e não lista nenhuma na página, com a saída que funciona.
+
+    O índice do Projudi conta decisões que a página não mostra. Em 25/12/2026, era assim com quase todas as
+    publicadas de 22/03/2021 a 27/10/2022, com qualquer termo, área, página e tamanho de período testados, e também
+    no formulário do portal.
+    """
+    total = _extract_total(html)
+    if total and not n_resultados(html):
+        raise PaginaInesperadaError(
+            f"TJGO cjsg: o Projudi conta {total} resultados nesta busca, mas não listou nenhum na página {page}. "
+            "Em 25/12/2026, isso acontecia com quase todas as decisões publicadas de 22/03/2021 a 27/10/2022, também "
+            "no formulário do portal, e dividir o período não resolvia. Para coletar as outras, faça uma busca com "
+            "data_publicacao_fim até 21/03/2021 e outra com data_publicacao_inicio a partir de 28/10/2022.",
+            tribunal="TJGO",
+            etapa="cjsg",
+            pagina=page,
+            url=SEARCH_URL,
+        )
+
+
 class _BuscaNoProjudi:
     """As páginas de uma busca, na sessão HTTP do raspador.
 
@@ -125,6 +146,7 @@ class _BuscaNoProjudi:
                     # Sem o aviso, a busca que o Projudi não fez ("É necessário informar algum filtro da
                     # pesquisa.") voltava como a busca sem resultados.
                     raise BuscaRecusadaError(aviso, tribunal="TJGO", etapa="cjsg", pagina=page, url=SEARCH_URL)
+                _exigir_lista(html, page)
                 return html
         raise TurnstileRecusadoError(
             f"TJGO cjsg: o Projudi recusou o token do Turnstile {TOKENS_POR_RECUSA} vezes na página {page} "
@@ -158,8 +180,8 @@ def cjsg_download(
             tentativas de uma página.
         PaginaInesperadaError: Uma resposta não é a página da busca; a página
             1 traz resultados sem o total (markup novo) ou mais resultados que
-            ele; ou uma página dentro do total vem sem resultados ou repete outra.
-            Com o aviso do portal (``mensagemErro``) no lugar da busca, sai a
+            ele; ou uma página dentro do total vem sem resultados
+            (:func:`_exigir_lista`) ou repete outra. Com o aviso do portal (``mensagemErro``) no lugar da busca, sai a
             subclasse ``BuscaRecusadaError``.
     """
     if coleta_completa(retomada, inp.paginas_normalizadas, None):
