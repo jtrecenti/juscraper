@@ -98,13 +98,13 @@ def test_pdf_dos_acordaos_antigos_sai_com_a_extensao_dele(tmp_path):
 
 
 def test_documento_antigo_tem_o_voto_que_a_busca_nao_traz():
-    """Na busca, o ``inteiro_teor`` é só o resultado; no documento, vai da ementa à assinatura do voto."""
+    """Na busca, só vem o resultado, em ``decisao``; no documento, vai da ementa à assinatura do voto."""
     linha = _busca("acordaos_2012").set_index("processo").loc[PROCESSO]
     linhas = _texto("documento_gedpro").splitlines()
 
     assert linha["data_publicacao"] == PUBLICACAO
-    assert len(linha["inteiro_teor"]) < 1000
-    assert str(linha["inteiro_teor"]) in "\n".join(linhas)
+    assert linha["inteiro_teor"] is None
+    assert str(linha["decisao"]) in "\n".join(linhas)
     assert {"EMENTA", "RELATÓRIO", "VOTO", "É o voto."} <= set(linhas)
     assert linhas[-1].startswith("Data e Hora:")
 
