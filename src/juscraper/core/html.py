@@ -60,7 +60,7 @@ import functools
 import html
 import json
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, TypeVar, cast
 
 import lxml.html
@@ -74,6 +74,15 @@ from juscraper.core.exceptions import HtmlForaDosLimitesError
 HtmlElement = lxml.html.HtmlElement
 
 _CSS_TRANSLATOR = HTMLTranslator()
+
+# A classe de cada nó, sem as próprias dos campos de formulário (``InputElement``, ``FormElement``), que o
+# pacote não usa: para dá-las, o ``lxml.html.HTMLParser`` chama uma função Python a cada nó que se lê da árvore.
+_CLASSES_DOS_NOS = etree.ElementDefaultClassLookup(
+    element=lxml.html.HtmlElement,
+    comment=lxml.html.HtmlComment,
+    pi=lxml.html.HtmlProcessingInstruction,
+    entity=lxml.html.HtmlEntity,
+)
 
 _MB = 1024 * 1024
 
@@ -183,6 +192,7 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     dados = texto.encode("utf-8")
     _exigir_tamanho(len(dados))
     parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
+    parser.set_element_class_lookup(_CLASSES_DOS_NOS)
     try:
         lido = ler(dados, parser=parser)
     except etree.ParserError:
@@ -242,9 +252,15 @@ def _textos_visiveis(node: HtmlElement) -> Iterator[str]:
             yield filho.tail
 
 
-def _juntar_textos(textos: Iterator[str], separator: str, *, strip: bool) -> str:
+# Os nós de texto como ``str`` comum, na ordem da página, sem criar em Python o elemento de cada um (o
+# ``itertext`` cria); medido em 25/12/2026, metade do tempo dele nas linhas do eSAJ.
+_TEXTOS = etree.XPath("descendant::text()", smart_strings=False)
+
+
+def _juntar_textos(textos: Iterable[str], separator: str, *, strip: bool) -> str:
     if strip:
-        return separator.join(parte for texto in textos if (parte := texto.strip()))
+        # Lista, e não gerador: o ``join`` monta a lista de qualquer jeito.
+        return separator.join([parte for texto in textos if (parte := texto.strip())])
     return separator.join(textos)
 
 
@@ -259,7 +275,7 @@ def element_text(node: HtmlElement | None, separator: str = "", *, strip: bool =
         return _juntar_textos(_textos_visiveis(node), separator, strip=strip)
     if not strip and not separator:
         return node.text_content()
-    return _juntar_textos(node.itertext(), separator, strip=strip)
+    return _juntar_textos(cast("list[str]", _TEXTOS(node)), separator, strip=strip)
 
 
 def element_classes(node: HtmlElement) -> list[str]:
