@@ -1,11 +1,19 @@
-"""Schemas do ``cjsg`` do TJPB."""
+"""Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJPB."""
 from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-from pydantic import Field
+import pandas as pd
+from pydantic import ConfigDict, Field
 
-from ...schemas import AutoChunkMixin, DataJulgamentoMixin, OutputCJSGBase, RetomadaMixin, SearchBase
+from ...schemas import (
+    AutoChunkMixin,
+    DataJulgamentoMixin,
+    DiretorioMixin,
+    OutputCJSGBase,
+    RetomadaMixin,
+    SearchBase,
+)
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPBScraper``.
 IdOrigem = Literal["8", "2", "8,2"]
@@ -35,4 +43,21 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
 
 class OutputCJSGTJPB(OutputCJSGBase):
-    """Colunas de :meth:`TJPBScraper.cjsg`: o portal entrega só ``processo``, ``ementa`` e ``data_julgamento``."""
+    """Colunas de :meth:`TJPBScraper.cjsg`, tudo o que a busca do portal entrega."""
+
+    id_documento: str | None = None
+
+
+class InputBaixarAcordaosTJPB(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJPBScraper.baixar_acordaos`."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosTJPB(OutputCJSGTJPB):
+    """Colunas de :meth:`TJPBScraper.baixar_acordaos`: as do :class:`OutputCJSGTJPB`, o HTML e o motivo."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None
