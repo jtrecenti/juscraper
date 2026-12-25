@@ -103,6 +103,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJRR", "cjsg"): {"diretorio": None},
     # O texto das decisões do TJPR, que entrou depois da 0.7.0.
     ("TJPR", "cjsg"): {"incluir_inteiro_teor": False},
+    # O texto dos acórdãos do STF, que entrou depois da 0.7.0 e vem por padrão.
+    ("STF", "listar_decisoes"): {"incluir_inteiro_teor": False},
 }
 
 
