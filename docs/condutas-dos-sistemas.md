@@ -183,7 +183,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O efeito na pesquisa.** No ComunicaCNJ, a busca "usucapião extraordinária" entre 03 e 12/11/2026 contava 10.000. Dividida em duas metades por data, eram 13.448. Nos tribunais, ficam só os primeiros da ordem do portal, e no TJRO essa ordem é a de "relevância", um critério que ninguém conhece. É uma amostra cortada que se apresenta como o universo.
 
-*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), PR_LINK (TJGO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#1169](https://github.com/jtrecenti/juscraper/issues/1169) (TJPA, tamanho da página; o juscraper passou a pedir 100 decisões por página), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele. No eproc do TJSP, em que só a primeira página é confiável (ver **Ordem que se embaralha entre as páginas**), o pedaço tem de caber em uma página de 100: a busca se parte por dia e, no dia acima de 100, pelas contagens que a própria resposta traz por órgão julgador, classe, assunto e relator. Cada pedaço é conferido contra a contagem que o gerou.
+*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#1431](https://github.com/jtrecenti/juscraper/pull/1431) (TJGO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#1169](https://github.com/jtrecenti/juscraper/issues/1169) (TJPA, tamanho da página; o juscraper passou a pedir 100 decisões por página), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele. No eproc do TJSP, em que só a primeira página é confiável (ver **Ordem que se embaralha entre as páginas**), o pedaço tem de caber em uma página de 100: a busca se parte por dia e, no dia acima de 100, pelas contagens que a própria resposta traz por órgão julgador, classe, assunto e relator. Cada pedaço é conferido contra a contagem que o gerou.
 
 ### Um "saldo" de consultas que não avisa do bloqueio
 
@@ -478,7 +478,7 @@ Com as duas opções desligadas, o portal não devolve zero: ignora as duas e tr
 
 **O efeito na pesquisa.** Uma série por ano perde nove meses de 2021 e quase dez de 2022, embora o portal conte as decisões desses meses. A queda parece do tribunal, e é da página de busca.
 
-*Fonte:* medições de 25/12/2026, no PR_LINK. O juscraper para com um erro que explica o caso e diz quais períodos dá para coletar. Nas páginas que listam só uma parte, a tabela sai com menos decisões que o total do portal, sem aviso.
+*Fonte:* medições de 25/12/2026, no [#1431](https://github.com/jtrecenti/juscraper/pull/1431). O juscraper para com um erro que explica o caso e diz quais períodos dá para coletar. Nas páginas que listam só uma parte, a tabela sai com menos decisões que o total do portal, sem aviso.
 
 ### Decisão na lista, sem o texto e sem o arquivo
 
