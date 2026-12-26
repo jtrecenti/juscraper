@@ -37,7 +37,7 @@ Filtros de `InputContarDecisoesSTF`, passados por `**kwargs`.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `base` (`Literal["decisoes", "acordaos"]`, padrão `'decisoes'`). `decisoes` são as monocráticas.
-* `classe` (`str | list[str] | None`, padrão `None`). Sigla da classe, como `Rcl`.
+* `classe` (`str | list[str] | None`, padrão `None`). Siglas das classes, como `Rcl`, [pelo nome da opção](api-conventions.md#id1).
 * `buscar_em` (`Literal["ementa", "inteiro_teor"]`, padrão `'ementa'`). `ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor, que o STF só tem, em regra, dos acórdãos julgados de 2012 em diante.
 
 <a id="inputlistardecisoesstf"></a>
@@ -49,7 +49,7 @@ Filtros de `InputListarDecisoesSTF`, passados por `**kwargs`.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `base` (`Literal["decisoes", "acordaos"]`, padrão `'decisoes'`). `decisoes` são as monocráticas.
-* `classe` (`str | list[str] | None`, padrão `None`). Sigla da classe, como `Rcl`.
+* `classe` (`str | list[str] | None`, padrão `None`). Siglas das classes, como `Rcl`, [pelo nome da opção](api-conventions.md#id1).
 * `buscar_em` (`Literal["ementa", "inteiro_teor"]`, padrão `'ementa'`). `ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor, que o STF só tem, em regra, dos acórdãos julgados de 2012 em diante.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `tamanho_pagina` (`int`, padrão `250`, de 1 a 250). O máximo é o limite da API.
