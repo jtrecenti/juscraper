@@ -117,6 +117,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **BREAKING:** TRF6 `cpopg`, `cpopg_download`, `cpopg_parse` e `jus.cpopg`: `movimentacoes` traz todos os eventos do processo, e não só os 10 últimos (#1443). A página do eproc só mostra os 10 mais recentes e deixa os outros num link, que o juscraper não seguia nem avisava: sumiam a distribuição, a citação e, muitas vezes, a sentença. Em 25/12/2026, dois processos que saíam com 10 eventos têm 28 e 141. O número de pedidos é o mesmo de antes. Com `retomada=`, o processo que uma versão anterior gravou cortado é consultado de novo; na leitura da pasta pelo `cpopg_parse`, ele sai `resposta_parcial`, como o HTML cortado passado a ele. A consulta refeita que falha não apaga mais a linha gravada.
 - Menos pedidos aos portais, com o mesmo resultado (parte do levantamento de 25/12/2026):
   - STF `listar_decisoes`: sem pedidos só de contagem antes e depois das páginas. O total vem na resposta de cada página, e uma busca que cabe numa página passa de três pedidos para um. A busca acima de 10.000 decisões, dividida por data, ainda confere a soma das partes com uma contagem.
   - TJSP `cposg` e `vinculos`: a página inicial da consulta de 2º grau não é mais aberta antes de cada processo, um pedido a menos por processo.
