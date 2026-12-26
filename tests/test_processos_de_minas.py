@@ -1,0 +1,158 @@
+"""Os números da Justiça Federal de Minas do tempo do TRF1 (``4.01.38xx``), que foram quase todos ao TRF6 (#1470)."""
+from __future__ import annotations
+
+import warnings
+from typing import Any
+
+import pandas as pd
+import pytest
+import requests
+
+import juscraper as jus
+from juscraper.common.cnj import format_cnj, tribunais_do_cnj, tribunal_do_cnj
+from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts.trf1.exceptions import ProcessosDeMinasNoTRF6Warning
+from juscraper.courts.trf6.client import TRF6Scraper
+from juscraper.utils.consulta_padrao import padronizar_pje
+from juscraper.utils.vinculos import linha_sem_informacao, tabela_de_vinculos
+from tests._helpers import falsificar_metodo
+
+NO_TRF6 = "0000963-15.2016.4.01.3805"
+SO_NO_TRF1 = "1008714-38.2022.4.01.3801"
+DE_GOIAS = "1008828-35.2021.4.01.3502"
+
+
+def _digitos(numero: str) -> str:
+    return numero.replace("-", "").replace(".", "")
+
+
+def _tabela(cnjs: list[str], motivo: Any = None) -> pd.DataFrame:
+    """Uma linha por CNJ; o processo só vem sem ``motivo``."""
+    vazio = [None] * len(cnjs)
+    return pd.DataFrame({
+        "id_cnj": cnjs,
+        "processo": vazio if motivo else [format_cnj(cnj) for cnj in cnjs],
+        "polo_ativo": vazio, "polo_passivo": vazio, "movimentacoes": vazio, "documentos": vazio,
+        "motivo_falha": [motivo] * len(cnjs),
+    })
+
+
+def _trf1(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
+    return _tabela(cnjs)
+
+
+def _trf6(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
+    tem = [cnj for cnj in cnjs if cnj == _digitos(NO_TRF6)]
+    return pd.concat([_tabela(tem), _tabela([c for c in cnjs if c not in tem], "nao_encontrado")], ignore_index=True)
+
+
+@pytest.fixture(autouse=True)
+def _formato_do_trf6(mocker) -> None:
+    """O TRF6 falso devolve a tabela do PJe, e não a do eproc: aqui só importa o caminho dos números."""
+    mocker.patch.dict(TRF6Scraper.PADRAO_DA_CONSULTA, {"cpopg": padronizar_pje})
+
+
+@pytest.mark.parametrize(
+    ("numero", "tribunais"),
+    [
+        (NO_TRF6, ("TRF6", "TRF1")),
+        (_digitos(NO_TRF6), ("TRF6", "TRF1")),
+        (DE_GOIAS, ("TRF1",)),
+        ("1005229-55.2023.4.06.3801", ("TRF6",)),
+        # A unidade 38xx de outro tribunal, e o processo que começou no 2º grau, que não diz o estado.
+        ("0000001-00.2024.8.26.3801", ("TJSP",)),
+        ("0000001-00.2020.4.01.0000", ("TRF1",)),
+        ("abc", ()),
+        (None, ()),
+    ],
+)
+def test_tribunais_que_podem_ter_o_processo(numero: object, tribunais: tuple[str, ...]) -> None:
+    assert tribunais_do_cnj(numero) == tribunais
+
+
+def test_tribunal_do_cnj_continua_dizendo_o_que_o_numero_diz() -> None:
+    assert tribunal_do_cnj(NO_TRF6) == "TRF1"
+
+
+def test_cpopg_vai_ao_trf6_e_so_o_que_ele_nao_tem_volta_ao_trf1(mocker, tmp_path) -> None:
+    mocks = falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": _trf6})
+
+    processos = jus.cpopg([SO_NO_TRF1, DE_GOIAS, NO_TRF6], retomada=tmp_path)["processos"]
+
+    assert processos[["tribunal", "id_cnj", "motivo_falha"]].to_dict("records") == [
+        {"tribunal": "TRF1", "id_cnj": SO_NO_TRF1, "motivo_falha": None},
+        {"tribunal": "TRF1", "id_cnj": DE_GOIAS, "motivo_falha": None},
+        {"tribunal": "TRF6", "id_cnj": NO_TRF6, "motivo_falha": None},
+    ]
+    assert mocks["trf6"].call_args.args[1] == [_digitos(SO_NO_TRF1), _digitos(NO_TRF6)]
+    pedidos = [(c.args[1], c.kwargs["retomada"].name) for c in mocks["trf1"].call_args_list]
+    assert pedidos[0] == ([_digitos(DE_GOIAS)], "trf1")
+    # A lista do repasse depende do que o TRF6 respondeu: outra lista vai para outra pasta.
+    assert pedidos[1][0] == [_digitos(SO_NO_TRF1)]
+    assert pedidos[1][1].startswith("trf1-repasse-")
+
+
+def test_cpopg_sem_ausente_no_trf6_nao_pede_nada_ao_trf1(mocker) -> None:
+    mocks = falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": _trf6})
+    assert jus.cpopg(NO_TRF6)["processos"]["tribunal"].tolist() == ["TRF6"]
+    mocks["trf1"].assert_not_called()
+
+
+def test_falha_no_repasse_sai_com_o_motivo_e_mantem_o_que_o_trf6_trouxe(mocker) -> None:
+    falsificar_metodo(mocker, "cpopg", {"trf1": requests.ConnectionError("caiu"), "trf6": _trf6})
+
+    with pytest.raises(ColetaParcialError, match="falhou TRF1") as erro:
+        jus.cpopg([NO_TRF6, SO_NO_TRF1])
+
+    resultado: Any = erro.value.resultado
+    assert resultado["processos"][["tribunal", "motivo_falha"]].to_dict("records") == [
+        {"tribunal": "TRF6", "motivo_falha": None},
+        {"tribunal": "TRF1", "motivo_falha": "conexao"},
+    ]
+
+
+def test_falha_no_trf6_nao_vira_consulta_ao_trf1(mocker) -> None:
+    """O TRF6 que não respondeu não disse que não tem o processo: a cópia parada do TRF1 enganaria."""
+    mocks = falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": requests.ConnectionError("caiu")})
+    with pytest.raises(ColetaParcialError, match="falhou TRF6"):
+        jus.cpopg(NO_TRF6)
+    mocks["trf1"].assert_not_called()
+
+
+def test_vinculos_do_que_o_trf6_nao_tem_vem_do_trf1(mocker) -> None:
+    def vinculos(sigla: str, motivo: str | None):
+        def falso(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
+            return tabela_de_vinculos([
+                linha_sem_informacao({"id_cnj": format_cnj(c), "tribunal": sigla, "fonte": "cpopg"}, motivo)
+                for c in cnjs
+            ])
+        return falso
+
+    falsificar_metodo(
+        mocker, "vinculos", {"trf1": vinculos("TRF1", None), "trf6": vinculos("TRF6", "nao_encontrado")}
+    )
+
+    df = jus.vinculos(SO_NO_TRF1)
+
+    assert df[["tribunal", "id_cnj", "motivo_falha"]].to_dict("records") == [
+        {"tribunal": "TRF1", "id_cnj": SO_NO_TRF1, "motivo_falha": None}
+    ]
+
+
+def test_cposg_vai_ao_trf1_sem_dizer_que_o_trf6_ficou_sem_consulta(mocker) -> None:
+    falsificar_metodo(mocker, "cposg", {"trf1": _trf1})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert jus.cposg(NO_TRF6)["processos"]["tribunal"].tolist() == ["TRF1"]
+
+
+@pytest.mark.parametrize("metodo", ["cpopg", "cposg", "cpopg_download", "vinculos"])
+@pytest.mark.usefixtures("pausas")
+def test_trf1_avisa_dos_numeros_de_minas(mocker, metodo: str) -> None:
+    trf1 = jus.scraper("trf1")
+    mocker.patch.object(trf1, "_request_with_retry", side_effect=requests.ConnectionError("fora do ar"))
+    with (
+        pytest.warns(UserWarning, match="conexao"),
+        pytest.warns(ProcessosDeMinasNoTRF6Warning, match=rf"^TRF1Scraper\.{metodo}: 1 de 2 número\(s\)"),
+    ):
+        getattr(trf1, metodo)([NO_TRF6, DE_GOIAS])

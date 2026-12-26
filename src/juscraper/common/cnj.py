@@ -108,12 +108,39 @@ def tribunal_do_cnj(numero: object) -> str | None:
     Lê o segmento ``J`` e o tribunal ``TR`` de ``NNNNNNN-DD.AAAA.J.TR.OOOO``
     (:data:`TRIBUNAL_DO_SEGMENTO`). ``None`` quando o número não serve
     (:func:`numero_de_processo_valido`) ou o par não é de um tribunal.
-    O dígito verificador não é conferido.
+    O dígito verificador não é conferido. É o que o número diz: o processo que mudou de tribunal está em
+    :func:`tribunais_do_cnj`.
     """
     if not numero_de_processo_valido(numero):
         return None
     digitos = clean_cnj(numero)
     return TRIBUNAL_DO_SEGMENTO.get((digitos[13], digitos[14:16]))
+
+
+#: ``J.TR`` e o começo da unidade ``OOOO`` da Seção Judiciária de Minas Gerais no TRF1.
+_MINAS_NO_TRF1 = "40138"
+
+
+def da_justica_federal_de_minas(numero: object) -> bool:
+    """Diz se o número é da Seção Judiciária de Minas Gerais no tempo do TRF1 (``4.01.38xx``).
+
+    Minas passou ao TRF6 em 19/08/2022, e os processos mantiveram o número. Os que começaram no 2º grau
+    (``4.01.0000``) e nas turmas recursais (``4.01.9...``) não dizem o estado, e saem ``False``.
+    """
+    return numero_de_processo_valido(numero) and clean_cnj(numero)[13:].startswith(_MINAS_NO_TRF1)
+
+
+def tribunais_do_cnj(numero: object) -> tuple[str, ...]:
+    """As siglas dos tribunais que podem ter o processo, na ordem em que vale a pena procurar.
+
+    É só a de :func:`tribunal_do_cnj`, menos na Justiça Federal de Minas (:func:`da_justica_federal_de_minas`):
+    ``("TRF6", "TRF1")``, porque quase todos foram para o TRF6, e parte só está no TRF1. Vazia quando o número não
+    é de um tribunal.
+    """
+    if da_justica_federal_de_minas(numero):
+        return ("TRF6", "TRF1")
+    tribunal = tribunal_do_cnj(numero)
+    return () if tribunal is None else (tribunal,)
 
 
 def split_cnj(numero: str) -> dict:
