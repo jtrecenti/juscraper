@@ -18,9 +18,10 @@ import requests
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError
-from juscraper.courts.tjrj import client, download
+from juscraper.courts.tjrj import download
 from juscraper.utils.pagination.pasta import BANCO
 from tests._conferencia import resposta_do_portal
+from tests.tjrj._cjsg import sem_formulario
 
 
 class PortalFalso:
@@ -69,13 +70,11 @@ def _intercaladas(n: int) -> list[int]:
 
 def _buscar(portal: Callable[..., requests.Response], paginas: list | range | None = None, **kwargs) -> pd.DataFrame:
     with (
-        mock.patch.object(client, "abrir_formulario", return_value=""),
-        mock.patch.object(client, "iniciar_busca", return_value="0"),
+        sem_formulario(),
         mock.patch("juscraper.courts.tjrj.client.TJRJScraper._request_with_retry", side_effect=portal),
     ):
-        return jus.scraper("tjrj", sleep_time=0).cjsg(
-            "dano moral", paginas=paginas, turmas_recursais=False, **kwargs
-        )
+        filtros = {"competencia": 1, "turmas_recursais": False, "ano_inicio": 2024, "ano_fim": 2024} | kwargs
+        return jus.scraper("tjrj", sleep_time=0).cjsg("dano moral", paginas=paginas, **filtros)
 
 
 # 16 processos em 32 decisões: o total dá 2 páginas, e a busca tem 4. A janela da página 3 (21 a 32) já traz as 12
@@ -224,7 +223,7 @@ def test_busca_de_uma_pagina_so_pede_uma(achadas):
 
 
 def test_busca_que_nao_soma_o_total_avisa():
-    with pytest.warns(UserWarning, match="TJRJ: a busca informou 17 processos, e as páginas .* trouxeram 16"):
+    with pytest.warns(UserWarning, match="informou 17 processos, e as páginas .* trouxeram 16"):
         _buscar(PortalFalso(_ACHADAS, total=17))
 
 
@@ -291,6 +290,20 @@ def test_retomada_continua_ate_a_ultima_pagina_e_completa_nao_pede_nada(tmp_path
     terceira = PortalFalso(_achadas_que_o_total_corta())
     assert _buscar(terceira, retomada=pasta).equals(df)
     assert terceira.pedidas == []
+
+
+def test_retomada_conta_os_processos_ja_gravados_para_parar(tmp_path: Path):
+    """40 processos nas 4 primeiras páginas, e as 2 últimas só os repetem: a retomada também para na 4."""
+    achadas = [10 * p + 1 for p in range(1, 41)] + [10 * p + 2 for p in range(1, 21)]
+    interrompida = PortalFalso(achadas, falhar_na=4)
+    with pytest.raises(ColetaParcialError):
+        _buscar(interrompida, retomada=tmp_path)
+
+    segunda = PortalFalso(achadas)
+    df = _buscar(segunda, retomada=tmp_path)
+
+    assert segunda.pedidas == [1, 4]
+    assert len(df) == 40
 
 
 def _como_a_versao_anterior(pasta: Path, n_pags: int) -> None:

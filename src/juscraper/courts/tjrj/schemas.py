@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import BeforeValidator, Field, field_validator, model_validator
+from pydantic import BeforeValidator, Field, field_serializer, field_validator, model_validator
 
 from ...common.avisos import avisar
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
@@ -47,20 +47,22 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
     ano_inicio: str | int | None = Field(
         default=None,
         description=(
-            "Ano de julgamento, o único filtro de data do portal. Sem valor, o mais recente que o formulário da "
-            "origem oferece (o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998); só com "
-            "``ano_fim``, o mais antigo da origem."
+            "Primeiro ano de julgamento, o único filtro de data do portal. Sem valor, o mais antigo que o formulário "
+            "da origem oferece (1975): sem ``ano_inicio`` nem ``ano_fim``, a busca é em todos os anos."
         ),
     )
     ano_fim: str | int | None = Field(
         default=None,
-        description="Ano de julgamento; sem valor, o mais recente da origem.",
+        description=(
+            "Último ano de julgamento. Sem valor, o mais recente da origem (o corrente, ou 1998 nos Tribunais de "
+            "Alçada)."
+        ),
     )
     # Opcoes de ``cmbCompetencia`` e ``cmbOrigem`` no formulario do ejuris. A
     # lista de competencias muda com a origem (``"3"`` Fazendaria so aparece na
     # Turma Recursal; o Conselho da Magistratura so tem ``"0"``, "Selecione...").
-    # O download confere a combinacao com o form da origem; ``None`` usa a
-    # primeira opcao do form, como o navegador.
+    # O download confere a combinacao com o form da origem; ``None`` busca
+    # cada uma das opcoes dele.
     competencia: Annotated[
         Competencia | None,
         BeforeValidator(_int_vira_texto, json_schema_input_type=Competencia | CompetenciaInt | None),
@@ -68,8 +70,8 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
         default=None,
         description=(
             "``1`` cível, ``2`` criminal, ``3`` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de "
-            "fora, com aviso). Sem valor, a primeira do "
-            "formulário da origem (``2`` no Alçada Criminal); o Conselho da Magistratura não tem competência."
+            "fora, com aviso). Sem valor, todas as da origem, uma busca para cada; o Conselho da Magistratura não tem "
+            "competência."
         ),
     )
     origem: Annotated[
@@ -101,6 +103,13 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
     orgao_codigo: str | None = Field(
         default=None, description="IDs internos do órgão julgador, separados por ``;``, como ``magistrado_codigo``."
     )
+
+    @field_serializer("ano_inicio", "competencia", when_used="json")
+    def _vazio_diz_o_que_busca(self, valor: str | int | None) -> str | int:
+        # O JSON e a identidade da pasta de ``retomada``. O vazio ja quis dizer o ano corrente e a primeira
+        # competencia do formulario (``CAMPOS_RETIRADOS`` de ``common/identidade.py``): por extenso, a pasta
+        # daquele padrao nao passa por uma deste.
+        return "sem filtro" if valor in (None, "") else valor
 
     @field_validator("magistrado_codigo", "orgao_codigo")
     @classmethod
@@ -175,6 +184,7 @@ class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 
     cod_documento: str | int | None = None
     numero_antigo: str | None = None
+    competencia: str | None = None
     classe: str | None = None
     tipo_documento: str | None = None
     arq_ged: str | None = None

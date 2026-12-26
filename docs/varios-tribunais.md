@@ -135,7 +135,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJPE | Só acórdãos | 100 | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres |
 | TJPI | Acórdãos, decisões terminativas, súmulas e teses | 25 | Sem regra documentada |
 | TJPR | Acórdãos e monocráticas, sem os precedentes da Corte IDH; com termo de busca, ficam de fora as monocráticas sem ementa (`buscar_em="inteiro_teor"`, no `cjsg` do TJPR, as traz) | até 50 | Na ementa |
-| TJRJ | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada, **só do ano corrente** (`ano_inicio`, `ano_fim`) | 10 | Sem regra documentada |
+| TJRJ | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), de todas as competências (`competencia`) e de todos os anos (`ano_inicio`, `ano_fim`); `paginas` vale para cada instância e competência | 10 | Sem regra documentada |
 | TJRN | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos | 10 | Na ementa; ignora "e" e "ou" minúsculos |
 | TJRO | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 100 | `termo_exato` põe aspas |
 | TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
@@ -146,7 +146,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TSE | Só o TSE, sem os TREs: acórdãos e resoluções | 250 | `AND`, `OR`, `NOT` e aspas, na ementa |
 | STM | Sem filtro de tipo | 200 | `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata |
 
-Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, outro ano no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.md), e junte a tabela com `pd.concat`.
+Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, só alguns anos no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.md), e junte a tabela com `pd.concat`.
 
 ### Tribunais que abrem o Chrome
 

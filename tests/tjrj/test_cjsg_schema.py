@@ -27,7 +27,7 @@ def test_tjrj_competencia_e_origem_batem_com_os_seletores_do_ejuris():
     literal_origem, nenhum = get_args(campos["origem"].annotation)
     assert nenhum is type(None)
     assert set(get_args(literal_origem)) == opcoes(inicial, "cmbOrigem")
-    # ``competencia`` e ``Literal[...] | None``: ``None`` usa o padrao do form.
+    # ``competencia`` e ``Literal[...] | None``: ``None`` busca todas.
     literal_competencia, nenhum = get_args(campos["competencia"].annotation)
     assert nenhum is type(None)
     assert set(get_args(literal_competencia)) == (
