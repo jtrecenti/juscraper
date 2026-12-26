@@ -108,21 +108,21 @@ FORMATO_DATA_BR = "%d/%m/%Y"
 """Formato ``strftime`` de ``DD/MM/AAAA``: o que os portais exibem e o que os backends eSAJ esperam."""
 
 _DATA_BR_RE = re.compile(
-    r"(?P<dia>\d{2})/(?P<mes>\d{2})/(?P<ano>\d{4})"
-    r"(?:\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?)?",
+    r"(?P<dia>\d{2})/(?P<mes>\d{2})/(?P<ano>\d{4})\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?",
     re.ASCII,  # ``\d`` só de 0 a 9: "２４/０９/２０２５" fica de fora
 )
 
 
 def _data_br_sem_hora(texto: str) -> date | None:
-    if len(texto) == 10 and texto[2] == "/" and texto[5] == "/" and texto.isascii():
-        dia_s, mes_s, ano_s = texto[0:2], texto[3:5], texto[6:10]
-        if dia_s.isdigit() and mes_s.isdigit() and ano_s.isdigit():
-            try:
-                return date(int(ano_s), int(mes_s), int(dia_s))
-            except ValueError:
-                return None
-    return None
+    if len(texto) != 10 or texto[2] != "/" or texto[5] != "/" or not texto.isascii():
+        return None
+    dia_s, mes_s, ano_s = texto[0:2], texto[3:5], texto[6:10]
+    if not (dia_s.isdigit() and mes_s.isdigit() and ano_s.isdigit()):
+        return None
+    try:
+        return date(int(ano_s), int(mes_s), int(dia_s))
+    except ValueError:
+        return None
 
 
 def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
@@ -154,27 +154,7 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
         return _data_br_sem_hora(texto)
     if not com_hora:
         return None
-    return _data_e_hora_br(texto)[0]
-
-
-def _data_e_hora_br(valor: object) -> tuple[date | None, datetime | None]:
-    """``(date, datetime)`` de ``DD/MM/AAAA[ HH:MM[:SS]]`` estrito; ``(None, None)`` fora do formato."""
-    if not isinstance(valor, str):
-        return None, None
-    texto = valor.strip()
-    if len(texto) == 10:
-        return _data_br_sem_hora(texto), None
-    achado = _DATA_BR_RE.fullmatch(texto)
-    if achado is None:
-        return None, None
-    try:
-        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
-        if achado["hora"] is None:
-            return dia, None
-        hora = time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
-    except ValueError:
-        return None, None
-    return dia, datetime.combine(dia, hora)
+    return ler_data_e_hora_br(texto)[0]
 
 
 def ler_data_e_hora_br(valor: object) -> tuple[date | None, datetime | None]:
@@ -190,7 +170,20 @@ def ler_data_e_hora_br(valor: object) -> tuple[date | None, datetime | None]:
         >>> ler_data_e_hora_br("24/09/2025")
         (datetime.date(2025, 9, 24), None)
     """
-    return _data_e_hora_br(valor)
+    if not isinstance(valor, str):
+        return None, None
+    texto = valor.strip()
+    if len(texto) == 10:
+        return _data_br_sem_hora(texto), None
+    achado = _DATA_BR_RE.fullmatch(texto)
+    if achado is None:
+        return None, None
+    try:
+        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+        hora = time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
+    except ValueError:
+        return None, None
+    return dia, datetime.combine(dia, hora)
 
 
 def ler_data_hora_br(valor: object) -> datetime | None:
@@ -209,8 +202,8 @@ def ler_data_hora_br(valor: object) -> datetime | None:
 
 _DATA_E_HORA_ISO_RE = re.compile(
     r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})"
-    r"(?:[T ](?P<hora>[01]\d|2[0-3]):(?P<minuto>[0-5]\d)(?::(?P<segundo>[0-5]\d)(?:\.(?P<fracao>\d+))?)?"
-    r"(?P<fuso>Z|[+-]\d{2}:?\d{2})?)?",
+    r"[T ](?P<hora>[01]\d|2[0-3]):(?P<minuto>[0-5]\d)(?::(?P<segundo>[0-5]\d)(?:\.(?P<fracao>\d+))?)?"
+    r"(?P<fuso>Z|[+-]\d{2}:?\d{2})?",
     re.ASCII,
 )
 
@@ -321,8 +314,6 @@ def ler_data_e_hora_iso(valor: object) -> tuple[date | None, datetime | None]:
     achado = _DATA_E_HORA_ISO_RE.fullmatch(texto)
     if achado is None:
         return None, None
-    if achado.group(4) is None:
-        return _data_iso_sem_hora(texto[:10]), None
     return _instante_iso(achado)
 
 

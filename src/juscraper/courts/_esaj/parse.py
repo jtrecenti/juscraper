@@ -481,7 +481,7 @@ def _flags_no_arvore(cls: str | None) -> tuple[bool, bool]:
 
 
 def _preencher_ancestrais(
-    pilha: list[list[str | None] | None], id_no: str | None, nome: str
+    pilha: list[tuple[str | None, str] | None], id_no: str | None, nome: str
 ) -> None:
     """Preenche os ``<li>`` ainda sem ``span.node`` com o primeiro ``span.node`` encontrado dentro deles."""
     # O primeiro ``span.node`` visitado em pré-ordem sob um ``<li>`` é o primeiro descendente dele.
@@ -492,12 +492,12 @@ def _preencher_ancestrais(
     caminho = anterior[1] if anterior is not None else None
     for idx in range(primeiro, len(pilha)):
         caminho = nome if caminho is None else f"{caminho} > {nome}"
-        pilha[idx] = [id_no, caminho]
+        pilha[idx] = (id_no, caminho)
 
 
 def _registrar_no_arvore(
     elem: HtmlElement,
-    pilha: list[list[str | None] | None],
+    pilha: list[tuple[str | None, str] | None],
     colunas: dict[str, list],
 ) -> None:
     """Registra um ``<span>`` da árvore nas listas de ``colunas``, se tiver a classe ``node``."""
@@ -505,7 +505,7 @@ def _registrar_no_arvore(
     if not e_node:
         return
     id_no = elem.get("value") or elem.get("searchid") or None
-    nome = (elem.text or "").strip() if len(elem) == 0 else element_text(elem, strip=True)
+    nome = element_text(elem, strip=True)
     if pilha and pilha[-1] is None:
         _preencher_ancestrais(pilha, id_no, nome)
     pai = pilha[-2] if len(pilha) >= 2 else None
@@ -515,13 +515,13 @@ def _registrar_no_arvore(
     colunas["id_pai"].append(pai[0] if pai is not None else None)
     colunas["nivel"].append(len(pilha))
     colunas["selecionavel"].append(selecionavel)
-    colunas["caminho"].append((topo[1] or "") if topo is not None else "")
+    colunas["caminho"].append(topo[1] if topo is not None else "")
 
 
 def _coletar_arvore(doc: HtmlElement) -> dict[str, list]:
     """Percorre ``<li>`` e ``<span>`` em C (``iterwalk``), preenchendo ancestrais de forma preguiçosa."""
     colunas: dict[str, list] = {nome: [] for nome in _ARVORE_COLUNAS}
-    pilha: list[list[str | None] | None] = []
+    pilha: list[tuple[str | None, str] | None] = []
     for evento, elem in etree.iterwalk(doc, events=("start", "end"), tag=("li", "span")):
         if elem.tag == "li":
             if evento == "start":
