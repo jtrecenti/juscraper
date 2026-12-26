@@ -11,7 +11,9 @@ from typing import Any, ClassVar, Literal, cast, overload
 
 from juscraper.common.sob_demanda import np, pd
 
+from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
+from ...common.identidade import CAMPOS_RENOMEADOS
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...schemas import InputVinculos
 from ...utils.consulta_padrao import Padronizar
@@ -64,16 +66,22 @@ HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
 def _trocar_datas_da_fonte(kwargs: dict[str, Any], tribunal: str) -> None:
     """O nome antigo do filtro de data do ``cjpg`` do eSAJ, conforme ``fonte``; no eproc, ele é o nome certo.
 
-    Com ``"ambos"``, ``data_julgamento_*`` sozinho valia para as duas fontes: vai também ao eSAJ, com o aviso.
+    Com ``"ambos"``, ``data_julgamento_*`` sozinho valia para as duas fontes: vai também ao eSAJ, com aviso próprio.
     """
     fonte = kwargs.get("fonte", "esaj")
     if fonte == "esaj":
         trocar_data_do_cjpg(kwargs, tribunal)
     elif fonte == "ambos":
-        do_esaj = {nome: valor for nome, valor in kwargs.items() if nome.startswith("data_julgamento_")}
-        if kwargs.get("data_disponibilizacao_inicio") is None and kwargs.get("data_disponibilizacao_fim") is None:
-            trocar_data_do_cjpg(do_esaj, tribunal)
-            kwargs.update({nome: valor for nome, valor in do_esaj.items() if valor is not None})
+        nomes = CAMPOS_RENOMEADOS[tribunal, "cjpg"]
+        do_esaj = {novo: kwargs[antigo] for antigo, novo in nomes.items() if kwargs.get(antigo) is not None}
+        if do_esaj and all(kwargs.get(novo) is None for novo in nomes.values()):
+            kwargs.update(do_esaj)
+            avisar(
+                f"{tribunal}: no cjpg com fonte='ambos', data_julgamento_* sozinho está deprecado e sai na 0.9.0: "
+                "passe também data_disponibilizacao_*, com o mesmo período, para a mesma busca. O eSAJ filtra a data "
+                "da disponibilização, e o eproc, a do julgamento.",
+                DeprecationWarning,
+            )
 
 
 # Cada capacidade do eSAJ (cjpg, sentença, as duas rotas do acórdão) é uma base da família; o
@@ -107,7 +115,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
-    # O 403 dele é o bloqueio do IP, que não passa ao repetir.
+    # O 403 dele é a recusa do firewall, que não passa em segundos: ``_resposta_do_eproc`` a repete minutos depois.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
         "eproc": RequestPolicy(
@@ -134,8 +142,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
                 temporária é criada no primeiro uso.
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 0,5. No eproc, o mínimo é de 3 s, porque o
-                portal bloqueia por horas o IP que pede depressa.
+                primeira. Default 0,5. No eproc, o mínimo é de 3 s, um
+                piso, e não um ritmo seguro: o portal bloqueia o IP por horas
+                (ver "Coletas grandes no eproc do TJSP" na documentação).
             **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
                 como ``politica``; nome desconhecido levanta ``TypeError``.
         """
@@ -272,8 +281,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
                 quando ``paginas`` passa da página 1, ou quando um filtro
                 ``*_eproc`` não existe na busca.
-            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
-                muitos pedidos seguidos.
+            BotChallengeBlockedError: Quando o eproc recusa o pedido duas
+                vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
+                de baixada alguma parte, sai como ``ColetaParcialError``.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
             PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
                 ``retomada`` é a pasta de uma coleta só do eSAJ.
@@ -408,6 +418,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``eproc`` e ``esaj``, que :meth:`cjsg_parse` lê; no eproc, uma
         resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões
         que só o eproc tem sai só de :meth:`cjsg`.
+        O download do eproc que para no meio pode deixar na pasta parte de um
+        dia, do qual faltam decisões.
 
         Args:
             pesquisa: Termo livre. Default ``""``. Até 120 caracteres.
@@ -586,8 +598,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 quando ``paginas`` passa da página 1, ou quando um filtro
                 ``*_eproc`` não existe na busca. No eSAJ, também quando vêm
                 ``data_julgamento_*``, o nome antigo, e ``data_disponibilizacao_*``.
-            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
-                muitos pedidos seguidos.
+            BotChallengeBlockedError: Quando o eproc recusa o pedido duas
+                vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
+                de baixada alguma parte, sai como ``ColetaParcialError``.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
@@ -646,6 +659,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``eproc`` e ``esaj``, que :meth:`cjpg_parse` lê; no eproc, uma
         resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões
         que só o eproc tem sai só de :meth:`cjpg`.
+        O download do eproc que para no meio pode deixar na pasta parte de um
+        dia, do qual faltam decisões.
 
         Args:
             pesquisa: Termo livre. Default ``""``. Até 120 caracteres.

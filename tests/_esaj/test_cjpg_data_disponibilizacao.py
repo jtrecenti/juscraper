@@ -91,6 +91,14 @@ def test_varios_tribunais_levam_o_periodo_a_disponibilizacao_sem_aviso(tribunal)
     assert _datas_enviadas() == [("01/03/2024", "31/03/2024")]
 
 
+@responses.activate
+def test_recusa_em_varios_tribunais_cita_o_filtro_que_a_chamada_recebeu():
+    with pytest.raises(ValueError, match=r"'data_julgamento_inicio'.*posterior") as erro:
+        jus.cjpg(["tjms"], "x", data_julgamento_inicio="02/01/2025", data_julgamento_fim="01/01/2025")
+    assert "data_disponibilizacao" not in str(erro.value)
+    assert not responses.calls
+
+
 @pytest.mark.parametrize("datas", [{}, NOVO], ids=["sem-data", "com-data"])
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
 def test_pasta_gravada_com_o_nome_antigo_e_a_mesma_busca(tribunal, datas):
@@ -165,7 +173,7 @@ def test_ambos_leva_cada_data_a_sua_fonte(entradas):
 
 
 def test_ambos_so_com_o_nome_antigo_vale_para_as_duas_fontes_com_aviso(entradas):
-    with pytest.warns(DeprecationWarning, match=r"use data_disponibilizacao_\*"):
+    with pytest.warns(DeprecationWarning, match=r"passe também data_disponibilizacao_\*"):
         jus.scraper("tjsp").cjpg("x", fonte="ambos", **ANTIGO)
 
     assert entradas["esaj"].data_disponibilizacao_inicio == "01/03/2024"
@@ -186,17 +194,18 @@ def test_eproc_filtra_o_julgamento_sem_aviso(entradas):
 )
 @responses.activate
 def test_so_a_disponibilizacao_e_recusada_na_busca_que_vai_ao_eproc(fonte, mensagem):
-    with pytest.raises(ValueError, match=mensagem):
-        jus.scraper("tjsp").cjpg("x", fonte=fonte, **NOVO)
+    for pesquisa in ("x", ""):
+        with pytest.raises(ValueError, match=mensagem):
+            jus.scraper("tjsp").cjpg(pesquisa, fonte=fonte, **NOVO)
     assert not responses.calls
 
 
 @pytest.mark.parametrize("subpasta", ["esaj", "eproc"])
 def test_fim_aberto_da_pasta_antiga_vale_para_as_duas_fontes(subpasta, tmp_path):
-
     pasta = tmp_path / subpasta
     pasta.mkdir()
-    identidade: dict[str, Any] = {"tribunal": "TJSP", "metodo": "cjpg" if subpasta == "esaj" else "cjpg_eproc", "busca": {}}
+    metodo = "cjpg" if subpasta == "esaj" else "cjpg_eproc"
+    identidade: dict[str, Any] = {"tribunal": "TJSP", "metodo": metodo, "busca": {}}
     with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
         con.execute("CREATE TABLE meta (chave TEXT PRIMARY KEY, valor TEXT)")
         con.executemany("INSERT INTO meta VALUES (?, ?)", [

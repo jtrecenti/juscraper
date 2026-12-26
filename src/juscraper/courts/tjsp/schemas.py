@@ -107,8 +107,12 @@ class _FonteDaBusca(BaseModel):
     def _usados(self, nomes: tuple[str, ...]) -> list[str]:
         return [nome for nome in nomes if getattr(self, nome, None) is not None]
 
+    def _conferir_datas(self) -> None:
+        """A recusa da data que a fonte não filtra; no ``cjsg``, as duas filtram a do julgamento."""
+
     @model_validator(mode="after")
     def _filtros_da_fonte(self) -> Self:
+        self._conferir_datas()
         do_eproc = self._usados(self.FILTROS_SO_DO_EPROC)
         if do_eproc and self.fonte != "eproc":
             raise ValueError(
@@ -207,8 +211,7 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
         description="Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em ``txtProcesso``.",
     )
 
-    @model_validator(mode="after")
-    def _data_da_fonte(self) -> Self:
+    def _conferir_datas(self) -> None:
         """Cada fonte filtra a sua data: a do julgamento no eproc, a da disponibilização no eSAJ (#1469)."""
         no_esaj = self._usados(("data_disponibilizacao_inicio", "data_disponibilizacao_fim"))
         no_eproc = self._usados(("data_julgamento_inicio", "data_julgamento_fim"))
@@ -221,7 +224,6 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
                 "com fonte='ambos', o período vai às duas fontes, cada uma com a sua data: passe "
                 "data_disponibilizacao_* (eSAJ) e data_julgamento_* (eproc)."
             )
-        return self
 
     def _exigir_criterio(self) -> None:
         """A recusa do portal do eSAJ sem campo; só no eproc, a de :class:`_FonteDaBusca`."""

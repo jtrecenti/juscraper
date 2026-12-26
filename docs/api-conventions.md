@@ -299,9 +299,13 @@ Vários nomes no mesmo filtro trazem as decisões de qualquer um; filtros
 diferentes se combinam. Confira que `nomes` não está vazia: como nos demais
 filtros, a lista vazia é o mesmo que não filtrar, e a busca vem inteira.
 
-O portal bloqueia por horas o IP que pede depressa. Os pedidos ao eproc têm
-ao menos 3 s entre eles, mesmo com `sleep_time` menor; numa coleta grande, use
-um `sleep_time` maior e `retomada=`.
+O firewall do portal bloqueia por horas o IP que pede demais. Os pedidos ao
+eproc têm ao menos 3 s entre eles, mesmo com `sleep_time` menor. O pedido
+recusado (HTTP 403) se repete uma vez, 5 minutos depois, e a segunda recusa
+seguida para a coleta, com `BotChallengeBlockedError` ou, se algo já foi
+baixado, `ColetaParcialError`. Numa coleta grande, use um
+`sleep_time` maior e `retomada=` (ver
+[Coletas grandes no eproc do TJSP](pedidos-aos-portais.md#coletas-grandes-no-eproc-do-tjsp)).
 
 Onde o portal filtra um só intervalo de datas e um seletor diz a que data
 ele se aplica (TJRR, TRF3), passar `data_julgamento_*` e `data_publicacao_*`
@@ -315,6 +319,8 @@ juntos levanta `ValidationError`.
 | `data_julgamento_fim` | Data final do filtro de julgamento |
 | `data_publicacao_inicio` | Data inicial do filtro de publicação |
 | `data_publicacao_fim` | Data final do filtro de publicação |
+| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS) |
+| `data_disponibilizacao_fim` | Data final do filtro de disponibilização |
 
 O `listar_processos` do DataJud filtra pela data de ajuizamento: use
 `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
@@ -2472,7 +2478,8 @@ df = tjsp.baixar_acordaos(df)
   `juscraper.common.texto.html_para_texto` tira o texto dela.
 - **Um documento só.** `baixar_acordao_eproc(id_jurisprudencia)`.
 - **Pausa.** 3 s ou mais entre dois pedidos ao eproc, mesmo com `sleep_time`
-  menor. O bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
+  menor. O pedido que o firewall recusa se repete uma vez, 5 minutos depois. O
+  bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
   o outro, passe só as linhas dele.
 - **Tabela lida de CSV.** Use `dtype={"id_jurisprudencia": str}`: o id tem 30
   dígitos, e como número perde os últimos (`entrada_invalida`).
@@ -2666,7 +2673,7 @@ dentro de todos os raspadores:
 - `normalize_paginas(paginas)`: normaliza `int | np.integer | list | range | None`.
 - `normalize_pesquisa(pesquisa)`: devolve `pesquisa`, ou levanta `TypeError`
   quando ela é `None`.
-- `normalize_datas(**kwargs)`: lê os quatro filtros de data canônicos.
+- `normalize_datas(**kwargs)`: lê os filtros de data canônicos.
 - `coerce_brazilian_date(value, backend_format)`: converte qualquer um dos
   quatro formatos de texto aceitos (ou `date` / `datetime`) para o formato
   que o servidor espera.
