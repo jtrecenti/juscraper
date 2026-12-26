@@ -4,10 +4,11 @@ from __future__ import annotations
 from datetime import date
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import Field, field_validator
 
 from ...schemas import (
     DataJulgamentoMixin,
+    EntradaEstrita,
     OutputCJPGBase,
     OutputCJSGBase,
     OutputRelatoriaMixin,
@@ -82,15 +83,10 @@ class OutputCJPGTJTO(OutputCJPGBase, _OutputCJSGTJTOBase):
     """Colunas de :meth:`TJTOScraper.cjpg`, as do ``cjsg``; ``relator`` traz o juiz, que o portal rotula "Juiz"."""
 
 
-class InputCjsgEmentaTJTO(BaseModel):
+class InputCjsgEmentaTJTO(EntradaEstrita):
     """Filtros de :meth:`TJTOScraper.cjsg_ementa`: o ``uuid`` de um resultado do ``cjsg`` ou do ``cjpg``."""
 
     uuid: str
-
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
 
 
 class InputBaixarAcordaosTJTO(InputBaixarDoCjsgBase):

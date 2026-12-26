@@ -11,13 +11,12 @@ from typing import Any, ClassVar, Literal
 import requests
 
 from juscraper.common.sob_demanda import np, pd
-from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy
 from juscraper.core.waf import USER_AGENT
-from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
     PastaDeRetomada,
@@ -48,11 +47,16 @@ from .parse import cjpg_parse_manager, cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJTO, InputCJPGTJTO, InputCJSGTJTO
 
 
-class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
-    """Raspador do Tribunal de Justiça do Tocantins."""
+class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
+    """Raspador do Tribunal de Justiça do Tocantins.
+
+    Entre dois inteiros teores, a pausa é a maior entre ``sleep_time`` e 120 s (:meth:`baixar_acordao`).
+    Os perfis de ``politica`` são ``"ementa"``, ``"cjsg"`` e ``"acordao"``.
+    """
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJTO"
     INPUT_CJSG = InputCJSGTJTO
     INPUT_CJPG = InputCJPGTJTO
     _cjsg_parse = staticmethod(cjsg_parse_manager)
@@ -66,26 +70,6 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
         # Uma nova tentativa, a 120 s, e não em segundos: o WAF conta cada pedido.
         "acordao": RequestPolicy(timeout=60, max_retries=2, base_backoff=PAUSA_ENTRE_DOCUMENTOS),
     }
-
-    def __init__(
-        self,
-        *,
-        sleep_time: float = 1.0,
-        download_path: str | None = None,
-        politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> None:
-        """Configura o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1. Entre dois inteiros teores, vale o maior
-                entre ele e 120 s (:meth:`baixar_acordao`).
-            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
-                diretório temporário.
-            politica: Ajustes dos perfis HTTP ``ementa``, ``cjsg`` e ``acordao``.
-        """
-        super().__init__("TJTO", sleep_time=sleep_time, politica=politica)
-        self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         super()._configure_session(session)
@@ -129,10 +113,7 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
         # A busca inteira conta como um pedido no intervalo do raspador, que espaça
         # também o inteiro teor e o ementa.php: o WAF conta os pedidos juntos.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return cjsg_download_manager(
-                inp, escopo=escopo, request_fn=self._request_with_retry, sleep_time=self.sleep_time,
-                retomada=retomada,
-            )
+            return self._com_pedidos(cjsg_download_manager, inp, escopo=escopo)(retomada)
 
     def cjsg(
         self,
@@ -440,10 +421,4 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
             >>> df = tjto.baixar_acordaos(df.head(3), diretorio="tjto", retomada="tjto_acordaos")
         """
         inp = InputBaixarAcordaosTJTO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.uuid, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJTO", "TJTOScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJTO", "TJTOScraper.baixar_acordaos"))

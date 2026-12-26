@@ -15,7 +15,6 @@ import logging
 
 import requests
 
-from ....core.download import COLUNA_CAMINHO_ACORDAO
 from ....utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 from ..._eproc import ACAO_INTEIRO_TEOR, e_documento_do_eproc, e_id_do_eproc, erro_de_id, erro_sem_documento
 from .parse import TRIBUNAL
@@ -49,10 +48,8 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
 
 
 LOTE_COM_EPROC = DownloadEmLote(
-    origem="cjsg",
     colunas=("id_jurisprudencia",),
     opcionais=("cd_acordao", "cd_foro", "fonte"),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     descricao="download(s) de acórdão",
     logger=logging.getLogger("juscraper.tjsp.eproc"),
     rotulo=lambda linha: rotulo_da_linha(linha, "processo", "id_jurisprudencia", "cd_acordao"),

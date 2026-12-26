@@ -4,23 +4,27 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from juscraper.common.sob_demanda import pd
 
-from ...schemas import IdCnjDoLote, IdFiltro, PaginasMixin, RetomadaMixin, TabelaDeEntrada, TamanhoPagina
+from ...schemas import (
+    EntradaEstrita,
+    IdCnjDoLote,
+    IdFiltro,
+    PaginasMixin,
+    RetomadaMixin,
+    SaidaAberta,
+    TabelaDeEntrada,
+    TamanhoPagina,
+)
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
-class InputAuthPdpj(BaseModel):
+class InputAuthPdpj(EntradaEstrita):
     """Filtros de :meth:`PdpjScraper.auth`."""
 
     token: str
-
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
 
 
 class InputAuthGovbrPdpj(InputAuthGovbrBase):
@@ -32,16 +36,11 @@ class InputCnjPdpj(RetomadaMixin):
 
     id_cnj: IdCnjDoLote
 
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
-
 
 _DATA_HORA = "Formato ``yyyy-MM-dd'T'HH:mm:ss.SSS``."
 
 
-class _InputFiltrosPdpj(BaseModel):
+class _InputFiltrosPdpj(EntradaEstrita):
     """Filtros comuns a :meth:`PdpjScraper.pesquisa` e :meth:`PdpjScraper.contar`."""
 
     numero_processo: str | None = None
@@ -85,11 +84,6 @@ class _InputFiltrosPdpj(BaseModel):
     # pública da API (``processo-api/v2/api-docs``, Swagger v1.7.36, conferida
     # em 27/11/2026) o declara em ``GET /api/v1/processos`` e em
     # ``/processos:contar`` sem descrição, e o efeito não foi testado ao vivo.
-
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
 
 
 class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
@@ -139,11 +133,6 @@ class InputDownloadDocumentsPdpj(RetomadaMixin):
     with_text: bool = True
     with_binary: bool = False
 
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
-
     @field_validator("base_df")
     @classmethod
     def _base_df_de_documentos_ou_cpopg(cls, base_df: pd.DataFrame) -> pd.DataFrame:
@@ -165,7 +154,7 @@ class InputDownloadDocumentsPdpj(RetomadaMixin):
         return self
 
 
-class OutputCpopgPdpj(BaseModel):
+class OutputCpopgPdpj(SaidaAberta):
     """Colunas de :meth:`PdpjScraper.cpopg`."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
@@ -178,19 +167,15 @@ class OutputCpopgPdpj(BaseModel):
     data_hora_atualizacao: datetime | None = None
     detalhes: dict | None = None
 
-    model_config = ConfigDict(extra="allow")
 
-
-class OutputExistePdpj(BaseModel):
+class OutputExistePdpj(SaidaAberta):
     """Colunas de :meth:`PdpjScraper.existe` com lista de CNJs."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
     existe: bool | None = None
 
-    model_config = ConfigDict(extra="allow")
 
-
-class OutputDocumentosPdpj(BaseModel):
+class OutputDocumentosPdpj(SaidaAberta):
     """Colunas de :meth:`PdpjScraper.documentos`."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
@@ -211,10 +196,8 @@ class OutputDocumentosPdpj(BaseModel):
     arquivo_tamanho_texto: int | None = None
     arquivo_paginas: int | None = None
 
-    model_config = ConfigDict(extra="allow")
 
-
-class OutputMovimentosPdpj(BaseModel):
+class OutputMovimentosPdpj(SaidaAberta):
     """Colunas de :meth:`PdpjScraper.movimentos`."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
@@ -231,10 +214,8 @@ class OutputMovimentosPdpj(BaseModel):
     classe_codigo: int | None = None
     classe_descricao: str | None = None
 
-    model_config = ConfigDict(extra="allow")
 
-
-class OutputPartesPdpj(BaseModel):
+class OutputPartesPdpj(SaidaAberta):
     """Colunas de :meth:`PdpjScraper.partes`."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
@@ -247,10 +228,8 @@ class OutputPartesPdpj(BaseModel):
     documento_numero: str | None = None
     documento_tipo: str | None = None
 
-    model_config = ConfigDict(extra="allow")
 
-
-class OutputPesquisaPdpj(BaseModel):
+class OutputPesquisaPdpj(SaidaAberta):
     """Colunas de :meth:`PdpjScraper.pesquisa`."""
 
     processo: str  # o ``numeroProcesso`` da API, no formato CNJ
@@ -264,13 +243,9 @@ class OutputPesquisaPdpj(BaseModel):
     data_primeiro_ajuizamento: date | None = None
     data_hora_primeiro_ajuizamento: datetime | None = None
 
-    model_config = ConfigDict(extra="allow")
 
-
-class OutputDownloadDocumentsPdpj(BaseModel):
+class OutputDownloadDocumentsPdpj(SaidaAberta):
     """Colunas de :meth:`PdpjScraper.download_documents`."""
 
     processo: str
     id_documento: str | None = None
-
-    model_config = ConfigDict(extra="allow")

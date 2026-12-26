@@ -9,6 +9,7 @@ import pytest
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
+from juscraper.schemas import RetomadaMixin
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, impressao_das_linhas, rotulo_da_linha
 from juscraper.utils.pagination import Chamada
 
@@ -150,6 +151,16 @@ def test_tabela_sem_linhas_e_sem_colunas_sai_com_as_duas_colunas_sem_pedido(recw
     assert list(df.columns) == ["caminho", "motivo_falha"]
     assert pedidos == []
     assert not recwarn.list
+
+
+@pytest.mark.parametrize("com_pasta", [False, True])
+def test_tabela_sem_linhas_sai_com_as_duas_colunas_de_texto(tmp_path, com_pasta):
+    inp = RetomadaMixin(retomada=tmp_path) if com_pasta else None
+
+    df = baixar_em_lote(pd.DataFrame({"codigo": []}), _baixar({}, []), LOTE, CHAMADA, inp=inp)
+
+    assert df.empty
+    assert [df[coluna].dtype for coluna in ("caminho", "motivo_falha")] == [object, object]
 
 
 def test_tabela_vazia_com_colunas_mas_sem_a_exigida_continua_levantando():

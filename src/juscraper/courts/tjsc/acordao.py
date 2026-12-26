@@ -23,7 +23,6 @@ import re
 
 import requests
 
-from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
 from juscraper.core.exceptions import BotChallengeBlockedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
 from juscraper.courts._eproc import (
@@ -33,7 +32,7 @@ from juscraper.courts._eproc import (
     erro_de_id,
     erro_sem_documento,
 )
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
 
 from .download import CONTROLADOR_URL
 
@@ -115,12 +114,4 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
     raise erro_sem_documento("TJSC", "baixar_acordao", resposta, id_jurisprudencia)
 
 
-LOTE_ACORDAOS = DownloadEmLote(
-    origem="cjsg",
-    colunas=("id_jurisprudencia",),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de inteiro teor",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "id_jurisprudencia"),
-    sinal_nao_encontrado=_SEM_DOCUMENTO,
-)
+LOTE_ACORDAOS = DownloadEmLote(colunas=("id_jurisprudencia",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

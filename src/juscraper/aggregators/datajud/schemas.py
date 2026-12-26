@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Self
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from juscraper.common.sob_demanda import np
 
@@ -19,10 +19,12 @@ from ...common.identidade import ImpressaoNaIdentidade
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     DataConvertida,
+    EntradaEstrita,
     NomeOuLista,
     NumeroDeProcessoConferido,
     PaginasMixin,
     RetomadaMixin,
+    SaidaAberta,
     SemItemVazio,
     TamanhoPagina,
 )
@@ -75,7 +77,7 @@ def _coerce_to_int_list(v: object) -> object:
     return out
 
 
-class _InputFiltrosDataJud(BaseModel):
+class _InputFiltrosDataJud(EntradaEstrita):
     """Filtros comuns a :meth:`DatajudScraper.listar_processos` e :meth:`DatajudScraper.contar_processos`."""
 
     # Formato em que ``data_ajuizamento_*`` saem do schema e vão ao ``range`` de ``dataAjuizamento``.
@@ -132,11 +134,6 @@ class _InputFiltrosDataJud(BaseModel):
         "(``must_not``, ``should`` com ``minimum_should_match``, ``range`` em qualquer campo, ``wildcard``, "
         "``nested``...). Não combina com os demais filtros e exige ``tribunal``; a paginação (``size``, ``sort``, "
         "``_source``, ``search_after``) continua com a biblioteca.",
-    )
-
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
     )
 
     @model_validator(mode="before")
@@ -276,7 +273,7 @@ class InputContarProcessosDataJud(_InputFiltrosDataJud):
     """Filtros de :meth:`DatajudScraper.contar_processos`, sem a paginação, que não se aplica à contagem."""
 
 
-class OutputContarProcessosDataJud(BaseModel):
+class OutputContarProcessosDataJud(SaidaAberta):
     """Colunas de :meth:`DatajudScraper.contar_processos`, uma linha por tribunal."""
 
     tribunal: str
@@ -285,10 +282,8 @@ class OutputContarProcessosDataJud(BaseModel):
     relation: str | None = None
     error: str | None = None
 
-    model_config = ConfigDict(extra="allow")
 
-
-class OutputListarProcessosDataJud(BaseModel):
+class OutputListarProcessosDataJud(SaidaAberta):
     """Colunas de :meth:`DatajudScraper.listar_processos`."""
 
     processo: str  # o ``numeroProcesso`` da API, no formato CNJ
@@ -299,4 +294,4 @@ class OutputListarProcessosDataJud(BaseModel):
     orgao_julgador: str | None = None
     orgao_julgador_codigo: int | None = None
 
-    model_config = ConfigDict(extra="allow")  # o resto do ``_source`` passa como veio, em camelCase
+    # O resto do ``_source`` passa como veio, em camelCase.

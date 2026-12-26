@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any, ClassVar, cast
 
 import requests
-from pydantic import ValidationError
 
 from juscraper.common.sob_demanda import np, pd
 
@@ -44,7 +43,7 @@ from ...utils.pagination import (
 )
 from ...utils.pagination.laco import OpcoesDoLaco
 from ...utils.pagination.retomada import OpcoesDaPasta
-from ...utils.params import normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import normalize_paginas, validar_entrada
 from ._avisos import SEM_DATA_DE_JUNTADA, Limites, avisar_alcance, avisar_ordem_instavel
 from .download import (
     DEFAULT_HEADERS,
@@ -547,15 +546,9 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         """Coage e valida datas e instancia o schema."""
         kwargs = dict(kwargs)
         converter_intervalo_usuario(kwargs, "data_juntada", InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
-        try:
-            # ``model_validate`` porque ``pesquisa`` chega como ``str | None``:
-            # quem recusa ``None`` (sem termo) e o proprio schema.
-            inp: InputListarDecisoesFalcao = InputListarDecisoesFalcao.model_validate(
-                {"pesquisa": pesquisa, "paginas": normalize_paginas(paginas), **kwargs},
-            )
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, metodo, schema_cls=InputListarDecisoesFalcao)
-            raise
+        inp = validar_entrada(
+            InputListarDecisoesFalcao, metodo, {"pesquisa": pesquisa, "paginas": normalize_paginas(paginas), **kwargs}
+        )
         # A coleta integral e a retomável não usam a relevância, que varia (ver ``listar_decisoes``).
         integral_ou_retomavel = inp.paginas_normalizadas is None or inp.retomada is not None
         if inp.ordenacao is None and inp.colecao != SEM_DATA_DE_JUNTADA and integral_ou_retomavel:

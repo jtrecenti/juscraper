@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Hashable
+from collections import Counter
+from collections.abc import Hashable, Iterable, Mapping
 from dataclasses import dataclass, field
 
 from .conferencia import SEM_IDENTIFICADOR, ItensDaPagina
@@ -64,25 +65,88 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
     return chaves
 
 
+@dataclass(frozen=True)
+class PaginaGravada:
+    """Resumo de uma unidade concluída (sem carregar os bytes da tabela)."""
+
+    n_itens: int | None
+    chaves: tuple[Hashable, ...]
+    motivo: str | None = None
+    cursor: object = None
+
+
 @dataclass
 class ChavesDaDivisao:
-    """As chaves das janelas e das listas anteriores eliminam itens; as da lista em curso, não."""
+    """As chaves já vistas numa coleta: as das janelas e listas anteriores e as da lista em curso, por passada.
+
+    As anteriores eliminam o item que reaparece; as da lista em curso, só com repasse (``repassa``). ``None`` e
+    ``""`` (item sem identificador) nunca contam como vistos nem como repetidos.
+
+    A chave que vem mais vezes numa página do que em qualquer anterior é a cópia que o portal guarda e conta no
+    total: não é nova, mas conta nas ``explicadas``.
+    """
 
     anteriores: set[Hashable] = field(default_factory=set)
-    atuais: set[Hashable] = field(default_factory=set)
+    # O máximo de vezes que cada chave veio numa página só: tantos resultados do total são dela, com certeza.
+    atuais: dict[Hashable, int] = field(default_factory=dict)
+    novas: Counter[int] = field(default_factory=Counter)
+    explicadas: Counter[int] = field(default_factory=Counter)
 
-    def filtrar(self, itens: list, chaves: list[Hashable], manter: list[bool] | None = None) -> None:
-        """Retira de ``itens`` os de janela anterior e os que ``manter`` marca como repetidos na janela."""
-        self.atuais.update(chaves)
-        if not self.anteriores and manter is None:
-            return
-        manter = manter or [True] * len(chaves)
-        itens[:] = [
-            item for item, chave, ok in zip(itens, chaves, manter, strict=True) if ok and chave not in self.anteriores
-        ]
+    def registrar(self, passada: int, chaves: Iterable[Hashable]) -> list[bool]:
+        """Conta as chaves de uma página que a ``passada`` (0 é a primeira) viu antes das outras.
+
+        ``False`` marca a repetida, também a cópia na mesma página.
+        """
+        manter = []
+        na_pagina: Counter[Hashable] = Counter()
+        for chave in chaves:
+            if chave in SEM_IDENTIFICADOR:
+                manter.append(True)
+                continue
+            na_pagina[chave] += 1
+            nova = chave not in self.atuais
+            if na_pagina[chave] > self.atuais.get(chave, 0):
+                self.atuais[chave] = na_pagina[chave]
+                self.explicadas[passada] += 1
+                self.novas[passada] += nova
+            manter.append(nova)
+        return manter
+
+    def semear(self, gravadas: Mapping[int, PaginaGravada], n_pags: int) -> None:
+        """Conta as chaves das páginas gravadas, em ordem de página, cada uma na passada que o número dela indica."""
+        for numero in sorted(gravadas):
+            self.registrar((numero - 1) // max(n_pags, 1), gravadas[numero].chaves)
+
+    def filtrar(self, itens: list, chaves: Iterable[Hashable], passada: int = 0, *, repassa: bool = False) -> None:
+        """Retira de ``itens`` os de janela anterior e, com ``repassa``, os que a lista em curso já trouxe."""
+        chaves = list(chaves)
+        manter = self.registrar(passada, chaves)
+        if self.anteriores or repassa:
+            itens[:] = [
+                item for item, chave, nova in zip(itens, chaves, manter, strict=True)
+                if (nova or not repassa) and chave not in self.anteriores
+            ]
 
     def fechar_janela(self) -> None:
-        """Passa as chaves da janela em curso para as anteriores, sem as vazias."""
-        self.atuais.difference_update(SEM_IDENTIFICADOR)
+        """Passa as chaves da lista em curso para as anteriores."""
         self.anteriores.update(self.atuais)
         self.atuais.clear()
+        self.novas.clear()
+        self.explicadas.clear()
+
+    def distintas_ate(self, passada: int) -> int:
+        """Quantas chaves distintas as passadas de 0 a ``passada`` viram."""
+        return sum(self.novas[k] for k in range(passada + 1))
+
+    def explicadas_ate(self, passada: int) -> int:
+        """Quantos resultados do total as passadas de 0 a ``passada`` explicam: as chaves distintas e as cópias."""
+        return sum(self.explicadas[k] for k in range(passada + 1))
+
+    def encerra(self, passada: int, total: int) -> bool:
+        """Se a ``passada`` extra não precisa vir: o ``total`` está explicado, ou as duas últimas não somaram nada.
+
+        Uma só passada extra sem item novo pode ser acaso, quando falta pouco: cada uma pede as páginas de uma ordem
+        sorteada. Depois de duas seguidas, o portal não serve o que falta.
+        """
+        sem_ganho = passada > 2 and not self.novas[passada - 1] and not self.novas[passada - 2]
+        return sem_ganho or self.explicadas_ate(passada - 1) >= total

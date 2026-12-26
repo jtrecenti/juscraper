@@ -15,7 +15,7 @@ from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
 
 from .acordao import INTEIRO_TEOR_URL, LOTE_ACORDAOS, arq_ged_da_linha, conteudo_do_pdf
@@ -80,13 +80,11 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         def buscar(origem: str, da_busca: Retomada | None) -> list:
             # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                return cjsg_download(
-                    inp,
+                return self._com_pedidos(
+                    cjsg_download, inp,
+                    # Adiado: a coleta que a pasta já tem inteira não abre nem o formulário.
                     iniciar=lambda: iniciar_busca(self._request_with_retry, inp, origem, formulario()),
-                    request_fn=self._request_with_retry,
-                    sleep_time=self.sleep_time,
-                    retomada=da_busca,
-                )
+                )(da_busca)
 
         try:
             return baixar_em_sequencia(
@@ -264,10 +262,4 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
             >>> df = tjrj.baixar_acordaos(df, diretorio="tjrj")
         """
         inp = InputBaixarAcordaosTJRJ(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.arq_ged, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJRJ", "TJRJScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJRJ", "TJRJScraper.baixar_acordaos"))

@@ -281,8 +281,17 @@ def _portal_que_falha_em(pagina_que_falha: int, exc: BaseException) -> Callable[
 
 
 def _baixar_paginas_pedidas(
-    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+    exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
 ) -> str:
+    """O pedido e a gravação que levantam ``exc``, com página já baixada, têm o mesmo destino em memória e na pasta."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    memoria = _pedir_em_memoria(exc)
+    assert _coleta_retomavel_pedir(exc, tmp_path / "pedir") == memoria
+    assert _coleta_retomavel_gravar(exc, tmp_path / "gravar") == memoria
+    return memoria
+
+
+def _pedir_em_memoria(exc: BaseException) -> str:
     """A página 2 levanta ``exc``, com a 1 baixada."""
     subiu = sobe_ou(
         exc,
@@ -338,11 +347,8 @@ def _com_retomada(tmp_path: Path, rodar: Callable[[Retomada], object]) -> None:
         retomada.fechar()
 
 
-def _coleta_retomavel_pedir(
-    exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
-) -> str:
+def _coleta_retomavel_pedir(exc: BaseException, tmp_path: Path) -> str:
     """Com ``retomada``, a página 3 levanta ``exc`` no pedido, com a 1 e a 2 gravadas."""
-    tmp_path: Path = request.getfixturevalue("tmp_path")
     subiu = sobe_ou(exc, lambda: _com_retomada(tmp_path, lambda retomada: baixar_paginas_pedidas(
         None, _portal_que_falha_em(3, exc), _contagem, OpcoesDoLaco(
             tribunal="TJXX",
@@ -354,11 +360,8 @@ def _coleta_retomavel_pedir(
     return subiu or LINHA
 
 
-def _coleta_retomavel_gravar(
-    exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
-) -> str:
+def _coleta_retomavel_gravar(exc: BaseException, tmp_path: Path) -> str:
     """Com ``retomada``, a leitura da página 2 para a pasta levanta ``exc``, com a 1 gravada."""
-    tmp_path: Path = request.getfixturevalue("tmp_path")
 
     def ler(paginas: list[dict[str, Any]]) -> pd.DataFrame:
         if any(pagina["pagina"] == 2 for pagina in paginas):
@@ -525,13 +528,11 @@ PONTOS: dict[str, Ponto] = {
     "core/pecas.py:baixar_pecas": Ponto(esperado_so_encerra, _baixar_pecas),
     "core/waf.py:requisitar_com_renovacao": Ponto(esperado_na_renovacao_do_waf, _requisitar_com_renovacao),
     "core/token_no_navegador.py:_Chrome.token": Ponto(esperado_no_token_do_captcha, _token_do_chrome),
-    "utils/pagination/laco.py:_executar_em_memoria": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
+    "utils/pagination/laco.py:baixar_paginas_pedidas": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
     "utils/pagination/parcial.py:levantar_coleta_parcial": Ponto(
         esperado_na_leitura_do_parcial, _levantar_coleta_parcial
     ),
     "utils/pagination/sequencia.py:baixar_em_sequencia": Ponto(esperado_na_sequencia, _baixar_em_sequencia),
-    "utils/pagination/laco.py:_pedir_com_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
-    "utils/pagination/laco.py:_executar_na_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),
     "utils/divisao/coleta.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
     "utils/divisao/coleta.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),

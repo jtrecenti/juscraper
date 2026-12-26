@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
@@ -211,8 +211,6 @@ class InputBaixarSentencasTJMG(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJMGScraper.baixar_sentencas`."""
 
     cjpg: TabelaDeEntrada
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
 
 class OutputBaixarSentencasTJMG(OutputCJPGTJMG):

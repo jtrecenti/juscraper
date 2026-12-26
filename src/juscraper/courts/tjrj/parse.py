@@ -23,10 +23,7 @@ def _parse_aspnet_date(raw: object) -> date | None:
     match = _DATE_RE.search(raw)
     if not match:
         return None
-    try:
-        millis = int(match.group(1))
-    except ValueError:
-        return None
+    millis = int(match.group(1))
     if millis <= 0:
         return None
     return datetime.fromtimestamp(millis / 1000, tz=timezone.utc).astimezone(FUSO_DE_BRASILIA).date()
@@ -119,9 +116,5 @@ def sem_processos_repetidos(tabela: pd.DataFrame) -> pd.DataFrame:
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
     """O DataFrame do ``cjsg``, uma linha por processo de cada página JSON; os repetidos entre elas ficam."""
-    rows: list = []
-    for page in raw_pages:
-        if not page:
-            continue
-        rows.extend(_linha(doc) for doc in page.get("DocumentosConsulta", []) or [])
+    rows = [_linha(doc) for page in raw_pages if page for doc in page.get("DocumentosConsulta") or []]
     return pd.DataFrame(rows, columns=_COLUNAS)
