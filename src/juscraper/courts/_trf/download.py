@@ -341,13 +341,15 @@ def fetch_detail(
 
 
 # ---------------------------------------------------------------------------
-# Paginação das movimentações e dos documentos
+# Paginação das movimentações, dos documentos e dos polos
 # ---------------------------------------------------------------------------
 #
-# As duas tabelas vêm em páginas de 15 linhas num slider do Richfaces 3: a
-# página 1 vem no detalhe, e as páginas 2..N saem de um ``POST`` do slider, com
-# os ids tirados do ``onchange`` dele. O ``POST`` é o mesmo nas duas; o slider
+# Movimentações e documentos vêm em páginas de 15 linhas num slider do Richfaces
+# 3: a página 1 vem no detalhe, e as páginas 2..N saem de um ``POST`` do slider,
+# com os ids tirados do ``onchange`` dele. O ``POST`` é o mesmo nas duas; o slider
 # dos documentos é o último do HTML (``DOCUMENTOS.fim`` é ``None``).
+# Cada polo vem em páginas de 10 linhas, com os números de página
+# (``Datascroller``) no ``<tfoot>`` da tabela e outro ``POST``.
 
 # Marcadores que delimitam o painel de cada tabela: o slider é procurado entre
 # eles, porque o das duas tabelas tem a mesma classe.
@@ -369,6 +371,44 @@ class MovsPagination:
     container_id: str  # e.g. ``j_id149:j_id477`` (panel updated on AJAX)
     max_pages: int
     view_state: str  # e.g. ``j_id2``
+
+    def campos(self, page: int) -> dict[str, str]:
+        """O corpo do ``POST`` da página ``page``: ``AJAXREQUEST`` leva o id do painel, não ``_viewRoot``."""
+        return {
+            "AJAXREQUEST": self.container_id,
+            self.slider_input_name: str(page),
+            self.form_id: self.form_id,
+            "autoScroll": "",
+            "javax.faces.ViewState": self.view_state,
+            self.ajax_source_name: self.ajax_source_name,
+            "AJAX:EVENTS_COUNT": "1",
+        }
+
+
+@dataclass(frozen=True)
+class PaginadorDoPolo:
+    """Coordenadas do ``POST`` dos números de página (``Datascroller``) da tabela de um polo."""
+
+    form_id: str  # e.g. ``j_id146:processoPartesPoloAtivoResumidoList:j_id337``
+    scroller_id: str  # e.g. ``<form_id>:j_id338``
+    view_state: str
+    #: Os números mostrados podem não ir até o fim, então o total sai só da contagem.
+    max_pages: None = None
+
+    def campos(self, page: int) -> dict[str, str]:
+        """O corpo do ``POST`` da página ``page``."""
+        return {
+            "AJAXREQUEST": "_viewRoot",
+            self.form_id: self.form_id,
+            "javax.faces.ViewState": self.view_state,
+            self.scroller_id: str(page),
+            "ajaxSingle": self.scroller_id,
+            "AJAX:EVENTS_COUNT": "1",
+        }
+
+
+Paginador = MovsPagination | PaginadorDoPolo
+"""O controle que pede as páginas 2..N de uma tabela do detalhe."""
 
 
 def _regiao(detail_html: str, painel: str, fim: str | None) -> str | None:
@@ -415,33 +455,34 @@ def _paginador(regiao: str, detail_html: str, tribunal: str) -> MovsPagination |
     )
 
 
+_DATASCROLLER_RE = re.compile(r"new Richfaces\.Datascroller\('([^']+)'.{0,80}?A4J\.AJAX\.Submit\('([^']+)'", re.DOTALL)
+
+
+def _paginador_do_polo(regiao: str, detail_html: str, _tribunal: str) -> PaginadorDoPolo | None:
+    """O ``Datascroller`` da ``regiao``, que vem também com uma página só; ``None`` sem as coordenadas do ``POST``."""
+    scroller = _DATASCROLLER_RE.search(regiao)
+    view_state = _VIEW_STATE_RE.search(detail_html)
+    if scroller is None or view_state is None:
+        return None
+    return PaginadorDoPolo(form_id=scroller.group(2), scroller_id=scroller.group(1), view_state=view_state.group(1))
+
+
 def fetch_movs_page(
     scraper: _RaspadorTRF,
     base_url: str,
-    info: MovsPagination,
+    info: Paginador,
     page: int,
     ca_token: str,
 ) -> str:
     """A página ``page`` (2..N) de uma tabela paginada, como fragmento Ajax.
 
-    Reproduz o ``POST`` do slider: ``AJAXREQUEST`` leva o id do painel a
-    atualizar, não ``_viewRoot``. Ao contrário do detalhe (latin-1), a resposta
-    declara e usa UTF-8.
+    Ao contrário do detalhe (latin-1), a resposta declara e usa UTF-8.
     """
     url = base_url + DETAIL_PATH
-    data = {
-        "AJAXREQUEST": info.container_id,
-        info.slider_input_name: str(page),
-        info.form_id: info.form_id,
-        "autoScroll": "",
-        "javax.faces.ViewState": info.view_state,
-        info.ajax_source_name: info.ajax_source_name,
-        "AJAX:EVENTS_COUNT": "1",
-    }
     resp = requisitar_pelo_raspador(scraper)(
         "POST",
         url,
-        data=data,
+        data=info.campos(page),
         perfil="cpopg",
         headers={
             "Referer": f"{url}?ca={ca_token}",
@@ -522,20 +563,33 @@ def fetch_documento(
 # ---------------------------------------------------------------------------
 
 
+#: Linhas por página das movimentações e dos documentos.
+LINHAS_POR_PAGINA = 15
+
+
 class TabelaPaginada(NamedTuple):
-    """Uma tabela do detalhe paginada pelo slider do Richfaces.
+    """Uma tabela do detalhe paginada pelo Richfaces.
 
     Attributes:
         itens: O que a tabela lista, para as mensagens (``"movimentações"``).
         painel: Marcador do painel da tabela no detalhe.
         fim: Marcador que encerra o painel, ou ``None`` até o fim do HTML.
         tbody: O ``<tbody>`` das linhas, no detalhe e nas páginas 2..N.
+        linhas_por_pagina: Quantas linhas a página cheia traz.
+        paginador: Acha no painel o controle que pede as páginas 2..N.
+        pagina_ativa: O número da página na resposta. Com ele, a página repetida se reconhece por ele e não pelas
+            linhas, que num polo se repetem (o mesmo advogado sob cada parte).
+        pode_faltar: O painel sem linhas, sem contagem e sem paginador é uma tabela vazia, e não uma página errada.
     """
 
     itens: str
     painel: str
     fim: str | None
     tbody: re.Pattern[str]
+    linhas_por_pagina: int = LINHAS_POR_PAGINA
+    paginador: Callable[[str, str, str], Paginador | None] = _paginador
+    pagina_ativa: re.Pattern[str] | None = None
+    pode_faltar: bool = False
 
     @property
     def pagina(self) -> PaginaEsperada:
@@ -564,8 +618,24 @@ class TabelaPaginada(NamedTuple):
 MOVIMENTACOES = TabelaPaginada("movimentações", _MOVS_PANEL_MARKER, _DOCS_PANEL_MARKER, _TBODY_OPEN_RE)
 DOCUMENTOS = TabelaPaginada("documentos", _DOCS_PANEL_MARKER, None, _DOCS_TBODY_OPEN_RE)
 
-#: Linhas por página das tabelas do detalhe (movimentações e documentos).
-LINHAS_POR_PAGINA = 15
+
+def _polo(itens: str, tabela: str, fim: str) -> TabelaPaginada:
+    return TabelaPaginada(
+        itens,
+        f"{tabela}ResumidoDiv",
+        fim,
+        re.compile(rf'<tbody[^>]*\bid="[^"]*:{tabela}Resumido\w+:tb"[^>]*>', re.IGNORECASE),
+        linhas_por_pagina=10,
+        paginador=_paginador_do_polo,
+        pagina_ativa=re.compile(r'class="rich-datascr-act[^"]*"[^>]*>\s*(\d+)\s*<'),
+        pode_faltar=True,
+    )
+
+
+POLO_ATIVO = _polo("partes do polo ativo", "processoPartesPoloAtivo", "processoPartesPoloPassivoResumidoDiv")
+POLO_PASSIVO = _polo(
+    "partes do polo passivo", "processoPartesPoloPassivo", "processoParteOutrosInteressadosResumidoDiv"
+)
 
 # O resumo sob cada tabela do detalhe: ``<span ...>106 resultados encontrados</span>``.
 _CONTAGEM_RE = re.compile(r">\s*(\d+) resultados encontrados\s*<")
@@ -593,17 +663,18 @@ def _contagem_do_painel(regiao: str | None) -> int | None:
 
 
 class Paginacao(NamedTuple):
-    """Total de páginas de uma tabela, o slider que as pede e a conferência delas."""
+    """Total de páginas de uma tabela, o controle que as pede e a conferência delas."""
 
     n_pags: int
-    paginador: MovsPagination | None
+    paginador: Paginador | None
     conferencia: ConferenciaDePaginas
 
 
 def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str) -> Paginacao | None:
     """As páginas da tabela pela contagem do painel, conferida com o slider e com a página 1.
 
-    ``None`` quando o detalhe não traz o painel da tabela. O total sai da
+    ``None`` quando o detalhe não traz o painel da tabela, ou quando o traz vazio e ela
+    ``pode_faltar`` (o processo sem polo passivo). O total sai da
     contagem (``N resultados encontrados``), não do slider: o sample
     ``detail_normal.html`` (TRF1) veio sem slider com 106 movimentações, que
     sairiam só com as 15 da página 1. Com mais de uma página, a página 1 tem de
@@ -620,18 +691,21 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
     linhas = linhas_da_tabela(detail_html, tabela)
     n_linhas = None if linhas is None else len(linhas)
     n_resultados = _contagem_do_painel(regiao)
+    if tabela.pode_faltar and not linhas and n_resultados is None and "Richfaces.Datascroller" not in regiao:
+        return None
     n_pags = resolve_total_pages(
         n_resultados,
-        resultados_por_pagina=LINHAS_POR_PAGINA,
+        resultados_por_pagina=tabela.linhas_por_pagina,
         tribunal=tribunal,
         n_linhas=n_linhas,
     )
-    paginador = _paginador(regiao, detail_html, tribunal)
-    if (paginador.max_pages if paginador else 1) != n_pags:
+    paginador = tabela.paginador(regiao, detail_html, tribunal)
+    total_do_paginador = paginador.max_pages if paginador else 1
+    if total_do_paginador is not None and total_do_paginador != n_pags:
         slider = f"aponta {paginador.max_pages}" if paginador else "não aparece"
         raise PaginaInesperadaError(
             f"{tribunal}: a tabela de {tabela.itens} tem {n_resultados} linhas, {n_pags} páginas de "
-            f"{LINHAS_POR_PAGINA}, mas o paginador do detalhe {slider}.",
+            f"{tabela.linhas_por_pagina}, mas o paginador do detalhe {slider}.",
             tribunal=tribunal,
             etapa="contagem",
         )
@@ -640,10 +714,30 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
         n_pags=n_pags,
         n_resultados=n_resultados,
         itens=tabela.itens,
-        resultados_por_pagina=LINHAS_POR_PAGINA,
+        resultados_por_pagina=tabela.linhas_por_pagina,
     )
-    conferencia.conferir(1, n_linhas, chaves=linhas or ())
+    conferencia.conferir(1, n_linhas, chaves=_chaves(tabela, linhas))
     return Paginacao(n_pags, paginador, conferencia)
+
+
+def _chaves(tabela: TabelaPaginada, linhas: list[str] | None) -> list[str]:
+    """O que identifica a página na conferência de repetidas; nada quando ela se reconhece por ``pagina_ativa``."""
+    return [] if linhas is None or tabela.pagina_ativa else linhas
+
+
+def _exigir_a_pagina_pedida(html: str, tabela: TabelaPaginada, pagina: int, tribunal: str) -> None:
+    """Levanta se ``pagina_ativa`` diz que a resposta é outra página, ou não diz qual é."""
+    if tabela.pagina_ativa is None:
+        return
+    ativa = tabela.pagina_ativa.search(html)
+    if ativa is None or int(ativa.group(1)) != pagina:
+        veio = f"veio a página {ativa.group(1)}" if ativa else "a resposta não diz qual página é"
+        raise PaginaInesperadaError(
+            f"{tribunal}: pedida a página {pagina} das {tabela.itens}, {veio}.",
+            tribunal=tribunal,
+            etapa="paginação",
+            pagina=pagina,
+        )
 
 
 def com_paginas_extras(
@@ -655,8 +749,8 @@ def com_paginas_extras(
 
     Raises:
         SessaoExpiradaError: A página voltou como o redirecionamento ao login.
-        PaginaInesperadaError: Contagem ausente ou divergente do slider, ou página vazia
-            ou repetida.
+        PaginaInesperadaError: Contagem ausente ou divergente do slider, ou página vazia,
+            repetida ou diferente da pedida.
     """
     tribunal = scraper.TRIBUNAL_NAME
     paginacao = paginacao_da_tabela(detail_html, tabela, tribunal)
@@ -668,6 +762,9 @@ def com_paginas_extras(
         with scraper.intervalo_entre_pedidos.pedido(scraper.sleep_time):
             html = fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, pagina, ca_token)
         linhas = linhas_da_tabela(conferir(html, esperada, tribunal, pagina=pagina), tabela)
-        paginacao.conferencia.conferir(pagina, None if linhas is None else len(linhas), chaves=linhas or ())
+        _exigir_a_pagina_pedida(html, tabela, pagina, tribunal)
+        paginacao.conferencia.conferir(
+            pagina, None if linhas is None else len(linhas), chaves=_chaves(tabela, linhas)
+        )
         extras.append(html)
     return tabela.mesclar(detail_html, extras)

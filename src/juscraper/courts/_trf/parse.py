@@ -94,21 +94,22 @@ def _chave_do_rotulo(rotulo: str | None) -> str | None:
     return next((key for visible, key in _PROCESS_LABELS.items() if rotulo.startswith(visible)), None)
 
 
-def _tabela_por_sufixo(doc: HtmlElement, suffix: str) -> HtmlElement | None:
+def _elemento_por_sufixo(doc: HtmlElement, tag: str, suffix: str) -> HtmlElement | None:
     sufixo = f":{suffix}"
-    return next((t for t in doc.iter("table") if (t.get("id") or "").endswith(sufixo)), None)
+    return next((e for e in doc.iter(tag) if (e.get("id") or "").endswith(sufixo)), None)
 
 
 def _parse_polo(doc: HtmlElement, suffix: str) -> list[dict[str, str | None]]:
     """Lê a tabela de um polo como ``[{participante, situacao}, ...]``.
 
-    Usa as duas últimas células da linha, porque há implantação com uma célula vazia antes.
+    Usa as duas últimas células da linha, porque há implantação com uma célula vazia antes. Só o ``<tbody>`` das
+    partes: com mais de 10, o ``<tfoot>`` traz os números de página noutra tabela, que sairiam como partes.
     """
-    table = _tabela_por_sufixo(doc, suffix)
-    if table is None:
+    linhas = _elemento_por_sufixo(doc, "tbody", f"{suffix}:tb")
+    if linhas is None:
         return []
     out: list[dict[str, str | None]] = []
-    for tr in table.iter("tr"):
+    for tr in linhas.iter("tr"):
         cells = list(tr.iter("td"))
         if len(cells) < 2:
             continue
@@ -135,7 +136,7 @@ def _data_e_hora(texto: str | None) -> dict[str, date | datetime | None]:
 
 def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, Any]]:
     """Lê a tabela de movimentações como ``[{data, data_hora, descricao, documento}, ...]``."""
-    table = _tabela_por_sufixo(doc, "processoEvento")
+    table = _elemento_por_sufixo(doc, "table", "processoEvento")
     if table is None:
         return []
     out: list[dict[str, Any]] = []
@@ -174,7 +175,7 @@ def _parse_documentos(doc: HtmlElement) -> list[dict[str, Any]]:
     (``<dd/mm/aaaa HH:MM:SS> - <descricao>``). Fora dos dois formatos, a linha
     vai inteira para ``descricao``.
     """
-    table = _tabela_por_sufixo(doc, "processoDocumentoGridTab")
+    table = _elemento_por_sufixo(doc, "table", "processoDocumentoGridTab")
     if table is None:
         return []
     out: list[dict[str, Any]] = []
