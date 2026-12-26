@@ -243,7 +243,7 @@ def separar_classe_e_assunto(texto: str) -> tuple[str | None, str | None]:
     partes = texto.split(_BARRA)
     cortes = [n for n in range(1, len(partes) + 1) if _BARRA.join(partes[:n]) in CLASSES_DO_CJSG]
     if not cortes and len(partes) == 2:
-        cortes = [1]
+        return partes[0], partes[1]
     if len(cortes) != 1:
         return None, None
     corte = cortes[0]
@@ -251,27 +251,34 @@ def separar_classe_e_assunto(texto: str) -> tuple[str | None, str | None]:
 
 
 def com_classe_e_assunto(tabela: pd.DataFrame) -> pd.DataFrame:
-    """A tabela com ``classe`` e ``assunto`` também nas páginas que a pasta de ``retomada`` guardou sem eles.
+    """A tabela com ``classe`` e ``assunto`` ao lado de ``classe_assunto``, preenchidos onde estão vazios.
 
-    A 0.7.0 não tinha as duas colunas, e a pasta guarda a tabela já lida, e não o HTML.
+    A classe de rótulo próprio ("Classe:") fica como veio. Serve à página recém-lida e às que a pasta de
+    ``retomada`` da 0.7.0 guardou, já em tabela, sem as duas colunas.
     """
     if "classe_assunto" not in tabela:
         return tabela
+    ausentes = [coluna for coluna in ("assunto", "classe") if coluna not in tabela]
+    if not ausentes and not (tabela["classe_assunto"].notna() & tabela["classe"].isna()).any():
+        return tabela
     tabela = tabela.copy()
-    for posicao, coluna in enumerate(("classe", "assunto"), start=list(tabela.columns).index("classe_assunto") + 1):
-        if coluna not in tabela:
-            tabela.insert(posicao, coluna, pd.Series(None, index=tabela.index, dtype=object))
-    faltam = tabela["classe_assunto"].notna() & tabela["classe"].isna()
-    if faltam.any():
-        separados = [separar_classe_e_assunto(texto) for texto in tabela.loc[faltam, "classe_assunto"]]
-        tabela.loc[faltam, "classe"] = [classe for classe, _ in separados]
-        tabela.loc[faltam, "assunto"] = [assunto for _, assunto in separados]
+    for coluna in ausentes:
+        tabela.insert(list(tabela.columns).index("classe_assunto") + 1, coluna, None)
+    separados = [
+        separar_classe_e_assunto(texto) if isinstance(texto, str) else (None, None)
+        for texto in tabela["classe_assunto"]
+    ]
+    for posicao, coluna in enumerate(("classe", "assunto")):
+        tabela[coluna] = [
+            par[posicao] if vazio else valor
+            for par, valor, vazio in zip(separados, tabela[coluna], tabela[coluna].isna(), strict=True)
+        ]
     return tabela
 
 
 def avisar_classe_sem_separar(tabela: pd.DataFrame, tribunal: str) -> None:
     """Emite um ``UserWarning`` com quantas linhas trazem ``classe_assunto`` e saem sem ``classe``."""
-    if not {"classe_assunto", "classe"} <= set(tabela.columns):
+    if not {"classe_assunto", "classe"} <= set(tabela.columns):  # o cjpg não as tem
         return
     com_texto = tabela[tabela["classe_assunto"].notna()]
     sem_separar = com_texto.loc[com_texto["classe"].isna(), "classe_assunto"]

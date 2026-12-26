@@ -8,7 +8,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts._esaj.classes import com_classe_e_assunto, separar_classe_e_assunto
-from tests._helpers import caminho_do_sample, ler_html, trocar_todas
+from tests._helpers import caminho_do_sample, ler_html, trocar_todas, valores_das_linhas
 
 
 @pytest.mark.parametrize(
@@ -17,7 +17,7 @@ from tests._helpers import caminho_do_sample, ler_html, trocar_todas
         ("Apelação Cível / Condomínio", "Apelação Cível", "Condomínio"),
         ("Apelação Cível / Obrigação de Fazer / Não Fazer", "Apelação Cível", "Obrigação de Fazer / Não Fazer"),
         ("Recurso Inominado Cível / Rescisão / Resolução", "Recurso Inominado Cível", "Rescisão / Resolução"),
-        # As duas do cjsg do TJSP em 26/12/2026, na busca pela classe.
+        # As duas seguintes, do cjsg do TJSP em 26/12/2026, na busca pela classe.
         ("Apelação / Remessa Necessária / Remoção", "Apelação / Remessa Necessária", "Remoção"),
         (
             "Apelação / Remessa Necessária / Gratificação Incorporada / Quintos e Décimos / VPNI",
@@ -75,11 +75,17 @@ def test_separa_tambem_a_pagina_antiga_da_retomada():
     tabela = com_classe_e_assunto(antiga)
 
     assert list(tabela.columns) == ["processo", "classe_assunto", "classe", "assunto", "relator"]
-    separadas = tabela[["classe", "assunto"]].astype(object)
-    assert separadas.where(separadas.notna(), None).to_numpy().tolist() == esperada
+    assert valores_das_linhas(tabela, ["classe", "assunto"]) == esperada
     assert "classe" not in antiga
 
 
-def test_a_classe_de_rotulo_proprio_nao_muda():
-    tabela = pd.DataFrame({"classe_assunto": [None], "classe": ["Habeas Corpus"], "assunto": [None]})
-    assert com_classe_e_assunto(tabela)["classe"].tolist() == ["Habeas Corpus"]
+def test_a_classe_de_rotulo_proprio_nao_e_trocada():
+    """A linha com rótulo ``Classe:`` mantém a classe dele; ``assunto`` sai do texto ``Classe/Assunto:`` (#12)."""
+    tabela = pd.DataFrame({
+        "classe": ["Apelação", "Habeas Corpus"],
+        "classe_assunto": ["Apelação Cível / Condomínio", None],
+    })
+    separada = com_classe_e_assunto(tabela)
+
+    assert list(separada.columns) == ["classe", "classe_assunto", "assunto"]
+    assert valores_das_linhas(separada, ["classe", "assunto"]) == [["Apelação", "Condomínio"], ["Habeas Corpus", None]]
