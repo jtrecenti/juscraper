@@ -77,14 +77,7 @@ _CHAVES_DE_CONTAGEM = re.compile(
 # Caminho relativo a src/juscraper -> (achados, motivo).
 EXCECOES_DEFAULT: dict[str, tuple[int, str]] = {}
 
-EXCECOES_ITENS_DA_PAGINA = {
-    "courts/trf3/cjsg_download.py": (
-        1,
-        ("conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
-        "pedida, que não é total, e reprovaria o aviso de busca vazia além do fim real; a ConferenciaDePaginas "
-        "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem"),
-    ),
-}
+EXCECOES_ITENS_DA_PAGINA: dict[str, tuple[int, str]] = {}
 
 EXCECOES_N_RESULTADOS = {
     "courts/tjrr/download.py": (
