@@ -1,10 +1,10 @@
 """Os cenários de ``retomada=``: a pasta completa de cada método e os downloads em lote, comuns a dois contratos.
 
 ``tests/test_retomada_pasta_completa.py`` confere que a pasta completa de cada cenário de :data:`CENARIOS` volta sem
-requisição, e ``tests/test_retomada_arquivo_apagado_contract.py``, que o arquivo apagado do destino de
-:data:`DOWNLOADS_EM_LOTE` é baixado de novo. Cada cenário registra o portal simulado e devolve a chamada, que recebe a
-pasta da ``retomada``. ``tests/test_retomada_pasta_completa_gates.py`` confere que todo método com ``retomada`` tem
-cenário, teste que o cobre ou motivo.
+requisição e, em :data:`DOWNLOADS_EM_LOTE`, que o arquivo apagado do destino é baixado de novo;
+``tests/test_retomada_arquivo_apagado_contract.py`` tem os outros métodos que gravam arquivo. Cada cenário registra o
+portal simulado e devolve a chamada, que recebe a pasta da ``retomada``. ``tests/test_retomada_pasta_completa_gates.py``
+confere que todo método com ``retomada`` tem cenário, teste que o cobre ou motivo.
 """
 from __future__ import annotations
 
@@ -102,6 +102,13 @@ from tests.trf3._cjsg_mock import add_search as trf3_add_search
 from tests.trf5 import _cpopg as trf5_cpopg
 
 Chamada = Callable[[Path], Any]
+
+
+def caminhos_gravados(tabela: pd.DataFrame) -> list[str]:
+    """Os caminhos gravados na saída: um por linha na coluna ``caminho_*``, a lista do processo em ``pecas``."""
+    coluna = next(c for c in tabela.columns if c == "pecas" or str(c).startswith("caminho_"))
+    celulas = [celula if isinstance(celula, list) else [celula] for celula in tabela[coluna]]
+    return [caminho for lista in celulas for caminho in lista if isinstance(caminho, str)]
 
 
 def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
