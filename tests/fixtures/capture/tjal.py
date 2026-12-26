@@ -14,19 +14,17 @@ from ._util import CasoDeAcordao, capture_acordao_samples, capture_cjsg_samples
 # página do processo traz as movimentações à parte, em
 # ``carregarMovimentacoesAjax.do`` (sonda de 23/12/2026). Casos da 1ª Câmara Cível:
 # - apelacao: o acórdão da apelação (23/09/2026) vem depois de um documento
-#   que pede a senha do processo. "Oliveira" é também sobrenome do juiz de 1º
-#   grau, que fica.
+#   que pede a senha do processo.
 # - embargos: a busca abre o incidente dos embargos de declaração
 #   (``.../50000``), cujo acórdão a pasta tipa como "Acórdão".
 # - com_senha: os dois documentos depois de 24/09/2026 pedem a senha. Os
 #   samples são de 11/12/2026, com as movimentações na página do processo:
-#   cobrem esse formato. Em 23/12/2026, a pseudonimização do lote novo
-#   travava na conferência de sobras.
+#   cobrem esse formato.
 # - sem_informacoes: número fora da consulta pública.
 # - monocratica_e_acordao: monocrática de 29/09/2026 e acórdão de 10/12/2026,
 #   julgado na véspera; sem o tipo da linha, a busca vai de uma ao outro (#1341).
 ACORDAO_CASOS = [
-    CasoDeAcordao("apelacao", "0724125-83.2025.8.02.0001", "23/09/2026", ignorar=("Oliveira",)),
+    CasoDeAcordao("apelacao", "0724125-83.2025.8.02.0001", "23/09/2026"),
     CasoDeAcordao("embargos", "0741201-23.2025.8.02.0001", "23/09/2026"),
     CasoDeAcordao("com_senha", "0001339-08.2008.8.02.0058", "24/09/2026"),
     CasoDeAcordao("sem_informacoes", "0700000-00.2026.8.02.0001", "01/01/2026"),

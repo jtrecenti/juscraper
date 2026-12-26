@@ -8,7 +8,7 @@ dá um caminho legível ao parser que recebe arquivo.
 
 ``python -m tests._samples`` comprime os samples grandes que uma captura gravou
 sem gzip; ``python -m tests._samples --abrir <nome lógico>`` devolve um deles ao
-arquivo comum, para edição ou para o CLI do ``_pseudonimizar``.
+arquivo comum, para edição.
 """
 from __future__ import annotations
 

@@ -55,7 +55,7 @@ def test_toda_pasta_de_samples_tem_script_de_captura() -> None:
     sem_origem = sorted(set(sem_script()) - set(SEM_SCRIPT))
     assert sem_origem == [], (
         "samples sem script de captura: grave-os por tests/fixtures/capture/<sigla>.py "
-        "(ou <sigla>_<endpoint>.py), que pseudonimiza pelo dump, ou ponha a pasta em SEM_SCRIPT com o motivo"
+        "(ou <sigla>_<endpoint>.py), ou ponha a pasta em SEM_SCRIPT com o motivo"
     )
 
 

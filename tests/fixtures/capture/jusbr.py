@@ -23,12 +23,6 @@ inexistente, e esse caminho e coberto por testes com ``status=404``.
    truncados em 80 chars + ``"..."``, e o texto dos documentos, em 2.000 e
    8.000 chars.
 
-Os dados pessoais saem no ``dump``, pelo helper comum
-(``tests/fixtures/capture/_pseudonimizar.py``, familia "PDPJ (API)"): os
-nomes das partes, representantes e signatarios viram ficticios tambem no
-texto dos documentos do mesmo processo (os arquivos de um processo vao num
-``lote_pseudonimizado``), e CPF, e-mail, endereco, telefone e OAB saem.
-
 Os samples gravados sao usados pelos contratos em ``tests/jusbr/`` via
 ``responses``. O script **nao roda no pytest** — e ferramenta de manutencao.
 """
@@ -45,8 +39,7 @@ from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.download import tem_cabecalho_pdf
 
-from ._pseudonimizar import gravacao_conjunta, lote_pseudonimizado
-from ._util import dump, samples_dir_for
+from ._util import dump, gravacao_conjunta, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -289,9 +282,7 @@ def main() -> None:
     repl_1 = _build_replacements(cnj_1, NEUTRAL_CNJ_1_DIGITS)
     list_data = _replace_numero_processo_in_list(_neutralizar(list_data, repl_1), NEUTRAL_CNJ_1_DIGITS)
     details_data = _replace_numero_processo_in_details(_neutralizar(details_data, repl_1), NEUTRAL_CNJ_1_DIGITS)
-    # Lista, detalhes e documentos citam as mesmas pessoas: os nomes dos detalhes
-    # valem tambem para o texto dos documentos.
-    with lote_pseudonimizado():
+    with gravacao_conjunta():
         _save_json(cpopg_dest / "typical_single.json", list_data)
         _save_json(cpopg_dest / "typical_single_details.json", details_data)
         _gravar_documentos(docs_dest, text_blob, binary_blob, repl_1)
@@ -310,15 +301,14 @@ def main() -> None:
             ("first", list1, det1, repl_1, NEUTRAL_CNJ_1_DIGITS),
             ("second", list2, det2, repl_2, NEUTRAL_CNJ_2_DIGITS),
         ):
-            with lote_pseudonimizado():
-                _save_json(
-                    cpopg_dest / f"list_two_{nome}.json",
-                    _replace_numero_processo_in_list(_neutralizar(lista, repl), neutro),
-                )
-                _save_json(
-                    cpopg_dest / f"list_two_{nome}_details.json",
-                    _replace_numero_processo_in_details(_neutralizar(detalhes, repl), neutro),
-                )
+            _save_json(
+                cpopg_dest / f"list_two_{nome}.json",
+                _replace_numero_processo_in_list(_neutralizar(lista, repl), neutro),
+            )
+            _save_json(
+                cpopg_dest / f"list_two_{nome}_details.json",
+                _replace_numero_processo_in_details(_neutralizar(detalhes, repl), neutro),
+            )
     logger.info("[jusbr] wrote cpopg/list_two_*.json (4 arquivos)")
 
     logger.info("[jusbr] ALL samples written under %s", cpopg_dest.parent)

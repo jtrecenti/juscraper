@@ -65,7 +65,6 @@ from juscraper.courts.tjsp.eproc.parse import ler_tabela as ler_tabela_do_eproc
 from tests.tjsp._arvore_contract import NO_ESPERADO
 
 from ._esaj_cpopg import capture_cpopg_partes, com_reu_preso
-from ._pseudonimizar import TEXTO_OMITIDO, lote_pseudonimizado, zerar_documentos
 from ._util import (
     SEM_CASCHECKED,
     build_session,
@@ -74,9 +73,10 @@ from ._util import (
     capture_cjsg_samples,
     capture_getarquivo_nao_pdf,
     dump,
-    dump_por_processo,
+    dump_juntos,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
+    gravacao_conjunta,
     make_tjsp_cjsg_body,
     samples_dir_for,
     serializar_recorte,
@@ -285,6 +285,8 @@ def capture_cjpg() -> None:
         logger.warning("[tjsp] cjpg disponibilizacao_1899 FAILED: %s", exc)
 
 
+#: O que fica no lugar do texto cortado do sample, que o contrato não lê.
+TEXTO_OMITIDO = "[texto omitido no sample]"
 # O texto da sentença no cjpg: a prévia e o texto inteiro, cada um num ``<span>`` de ``div align="justify"``.
 _SENTENCA_DO_CJPG = re.compile(r'(<div align="justify"[^>]*>\s*<span>).*?(</span>)', re.S)
 
@@ -293,9 +295,8 @@ def capture_cjpg_disponibilizacao_sem_data() -> None:
     """Grava ``cjpg/disponibilizacao_1899.html``: a página 1 das sentenças de 30/12/1899, sem termo.
 
     É como o eSAJ grava a data que falta: 65 sentenças "disponibilizadas" nesse
-    dia em 19/12/2026, de processos de 2007 a 2015. O texto das sentenças, que
-    cita réus e testemunhas pelo nome, vira :data:`TEXTO_OMITIDO`: o contrato
-    lê só os dados de cada processo.
+    dia em 19/12/2026, de processos de 2007 a 2015. O texto das sentenças vira
+    :data:`TEXTO_OMITIDO`: o contrato lê só os dados de cada processo.
     """
     session = build_session(headers=TJSP_CHROME_HEADERS)
     resposta = fetch_cjpg_page1(session, ESAJ_BASE, "", data_inicio="30/12/1899", data_fim="30/12/1899")
@@ -306,13 +307,13 @@ def capture_cjpg_disponibilizacao_sem_data() -> None:
 
 # ---------- cpopg html ---------------------------------------------------
 
-@lote_pseudonimizado()
+@gravacao_conjunta()
 def capture_cpopg_html(cnj: str) -> None:
     """Capture cpopg samples.
 
     Fetches ``search.do`` for ``cnj`` and the ``show.do`` of the first link
     returned (saved as ``show_real.html``, which no test reads). As duas
-    páginas do processo saem pseudonimizadas juntas.
+    páginas do processo são gravadas juntas.
     """
     dest = samples_dir_for("tjsp", "cpopg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -553,7 +554,7 @@ def capture_cpopg_partes_criminais() -> None:
 
 # ---------- cposg html ---------------------------------------------------
 
-@lote_pseudonimizado()
+@gravacao_conjunta()
 def capture_cposg_html(cnj: str) -> None:
     """Capture cposg samples.
 
@@ -562,7 +563,7 @@ def capture_cposg_html(cnj: str) -> None:
     variant is captured automatically; modal (``modalIncidentes``) and
     simple variants require specific CNJs — capture those manually and
     save as ``search_modal.html`` / ``search_simple.html`` if needed. As
-    páginas do processo saem pseudonimizadas juntas.
+    páginas do processo são gravadas juntas.
     """
     dest = samples_dir_for("tjsp", "cposg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -655,9 +656,7 @@ def capture_cposg_vinculos() -> None:
         **{f"vinculos_agravo_{n}.html": html.encode("utf-8") for n, (_, html) in enumerate(agravos, start=1)},
         "vinculos_sem_nenhum.html": originaria[0][1].encode("utf-8"),
     }
-    # "Paulo" sobra em "São Paulo": é também o prenome de um advogado dos agravos.
-    with lote_pseudonimizado(ignorar=("Paulo",)):
-        dump_por_processo(dest, arquivos, [[nome for nome in arquivos if nome != "vinculos_sem_nenhum.html"]])
+    dump_juntos(dest, arquivos)
 
 
 # ---------- acordao (movimentacao) --------------------------------------
@@ -907,9 +906,9 @@ def _encurtar_eproc(conteudo: bytes, *, texto_inteiro: bool = False) -> bytes:
     """A resposta do eproc sem o texto das decisões, sem o menu de ações e com as listas curtas.
 
     O parser não lê o menu de cada decisão (inteiro teor, citação, PDF) nem as
-    listas do formulário. O texto da decisão vira :data:`TEXTO_OMITIDO`, o
-    campo longo cortado guarda a abertura, com o aviso no fim, e os CPFs e as
-    OABs saem zerados (:func:`zerar_documentos`). A indentação vira uma quebra só. O resto da página fica como veio, e
+    listas do formulário. O texto da decisão vira :data:`TEXTO_OMITIDO`, e o
+    campo longo cortado guarda a abertura, com o aviso no fim. A indentação vira uma quebra só. O resto da página fica
+    como veio, e
     a leitura do sample tem de dar o mesmo total, as mesmas facetas e as
     mesmas decisões que a da resposta. Com ``texto_inteiro``, a ementa e a
     decisão ficam sem corte.
@@ -940,7 +939,7 @@ def _encurtar_eproc(conteudo: bytes, *, texto_inteiro: bool = False) -> bytes:
         valor.text = novo
     # Em texto, e não com ``encoding=``, que tira o ``<meta>`` do charset; sem ele, a libxml2 lê em ISO-8859-1.
     html = tostring(doc, encoding="unicode", doctype="<!DOCTYPE html>", method="html")
-    encurtado = zerar_documentos(html).encode("iso-8859-1", "xmlcharrefreplace")
+    encurtado = html.encode("iso-8859-1", "xmlcharrefreplace")
     antes, depois = ler_pagina_do_eproc(conteudo), ler_pagina_do_eproc(encurtado)
     if (antes.total, antes.facetas, antes.ids) != (depois.total, depois.facetas, depois.ids):
         raise RuntimeError("eproc: o corte do sample mudou o total, as facetas ou as decisões da página")
@@ -1046,9 +1045,7 @@ def capture_eproc_documentos() -> None:
         time.sleep(INTERVALO_MINIMO_DO_EPROC)
         resposta = sessao.get(f"{EPROC_URL_DO_DOCUMENTO}{id_jurisprudencia}", timeout=180)
         resposta.raise_for_status()
-        # O extrator lê "NEOENERGIA ELEKTRO", uma empresa, como nome de pessoa.
-        with lote_pseudonimizado(ignorar=("ELEKTRO",)):
-            dump(samples_dir_for("tjsp", "cjsg") / f"eproc_documento_{nome}.html", resposta.content)
+        dump(samples_dir_for("tjsp", "cjsg") / f"eproc_documento_{nome}.html", resposta.content)
         logger.info("[tjsp] eproc_documento_%s.html salvo", nome)
 
 

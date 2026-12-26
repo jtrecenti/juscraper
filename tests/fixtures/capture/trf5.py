@@ -37,14 +37,13 @@ import sys
 from juscraper.courts._trf.download import DETAIL_PATH, DOCUMENTOS, LISTVIEW_PATH, MOVIMENTACOES, MovsPagination
 from juscraper.courts.trf5.client import TRF5Scraper
 
-from ._pje_vinculos import PROCESSOS_DO_VINCULOS_PJE, capturar_derivados_incompletos, capturar_vinculos
+from ._pje_vinculos import capturar_derivados_incompletos, capturar_vinculos
 from ._util import (
-    PROCESSOS_DO_CPOPG_PJE,
     capturar_busca_sem_resultado,
     capturar_paginado,
     capturar_paginas_de_erro,
     capturar_pecas,
-    dump_por_processo,
+    dump_juntos,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -117,7 +116,7 @@ def _main_cpopg() -> None:
     # Antes das páginas de erro: o ``ca`` das peças vale na sessão que pediu o detalhe.
     arquivos |= capturar_pecas(scraper, detail_paginated)
     arquivos |= capturar_paginas_de_erro(scraper, busca, detail_paginated, paginador)
-    dump_por_processo(dest, arquivos, PROCESSOS_DO_CPOPG_PJE)
+    dump_juntos(dest, arquivos)
 
 
 def _main_vinculos() -> None:
@@ -127,7 +126,7 @@ def _main_vinculos() -> None:
     arquivos["search_derivados_incompletos.html"] = capturar_derivados_incompletos(
         scraper, INCOMPLETO_CNJ, MOSTRADO_CNJ
     )
-    dump_por_processo(samples_dir_for("trf5", "cpopg"), arquivos, PROCESSOS_DO_VINCULOS_PJE)
+    dump_juntos(samples_dir_for("trf5", "cpopg"), arquivos)
 
 
 CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos}

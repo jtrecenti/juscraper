@@ -13,7 +13,6 @@ pages the portal serves instead of a document::
     python -m tests.fixtures.capture.tjsc --documentos
 """
 import logging
-import re
 import sys
 import time
 from typing import Any
@@ -24,7 +23,6 @@ from juscraper.courts.tjsc.acordao import url_do_documento
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 
-from ._pseudonimizar import hash_do_nome, lote_pseudonimizado
 from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
@@ -57,14 +55,8 @@ def main() -> None:
     # busca, e o download descarta a página pela contagem.
     _capture(session, dest, "plano saude paciente doenca rara", 2, "pagina_alem_do_total.html")
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.html")
-    # Classe com sigla de duas palavras (``HC TR - Habeas Corpus Criminal TR``), 16/11/2026. Na ementa, as visitantes
-    # do apenado vêm sem papel, e só uma o extrator acha: a outra vai pelo hash do nome (24/12/2026). "Andreia" e
-    # "Garcia" são também de relatoras do filtro da página, que ficam.
-    with lote_pseudonimizado(
-        ignorar=("Andreia", "Garcia"),
-        partes_hash=("ba917df9e9d30491e88e4cc821d6e6ba875b0d51393f8f5e7cbe7a8c2de3eefd",),
-    ):
-        _capture(session, dest, "habeas corpus", 1, "classe_sigla_com_espaco.html")
+    # Classe com sigla de duas palavras (``HC TR - Habeas Corpus Criminal TR``), 16/11/2026.
+    _capture(session, dest, "habeas corpus", 1, "classe_sigla_com_espaco.html")
     _capture(
         session, dest, "direito", 1, "filtro_data_julgamento.html",
         data_julgamento_inicio="10/03/2025", data_julgamento_fim="13/03/2025",
@@ -102,9 +94,6 @@ DOCUMENTOS = {
     "documento_erro.html": "1",
 }
 
-_OAB_ANTIGA = re.compile(rb"\([0-9]{3,6}/SC\)")
-_ADVOGADO_ANTIGO = re.compile(rb"Drs?a?s?\.\s+([^(<:]+?)\s*\([0-9]{3,6}/SC\)")
-
 
 def capturar_documentos(session: requests.Session, dest) -> None:
     """Grava a busca de uma monocrática e os inteiros teores de :data:`DOCUMENTOS`, sem corte."""
@@ -116,10 +105,7 @@ def capturar_documentos(session: requests.Session, dest) -> None:
         time.sleep(1)
         response = session.get(url_do_documento(id_jurisprudencia), timeout=60)
         response.raise_for_status()
-        # O extrator não lê o advogado do documento antigo ("Dra. Fulana (12345/SC)").
-        advogados = [nome.decode("latin-1") for nome in _ADVOGADO_ANTIGO.findall(response.content)]
-        with lote_pseudonimizado(representantes_hash=[hash_do_nome(nome) for nome in advogados]):
-            dump(dest / filename, _OAB_ANTIGA.sub(b"(00000/SC)", response.content))
+        dump(dest / filename, response.content)
         logger.info("[tjsc] wrote %s (bytes=%s)", filename, len(response.content))
 
 

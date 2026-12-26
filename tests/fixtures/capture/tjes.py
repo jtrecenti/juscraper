@@ -19,7 +19,6 @@ from juscraper.courts.tjes.download import BASE_URL, _build_params
 from juscraper.courts.tjes.parse import CJPG_CORE
 from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
 
-from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
@@ -67,13 +66,11 @@ def _capture(
 
 
 def _capture_com_textos_cortados(session: requests.Session, inp: InputCJSGTJES, filename: str) -> None:
-    """Grava a página 1 em ``cjsg/`` com os textos longos cortados (``_TRUNCAR``), num lote só."""
+    """Grava a página 1 em ``cjsg/`` com os textos longos cortados (``_TRUNCAR``)."""
     dados = json.loads(_baixar(session, inp, 1))
     for documento in dados["docs"]:
         truncar_campos(documento, _TRUNCAR)
-    # "VITÓRIA" é a comarca de origem; o "da Vitoria" do nome da parte sai trocado.
-    with lote_pseudonimizado(ignorar=("VITORIA",)):
-        dump(samples_dir_for("tjes", "cjsg") / filename, json.dumps(dados, ensure_ascii=False).encode("utf-8"))
+    dump(samples_dir_for("tjes", "cjsg") / filename, json.dumps(dados, ensure_ascii=False).encode("utf-8"))
     logger.info("[tjes] wrote cjsg/%s", filename)
 
 
@@ -102,10 +99,7 @@ def _capture_turma_recursal(session: requests.Session) -> None:
     # os números curtos vêm primeiro. Em 18/12/2026, a página 5 trazia números de 16 e
     # 17 dígitos, um deles com o dígito verificador errado na fonte.
     inp = InputCJSGTJES(pesquisa="recurso", core="turma_recursal_legado", ordenacao="num_processo desc")
-    # "Habitacional" é da COHAB (Companhia Habitacional do Espírito Santo) e de um
-    # conjunto habitacional, que o extrator toma por nome de pessoa.
-    with lote_pseudonimizado(ignorar=("Habitacional",)):
-        _capture(session, samples_dir_for("tjes", "cjsg"), inp, 5, "results_turma_recursal_numeros_curtos.json")
+    _capture(session, samples_dir_for("tjes", "cjsg"), inp, 5, "results_turma_recursal_numeros_curtos.json")
 
 
 def _capture_legados(session: requests.Session) -> None:

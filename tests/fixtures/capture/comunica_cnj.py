@@ -8,9 +8,7 @@ Run from repo root::
 This script exercises ``ComunicaCNJScraper.listar_comunicacoes`` against
 the real CNJ public Comunicacoes Processuais API and dumps the raw JSON
 responses into ``tests/comunica_cnj/samples/listar_comunicacoes/`` for
-use by the offline contract tests. O ``dump`` troca o ``texto`` de cada
-comunicacao, que cita partes e advogados, por um aviso de texto omitido e
-os nomes dos destinatarios por ficticios (``_pseudonimizar.py``).
+use by the offline contract tests.
 
 Cenarios capturados:
 
