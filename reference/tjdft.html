@@ -537,6 +537,9 @@ preenchida, o fim com a data atual e o início com 01/01/1990. A API
 compara a data em UTC do instante que guarda, e as colunas de data saem
 no horário de Brasília: a publicação das 21:00 às 23:59 de Brasília entra
 na janela do dia seguinte e sai com o dia em que foi publicada.</p>
+<p><code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> traz só acórdãos: a API não preenche a data de
+julgamento das decisões monocráticas, e o filtro as deixa de fora. Para
+ter os dois tipos num período, use só <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -550,7 +553,12 @@ na janela do dia seguinte e sai com o dia em que foi publicada.</p>
 </ul>
 </dd>
 <dt class="field-even">Avisos<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>``UserWarning``</strong> – Intervalo de datas com uma ponta só.</p>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>``MonocraticasSemDataDeJulgamentoWarning``</strong> – Busca com</p></li>
+<li><p><strong>``data_julgamento_*``, que deixa de fora as monocráticas (subclasse</strong></p></li>
+<li><p><strong>de ``UserWarning``, em ``juscraper.courts.tjdft.exceptions``).</strong></p></li>
+<li><p><strong>``UserWarning``</strong> – Intervalo de datas com uma ponta só.</p></li>
+</ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
@@ -589,8 +597,8 @@ repete o texto inteiro, numa linha só.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjdft</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="s2">"lucros cessantes"</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2024"</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2024"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"01/01/2024"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"31/03/2024"</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
 </pre></div>
 </div>
@@ -722,7 +730,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 40</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f67da1c49a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f3cbb9d49a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

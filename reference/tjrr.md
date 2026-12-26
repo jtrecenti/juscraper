@@ -53,9 +53,10 @@ Busca acórdãos e decisões monocráticas no TJRR.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-`relator` e `classe` seguem a regra dos [filtros pelo nome da
-opção](../api-conventions.md#filtros-pelo-nome-da-opcao), nas opções
-do formulário; o portal tem um intervalo de datas só.
+`relator`, `classe` e `orgao_julgador` seguem a regra dos
+[filtros pelo nome da opção](../api-conventions.html#filtros-pelo-nome-da-opcao),
+nas opções do formulário; `orgao_julgador` aceita também o código. O
+portal tem um intervalo de datas só.
 
 Com `diretorio`, o PDF do inteiro teor de cada decisão monocrática
 é baixado durante a busca para `<diretorio>/inteiro_teor/`. O
@@ -68,8 +69,8 @@ sumiu da pasta ou que falhou é baixada de novo.
 
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `relator` ou `classe` fora do formulário, ou `classe`
-        que casa com mais de uma opção.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `relator`, `classe` ou `orgao_julgador` fora do
+        formulário, ou `classe` que casa com mais de uma opção.
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – O servidor não confirma os relatores, a busca
         não volta a página de resultados, ou, além da página 1, a tabela
         ou o paginador faltam, a sessão JSF expirou ou a página vem
@@ -183,15 +184,15 @@ Filtros de `TJRRScraper.cjsg()`; com `diretorio`, a pasta dos PDFs das decisões
 Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fe32fab05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f86b816c5e0>
   - **json_schema_input_type** = PydanticUndefined
 
-#### *field* orgao_julgador *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
+#### *field* orgao_julgador *: NomeOuLista* *= None*
 
-Códigos do órgão, como `["PRIMEIRA_TURMA_CIVEL"]`.
+Nome como no formulário (`"Primeira Turma Cível"`) ou código (`"PRIMEIRA_TURMA_CIVEL"`).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fe32fab05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f86b816c5e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

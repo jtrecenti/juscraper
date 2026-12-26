@@ -73,7 +73,7 @@ te), Almiro Padilha (Julgador) e Tânia Vasconcelos (Relatora). Boa Vista/RR, 17
 
 ## Filtros
 
-Filtros disponíveis: `relator`, `orgao_julgador` (lista de códigos). Acórdãos e decisões monocráticas vêm em tabelas separadas; a coluna `tipo_decisao` diz de qual cada linha veio.
+Filtros disponíveis: `relator`, `orgao_julgador` (nome, como `Câmara Cível`, ou código). Acórdãos e decisões monocráticas vêm em tabelas separadas; a coluna `tipo_decisao` diz de qual cada linha veio.
 
 ```ipython3
 df_filtered = tjrr.cjsg(

@@ -53,6 +53,10 @@ compara a data em UTC do instante que guarda, e as colunas de data saem
 no horário de Brasília: a publicação das 21:00 às 23:59 de Brasília entra
 na janela do dia seguinte e sai com o dia em que foi publicada.
 
+`data_julgamento_*` traz só acórdãos: a API não preenche a data de
+julgamento das decisões monocráticas, e o filtro as deixa de fora. Para
+ter os dois tipos num período, use só `data_publicacao_*`.
+
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `pesquisa` ausente, ou filtro desconhecido.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida, ou início posterior ao fim.
@@ -62,7 +66,10 @@ na janela do dia seguinte e sai com o dia em que foi publicada.
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Primeira página sem `hits.value`, ou página
         dentro do total sem `registros`, vazia ou com os de outra.
 * **Avisos:**
-  **\`\`UserWarning\`\`** – Intervalo de datas com uma ponta só.
+  * **\`\`MonocraticasSemDataDeJulgamentoWarning\`\`** – Busca com
+  * **\`\`data_julgamento_\*\`\`, que deixa de fora as monocráticas (subclasse**
+  * **de \`\`UserWarning\`\`, em \`\`juscraper.courts.tjdft.exceptions\`\`).**
+  * **\`\`UserWarning\`\`** – Intervalo de datas com uma ponta só.
 * **Retorna:**
   Uma linha por acórdão ou decisão monocrática; as chaves da API sem
   : nome canônico (`decisao`, `codigoClasseCnj`,
@@ -94,8 +101,8 @@ na janela do dia seguinte e sai com o dia em que foi publicada.
 >>> df = tjdft.cjsg(
 ...     "lucros cessantes",
 ...     paginas=1,
-...     data_julgamento_inicio="01/01/2024",
-...     data_julgamento_fim="31/03/2024",
+...     data_publicacao_inicio="01/01/2024",
+...     data_publicacao_fim="31/03/2024",
 ... )
 ```
 
@@ -189,7 +196,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fe32fab0720>
+  - **func** = <function \_reject_bool at 0x7f86b816c720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

@@ -537,9 +537,10 @@ traz a página <code class="docutils literal notranslate"><span class="pre">n</s
 <dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
 </dd>
 </dl>
-<p><code class="docutils literal notranslate"><span class="pre">relator</span></code> e <code class="docutils literal notranslate"><span class="pre">classe</span></code> seguem a regra dos [filtros pelo nome da
-opção](../api-conventions.md#filtros-pelo-nome-da-opcao), nas opções
-do formulário; o portal tem um intervalo de datas só.</p>
+<p><code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> seguem a regra dos
+<a class="reference external" href="../api-conventions.html#filtros-pelo-nome-da-opcao">filtros pelo nome da opção</a>,
+nas opções do formulário; <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> aceita também o código. O
+portal tem um intervalo de datas só.</p>
 <p>Com <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, o PDF do inteiro teor de cada decisão monocrática
 é baixado durante a busca para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/inteiro_teor/</span></code>. O
 portal só dá o PDF na sessão da busca, para a linha que está na
@@ -552,8 +553,8 @@ sumiu da pasta ou que falhou é baixada de novo.</p>
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – <code class="docutils literal notranslate"><span class="pre">relator</span></code> ou <code class="docutils literal notranslate"><span class="pre">classe</span></code> fora do formulário, ou <code class="docutils literal notranslate"><span class="pre">classe</span></code>
-    que casa com mais de uma opção.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> ou <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> fora do
+    formulário, ou <code class="docutils literal notranslate"><span class="pre">classe</span></code> que casa com mais de uma opção.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – O servidor não confirma os relatores, a busca
     não volta a página de resultados, ou, além da página 1, a tabela
     ou o paginador faltam, a sessão JSF expirou ou a página vem
@@ -707,7 +708,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f67da1c4900&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f3cbb9d4900&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -716,12 +717,12 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.schemas.InputCJSGTJRR.orgao_julgador">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR.orgao_julgador" title="Link para esta definição">¶</a></dt>
-<dd><p>Códigos do órgão, como <code class="docutils literal notranslate"><span class="pre">[&quot;PRIMEIRA_TURMA_CIVEL&quot;]</span></code>.</p>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR.orgao_julgador" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome como no formulário (<code class="docutils literal notranslate"><span class="pre">&quot;Primeira</span> <span class="pre">Turma</span> <span class="pre">Cível&quot;</span></code>) ou código (<code class="docutils literal notranslate"><span class="pre">&quot;PRIMEIRA_TURMA_CIVEL&quot;</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f67da1c4900&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f3cbb9d4900&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

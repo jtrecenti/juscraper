@@ -468,7 +468,7 @@ Filtros de `InputCJSGTJRR`, passados por `**kwargs`.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `relator` (`str | list[str] | None`, padrão `None`). Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
-* `orgao_julgador` (`list | None`, padrão `None`). Códigos do órgão, como `["PRIMEIRA_TURMA_CIVEL"]`.
+* `orgao_julgador` (`str | list[str] | None`, padrão `None`). Nome como no formulário (`"Primeira Turma Cível"`) ou código (`"PRIMEIRA_TURMA_CIVEL"`).
 * `classe` (`str | None`, padrão `None`). Espécie de recurso como no formulário, como `Apelação Cível`, que a coluna `classe` traz como `AC - Apelação Cível`.
 * `numero_processo` (`str | None`, padrão `None`). CNJ (20 dígitos) ou SISCOM (13), com ou sem máscara.
 

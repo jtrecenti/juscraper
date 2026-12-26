@@ -728,7 +728,7 @@ DataJud.</p></li>
 <section id="filtros-pelo-nome-da-opcao">
 <span id="id1"></span><h3>Filtros pelo nome da opção<a class="headerlink" href="#filtros-pelo-nome-da-opcao" title="Link para este cabeçalho">¶</a></h3>
 <p>Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
-catálogo: o relator do TJMG e do TJRR, os <code class="docutils literal notranslate"><span class="pre">relatores</span></code> do TJBA, a classe do
+catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os <code class="docutils literal notranslate"><span class="pre">relatores</span></code> do TJBA, a classe do
 TJPE, o <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, a <code class="docutils literal notranslate"><span class="pre">origem</span></code>, o <code class="docutils literal notranslate"><span class="pre">relator</span></code>, o órgão e a classe do TJPA, a sigla
 da <code class="docutils literal notranslate"><span class="pre">classe</span></code> do STF, as categorias de <code class="docutils literal notranslate"><span class="pre">tipos_movimentacao</span></code> do DataJud. Todos seguem uma regra só:</p>
 <ul class="simple">
@@ -828,6 +828,8 @@ dele faz.</p></li>
 <li><p>No TJDFT, no TJES e no TJRN, a API compara o dia em UTC do instante que
 guarda, e a tabela traz o dia de Brasília: o registro das 21:00 às 23:59 de
 Brasília entra na janela do dia seguinte e sai com o próprio dia.</p></li>
+<li><p>No TJDFT, <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> traz só acórdãos, com um aviso: a API não
+preenche essa data nas monocráticas. Para tê-las, use <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>.</p></li>
 <li><p>No PDPJ, <code class="docutils literal notranslate"><span class="pre">data_atualizacao_*</span></code> e <code class="docutils literal notranslate"><span class="pre">data_primeiro_ajuizamento_*</span></code> são data e
 hora (<code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>) enviadas como foram escritas. Para
 cobrir um dia inteiro, escreva a hora final por extenso.</p></li>
@@ -2351,8 +2353,8 @@ exemplos abaixo produzem o mesmo pedido:</p>
 <span class="c1"># Texto, em qualquer um dos quatro formatos aceitos, convertido por dentro:</span>
 <span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2024"</span><span class="p">)</span>
 <span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2024-03-01"</span><span class="p">)</span>
-<span class="n">tjdft</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"habeas"</span><span class="p">,</span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2024"</span><span class="p">)</span>
-<span class="n">tjdft</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"habeas"</span><span class="p">,</span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2024-03-01"</span><span class="p">)</span>
+<span class="n">tjdft</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"habeas"</span><span class="p">,</span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"01/03/2024"</span><span class="p">)</span>
+<span class="n">tjdft</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"habeas"</span><span class="p">,</span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"2024-03-01"</span><span class="p">)</span>
 
 <span class="c1"># Ou passe um date / datetime direto:</span>
 <span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="n">dt</span><span class="o">.</span><span class="n">date</span><span class="p">(</span><span class="mi">2024</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
