@@ -38,6 +38,7 @@ from ...schemas import (
 )
 from ...schemas.cjsg import Instancia, InstanciasMixin, OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
+from ...schemas.types import REGRA_DA_DATA, DataConvertida
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
 TipoDecisao = Literal["acordao", "monocratica"]
@@ -178,12 +179,24 @@ class OutputCJSGEsaj(OutputCJSGEsajBase):
     """Colunas de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
 
 
+DataDoCjpg = Annotated[
+    DataConvertida,
+    Field(
+        description="Data da disponibilização da sentença (a coluna ``data_disponibilizacao``), que pode vir dias "
+        f"depois da data em que ela foi dada. {REGRA_DA_DATA}"
+    ),
+]
+"""O filtro de data do ``cjpg`` do eSAJ: o campo "Data" da busca, que é o da disponibilização (#1469)."""
+
+
 class InputCJPGEsaj(
     SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
 ):
     """Filtros de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS)."""
 
     pesquisa: str = ""  # o eSAJ busca só pelos filtros, sem termo
+    data_julgamento_inicio: DataDoCjpg = None
+    data_julgamento_fim: DataDoCjpg = None
     classe: IdFiltro = Field(
         default=None, description='A coluna ``id`` de ``listar_classes(grau="1")``; com lista, as de qualquer uma.'
     )

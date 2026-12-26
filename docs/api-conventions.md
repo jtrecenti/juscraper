@@ -333,6 +333,9 @@ incluem as duas pontas e cobrem dias inteiros:
   Brasília entra na janela do dia seguinte e sai com o próprio dia.
 - No TJDFT, `data_julgamento_*` traz só acórdãos, com um aviso: a API não
   preenche essa data nas monocráticas. Para tê-las, use `data_publicacao_*`.
+- No `cjpg` do eSAJ (TJSP e TJMS), `data_julgamento_*` filtra pela data da
+  disponibilização da sentença (`data_disponibilizacao`), que pode vir dias
+  depois da data em que ela foi dada.
 - No PDPJ, `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são data e
   hora (`yyyy-MM-dd'T'HH:mm:ss.SSS`) enviadas como foram escritas. Para
   cobrir um dia inteiro, escreva a hora final por extenso.

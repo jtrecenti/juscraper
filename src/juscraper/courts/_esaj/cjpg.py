@@ -141,6 +141,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
+        ``data_julgamento_*`` filtra pela data da disponibilização da sentença
+        (a coluna ``data_disponibilizacao``), a única que o portal dá, e não
+        pela data em que ela foi dada, que pode ser de dias antes.
+
         Baixa e lê como :meth:`cjpg_download` e :meth:`cjpg_parse` e remove o
         diretório temporário antes de retornar; se a leitura falha, ou o
         download depois de gravar alguma página, o diretório fica, e o erro

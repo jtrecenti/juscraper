@@ -496,6 +496,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
 
+        No eSAJ, ``data_julgamento_*`` filtra pela data da disponibilização da
+        sentença (a coluna ``data_disponibilizacao``), a única que ele dá, e não
+        pela data em que ela foi dada, que pode ser de dias antes. No eproc,
+        filtra pela data do julgamento.
+
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
         ``EsajCjpgScraper.cjpg``. O eSAJ aceita até 1 ano entre
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com

@@ -21,7 +21,7 @@ validador de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
@@ -29,8 +29,10 @@ from ...common.cnj import clean_cnj
 from ...schemas import SaidaAberta
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.lote import OutputBaixarAcordaosBase
+from ...schemas.types import REGRA_DA_DATA
 from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
+    DataDoCjpg,
     InputCJPGEsaj,
     InputCJSGEsajBase,
     OutputBaixarSentencasEsaj,
@@ -171,6 +173,15 @@ class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
     """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`."""
 
 
+DataDoCjpgTJSP = Annotated[
+    DataDoCjpg,
+    Field(
+        description="No eSAJ, a data da disponibilização da sentença (a coluna ``data_disponibilizacao``), que pode "
+        f"vir dias depois da data em que ela foi dada; no eproc, a do julgamento. {REGRA_DA_DATA}"
+    ),
+]
+
+
 # pylint: disable-next=too-many-ancestors  # filtros por mixins, das duas fontes
 class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
     """Filtros de :meth:`TJSPScraper.cjpg`: os do eSAJ e os do eproc."""
@@ -180,6 +191,8 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
     FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = (*CAMPOS_DOS_FILTROS["cjpg"], "tipo_decisao")
     NUMERO_NO_EPROC: ClassVar[str] = "id_processo"
 
+    data_julgamento_inicio: DataDoCjpgTJSP = None
+    data_julgamento_fim: DataDoCjpgTJSP = None
     id_processo: str | None = Field(
         default=None,
         description="Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em ``txtProcesso``.",

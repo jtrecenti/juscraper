@@ -75,6 +75,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- TJSP e TJMS `cjpg`: a documentação passa a dizer que `data_julgamento_*` filtra pela data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada (#1469). Com o filtro em 17/04/2024, a primeira página de "dano moral" trazia, no TJSP, uma sentença de 10/04 e outra de 15/04 e, no TJMS, uma de 12/04. No eproc do TJSP, o filtro é o da data do julgamento. A busca não muda.
 - Todos os raspadores com `retomada`: o `*_parse` recusa com `PastaRecusadaError` a pasta de metadados inválidos, como a coleta já fazia.
 - TJBA e TSE `cjsg` e `cjsg_download`: com os avisos tratados como erro (`-W error`), o aviso de que as passadas pelas páginas não trouxeram todo o total sai como `ColetaParcialError`, com o que foi baixado em `.resultado`. Antes, o que tinha vindo se perdia, fora da pasta de `retomada`.
 - Raspadores que usam o `RequestPolicy`: a resposta com status HTTP de 600 em diante levanta `RetryExhaustedError` no primeiro pedido. Antes, o pedido se repetia sem pausa e terminava em `RuntimeError`.
