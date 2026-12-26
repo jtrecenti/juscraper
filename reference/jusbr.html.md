@@ -327,14 +327,6 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 #### *field* id_cnj *: IdCnjDoLote* *[Required]*
 
-* **Constraints:**
-  - **tipo_do_item** = <class ‘str’>
-  - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
-  - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
-  - **digitos** = (20,)
-  - **na_lista** = False
-
 ### *pydantic model* juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR
 
 Base: `RetomadaMixin`

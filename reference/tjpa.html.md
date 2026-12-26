@@ -201,17 +201,9 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 
 Deprecado, sai na 0.9.0: `tribunal de justiça do estado do pará` é `turmas_recursais=False`, e `turmas recursais dos juizados especiais`, `segundo_grau=False`.
 
-* **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
-  - **json_schema_input_type** = PydanticUndefined
-
 #### *field* tipo *: NomeOuLista* *= None*
 
 `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
-
-* **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
-  - **json_schema_input_type** = PydanticUndefined
 
 #### *field* sort_order *: Literal['asc', 'desc']* *= 'desc'*
 
@@ -231,33 +223,17 @@ Divide por data a busca que passa do teto do portal e junta as partes, sem repet
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 

@@ -864,42 +864,18 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.orgaos">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgaos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">_IdOuNome</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.orgaos" title="Link para esta definição">¶</a></dt>
 <dd><p>Id do órgão julgador, como na coluna <code class="docutils literal notranslate"><span class="pre">orgao_julgador_id</span></code>, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>; um ou vários, conferidos na lista do portal antes da busca. O nome que o portal repete no 2º grau e nas turmas recursais leva os dois.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.relatores">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relatores</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.relatores" title="Link para esta definição">¶</a></dt>
 <dd><p>Nome do relator, como na coluna <code class="docutils literal notranslate"><span class="pre">relator</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">_IdOuNome</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.classe" title="Link para esta definição">¶</a></dt>
 <dd><p>Id da classe, como na coluna <code class="docutils literal notranslate"><span class="pre">classe_id</span></code>, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna <code class="docutils literal notranslate"><span class="pre">classe</span></code>; uma ou várias, conferidas na lista do portal antes da busca. <code class="docutils literal notranslate"><span class="pre">Apelação</span></code> leva a cível (198) e a criminal (417), que têm o mesmo nome.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -927,8 +903,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fea7f23d1c0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
 </dl>
@@ -950,28 +924,12 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.data_publicacao_inicio">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.data_publicacao_inicio" title="Link para esta definição">¶</a></dt>
 <dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.data_publicacao_fim">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.data_publicacao_fim" title="Link para esta definição">¶</a></dt>
 <dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">

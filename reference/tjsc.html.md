@@ -294,10 +294,6 @@ Filtros de `TJSCScraper.cjsg()`.
 
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com `segundo_grau` nem `turmas_recursais`. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
-* **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
-  - **json_schema_input_type** = PydanticUndefined
-
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
@@ -306,33 +302,17 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 

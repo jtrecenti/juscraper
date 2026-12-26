@@ -278,17 +278,9 @@ Sem valor, por relevância. Por core, em `asc` ou `desc`: `dt_juntada` e `nr_pro
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -302,17 +294,9 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_juntada_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* busca_exata *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
@@ -338,8 +322,6 @@ Nome de um assunto, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
-  - **json_schema_input_type** = PydanticUndefined
 
 ### *pydantic model* juscraper.courts.tjes.schemas.InputCJPGTJES
 
@@ -367,17 +349,9 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_juntada_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* busca_exata *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
@@ -403,5 +377,3 @@ Nome de um assunto, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
-  - **json_schema_input_type** = PydanticUndefined

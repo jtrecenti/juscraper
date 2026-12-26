@@ -752,98 +752,42 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.tamanho_pagina">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tamanho_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.tamanho_pagina" title="Link para esta definição">¶</a></dt>
 <dd><p>Só <code class="docutils literal notranslate"><span class="pre">5</span></code> ou <code class="docutils literal notranslate"><span class="pre">10</span></code>, os tamanhos que o backend libera sem login.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fea7f23d1c0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.tribunais">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tribunais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">FiltroCsv</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.tribunais" title="Link para esta definição">¶</a></dt>
 <dd><p>Siglas, como <code class="docutils literal notranslate"><span class="pre">TST</span></code> ou <code class="docutils literal notranslate"><span class="pre">TRT3</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao); <code class="docutils literal notranslate"><span class="pre">STF</span></code> e <code class="docutils literal notranslate"><span class="pre">STJ</span></code> só têm documentos em <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>. Um valor, uma lista ou valores separados por vírgula.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.relator">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">FiltroCsv</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.relator" title="Link para esta definição">¶</a></dt>
 <dd><p>O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.orgao_julgador">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">FiltroCsv</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.orgao_julgador" title="Link para esta definição">¶</a></dt>
 <dd><p>O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">FiltroCsv</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.classe" title="Link para esta definição">¶</a></dt>
 <dd><p>Siglas da classe, como <code class="docutils literal notranslate"><span class="pre">ROT</span></code> ou <code class="docutils literal notranslate"><span class="pre">ATOrd</span></code>, as da coluna <code class="docutils literal notranslate"><span class="pre">classe_sigla</span></code> ([pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao)), e não o nome por extenso; não vale em <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>. Um valor, uma lista ou valores separados por vírgula.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.fase_processual">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">fase_processual</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">FiltroCsv</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.fase_processual" title="Link para esta definição">¶</a></dt>
 <dd><p>Só com <code class="docutils literal notranslate"><span class="pre">colecao=&quot;sentencas&quot;</span></code>: <code class="docutils literal notranslate"><span class="pre">CO</span></code> (Conhecimento), <code class="docutils literal notranslate"><span class="pre">EX</span></code> (Execução), <code class="docutils literal notranslate"><span class="pre">LIQ</span></code> (Liquidação), <code class="docutils literal notranslate"><span class="pre">ARQ</span></code> (Arquivado), <code class="docutils literal notranslate"><span class="pre">FASE</span> <span class="pre">PROCESSUAL</span> <span class="pre">-</span> <span class="pre">SEM</span> <span class="pre">INFORMAÇÃO</span></code> (Sem informação), pela sigla ou [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.prioridade">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">prioridade</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">FiltroCsv</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.prioridade" title="Link para esta definição">¶</a></dt>
 <dd><p>O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula. Não vale em <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -868,28 +812,12 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.data_juntada_inicio">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_juntada_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.data_juntada_inicio" title="Link para esta definição">¶</a></dt>
 <dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.data_juntada_fim">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_juntada_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.data_juntada_fim" title="Link para esta definição">¶</a></dt>
 <dd><p>Sem o início, a busca envia <code class="docutils literal notranslate"><span class="pre">dataInicio=1900-01-01</span></code>, porque o backend recusa <code class="docutils literal notranslate"><span class="pre">dataFim</span></code> sozinho; fim anterior a essa data é recusado.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
-</ul>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">

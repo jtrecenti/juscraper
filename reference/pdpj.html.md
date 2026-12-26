@@ -604,14 +604,6 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
 
 #### *field* id_cnj *: IdCnjDoLote* *[Required]*
 
-* **Constraints:**
-  - **tipo_do_item** = <class ‘str’>
-  - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
-  - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
-  - **digitos** = (20,)
-  - **na_lista** = False
-
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
@@ -644,8 +636,6 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
-  - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -700,10 +690,6 @@ Códigos numéricos de classe separados por vírgula.
 #### *field* id_orgao_julgador *: IdFiltro* *= None*
 
 O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.
-
-* **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fea7f23cf40>
-  - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -802,10 +788,6 @@ Códigos numéricos de classe separados por vírgula.
 #### *field* id_orgao_julgador *: IdFiltro* *= None*
 
 O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.
-
-* **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fea7f23cf40>
-  - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

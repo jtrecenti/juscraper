@@ -601,33 +601,17 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -654,12 +638,6 @@ Base: `RetomadaMixin`
 Filtros de `STMScraper.baixar_modais()`.
 
 #### *field* acordaos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[AcordaoComModais], IdsDoLote([str](https://docs.python.org/3/builtins/stdtypes.html#str), recusa=[None](https://docs.python.org/3/builtins/constants.html#None), item=\_acordao, tabela=\_acordaos_da_tabela)]* *[Required]*
-
-* **Constraints:**
-  - **tipo_do_item** = <class ‘str’>
-  - **id_solto** = True
-  - **item** = <function \_acordao at 0x7fea7e462de0>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7fea7e462e80>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -715,12 +693,6 @@ Filtros de `STMScraper.movimentacoes()`.
 
 #### *field* id_processo *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], \_ids_do_portal('id_processo', 'listar_processos'), ImpressaoNaIdentidade()]* *[Required]*
 
-* **Constraints:**
-  - **tipo_do_item** = str | None
-  - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
-  - **id_solto** = True
-  - **item** = <function \_celula at 0x7fea7e462980>
-
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
@@ -739,17 +711,9 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
-
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -760,12 +724,6 @@ Base: `RetomadaMixin`
 Filtros de `STMScraper.pautas()`.
 
 #### *field* id_sessao *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], \_ids_do_portal('id_sessao', 'listar_sessoes'), ImpressaoNaIdentidade()]* *[Required]*
-
-* **Constraints:**
-  - **tipo_do_item** = str | None
-  - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
-  - **id_solto** = True
-  - **item** = <function \_celula at 0x7fea7e462980>
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
