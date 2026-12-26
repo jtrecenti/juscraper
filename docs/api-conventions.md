@@ -1303,7 +1303,9 @@ O pip não falha com um extra que não existe mais: `pip install
 'juscraper[stf]'` instala o juscraper sem o Playwright, só com um aviso
 (`WARNING: juscraper 0.7.0 does not provide the extra 'stf'`). A primeira
 chamada que precisa do pacote levanta então `ExtraAusenteError`, com o extra
-a instalar (`pip install 'juscraper[navegador]'`).
+a instalar (`pip install 'juscraper[navegador]'`). Depois da 0.7.0, o
+`navegador` só serve ao STF e ao TJPE: o `auth_govbr()`, o `cjsg` do TSE e do
+TJGO e o `cpopg` do TJMS usam o Chrome já instalado no computador, sem extra.
 
 ### `JusbrScraper.auth_firefox()`: removido, use `auth_govbr()`
 
