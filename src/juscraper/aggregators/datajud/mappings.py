@@ -10,7 +10,7 @@ Estadual), cujo alias e `api_publica_tjdft`.
 
 from collections import defaultdict
 
-from ...common.cnj import TRIBUNAL_DO_SEGMENTO, clean_cnj
+from ...common.cnj import TRIBUNAL_DO_SEGMENTO, clean_cnj, tribunais_do_cnj
 
 
 def alias_do_cnj(numero: str) -> str | None:
@@ -35,17 +35,18 @@ def aliases_da_busca(tribunal: str | None, numero_processo: str | list[str] | No
 
     Com ``tribunal``, o alias dele e todos os ``numero_processo``. Sem ele, os
     CNJs, limpos, agrupados pelo índice dos seus dígitos: ``numero_processo``
-    pode cruzar tribunais, e cada um recebe só os seus. O schema exige
-    ``tribunal`` ou ``numero_processo`` e recusa a sigla ou o número sem alias.
+    pode cruzar tribunais, e cada um recebe só os seus. O da Justiça Federal de
+    Minas (``4.01.38xx``) vai aos índices do TRF6 e do TRF1, que têm cada um o seu
+    registro do processo. O schema exige ``tribunal`` ou ``numero_processo`` e recusa
+    a sigla ou o número sem alias.
     """
     if tribunal:
         return [(TRIBUNAL_TO_ALIAS[tribunal.upper()], numero_processo)]
     processos_por_alias: dict[str, list[str]] = defaultdict(list)
     numeros = [numero_processo] if isinstance(numero_processo, str) else numero_processo or []
     for numero in numeros:
-        alias = alias_do_cnj(numero)
-        if alias is not None:  # o schema garante; a guarda é para o mypy
-            processos_por_alias[alias].append(clean_cnj(numero))
+        for sigla in tribunais_do_cnj(numero):
+            processos_por_alias[TRIBUNAL_TO_ALIAS[sigla]].append(clean_cnj(numero))
     return list(processos_por_alias.items())
 
 

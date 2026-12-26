@@ -719,6 +719,26 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 
 No TJMG, as sentenças e a busca antiga das turmas recursais também continuam no ar quase sem decisões novas. Em 25/12/2026, "dano moral" tinha 71.112 sentenças publicadas em 2016 e 3 em 2025, e a busca antiga das turmas quase não tinha decisões publicadas depois de 2023. As decisões das turmas no PJe, de 2019 a 2026, ficam em outra busca do mesmo portal ([#1335](https://github.com/jtrecenti/juscraper/issues/1335)).
 
+### Processo que mudou de tribunal, com uma cópia parada no antigo
+
+**O que os sistemas fazem.** A Justiça Federal de Minas Gerais era do TRF1 e passou ao TRF6 em agosto de 2022. Os processos mudaram de tribunal e mantiveram o número, que continua dizendo TRF1 (`4.01.38xx`). A consulta do TRF1 ainda mostra a maior parte deles, com as movimentações até a mudança, e não diz que o processo segue em outro lugar. Outros ela não mostra. No DataJud, cada tribunal tem o seu registro do mesmo processo.
+
+**Por que passa despercebido.** Quem procura pelo número vai ao tribunal que ele indica, e o TRF1 responde com um processo que parece completo: classe, partes e movimentações, a última em 2022.
+
+**O efeito na pesquisa.** O processo parece parado há anos, ou não existir. Em 26/12/2026, foram consultados 12 números de Minas nos dois tribunais:
+
+| Situação | Processos |
+| --- | --- |
+| No TRF6 com mais andamento que no TRF1 | 7 |
+| Só no TRF6 | 1 |
+| Nos dois, com o andamento atual no TRF1 | 1 |
+| Só no TRF1 | 2 |
+| Em nenhum dos dois | 1 |
+
+Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 29/04/2026. No DataJud, de 3.739 números de Minas ajuizados em cinco dias e registrados no TRF6, 2.944 (79%) estavam também no TRF1; quem consultava só o índice do TRF1 perdia os outros. Os processos que começaram no segundo grau (`4.01.0000`) e nas turmas recursais não dizem no número de que estado são, e por isso não dá para saber quais foram para o TRF6.
+
+*Fonte:* [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (sondagens de 26/12/2026). `jus.cpopg` e `jus.vinculos` procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.
+
 ### Decisões monocráticas que param numa data
 
 **O que o sistema faz.** No buscador de jurisprudência do eproc do TJSP, as decisões monocráticas do 2º grau param em 13/11/2026. Em 25/12/2026, a busca por "recurso" achava 10.722 monocráticas julgadas de 14/10 a 13/11/2026 e nenhuma de 14/11 a 25/12/2026. Os acórdãos do mesmo grau continuavam entrando: 48.385 no segundo período. Não se sabe se o tribunal deixou de publicá-las ali ou se a carga está atrasada.
