@@ -88,7 +88,7 @@ def test_cpopg_parse_manager_todos_falhando_mostra_as_notas_do_primeiro_erro(tmp
     (tmp_path / "quebrado.html").write_text("<html></html>", encoding="utf-8")
 
     falhar_leitura_em(
-        monkeypatch, esaj_cpopg_parse, "cpopg_parse_single", "quebrado.html",
+        monkeypatch, esaj_cpopg_parse, "linhas_do_html", "quebrado.html",
         erro=lambda _mensagem: com_nota(ValueError("marcação ilegível"), "Os arquivos baixados ficaram em /tmp/x."),
     )
     with pytest.raises(ValueError, match=r"quebrado\.html: ValueError\('marcação ilegível'\) Os arquivos baixados"):

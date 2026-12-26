@@ -181,7 +181,7 @@ def _leitura_do_diretorio(exc: BaseException, request: pytest.FixtureRequest, _m
         return pd.DataFrame({"x": [1]})
 
     try:
-        ler_diretorio(tmp_path, ler, ["x"], endpoint="cjsg")
+        ler_diretorio(tmp_path, ler, lambda lidas: lidas[0], endpoint="cjsg")
     except BaseException as erro:
         if erro is exc:
             return SOBE
