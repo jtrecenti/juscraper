@@ -61,6 +61,7 @@ from tests.tjam._acordao_contract import APELACAO as TJAM_PROCESSO
 from tests.tjam._acordao_contract import JULGAMENTO as TJAM_JULGAMENTO
 from tests.tjba import _acordao_contract as tjba_acordao
 from tests.tjgo import _acordao_contract as tjgo_acordao
+from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES as TAMANHO_TJGO
 from tests.tjgo._helpers import responder as tjgo_responder
 from tests.tjmg import _acordao_contract as tjmg_acordao
 from tests.tjmg import _decisoes_contract as tjmg_decisoes
@@ -332,7 +333,9 @@ def _tjgo(mocker) -> Chamada:
     """O token sai de um Chrome falso: com a pasta completa, a busca não abre nem o Chrome."""
     trocar_o_chrome_dos_tokens(mocker)
     tjgo_responder("results_normal_page_01.html", "results_normal_page_02.html")
-    return lambda pasta: jus.scraper("tjgo", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
+    return lambda pasta: jus.scraper("tjgo", sleep_time=0).cjsg(
+        "dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_TJGO, retomada=pasta
+    )
 
 
 def _tjrj(_mocker) -> Chamada:
