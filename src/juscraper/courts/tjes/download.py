@@ -62,6 +62,14 @@ def _clausula_do_filtro(campo: str, valor: str) -> str:
     return f"{campo}:({formas})^=0"
 
 
+def _periodo(inp: InputCJSGTJES | InputCJPGTJES) -> dict[str, str | None]:
+    """O único intervalo de datas do TJES, sobre o ``dt_juntada``, no nome de cada método (``FILTRO_DE_DATA``)."""
+    return {
+        parametro: getattr(inp, f"{inp.FILTRO_DE_DATA}_{lado}")
+        for parametro, lado in (("dataIni", "inicio"), ("dataFim", "fim"))
+    }
+
+
 def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> str:
     """Monta a ``q``: o termo, com os filtros do core juntados por AND.
 
@@ -85,7 +93,7 @@ def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> str:
     # "dano moral AND x" como "moral E x": em 20/12/2026, "dano moral" no pje2g
     # com as datas de 2024 deu 6.634, e "(dano moral)", 11.415. O termo vai entre
     # parênteses sempre que algo se junta a ele.
-    if clausulas or inp.data_julgamento_inicio or inp.data_julgamento_fim:
+    if clausulas or any(_periodo(inp).values()):
         pesquisa = f"({pesquisa})"
     return " AND ".join([pesquisa, *clausulas])
 
@@ -93,7 +101,7 @@ def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> str:
 def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) -> dict[str, Any]:
     """A query string da busca, na ordem da URL, com a ``pagina`` 1-based e o ``core`` consultado.
 
-    As datas de julgamento já vêm no formato do backend.
+    As datas já vêm no formato do backend.
     """
     params = {
         "core": core,
@@ -101,11 +109,7 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
         "page": pagina,
         "per_page": inp.tamanho_pagina,
     }
-    # O TJES só tem um intervalo de datas: dataIni/dataFim, sobre o dt_juntada.
-    if inp.data_julgamento_inicio:
-        params["dataIni"] = inp.data_julgamento_inicio
-    if inp.data_julgamento_fim:
-        params["dataFim"] = inp.data_julgamento_fim
+    params |= {nome: data for nome, data in _periodo(inp).items() if data}
     if inp.ordenacao:
         params["sort"] = inp.ordenacao
     return params

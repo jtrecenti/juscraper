@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import AfterValidator, Field, model_validator
 
@@ -23,7 +23,6 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
     TabelaDeEntrada,
-    UmaDataSoMixin,
 )
 from ...schemas.cjsg import Instancia, exigir_algum_criterio, informado
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
@@ -185,8 +184,10 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     instancia: Instancia | None = None
 
 
-class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):
-    """Filtros de :meth:`TJMGScraper.cjpg`; as duas datas filtram a publicação, a única que o portal filtra."""
+class InputCJPGTJMG(SearchBase, DataPublicacaoMixin, RetomadaMixin):
+    """Filtros de :meth:`TJMGScraper.cjpg`; a data é a da publicação, a única que o portal filtra."""
+
+    FILTRO_DE_DATA: ClassVar[str] = "data_publicacao"
 
     modo_busca: ModoBusca = Field(
         default="todas", description="``todas`` as palavras, ``qualquer`` uma delas ou a ``frase`` exata."

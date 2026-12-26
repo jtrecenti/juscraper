@@ -448,8 +448,8 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     pesquisa: str,
     *,
     paginas: int | np.integer | list | range | None = None,
-    data_julgamento_inicio: str | date | None = None,
-    data_julgamento_fim: str | date | None = None,
+    data_inicio: str | date | None = None,
+    data_fim: str | date | None = None,
     retomada: str | Path | None = None,
 ) -> pd.DataFrame:
     """Busca sentenças de primeiro grau em vários tribunais e junta os resultados numa tabela.
@@ -474,12 +474,12 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             O eSAJ (TJSP e TJMS) recusa a busca sem termo e sem data.
         paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
             página tem tamanho diferente em cada portal.
-        data_julgamento_inicio: Início do período. Cada portal o aplica à
-            data que tem: a da sentença no TJTO e no eproc do TJSP, a da
+        data_inicio: Início do período. O nome não diz de que data porque
+            cada portal filtra a que tem: a do julgamento no TJTO, a da
             juntada no TJES, a da publicação no TJMG e a da disponibilização
-            no eSAJ, cujos avisos citam ``data_disponibilizacao_*``, o nome
-            do filtro no ``cjpg`` dele.
-        data_julgamento_fim: Fim do período.
+            no eSAJ (TJSP e TJMS). Os avisos de cada tribunal citam o nome do
+            filtro no ``cjpg`` dele, como ``data_disponibilizacao_inicio``.
+        data_fim: Fim do período.
         retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
             com a sigla dele (``<retomada>/tjsp``).
 
@@ -504,7 +504,7 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     Examples: Exemplo
         >>> import juscraper as jus
         >>> df = jus.cjpg(["tjsp", "tjes", "tjto"], "dano moral",
-        ...               data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/01/2025")
+        ...               data_inicio="01/01/2025", data_fim="31/01/2025")
         >>> df = jus.cjpg("todos", "dano moral", paginas=1)
     """
     return _em_varios(
@@ -513,8 +513,8 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         pesquisa,
         retomada,
         paginas=paginas,
-        data_julgamento_inicio=data_julgamento_inicio,
-        data_julgamento_fim=data_julgamento_fim,
+        data_inicio=data_inicio,
+        data_fim=data_fim,
     )
 
 

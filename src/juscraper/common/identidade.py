@@ -178,6 +178,11 @@ CAMPOS_RENOMEADOS: Mapping[tuple[str, str], Mapping[str, str]] = {
         }
         for tribunal in ("TJSP", "TJMS")
     },
+    # O do cjpg do TJES, que sempre foi o da juntada.
+    ("TJES", "cjpg"): {
+        "data_julgamento_inicio": "data_juntada_inicio",
+        "data_julgamento_fim": "data_juntada_fim",
+    },
 }
 
 

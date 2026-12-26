@@ -77,8 +77,8 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
         paginas=1,
         tamanho_pagina=5,
         busca_exata=True,
-        data_julgamento_inicio="2024-01-01",
-        data_julgamento_fim="2024-03-31",
+        data_juntada_inicio="2024-01-01",
+        data_juntada_fim="2024-03-31",
         relator="ALCENIR JOSE DEMO",
         orgao_julgador="Juízo de Direito do 1º Juizado Especial Cível, Criminal e da Fazenda Pública de São Mateus",
         classe="Procedimento do Juizado Especial Cível",
@@ -218,7 +218,7 @@ def test_cjsg_ordenacao_de_outro_core_falha_antes_da_rede():
 
 @responses.activate
 def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(mocker):
-    """Só ``data_julgamento_inicio`` → backend recebe ``dataFim=hoje`` em ISO."""
+    """Só ``data_juntada_inicio`` → backend recebe ``dataFim=hoje`` em ISO."""
     mocker.patch("time.sleep")
     hoje_iso = datetime.now().astimezone().strftime("%Y-%m-%d")  # o "hoje" local, como em utils/params.py
     _add_page(
@@ -230,10 +230,10 @@ def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(mocker):
         data_fim=hoje_iso,
     )
 
-    with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
+    with pytest.warns(UserWarning, match=r"data_juntada_fim"):
         df = jus.scraper("tjes").cjpg(
             "dano moral", paginas=1,
-            data_julgamento_inicio="2024-01-01",
+            data_juntada_inicio="2024-01-01",
             tamanho_pagina=TAMANHO_DOS_SAMPLES,
         )
 
@@ -242,7 +242,7 @@ def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(mocker):
 
 @responses.activate
 def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
-    """Só ``data_julgamento_fim`` → backend recebe ``dataIni=1990-01-01``."""
+    """Só ``data_juntada_fim`` → backend recebe ``dataIni=1990-01-01``."""
     mocker.patch("time.sleep")
     _add_page(
         "dano moral",
@@ -256,20 +256,22 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
     with pytest.warns(UserWarning, match=r"1990-01-01"):
         df = jus.scraper("tjes").cjpg(
             "dano moral", paginas=1,
-            data_julgamento_fim="2024-12-31",
+            data_juntada_fim="2024-12-31",
             tamanho_pagina=TAMANHO_DOS_SAMPLES,
         )
 
     assert isinstance(df, pd.DataFrame)
 
 
-@pytest.mark.parametrize(("metodo", "core"), [("cjsg", "pje2g"), ("cjpg", "pje1g")])
+@pytest.mark.parametrize(
+    ("metodo", "core", "data"), [("cjsg", "pje2g", "data_julgamento"), ("cjpg", "pje1g", "data_juntada")]
+)
 @responses.activate
-def test_datas_brasileiras_chegam_em_iso_ao_solr(metodo, core):
+def test_datas_brasileiras_chegam_em_iso_ao_solr(metodo, core, data):
     _add_page("dano moral", 1, f"{metodo}/no_results.json", core=core, data_inicio="2024-01-01", data_fim="2024-03-31")
     df = getattr(jus.scraper("tjes", sleep_time=0), metodo)(
-        "dano moral", paginas=1, data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/03/2024",
-        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+        "dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES,
+        **{f"{data}_inicio": "01/01/2024", f"{data}_fim": "31/03/2024"},
     )
     assert isinstance(df, pd.DataFrame)
 
