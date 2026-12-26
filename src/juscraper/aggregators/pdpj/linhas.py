@@ -13,7 +13,13 @@ from typing import Any
 from juscraper.common.sob_demanda import pd
 
 from ...common.celula import celula_vazia, texto_da_celula
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, falhas_de_documentos, linha_com_colunas
+from ...core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVO_NAO_ENCONTRADO,
+    falhas_de_documentos,
+    linha_com_colunas,
+    nao_encontrado_pelo_status,
+)
 from ...core.tabelas import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
 
@@ -107,10 +113,7 @@ def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataF
 
 def tabela_da_pasta(lida: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
     """A tabela da pasta da retomada; o processo ausente que a 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
-    df = na_ordem_das_colunas(lida, colunas)
-    if "status_consulta" in df.columns:
-        df.loc[df["status_consulta"] == _STATUS_NAO_ENCONTRADO, COLUNA_MOTIVO_FALHA] = MOTIVO_NAO_ENCONTRADO
-    return df
+    return nao_encontrado_pelo_status(na_ordem_das_colunas(lida, colunas), _STATUS_NAO_ENCONTRADO)
 
 
 def _processo_do_documento(linha: Mapping[str, Any]) -> object:
@@ -161,9 +164,9 @@ def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
     for _, linha in base_df.iterrows():
         cnj = linha.get("processo")
-        detalhes = linha.get("detalhes") or {}
-        if not isinstance(detalhes, dict):
+        if coluna_que_falta(linha):
             continue
+        detalhes = linha["detalhes"]
         for document in _iter_documents(detalhes):
             row = _document_to_row(document, cnj, detalhes.get("numeroProcesso"))
             if row is not None:
@@ -171,7 +174,7 @@ def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:
     return tabela(rows, COLUNAS_DOCUMENTO)
 
 
-def coluna_que_falta(linha: Mapping[str, Any]) -> str | None:
+def coluna_que_falta(linha: Mapping[str, Any] | pd.Series) -> str | None:
     """A coluna sem a qual :func:`documentos_da_base` pula a linha do ``cpopg``; ``None`` na linha que serve."""
     return None if isinstance(linha.get("detalhes"), dict) else "detalhes"
 

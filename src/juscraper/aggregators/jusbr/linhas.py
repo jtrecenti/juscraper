@@ -14,7 +14,12 @@ from juscraper.common.sob_demanda import pd
 from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj, cnj_formatado
 from ...common.texto import clean_document_text
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, falhas_de_documentos
+from ...core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVO_NAO_ENCONTRADO,
+    falhas_de_documentos,
+    nao_encontrado_pelo_status,
+)
 from .parse import documentos_do_detalhe, uuid_do_documento
 
 logger = logging.getLogger(__name__)
@@ -67,10 +72,7 @@ def tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
 
 def tabela_cpopg_da_pasta(lida: pd.DataFrame) -> pd.DataFrame:
     """A tabela da pasta da retomada; o processo ausente que a 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
-    df = tabela_cpopg(lida)
-    if 'status_consulta' in df.columns:
-        df.loc[df['status_consulta'] == _STATUS_NAO_ENCONTRADO, COLUNA_MOTIVO_FALHA] = MOTIVO_NAO_ENCONTRADO
-    return df
+    return nao_encontrado_pelo_status(tabela_cpopg(lida), _STATUS_NAO_ENCONTRADO)
 
 
 def tabela_documentos(rows: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
@@ -109,7 +111,7 @@ def linha_documento(
     }
 
 
-def coluna_que_falta(linha: Mapping[str, Any]) -> str | None:
+def coluna_que_falta(linha: Mapping[str, Any] | pd.Series) -> str | None:
     """A coluna sem a qual ``download_documents`` pula a linha de ``base_df``; ``None`` na linha que serve."""
     if not texto_da_celula(linha.get('numeroProcesso')):
         return 'numeroProcesso'
@@ -149,20 +151,12 @@ def documentos_da_linha(
     processo em toda a tabela (``baixados``, pelo número limpo).
     """
     numero_processo = texto_da_celula(row.get('numeroProcesso'))
-    if not numero_processo:
-        logger.warning(
-            "Linha %s (CNJ: %s) sem 'numeroProcesso' para download de documentos", index, row.get('processo'),
-        )
+    coluna = coluna_que_falta(row)
+    if coluna or not numero_processo:
+        logger.info("Linha %s de base_df sem '%s' utilizável: pulada.", index, coluna)
         return '', []
-    detalhes = row.get('detalhes')
-    if not isinstance(detalhes, dict):
-        logger.warning(
-            "Campo 'detalhes' não é um dicionário para o processo %s (linha %s). Tipo: %s. Pulando documentos.",
-            numero_processo, index, type(detalhes).__name__,
-        )
-        return numero_processo, []
     documentos: list[dict[str, Any]] = []
-    for metadado in documentos_do_detalhe(detalhes, numero_processo):
+    for metadado in documentos_do_detalhe(row['detalhes'], numero_processo):
         if uuid_do_documento(metadado):
             documentos.append(metadado)
         else:

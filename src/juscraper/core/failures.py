@@ -477,6 +477,16 @@ def avisar_falhas(
     )
 
 
+def nao_encontrado_pelo_status(df: pd.DataFrame, status: str) -> pd.DataFrame:
+    """``df`` com ``nao_encontrado`` nas linhas de ``status_consulta`` igual a ``status``.
+
+    É a leitura da pasta de ``retomada`` da 0.7.0, que gravou o processo ausente sem motivo.
+    """
+    if "status_consulta" in df.columns:
+        df.loc[df["status_consulta"] == status, COLUNA_MOTIVO_FALHA] = MOTIVO_NAO_ENCONTRADO
+    return df
+
+
 def avisar_linhas_puladas(
     base_df: pd.DataFrame, coluna_que_falta: Callable[[Mapping[str, Any]], str | None], metodo: str,
 ) -> None:
