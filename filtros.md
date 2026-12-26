@@ -420,9 +420,9 @@ Filtros de `InputCJSGTJRJ`, passados por `**kwargs`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
 * `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
-* `ano_inicio` (`str | int | None`, padrão `None`). Ano de julgamento, o único filtro de data do portal. Sem valor, o mais recente que o formulário da origem oferece (o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998); só com `ano_fim`, o mais antigo da origem.
-* `ano_fim` (`str | int | None`, padrão `None`). Ano de julgamento; sem valor, o mais recente da origem.
-* `competencia` (`Literal["1", "2", "3"] | Literal[1, 2, 3] | None`, padrão `None`). `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
+* `ano_inicio` (`str | int | None`, padrão `None`). Primeiro ano de julgamento, o único filtro de data do portal. Sem valor, o mais antigo que o formulário da origem oferece (1975): sem `ano_inicio` nem `ano_fim`, a busca é em todos os anos.
+* `ano_fim` (`str | int | None`, padrão `None`). Último ano de julgamento. Sem valor, o mais recente da origem (o corrente, ou 1998 nos Tribunais de Alçada).
+* `competencia` (`Literal["1", "2", "3"] | Literal[1, 2, 3] | None`, padrão `None`). `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, todas as da origem, uma busca para cada; o Conselho da Magistratura não tem competência.
 * `origem` (`Literal["1", "2", "3", "4", "5"] | Literal[1, 2, 3, 4, 5] | None`, padrão `None`). Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 * `tipo_acordao` (`bool`, padrão `True`). Inclui os acórdãos. `False` com `tipo_monocratica=False` levanta `ValidationError`.
 * `tipo_monocratica` (`bool`, padrão `True`). Inclui as decisões monocráticas. `False` com `tipo_acordao=False` levanta `ValidationError`.

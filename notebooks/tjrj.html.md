@@ -19,7 +19,12 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(40, 15)
+```
+
+```myst-ansi
+Baixando páginas TJRJ: 100%|██████████| 2/2 [00:01<00:00,  1.18it/s]
+Baixando páginas TJRJ: 100%|██████████| 2/2 [00:01<00:00,  1.20it/s]
 ```
 
 ## Colunas disponíveis
@@ -51,6 +56,6 @@ df_raw.head(3)
 ```
 
 ```myst-ansi
-<class 'list'> 1
+<class 'list'> 2
 Total de documentos na base: 78523
 ```

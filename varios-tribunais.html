@@ -681,7 +681,7 @@
 <td><p>Na ementa</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJRJ</p></td>
-<td><p>Acórdãos e monocráticas, da 2ª instância e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>), uma busca para cada, <strong>só do ano corrente</strong> (<code class="docutils literal notranslate"><span class="pre">ano_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">ano_fim</span></code>)</p></td>
+<td><p>Acórdãos e monocráticas, da 2ª instância e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>), de todas as competências (<code class="docutils literal notranslate"><span class="pre">competencia</span></code>) e de todos os anos (<code class="docutils literal notranslate"><span class="pre">ano_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">ano_fim</span></code>); <code class="docutils literal notranslate"><span class="pre">paginas</span></code> vale para cada instância e competência</p></td>
 <td><p>10</p></td>
 <td><p>Sem regra documentada</p></td>
 </tr>
@@ -733,7 +733,7 @@
 </tbody>
 </table>
 </div>
-<p>Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, outro ano no TJRJ), use o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dele com o filtro próprio, descrito na página do tribunal e em <a class="reference internal" href="filtros.html"><span class="std std-doc">Filtros</span></a>, e junte a tabela com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
+<p>Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, só alguns anos no TJRJ), use o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dele com o filtro próprio, descrito na página do tribunal e em <a class="reference internal" href="filtros.html"><span class="std std-doc">Filtros</span></a>, e junte a tabela com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
 <section id="tribunais-que-abrem-o-chrome">
 <h3>Tribunais que abrem o Chrome<a class="headerlink" href="#tribunais-que-abrem-o-chrome" title="Link para este cabeçalho">¶</a></h3>
 <p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de tela (ver <a class="reference internal" href="setup.html"><span class="std std-doc">Instalação</span></a>). <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.</p>

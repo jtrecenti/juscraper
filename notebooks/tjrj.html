@@ -486,7 +486,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 10)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 15)
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRJ: 100%|██████████| 2/2 [00:01&lt;00:00,  1.18it/s]
+Baixando páginas TJRJ: 100%|██████████| 2/2 [00:01&lt;00:00,  1.20it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -510,6 +514,7 @@
       <th>cod_documento</th>
       <th>processo</th>
       <th>numero_antigo</th>
+      <th>competencia</th>
       <th>classe</th>
       <th>tipo_documento</th>
       <th>orgao_julgador</th>
@@ -517,6 +522,10 @@
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>ementa</th>
+      <th>arq_ged</th>
+      <th>segredo_justica</th>
+      <th>instancia</th>
+      <th>decisoes</th>
     </tr>
   </thead>
   <tbody>
@@ -525,39 +534,54 @@
       <td>5424661</td>
       <td>0102877-76.2024.8.19.0000</td>
       <td>2024002151230</td>
+      <td>Cível</td>
       <td>AGRAVO DE INSTRUMENTO</td>
       <td>Decisão monocrática</td>
       <td>PRIMEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 8ª ...</td>
       <td>Des(a). AUGUSTO ALVES MOREIRA JUNIOR</td>
       <td>2024-12-21</td>
-      <td>None</td>
+      <td>2025-01-09</td>
       <td>AGRAVO DE INSTRUMENTO. DECISÃO PROFERIDA SOB A...</td>
+      <td>00045E578F122AC9E2ECEEB690FB226B5F50C51819294406</td>
+      <td>False</td>
+      <td>segundo_grau</td>
+      <td>[{'cod_documento': 5424661, 'tipo_documento': ...</td>
     </tr>
     <tr>
       <th>1</th>
       <td>5424485</td>
       <td>0015762-90.2020.8.19.0021</td>
       <td>2024001136411</td>
+      <td>Cível</td>
       <td>APELAÇÃO</td>
       <td>Decisão monocrática</td>
       <td>TERCEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 18ª...</td>
       <td>Des(a). LUIZ FERNANDO DE ANDRADE PINTO</td>
       <td>2024-12-21</td>
-      <td>None</td>
+      <td>2025-01-09</td>
       <td>APELAÇÃO CÍVEL. CONSUMIDOR. CONSUMO DE ENERGIA...</td>
+      <td>0004CE6B49BE3ED564D1B8CA76E07A22D19CC51819281747</td>
+      <td>False</td>
+      <td>segundo_grau</td>
+      <td>[{'cod_documento': 5424485, 'tipo_documento': ...</td>
     </tr>
     <tr>
       <th>2</th>
       <td>5424488</td>
       <td>0823838-32.2022.8.19.0205</td>
       <td>2024001135342</td>
+      <td>Cível</td>
       <td>APELAÇÃO</td>
       <td>Decisão monocrática</td>
       <td>TERCEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 18ª...</td>
       <td>Des(a). LUIZ FERNANDO DE ANDRADE PINTO</td>
       <td>2024-12-28</td>
-      <td>None</td>
+      <td>2025-01-09</td>
       <td>APELAÇÃO CÍVEL. RELAÇÃO DE CONSUMO. TRANSAÇÕES...</td>
+      <td>0004807134F8B6CCB0B05D7991CE1DD0C97CC5181B1F4B0C</td>
+      <td>False</td>
+      <td>segundo_grau</td>
+      <td>[{'cod_documento': 5424488, 'tipo_documento': ...</td>
     </tr>
   </tbody>
 </table>
@@ -576,13 +600,18 @@
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>['cod_documento',
  'processo',
  'numero_antigo',
+ 'competencia',
  'classe',
  'tipo_documento',
  'orgao_julgador',
  'relator',
  'data_julgamento',
  'data_publicacao',
- 'ementa']
+ 'ementa',
+ 'arq_ged',
+ 'segredo_justica',
+ 'instancia',
+ 'decisoes']
 </pre></div>
 </div>
 </div>
@@ -617,7 +646,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;class 'list'&gt; 1
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;class 'list'&gt; 2
 Total de documentos na base: 78523
 </pre></div>
 </div>
@@ -642,6 +671,7 @@ Total de documentos na base: 78523
       <th>cod_documento</th>
       <th>processo</th>
       <th>numero_antigo</th>
+      <th>competencia</th>
       <th>classe</th>
       <th>tipo_documento</th>
       <th>orgao_julgador</th>
@@ -649,6 +679,10 @@ Total de documentos na base: 78523
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>ementa</th>
+      <th>arq_ged</th>
+      <th>segredo_justica</th>
+      <th>instancia</th>
+      <th>decisoes</th>
     </tr>
   </thead>
   <tbody>
@@ -657,39 +691,54 @@ Total de documentos na base: 78523
       <td>5424661</td>
       <td>0102877-76.2024.8.19.0000</td>
       <td>2024002151230</td>
+      <td>Cível</td>
       <td>AGRAVO DE INSTRUMENTO</td>
       <td>Decisão monocrática</td>
       <td>PRIMEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 8ª ...</td>
       <td>Des(a). AUGUSTO ALVES MOREIRA JUNIOR</td>
       <td>2024-12-21</td>
-      <td>None</td>
+      <td>2025-01-09</td>
       <td>AGRAVO DE INSTRUMENTO. DECISÃO PROFERIDA SOB A...</td>
+      <td>00045E578F122AC9E2ECEEB690FB226B5F50C51819294406</td>
+      <td>False</td>
+      <td>segundo_grau</td>
+      <td>[{'cod_documento': 5424661, 'tipo_documento': ...</td>
     </tr>
     <tr>
       <th>1</th>
       <td>5424485</td>
       <td>0015762-90.2020.8.19.0021</td>
       <td>2024001136411</td>
+      <td>Cível</td>
       <td>APELAÇÃO</td>
       <td>Decisão monocrática</td>
       <td>TERCEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 18ª...</td>
       <td>Des(a). LUIZ FERNANDO DE ANDRADE PINTO</td>
       <td>2024-12-21</td>
-      <td>None</td>
+      <td>2025-01-09</td>
       <td>APELAÇÃO CÍVEL. CONSUMIDOR. CONSUMO DE ENERGIA...</td>
+      <td>0004CE6B49BE3ED564D1B8CA76E07A22D19CC51819281747</td>
+      <td>False</td>
+      <td>segundo_grau</td>
+      <td>[{'cod_documento': 5424485, 'tipo_documento': ...</td>
     </tr>
     <tr>
       <th>2</th>
       <td>5424488</td>
       <td>0823838-32.2022.8.19.0205</td>
       <td>2024001135342</td>
+      <td>Cível</td>
       <td>APELAÇÃO</td>
       <td>Decisão monocrática</td>
       <td>TERCEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 18ª...</td>
       <td>Des(a). LUIZ FERNANDO DE ANDRADE PINTO</td>
       <td>2024-12-28</td>
-      <td>None</td>
+      <td>2025-01-09</td>
       <td>APELAÇÃO CÍVEL. RELAÇÃO DE CONSUMO. TRANSAÇÕES...</td>
+      <td>0004807134F8B6CCB0B05D7991CE1DD0C97CC5181B1F4B0C</td>
+      <td>False</td>
+      <td>segundo_grau</td>
+      <td>[{'cod_documento': 5424488, 'tipo_documento': ...</td>
     </tr>
   </tbody>
 </table>

@@ -74,14 +74,22 @@ instância e outra na Turma Recursal, e a tabela traz primeiro as linhas
 de uma, e depois as da outra. `turmas_recursais=False` economiza a
 segunda. O órgão ou o magistrado que só uma delas tem dá zero na outra.
 
+Sem `competencia`, faz uma busca para cada uma (a cível, a criminal
+e, na Turma Recursal, a fazendária), e sem ano, em todos os anos. O
+portal só entrega as 1.999 primeiras páginas de uma busca, 10
+processos em cada: a que passa disso, sem `paginas`, é dividida por
+ano, com um `UserWarning` que diz o tamanho da coleta, e o ano que
+sozinho passa disso vem até a página 1.999, com outro aviso. Um termo
+amplo em todos os anos leva horas ou dias: restrinja os anos ou use
+`retomada`.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas, até a 1.999, a
-    última que o portal entrega. Valem para cada busca:
-    `paginas=1` traz a primeira da 2ª instância e a da Turma
-    Recursal. Elas andam pelas decisões
-    encontradas, e não pelos processos: um processo pode estar em
-    mais de uma (na tabela, sai uma vez), e a busca pode ter mais
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based de cada busca (instância e competência),
+    das decisões mais recentes às mais antigas; `None` baixa
+    todas. A última que o portal entrega é a 1.999. Elas andam
+    pelas decisões encontradas, e não pelos processos: um
+    processo pode estar em mais de uma (na tabela, sai uma vez), e a busca pode ter mais
     páginas que o total dividido por 10.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjrj) de `InputCJSGTJRJ`.
 * **Levanta:**
@@ -100,8 +108,10 @@ segunda. O órgão ou o magistrado que só uma delas tem dá zero na outra.
 * **Retorna:**
   Uma linha por processo, com a primeira decisão dele;
   : `instancia` diz de quem é (`"segundo_grau"` ou
-    `"turma_recursal"`);
-    `cod_documento` é a chave dela no portal, e
+    `"turma_recursal"`), `competencia`, a busca que a trouxe
+    (`"Cível"`, `"Criminal"` ou `"Fazendária"`; `None` no
+    Conselho da Magistratura),
+    `cod_documento`, a chave da decisão no portal, e
     `numero_antigo`, o número anterior ao CNJ. `ementa` não é o
     texto inteiro, que [`baixar_acordaos()`](#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) baixa em PDF pela
     coluna `arq_ged`. Ela vem vazia em segredo de justiça
@@ -282,18 +292,18 @@ Filtros de `TJRJScraper.cjsg()`.
 
 #### *field* ano_inicio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Ano de julgamento, o único filtro de data do portal. Sem valor, o mais recente que o formulário da origem oferece (o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998); só com `ano_fim`, o mais antigo da origem.
+Primeiro ano de julgamento, o único filtro de data do portal. Sem valor, o mais antigo que o formulário da origem oferece (1975): sem `ano_inicio` nem `ano_fim`, a busca é em todos os anos.
 
 #### *field* ano_fim *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Ano de julgamento; sem valor, o mais recente da origem.
+Último ano de julgamento. Sem valor, o mais recente da origem (o corrente, ou 1998 nos Tribunais de Alçada).
 
 #### *field* competencia *: Annotated[Competencia | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_int_vira_texto, json_schema_input_type=Competencia | CompetenciaInt | [None](https://docs.python.org/3/builtins/constants.html#None))]* *= None*
 
-`1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
+`1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, todas as da origem, uma busca para cada; o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7fa2d47d85e0>
+  - **func** = <function \_int_vira_texto at 0x7fc89c1c8ae0>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
 #### *field* origem *: Annotated[Origem | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt | [None](https://docs.python.org/3/builtins/constants.html#None))]* *= None*
@@ -301,7 +311,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7fa2d47d85e0>
+  - **func** = <function \_int_vira_texto at 0x7fc89c1c8ae0>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5], NoneType]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
