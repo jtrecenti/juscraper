@@ -171,7 +171,7 @@ def test_divisao_sem_data_inicial_comeca_no_piso(mocker):
 def test_falha_depois_da_divisao_devolve_as_comunicacoes_ja_baixadas(mocker):
     """A janela mais antiga falha: o ``ColetaParcialError`` traz, como DataFrame, as 10 da mais recente."""
     dormir = mocker.patch("time.sleep")
-    filtros: dict[str, Any] = {"pesquisa": "resolucao", "pagina": 1, "itens_por_pagina": 100}
+    filtros: dict[str, Any] = {"pesquisa": "resolucao", "pagina": 1, "itens_por_pagina": 1000}
     _add_page(
         "results_normal_page_01.json",
         data_disponibilizacao_inicio="2024-06-03",

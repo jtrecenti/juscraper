@@ -43,7 +43,7 @@ def _add_janela(sample: str, inicio: str, fim: str) -> None:
         f"listar_comunicacoes/{sample}",
         pesquisa="resolucao",
         pagina=1,
-        itens_por_pagina=100,
+        itens_por_pagina=1000,
         data_disponibilizacao_inicio=inicio,
         data_disponibilizacao_fim=fim,
     )

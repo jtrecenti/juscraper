@@ -24,7 +24,8 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 7. **Compatibilidade.** Funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preserve nomes canônicos e aliases deprecados; alterar, deprecar ou remover segue a Política de deprecação.
 9. **Changelog.** Ver Changelog.
-10. **Idioma.** Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
+10. **Menos pedidos aos portais.** Todo raspador manda, no padrão, o menor número de pedidos que ainda traga o resultado completo (ver Pedidos aos portais).
+11. **Idioma.** Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
 
 ## Testes e CI
 
@@ -99,6 +100,21 @@ A perna `site (Sphinx)` do CI gera o site com `-W`, e qualquer aviso (link quebr
 O PR que descobre, mede ou contorna comportamento de portal que entrega dado incompleto, trocado ou fora do filtro sem erro acrescenta o caso a `docs/condutas-dos-sistemas.md` (ou atualiza o existente): o que o sistema faz, por que passa despercebido, o efeito na pesquisa, números com data da medição e link para a issue ou o PR; o que o juscraper faz cabe numa frase no fim. Conduta que muda ou some ganha a data da mudança. Defeito só do juscraper fica de fora. O leitor não programa: termo técnico só com explicação.
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
+
+## Pedidos aos portais
+
+O padrão de cada método é o econômico, sem depender de o usuário ajustar. Ao escrever ou revisar uma coleta:
+
+- [ ] a página é a maior que o portal serve com folga, medida ao vivo (tempo e peso na busca de texto mais pesado, contra o timeout), com a página 2 conferida contra a 1;
+- [ ] nada que já veio é pedido de novo: lista de opções, página 1, arquivo baixado, coleta retomada, item repetido na entrada;
+- [ ] um pedido por lista no lugar de um por item, quando a resposta da lista já traz o dado;
+- [ ] a coleta para quando o total está completo, sem um último pedido só para descobrir que acabou;
+- [ ] o ritmo do portal continua valendo: menos pedidos não autoriza pedidos em paralelo nem sem pausa, e não pode custar dado perdido nem página tão pesada que falhe e seja repetida;
+- [ ] um teste conta os pedidos onde o número é o ponto (`tests/test_tamanho_da_pagina_contract.py`, para o tamanho da página). A página dos samples pode ser menor que a do raspador: o teste passa `tamanho_pagina`, ou, onde o tamanho é fixo, o fixture `paginas_dos_samples` o ajusta.
+
+O tamanho fixo de página, sem parâmetro no schema, entra na identidade da pasta de `retomada` (`_opcoes_da_pasta`), e mudá-lo pede a entrada em `CAMPOS_ACRESCENTADOS` com o tamanho antigo: a pasta começada com outro tamanho pularia itens.
+
+Os tamanhos medidos e as economias estudadas e descartadas, com o motivo, ficam em `docs/pedidos-aos-portais.md`. Antes de propor uma, confira ali; ao medir ou descartar outra, acrescente.
 
 ## Datas na saída
 

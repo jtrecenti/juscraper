@@ -51,7 +51,7 @@ def parar_em(condicao, mensagem="stop"):
 
 @responses.activate
 def test_interrupcao_e_retomada_sem_repetir_paginas(stf, tmp_path):
-    """A falha na página 2 guarda a 1; a retomada pede só a contagem e o que falta; igual à coleta sem retomada."""
+    """A falha na página 2 guarda a 1; a retomada pede só o que falta; igual à coleta sem retomada."""
     source = Source(make_rows(6)).install()
     sem_retomada = stf.listar_decisoes(tamanho_pagina=2)
 
@@ -68,7 +68,7 @@ def test_interrupcao_e_retomada_sem_repetir_paginas(stf, tmp_path):
     pd.testing.assert_frame_equal(df, sem_retomada)
     assert [body["from"] for body in data_payloads(source)] == [2, 4]
     assert all(body["sort"] == [{"id": "asc"}] for body in data_payloads(source))
-    assert len(source.payloads) == 4  # a contagem antes e depois da janela
+    assert source.payloads == data_payloads(source)  # o total vem das páginas, sem pedido só de contagem
     assert b"secret-test-token" not in b"".join(p.read_bytes() for p in tmp_path.rglob("*") if p.is_file())
 
     source.payloads.clear()
@@ -100,7 +100,7 @@ def test_contagem_que_muda_recomeca_a_janela_na_retomada_com_aviso(stf, tmp_path
 
     assert df.id.tolist() == [row["id"] for row in source.rows]
     assert antigo not in set(df.id)
-    assert [body["from"] for body in data_payloads(source)] == [0, 2]
+    assert [body["from"] for body in data_payloads(source)] == [2, 0]  # a que faltava abre a janela, uma vez só
 
     source.payloads.clear()
     pd.testing.assert_frame_equal(stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path), df)
@@ -230,7 +230,7 @@ def test_janela_concluida_e_filhas_gravadas_nao_sao_pedidas_de_novo(stf, tmp_pat
     source = Source(make_rows(4)).install()
     sem_retomada = stf.listar_decisoes()
 
-    source.before = parar_em(lambda body: body["size"] and "02011988" in json.dumps(body["query"]))
+    source.before = parar_em(lambda body: '"from": "02011988"' in json.dumps(body["query"]))
     with pytest.raises(ColetaParcialError):
         stf.listar_decisoes(retomada=tmp_path)
     assert _concluidas(tmp_path) == ["1988-01-01_1988-01-01"]
@@ -240,7 +240,7 @@ def test_janela_concluida_e_filhas_gravadas_nao_sao_pedidas_de_novo(stf, tmp_pat
     df = stf.listar_decisoes(retomada=tmp_path)
 
     pd.testing.assert_frame_equal(df, sem_retomada)
-    assert all("01011988" not in json.dumps(body["query"]) for body in data_payloads(source))
+    assert all('"lte": "01011988"' not in json.dumps(body["query"]) for body in data_payloads(source))
     assert not any("collection_bounds" in body["aggs"] for body in source.payloads)
     assert _filhas(tmp_path) == [
         ["1988-01-01_1988-01-02", "sem_data"],
@@ -278,7 +278,7 @@ def test_total_da_janela_partida_que_muda_entre_sessoes_avisa_e_segue(stf, tmp_p
     """O total de uma janela partida numa sessão anterior que muda na conferência final avisa (regra única)."""
     monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
     source = Source(make_rows(4)).install()
-    source.before = parar_em(lambda body: body["size"] and "02011988" in json.dumps(body["query"]))
+    source.before = parar_em(lambda body: '"from": "02011988"' in json.dumps(body["query"]))
     with pytest.raises(ColetaParcialError):
         stf.listar_decisoes(retomada=tmp_path)
     # Entra um documento na janela já concluída: a conferência de agora não fecha com a da sessão que partiu.

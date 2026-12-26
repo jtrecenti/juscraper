@@ -275,7 +275,7 @@ def test_cpopg_renova_a_sessao_expirada_na_busca_e_o_lote_segue() -> None:
     """
     _buscas("sessao_expirada", "one_result")
 
-    df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ])
+    df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ_PAGINADO])
 
     assert list(df["motivo_falha"]) == [None, None]
     assert list(df["processo"]) == [PROCESSO] * 2
@@ -333,7 +333,7 @@ def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
     assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2
 
 
-CNJS = [CNJ] * 4
+CNJS = [CNJ, CNJ_PAGINADO, CNJ_AUSENTE, "0031394-13.2025.4.05.8103"]
 
 
 @responses.activate

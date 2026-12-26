@@ -30,8 +30,6 @@ MOTIVOS = ["nao_encontrado", "entrada_invalida", None]
 
 
 def _registrar(cnj: str, falha: BaseException | None = None) -> None:
-    # A página inicial vem antes de cada busca, também da que falha.
-    responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body="", status=200)
     if falha is not None:
         responses.add_callback(
             responses.GET,

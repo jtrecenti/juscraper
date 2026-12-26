@@ -6,15 +6,16 @@ uma parte dela (:meth:`~juscraper.utils.pagination.Retomada.parte`): a busca
 inteira é a raiz, a janela partida ao meio é ``AAAA-MM-DD_AAAA-MM-DD`` e o
 residual sem data é ``sem_data``. De cada janela a pasta guarda:
 
-- o total contado ao abri-la (``atualizar_total``), que decide se ela se parte;
+- o total lido ao abri-la (``atualizar_total``), que decide se ela se parte. Ele
+  vem na resposta da primeira página que falta, sem um pedido só de contagem;
 - as janelas filhas, quando ela se parte (``registrar_filhas``, com as chaves
   delas): a retomada refaz a mesma árvore sem contar de novo, também a que a
   agregação de limites descobriu, que muda com o tempo;
 - as páginas (a tabela de :func:`~.parse.parse_decisoes`, com os IDs como
   chaves) e a conclusão (``concluir``), gravada só depois da conferência.
 
-A janela concluída não é pedida de novo. A incompleta é contada de novo: com o
-mesmo total, continua de onde parou; com outro, as páginas da tentativa
+A janela concluída não é pedida de novo. A incompleta tem o total lido de novo: com o
+mesmo, continua de onde parou; com outro, as páginas da tentativa
 anterior saem da pasta (``descartar``) e ela recomeça na página 1, com
 ``UserWarning``. Dentro de uma sessão, a contagem que muda no meio da janela
 levanta ``ValueError``, como sempre.
@@ -136,6 +137,14 @@ class Janela:
         if self.sem_data:
             return "do residual sem data"
         return f"da janela {self.chave}" if self.chave else "da busca"
+
+
+@dataclass(frozen=True)
+class _PaginaAberta:
+    """A página pedida ao abrir a janela: a resposta dela já traz o total, e a coleta a usa sem pedi-la de novo."""
+
+    pagina: int
+    resposta: dict
 
 
 class Coleta:
@@ -270,19 +279,29 @@ class Coleta:
             antes = self._total_gravado(janela, parte)
             filhas_gravadas = [Janela.da_chave(chave) for chave in filhas if chave]
             return self._coletar_filhas(janela, parte, antes, filhas_gravadas, contada_agora=False)
-        total = self._contar_ao_abrir(janela, parte)
+        total, aberta = self._abrir(janela, parte)
         if self.selecao is None and total > MAX_REGISTROS:
             novas = self.split(janela, total)
             if parte is not None:
                 parte.registrar_filhas([filha.chave for filha in novas])
             return self._coletar_filhas(janela, parte, total, novas, contada_agora=True)
-        return self._coletar_paginas(janela, parte, total)
+        return self._coletar_paginas(janela, parte, total, aberta)
 
-    def _contar_ao_abrir(self, janela: Janela, parte: Retomada | None) -> int:
-        """Conta a janela; se o total mudou desde a sessão anterior, a tentativa gravada sai, com aviso."""
-        total = self.count(janela)
+    def _abrir(self, janela: Janela, parte: Retomada | None) -> tuple[int, _PaginaAberta | None]:
+        """O total da janela, lido da primeira página que falta nela, e essa página, que não é pedida de novo.
+
+        Com todas as páginas pedidas já na pasta, o total vem de uma contagem. Se ele mudou desde a sessão
+        anterior, a tentativa gravada sai, com aviso.
+        """
+        gravadas = {} if parte is None else parte.gravadas()
+        no_teto = paginas_no_intervalo(
+            self.selecao, math.ceil(MAX_REGISTROS / self.inp.tamanho_pagina), tribunal="STF", avisar=False,
+        )
+        pagina = next((pagina for pagina in no_teto if pagina not in gravadas), None)
+        aberta = None if pagina is None else _PaginaAberta(pagina, self._pedir_pagina(janela, pagina))
+        total = self.count(janela) if aberta is None else exact_total(aberta.resposta)
         if parte is None:
-            return total
+            return total, aberta
         anterior, n_paginas = parte.atualizar_total(total)
         if n_paginas:
             avisar(
@@ -291,7 +310,7 @@ class Coleta:
                 "desde a página 1; as janelas já concluídas foram mantidas. Para a busca de agora inteira, use "
                 "outra pasta."
             )
-        return total
+        return total, aberta
 
     def _coletar_filhas(
         self, janela: Janela, parte: Retomada | None, antes: int, filhas: list[Janela], *, contada_agora: bool
@@ -365,22 +384,24 @@ class Coleta:
 
     # ------------------------------------------------------------------ páginas
 
-    def _coletar_paginas(self, janela: Janela, parte: Retomada | None, total: int) -> tuple[int, list[Hashable]]:
-        """Baixa as páginas que faltam e conclui a janela depois de reconciliar as contagens.
+    def _coletar_paginas(
+        self, janela: Janela, parte: Retomada | None, total: int, aberta: _PaginaAberta | None
+    ) -> tuple[int, list[Hashable]]:
+        """Baixa as páginas que faltam, menos a ``aberta``, e conclui a janela depois de reconciliar as contagens.
 
         As páginas de uma sessão anterior que não fecham com as de agora (o
         índice mudou sem mudar o total da janela, e um documento passou de
         uma página a outra) saem da pasta, e a janela é baixada de novo desde
         a página 1, uma vez, com aviso: sem isso, toda retomada pararia ali.
         """
-        # A contagem vem antes das páginas: a pedida além do total vai para o log, sem requisição.
+        # O total já veio na abertura: a página pedida além dele vai para o log, sem requisição.
         paginas = paginas_no_intervalo(self.selecao, math.ceil(total / self.inp.tamanho_pagina), tribunal="STF")
         if parte is None:
-            return self._baixar_tentativa(janela, parte, total, paginas)
+            return self._baixar_tentativa(janela, parte, total, paginas, aberta)
         parte.ordenar(paginas)
         havia_gravadas = bool(parte.gravadas())
         try:
-            return self._baixar_tentativa(janela, parte, total, paginas)
+            return self._baixar_tentativa(janela, parte, total, paginas, aberta)
         except _JanelaQueNaoFecha as exc:
             if not havia_gravadas:
                 raise
@@ -393,35 +414,51 @@ class Coleta:
             return self._baixar_tentativa(janela, parte, total, paginas)
 
     def _baixar_tentativa(
-        self, janela: Janela, parte: Retomada | None, total: int, paginas: list[int]
+        self,
+        janela: Janela,
+        parte: Retomada | None,
+        total: int,
+        paginas: list[int],
+        aberta: _PaginaAberta | None = None,
     ) -> tuple[int, list[Hashable]]:
+        """As páginas da janela, cada uma com o mesmo total: o da última baixada já é a contagem do fim."""
         gravadas = {} if parte is None else parte.gravadas()
         vistos: set[Hashable] = set()
         ids: list[Hashable] = []
         for pagina in paginas:
-            gravada = gravadas.get(pagina)
-            novos = list(gravada.chaves) if gravada else self._baixar_pagina(janela, parte, pagina, total, vistos)
+            if gravada := gravadas.get(pagina):
+                novos = list(gravada.chaves)
+            else:
+                resposta = (
+                    aberta.resposta if aberta is not None and aberta.pagina == pagina
+                    else self._pedir_pagina(janela, pagina)
+                )
+                novos = self._conferir_pagina(resposta, parte, pagina, total, vistos)
             vistos.update(novos)
             ids += novos
-        depois = self.count(janela)
-        if total != depois or (self.selecao is None and len(vistos) != total):
-            raise _JanelaQueNaoFecha("Contagem STF mudou ao concluir a janela.")
+        if self.selecao is None and len(vistos) != total:
+            raise _JanelaQueNaoFecha("Os documentos STF da janela não somam o total dela.")
         if parte is not None:
             parte.concluir()
         return total, ids
 
-    def _baixar_pagina(
-        self, janela: Janela, parte: Retomada | None, pagina: int, total: int, vistos: set[Hashable]
-    ) -> list[Hashable]:
-        payload = self.payload(janela, pagina, self.inp.tamanho_pagina)
+    def _pedir_pagina(self, janela: Janela, pagina: int) -> dict:
         # Na coleta integral, a página é da janela de datas, não a que o usuário vê.
-        response = self.request(payload, pagina if self.selecao is not None else None)
+        payload = self.payload(janela, pagina, self.inp.tamanho_pagina)
+        return self.request(payload, pagina if self.selecao is not None else None)
+
+    def _conferir_pagina(
+        self, response: dict, parte: Retomada | None, pagina: int, total: int, vistos: set[Hashable]
+    ) -> list[Hashable]:
+        """Confere a página com o total e as já lidas, e guarda as linhas dela; devolve os IDs."""
         if exact_total(response) != total:
             raise _JanelaQueNaoFecha("Contagem STF mudou durante a janela.")
         rows = parse_decisoes([response])
         # O id como volta da pasta (chave_canonica): o longo vira o resumo, também nas páginas desta sessão.
         ids: list[Hashable] = [chave_canonica(doc) for _, doc in document_ids(rows, self.inp.base)]
-        expected = max(0, min(payload["size"], total - payload["from"]))
+        # A página que passa do teto vem encurtada (``build_payload``).
+        tamanho = self.inp.tamanho_pagina
+        expected = max(0, min(tamanho, min(total, MAX_REGISTROS) - (pagina - 1) * tamanho))
         if len(rows) != expected or vistos.intersection(ids):
             raise _JanelaQueNaoFecha("Página STF incompleta ou com IDs duplicados entre páginas.")
         if parte is None:
