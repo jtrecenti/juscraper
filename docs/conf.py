@@ -209,6 +209,7 @@ class _App(Protocol):
     env: Any
     tags: Any
     config: object
+    builder: Any
 
     def connect(self, event: str, callback: Callable[..., object], priority: int = 500) -> int: ...
 

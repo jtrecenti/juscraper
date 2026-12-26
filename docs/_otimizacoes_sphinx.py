@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import importlib
+import posixpath
 import re
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from html import escape
 from pathlib import Path
 from typing import Any, Protocol
 from weakref import WeakKeyDictionary
+
+from bs4 import BeautifulSoup, Tag
 
 #: Prefixo lido para extrair o primeiro parágrafo de cada ``.html.md`` (com fallback para o arquivo todo).
 _PREFIXO_DESCRICAO = 1_536
@@ -24,10 +29,18 @@ class _Env(Protocol):
     docname: str
 
 
+class _Builder(Protocol):
+    env: _Env
+
+    def get_target_uri(self, docname: str, typ: str | None = None) -> str: ...
+    def render_partial(self, node: object) -> dict[str, str]: ...
+
+
 class _App(Protocol):
     env: _Env
     tags: _Tags
     config: object
+    builder: _Builder
 
     def connect(self, event: str, callback: Callable[..., object], priority: int = 500) -> int: ...
 
@@ -53,6 +66,11 @@ class _GeradorLLM(Protocol):
 
     def _summary_enabled(self) -> bool: ...
     def generate_page_summary(self, docname: str, md_file: Path) -> str: ...
+
+
+# ---------------------------------------------------------------------------
+# 1. sphinx_llm: cache de descrições, leitura do prefixo e pulo incremental
+# ---------------------------------------------------------------------------
 
 
 def _registrar_meta_descricao(app: _App, doctree: _Doctree) -> None:
@@ -200,7 +218,255 @@ def _otimizar_sphinx_llm(app: _App) -> None:
     gerador_cls.get_page_description = get_page_description_rapido
 
 
+# ---------------------------------------------------------------------------
+# 2. sphinx.pycode: cachear PycodeError para não reanalisar o mesmo módulo
+# ---------------------------------------------------------------------------
+
+_PYCODE_OTIMIZADO = False
+_ERROS_PYCODE: WeakKeyDictionary[object, Exception] = WeakKeyDictionary()
+
+
+def _otimizar_module_analyzer() -> None:
+    """Memoriza ``PycodeError`` em ``ModuleAnalyzer.analyze`` para evitar reparses repetidos do mesmo arquivo."""
+    global _PYCODE_OTIMIZADO  # noqa: PLW0603 - guarda idempotente do patch do analisador
+    if _PYCODE_OTIMIZADO:
+        return
+    _PYCODE_OTIMIZADO = True
+
+    pycode_mod = importlib.import_module("sphinx.pycode")
+    erros_mod = importlib.import_module("sphinx.errors")
+    analyzer_cls = pycode_mod.ModuleAnalyzer
+    pycode_error: type[Exception] = erros_mod.PycodeError
+    orig_analyze = analyzer_cls.analyze
+
+    def analyze_com_cache(self: object) -> None:
+        erro_anterior = _ERROS_PYCODE.get(self)
+        if erro_anterior is not None:
+            raise erro_anterior
+        try:
+            orig_analyze(self)
+        except pycode_error as erro:
+            _ERROS_PYCODE[self] = erro
+            raise
+
+    analyzer_cls.analyze = analyze_com_cache
+
+
+# ---------------------------------------------------------------------------
+# 3. furo: construir a árvore lateral uma única vez e derivar cada página
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _NoNav:
+    """Bloco da árvore lateral do Furo pré-decomposto para renderizar cada página em O(nós)."""
+
+    tipo: str  # "raw", "ul", "li", "a", "input"
+    texto: str = ""
+    href: str = ""
+    classes: tuple[str, ...] = ()
+    attrs_antes: str = ""
+    attrs_depois: str = ""
+    filhos: tuple[_NoNav, ...] = ()
+    no_id: int = -1
+
+
+def _extrair_classes(tag: Tag) -> tuple[str, ...]:
+    valor = tag.get("class")
+    if isinstance(valor, list):
+        return tuple(str(c) for c in valor)
+    return (str(valor),) if valor else ()
+
+
+def _partes_input(tag: Tag) -> tuple[str, str]:
+    """Separa os atributos ordenados de ``<input>`` no ponto onde ``checked=""`` entra alfabeticamente."""
+    antes: list[str] = []
+    depois: list[str] = []
+    for chave in sorted(tag.attrs):
+        if chave == "checked":
+            continue
+        valor = tag.attrs[chave]
+        texto = " ".join(valor) if isinstance(valor, list) else str(valor)
+        par = f' {chave}="{escape(texto, quote=True)}"'
+        (antes if chave < "checked" else depois).append(par)
+    return "".join(antes), "".join(depois)
+
+
+@dataclass(frozen=True)
+class _EstadoNav:
+    """Estado ativo de uma página ao renderizar a árvore lateral."""
+
+    diretorio: str
+    links_ativos: set[int]
+    ancestrais: set[int]
+    ultimo_li: int
+
+
+class _ArvoreNavFuro:
+    """Modelo compilado da árvore lateral do Furo para um build, reutilizado em todas as páginas HTML."""
+
+    def __init__(self, base_html: str) -> None:
+        self.base_html = base_html
+        self._proximo_id = 0
+        self._pais: dict[int, int | None] = {}
+        self._links_por_href: dict[str, list[int]] = {}
+        self._cache_href_por_dir: dict[str, dict[str, str]] = {"": {}}
+        soup = BeautifulSoup(base_html, "html.parser")
+        self._raizes = tuple(self._compilar(filho, None) for filho in soup.contents)
+
+    def _novo_id(self, pai: int | None) -> int:
+        no_id = self._proximo_id
+        self._proximo_id += 1
+        self._pais[no_id] = pai
+        return no_id
+
+    def _compilar(self, elemento: object, pai: int | None) -> _NoNav:
+        if not isinstance(elemento, Tag):
+            return _NoNav("raw", texto=str(elemento))
+        nome = elemento.name
+        if nome == "ul":
+            no_id = self._novo_id(pai)
+            filhos = tuple(self._compilar(c, no_id) for c in elemento.contents)
+            return _NoNav("ul", classes=_extrair_classes(elemento), filhos=filhos, no_id=no_id)
+        if nome == "li":
+            no_id = self._novo_id(pai)
+            filhos = tuple(self._compilar(c, no_id) for c in elemento.contents)
+            return _NoNav("li", classes=_extrair_classes(elemento), filhos=filhos, no_id=no_id)
+        if nome == "a":
+            no_id = self._novo_id(pai)
+            href = str(elemento.get("href") or "")
+            self._links_por_href.setdefault(href, []).append(no_id)
+            miolo = "".join(str(c) for c in elemento.contents)
+            return _NoNav("a", texto=miolo, href=href, classes=_extrair_classes(elemento), no_id=no_id)
+        if nome == "input":
+            antes, depois = _partes_input(elemento)
+            return _NoNav("input", attrs_antes=antes, attrs_depois=depois, no_id=pai if pai is not None else -1)
+        return _NoNav("raw", texto=str(elemento))
+
+    def _href_relativo(self, diretorio: str, destino: str) -> str:
+        if not destino or destino.startswith("#") or "://" in destino:
+            return destino
+        if not diretorio:
+            return destino
+        tabela = self._cache_href_por_dir.setdefault(diretorio, {})
+        relativo = tabela.get(destino)
+        if relativo is None:
+            relativo = posixpath.relpath(destino, start=diretorio)
+            tabela[destino] = relativo
+        return relativo
+
+    def _ativos(self, uri_pagina: str) -> tuple[set[int], set[int], int]:
+        links = self._links_por_href.get(uri_pagina, ())
+        if not links:
+            return set(), set(), -1
+        links_ativos = set(links)
+        ancestrais: set[int] = set()
+        ultimo_li = -1
+        for link_id in links:
+            atual = self._pais.get(link_id)
+            if atual is not None:
+                ultimo_li = atual
+            while atual is not None:
+                ancestrais.add(atual)
+                atual = self._pais.get(atual)
+        return links_ativos, ancestrais, ultimo_li
+
+    def renderizar(self, uri_pagina: str) -> str:
+        """Devolve o HTML exato do Furo para a página ``uri_pagina``."""
+        diretorio = posixpath.dirname(uri_pagina)
+        links_ativos, ancestrais, ultimo_li = self._ativos(uri_pagina)
+        if not diretorio and not links_ativos:
+            return self.base_html
+
+        estado = _EstadoNav(diretorio, links_ativos, ancestrais, ultimo_li)
+        saida: list[str] = []
+        self._emitir_lista(self._raizes, estado, saida)
+        return "".join(saida)
+
+    def _emitir_lista(self, nos: tuple[_NoNav, ...], estado: _EstadoNav, saida: list[str]) -> None:
+        for no in nos:
+            self._emitir(no, estado, saida)
+
+    def _emitir(self, no: _NoNav, estado: _EstadoNav, saida: list[str]) -> None:
+        if no.tipo == "raw":
+            saida.append(no.texto)
+        elif no.tipo == "ul":
+            marcar = no.no_id in estado.ancestrais and "current" not in no.classes
+            ul_classes = (*no.classes, "current") if marcar else no.classes
+            saida.append(f'<ul class="{" ".join(ul_classes)}">' if ul_classes else "<ul>")
+            self._emitir_lista(no.filhos, estado, saida)
+            saida.append("</ul>")
+        elif no.tipo == "li":
+            li_classes = list(no.classes)
+            if no.no_id in estado.ancestrais and "current" not in li_classes:
+                li_classes.insert(1 if li_classes else 0, "current")
+            if no.no_id == estado.ultimo_li and "current-page" not in li_classes:
+                li_classes.append("current-page")
+            saida.append(f'<li class="{" ".join(li_classes)}">' if li_classes else "<li>")
+            self._emitir_lista(no.filhos, estado, saida)
+            saida.append("</li>")
+        elif no.tipo == "a":
+            ativo = no.no_id in estado.links_ativos
+            a_classes = ("current", *no.classes) if ativo and "current" not in no.classes else no.classes
+            href = "#" if ativo else self._href_relativo(estado.diretorio, no.href)
+            classe_attr = f' class="{" ".join(a_classes)}"' if a_classes else ""
+            saida.append(f'<a{classe_attr} href="{escape(href, quote=True)}">{no.texto}</a>')
+        elif no.tipo == "input":
+            marcado = ' checked=""' if no.no_id in estado.ancestrais else ""
+            saida.append(f"<input{no.attrs_antes}{marcado}{no.attrs_depois}/>")
+
+
+_ARVORES_FURO: WeakKeyDictionary[object, _ArvoreNavFuro] = WeakKeyDictionary()
+_APP_ATUAL: list[_App | None] = [None]
+_FURO_OTIMIZADO = False
+_HOOK_NAV_FURO = "_compute_navigation_tree"
+
+
+def _construir_arvore_base(app: _App, get_navigation_tree: Callable[[str], str]) -> _ArvoreNavFuro:
+    toctree_mod = importlib.import_module("sphinx.environment.adapters.toctree")
+    arvore_bruta = toctree_mod.TocTree(app.env).get_toctree_for(
+        "__juscraper_nav_base__",
+        app.builder,
+        collapse=False,
+        titles_only=True,
+        maxdepth=-1,
+        includehidden=True,
+    )
+    fragmento = app.builder.render_partial(arvore_bruta)["fragment"] if arvore_bruta is not None else ""
+    return _ArvoreNavFuro(get_navigation_tree(fragmento))
+
+
+def _otimizar_furo_nav(app: _App) -> None:
+    """Troca a cópia O(N²) do ``toctree`` do Furo por um modelo único derivado por página."""
+    global _FURO_OTIMIZADO  # noqa: PLW0603 - guarda idempotente do patch do tema Furo
+    _APP_ATUAL[0] = app
+    if _FURO_OTIMIZADO:
+        return
+    _FURO_OTIMIZADO = True
+
+    furo_mod = importlib.import_module("furo")
+    orig_compute: Callable[[dict[str, object]], str] = getattr(furo_mod, _HOOK_NAV_FURO)
+    get_navigation_tree: Callable[[str], str] = furo_mod.get_navigation_tree
+
+    def _compute_nav_rapido(context: dict[str, object]) -> str:
+        if "toctree" not in context:
+            return ""
+        app_atual = _APP_ATUAL[0]
+        pagename = context.get("pagename")
+        if app_atual is None or not isinstance(pagename, str):
+            return orig_compute(context)
+        arvore = _ARVORES_FURO.get(app_atual.builder)
+        if arvore is None:
+            arvore = _construir_arvore_base(app_atual, get_navigation_tree)
+            _ARVORES_FURO[app_atual.builder] = arvore
+        return arvore.renderizar(app_atual.builder.get_target_uri(pagename))
+
+    setattr(furo_mod, _HOOK_NAV_FURO, _compute_nav_rapido)
+
+
 def ativar(app: _App) -> None:
     """Conecta as otimizações de build ao aplicativo Sphinx."""
+    _otimizar_module_analyzer()
     if not app.tags.has("sphinx_llm_markdown"):
         _otimizar_sphinx_llm(app)
+        _otimizar_furo_nav(app)
