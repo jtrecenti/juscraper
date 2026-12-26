@@ -189,8 +189,9 @@ Saida em `tests/jusbr/samples/`:
 | `documents/binary_typical.bin` | HTML do documento, truncado (~8 KB). |
 
 > **Sem sample de "nenhum resultado".** A API V2 do PDPJ responde `HTTP 404`
-> (com JSON de erro) para CNJ inexistente, nunca `HTTP 200` com
-> `content: []`. Os testes cobrem esse caminho com `status=404`, sem sample.
+> (com a mensagem "Processo informado não existe no ambiente consultado.")
+> para CNJ inexistente, nunca `HTTP 200` com `content: []`. Os testes cobrem
+> esse caminho com `PROCESSO_INEXISTENTE` de `tests/jusbr/_raspador.py`.
 ado e inofensivo.
 
 **Saneamento pos-captura.** O script so troca os CNJs reais por neutros

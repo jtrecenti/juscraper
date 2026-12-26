@@ -25,7 +25,7 @@ from juscraper.core.failures import (
     ErroComMotivo,
     avisar_falhas,
     capturar_falha_do_item,
-    motivo_que_encerra,
+    motivo_de_varios_pedidos,
 )
 from juscraper.schemas.lote import InputBaixarDoCjsgBase
 from juscraper.schemas.mixins import RetomadaMixin
@@ -317,8 +317,12 @@ class LinhasDoItem(NamedTuple):
 
     @classmethod
     def das_linhas(cls, linhas: list[dict[str, Any]]) -> LinhasDoItem:
-        """O item com o motivo em cada linha (os documentos de um processo); o do bloqueio vai também para o item."""
-        return cls(linhas, motivo_que_encerra(linha.get(COLUNA_MOTIVO_FALHA) for linha in linhas))
+        """O item com o motivo em cada linha (os documentos de um processo) e, nele, o de todas elas.
+
+        É o de :func:`~juscraper.core.failures.motivo_de_varios_pedidos`: o do bloqueio encerra o lote, e o
+        passageiro faz o laço refazer a consulta do número repetido, em vez de copiar a falha.
+        """
+        return cls(linhas, motivo_de_varios_pedidos(*(linha.get(COLUNA_MOTIVO_FALHA) for linha in linhas)))
 
 
 @dataclass(frozen=True)

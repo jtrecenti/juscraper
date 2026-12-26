@@ -109,7 +109,7 @@ def _coleta_em_sequencia(
 ) -> ColetaPorItem[str]:
     """Cada processo devolve a próxima das ``respostas`` dele a cada pedido, anotado em ``pedidos``.
 
-    A resposta com o motivo do bloqueio vai também para o item, e encerra o lote.
+    O item leva o motivo das linhas (``LinhasDoItem.das_linhas``), e o do bloqueio encerra o lote.
     """
 
     def consultar(processo: str) -> LinhasDoItem:

@@ -3,8 +3,8 @@
 Uma requisição que falha em ``cpopg`` ou ``download_documents`` vira linha com
 conteúdo ``None`` e a coluna ``motivo_falha`` preenchida, e entra num único
 ``UserWarning`` ao fim da chamada. O 401 interrompe o lote, com as falhas
-anteriores numa nota do erro. O 404 só conta como ausência na listagem, cujo
-404 a API usa para CNJ inexistente. Exceção sem motivo no vocabulário de
+anteriores numa nota do erro. O 404 só conta como ausência na listagem, com a
+mensagem de que o processo não existe. Exceção sem motivo no vocabulário de
 ``juscraper.core.failures`` vira linha ``resposta_inesperada`` (matriz de
 falhas de ``core/failures.py``).
 """
@@ -46,6 +46,7 @@ from tests.jusbr._raspador import (
     CNJ_2,
     CNJ_2_FORMATADO,
     LIST_URL,
+    PROCESSO_INEXISTENTE,
     UUID_BIN_1,
     UUID_TEXT_1,
     UUID_TEXT_2,
@@ -195,7 +196,7 @@ def test_download_documents_401_no_binario_propaga():
 def test_cpopg_404_da_listagem_sai_nao_encontrado_com_aviso():
     """Antes, saía com ``motivo_falha`` ``None``, o da consulta que respondeu, e só no log (#1447)."""
     scraper = _scraper()
-    _add_lista(CNJ_1, status=404, json={"message": "Processo informado não existe no ambiente consultado."})
+    _add_lista(CNJ_1, status=404, json=PROCESSO_INEXISTENTE)
     numero = _add_lista_tipica(CNJ_2)
     _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
 
@@ -204,17 +205,58 @@ def test_cpopg_404_da_listagem_sai_nao_encontrado_com_aviso():
 
     assert [str(aviso.message) for aviso in avisos] == [(
         f"JusbrScraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo {CNJ_1_FORMATADO}: nao_encontrado. "
-        "nao_encontrado: a listagem respondeu 404 ao número, ou sem nenhum processo. "
+        "nao_encontrado: a listagem respondeu 404 com a mensagem de que o processo não existe, ou sem nenhum processo. "
         "As linhas correspondentes saem com o conteúdo None."
     )]
     assert df.loc[0, "status_consulta"] == "Nao encontrado na lista inicial"
     assert df["motivo_falha"].tolist() == ["nao_encontrado", None]
 
 
+@pytest.mark.parametrize(
+    "corpo",
+    ["<html>Not Found</html>", json.dumps({"message": "No route matched"}), ""],
+    ids=["html", "outra_mensagem", "vazio"],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_404_da_listagem_sem_a_mensagem_e_falha_que_a_retomada_pede_de_novo(tmp_path, corpo):
+    """Um 404 de roteamento não diz que o processo não existe; antes, saía ``nao_encontrado``, definitivo."""
+    scraper = _scraper()
+    _add_lista(CNJ_1, status=404, body=corpo)
+    numero = _add_lista_tipica(CNJ_1)
+    _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
+    pasta = tmp_path / "cpopg"
+
+    with pytest.warns(UserWarning, match=f"processo {CNJ_1_FORMATADO}: http_404"):
+        falha = scraper.cpopg([CNJ_1], retomada=pasta)
+    assert falha["motivo_falha"].tolist() == ["http_404"]
+    assert falha["status_consulta"].tolist() == [STATUS_CONSULTA_FALHA]
+
+    retomado = scraper.cpopg([CNJ_1], retomada=pasta)
+
+    assert retomado["motivo_falha"].tolist() == [None]
+    assert retomado["numeroProcesso"].tolist() == [numero]
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cnj_repetido_e_consultado_de_novo_depois_de_falha_passageira():
+    """A segunda linha não copia a falha passageira da primeira, como em ``consultar_em_lote``."""
+    scraper = _scraper()
+    _add_lista(CNJ_1, status=403)
+    numero = _add_lista_tipica(CNJ_1)
+    _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
+
+    with pytest.warns(UserWarning, match="http_403"):
+        df = scraper.cpopg([CNJ_1, CNJ_1, CNJ_1])
+
+    assert df["motivo_falha"].tolist() == ["http_403", None, None]
+    # A 3ª copia a 2ª, que deu certo: uma listagem que falhou, outra e os detalhes.
+    assert len(responses.calls) == 3
+
+
 @responses.activate(registry=OrderedRegistry)
 def test_401_leva_o_nao_encontrado_anterior_na_nota():
     scraper = _scraper()
-    _add_lista(CNJ_1, status=404, json={"erro": "x"})
+    _add_lista(CNJ_1, status=404, json=PROCESSO_INEXISTENTE)
     _add_lista(CNJ_2, status=401, json={"erro": "x"})
 
     with pytest.raises(requests.HTTPError) as erro:
@@ -289,7 +331,6 @@ def test_download_documents_404_e_falha_http_404():
 
 # As mensagens dos 404 e do 400 medidos em 24/12/2026 (#1030).
 SEM_REGISTROS = {"code": 404, "message": "Não foram encontrados registros"}
-PROCESSO_INEXISTENTE = {"code": 404, "message": "Processo informado não existe no ambiente consultado."}
 ID_INVALIDO = {"code": 400, "message": "Filtro Id do Documento inválido"}
 
 

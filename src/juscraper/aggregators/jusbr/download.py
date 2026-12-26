@@ -3,7 +3,7 @@
 Os ``fetch_*`` recebem ``request_fn``, em geral o ``_request_with_retry`` do raspador.
 Nenhum absorve erro (``HTTPError``, ``RetryExhaustedError``, ``Timeout``,
 ``ConnectionError``, ``InvalidJSONResponseError`` sobem ao :mod:`client`), exceto o
-404 da listagem, que a API usa para CNJ inexistente. O motivo da falha de um
+404 com que a listagem nega o CNJ (``e_processo_inexistente``). O motivo da falha de um
 documento sai de :func:`~juscraper.aggregators._pdpj_sso.ausencia.motivo_do_documento`.
 """
 
@@ -16,8 +16,8 @@ from ...common.cnj import clean_cnj
 from ...common.logging_cfg import redact_headers
 from ...core.corpo_json import exigir_json
 from ...core.exceptions import InvalidJSONResponseError
-from ...core.failures import e_status
 from ...core.http import RequestFn
+from .._pdpj_sso.ausencia import e_processo_inexistente
 
 logger = logging.getLogger(__name__)
 
@@ -28,14 +28,13 @@ USER_AGENT = (
     "Chrome/135.0.0.0 Safari/537.36 Edg/135.0.0.0"
 )
 
-# A listagem responde 404 com JSON de erro para CNJ inexistente, nunca 200 com
-# ``content`` vazio (``tests/fixtures/capture/README.md``). Nos detalhes, o CNJ
+# A listagem responde ao CNJ inexistente com 404 e a mensagem de
+# ``e_processo_inexistente``, nunca 200 com ``content`` vazio. Nos detalhes, o CNJ
 # inexistente responde 401, igual ao do token recusado no corpo e no
 # ``WWW-Authenticate`` (medido em 25/12/2026, #1393): por isso o 401 interrompe
 # sempre, e não vira ausência. Em 3 processos reais, não se observou listagem que
 # devolve o processo com detalhes que falham. O 404 dos detalhes nunca foi visto e
 # conta como falha. O 404 dos documentos se lê pelo corpo, em ``motivo_do_documento``.
-_STATUS_CNJ_INEXISTENTE = 404
 
 
 def fetch_process_list(
@@ -46,18 +45,18 @@ def fetch_process_list(
     """Busca a lista de processos que casam com um CNJ.
 
     Returns:
-        O objeto JSON da listagem; para CNJ inexistente (404), ``{"content": []}``.
+        O objeto JSON da listagem; para o CNJ que a API diz não existir, ``{"content": []}``.
 
     Raises:
         InvalidJSONResponseError: Corpo que não é JSON, ou sem a lista ``content`` de objetos.
-        requests.HTTPError: Status de erro diferente de 404.
+        requests.HTTPError: Status de erro, inclusive o 404 sem a mensagem de que o processo não existe.
     """
     url = f"{base_api_url}?numeroProcesso={cnj_cleaned}"
     logger.debug("Buscando a lista de processos em %s", url)
     try:
         response = request_fn("GET", url, perfil="listagem")
     except requests.HTTPError as exc:
-        if e_status(exc, _STATUS_CNJ_INEXISTENTE):
+        if e_processo_inexistente(exc):
             logger.info("CNJ %s inexistente na listagem (HTTP 404).", cnj_cleaned)
             return {"content": []}
         raise

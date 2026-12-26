@@ -63,7 +63,9 @@ logger = logging.getLogger(__name__)
 # Descrição das falhas no aviso agregado e na nota do 401 de cada método.
 _DESCRICAO_FALHAS_CPOPG = "consulta(s) de processo"
 _DESCRICAO_FALHAS_DOCUMENTOS = "download(s) de documento"
-_SINAL_PROCESSO_NAO_ENCONTRADO = "a listagem respondeu 404 ao número, ou sem nenhum processo"
+_SINAL_PROCESSO_NAO_ENCONTRADO = (
+    "a listagem respondeu 404 com a mensagem de que o processo não existe, ou sem nenhum processo"
+)
 _SINAL_DOCUMENTO_NAO_ENCONTRADO = "a API respondeu 404 com a mensagem de que não há registro do documento"
 
 
@@ -203,9 +205,11 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         ``juscraper.core.failures``) e o motivo na coluna
         ``motivo_falha`` (``http_<status>``, ``retry_esgotado_<status>``,
         ``timeout``, ``conexao`` ou ``json_invalido``). O CNJ que a listagem
-        responde com 404 sai "Nao encontrado na lista inicial", com
-        ``motivo_falha`` ``nao_encontrado``; o 404 nos detalhes é falha
-        (``http_404``). O item da listagem sem número sai ``resposta_inesperada``.
+        diz não existir (404 com "Processo informado não existe no ambiente
+        consultado.") sai "Nao encontrado na lista inicial", com
+        ``motivo_falha`` ``nao_encontrado``; o 404 sem essa mensagem e o dos
+        detalhes são falha (``http_404``), que a ``retomada`` pede de novo.
+        O item da listagem sem número sai ``resposta_inesperada``.
         O número inválido da coleção (sem 20 dígitos, com letras, a célula
         vazia) sai ``entrada_invalida``, sem pedido.
 
@@ -301,7 +305,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         """Consulta um CNJ: listagem e, para cada processo listado, os detalhes.
 
         Toda linha sai com ``motivo_falha``: ``None`` quando os detalhes vieram,
-        ``nao_encontrado`` no 404 da listagem ("Nao encontrado na lista inicial"),
+        ``nao_encontrado`` no CNJ que a listagem diz não existir ("Nao encontrado na lista inicial"),
         e o motivo quando a requisição falhou, com ``status_consulta`` igual a
         ``STATUS_CONSULTA_FALHA``. O 401 propaga. O número inválido da coleção
         não chega aqui: o laço comum o recusa (``valido=``).

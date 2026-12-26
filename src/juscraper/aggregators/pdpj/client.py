@@ -28,7 +28,6 @@ from ...core.failures import (
     avisar_falhas,
     avisar_linhas_puladas,
     capturar_falha_do_item,
-    e_status,
     falha_de_processo,
     falhas_de_processos,
     linha_com_colunas,
@@ -47,11 +46,11 @@ from ...utils.pagination import (
 from ...utils.pagination.retomada import OpcoesDaPasta
 from ...utils.params import normalize_paginas, validar_entrada
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
+from .._pdpj_sso.ausencia import e_processo_inexistente
 from .download import (
     BASE_URL,
     PERFIL_DOCUMENTO,
     PERFIL_LISTAGEM,
-    STATUS_SEM_REGISTRO,
     USER_AGENT,
     ProcessoAusenteError,
     _to_query_params,
@@ -110,7 +109,8 @@ logger = logging.getLogger(__name__)
 _ITEM_CONSULTA = "consulta(s) de processo"
 _ITEM_DOWNLOAD = "download(s) de documento"
 _SINAL_NAO_ENCONTRADO = (
-    "a API respondeu 404 ou lista vazia no endpoint do processo, ou 500 com 404 na pesquisa por numeroProcesso"
+    "a API respondeu 404 com a mensagem de que o processo não existe, ou lista vazia, ou 500 com 404 na pesquisa "
+    "por numeroProcesso"
 )
 """Sinal do ``nao_encontrado`` no aviso dos métodos por processo; ver :class:`PdpjScraper`."""
 _SINAL_DOCUMENTO_NAO_ENCONTRADO = (
@@ -126,15 +126,12 @@ class _Recurso(NamedTuple):
         montar: Transforma a resposta nas linhas do processo.
         linha_falha: Dá as colunas da linha de um processo cuja requisição falhou.
         colunas: As colunas da tabela, na ordem.
-        status_ausente: Os status que dizem que o processo não existe. No ``existe``, a ausência é a
-            resposta, que ``buscar`` já deu, e nenhum status a diz.
     """
 
     buscar: Callable[..., Any]
     montar: Callable[[Any, str], list[dict[str, Any]]]
     linha_falha: Callable[[str], dict[str, Any]]
     colunas: tuple[str, ...]
-    status_ausente: tuple[int, ...] = (STATUS_SEM_REGISTRO,)
 
 
 def _linha_de_falha(recurso: _Recurso, processo: str, motivo: str | None) -> LinhasDoItem:
@@ -178,9 +175,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
     Nos métodos por processo, o processo ausente do data lake sai com o motivo
     ``nao_encontrado``, e no :meth:`existe`, com ``existe=False``. A API diz
-    isso de duas formas: 404 no endpoint do processo (no :meth:`existe`, só o
-    404 com "Processo informado não existe"), ou 500 no endpoint com 404 na :meth:`pesquisa` por
-    ``numeroProcesso``. No primeiro 500 de um processo, o raspador faz essa
+    isso de duas formas: 404 no endpoint do processo com "Processo informado
+    não existe no ambiente consultado.", ou 500 no endpoint com 404 na
+    :meth:`pesquisa` por ``numeroProcesso``. Qualquer outro 404 é falha
+    (``http_404``), que a ``retomada`` pede de novo. No primeiro 500 de um processo, o raspador faz essa
     pesquisa, numa tentativa só: com 404, para de retentar; com qualquer outra
     resposta, segue as tentativas do perfil. Assim o processo ausente custa
     duas requisições, e não as seis tentativas do perfil. O 401
@@ -339,7 +337,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     def _consultar_processo(self, cnj: str, recurso: _Recurso, falhas: list[str]) -> LinhasDoItem:
         """Linhas de um CNJ, ou a linha de falha com o motivo; o destino da falha sai da matriz de falhas.
 
-        O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
+        O 404 de :func:`e_processo_inexistente` e o 500 confirmado por :func:`confirmador_de_ausencia`
         saem ``nao_encontrado``; as demais falhas, pelo motivo de
         :func:`~juscraper.core.failures.motivo_do_item`, com o destino de
         :func:`~juscraper.core.failures.destino_da_falha`.
@@ -350,7 +348,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             linhas = [linha_com_colunas(row, (COLUNA_MOTIVO_FALHA,)) for row in recurso.montar(data, processo)]
             falhas.extend(falhas_de_processos(linhas, "processo"))
             return LinhasDoItem(linhas, None)
-        ausente = isinstance(falha.exc, ProcessoAusenteError) or e_status(falha.exc, *recurso.status_ausente)
+        ausente = isinstance(falha.exc, ProcessoAusenteError) or e_processo_inexistente(falha.exc)
         motivo = MOTIVO_NAO_ENCONTRADO if ausente else falha.motivo
         falhas.append(falha_de_processo(processo, motivo))
         # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
@@ -411,7 +409,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 lambda existe, cnj: [{"processo": cnj, "existe": existe}],
                 lambda cnj: {"processo": cnj, "existe": None},
                 ("processo", "existe"),
-                status_ausente=(),
             ),
         )
 
@@ -830,7 +827,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         def baixar(grupo: tuple[object, pd.DataFrame]) -> LinhasDoItem:
             processo, documentos = grupo
             linhas = self._download_process_documents(documentos, processo, max_docs_per_process, conteudos, falhas)
-            # O motivo fica em cada linha; o do bloqueio vai também para o item e encerra o lote.
+            # O motivo fica em cada linha, e o de todas elas no item: o do bloqueio encerra o lote.
             return LinhasDoItem.das_linhas(linhas)
 
         with anotando_falhas_anteriores(falhas, _ITEM_DOWNLOAD):

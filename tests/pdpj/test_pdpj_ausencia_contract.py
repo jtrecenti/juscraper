@@ -126,6 +126,29 @@ def test_404_do_cnj_inexistente_sai_nao_encontrado_sem_pesquisa(metodo):
     assert df["motivo_falha"].tolist() == ["nao_encontrado"]
 
 
+@pytest.mark.parametrize(
+    "corpo", ["<html>Not Found</html>", SEM_REGISTROS, ""], ids=["html", "sem_registros", "vazio"]
+)
+@pytest.mark.parametrize("metodo", [*METODOS_DE_LISTA, "existe"])
+@responses.activate
+def test_404_sem_a_mensagem_do_processo_e_falha_que_a_retomada_pede_de_novo(metodo, corpo, tmp_path):
+    """Um 404 de roteamento não diz que o processo não existe; antes, só o ``existe`` separava os dois."""
+    sufixo, sample = METODOS_DE_LISTA.get(metodo, ("/existe", None))
+    endpoint = f"{BASE_URL}/processos/{OUTRO}{sufixo}"
+    _mock(endpoint, status=404, body=corpo)
+    _mock(endpoint, body="true" if sample is None else load_sample("pdpj", sample))
+    consultar = getattr(_mk_scraper(), metodo)
+
+    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: http_404"):
+        falha = consultar([OUTRO], retomada=tmp_path / "r")
+    assert falha["motivo_falha"].tolist() == ["http_404"]
+
+    retomado = consultar([OUTRO], retomada=tmp_path / "r")
+
+    assert len(chamadas_para(endpoint)) == 2
+    assert retomado["motivo_falha"].isna().all()
+
+
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
 @responses.activate
 def test_500_com_pesquisa_404_para_na_primeira_tentativa(metodo, esperas_do_backoff):

@@ -9,7 +9,10 @@ _MENSAGEM_SEM_REGISTRO = "encontrados registros"
 """Trecho da ``message`` do 404 da ``pesquisa`` do PDPJ e dos documentos, "Não foram encontrados registros"."""
 
 _MENSAGEM_PROCESSO_INEXISTENTE = "processo informado não existe"
-"""Trecho da ``message`` do 404 ao CNJ inexistente, "Processo informado não existe no ambiente consultado."."""
+"""Trecho da ``message`` do 404 ao CNJ inexistente, "Processo informado não existe no ambiente consultado.".
+
+A mesma na listagem do JusBR e nos endpoints por processo do PDPJ (@jtrecenti, 24 e 25/12/2026, #1030 e #1393).
+"""
 
 _MENSAGEM_ID_INVALIDO = "id do documento inválido"
 """Trecho da ``message`` do 400 dos documentos, "Filtro Id do Documento inválido"."""
@@ -21,7 +24,10 @@ def e_sem_registro(exc: BaseException) -> bool:
 
 
 def e_processo_inexistente(exc: BaseException) -> bool:
-    """Diz se o 404 nega o processo do pedido, e não o documento; cada raspador decide o que isso significa."""
+    """Diz se o 404 nega o processo do pedido, e não o documento; cada raspador decide o que isso significa.
+
+    Como em :func:`e_sem_registro`, o 404 sem a mensagem (o de roteamento, a página de erro do gateway) não conta.
+    """
     return _resposta_diz(exc, 404, _MENSAGEM_PROCESSO_INEXISTENTE)
 
 

@@ -36,7 +36,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators.jusbr.download import USER_AGENT
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
-from tests.jusbr._raspador import LIST_URL, raspador_autenticado
+from tests.jusbr._raspador import LIST_URL, PROCESSO_INEXISTENTE, raspador_autenticado
 
 DETAILS_URL_PREFIX = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 
@@ -118,7 +118,7 @@ def test_cpopg_no_results(mocker):
     responses.add(
         responses.GET,
         LIST_URL,
-        json={"erro": "Processo não encontrado"},
+        json=PROCESSO_INEXISTENTE,
         status=404,
         match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
     )
@@ -157,7 +157,7 @@ def test_cpopg_item_invalido_da_lista_vira_entrada_invalida_sem_http(mocker):
     responses.add(
         responses.GET,
         LIST_URL,
-        json={"erro": "Processo não encontrado"},
+        json=PROCESSO_INEXISTENTE,
         status=404,
         match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
     )

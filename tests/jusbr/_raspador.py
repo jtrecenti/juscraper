@@ -15,6 +15,13 @@ CNJ_1 = "00000000000000000000"
 CNJ_2 = "11111111111111111111"
 CNJ_1_FORMATADO = "0000000-00.0000.0.00.0000"
 CNJ_2_FORMATADO = "1111111-11.1111.1.11.1111"
+# O corpo do 404 da listagem ao CNJ inexistente, medido por @jtrecenti em 24 e 25/12/2026 (#1030, #1393).
+PROCESSO_INEXISTENTE = {
+    "status": 404,
+    "error": "Not Found",
+    "message": "Processo informado não existe no ambiente consultado.",
+    "code": "RECURSO_NAO_ENCONTRADO",
+}
 UUID_TEXT_1 = "11111111-1111-1111-1111-111111111111"
 UUID_BIN_1 = "22222222-2222-2222-2222-222222222222"
 UUID_TEXT_2 = "33333333-3333-3333-3333-333333333333"

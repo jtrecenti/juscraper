@@ -3,7 +3,7 @@
 Cada ``fetch_*`` recebe um ``request_fn`` (callable equivalente a
 ``HTTPScraper._request_with_retry``) e propaga o erro dele: quem decide entre
 linha de falha e interrupção do lote é o client. A única exceção é o 404 da
-listagem, que vira lista vazia. O happy path também é validado para evitar
+listagem que nega o processo, que vira lista vazia. O happy path também é validado para evitar
 regressão no parse mínimo (`response.json()` / `response.content.decode("utf-8")`).
 """
 from __future__ import annotations
@@ -23,6 +23,7 @@ from juscraper.aggregators.jusbr.download import (
 )
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
 from tests._helpers import erro_http, resposta_falsa
+from tests.jusbr._raspador import PROCESSO_INEXISTENTE
 
 BASE_API_URL_V2 = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 BASE_API_URL_V1_DOCS = (
@@ -37,12 +38,17 @@ def _json_response(payload) -> requests.Response:
     return resposta_falsa(json.dumps(payload), headers={"Content-Type": "application/json"})
 
 
+def _processo_inexistente() -> requests.HTTPError:
+    return requests.HTTPError("404 Error", response=resposta_falsa(PROCESSO_INEXISTENTE, status=404))
+
+
 _ERROS_PROPAGADOS = [
     RetryExhaustedError(503, 3),
     requests.Timeout("lento"),
     requests.ConnectionError("fora do ar"),
     erro_http(401),
     erro_http(403),
+    erro_http(404),
     erro_http(500),
 ]
 
@@ -72,8 +78,8 @@ def test_fetch_propaga_erro_do_request_fn(fetch_fn, extra_args, erro):
 
 @pytest.mark.parametrize(("fetch_fn", "extra_args"), _FETCHES)
 def test_404_fora_da_listagem_propaga(fetch_fn, extra_args):
-    """Só a listagem documenta o 404 como CNJ inexistente."""
-    request_fn = MagicMock(side_effect=erro_http(404))
+    """Só a listagem lê o 404 do CNJ inexistente como ausência."""
+    request_fn = MagicMock(side_effect=_processo_inexistente())
     with pytest.raises(requests.HTTPError):
         fetch_fn(request_fn, *extra_args)
 
@@ -83,8 +89,8 @@ def test_404_fora_da_listagem_propaga(fetch_fn, extra_args):
 # ---------------------------------------------------------------------------
 
 
-def test_fetch_process_list_404_e_lista_vazia():
-    request_fn = MagicMock(side_effect=erro_http(404))
+def test_fetch_process_list_404_do_cnj_inexistente_e_lista_vazia():
+    request_fn = MagicMock(side_effect=_processo_inexistente())
     assert fetch_process_list(request_fn, CNJ, BASE_API_URL_V2) == {"content": []}
 
 
