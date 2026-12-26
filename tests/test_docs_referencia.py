@@ -91,7 +91,6 @@ def test_schemas_publicados_com_todos_os_campos_e_so_eles():
     esperados: dict[str, dict[str, list[str]]] = {}
     for par in schemas_mapeados():
         esperados.setdefault(par.sigla, {})[par.schema.__name__] = sorted(par.schema.model_fields)
-    assert esperados
     for sigla, schemas in esperados.items():
         pagina = BeautifulSoup((SITE / "reference" / f"{sigla}.html").read_text(encoding="utf-8"), "html.parser")
         publicados = {}

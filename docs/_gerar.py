@@ -397,10 +397,11 @@ def _membros(schema: type) -> list[str]:
     não são parâmetros.
     """
     campos = schema.model_fields  # type: ignore[attr-defined]  # todo schema do registro é um BaseModel
-    # O ``:members:`` vazio valeria por "todos".
-    membros = f"   :members: {', '.join(campos)}" if campos else "   :no-members:"
-    # O autodoc junta estes dois à lista por causa do ``autodoc_class_signature = "separated"`` do conf.py.
-    return [membros, "   :exclude-members: __init__, __new__"]
+    return [
+        f"   :members: {', '.join(campos)}",
+        # O autodoc junta estes dois à lista por causa do ``autodoc_class_signature = "separated"`` do conf.py.
+        "   :exclude-members: __init__, __new__",
+    ]
 
 
 def pagina_referencia(raspador: Raspador, indexados: set[type]) -> str:

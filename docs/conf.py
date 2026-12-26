@@ -214,34 +214,25 @@ def _docstring(*evento: Any) -> None:
         linhas[i] = _LINK_MD.sub(_link_rst, linha)
 
 
-def _sem_gravar_no_schema(_documentador: PydanticFieldDocumenter, _schema: type) -> None:
-    """Substitui o passo em que o autodoc, a cada campo, copia para o schema as anotações das classes de base.
-
-    A cópia mudava o schema para as páginas seguintes do mesmo processo: o campo herdado passava por
-    próprio, e o que saía dependia da ordem das páginas e do ``-j``. Ela serve para ler tipos escritos em
-    comentário, que os schemas não têm.
-    """
-
-
-def _tipo_do_fonte(documentador: PydanticFieldDocumenter) -> str | None:
-    """O tipo do campo como está escrito na classe que o declara (``InteiroSemBool | None``)."""
-    nome = documentador.pydantic_field_name
-    declarados = (classe.__annotations__.get(nome) for classe in documentador.parent.__mro__[:-1])
-    return next((tipo for tipo in declarados if isinstance(tipo, str)), None)
-
-
 def _campos_dos_schemas() -> None:
-    """Faz a entrada de cada campo depender só do schema, e não do que o processo já documentou."""
+    """Faz a entrada de cada campo depender só do schema, e não do que o processo já documentou.
+
+    A cada campo, o autodoc copia para o schema as anotações das classes de base, para ler tipos escritos
+    em comentário, que os schemas não têm. A cópia muda o schema para as páginas seguintes, e o que sai
+    passa a depender da ordem delas e do ``-j``. Sem ela, o autodoc resolve o tipo, e ``InteiroSemBool``
+    viraria ``Annotated[int, _ValidadorComum(func=...)]``: por isso, o tipo vem da classe que declara o campo.
+    """
     acrescentar = PydanticFieldDocumenter.add_line
 
-    def acrescentar_com_o_tipo_do_fonte(self: PydanticFieldDocumenter, line: str, source: str, *lineno: int) -> None:
-        # O autodoc resolve o tipo, e o apelido viraria ``Annotated[int, _ValidadorComum(func=...)]``.
-        if line.startswith("   :type: ") and (tipo := _tipo_do_fonte(self)):
-            line = f"   :type: {tipo}"
+    def com_o_tipo_do_fonte(self: PydanticFieldDocumenter, line: str, source: str, *lineno: int) -> None:
+        if line.startswith("   :type: "):
+            nome = self.pydantic_field_name
+            tipo = next(c.__annotations__[nome] for c in self.parent.__mro__ if nome in c.__annotations__)
+            line = f"   :type: {tipo}" if isinstance(tipo, str) else line
         acrescentar(self, line, source, *lineno)
 
-    PydanticFieldDocumenter.add_line = acrescentar_com_o_tipo_do_fonte
-    PydanticFieldDocumenter.update_annotations = _sem_gravar_no_schema
+    PydanticFieldDocumenter.add_line = com_o_tipo_do_fonte
+    PydanticFieldDocumenter.update_annotations = lambda _documentador, _schema: None
 
 
 def setup(app: Sphinx) -> None:
