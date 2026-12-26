@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import dataclasses
 import inspect
+import json
 import warnings
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
 
@@ -22,6 +25,7 @@ from juscraper.common.avisos import avisar, listar_com_resto
 from juscraper.common.cnj import clean_cnj, cnj_formatado, numero_de_processo_valido, tribunais_do_cnj
 from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.sob_demanda import pd
+from juscraper.core.download import gravar_arquivo
 from juscraper.core.exceptions import ColetaParcialError, ProcessoEmOutroTribunalWarning, causa_original
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -29,14 +33,15 @@ from juscraper.core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVO_SEM_CONSULTA,
+    MOTIVOS_QUE_ENCERRAM,
     motivo_falha_ou_inesperada,
 )
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.tabelas import tabela
 from juscraper.schemas.consulta import IDS_CNJ_DO_LOTE
 from juscraper.schemas.lote import Recusa
 from juscraper.utils.consulta_padrao import CHAVE, COLUNAS_DAS_TABELAS, Padronizar, Tabelas
 from juscraper.utils.varios_tribunais import (
-    Falha,
     Resultado,
     com_tribunal,
     falha_parcial,
@@ -65,8 +70,7 @@ class Pedido:
 
     ``cnj`` é o número só com os dígitos, ``None`` no inválido; ``tribunal`` é a sigla em
     maiúsculas, ``None`` no número que não é de um tribunal. ``repasse`` é o outro tribunal que
-    pode ter o processo, para quando ``tribunal`` não o tem. ``erro`` é o que parou a
-    consulta em que ele foi pedido, para o número que não veio.
+    pode ter o processo, para quando ``tribunal`` não o tem.
     """
 
     numero: object
@@ -74,14 +78,14 @@ class Pedido:
     tribunal: str | None
     motivo_falha: str | None = None
     repasse: str | None = None
-    erro: Exception | None = None
 
 
 @dataclass
 class Roteamento:
     """Os números pedidos, um por número, na ordem, e o raspador de cada tribunal com a consulta.
 
-    ``sem_consulta`` leva a sigla do tribunal sem a consulta ao motivo, para o aviso.
+    ``sem_consulta`` leva a sigla do tribunal sem a consulta ao motivo, para o aviso; ``falhas``, a sigla
+    do tribunal que falhou ao motivo, para os números dele que não vieram.
     """
 
     metodo: Metodo
@@ -89,6 +93,7 @@ class Roteamento:
     pedidos: list[Pedido] = field(default_factory=list)
     raspadores: dict[str, Any] = field(default_factory=dict)
     sem_consulta: dict[str, str] = field(default_factory=dict)
+    falhas: dict[str, str] = field(default_factory=dict)
 
     @property
     def rotulo(self) -> str:
@@ -99,10 +104,15 @@ class Roteamento:
         """Os CNJs a pedir ao tribunal com a consulta, só com os dígitos, na ordem."""
         return [p.cnj for p in self.pedidos if p.tribunal == sigla and p.cnj]
 
-    def abrir_de_novo(self, sigla: str) -> object:
-        """Um raspador novo da sigla, no lugar do que o laço já fechou, se houve."""
-        self.raspadores[sigla] = raspador = self.fabrica(sigla.lower())
-        return raspador
+    def com_repasse(self) -> list[str]:
+        """Os tribunais que passam a outro o número que não têm: vêm antes, para o outro ser consultado uma vez só."""
+        return [sigla for sigla in self.raspadores if any(p.tribunal == sigla and p.repasse for p in self.pedidos)]
+
+    def abrir(self, sigla: str) -> object:
+        """O raspador da sigla, já aberto para os números dela ou aberto agora, para os que outro lhe passou."""
+        if sigla not in self.raspadores:
+            self.raspadores[sigla] = self.fabrica(sigla.lower())
+        return self.raspadores[sigla]
 
     def so_dele(self, sigla: str, tabela_lida: pd.DataFrame) -> pd.DataFrame:
         """As linhas da tabela lida no tribunal ``sigla`` sem as dos números que seguiram para outro."""
@@ -164,23 +174,29 @@ def _coletar_e_juntar(
 
     ``onde_saem`` começa a frase do aviso que diz onde ficam os números sem pedido.
     """
+    primeiros = roteamento.com_repasse()
     resultados, falhas = um_tribunal_por_vez(
         roteamento.rotulo,
-        roteamento.raspadores,
-        roteamento.raspadores.__getitem__,
+        primeiros,
+        roteamento.abrir,
         lambda sigla, raspador: coletar(raspador, roteamento.cnjs(sigla), sigla),
     )
-    _guardar_erros(roteamento, falhas)
+    seguintes = [sigla for sigla in roteamento.raspadores if sigla not in primeiros]
+    proprios = {sigla: roteamento.cnjs(sigla) for sigla in seguintes}
     repassados = _repassar_nao_encontrados(roteamento, resultados)
-    do_repasse, falhas_do_repasse = um_tribunal_por_vez(
-        roteamento.rotulo,
-        repassados,
-        roteamento.abrir_de_novo,
-        lambda sigla, raspador: _coletar_o_repasse(coletar, raspador, sigla, repassados[sigla]),
+
+    def coletar_com_o_repasse(sigla: str, raspador: object) -> object:
+        lotes = [(sigla, proprios[sigla])] if sigla in proprios else []
+        lotes += _lotes_do_repasse(retomada, sigla, repassados.get(sigla, []))
+        return _coletar_lotes(roteamento, resultados, partial(coletar, raspador), sigla, lotes)
+
+    dos_seguintes, outras_falhas = um_tribunal_por_vez(
+        roteamento.rotulo, dict.fromkeys([*seguintes, *repassados]), roteamento.abrir, coletar_com_o_repasse
     )
-    _guardar_erros(roteamento, falhas_do_repasse, repassados)
-    resultados += do_repasse
-    falhas += falhas_do_repasse
+    resultados += dos_seguintes
+    falhas += outras_falhas
+    for sigla, _, erro in falhas:
+        roteamento.falhas[sigla] = motivo_falha_ou_inesperada(causa_original(erro))
     _avisar_sem_pedido(roteamento, onde_saem)
     if not falhas:
         return juntar_resultados(roteamento, resultados)
@@ -192,29 +208,52 @@ def _coletar_e_juntar(
     raise falha_parcial(roteamento.rotulo, resultados, falhas, retomada, juntado) from falhas[0][2]
 
 
-def _guardar_erros(
-    roteamento: Roteamento, falhas: Sequence[Falha], repassados: Mapping[str, list[str]] | None = None
-) -> None:
-    """Guarda em cada pedido o erro que parou a consulta dele: a do tribunal ou, com ``repassados``, a do repasse.
-
-    O TRF1 pode ser consultado duas vezes, e o erro de uma não é o dos números da outra.
-    """
-    for sigla, _, erro in falhas:
-        for pedido in roteamento.pedidos:
-            if pedido.tribunal == sigla and (repassados is None or pedido.cnj in repassados[sigla]):
-                pedido.erro = erro
-
-
-def _coletar_o_repasse(
-    coletar: Callable[[Any, list[str], str], object], raspador: object, sigla: str, cnjs: list[str]
+def _coletar_lotes(
+    roteamento: Roteamento,
+    resultados: list[Resultado],
+    coletar: Callable[[list[str], str], object],
+    sigla: str,
+    lotes: list[tuple[str, list[str]]],
 ) -> object:
-    """``coletar`` com os números que outro tribunal não tinha, sem o aviso de procurá-los nele antes."""
-    # Numa subpasta com o resumo da lista: ela muda se o primeiro tribunal falhou antes, e a pasta de outra lista
-    # seria recusada. A lista que mudou é pedida inteira de novo.
-    subpasta = f"{sigla}-repasse-{impressao_dos_itens(cnjs)[:8]}"
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", ProcessoEmOutroTribunalWarning)
-        return coletar(raspador, cnjs, subpasta)
+    """O resultado do último lote da sigla; os dos anteriores vão para ``resultados``.
+
+    A pausa entre pedidos vale também entre os lotes. Se o portal bloqueou um deles, os números dos seguintes saem
+    com o motivo, sem pedido.
+    """
+    intervalo = IntervaloEntrePedidos()
+    sleep_time = getattr(roteamento.raspadores[sigla], "sleep_time", 0.0)
+    resultado: object = None
+    for subpasta, cnjs in lotes:
+        if resultado is not None:
+            if motivo := _motivo_que_encerrou(roteamento, sigla, resultado):
+                roteamento.falhas[sigla] = motivo
+                break
+            resultados.append((sigla, resultado))
+        # No repasse, o aviso de procurar antes no outro tribunal não vale: ele já respondeu que não tem.
+        sem_o_aviso = warnings.catch_warnings(action="ignore", category=ProcessoEmOutroTribunalWarning)
+        with intervalo.pedido(sleep_time), sem_o_aviso if subpasta != sigla else nullcontext():
+            resultado = coletar(cnjs, subpasta)
+    return resultado
+
+
+def _lotes_do_repasse(retomada: str | Path | None, sigla: str, cnjs: list[str]) -> list[tuple[str, list[str]]]:
+    """A subpasta e os CNJs de cada lote que outro tribunal passou a ``sigla``.
+
+    A lista cresce quando a repetição da coleta resolve uma falha do outro tribunal, e a pasta de uma lista não serve
+    a outra: os lotes ficam num arquivo da ``retomada``, e só os números novos vão num lote novo.
+    """
+    if not cnjs:
+        return []
+    lotes: list[list[str]] = []
+    if retomada is not None:
+        registro = Path(retomada) / f"{sigla.lower()}-repasse.json"
+        gravados = json.loads(registro.read_text(encoding="utf-8")) if registro.exists() else []
+        lotes = [lote for lote in gravados if set(lote) <= set(cnjs)]
+        ja_pedidos = {cnj for lote in lotes for cnj in lote}
+        if novos := [cnj for cnj in cnjs if cnj not in ja_pedidos]:
+            lotes.append(novos)
+            gravar_arquivo(json.dumps(lotes).encode("utf-8"), registro)
+    return [(f"{sigla}-repasse-{impressao_dos_itens(lote)[:8]}", lote) for lote in lotes or [cnjs]]
 
 
 def _repassar_nao_encontrados(roteamento: Roteamento, resultados: Sequence[Resultado]) -> dict[str, list[str]]:
@@ -225,23 +264,32 @@ def _repassar_nao_encontrados(roteamento: Roteamento, resultados: Sequence[Resul
         ausentes = _nao_encontrados(roteamento, sigla, resultado) if com_repasse else set()
         for pedido in com_repasse:
             if pedido.cnj and pedido.repasse and _id_cnj(pedido) in ausentes:
-                pedido.tribunal, pedido.erro = pedido.repasse, None
+                pedido.tribunal = pedido.repasse
                 repassados.setdefault(pedido.tribunal, []).append(pedido.cnj)
     return repassados
 
 
 def _nao_encontrados(roteamento: Roteamento, sigla: str, resultado: object) -> set[object]:
     """Os ``id_cnj`` que o tribunal respondeu não ter."""
+    return {cnj for cnj, motivo in _motivos_lidos(roteamento, sigla, resultado) if motivo == MOTIVO_NAO_ENCONTRADO}
+
+
+def _motivo_que_encerrou(roteamento: Roteamento, sigla: str, resultado: object) -> str | None:
+    """O motivo que parou o lote antes do fim (o bloqueio), se foi o caso."""
+    motivos = (motivo for _, motivo in _motivos_lidos(roteamento, sigla, resultado))
+    return next((motivo for motivo in motivos if motivo in MOTIVOS_QUE_ENCERRAM), None)
+
+
+def _motivos_lidos(roteamento: Roteamento, sigla: str, resultado: object) -> list[tuple[object, Any]]:
+    """O ``id_cnj`` e o ``motivo_falha`` de cada linha que o tribunal devolveu."""
     if roteamento.metodo == "vinculos":
         lida = lido(roteamento.rotulo, resultado, pd.DataFrame)
     else:
         saida: object = lido(roteamento.rotulo, resultado, dict)
         if isinstance(saida, dict) and not saida:
-            return set()
+            return []
         lida = _padronizar(roteamento, sigla)(saida)["processos"]
-    if lida.empty:
-        return set()
-    return set(lida.loc[lida[COLUNA_MOTIVO_FALHA] == MOTIVO_NAO_ENCONTRADO, "id_cnj"])
+    return [] if lida.empty else list(zip(lida["id_cnj"], lida[COLUNA_MOTIVO_FALHA], strict=True))
 
 
 def _padronizar(roteamento: Roteamento, sigla: str) -> Padronizar:
@@ -372,8 +420,11 @@ def juntar_vinculos(roteamento: Roteamento, resultados: list[Resultado]) -> pd.D
     """
     posicao = _posicoes(roteamento)
     tabelas = []
+    parados: dict[str, dict[str, str]] = {}
     fontes: dict[object, set[str]] = {}
     for sigla, resultado in resultados:
+        if isinstance(resultado, ColetaParcialError):
+            parados[sigla] = motivos_dos_graus_parados(resultado)
         saida = lido(roteamento.rotulo, resultado, pd.DataFrame)
         if saida.empty:
             continue
@@ -387,8 +438,8 @@ def juntar_vinculos(roteamento: Roteamento, resultados: list[Resultado]) -> pd.D
         for linha in _linhas_que_faltam(
             pedido,
             fontes.get(_id_cnj(pedido), set()) if pedido.cnj else set(),
-            motivos_dos_graus_parados(pedido.erro) if isinstance(pedido.erro, ColetaParcialError) else {},
-            _motivo(pedido),
+            parados.get(pedido.tribunal or "", {}),
+            _motivo(roteamento, pedido),
         )
     ]
     tabelas.append(tabela_de_vinculos([linha for _, linha in faltam]).assign(_ordem=[ordem for ordem, _ in faltam]))
@@ -414,11 +465,9 @@ def _posicoes(roteamento: Roteamento) -> dict[object, int]:
     return {_id_cnj(p): ordem for ordem, p in enumerate(roteamento.pedidos) if p.cnj}
 
 
-def _motivo(pedido: Pedido) -> str:
-    """O motivo do número sem resposta: o de ficar sem pedido ou o do erro que parou a consulta dele."""
-    if pedido.motivo_falha or pedido.erro is None:
-        return pedido.motivo_falha or MOTIVO_RESPOSTA_INESPERADA
-    return motivo_falha_ou_inesperada(causa_original(pedido.erro))
+def _motivo(roteamento: Roteamento, pedido: Pedido) -> str:
+    """O motivo do número sem resposta: o de ficar sem pedido ou o da falha do tribunal dele."""
+    return pedido.motivo_falha or roteamento.falhas.get(pedido.tribunal or "", MOTIVO_RESPOSTA_INESPERADA)
 
 
 def _id_cnj(pedido: Pedido) -> object:
@@ -438,7 +487,7 @@ def _sem_resposta(roteamento: Roteamento, processos: list[pd.DataFrame]) -> pd.D
             "tribunal": pedido.tribunal,
             "id_cnj": _id_cnj(pedido),
             "processo": None,
-            COLUNA_MOTIVO_FALHA: _motivo(pedido),
+            COLUNA_MOTIVO_FALHA: _motivo(roteamento, pedido),
             "_ordem": ordem,
         }
         for ordem, pedido in enumerate(roteamento.pedidos)

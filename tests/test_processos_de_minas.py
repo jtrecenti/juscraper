@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import warnings
+from collections.abc import Iterator
 from typing import Any
 
 import pandas as pd
@@ -16,6 +17,8 @@ from juscraper.courts.trf6.client import TRF6Scraper
 from juscraper.utils.consulta_padrao import padronizar_pje
 from juscraper.utils.vinculos import linha_sem_informacao, tabela_de_vinculos
 from tests._helpers import falsificar_metodo
+
+pytestmark = pytest.mark.usefixtures("pausas")
 
 NO_TRF6 = "0000963-15.2016.4.01.3805"
 SO_NO_TRF1 = "1008714-38.2022.4.01.3801"
@@ -82,8 +85,8 @@ def test_cpopg_vai_ao_trf6_e_so_o_que_ele_nao_tem_volta_ao_trf1(mocker, tmp_path
     ]
     assert mocks["trf6"].call_args.args[1] == [clean_cnj(SO_NO_TRF1), clean_cnj(NO_TRF6)]
     pedidos = [(c.args[1], c.kwargs["retomada"].name) for c in mocks["trf1"].call_args_list]
+    assert len({id(c.args[0]) for c in mocks["trf1"].call_args_list}) == 1
     assert pedidos[0] == ([clean_cnj(DE_GOIAS)], "trf1")
-    # A lista do repasse depende do que o TRF6 respondeu: outra lista vai para outra pasta.
     assert pedidos[1][0] == [clean_cnj(SO_NO_TRF1)]
     assert pedidos[1][1].startswith("trf1-repasse-")
 
@@ -105,6 +108,30 @@ def test_repasse_cala_o_aviso_do_trf1_porque_o_trf6_ja_foi_consultado(mocker) ->
         assert jus.cpopg(SO_NO_TRF1)["processos"]["tribunal"].tolist() == ["TRF1"]
 
 
+def test_pausa_entre_os_numeros_do_trf1_e_os_do_repasse(mocker, pausas) -> None:
+    falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": _trf6})
+    jus.cpopg([DE_GOIAS, SO_NO_TRF1])
+    assert pausas == [1.0]
+
+
+def test_erro_nao_diz_que_o_trf1_falhou_e_veio_completo(mocker) -> None:
+    respostas: Iterator[pd.DataFrame | Exception] = iter(
+        [_tabela([clean_cnj(DE_GOIAS)]), requests.ConnectionError("caiu")]
+    )
+
+    def trf1(_cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
+        resposta = next(respostas)
+        if isinstance(resposta, Exception):
+            raise resposta
+        return resposta
+
+    falsificar_metodo(mocker, "cpopg", {"trf1": trf1, "trf6": _trf6})
+    with pytest.raises(ColetaParcialError, match=r"falhou TRF1.* completos: TRF6 e o parcial de TRF1") as erro:
+        jus.cpopg([DE_GOIAS, SO_NO_TRF1])
+    resultado: Any = erro.value.resultado
+    assert resultado["processos"]["motivo_falha"].tolist() == [None, "conexao"]
+
+
 def test_falha_no_repasse_sai_com_o_motivo_e_mantem_o_que_o_trf6_trouxe(mocker) -> None:
     falsificar_metodo(mocker, "cpopg", {"trf1": requests.ConnectionError("caiu"), "trf6": _trf6})
 
@@ -118,20 +145,41 @@ def test_falha_no_repasse_sai_com_o_motivo_e_mantem_o_que_o_trf6_trouxe(mocker) 
     ]
 
 
-def test_cada_consulta_ao_trf1_tem_o_seu_motivo(mocker) -> None:
-    """O erro do repasse saía também nos números que só o TRF1 tem."""
-    falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": _trf6})
-    trf1 = mocker.patch(
-        "juscraper.courts.trf1.client.TRF1Scraper.cpopg",
-        side_effect=[requests.Timeout("lento"), requests.ConnectionError("caiu")],
-    )
+def test_bloqueio_do_trf1_nao_e_seguido_de_outra_consulta_a_ele(mocker) -> None:
+    def trf1(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
+        return _tabela(cnjs, "bloqueio_anti_bot")
 
-    with pytest.raises(ColetaParcialError) as erro:
-        jus.cpopg([DE_GOIAS, SO_NO_TRF1])
+    mocks = falsificar_metodo(mocker, "cpopg", {"trf1": trf1, "trf6": _trf6})
 
-    resultado: Any = erro.value.resultado
-    assert trf1.call_count == 2
-    assert resultado["processos"]["motivo_falha"].tolist() == ["timeout", "conexao"]
+    processos = jus.cpopg([DE_GOIAS, SO_NO_TRF1])["processos"]
+
+    assert mocks["trf1"].call_count == 1
+    assert processos[["tribunal", "id_cnj", "motivo_falha"]].to_dict("records") == [
+        {"tribunal": "TRF1", "id_cnj": DE_GOIAS, "motivo_falha": "bloqueio_anti_bot"},
+        {"tribunal": "TRF1", "id_cnj": SO_NO_TRF1, "motivo_falha": "bloqueio_anti_bot"},
+    ]
+
+
+def test_repeticao_so_pede_ao_trf1_o_numero_novo_do_repasse(mocker, tmp_path) -> None:
+    """O número que falhou no TRF6 e depois não é achado lá não faz repetir os que o TRF1 já respondeu."""
+    outro = "1006805-03.2018.4.01.3800"
+    do_outro = iter(["captcha_esgotado", "nao_encontrado"])
+
+    def trf6(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
+        assert cnjs == [clean_cnj(SO_NO_TRF1), clean_cnj(outro)]
+        return pd.concat([_tabela(cnjs[:1], "nao_encontrado"), _tabela(cnjs[1:], next(do_outro))], ignore_index=True)
+
+    mocks = falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": trf6})
+    primeira = jus.cpopg([SO_NO_TRF1, outro], retomada=tmp_path)["processos"]
+    assert primeira["motivo_falha"].tolist() == [None, "captcha_esgotado"]
+    mocks["trf1"].reset_mock()
+    processos = jus.cpopg([SO_NO_TRF1, outro], retomada=tmp_path)["processos"]
+
+    pastas = [(c.args[1], c.kwargs["retomada"].name) for c in mocks["trf1"].call_args_list]
+    assert [cnjs for cnjs, _ in pastas] == [[clean_cnj(SO_NO_TRF1)], [clean_cnj(outro)]]
+    assert (tmp_path / "trf1-repasse.json").exists()
+    assert processos["id_cnj"].tolist() == [SO_NO_TRF1, outro]
+    assert processos["motivo_falha"].tolist() == [None, None]
 
 
 def test_falha_no_trf6_nao_vira_consulta_ao_trf1(mocker) -> None:
@@ -170,7 +218,6 @@ def test_cposg_vai_ao_trf1_sem_dizer_que_o_trf6_ficou_sem_consulta(mocker) -> No
 
 
 @pytest.mark.parametrize("metodo", ["cpopg", "cposg", "cpopg_download", "vinculos"])
-@pytest.mark.usefixtures("pausas")
 def test_trf1_avisa_dos_numeros_de_minas(mocker, metodo: str) -> None:
     trf1 = jus.scraper("trf1")
     mocker.patch.object(trf1, "_request_with_retry", side_effect=requests.ConnectionError("fora do ar"))

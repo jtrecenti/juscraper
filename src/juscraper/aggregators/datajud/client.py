@@ -306,7 +306,9 @@ class DatajudScraper(HTTPScraper):
 
         O índice sai de ``tribunal`` ou dos dígitos de ``numero_processo``, que
         pode cruzar tribunais. As datas vão a ``dataAjuizamento`` nas duas formas
-        que os tribunais gravam (ISO e ``AAAAMMDDhhmmss``).
+        que os tribunais gravam (ISO e ``AAAAMMDDhhmmss``). O número da Justiça
+        Federal de Minas anterior ao TRF6 (``4.01.38xx``) é procurado no TRF1 e no
+        TRF6, e o processo que está nos dois sai com os registros de cada um.
 
         Com ``retomada``, cada busca vai para a pasta com o cursor da seguinte;
         repetir a chamada com os mesmos parâmetros e a mesma pasta continua de

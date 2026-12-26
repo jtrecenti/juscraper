@@ -101,7 +101,7 @@ class _InputFiltrosDataJud(EntradaEstrita):
     ] = Field(
         default=None,
         description="Um número CNJ ou uma lista deles; sem ``tribunal``, o índice vem dos dígitos de justiça e "
-        "tribunal do número.",
+        "tribunal do número (``4.01.38xx``, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).",
     )
     tribunal: str | None = Field(
         default=None,
