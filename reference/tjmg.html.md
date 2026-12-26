@@ -616,7 +616,7 @@ Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou 
 Só nas turmas recursais: nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f2b07747f60>
+  - **func** = <function \_sem_branco at 0x7f34f6369da0>
 
 #### *field* pesquisar_por *: Literal['ementa', 'acordao']* *= 'ementa'*
 
@@ -635,7 +635,7 @@ Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas;
 Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um. Nas turmas recursais, um só, da `comarca` informada; as outras bases não o têm.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f2b085b0c20>
+  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -643,7 +643,7 @@ Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), com
 Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou como na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele. Fora dos acórdãos, um só, e o nome com mais de uma opção é recusado.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f2b085b0c20>
+  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -651,7 +651,7 @@ Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou 
 Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna `tipo_ato` (`Apelação Cível`).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f2b085b0c20>
+  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -659,7 +659,7 @@ Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), com
 Caminho, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f2b085b0c20>
+  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -718,21 +718,21 @@ Sentenças por página. O padrão, o máximo do portal, poupa pedidos e captchas
 Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f2b07747f60>
+  - **func** = <function \_sem_branco at 0x7f34f6369da0>
 
 #### *field* orgao_julgador *: UmNome* *= None*
 
 Nome da vara, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), depois de escolhida a `comarca`, que o formulário exige.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f2b07747f60>
+  - **func** = <function \_sem_branco at 0x7f34f6369da0>
 
 #### *field* relator *: UmNome* *= None*
 
 Nome do juiz, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou como na coluna `relator`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f2b07747f60>
+  - **func** = <function \_sem_branco at 0x7f34f6369da0>
 
 #### model_post_init(context, `/`)
 
@@ -778,7 +778,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f2b08238b80>
+  - **item** = <function \_sem_celula_vazia at 0x7f34f6f3b4c0>
   - **digitos** = (17, 20)
   - **na_lista** = False
 
@@ -806,7 +806,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f2b08238b80>
+  - **item** = <function \_sem_celula_vazia at 0x7f34f6f3b4c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
