@@ -599,7 +599,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f34f6f3b4c0>
+  - **item** = <function \_sem_celula_vazia at 0x7f86fbd7f4c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -623,19 +623,19 @@ Filtros de `PdpjScraper.pesquisa()`, em `GET /api/v1/processos`, com paginação
 
 #### *field* fase *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-`CONHECIMENTO`, `EXECUÇÃO`, `INVÁLIDO`, `INVESTIGATÓRIA`, `NÃO INFORMADO`, `OUTRO` ou `PRÉ-PROCESSUAL`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
+Um de `CONHECIMENTO`, `EXECUÇÃO`, `INVÁLIDO`, `INVESTIGATÓRIA`, `NÃO INFORMADO`, `OUTRO`, `PRÉ-PROCESSUAL`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* situacao_atual *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Use os acentos e maiúsculas da API, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome). Exemplos incluem `Tramitando`, `Baixado definitivamente`, `Arquivado provisoriamente` e `Suspenso/sobrestado por Recurso Repetitivo`. Consulte a lista completa na especificação.
+Um de `Arquivado definitivamente`, `Arquivado provisoriamente`, `Audiência conciliatória designada`, `Audiência não conciliatória designada`, `Baixado definitivamente`, `Concluso`, `Distribuição cancelada`, `Tramitando`, `Recurso interno iniciado`, `Remetido`, `Sessão do juri designada`, `Suspenso/sobrestado por despacho judicial`, `Suspenso/sobrestado por decisão judicial`, `Suspenso/Sobrestado por IRDR`, `Suspenso/sobrestado por Recurso Repetitivo`, `Suspenso/sobrestado por Repercussão Geral`, `Perícia agendada`, `Perícia designada`, `Perícia reagendada`, `Concluso para despacho`, `Concluso para decisão`, `Concluso para julgamento`, `Concluso para admissibilidade recursal`, `Audiência conciliatória redesignada`, `Audiência não conciliatória redesignada`, `Sessão do juri redesignada`, `Pendente`, `Suspenso/sobrestado por Ação de Controle Concentrado de Constitucionalidade`, `Suspenso/sobrestado por Controvérsia`, `Suspenso/sobrestado por Grupo de Representativos`, `Suspenso/sobrestado por IAC`, `Suspenso/sobrestado por Recurso de Revista Repetitiva`, `Supenso/Sobrestado por SIRDR`, `Remetido para outra instância`, `Suspenso/sobrestado por prejudicialidade de RE`, `Sessão Restaurativa designada`, `Sessão Restaurativa redesignada`, `Redistribuído para outro Tribunal`, `Denúncia/queixa recebida`, `Distribuído`, `Execução não criminal iniciada`, `Recebido pelo Tribunal`, `Fase processual iniciada`, `Classe evoluída para ação penal`, `Liquidação iniciada`, `Ato infracional iniciado`, `Classe evoluída para ato infracional`, `Execução não criminal`, `Remetido em grau de recurso`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* tipo_operacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-`Inserção de processo`, `Alteração de documentos`, `Alteração de metadados`, `Alteração de movimentos`, `Alteração de partes`, `Exclusão de processo` ou `Identificação de petição inicial`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
+Um de `Alteração de documentos`, `Alteração de metadados`, `Alteração de movimentos`, `Alteração de partes`, `Exclusão de processo`, `Identificação de petição inicial`, `Inserção de processo`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* campo_ordenacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Ordem decrescente por `dataHoraUltimoMovimento` (padrão da API), `dataHoraAtualizacao`, `dataHoraPrimeiroAjuizamento` ou `dataHoraUltimoAjuizamento`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
+A data da ordem decrescente; sem ele, `dataHoraUltimoMovimento`. Um de `dataHoraUltimoMovimento`, `dataHoraAtualizacao`, `dataHoraPrimeiroAjuizamento`, `dataHoraUltimoAjuizamento`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* itens_por_pagina *: TamanhoPagina* *= 100*
 
@@ -643,7 +643,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f34f6f384a0>
+  - **func** = <function \_reject_bool at 0x7f86fbd7c4a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

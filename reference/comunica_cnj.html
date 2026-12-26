@@ -510,6 +510,8 @@ a comunicação repetida entre janelas sai uma vez só. Com
 página dos 10000, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p>
 <p>Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, cada página vai para a pasta, e repetir a chamada com
 os mesmos parâmetros e a mesma pasta baixa só as que faltam.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sigla_tribunal</span></code> é conferida na lista de siglas do site, sem diferença de
+caixa, num pedido a mais na primeira busca que a usa.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -535,7 +537,8 @@ processo, que sai em <code class="docutils literal notranslate"><span class="pre
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido, ou busca sem <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> e sem
     <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data ilegível ou início depois do fim.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data ilegível, início depois do fim ou <code class="docutils literal notranslate"><span class="pre">sigla_tribunal</span></code>
+    que não está na lista do site.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Resposta sem a lista <code class="docutils literal notranslate"><span class="pre">items</span></code> ou sem a
     contagem, ou página dentro do total vazia ou repetida. Herda de
     <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
@@ -597,7 +600,7 @@ processo, que sai em <code class="docutils literal notranslate"><span class="pre
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.sigla_tribunal">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sigla_tribunal</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">StringConstraints</span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">strip_whitespace</span></span><span class="o"><span class="pre">=</span></span><span class="k"><span class="pre">True</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">min_length</span></span><span class="o"><span class="pre">=</span></span><span class="m"><span class="pre">1</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.sigla_tribunal" title="Link para esta definição">¶</a></dt>
-<dd><p>Sigla do tribunal de origem, como a coluna <code class="docutils literal notranslate"><span class="pre">siglaTribunal</span></code> a traz (<code class="docutils literal notranslate"><span class="pre">&quot;TRT2&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;TJSP&quot;</span></code>), [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome); vai à API como <code class="docutils literal notranslate"><span class="pre">siglaTribunal</span></code>. Restringe a busca e não dispensa <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> nem <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>.</p>
+<dd><p>Sigla do tribunal de origem, como a coluna <code class="docutils literal notranslate"><span class="pre">siglaTribunal</span></code> a traz (<code class="docutils literal notranslate"><span class="pre">&quot;TRT2&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;TJSP&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;TRE-SP&quot;</span></code>), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao); vai à API como <code class="docutils literal notranslate"><span class="pre">siglaTribunal</span></code>. Restringe a busca e não dispensa <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> nem <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -607,7 +610,7 @@ processo, que sai em <code class="docutils literal notranslate"><span class="pre
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f34f6f387c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f86fbd7c7c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -621,7 +624,7 @@ processo, que sai em <code class="docutils literal notranslate"><span class="pre
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f34f6f387c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f86fbd7c7c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -638,7 +641,7 @@ processo, que sai em <code class="docutils literal notranslate"><span class="pre
 <li><p><strong>ge</strong> = 5</p></li>
 <li><p><strong>le</strong> = 1000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f34f6f384a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f86fbd7c4a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

@@ -41,6 +41,9 @@ página dos 10000, com `UserWarning`.
 Com `retomada`, cada página vai para a pasta, e repetir a chamada com
 os mesmos parâmetros e a mesma pasta baixa só as que faltam.
 
+`sigla_tribunal` é conferida na lista de siglas do site, sem diferença de
+caixa, num pedido a mais na primeira busca que a usa.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre buscado no texto da comunicação; dispensável
     com `numero_processo`.
@@ -57,7 +60,8 @@ os mesmos parâmetros e a mesma pasta baixa só as que faltam.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, ou busca sem `pesquisa` e sem
         `numero_processo`.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data ilegível ou início depois do fim.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data ilegível, início depois do fim ou `sigla_tribunal`
+        que não está na lista do site.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a lista `items` ou sem a
         contagem, ou página dentro do total vazia ou repetida. Herda de
         `ValueError`.
@@ -106,14 +110,14 @@ Com ou sem máscara; vai à API (`numeroProcesso`) só com os dígitos. Para as 
 
 #### *field* sigla_tribunal *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), StringConstraints(strip_whitespace=True, min_length=1)] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"TJSP"`), [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome); vai à API como `siglaTribunal`. Restringe a busca e não dispensa `pesquisa` nem `numero_processo`.
+Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"TJSP"`, `"TRE-SP"`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao); vai à API como `siglaTribunal`. Restringe a busca e não dispensa `pesquisa` nem `numero_processo`.
 
 #### *field* data_disponibilizacao_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f34f6f387c0>
+  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_disponibilizacao_fim *: DataConvertida* *= None*
@@ -121,7 +125,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f34f6f387c0>
+  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* itens_por_pagina *: TamanhoPagina* *= 1000*
@@ -132,7 +136,7 @@ Abaixo de 5, a API serve 5 por página assim mesmo.
   - **ge** = 5
   - **le** = 1000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f34f6f384a0>
+  - **func** = <function \_reject_bool at 0x7f86fbd7c4a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

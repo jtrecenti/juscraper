@@ -663,7 +663,7 @@ Filtros de `InputListarComunicacoesComunicaCNJ`, passados por `**kwargs`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
 * `numero_processo` (`str | None`, padrão `None`). Com ou sem máscara; vai à API (`numeroProcesso`) só com os dígitos. Para as comunicações de um processo, use este filtro: o termo livre não acha o processo pelo número. Obrigatório sem `pesquisa`; sem dígitos, conta como ausente.
-* `sigla_tribunal` (`str | None`, padrão `None`). Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"TJSP"`), [sem conferência do nome](api-conventions.html.md#id2); vai à API como `siglaTribunal`. Restringe a busca e não dispensa `pesquisa` nem `numero_processo`.
+* `sigla_tribunal` (`str | None`, padrão `None`). Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"TJSP"`, `"TRE-SP"`), [pelo nome da opção](api-conventions.html.md#id1); vai à API como `siglaTribunal`. Restringe a busca e não dispensa `pesquisa` nem `numero_processo`.
 * `data_disponibilizacao_inicio`, `data_disponibilizacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `itens_por_pagina` (`int`, padrão `1000`, de 5 a 1.000). Abaixo de 5, a API serve 5 por página assim mesmo.
 
@@ -714,14 +714,14 @@ Filtros de `InputListarDecisoesFalcao`, passados por `**kwargs`.
 * `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
 * `colecao` (`str`, padrão `'acordaos'`). Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`; `precedentes` traz enunciados (súmulas, OJs), e não decisões.
 * `tamanho_pagina` (`int`, padrão `10`). Só `5` ou `10`, os tamanhos que o backend libera sem login.
-* `tribunais` (`str | list[str] | None`, padrão `None`). Siglas, como `TST` ou `TRT3`, [sem conferência do nome](api-conventions.html.md#id2). Um valor, uma lista ou valores separados por vírgula.
-* `relator` (`str | list[str] | None`, padrão `None`). O texto exato do portal, [sem conferência do nome](api-conventions.html.md#id2). Um valor, uma lista ou valores separados por vírgula.
-* `orgao_julgador` (`str | list[str] | None`, padrão `None`). O texto exato do portal, [sem conferência do nome](api-conventions.html.md#id2). Um valor, uma lista ou valores separados por vírgula.
-* `classe` (`str | list[str] | None`, padrão `None`). Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro ([sem conferência do nome](api-conventions.html.md#id2)). Um valor, uma lista ou valores separados por vírgula.
-* `fase_processual` (`str | list[str] | None`, padrão `None`). O texto exato do portal, [sem conferência do nome](api-conventions.html.md#id2). Um valor, uma lista ou valores separados por vírgula.
-* `prioridade` (`str | list[str] | None`, padrão `None`). O texto exato do portal, [sem conferência do nome](api-conventions.html.md#id2). Um valor, uma lista ou valores separados por vírgula.
-* `tem_ementa` (`bool | None`, padrão `None`). `True`, só os documentos com ementa; `False`, só os sem ementa.
-* `somente_ementa` (`bool | None`, padrão `None`). Busca o termo só nas ementas, e então só nos documentos com ementa; não combina com `tem_ementa=False`.
+* `tribunais` (`str | list[str] | None`, padrão `None`). Siglas, como `TST` ou `TRT3`, [pelo nome da opção](api-conventions.html.md#id1); `STF` e `STJ` só têm documentos em `precedentes`. Um valor, uma lista ou valores separados por vírgula.
+* `relator` (`str | list[str] | None`, padrão `None`). O nome como no site, [pelo nome da opção](api-conventions.html.md#id1). Um valor, uma lista ou valores separados por vírgula.
+* `orgao_julgador` (`str | list[str] | None`, padrão `None`). O nome como no site, [pelo nome da opção](api-conventions.html.md#id1). Um valor, uma lista ou valores separados por vírgula.
+* `classe` (`str | list[str] | None`, padrão `None`). Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla` ([pelo nome da opção](api-conventions.html.md#id1)), e não o nome por extenso; não vale em `precedentes`. Um valor, uma lista ou valores separados por vírgula.
+* `fase_processual` (`str | list[str] | None`, padrão `None`). Só com `colecao="sentencas"`: `CO` (Conhecimento), `EX` (Execução), `LIQ` (Liquidação), `ARQ` (Arquivado), `FASE PROCESSUAL - SEM INFORMAÇÃO` (Sem informação), pela sigla ou [pelo nome da opção](api-conventions.html.md#id1). Um valor, uma lista ou valores separados por vírgula.
+* `prioridade` (`str | list[str] | None`, padrão `None`). O nome como no site, [pelo nome da opção](api-conventions.html.md#id1). Um valor, uma lista ou valores separados por vírgula. Não vale em `precedentes`.
+* `tem_ementa` (`bool | None`, padrão `None`). `True`, só os documentos com ementa, e só com `colecao="acordaos"`; `False`, só os sem ementa.
+* `somente_ementa` (`bool | None`, padrão `None`). Busca o termo só nas ementas, e então só nos documentos com ementa; só com `colecao="acordaos"`, e não combina com `tem_ementa=False`.
 * `ordenacao` (`str | None`, padrão `None`). Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recente` na coleta de todas as páginas e com `retomada`, salvo em `precedentes`; nos demais casos, a relevância do backend.
 * `data_juntada_inicio` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_juntada_fim` (`str | date | None`, padrão `None`). Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
@@ -780,8 +780,8 @@ Filtros de `InputContarPdpj`, passados por `**kwargs`.
 * `cpf_cnpj_parte` (`str | None`, padrão `None`). CPF ou CNPJ da parte, com ou sem formatação.
 * `nome_parte` (`str | None`, padrão `None`).
 * `outro_nome_parte` (`str | None`, padrão `None`).
-* `polo_parte` (`str | None`, padrão `None`). `ATIVO` ou `PASSIVO`, [sem conferência do nome](api-conventions.html.md#id2).
-* `situacao_parte` (`str | None`, padrão `None`). Situação da parte, [sem conferência do nome](api-conventions.html.md#id2).
+* `polo_parte` (`str | None`, padrão `None`). Um de `ASSISTENTE_DESINTERESSADO_AMICUS_CURAE`, `ATIVO`, `FISCAL_LEI`, `NAO_VINCULADOS`, `OUTROS_PARTICIPANTES`, `PASSIVO`, `TERCEIRO`, `TESTEMUNHA_JUIZO`, `VITIMA`, [pelo nome da opção](api-conventions.html.md#id1).
+* `situacao_parte` (`str | None`, padrão `None`). Situação da parte, como `ATIVO` ou `BAIXADO`, [sem conferência do nome](api-conventions.html.md#id2).
 * `nome_representante` (`str | None`, padrão `None`).
 * `oab_representante` (`str | None`, padrão `None`). OABs separadas por vírgula, como `GO64656,SP12345`.
 * `cpf_representante` (`str | None`, padrão `None`). CPF do representante, com ou sem formatação.
@@ -789,8 +789,8 @@ Filtros de `InputContarPdpj`, passados por `**kwargs`.
 * `id_assunto_judicial` (`str | None`, padrão `None`). Códigos numéricos de assunto separados por vírgula.
 * `id_classe` (`str | None`, padrão `None`). Códigos numéricos de classe separados por vírgula.
 * `id_orgao_julgador` (`int | str | list[int | str] | None`, padrão `None`). O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.
-* `instancia` (`str | None`, padrão `None`). Por exemplo, `PRIMEIRO_GRAU` ou `SEGUNDO_GRAU`, [sem conferência do nome](api-conventions.html.md#id2).
-* `segmento_justica` (`str | None`, padrão `None`). Por exemplo, `JUSTICA_FEDERAL` ou `JUSTICA_ESTADUAL`, [sem conferência do nome](api-conventions.html.md#id2).
+* `instancia` (`str | None`, padrão `None`). Um de `PRIMEIRO_GRAU`, `SEGUNDO_GRAU`, `TERCEIRO_GRAU`, `QUARTO_GRAU`, [pelo nome da opção](api-conventions.html.md#id1).
+* `segmento_justica` (`str | None`, padrão `None`). Um de `JUSTICA_MILITAR_UNIAO`, `JUSTICA_MILITAR_ESTADUAL`, `JUSTICA_TRABALHO`, `JUSTICA_ELEITORAL`, `JUSTICA_FEDERAL`, `JUSTICA_ESTADUAL`, `SUPERIOR_TRIBUNAL_JUSTICA`, `SUPREMO_TRIBUNAL_FEDERAL`, `CONSELHO_NACIONAL_JUSTICA`, [pelo nome da opção](api-conventions.html.md#id1).
 * `tribunal` (`str | None`, padrão `None`). Até cinco siglas separadas por vírgula, [sem conferência do nome](api-conventions.html.md#id2).
 * `numero_historico` (`str | None`, padrão `None`). Número histórico da tramitação no STF, como `HC-244185`.
 * `data_atualizacao_inicio`, `data_atualizacao_fim` (`str | None`, padrão `None`). Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
@@ -809,8 +809,8 @@ Filtros de `InputPesquisaPdpj`, passados por `**kwargs`.
 * `cpf_cnpj_parte` (`str | None`, padrão `None`). CPF ou CNPJ da parte, com ou sem formatação.
 * `nome_parte` (`str | None`, padrão `None`).
 * `outro_nome_parte` (`str | None`, padrão `None`).
-* `polo_parte` (`str | None`, padrão `None`). `ATIVO` ou `PASSIVO`, [sem conferência do nome](api-conventions.html.md#id2).
-* `situacao_parte` (`str | None`, padrão `None`). Situação da parte, [sem conferência do nome](api-conventions.html.md#id2).
+* `polo_parte` (`str | None`, padrão `None`). Um de `ASSISTENTE_DESINTERESSADO_AMICUS_CURAE`, `ATIVO`, `FISCAL_LEI`, `NAO_VINCULADOS`, `OUTROS_PARTICIPANTES`, `PASSIVO`, `TERCEIRO`, `TESTEMUNHA_JUIZO`, `VITIMA`, [pelo nome da opção](api-conventions.html.md#id1).
+* `situacao_parte` (`str | None`, padrão `None`). Situação da parte, como `ATIVO` ou `BAIXADO`, [sem conferência do nome](api-conventions.html.md#id2).
 * `nome_representante` (`str | None`, padrão `None`).
 * `oab_representante` (`str | None`, padrão `None`). OABs separadas por vírgula, como `GO64656,SP12345`.
 * `cpf_representante` (`str | None`, padrão `None`). CPF do representante, com ou sem formatação.
@@ -818,15 +818,15 @@ Filtros de `InputPesquisaPdpj`, passados por `**kwargs`.
 * `id_assunto_judicial` (`str | None`, padrão `None`). Códigos numéricos de assunto separados por vírgula.
 * `id_classe` (`str | None`, padrão `None`). Códigos numéricos de classe separados por vírgula.
 * `id_orgao_julgador` (`int | str | list[int | str] | None`, padrão `None`). O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.
-* `instancia` (`str | None`, padrão `None`). Por exemplo, `PRIMEIRO_GRAU` ou `SEGUNDO_GRAU`, [sem conferência do nome](api-conventions.html.md#id2).
-* `segmento_justica` (`str | None`, padrão `None`). Por exemplo, `JUSTICA_FEDERAL` ou `JUSTICA_ESTADUAL`, [sem conferência do nome](api-conventions.html.md#id2).
+* `instancia` (`str | None`, padrão `None`). Um de `PRIMEIRO_GRAU`, `SEGUNDO_GRAU`, `TERCEIRO_GRAU`, `QUARTO_GRAU`, [pelo nome da opção](api-conventions.html.md#id1).
+* `segmento_justica` (`str | None`, padrão `None`). Um de `JUSTICA_MILITAR_UNIAO`, `JUSTICA_MILITAR_ESTADUAL`, `JUSTICA_TRABALHO`, `JUSTICA_ELEITORAL`, `JUSTICA_FEDERAL`, `JUSTICA_ESTADUAL`, `SUPERIOR_TRIBUNAL_JUSTICA`, `SUPREMO_TRIBUNAL_FEDERAL`, `CONSELHO_NACIONAL_JUSTICA`, [pelo nome da opção](api-conventions.html.md#id1).
 * `tribunal` (`str | None`, padrão `None`). Até cinco siglas separadas por vírgula, [sem conferência do nome](api-conventions.html.md#id2).
 * `numero_historico` (`str | None`, padrão `None`). Número histórico da tramitação no STF, como `HC-244185`.
 * `data_atualizacao_inicio`, `data_atualizacao_fim` (`str | None`, padrão `None`). Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
 * `data_primeiro_ajuizamento_inicio`, `data_primeiro_ajuizamento_fim` (`str | None`, padrão `None`). Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
-* `fase` (`str | None`, padrão `None`). `CONHECIMENTO`, `EXECUÇÃO`, `INVÁLIDO`, `INVESTIGATÓRIA`, `NÃO INFORMADO`, `OUTRO` ou `PRÉ-PROCESSUAL`, [sem conferência do nome](api-conventions.html.md#id2).
-* `situacao_atual` (`str | None`, padrão `None`). Use os acentos e maiúsculas da API, [sem conferência do nome](api-conventions.html.md#id2). Exemplos incluem `Tramitando`, `Baixado definitivamente`, `Arquivado provisoriamente` e `Suspenso/sobrestado por Recurso Repetitivo`. Consulte a lista completa na especificação.
-* `tipo_operacao` (`str | None`, padrão `None`). `Inserção de processo`, `Alteração de documentos`, `Alteração de metadados`, `Alteração de movimentos`, `Alteração de partes`, `Exclusão de processo` ou `Identificação de petição inicial`, [sem conferência do nome](api-conventions.html.md#id2).
-* `campo_ordenacao` (`str | None`, padrão `None`). Ordem decrescente por `dataHoraUltimoMovimento` (padrão da API), `dataHoraAtualizacao`, `dataHoraPrimeiroAjuizamento` ou `dataHoraUltimoAjuizamento`, [sem conferência do nome](api-conventions.html.md#id2).
+* `fase` (`str | None`, padrão `None`). Um de `CONHECIMENTO`, `EXECUÇÃO`, `INVÁLIDO`, `INVESTIGATÓRIA`, `NÃO INFORMADO`, `OUTRO`, `PRÉ-PROCESSUAL`, [pelo nome da opção](api-conventions.html.md#id1).
+* `situacao_atual` (`str | None`, padrão `None`). Um de `Arquivado definitivamente`, `Arquivado provisoriamente`, `Audiência conciliatória designada`, `Audiência não conciliatória designada`, `Baixado definitivamente`, `Concluso`, `Distribuição cancelada`, `Tramitando`, `Recurso interno iniciado`, `Remetido`, `Sessão do juri designada`, `Suspenso/sobrestado por despacho judicial`, `Suspenso/sobrestado por decisão judicial`, `Suspenso/Sobrestado por IRDR`, `Suspenso/sobrestado por Recurso Repetitivo`, `Suspenso/sobrestado por Repercussão Geral`, `Perícia agendada`, `Perícia designada`, `Perícia reagendada`, `Concluso para despacho`, `Concluso para decisão`, `Concluso para julgamento`, `Concluso para admissibilidade recursal`, `Audiência conciliatória redesignada`, `Audiência não conciliatória redesignada`, `Sessão do juri redesignada`, `Pendente`, `Suspenso/sobrestado por Ação de Controle Concentrado de Constitucionalidade`, `Suspenso/sobrestado por Controvérsia`, `Suspenso/sobrestado por Grupo de Representativos`, `Suspenso/sobrestado por IAC`, `Suspenso/sobrestado por Recurso de Revista Repetitiva`, `Supenso/Sobrestado por SIRDR`, `Remetido para outra instância`, `Suspenso/sobrestado por prejudicialidade de RE`, `Sessão Restaurativa designada`, `Sessão Restaurativa redesignada`, `Redistribuído para outro Tribunal`, `Denúncia/queixa recebida`, `Distribuído`, `Execução não criminal iniciada`, `Recebido pelo Tribunal`, `Fase processual iniciada`, `Classe evoluída para ação penal`, `Liquidação iniciada`, `Ato infracional iniciado`, `Classe evoluída para ato infracional`, `Execução não criminal`, `Remetido em grau de recurso`, [pelo nome da opção](api-conventions.html.md#id1).
+* `tipo_operacao` (`str | None`, padrão `None`). Um de `Alteração de documentos`, `Alteração de metadados`, `Alteração de movimentos`, `Alteração de partes`, `Exclusão de processo`, `Identificação de petição inicial`, `Inserção de processo`, [pelo nome da opção](api-conventions.html.md#id1).
+* `campo_ordenacao` (`str | None`, padrão `None`). A data da ordem decrescente; sem ele, `dataHoraUltimoMovimento`. Um de `dataHoraUltimoMovimento`, `dataHoraAtualizacao`, `dataHoraPrimeiroAjuizamento`, `dataHoraUltimoAjuizamento`, [pelo nome da opção](api-conventions.html.md#id1).
 * `itens_por_pagina` (`int`, padrão `100`, mínimo 1). A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a coleta.

@@ -763,12 +763,22 @@ trouxer nada. O nome que está na lista com outra grafia vai nas duas: no TJRN,
 <code class="docutils literal notranslate"><span class="pre">classe=&quot;Apelação</span> <span class="pre">Cível&quot;</span></code> traz as decisões do SAJ, que grava a classe
 assim, e as do PJe, que grava <code class="docutils literal notranslate"><span class="pre">APELAÇÃO</span> <span class="pre">CÍVEL</span></code>. <code class="docutils literal notranslate"><span class="pre">&quot;apelacao</span> <span class="pre">civel&quot;</span></code> também traz as
 duas. Escrito como na lista (<code class="docutils literal notranslate"><span class="pre">&quot;APELAÇÃO</span> <span class="pre">CÍVEL&quot;</span></code>), vai só ele.</p></li>
+<li><p>No Falcão, a lista dos relatores só tem os que assinam mais documentos, a de
+prioridades para em 30 nomes e, em <code class="docutils literal notranslate"><span class="pre">sentencas</span></code> e <code class="docutils literal notranslate"><span class="pre">decisoesmonocraticas</span></code>, outras também
+estão cortadas: vale a mesma regra, com o nome fora da lista enviado como veio e o aviso se a
+busca não trouxer nada. As listas são as da <code class="docutils literal notranslate"><span class="pre">colecao</span></code>, lidas num pedido só. <code class="docutils literal notranslate"><span class="pre">classe</span></code> vai pela sigla (<code class="docutils literal notranslate"><span class="pre">ROT</span></code>).</p></li>
+<li><p>Onde os valores são um conjunto fechado, a conferência não faz pedido, e o valor errado levanta
+<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>: <code class="docutils literal notranslate"><span class="pre">tribunais</span></code> e <code class="docutils literal notranslate"><span class="pre">fase_processual</span></code> do Falcão (<code class="docutils literal notranslate"><span class="pre">&quot;CO&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;Conhecimento&quot;</span></code>) e, no PDPJ,
+<code class="docutils literal notranslate"><span class="pre">polo_parte</span></code>, <code class="docutils literal notranslate"><span class="pre">instancia</span></code>, <code class="docutils literal notranslate"><span class="pre">segmento_justica</span></code>, <code class="docutils literal notranslate"><span class="pre">fase</span></code>, <code class="docutils literal notranslate"><span class="pre">situacao_atual</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_operacao</span></code> e <code class="docutils literal notranslate"><span class="pre">campo_ordenacao</span></code>.</p></li>
+<li><p>O Falcão ignora o filtro que a coleção não tem e devolve a busca inteira, sem erro. O juscraper o recusa com
+<code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>: <code class="docutils literal notranslate"><span class="pre">fase_processual</span></code> só vale em <code class="docutils literal notranslate"><span class="pre">sentencas</span></code>; <code class="docutils literal notranslate"><span class="pre">tem_ementa=True</span></code> e <code class="docutils literal notranslate"><span class="pre">somente_ementa=True</span></code>, só em
+<code class="docutils literal notranslate"><span class="pre">acordaos</span></code>; <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">prioridade</span></code>, em todas menos <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>.</p></li>
 <li><p>No STM, o portal aceita um nome por busca e guarda alguns relatores do acórdão também
 com espaço sobrando. Vai o nome sem ele, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> diz quais ficaram de fora:
 para trazê-los, repita a busca com cada um, com o espaço.</p></li>
 <li><p>A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
 listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
-TJPA, o menu “Filtrar por” do STM) é lida na
+TJPA, o menu “Filtrar por” do STM, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
 primeira busca que a usa e fica guardada no raspador, sem prazo de
 validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
 (<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjba&quot;)</span></code>). Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta já completa volta sem
@@ -868,21 +878,13 @@ filtro e copie o nome da coluna correspondente.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code></p></td>
 <td><p>o portal procura as palavras do nome, e um nome parcial também vale</p></td>
 </tr>
-<tr class="row-odd"><td><p>Falcão</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">tribunais</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">fase_processual</span></code>, <code class="docutils literal notranslate"><span class="pre">prioridade</span></code></p></td>
-<td><p>não medido</p></td>
-</tr>
-<tr class="row-even"><td><p>DataJud</p></td>
+<tr class="row-odd"><td><p>DataJud</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
 <td><p>a API procura a expressão no nome do órgão</p></td>
 </tr>
-<tr class="row-odd"><td><p>ComunicaCNJ</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">sigla_tribunal</span></code></p></td>
-<td><p>não medido</p></td>
-</tr>
 <tr class="row-even"><td><p>PDPJ</p></td>
-<td><p>os filtros de texto que não são id, número nem nome de pessoa</p></td>
-<td><p>não medido</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">situacao_parte</span></code>, <code class="docutils literal notranslate"><span class="pre">tribunal</span></code></p></td>
+<td><p>a especificação pública da API só traz exemplos, e a API exige login: o que ela responde ao valor errado não foi medido</p></td>
 </tr>
 </tbody>
 </table>

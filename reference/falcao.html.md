@@ -86,6 +86,13 @@ busca dividida, a primeira sessão fixa o fim das janelas
 (`data_juntada_fim` ou a data de hoje), e o que for juntado depois
 fica de fora.
 
+`relator`, `orgao_julgador`, `classe` e `prioridade` são conferidos
+nas listas do site antes da busca, sem diferença de acento e de caixa. As
+listas da coleção vêm num pedido só, na primeira busca que filtra por um
+deles. A que não tem todos os nomes (a dos relatores, sempre) não os
+recusa: o nome fora dela vai como foi escrito, e um `UserWarning` traz os
+mais parecidos se a busca não trouxer nada.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre (parâmetro `texto`). Obrigatório.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Página além do
@@ -118,9 +125,10 @@ fica de fora.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Argumento desconhecido (`diretorio` só
         [`listar_decisoes_download()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download) aceita).
-  * **ValidationError** – `pesquisa` ausente ou filtro fora do domínio.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida, intervalo invertido ou página além do
-        200º documento. `PastaRecusadaError` (subclasse) quando a
+  * **ValidationError** – `pesquisa` ausente, filtro fora do domínio ou que a
+        coleção não tem, e que o backend ignoraria.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida, intervalo invertido, página além do
+        200º documento ou nome fora de uma lista completa do site. `PastaRecusadaError` (subclasse) quando a
         pasta de `retomada` guarda outra busca, está corrompida, em
         uso ou tem arquivos alheios.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem `documentos` ou
@@ -247,64 +255,64 @@ Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursor
 Só `5` ou `10`, os tamanhos que o backend libera sem login.
 
 * **Constraints:**
-  - **func** = <function \_reject_bool at 0x7f34f6f384a0>
+  - **func** = <function \_reject_bool at 0x7f86fbd7c4a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tribunais *: FiltroCsv* *= None*
 
-Siglas, como `TST` ou `TRT3`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome). Um valor, uma lista ou valores separados por vírgula.
+Siglas, como `TST` ou `TRT3`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao); `STF` e `STJ` só têm documentos em `precedentes`. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
+  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: FiltroCsv* *= None*
 
-O texto exato do portal, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome). Um valor, uma lista ou valores separados por vírgula.
+O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
+  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: FiltroCsv* *= None*
 
-O texto exato do portal, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome). Um valor, uma lista ou valores separados por vírgula.
+O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
+  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: FiltroCsv* *= None*
 
-Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro ([sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome)). Um valor, uma lista ou valores separados por vírgula.
+Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla` ([pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao)), e não o nome por extenso; não vale em `precedentes`. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
+  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* fase_processual *: FiltroCsv* *= None*
 
-O texto exato do portal, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome). Um valor, uma lista ou valores separados por vírgula.
+Só com `colecao="sentencas"`: `CO` (Conhecimento), `EX` (Execução), `LIQ` (Liquidação), `ARQ` (Arquivado), `FASE PROCESSUAL - SEM INFORMAÇÃO` (Sem informação), pela sigla ou [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
+  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* prioridade *: FiltroCsv* *= None*
 
-O texto exato do portal, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome). Um valor, uma lista ou valores separados por vírgula.
+O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula. Não vale em `precedentes`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f34f6f38360>
+  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tem_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-`True`, só os documentos com ementa; `False`, só os sem ementa.
+`True`, só os documentos com ementa, e só com `colecao="acordaos"`; `False`, só os sem ementa.
 
 #### *field* somente_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Busca o termo só nas ementas, e então só nos documentos com ementa; não combina com `tem_ementa=False`.
+Busca o termo só nas ementas, e então só nos documentos com ementa; só com `colecao="acordaos"`, e não combina com `tem_ementa=False`.
 
 #### *field* ordenacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -315,7 +323,7 @@ Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recent
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f34f6f387c0>
+  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_juntada_fim *: DataConvertida* *= None*
@@ -323,7 +331,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f34f6f387c0>
+  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### model_post_init(context, `/`)
