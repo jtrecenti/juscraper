@@ -1,4 +1,4 @@
-"""O hCaptcha do TSE (``HCAPTCHA_DO_TSE``, em ``courts/tse/client.py``), com um Playwright e um Chrome falsos.
+"""O hCaptcha do TSE (``HCAPTCHA_DO_TSE``, em ``courts/tse/client.py``), com um Chrome falso.
 
 O que vale para toda fonte fica em ``tests/core/test_token_no_navegador.py``;
 aqui ficam a página do TSE, o bloqueio do Akamai e a coleta do ``cjsg``.
@@ -18,11 +18,11 @@ URL_TSE = "https://sjur-pesquisa-api.tse.jus.br/tse/sjur-pesquisa-backend/rest/p
 
 
 @pytest.fixture
-def chrome(mocker, monkeypatch):
-    """Troca o Chrome e o Playwright por falsos; devolve uma função que monta a página."""
+def chrome(request, mocker):
+    """Troca o Chrome por um falso; devolve uma função que monta a página."""
 
     def montar(tokens, titulo="Jurisprudência da Justiça Eleitoral"):
-        return montar_chrome(mocker, monkeypatch, tokens, titulo=titulo)
+        return montar_chrome(request, mocker, tokens, titulo=titulo)
 
     return montar
 
@@ -65,6 +65,8 @@ def test_navegador_informado_e_procurado_com_a_dica_do_tse(chrome):
 def test_retomada_grava_a_pasta_na_thread_de_quem_chama(chrome, tmp_path):
     """A pasta de retomada (SQLite) só aceita a thread que a abriu: a coleta fica fora da thread do Chrome."""
     estado = chrome(["a", "b"])
+    # A porta de depuração do Chrome falso é um servidor local de verdade.
+    responses.add_passthru("http://127.0.0.1")
     for pagina in ("results_normal_page_01.json", "results_normal_page_02.json"):
         responses.add(
             responses.POST, URL_TSE, body=load_sample("tse", f"cjsg/{pagina}"), content_type="application/json"

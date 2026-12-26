@@ -67,7 +67,7 @@ dependencies = [
     # O piso é o do pandas 2, que já o exige.
     "tzdata>=2022.7",
     # Cliente WebSocket puro em Python, sem dependências transitivas, para falar CDP direto com o
-    # Chrome/Chromium/Edge já instalado na máquina (core/cdp.py, usado pelo `auth_govbr()`).
+    # Chrome/Chromium/Edge já instalado na máquina (core/cdp.py: o `auth_govbr()` e os CAPTCHAs de TSE, TJGO e TJMS).
     # O piso 15.0 traz o parâmetro `proxy=None` em `websockets.sync.client.connect`, que impede
     # variáveis HTTP_PROXY/ALL_PROXY de interceptarem a conexão local em 127.0.0.1.
     "websockets>=15.0",
@@ -115,7 +115,7 @@ dev = [
 ]
 navegador = [
     # Playwright: obtém o cookie aws-waf-token dos portais atrás do desafio JavaScript do AWS WAF
-    # (STF, TJPE) e conecta por CDP ao Chrome da máquina nos CAPTCHAs de TSE, TJGO e TJMS.
+    # (STF, TJPE). O Chrome da máquina (`auth_govbr()` e os CAPTCHAs de TSE, TJGO e TJMS) não precisa dele.
     "playwright>=1.49",
 ]
 tls = [

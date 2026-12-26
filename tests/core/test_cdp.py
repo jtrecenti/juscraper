@@ -5,15 +5,21 @@ import base64
 import json
 import socket
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from websockets.sync.server import ServerConnection
 
 from juscraper.core import cdp
 from juscraper.core.cdp import (
+    AbaQuebradaCDP,
+    ContextoDestruidoCDP,
     ErroCDP,
     ErroComandoCDP,
+    ErroJavaScriptCDP,
     ErroNavegacaoCDP,
     JanelaFechadaCDP,
     PaginaCDP,
@@ -367,3 +373,111 @@ def test_enviar_erro_de_socket_na_escrita_vira_janela_fechada():
     with pytest.raises(JanelaFechadaCDP):
         pagina.enviar("Page.enable")
     assert pagina.fechada
+
+
+def _responder_avaliacoes(respostas: list[dict[str, Any]], expressoes: list[str]) -> Any:
+    """Handler que responde a cada ``Runtime.evaluate`` com a próxima de ``respostas`` (``result`` ou ``error``)."""
+
+    def ao_comando(ws: ServerConnection, cmd: dict[str, Any]) -> bool:
+        if cmd["method"] != "Runtime.evaluate":
+            return False
+        assert cmd["params"]["awaitPromise"]
+        assert cmd["params"]["returnByValue"]
+        expressoes.append(cmd["params"]["expression"])
+        ws.send(json.dumps({"id": cmd["id"], **respostas.pop(0)}))
+        return True
+
+    return ao_comando
+
+
+def _valor(valor: object) -> dict[str, Any]:
+    return {"result": {"result": {"value": valor}}}
+
+
+def _excecao(**detalhes: Any) -> dict[str, Any]:
+    return {"result": {"result": {}, "exceptionDetails": {"text": "Uncaught (in promise)", **detalhes}}}
+
+
+# O texto do Chrome 159 quando a página navega durante o ``Runtime.evaluate`` (26/12/2026).
+NAVEGOU = {"error": {"code": -32000, "message": "Inspected target navigated or closed"}}
+
+
+@contextmanager
+def _pagina_que_responde(respostas: list[dict[str, Any]]) -> Iterator[tuple[PaginaCDP, list[str]]]:
+    expressoes: list[str] = []
+    with (
+        ServidorCDPLocal(ao_comando=_responder_avaliacoes(respostas, expressoes)) as servidor,
+        PaginaCDP.conectar(servidor.ws_url) as pagina,
+    ):
+        yield pagina, expressoes
+
+
+def test_avaliar_chama_a_funcao_com_os_argumentos_em_json_e_devolve_o_valor():
+    with _pagina_que_responde([_valor("token"), {"result": {"result": {"type": "undefined"}}}]) as (pagina, expressoes):
+        assert pagina.avaliar("async (a, b) => a", 60000.0, 'aspas "x"') == "token"
+        assert pagina.avaliar("() => {}") is None
+
+    assert expressoes == ['(async (a, b) => a)(60000.0, "aspas \\"x\\"")', "(() => {})()"]
+
+
+@pytest.mark.parametrize(
+    ("detalhes", "mensagem"),
+    [
+        ({"exception": {"description": "Error: prazo esgotado\n    at <anonymous>:1:18"}}, "Error: prazo esgotado"),
+        ({"exception": {"value": "challenge-closed"}}, "Uncaught (in promise): challenge-closed"),
+        ({"exception": {"value": None}}, "Uncaught (in promise)"),
+        ({}, "Uncaught (in promise)"),
+    ],
+    ids=["error", "texto", "null", "sem_excecao"],
+)
+def test_avaliar_erro_do_javascript_vira_erro_proprio_numa_linha(detalhes, mensagem):
+    with _pagina_que_responde([_excecao(**detalhes)]) as (pagina, _), pytest.raises(ErroJavaScriptCDP) as erro:
+        pagina.avaliar("() => 1")
+    assert str(erro.value) == mensagem
+
+
+def test_avaliar_separa_o_contexto_destruido_dos_outros_erros_do_comando():
+    outro = {"error": {"code": -32602, "message": "Invalid parameters"}}
+    with _pagina_que_responde([NAVEGOU, outro]) as (pagina, _):
+        with pytest.raises(ContextoDestruidoCDP) as destruido:
+            pagina.avaliar("() => 1")
+        assert destruido.value.codigo == -32000
+        with pytest.raises(ErroComandoCDP) as invalido:
+            pagina.avaliar("() => 1")
+        assert type(invalido.value) is ErroComandoCDP
+
+
+def test_aguardar_condicao_atravessa_a_navegacao_e_avalia_na_pagina_o_que_e_verdadeiro():
+    with _pagina_que_responde([_valor(0), NAVEGOU, _valor(1)]) as (pagina, expressoes):
+        pagina.aguardar_condicao("() => document.body", timeout=5)
+
+    # ``Boolean`` na página: o elemento do DOM chegaria aqui como ``{}``.
+    assert expressoes == ["(() => Boolean((() => document.body)()))()"] * 3
+
+
+def test_avaliar_apos_navegacao_e_aguardar_condicao_desistem_no_prazo():
+    with _pagina_que_responde([NAVEGOU] * 20) as (pagina, _), pytest.raises(TimeoutCDP, match="parou de navegar"):
+        pagina.avaliar_apos_navegacao("() => 1", timeout=0.05)
+    with _pagina_que_responde([_valor(0)] * 20) as (pagina, _), pytest.raises(TimeoutCDP, match="pronta"):
+        pagina.aguardar_condicao("() => false", timeout=0.05)
+
+
+def test_a_aba_que_quebra_interrompe_o_comando_sem_esperar_o_prazo():
+    def quebrar(ws: ServerConnection, _cmd: dict[str, Any]) -> bool:
+        ws.send(json.dumps({"method": "Inspector.targetCrashed", "params": {}}))
+        return True
+
+    with (
+        ServidorCDPLocal(ao_comando=quebrar) as servidor,
+        PaginaCDP.conectar(servidor.ws_url) as pagina,
+        pytest.raises(AbaQuebradaCDP),
+    ):
+        pagina.avaliar("() => 1", timeout=30)
+
+
+def test_a_conexao_com_o_chrome_local_vai_sem_ping(mocker):
+    """O ping do ``websockets`` derrubou a conexão ociosa com o Chrome suspenso por 60 s (26/12/2026)."""
+    conectar = mocker.spy(cdp, "connect")
+    with ServidorCDPLocal() as servidor, PaginaCDP.conectar(servidor.ws_url):
+        pass
+    assert conectar.call_args.kwargs["ping_interval"] is None
