@@ -2,6 +2,7 @@
 from collections import Counter
 from urllib.parse import parse_qs
 
+import pandas as pd
 import pytest
 import responses
 from pydantic import ValidationError
@@ -121,6 +122,27 @@ def test_pasta_antiga_continua_a_mesma_busca_e_recusa_o_padrao_novo(sigla, desli
 
     assert len(raspador.cjsg("dano moral", paginas=1, retomada=tmp_path, **{desligada: False}))
     assert not responses.calls
+
+
+@responses.activate
+def test_a_pagina_gravada_sem_a_coluna_ganha_a_instancia_pelo_foro(tmp_path, mocker):
+    _responder("tjsp", "cjsg/duas_instancias.html")
+    tjsp = jus.scraper("tjsp")
+    sem_coluna = tjsp.cjsg("telefonia", paginas=1).drop(columns="instancia")
+    mocker.patch("juscraper.courts._esaj.base.ler_pasta_do_esaj", return_value=sem_coluna)
+    assert Counter(tjsp.cjsg_parse(tmp_path)["instancia"]) == DUAS_INSTANCIAS["tjsp"]
+
+
+@responses.activate
+def test_janelas_guardam_o_mesmo_codigo_em_foros_diferentes(mocker):
+    raspador = jus.scraper("tjac")
+    mocker.patch.object(raspador, "_cjsg_baixar", return_value="/dev/null")
+    mocker.patch.object(raspador, "_cjsg_parse", side_effect=[
+        pd.DataFrame({"cd_acordao": ["1", "2"], "cd_foro": ["0", "0"]}),
+        pd.DataFrame({"cd_acordao": ["1", "2"], "cd_foro": ["9000", "0"]}),
+    ])
+    df = raspador.cjsg("dano", data_julgamento_inicio="01/01/2024", data_julgamento_fim="30/06/2025")
+    assert df.values.tolist() == [["1", "0"], ["2", "0"], ["1", "9000"]]
 
 
 def test_a_decisao_sem_o_codigo_do_foro_fica_sem_instancia(tmp_path):

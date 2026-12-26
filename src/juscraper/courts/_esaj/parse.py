@@ -264,14 +264,19 @@ def cjsg_n_itens(pagina: str | bytes | HtmlElement) -> int | None:
     return len(css_select(doc, SELETOR_LINHAS_CJSG))
 
 
+def chave_da_decisao(cd_acordao: str, cd_foro: str | None) -> str:
+    """O ``cd_acordao`` da decisão do tribunal; na da turma recursal, com o foro, que no TJSP numera à parte."""
+    return cd_acordao if _instancia(cd_foro) != "turma_recursal" else f"{cd_acordao}_{cd_foro}"
+
+
 def cjsg_chaves(pagina: str | bytes | HtmlElement) -> list[str]:
-    """``cdacordao`` de cada linha de uma página do cjsg, para conferir a repetição de páginas.
+    """A chave da decisão de cada linha de uma página do cjsg, para conferir a repetição de páginas.
 
     A linha traz o link da ementa duas vezes; vale o primeiro.
     """
     linhas = css_select(parse_html(pagina), SELETOR_LINHAS_CJSG)
     links = (css_first(linha, "a.downloadEmenta[cdacordao]") for linha in linhas)
-    return [str(link.get("cdacordao")) for link in links if link is not None]
+    return [chave_da_decisao(str(link.get("cdacordao")), link.get("cdforo")) for link in links if link is not None]
 
 
 @functools.cache
@@ -294,6 +299,14 @@ def _instancia(cd_foro: str | None) -> Instancia | None:
     if not cd_foro:
         return None
     return "segundo_grau" if cd_foro == "0" else "turma_recursal"
+
+
+def com_instancia(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela com ``instancia`` também nas páginas que a pasta de ``retomada`` da 0.7.0 guardou sem ela."""
+    if "cd_foro" not in tabela or ("instancia" in tabela and tabela["instancia"].notna().all()):
+        return tabela
+    foros = tabela["cd_foro"].astype(object).where(tabela["cd_foro"].notna(), None)
+    return tabela.assign(instancia=pd.Series([_instancia(foro) for foro in foros], index=tabela.index, dtype=object))
 
 
 def _extract_process_metadata(details_table: HtmlElement, data: dict) -> None:

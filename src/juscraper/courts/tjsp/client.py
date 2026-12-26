@@ -85,6 +85,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     TRIBUNAL_NAME = "TJSP"
     CPOSG_PATH = "cposg/"
     FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
+    # Em 26/12/2026, oito decisões de quatro turmas, de três foros, de 2012 e 2025: nenhuma na consulta de 2º grau.
+    TURMAS_RECURSAIS_NO_CPOSG = False
     #: Leva a saída do ``cpopg`` (do eSAJ) e do ``cposg`` ao formato comum de ``jus.cpopg`` e ``jus.cposg``.
     PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {
         **EsajCpopgScraper.PADRAO_DA_CONSULTA, "cposg": padronizar_cposg,

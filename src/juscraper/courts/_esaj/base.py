@@ -50,6 +50,7 @@ from .parse import (
     cjsg_ler_paginas,
     cjsg_n_results,
     cjsg_parse_manager,
+    com_instancia,
     parse_arvore,
 )
 from .pessoas import ListasDosPopupsMixin
@@ -106,6 +107,9 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             ``baixar_acordaos_por_processo`` recusam sem pedido
             (:func:`~juscraper.courts._esaj.acordao.so_do_esaj`). O ``baixar_acordaos``
             do TJSP a leva à rota do eproc.
+        TURMAS_RECURSAIS_NO_CPOSG: Se a consulta de 2º grau traz os processos
+            das turmas recursais. Onde não traz (TJSP), o
+            ``baixar_acordaos_por_processo`` recusa a linha delas sem pedido.
 
     A sessão vem de :class:`HTTPScraper`, que chama :meth:`_configure_session`
     (o TJCE o sobrepõe para o TLS).
@@ -136,6 +140,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
     INPUT_CJSG: type[InputCJSGEsajBase] = InputCJSGEsajPuro
     CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
     FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
+    TURMAS_RECURSAIS_NO_CPOSG: ClassVar[bool] = True
 
     # Arvores de selecao do eSAJ (classes/assuntos/orgaos), uma por chave
     # ``<arvore>_<grau>``, relativas a BASE_URL. O sufixo de grau permite a
@@ -255,7 +260,9 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         return BuscaDoEsaj(
             endpoint="cjsg",
             input_cls=self.INPUT_CJSG,
-            dedup_key="cd_acordao",
+            # No TJSP, cada foro numera as suas: em março de 2025, o ``cd_acordao`` estava em 19 milhões no tribunal
+            # e em 1,9 milhão no Colégio Recursal, número que o tribunal já tinha usado.
+            dedup_key=("cd_acordao", "cd_foro"),
             baixar=self._cjsg_baixar,
             parse=self._cjsg_parse,
             contar=self._cjsg_count_only,
@@ -473,9 +480,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
 
     def _cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """O :meth:`cjsg_parse` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
-        return ler_pasta_do_esaj(
+        tabela = ler_pasta_do_esaj(
             path, cjsg_ler_paginas, cjsg_parse_manager, tribunal=self.tribunal_name, metodo="cjsg",
         )
+        return com_instancia(tabela)
 
     # --- arvores de selecao (classes/assuntos/orgaos/varas) -------------
 
