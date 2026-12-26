@@ -10,7 +10,7 @@ from functools import cache
 import pytest
 from pydantic import BaseModel, Field
 
-from juscraper.aggregators.datajud.mappings import TIPOS_MOVIMENTACAO
+from juscraper.aggregators.datajud.movimentos import TIPOS_MOVIMENTACAO
 from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
 from juscraper.aggregators.falcao.schemas import (
     COLECOES,

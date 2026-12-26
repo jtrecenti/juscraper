@@ -30,7 +30,7 @@ import requests
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.aggregators.datajud.mappings import TIPOS_MOVIMENTACAO
+from juscraper.aggregators.datajud.movimentos import TIPOS_MOVIMENTACAO
 from juscraper.core.exceptions import ColetaParcialError
 
 pytestmark = pytest.mark.integration
