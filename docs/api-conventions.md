@@ -2188,6 +2188,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `delegacia`) são gravadas à parte para cada processo, e `cpopg_parse` na
     pasta devolve todas elas. `ColetaParcialError.resultado` guarda só
     `basicos`, porque ele é sempre um DataFrame.
+  - A pasta gravada antes das colunas `id_cnj` e `cd_processo` do `cpopg` as
+    ganha na leitura. A do `cposg` não guarda de onde tirar o código, e
+    `cd_processo` sai vazio nos processos já gravados: para tê-lo, colete
+    numa pasta nova. O `.resultado` da `ColetaParcialError` traz as linhas
+    como foram gravadas, sem completar as colunas.
   - O `diretorio` do `cpopg_download` e do `cposg_download` é a pasta dos
     HTMLs, que a `retomada` substitui: com ela, ele levanta `ValueError`
     antes de qualquer pedido, salvo no `cpopg_download` com
