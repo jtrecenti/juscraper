@@ -558,4 +558,7 @@ def falhas_de_documentos(
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
     """:func:`avisar_falhas` dos CNJs com motivo, como ``processo <cnj>: <motivo>`` (:func:`falha_de_processo`)."""
     falhas = [falha_de_processo(c, m) for c, m in zip(cnjs, motivos, strict=True) if m]
-    avisar_falhas(falhas, metodo, "consulta(s) de processo")
+    avisar_falhas(
+        falhas, metodo, "consulta(s) de processo",
+        "As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.",
+    )

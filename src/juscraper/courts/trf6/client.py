@@ -25,13 +25,12 @@ from ...core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_PARCIAL,
     avisar_falhas,
+    avisar_falhas_de_processos,
     exemplos_do_aviso,
-    falha_de_processo,
     falhas_de_processos,
     linha_com_colunas,
 )
-from ...core.intervalo import IntervaloEntrePedidos
-from ...core.pecas import sem_o_processo
+from ...core.pecas import avisar_falhas_da_tabela, sem_o_processo
 from ...core.sessao import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.tabelas import coerce_br_date_and_datetime_columns
 from ...schemas import InputVinculos
@@ -54,7 +53,7 @@ from ...utils.pagination import (
 )
 from ...utils.params import raise_on_extra_kwargs
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos
-from .download import DETALHE, HEADERS, fetch_detail, fetch_todos_os_eventos, link_dos_eventos
+from .download import DETALHE, HEADERS, faltam_eventos, fetch_detail
 from .padrao import padronizar_cpopg
 from .parse import COLUNAS_DETALHE, parse_detail, parse_relacionados
 from .schemas import InputCpopgTRF6
@@ -77,7 +76,7 @@ def _detalhe_conferido(html: str) -> dict[str, Any]:
 
 
 class _Consulta(NamedTuple):
-    """Resultado da consulta de um CNJ; com ``html`` e ``motivo``, faltou a lista completa de eventos."""
+    """Resultado da consulta de um CNJ."""
 
     html: str | None
     motivo: str | None
@@ -102,8 +101,7 @@ class TRF6Scraper(BaseScraper):
         """Configura a sessão da consulta pública.
 
         Args:
-            sleep_time: Pausa, em segundos, entre CNJs e antes do pedido da
-                lista completa de eventos.
+            sleep_time: Pausa entre CNJs, em segundos.
             max_captcha_attempts: Captchas tentados por CNJ antes de ele sair
                 com ``captcha_esgotado``.
             max_captcha_esgotado_seguidos: CNJs seguidos com
@@ -167,7 +165,7 @@ class TRF6Scraper(BaseScraper):
         return consultar_em_lote(
             cnjs,
             LoteDeItens[str, _Consulta](
-                lambda cnj: self._consultar(cnj, metodo),
+                self._consultar,
                 lambda _cnj, motivo: _Consulta(None, motivo),
                 sleep_time=self.sleep_time,
                 encerrar=self._captcha_errando_sempre,
@@ -210,28 +208,14 @@ class TRF6Scraper(BaseScraper):
         )
         return True
 
-    def _consultar(self, cnj: str, metodo: str) -> _Consulta:
-        """A consulta de um CNJ; a falha vem no motivo, e não como exceção.
-
-        O ``cpopg`` troca o detalhe pela página com todos os eventos. Se ela falha, fica o detalhe, com o motivo.
-        """
-        html, motivo = consultar_processo(self._fetch_one, cnj, tribunal="TRF6", logger=logger)
-        url = link_dos_eventos(html) if html is not None and metodo == "cpopg" else None
-        if url is None:
-            return _Consulta(html, motivo)
-        intervalo = IntervaloEntrePedidos()
-        intervalo.marcar_pedido()  # o do detalhe, que acabou de chegar
-        with intervalo.pedido(self.sleep_time):
-            completo, motivo = consultar_processo(
-                lambda _cnj: fetch_todos_os_eventos(self.session, url, self.timeout),
-                cnj, tribunal="TRF6", logger=logger,
-            )
-        return _Consulta(completo or html, motivo)
+    def _consultar(self, cnj: str) -> _Consulta:
+        """A consulta de um CNJ; a falha vem no motivo, e não como exceção."""
+        return _Consulta(*consultar_processo(self._fetch_one, cnj, tribunal="TRF6", logger=logger))
 
     @staticmethod
     def _avisar(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
         """Um ``UserWarning`` com os CNJs cuja consulta falhou."""
-        _avisar_falhas([falha_de_processo(c, m) for c, m in zip(cnjs, motivos, strict=True) if m], metodo)
+        avisar_falhas_de_processos(cnjs, motivos, f"TRF6Scraper.{metodo}")
 
     # --- public API ------------------------------------------------------
 
@@ -249,9 +233,8 @@ class TRF6Scraper(BaseScraper):
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ, com
                 todos os eventos, ou ``None`` (processo ausente, sob sigilo ou
-                consulta que falhou). Se só a lista completa de eventos
-                falhou, vem o HTML com os 10 últimos, com ``UserWarning``;
-                com ``retomada``, a pasta, que :meth:`cpopg_parse` lê.
+                consulta que falhou); com ``retomada``, a pasta, que
+                :meth:`cpopg_parse` lê.
         """
         inp, cnjs = self._validar(id_cnj, "cpopg_download", **kwargs)
         if inp.retomada is not None:
@@ -271,8 +254,8 @@ class TRF6Scraper(BaseScraper):
 
         O HTML que não é o detalhe do processo (o formulário, o captcha
         recusado, o desafio do F5) vira linha só com ``id_cnj``, com
-        ``UserWarning``. O que só tem os 10 últimos eventos (a lista completa
-        falhou, ou o HTML é de uma versão anterior) é lido, com ``UserWarning``.
+        ``UserWarning``. O que só tem os 10 últimos eventos, baixado por uma
+        versão anterior, é lido, também com ``UserWarning``.
 
         Args:
             htmls: Lista devolvida por :meth:`cpopg_download` ou a pasta de ``retomada``.
@@ -297,7 +280,8 @@ class TRF6Scraper(BaseScraper):
                 "htmls and id_cnj_list must have the same length "
                 f"({len(htmls)} != {len(id_cnj_list)})"
             )
-        rows = _linhas(id_cnj_list, htmls, [None] * len(htmls), _detalhe_conferido)
+        motivos = [MOTIVO_RESPOSTA_PARCIAL if html and faltam_eventos(html) else None for html in htmls]
+        rows = linhas_de_processos(id_cnj_list, htmls, motivos, parse=_detalhe_conferido, logger=logger)
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
         df = _detalhe_em_dataframe(rows)
         _avisar_sem_polos(df, "cpopg_parse")
@@ -310,8 +294,8 @@ class TRF6Scraper(BaseScraper):
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau no eproc do TRF6.
 
-        A página do processo só mostra os 10 últimos eventos; com mais de 10,
-        a lista completa vem de um pedido a mais, sem outro captcha.
+        ``movimentacoes`` traz todos os eventos, e não só os 10 últimos, que
+        são os que a página do processo mostra ao abrir.
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
@@ -333,9 +317,6 @@ class TRF6Scraper(BaseScraper):
                 consulta respondeu, mesmo para processo ausente ou sob sigilo
                 (linha só com ``id_cnj``); ``captcha_esgotado`` quando o
                 captcha foi recusado em ``max_captcha_attempts`` tentativas.
-                Na linha com os dados do processo, ``motivo_falha`` diz que a
-                lista completa de eventos falhou, e ``movimentacoes`` só tem os
-                10 últimos; com ``retomada``, a chamada repetida a pede de novo.
                 As falhas saem num ``UserWarning`` ao fim. O bloqueio
                 anti-bot e ``max_captcha_esgotado_seguidos`` CNJs seguidos com
                 o captcha esgotado encerram o lote, sem novas consultas.
@@ -420,20 +401,9 @@ class TRF6Scraper(BaseScraper):
 
 def _tabela(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataFrame:
     """As linhas das ``consultas``, como no :meth:`TRF6Scraper.cpopg`, com ``motivo_falha``."""
-    return _detalhe_em_dataframe(
-        _linhas(cnjs, [c.html for c in consultas], [c.motivo for c in consultas], parse_detail)
-    )
-
-
-def _linhas(
-    cnjs: list[str], htmls: list[str | None], motivos: list[str | None], parse: Callable[[str], dict[str, Any]]
-) -> list[dict[str, Any]]:
-    """Uma linha por CNJ; a lida de um HTML que só tem os últimos eventos sai ``resposta_parcial``, se sem motivo."""
-    linhas = linhas_de_processos(cnjs, htmls, motivos, parse=parse, logger=logger)
-    for linha, html in zip(linhas, htmls, strict=True):
-        if html is not None and linha[COLUNA_MOTIVO_FALHA] is None and link_dos_eventos(html):
-            linha[COLUNA_MOTIVO_FALHA] = MOTIVO_RESPOSTA_PARCIAL
-    return linhas
+    htmls = [c.html for c in consultas]
+    motivos = [c.motivo for c in consultas]
+    return _detalhe_em_dataframe(linhas_de_processos(cnjs, htmls, motivos, parse=parse_detail, logger=logger))
 
 
 _PASTA_COM_TODOS_OS_EVENTOS = "cpopg com todos os eventos"
@@ -452,15 +422,14 @@ def _marcar_eventos_cortados(retomada: Retomada) -> None:
     """Dá ``resposta_parcial`` ao processo que uma versão até a 0.7.0 gravou cortado e sem motivo.
 
     Com o motivo passageiro, o lote o pede de novo. Feito uma vez por pasta: o que esta versão grava já foi
-    conferido pelo link da página.
+    conferido na página.
     """
     if retomada.anotacao() == _PASTA_COM_TODOS_OS_EVENTOS:
         return
     for posicao, gravada in retomada.gravadas().items():
-        if gravada.motivo is None and any(map(_eventos_cortados, retomada.valores_gravados(posicao, "movimentacoes"))):
-            tabela = retomada.tabela_gravada(posicao)
-            if tabela is not None:
-                retomada.gravar_falha(posicao, _com_motivo_nos_cortados(tabela), MOTIVO_RESPOSTA_PARCIAL)
+        tabela = retomada.tabela_gravada(posicao) if gravada.motivo is None else None
+        if tabela is not None and tabela["movimentacoes"].map(_eventos_cortados).any():
+            retomada.gravar_falha(posicao, _com_motivo_nos_cortados(tabela), MOTIVO_RESPOSTA_PARCIAL)
     retomada.anotar(_PASTA_COM_TODOS_OS_EVENTOS)
 
 
@@ -499,19 +468,8 @@ _TABELAS: dict[str, Callable[[list[_Consulta], list[str]], pd.DataFrame]] = {
 
 def _avisar_tabela(df: pd.DataFrame, metodo: str) -> None:
     """Os avisos do :meth:`TRF6Scraper.cpopg` lidos da tabela: os processos que falharam e os sem polos."""
-    _avisar_falhas(falhas_de_processos(df, "id_cnj"), metodo)
+    avisar_falhas_da_tabela(df, f"TRF6Scraper.{metodo}")
     _avisar_sem_polos(df, metodo)
-
-
-def _avisar_falhas(falhas: list[str], metodo: str) -> None:
-    """O aviso das falhas do ``cpopg``, que diz também como sai a linha em que só a lista de eventos falhou."""
-    avisar_falhas(
-        falhas,
-        f"TRF6Scraper.{metodo}",
-        "consulta(s) de processo",
-        "As linhas correspondentes saem com o conteúdo None ou, se só faltou a lista completa de eventos, com os 10 "
-        "últimos em movimentacoes.",
-    )
 
 
 def _avisar_sem_polos(df: pd.DataFrame, metodo: str) -> None:

@@ -7,8 +7,10 @@ Rodar da raiz do repositório::
 Grava em ``tests/trf6/samples/cpopg/`` ``form_initial.html``,
 ``detail_normal.html``, ``search_no_results.html``,
 ``search_bad_captcha.html`` e, para o ``vinculos``,
-``detail_sem_relacionados.html``, com a página de todos os eventos do mesmo
-processo em ``detail_todos_os_eventos.html``. O ``detail_cumprimento_sentenca.html`` e o
+``detail_sem_relacionados.html``. O raspador pede o detalhe com
+``eventos=true``: a página que ele lê do segundo processo é
+``detail_todos_os_eventos.html``, e os outros dois detalhes são a página sem
+esse parâmetro, só com os 10 últimos eventos e o link para todos. O ``detail_cumprimento_sentenca.html`` e o
 ``form_desafio_f5.html`` não saem daqui.
 
 Formulário, detalhe e busca sem resultado saem do ``cpopg_download`` de
@@ -35,7 +37,13 @@ import requests
 from juscraper.common.cnj import format_cnj
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.courts.trf6.client import TRF6Scraper
-from juscraper.courts.trf6.download import build_search_payload, fetch_form, is_captcha_error, submit_search
+from juscraper.courts.trf6.download import (
+    build_search_payload,
+    faltam_eventos,
+    fetch_form,
+    is_captcha_error,
+    submit_search,
+)
 
 from ._util import dump, respostas_da_sessao, respostas_do_cpopg, samples_dir_for
 
@@ -63,30 +71,36 @@ PAUSA = 2
 FORMULARIO = "GET processo_consulta_publica"
 BUSCA = "POST processo_consulta_publica"
 DETALHE = "GET processo_seleciona_publica"
-EVENTOS = f"{DETALHE} eventos=true"
 
 
 def _acoes(respostas: list[requests.Response]) -> list[str]:
-    """``MÉTODO acao`` de cada resposta, com ``eventos=true`` na página de todos os eventos."""
-    acoes = []
-    for resposta in respostas:
-        query = parse_qs(urlparse(resposta.url).query)
-        eventos = " eventos=true" if "eventos" in query else ""
-        acoes.append(f"{resposta.request.method} {query.get('acao', [''])[0]}{eventos}")
-    return acoes
+    """``MÉTODO acao`` de cada resposta."""
+    return [f"{r.request.method} {parse_qs(urlparse(r.url).query).get('acao', [''])[0]}" for r in respostas]
 
 
-def _tentativa_aceita(cnj: str, respostas: list[requests.Response], *fim: str) -> list[bytes]:
-    """Formulário e as respostas de ``fim`` na última tentativa, a do captcha aceito.
+def _tentativa_aceita(cnj: str, respostas: list[requests.Response], ultima: str) -> tuple[bytes, bytes]:
+    """Formulário e resposta da busca na última tentativa, a do captcha aceito.
 
-    As tentativas anteriores, de captcha recusado, são pares de formulário e busca.
+    As tentativas anteriores, de captcha recusado, são pares de formulário e
+    busca; a última termina em ``ultima``.
     """
     obtidas = _acoes(respostas)
-    recusadas = (len(obtidas) - 1 - len(fim)) // 2
-    if obtidas != [FORMULARIO, BUSCA] * recusadas + [FORMULARIO, *fim]:
-        raise RuntimeError(f"[trf6] {cnj}: esperava formulários e buscas terminando em {fim}, veio {obtidas}")
+    recusadas = len(obtidas) // 2 - 1
+    if obtidas != [FORMULARIO, BUSCA] * recusadas + [FORMULARIO, ultima]:
+        raise RuntimeError(f"[trf6] {cnj}: esperava formulários e buscas terminando em {ultima!r}, veio {obtidas}")
     logger.info("[trf6] %s: captcha aceito na tentativa %d", cnj, recusadas + 1)
-    return [resposta.content for resposta in respostas[-1 - len(fim) :]]
+    formulario, busca = respostas[-2:]
+    return formulario.content, busca.content
+
+
+def _so_os_ultimos_eventos(scraper: TRF6Scraper, detalhe: requests.Response) -> bytes:
+    """A página do ``detalhe`` sem o ``eventos=true`` que o raspador manda, na mesma sessão."""
+    time.sleep(PAUSA)
+    resposta = scraper.session.get(detalhe.url.removesuffix("&eventos=true"), timeout=scraper.timeout)
+    resposta.raise_for_status()
+    if not faltam_eventos(resposta.text):
+        raise RuntimeError(f"[trf6] {detalhe.url}: a página sem eventos=true não traz o link para todos os eventos")
+    return resposta.content
 
 
 def capturar_consulta(scraper: TRF6Scraper) -> dict[str, bytes]:
@@ -100,9 +114,10 @@ def capturar_consulta(scraper: TRF6Scraper) -> dict[str, bytes]:
     html, respostas = respostas_do_cpopg(scraper, FOUND_CNJ)
     if html is None:
         raise RuntimeError(f"[trf6] {FOUND_CNJ}: a busca não trouxe o detalhe (processo arquivado ou em sigilo?)")
-    formulario, detalhe, _ = _tentativa_aceita(FOUND_CNJ, respostas, DETALHE, EVENTOS)
+    formulario, _ = _tentativa_aceita(FOUND_CNJ, respostas, DETALHE)
     if "tableRelacionado" not in html:
         raise RuntimeError(f"[trf6] {FOUND_CNJ}: o detalhe não traz mais relacionados; escolha outro processo")
+    detalhe = _so_os_ultimos_eventos(scraper, respostas[-1])
     time.sleep(PAUSA)
 
     html, respostas = respostas_do_cpopg(scraper, MISSING_CNJ)
@@ -130,12 +145,15 @@ def capturar_captcha_errado(scraper: TRF6Scraper) -> bytes:
 
 
 def capturar_sem_relacionados(scraper: TRF6Scraper) -> dict[str, bytes]:
-    """O detalhe que não traz a seção "Processos relacionados", e a página com todos os eventos dele."""
+    """O detalhe que não traz a seção "Processos relacionados", com todos os eventos e só com os últimos."""
     html, respostas = respostas_do_cpopg(scraper, SEM_RELACIONADOS)
     if html is None or "tableRelacionado" in html:
         raise RuntimeError(f"[trf6] {SEM_RELACIONADOS}: o processo sumiu ou ganhou relacionados; escolha outro")
-    _, detalhe, eventos = _tentativa_aceita(SEM_RELACIONADOS, respostas, DETALHE, EVENTOS)
-    return {"detail_sem_relacionados.html": detalhe, "detail_todos_os_eventos.html": eventos}
+    _, completo = _tentativa_aceita(SEM_RELACIONADOS, respostas, DETALHE)
+    return {
+        "detail_todos_os_eventos.html": completo,
+        "detail_sem_relacionados.html": _so_os_ultimos_eventos(scraper, respostas[-1]),
+    }
 
 
 def main() -> None:

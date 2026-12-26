@@ -8,7 +8,6 @@ custom subset matcher so the request shape is locked down.
 """
 from __future__ import annotations
 
-import re
 import warnings
 from datetime import date, datetime
 
@@ -23,7 +22,20 @@ from juscraper.core.exceptions import BloqueioAntiBotWarning, TxtcaptchaAusenteE
 from juscraper.courts.trf6 import client, download
 from juscraper.courts.trf6.parse import COLUNAS_DETALHE, parse_detail
 from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
-from tests.trf6._mock import CNJS, GET_URL, LINK_DOS_EVENTOS, POST_URL, busca, eventos, form, sem_link
+from tests.trf6._mock import (
+    CNJS,
+    DETALHE_PATH,
+    GET_URL,
+    LINK_DOS_EVENTOS,
+    POST_URL,
+    achou,
+    busca,
+    detalhe,
+    eventos,
+    form,
+    sem,
+    sem_faixa_dupla,
+)
 
 GET_PARAMS = {"acao": "processo_consulta_publica"}
 POST_PARAMS = {
@@ -34,14 +46,12 @@ POST_PARAMS = {
 
 
 def _com_prazo(timeout: object) -> None:
-    """Registra formulário, detalhe e lista de eventos que só casam se a requisição levar ``timeout``."""
+    """Registra formulário, busca e detalhe que só casam se a requisição levar ``timeout``."""
     prazo = responses.matchers.request_kwargs_matcher({"timeout": timeout})
-    for metodo, url, sample in [
-        (responses.GET, GET_URL, "form_initial"),
-        (responses.POST, POST_URL, "detail_sem_relacionados"),
-        (responses.GET, GET_URL, "detail_todos_os_eventos"),
-    ]:
-        responses.add(metodo, url, body=load_sample_bytes("trf6", f"cpopg/{sample}.html"), match=[prazo])
+    responses.add(responses.GET, GET_URL, body=load_sample_bytes("trf6", "cpopg/form_initial.html"), match=[prazo])
+    responses.add(responses.POST, POST_URL, status=302, headers={"Location": DETALHE_PATH}, match=[prazo])
+    corpo = load_sample_bytes("trf6", "cpopg/detail_todos_os_eventos.html")
+    responses.add(responses.GET, GET_URL, body=corpo, match=[prazo])
 
 
 @responses.activate
@@ -89,7 +99,8 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
     responses.add(
         responses.POST,
         POST_URL,
-        body=load_sample_bytes("trf6", "cpopg/detail_normal.html"),
+        status=302,
+        headers={"Location": DETALHE_PATH},
         match=[
             responses.matchers.query_param_matcher(POST_PARAMS),
             corpo_form_parcial_matcher(
@@ -101,7 +112,7 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
             ),
         ],
     )
-    eventos(body=sem_link("detail_normal.html"))
+    eventos(body=sem(LINK_DOS_EVENTOS, detalhe("detail_normal.html")).encode("latin-1"))
 
     scraper = jus.scraper("trf6", sleep_time=0)
     df = scraper.cpopg("10052295520234063801")
@@ -306,14 +317,9 @@ def test_cpopg_captcha_que_volta_a_acertar_zera_a_contagem():
 @pytest.mark.usefixtures("fake_captcha_solver")
 def test_cpopg_sem_polos_avisa_uma_vez_ao_fim():
     """Sem a faixa dos polos nem AUTOR/RÉU: polos vazios, a linha fica, e um aviso agregado sai ao fim."""
-    detalhe = load_sample_bytes("trf6", "cpopg/detail_cumprimento_sentenca.html").replace(
-        b'<th class="infraTh" width="50%">EXEQUENTE</th><th class="infraTh" width="50%">EXECUTADO</th>',
-        b'<th class="infraTh" colspan="2">EXEQUENTE</th>',
-    )
-    detalhe = re.sub(LINK_DOS_EVENTOS.encode(), b"", detalhe)
     for _ in range(2):
         form()
-        responses.add(responses.POST, POST_URL, body=detalhe)
+        achou(sem_faixa_dupla("EXEQUENTE"))
 
     scraper = jus.scraper("trf6", sleep_time=0)
     with warnings.catch_warnings(record=True) as avisos:
@@ -458,7 +464,7 @@ def test_cpopg_leitura_vazia_do_captcha_vira_captcha_esgotado(txtcaptcha_falso):
 
 def test_cpopg_parse_html_fora_do_formato_vira_linha(monkeypatch):
     """Um HTML que o parser recusa vira linha só com ``id_cnj``, com aviso; os demais são lidos."""
-    detalhe = sem_link("detail_normal.html").decode("latin-1")
+    html_lido = sem(LINK_DOS_EVENTOS, detalhe("detail_normal.html"))
     original = client.parse_detail
 
     def parse_que_recusa(html):
@@ -470,7 +476,7 @@ def test_cpopg_parse_html_fora_do_formato_vira_linha(monkeypatch):
 
     scraper = jus.scraper("trf6", sleep_time=0)
     with pytest.warns(UserWarning, match="cpopg_parse: 1 consulta.*processo 00000000020994060000: resposta_inesperada"):
-        df = scraper.cpopg_parse(["quebrado", detalhe], ["00000000020994060000", "10052295520234063801"])
+        df = scraper.cpopg_parse(["quebrado", html_lido], ["00000000020994060000", "10052295520234063801"])
 
     assert list(df["id_cnj"]) == ["00000000020994060000", "10052295520234063801"]
     assert "motivo_falha" not in df.columns

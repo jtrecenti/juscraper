@@ -45,7 +45,7 @@ Os números pedidos, e só eles, uma linha por página, na ordem da lista (sem r
 | `id_cnj` | O número pedido, com a máscara (o inválido, como veio) |
 | `processo` | O número que o tribunal devolveu; `None` quando o processo não veio |
 | `pagina` | A página entre as que o número trouxe (1, 2...); vazia quando o processo não veio |
-| `motivo_falha` | `None` no processo lido; o motivo, no que não veio ou veio incompleto (ver [Falhas por linha](api-conventions.md#falhas-por-linha)). No TRF6, o motivo na linha com os dados do processo diz que faltou a lista completa de eventos: `movimentacoes` só tem os 10 últimos |
+| `motivo_falha` | `None` no processo lido; o motivo, no que não veio (ver [Falhas por linha](api-conventions.md#falhas-por-linha)) |
 | `classe` | Classe processual, como o portal a escreve |
 | `assunto` | Assunto; no TRF6, o assunto principal (a lista vem na tabela `assuntos`) |
 | `orgao_julgador` | Vara, câmara ou turma |

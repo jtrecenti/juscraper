@@ -1,11 +1,11 @@
 """Camada HTTP da consulta pública do eproc do TRF6.
 
 Um ``cpopg`` é o ``GET`` do formulário (com o captcha embutido em base64), a
-leitura do captcha e o ``POST`` da busca. O ``POST`` segue o 302 até o detalhe
-quando o CNJ tem processo; sem processo, volta o formulário; com o captcha
-errado, o formulário com o aviso em ``txaInfraValidacao``. O detalhe só traz os
-10 últimos eventos; o link do fim dele abre a mesma página com todos, na mesma
-sessão e sem captcha. As páginas vêm em latin-1.
+leitura do captcha e o ``POST`` da busca. Quando o CNJ tem processo, o ``POST``
+responde um 302 para o detalhe, que só traz os 10 últimos eventos; pedido com
+``eventos=true``, o mesmo endereço traz todos. Sem processo, volta o formulário;
+com o captcha errado, o formulário com o aviso em ``txaInfraValidacao``. As
+páginas vêm em latin-1.
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ _DICA_DO_DESAFIO = (
 _CAPTCHA_ERROR_RE = re.compile(r"captcha\)\s*incorreto", re.IGNORECASE)
 
 # "Clique aqui para listar todos os eventos", no fim do detalhe de mais de 10 eventos.
-_LINK_DOS_EVENTOS_RE = re.compile(r'href="([^"]*\beventos=true\b[^"]*)"')
+_LINK_DOS_EVENTOS_RE = re.compile(r'href="[^"]*\beventos=true\b')
 
 
 def _texto(resp: requests.Response) -> str:
@@ -121,19 +121,24 @@ def submit_search(
     payload: dict[str, str],
     timeout: float | tuple[float, float] = 30.0,
 ) -> str:
-    """``POST`` da busca; devolve a resposta como texto latin-1.
+    """``POST`` da busca; devolve a resposta, ou o detalhe com todos os eventos, como texto latin-1.
+
+    O redirecionamento para o detalhe é seguido aqui, e não pelo ``requests``, para já o pedir com ``eventos=true``.
 
     Raises:
         DesafioF5Error: O portal serviu o desafio do F5 no lugar da resposta.
     """
-    return _texto(
-        session.post(
-            BASE_URL + POST_PATH,
-            data=payload,
-            timeout=timeout,
-            headers={"Referer": BASE_URL + GET_PATH},
-        )
+    resposta = session.post(
+        BASE_URL + POST_PATH,
+        data=payload,
+        timeout=timeout,
+        headers={"Referer": BASE_URL + GET_PATH},
+        allow_redirects=False,
     )
+    if resposta.is_redirect:
+        detalhe = urljoin(BASE_URL, resposta.headers["Location"])
+        resposta = session.get(f"{detalhe}&eventos=true", timeout=timeout)
+    return _texto(resposta)
 
 
 def is_captcha_error(response_html: str) -> bool:
@@ -160,29 +165,18 @@ DETALHE = PaginaEsperada(
 """O detalhe do processo, como :func:`is_detail_page` o reconhece; o ``cpopg_parse`` o confere."""
 
 
-def link_dos_eventos(detalhe_html: str) -> str | None:
-    """A URL da página com todos os eventos; ``None`` quando o detalhe já traz todos."""
-    m = _LINK_DOS_EVENTOS_RE.search(detalhe_html)
-    return urljoin(BASE_URL, m.group(1).replace("&amp;", "&")) if m else None
+def faltam_eventos(detalhe_html: str) -> bool:
+    """``True`` quando o detalhe só traz os últimos eventos, com o link para listar todos."""
+    return _LINK_DOS_EVENTOS_RE.search(detalhe_html) is not None
 
 
-_TODOS_OS_EVENTOS = PaginaEsperada(
+_DETALHE_COM_TODOS_OS_EVENTOS = PaginaEsperada(
     "TRF6",
-    "cpopg, lista completa de eventos",
-    lambda html: is_detail_page(html) and link_dos_eventos(html) is None,
+    "cpopg",
+    lambda html: not faltam_eventos(html),
     "o detalhe do processo com todos os eventos",
-    "o portal devolveu outra página, ou o detalhe ainda com o link para listar todos os eventos",
+    "o portal não atendeu ao eventos=true e devolveu só os 10 últimos, com o link para listar todos",
 )
-
-
-def fetch_todos_os_eventos(session: requests.Session, url: str, timeout: float | tuple[float, float] = 30.0) -> str:
-    """``GET`` do :func:`link_dos_eventos`: o detalhe inteiro, com todos os eventos, numa página só.
-
-    Raises:
-        PaginaInesperadaError: A resposta não é o detalhe, ou ainda traz o link.
-        DesafioF5Error: O portal serviu o desafio do F5 no lugar da resposta.
-    """
-    return exigir_pagina(_texto(session.get(url, timeout=timeout)), _TODOS_OS_EVENTOS)
 
 
 def is_search_form(response_html: str) -> bool:
@@ -203,11 +197,12 @@ def fetch_detail(
     """Consulta um CNJ resolvendo o captcha; cada tentativa pede um captcha novo, preso ao ``PHPSESSID``.
 
     Returns:
-        O HTML do detalhe (latin-1), com os 10 últimos eventos, ou ``None`` quando o CNJ não tem processo.
+        O HTML do detalhe (latin-1), com todos os eventos, ou ``None`` quando o CNJ não tem processo.
 
     Raises:
         CaptchaEsgotadoError: O captcha foi recusado nas ``max_captcha_attempts`` tentativas.
         RuntimeError: A resposta não é o detalhe nem o formulário.
+        PaginaInesperadaError: O detalhe veio só com os últimos eventos.
         DesafioF5Error: O portal serviu o desafio do F5.
     """
     last_err: str | None = None
@@ -219,7 +214,7 @@ def fetch_detail(
         response = submit_search(session, payload, timeout=timeout)
 
         if is_detail_page(response):
-            return response
+            return exigir_pagina(response, _DETALHE_COM_TODOS_OS_EVENTOS)
         if is_captcha_error(response):
             last_err = f"captcha {captcha_text!r} rejected"
             logger.debug(
