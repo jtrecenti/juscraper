@@ -70,7 +70,7 @@ def test_classe_em_qualquer_caixa_vira_a_sigla_do_portal(schema, valor, esperado
 @pytest.mark.parametrize("schema", [InputListarDecisoesSTF, InputContarDecisoesSTF])
 @pytest.mark.parametrize("valor", ["RCLL", ["ADI", "RCLL"]])
 def test_classe_inexistente_e_recusada_com_as_parecidas(schema, valor):
-    with pytest.raises(ValidationError, match=r"STF: classe 'RCLL' não está .* parecidos: \['Rcl'"):
+    with pytest.raises(ValidationError, match=r"STF: classe 'RCLL' não está entre as siglas .* parecidos: \['Rcl'"):
         schema(classe=valor)
 
 

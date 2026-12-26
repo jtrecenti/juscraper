@@ -38,7 +38,7 @@ CLASSES = Opcoes(
     [Opcao(sigla, sigla) for sigla in _SIGLAS.split()],
     rotulo="STF",
     filtro="classe",
-    onde="entre as siglas do portal",
+    onde="entre as siglas que o portal tinha em 25/12/2026",
     dica="Passe a sigla, e não o nome por extenso.",
 )
 """As classes do STF com as maiúsculas que ele exige na busca de jurisprudência e no portal de processos."""

@@ -160,7 +160,7 @@ class Coleta:
         """Normaliza a busca e valida a seleção de páginas, antes de abrir a pasta e de requisitar."""
         self.buscar = buscar
         self.intervalo = intervalo
-        # A ordem e a repetição das classes e os operadores do portal ("ou", "$") não mudam a busca: na forma
+        # A ordem das classes e os operadores do portal ("ou", "$") não mudam a busca: na forma
         # normalizada, a mesma busca escrita de outro jeito retoma a mesma pasta.
         self.inp = entrada.model_copy(update={
             "pesquisa": traduzir_operadores(entrada.pesquisa),

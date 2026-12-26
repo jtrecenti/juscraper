@@ -91,7 +91,7 @@ def ler_pedido(entrada: object) -> Pedido | None:
         return None
     classe = partes[1].upper()
     # O portal diferencia maiúsculas: "RCL 53688" sai "Processo não encontrado", e "Rcl 53688" abre.
-    # Com zeros à esquerda, também não acha o processo.
+    # Com zeros à esquerda, também não acha o processo. O ``upper`` escolhe ``RE``, e não a ``re`` que só o índice tem.
     return Pedido(None, CLASSES.procurar(classe) or classe, partes[2].replace(".", "").lstrip("0") or "0")
 
 

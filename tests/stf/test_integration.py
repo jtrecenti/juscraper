@@ -23,9 +23,10 @@ def test_contar_decisoes_ao_vivo(stf):
     assert df.iloc[0]["n"] == df.loc[(df["faceta"] == _FACETA_DE_CLASSE) & (df["valor"] == "Rcl"), "n"].item() > 0
 
 
-def test_siglas_das_classes_ao_vivo(stf):
+@pytest.mark.parametrize("base", ["decisoes", "acordaos"])
+def test_siglas_das_classes_ao_vivo(stf, base):
     """Sigla nova no portal, que o schema recusaria: recapture ``collection/classes.json`` e a inclua."""
-    df = stf.contar_decisoes()
+    df = stf.contar_decisoes(base=base)
     assert set(df.loc[df["faceta"] == _FACETA_DE_CLASSE, "valor"]) <= {opcao.valor for opcao in CLASSES.opcoes}
 
 
