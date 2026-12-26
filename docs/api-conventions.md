@@ -714,8 +714,8 @@ No eproc do TJSP, o filtro é mesmo o da data do julgamento: com
 as duas datas, uma para cada fonte; `data_julgamento_*` sozinho ainda vale para
 as duas, com o aviso.
 
-`jus.cjpg` não muda: `data_julgamento_*` é nele o período da busca, que cada
-portal aplica à data que filtra (ver
+Em `jus.cjpg`, o período é `data_inicio` e `data_fim`, que cada portal aplica
+à data que filtra (ver
 [Buscar em vários tribunais](varios-tribunais.md)).
 
 A pasta de `retomada` começada com o nome antigo continua com o novo.

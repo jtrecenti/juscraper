@@ -207,11 +207,23 @@ def _schema(metodo: Metodo, classe: type) -> type[SearchBase]:
 
 
 def _filtros_do_tribunal(schema: type[SearchBase], filtros: Mapping[str, object]) -> dict[str, object]:
-    """Os ``filtros`` com as datas de ``data_julgamento_*``, o período, no filtro do tribunal (``FILTRO_DE_DATA``).
+    """Os ``filtros`` com o período de ``jus.cjpg`` na data que o portal filtra: no eSAJ, a da disponibilização."""
+    no_tribunal = _periodo_no_tribunal(schema)
+    return {no_tribunal.get(nome, nome): valor for nome, valor in filtros.items()}
 
-    Em ``jus.cjpg``, o período vai à data que cada portal filtra: no eSAJ, a da disponibilização (#1469).
-    """
-    return {nome.replace("data_julgamento", schema.FILTRO_DE_DATA): valor for nome, valor in filtros.items()}
+
+def _periodo_no_tribunal(schema: type[SearchBase]) -> dict[str, str]:
+    """O nome de ``data_inicio`` e ``data_fim``, o período de ``jus.cjpg``, no tribunal (``FILTRO_DE_DATA``)."""
+    return {f"data_{lado}": f"{schema.FILTRO_DE_DATA}_{lado}" for lado in ("inicio", "fim")}
+
+
+def _com_o_nome_da_chamada(mensagem: str, schema: type[SearchBase], filtros: Container[str]) -> str:
+    """A ``mensagem``, que cita o filtro do tribunal, com o nome do período que a chamada recebeu."""
+    periodo = _periodo_no_tribunal(schema)
+    if any(nome in filtros for nome in periodo):
+        for nome, no_tribunal in periodo.items():
+            mensagem = mensagem.replace(no_tribunal, nome)
+    return mensagem
 
 
 def _recusar_ou_tirar(metodo: Metodo, classes: dict[str, type], recusa: _Recusa, *, todos: bool) -> None:
@@ -275,8 +287,7 @@ def _conferir_nos_schemas(
                     conferir_pesquisa=True,
                 )
             except (TypeError, ValueError) as erro:
-                # A recusa cita o filtro do tribunal; quem chamou passou ``data_julgamento_*``.
-                recusas[sigla] = f"- {sigla}: {erro}".replace(schema.FILTRO_DE_DATA, "data_julgamento")
+                recusas[sigla] = f"- {sigla}: {_com_o_nome_da_chamada(str(erro), schema, datas)}"
     lista = "\n".join(recusas.values())
     return _Recusa(
         set(recusas),

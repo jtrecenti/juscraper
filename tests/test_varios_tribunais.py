@@ -9,7 +9,9 @@ fica em ``tests/test_juncao_dos_samples.py``.
 from __future__ import annotations
 
 import datetime
+import re
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import pandas as pd
@@ -289,15 +291,37 @@ def test_cjpg_junta_com_as_colunas_comuns_das_sentencas(mocker):
         metodo="cjpg",
     )
 
-    df = jus.cjpg(["tjsp", "tjes"], "dano moral", paginas=1, data_julgamento_inicio="01/01/2025")
+    df = jus.cjpg(["tjsp", "tjes"], "dano moral", paginas=1)
 
     assert list(df.columns) == [*COLUNAS_CJPG, "data_disponibilizacao", "dt_juntada"]
     assert df["tribunal"].tolist() == ["TJSP", "TJES"]
     assert df["inteiro_teor"].tolist() == ["SENTENÇA ..."] * 2
     assert df["data_julgamento"].tolist() == [pd.NaT] * 2
-    # O período vai à data que cada portal filtra: no eSAJ, a da disponibilização (#1469).
-    assert mocks["tjsp"].call_args.kwargs == {"paginas": 1, "data_disponibilizacao_inicio": "01/01/2025"}
-    assert mocks["tjes"].call_args.kwargs == {"paginas": 1, "data_julgamento_inicio": "01/01/2025"}
+    assert all(mock.call_args.kwargs == {"paginas": 1} for mock in mocks.values())
+
+
+def test_cjpg_leva_o_periodo_a_data_que_cada_portal_filtra(mocker):
+    filtros = {
+        "tjsp": "data_disponibilizacao",
+        "tjms": "data_disponibilizacao",
+        "tjes": "data_julgamento",
+        "tjto": "data_julgamento",
+        "tjmg": "data_publicacao",
+    }
+    mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in filtros}, metodo="cjpg")
+
+    jus.cjpg("todos", "dano moral", data_inicio="01/01/2025", data_fim="31/01/2025")
+
+    assert {sigla: mock.call_args.kwargs for sigla, mock in mocks.items()} == {
+        sigla: {f"{filtro}_inicio": "01/01/2025", f"{filtro}_fim": "31/01/2025"} for sigla, filtro in filtros.items()
+    }
+
+
+def test_cjpg_recusa_a_data_com_o_nome_do_periodo_que_a_chamada_recebeu():
+    with pytest.raises(ValueError, match=r"'data_inicio'.*posterior a 'data_fim'") as erro:
+        jus.cjpg(["tjsp", "tjes", "tjto", "tjmg"], "dano", data_inicio="02/01/2025", data_fim="01/01/2025")
+
+    assert not re.search("data_(julgamento|publicacao|disponibilizacao)", str(erro.value))
 
 
 @pytest.mark.parametrize(
@@ -336,9 +360,11 @@ def test_cjpg_falha_parcial_diz_o_metodo(mocker):
     assert list(info.value.resultado.columns) == list(COLUNAS_CJPG)
 
 
-def test_filtro_que_o_cjpg_nao_tem_e_recusado():
-    with pytest.raises(TypeError, match=r"data_publicacao_inicio"):
-        jus.cjpg(["tjsp"], "dano", data_publicacao_inicio="01/01/2025")  # type: ignore[call-arg]  # o teste é a recusa
+@pytest.mark.parametrize("nome", ["data_julgamento_inicio", "data_publicacao_inicio"])
+def test_filtro_que_o_cjpg_nao_tem_e_recusado(nome):
+    filtro: dict[str, Any] = {nome: "01/01/2025"}
+    with pytest.raises(TypeError, match=nome):
+        jus.cjpg(["tjsp"], "dano", **filtro)
 
 
 # --- "todos" -----------------------------------------------------------------------------------------
@@ -414,6 +440,6 @@ def test_todos_que_nenhum_tribunal_aceita_e_recusado(mocker):
     mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in _com_o_metodo("cjpg")}, metodo="cjpg")
 
     with pytest.raises(ValueError, match=r"^jus\.cjpg\(\): a chamada foi recusada antes de qualquer pedido"):
-        jus.cjpg("todos", "dano", data_julgamento_inicio="02/01/2025", data_julgamento_fim="01/01/2025")
+        jus.cjpg("todos", "dano", data_inicio="02/01/2025", data_fim="01/01/2025")
 
     assert not any(mock.called for mock in mocks.values())

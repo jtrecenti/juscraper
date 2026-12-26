@@ -255,11 +255,11 @@ def test_captcha_que_expira_no_meio_e_validado_de_novo():
 
 
 @responses.activate
-def test_cjpg_manda_a_data_de_julgamento_como_a_de_publicacao():
+def test_cjpg_manda_a_data_de_publicacao():
     add_sessao()
     add_pagina("sentencas", 1, "cjpg/sentencas_page_01.html")
 
-    _tjmg().cjpg("dano moral", 1, data_julgamento_inicio="2023-03-01", data_julgamento_fim="2023-06-30")
+    _tjmg().cjpg("dano moral", 1, data_publicacao_inicio="2023-03-01", data_publicacao_fim="2023-06-30")
 
     assert (_busca()["dataInicial"], _busca()["dataFinal"]) == ("01/03/2023", "30/06/2023")
 
@@ -439,9 +439,9 @@ def test_nome_em_branco_vale_como_ausente():
     ("filtros", "mensagem"),
     [
         ({"orgao_julgador": "1ª VARA CÍVEL"}, "exige comarca"),
-        ({"data_julgamento_inicio": "01/01/2024", "data_publicacao_inicio": "01/01/2024"}, "não os dois"),
+        ({"data_julgamento_inicio": "01/01/2024"}, "data_julgamento_inicio"),
     ],
 )
-def test_cjpg_recusa_a_combinacao_de_filtros(filtros, mensagem):
+def test_cjpg_recusa_o_filtro_que_o_portal_nao_aceita(filtros, mensagem):
     with pytest.raises(ValidationError, match=mensagem):
         InputCJPGTJMG.model_validate({"pesquisa": "dano moral", **filtros})
