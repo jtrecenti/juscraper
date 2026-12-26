@@ -82,11 +82,7 @@ def _importar_a_fatia(raiz: Path, posicao: int, total: int) -> None:
 
 @pytest.hookimpl(wrapper=True)
 def pytest_collection(session: pytest.Session) -> Iterator[None]:
-    """Coleta sem o coletor de lixo e, no fim, tira dele o que a coleta criou (``gc.freeze``).
-
-    Os 17 mil testes e os módulos vivem até o fim do processo: sem isto, cada passada completa do coletor os
-    percorria de novo, na coleta e durante os testes.
-    """
+    """Coleta sem o coletor de lixo: os 17 mil testes e os módulos ficam vivos, e cada passada os percorria de novo."""
     gc.disable()
     try:
         # Só na suíte inteira: quem pede alguns arquivos não espera a importação dos outros.
@@ -95,8 +91,6 @@ def pytest_collection(session: pytest.Session) -> Iterator[None]:
             _importar_a_fatia(Path(__file__).parent, int(worker["workerid"].removeprefix("gw")), worker["workercount"])
         return (yield)
     finally:
-        gc.collect()  # o que a coleta largou aberto num ciclo ainda avisa
-        gc.freeze()
         gc.enable()
 
 
