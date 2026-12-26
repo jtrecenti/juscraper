@@ -22,7 +22,7 @@ def test_base_fora_do_dominio_e_rejeitada():
 
 def test_defaults():
     inp = InputListarDecisoesSTF(pesquisa="*")
-    assert (inp.base, inp.classe, inp.buscar_em, inp.tamanho_pagina) == ("decisoes", None, "ementa", 250)
+    assert (inp.base, inp.classe, inp.buscar_em, inp.tamanho_pagina) == ("acordaos", None, "ementa", 250)
 
 
 @pytest.mark.parametrize("schema", [InputListarDecisoesSTF, InputContarDecisoesSTF])

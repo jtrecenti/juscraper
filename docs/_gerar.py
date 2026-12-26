@@ -116,6 +116,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "listar_pecas": ("Lista de peças dos autos", "processo"),
     "contar": ("Quantos processos", "contagem"),
     "contar_decisoes": ("Quantas decisões", "contagem"),
+    "listar_facetas": ("Quantas por classe, ministro e UF", "contagem"),
     "contar_processos": ("Quantos processos", "contagem"),
     "baixar_acordao": ("PDF de um acórdão", "arquivo"),
     "baixar_acordaos": ("PDFs de acórdãos", "arquivo"),

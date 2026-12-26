@@ -17,10 +17,10 @@ from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .parse import CAMPO_INTEIRO_TEOR
+from .parse import AGG_BASE, CAMPO_INTEIRO_TEOR
 
 if TYPE_CHECKING:
-    from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
+    from .schemas import InputContarDecisoesSTF, _InputBaseSTF, _InputFiltrosSTF
 
 BASE_URL = "https://jurisprudencia.stf.jus.br/api/search/search"
 
@@ -95,8 +95,47 @@ def _aplicar_filtro_classe(corpo: dict, classes: list[str]) -> None:
             }
 
 
+def _aplicar_filtros(body: dict, filtros: _InputFiltrosSTF) -> None:
+    """O termo, as datas e a classe da busca, comuns às páginas e às contagens."""
+    consulta_bool = body["query"]["function_score"]["query"]["bool"]
+    busca = consulta_bool["filter"][0]["query_string"]
+    reforcos = [clausula["query_string"] for clausula in consulta_bool["should"]]
+
+    consulta = traduzir_operadores(filtros.pesquisa) if filtros.pesquisa else "*"
+    for clausula in [busca, *reforcos]:
+        clausula["query"] = consulta
+
+    if filtros.buscar_em == "inteiro_teor":
+        # Mesmos campos e pesos que o portal acrescenta com "pesquisar no inteiro teor".
+        busca["fields"].append("inteiro_teor_texto.plural")
+        reforcos[0]["fields"].append("inteiro_teor_texto.plural")
+        reforcos[1]["fields"].append("inteiro_teor_texto.plural^0.5")
+
+    _adicionar_filtro_data(
+        consulta_bool, "julgamento_data", filtros.data_julgamento_inicio, filtros.data_julgamento_fim
+    )
+    _adicionar_filtro_data(
+        consulta_bool, "publicacao_data", filtros.data_publicacao_inicio, filtros.data_publicacao_fim
+    )
+    if filtros.classe:
+        _aplicar_filtro_classe(body, filtros.classe)
+
+
+def build_contagem_payload(filtros: InputContarDecisoesSTF) -> dict:
+    """O corpo de ``contar_decisoes``: a busca sem documentos, só com a faceta que conta cada base.
+
+    A consulta das duas bases só difere nos pesos da relevância, que não mudam a contagem, e a faceta não
+    passa pelo ``post_filter`` que escolhe a base: um pedido conta todas.
+    """
+    body = copy.deepcopy(_template("acordaos"))
+    body["aggs"] = {AGG_BASE: body["aggs"][AGG_BASE]}
+    _aplicar_filtros(body, filtros)
+    body["from"] = body["size"] = 0
+    return body
+
+
 def build_payload(
-    filtros: InputListarDecisoesSTF | InputContarDecisoesSTF,
+    filtros: _InputBaseSTF,
     *,
     pagina: int = 1,
     tamanho_pagina: int = 10,
@@ -106,7 +145,7 @@ def build_payload(
     """O corpo JSON da busca em ``BASE_URL``, compartilhado com o script de captura de samples.
 
     Args:
-        filtros: Entrada validada de ``listar_decisoes`` ou ``contar_decisoes``,
+        filtros: Entrada validada de ``listar_decisoes`` ou ``listar_facetas``,
             com as datas já em ``ddMMyyyy``.
         pagina: Página 1-based.
         tamanho_pagina: Documentos por página. ``0`` pede só total e agregações.
@@ -135,28 +174,7 @@ def build_payload(
     # Elasticsearch nao garante a mesma ordem entre paginas e pode repetir ou pular
     # documentos. ``id`` e keyword ordenavel nas duas bases; ``_id`` a API recusa com 400.
     body["sort"].append({"id": "asc"})
-    consulta_bool = body["query"]["function_score"]["query"]["bool"]
-    busca = consulta_bool["filter"][0]["query_string"]
-    reforcos = [clausula["query_string"] for clausula in consulta_bool["should"]]
-
-    consulta = traduzir_operadores(filtros.pesquisa) if filtros.pesquisa else "*"
-    for clausula in [busca, *reforcos]:
-        clausula["query"] = consulta
-
-    if filtros.buscar_em == "inteiro_teor":
-        # Mesmos campos e pesos que o portal acrescenta com "pesquisar no inteiro teor".
-        busca["fields"].append("inteiro_teor_texto.plural")
-        reforcos[0]["fields"].append("inteiro_teor_texto.plural")
-        reforcos[1]["fields"].append("inteiro_teor_texto.plural^0.5")
-
-    _adicionar_filtro_data(
-        consulta_bool, "julgamento_data", filtros.data_julgamento_inicio, filtros.data_julgamento_fim
-    )
-    _adicionar_filtro_data(
-        consulta_bool, "publicacao_data", filtros.data_publicacao_inicio, filtros.data_publicacao_fim
-    )
-    if filtros.classe:
-        _aplicar_filtro_classe(body, filtros.classe)
+    _aplicar_filtros(body, filtros)
 
     body["from"] = inicio
     body["size"] = min(tamanho_pagina, MAX_REGISTROS - inicio)

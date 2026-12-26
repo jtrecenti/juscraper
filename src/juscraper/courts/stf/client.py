@@ -46,8 +46,8 @@ from juscraper.utils.params import (
 
 from ._coleta import Coleta, LimitesDatas
 from ._tls import _STFTLSAdapter
-from .download import BASE_URL, build_payload
-from .parse import parse_contagem, validate_search_response
+from .download import BASE_URL, build_contagem_payload, build_payload
+from .parse import parse_contagem, parse_facetas, validate_search_response
 from .pecas import (
     BUSCA_POR_NUMERO_URL,
     COLUNAS_PECAS,
@@ -65,6 +65,7 @@ from .schemas import (
     InputBaixarPecasSTF,
     InputContarDecisoesSTF,
     InputListarDecisoesSTF,
+    InputListarFacetasSTF,
     InputListarPecasSTF,
     _InputFiltrosSTF,
 )
@@ -226,7 +227,10 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.
+        """Lista os acórdãos da busca de jurisprudência do STF ou, com ``base="decisoes"``, as decisões monocráticas.
+
+        Cada chamada traz uma das duas bases. Para saber quantos documentos há em
+        cada uma, use :meth:`contar_decisoes`.
 
         Args:
             pesquisa: Termos na sintaxe do portal: ``$`` como curinga
@@ -279,10 +283,9 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         Examples: Exemplo
             >>> import juscraper as jus
             >>> stf = jus.scraper("stf")
-            >>> df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=1,
-            ...                          data_publicacao_fim="20/08/2023")
-            >>> acordaos = stf.listar_decisoes("pejotização", base="acordaos", paginas=1,
-            ...                                tamanho_pagina=50)
+            >>> acordaos = stf.listar_decisoes("pejotização", paginas=1, tamanho_pagina=50)
+            >>> monocraticas = stf.listar_decisoes("pejotização", base="decisoes", classe="Rcl",
+            ...                                    paginas=1, data_publicacao_fim="20/08/2023")
         """
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
@@ -291,13 +294,56 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         )
         return Coleta(self._buscar, self.sleep_time, inp, limites).run()
 
-    def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
-        """Conta os resultados de uma busca e devolve as facetas do portal, numa requisição só.
+    def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> dict[str, int]:
+        """Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.
 
         Args:
             pesquisa: Termos na sintaxe do portal, como em :meth:`listar_decisoes`.
                 ``None`` conta tudo o que os filtros selecionam.
             **kwargs: [Filtros](../filtros.md#InputContarDecisoesSTF) de :class:`InputContarDecisoesSTF`.
+
+        Raises:
+            TypeError: Filtro desconhecido, inclusive ``base``, porque a contagem traz
+                todas.
+            ValidationError: Filtro inválido.
+            InvalidJSONResponseError: Corpo da busca sem JSON (manutenção ou
+                proxy) depois das tentativas do perfil ``cjsg``, ou JSON que não
+                é objeto.
+            PaginaInesperadaError: Objeto JSON da busca sem ``result`` (corpo de
+                erro) ou sem a contagem de algum tipo.
+            BuscaRecusadaError: A API recusa a busca (403 com ``detail``).
+            RuntimeError: Resposta parcial por timeout ou shards falhos.
+            WafChallengeError: O WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
+            ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
+
+        Returns:
+            Quantos documentos há de cada tipo: ``acordaos``, ``decisoes`` (as
+                monocráticas), ``sumulas`` e ``informativos``. Os dois primeiros
+                nomes são os valores de ``base`` em :meth:`listar_decisoes`, que
+                não lista súmulas nem informativos.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stf = jus.scraper("stf")
+            >>> n = stf.contar_decisoes("pejotização")
+            >>> n["acordaos"], n["decisoes"]
+        """
+        inp, _ = search_input(
+            InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
+            pesquisa, kwargs,
+        )
+        return parse_contagem(self._buscar(build_contagem_payload(inp)))
+
+    def listar_facetas(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
+        """Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.
+
+        São os números que o portal mostra ao lado dos filtros.
+
+        Args:
+            pesquisa: Termos na sintaxe do portal, como em :meth:`listar_decisoes`.
+                ``None`` conta tudo o que os filtros selecionam.
+            **kwargs: [Filtros](../filtros.md#InputListarFacetasSTF) de :class:`InputListarFacetasSTF`.
 
         Raises:
             TypeError: Filtro desconhecido.
@@ -324,14 +370,15 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         Examples: Exemplo
             >>> import juscraper as jus
             >>> stf = jus.scraper("stf")
-            >>> df = stf.contar_decisoes("pejotização", base="acordaos")
+            >>> facetas = stf.listar_facetas("pejotização")
+            >>> facetas[facetas["faceta"] == "ministro_facet"]
         """
         inp, _ = search_input(
-            InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
+            InputListarFacetasSTF, "STFScraper.listar_facetas()",
             pesquisa, kwargs,
         )
         resposta = self._buscar(build_payload(inp, tamanho_pagina=0))
-        return pd.DataFrame(parse_contagem(resposta), columns=["faceta", "valor", "n"])
+        return pd.DataFrame(parse_facetas(resposta), columns=["faceta", "valor", "n"])
 
     def _pedir_dos_autos(self, url: str, perfil: str, **kwargs: Any) -> requests.Response:
         """GET no visualizador ou no servidor dos PDFs, com o cookie do WAF renovado quando ele desafia."""

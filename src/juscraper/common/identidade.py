@@ -134,16 +134,32 @@ def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
     return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}
 
 
+#: Abaixo dos 64 caracteres do sha256 com que a lista de ids entra na identidade.
+_MAIOR_VALOR_MOSTRADO = 40
+
+
+def _valores_que_diferem(gravado: object, atual: object) -> str:
+    """Os dois valores de um parâmetro, quando são curtos; a lista, o texto longo e a impressão ficam de fora.
+
+    Mostra ao usuário o que passar para continuar a pasta quando foi o padrão que mudou, e não a chamada dele.
+    """
+    valores = (gravado, atual)
+    if all(isinstance(valor, str | int | None) and len(str(valor)) <= _MAIOR_VALOR_MOSTRADO for valor in valores):
+        return f" ({gravado!r} na pasta, {atual!r} agora)"
+    return ""
+
+
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
     """``None`` se ``gravada == atual``; senão, os parâmetros que diferem para a mensagem."""
     if gravada == atual:
         return None
     campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
     busca_gravada, busca_atual = gravada.get("busca", {}), atual.get("busca", {})
-    campos += sorted(
-        chave for chave in busca_gravada.keys() | busca_atual.keys()
+    campos += [
+        chave + _valores_que_diferem(busca_gravada.get(chave), busca_atual.get(chave))
+        for chave in sorted(busca_gravada.keys() | busca_atual.keys())
         if busca_gravada.get(chave) != busca_atual.get(chave)
-    )
+    ]
     return "parâmetros que diferem: " + ", ".join(campos) if campos else "formato diferente"
 
 

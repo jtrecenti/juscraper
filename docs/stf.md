@@ -1,10 +1,44 @@
 # Coleta no STF e retomada
 
 `STFScraper.listar_decisoes` devolve um DataFrame do pandas (uma tabela) com
-uma linha por documento. O método mantém as colunas que vêm da fonte e converte
+uma linha por documento. O padrão são os acórdãos; `base="decisoes"` traz as
+decisões monocráticas. O método mantém as colunas que vêm da fonte e converte
 `data_julgamento` e `data_publicacao` em datas. Com `paginas=None`, ele coleta
 a busca inteira ou levanta uma exceção (um erro). Antes, ele emitia um aviso e
 devolvia só os 10.000 primeiros documentos; isso não acontece mais.
+
+## Contar antes de coletar
+
+O STF guarda acórdãos e monocráticas em bases separadas, e `listar_decisoes`
+traz uma por vez. `contar_decisoes` conta as duas num pedido só, sem baixar
+documentos:
+
+```python
+import juscraper as jus
+
+stf = jus.scraper("stf")
+stf.contar_decisoes("pejotização")
+# {'acordaos': 441, 'decisoes': 3491, 'sumulas': 0, 'informativos': 0}  (26/12/2026)
+
+acordaos = stf.listar_decisoes("pejotização")
+monocraticas = stf.listar_decisoes("pejotização", base="decisoes")
+```
+
+- **Os nomes.** `decisoes` é o nome que o STF dá às monocráticas. `acordaos` e
+  `decisoes` são também os valores de `base`. As súmulas e os informativos só são
+  contados: `listar_decisoes` não os traz.
+- **As duas numa tabela.** Colete cada base e junte com
+  `pd.concat([acordaos, monocraticas])`. A coluna `base` diz de onde veio cada
+  linha. As colunas próprias de uma base ficam vazias na outra: `ementa` e
+  `inteiro_teor` só há nos acórdãos, e `decisao_texto`, nas monocráticas.
+- **Por classe, ministro, UF e órgão.** `listar_facetas` devolve as contagens que
+  o portal mostra ao lado dos filtros, de uma base por vez, numa tabela com
+  `faceta`, `valor` e `n`:
+
+```python
+facetas = stf.listar_facetas("pejotização")
+facetas[facetas["faceta"] == "ministro_facet"]
+```
 
 ## Coletar e retomar
 
@@ -15,6 +49,7 @@ import juscraper as jus
 stf = jus.scraper("stf")
 pasta = Path("stf-coleta")
 filtros = {
+    "base": "decisoes",
     "classe": "Rcl",
     "data_publicacao_fim": "2023-08-20",
     "tamanho_pagina": 250,
@@ -51,7 +86,8 @@ outra busca, quando o banco está corrompido, quando tem arquivos que não são 
 uma coleta retomável ou quando as janelas concluídas têm identificadores de
 documento repetidos. A recusa acontece antes de qualquer pedido e antes de
 obter o token do WAF (o filtro de acesso que protege o portal), e nada na pasta
-é apagado. Uma segunda execução na mesma pasta, ao mesmo tempo, levanta o mesmo
+é apagado. Até a 0.7.0, a busca sem `base` trazia as monocráticas: para continuar
+uma pasta daquelas, repita a chamada com `base="decisoes"`. Uma segunda execução na mesma pasta, ao mesmo tempo, levanta o mesmo
 erro.
 
 A pasta guarda dados dos documentos e informações sobre a busca, mas não
@@ -81,16 +117,16 @@ fonte de novo. Para observar a base de novo, use uma pasta nova.
 
 ## O texto inteiro das decisões
 
-Nas monocráticas (`base="decisoes"`, o padrão), a coluna `decisao_texto` já traz
+Nas monocráticas (`base="decisoes"`), a coluna `decisao_texto` já traz
 a decisão inteira, até a assinatura, sem o cabeçalho com as partes, que saem em
 `partes_lista_texto`.
 
-Nos acórdãos (`base="acordaos"`), a busca traz a `ementa` e a ata
+Nos acórdãos (o padrão), a busca traz a `ementa` e a ata
 (`acordao_ata`). O texto inteiro, com a ementa, o relatório, os votos e o extrato
 de ata, vem na coluna `inteiro_teor`:
 
 ```python
-df = stf.listar_decisoes("pejotização", base="acordaos", retomada="stf-acordaos")
+df = stf.listar_decisoes("pejotização", retomada="stf-acordaos")
 ```
 
 - **O texto pesa.** O número de pedidos é o mesmo com ou sem ele, mas cada resposta
