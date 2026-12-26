@@ -338,7 +338,8 @@ def test_download_documents_ignora_detalhes_nao_dict_e_listas_vazias():
         },
     ])
 
-    out = s.download_documents(base_df)
+    with pytest.warns(UserWarning, match=r"3 linha\(s\) de base_df.*processo-1: sem 'detalhes'.*processo-3: sem"):
+        out = s.download_documents(base_df)
 
     assert out.empty
     assert len(responses.calls) == 0

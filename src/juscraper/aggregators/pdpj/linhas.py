@@ -18,9 +18,10 @@ from ...core.tabelas import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
 
 
-def linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
+def linha_cpopg_vazia(cnj: str, status_consulta: str, motivo: str | None = None) -> dict[str, Any]:
     """Linha de ``cpopg`` sem tramitacao: processo ausente ou consulta que falhou."""
-    return linha_com_colunas({"processo": cnj, "status_consulta": status_consulta}, COLUNAS_PROCESSO)
+    linha = {"processo": cnj, "status_consulta": status_consulta, COLUNA_MOTIVO_FALHA: motivo}
+    return linha_com_colunas(linha, COLUNAS_PROCESSO)
 
 
 def linha_processo(cnj: str) -> dict[str, Any]:
@@ -153,6 +154,11 @@ def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:
             if row is not None:
                 rows.append(row)
     return tabela(rows, COLUNAS_DOCUMENTO)
+
+
+def coluna_que_falta(linha: Mapping[str, Any]) -> str | None:
+    """A coluna sem a qual :func:`documentos_da_base` pula a linha do ``cpopg``; ``None`` na linha que serve."""
+    return None if isinstance(linha.get("detalhes"), dict) else "detalhes"
 
 
 def linha_documentos(cnj: str) -> dict[str, Any]:

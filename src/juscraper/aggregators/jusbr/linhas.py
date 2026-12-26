@@ -14,10 +14,12 @@ from juscraper.common.sob_demanda import pd
 from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj, cnj_formatado
 from ...common.texto import clean_document_text
-from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos
+from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, falhas_de_documentos
 from .parse import documentos_do_detalhe, uuid_do_documento
 
 logger = logging.getLogger(__name__)
+
+_STATUS_NAO_ENCONTRADO = 'Nao encontrado na lista inicial'
 
 _COLUNAS_DOCUMENTO = (
     'processo', 'idDocumento', 'idCodex', 'sequencia', 'descricao', 'nome',
@@ -28,7 +30,7 @@ _COLUNAS_DOCUMENTO = (
 
 
 def linha_cpopg(cnj: object, status_consulta: str, motivo: str | None = None, **extras: Any) -> dict[str, Any]:
-    """A linha do CNJ sem os detalhes do processo: a da falha ou a do processo que a listagem não achou.
+    """A linha do CNJ sem os detalhes do processo: a da falha ou :func:`linha_nao_encontrada`.
 
     ``extras`` entram entre ``processo_pesquisado`` e ``status_consulta``. ``processo`` sai no formato
     CNJ; ``processo_pesquisado``, como foi pedido (só os dígitos, ou a entrada inválida como veio).
@@ -37,6 +39,11 @@ def linha_cpopg(cnj: object, status_consulta: str, motivo: str | None = None, **
         'processo': cnj_formatado(cnj), 'processo_pesquisado': cnj, **extras,
         'status_consulta': status_consulta, COLUNA_MOTIVO_FALHA: motivo,
     }
+
+
+def linha_nao_encontrada(cnj: str) -> dict[str, Any]:
+    """A linha do CNJ que a listagem não achou."""
+    return linha_cpopg(cnj, _STATUS_NAO_ENCONTRADO, MOTIVO_NAO_ENCONTRADO)
 
 
 def sem_detalhes(tabela: pd.DataFrame) -> bool:
@@ -55,6 +62,14 @@ def tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
     df = pd.DataFrame(linhas)
     if 'processo_pesquisado' in df.columns:
         df = df[['processo_pesquisado', *(col for col in df.columns if col != 'processo_pesquisado')]]
+    return df
+
+
+def tabela_cpopg_da_pasta(lida: pd.DataFrame) -> pd.DataFrame:
+    """A tabela da pasta da retomada; o processo ausente que a 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
+    df = tabela_cpopg(lida)
+    if 'status_consulta' in df.columns:
+        df.loc[df['status_consulta'] == _STATUS_NAO_ENCONTRADO, COLUNA_MOTIVO_FALHA] = MOTIVO_NAO_ENCONTRADO
     return df
 
 
@@ -92,6 +107,13 @@ def linha_documento(
         '_raw_binary_api': raw_binary,
         COLUNA_MOTIVO_FALHA: motivo,
     }
+
+
+def coluna_que_falta(linha: Mapping[str, Any]) -> str | None:
+    """A coluna sem a qual ``download_documents`` pula a linha de ``base_df``; ``None`` na linha que serve."""
+    if not texto_da_celula(linha.get('numeroProcesso')):
+        return 'numeroProcesso'
+    return None if isinstance(linha.get('detalhes'), dict) else 'detalhes'
 
 
 def processo_da_linha(row: pd.Series) -> str | None:

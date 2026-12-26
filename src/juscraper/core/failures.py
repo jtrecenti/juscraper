@@ -477,6 +477,30 @@ def avisar_falhas(
     )
 
 
+def avisar_linhas_puladas(
+    base_df: pd.DataFrame, coluna_que_falta: Callable[[Mapping[str, Any]], str | None], metodo: str,
+) -> None:
+    """Emite um ``UserWarning`` com as linhas de ``base_df`` que ``metodo`` pula por não terem o que baixar.
+
+    Args:
+        base_df: A tabela de processos que o método recebeu.
+        coluna_que_falta: Dá a coluna sem valor utilizável da linha; ``None`` na linha que serve.
+        metodo: Ver :func:`avisar_falhas`.
+    """
+    puladas = []
+    for linha in cast(list[dict[str, Any]], base_df.to_dict("records")):
+        coluna = coluna_que_falta(linha)
+        if coluna is not None:
+            motivo = linha.get(COLUNA_MOTIVO_FALHA)
+            descricao = motivo if isinstance(motivo, str) else f"sem '{coluna}' utilizável"
+            puladas.append(falha_de_processo(linha.get("processo"), descricao))
+    if puladas:
+        avisar(
+            f"{metodo}: {len(puladas)} linha(s) de base_df sem documentos a baixar, puladas: "
+            f"{'; '.join(exemplos_do_aviso(puladas))}."
+        )
+
+
 def anotar_falhas_anteriores(erro: FalhaDeAutenticacaoError, falhas: list[str], descricao: str) -> None:
     """Anexa ao erro que interrompeu o lote as falhas que vieram antes dele: ``"Antes <interrupcao>, <resumo>"``.
 

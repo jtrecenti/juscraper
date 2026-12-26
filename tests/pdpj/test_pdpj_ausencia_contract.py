@@ -112,10 +112,10 @@ def test_pesquisa_401_na_pagina_2_propaga():
 # processo ausente: 404 do CNJ inexistente, ou 500 confirmado pela pesquisa
 # ---------------------------------------------------------------------
 
-@pytest.mark.parametrize("metodo", [*METODOS_DE_LISTA, "existe"])
+@pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
 @responses.activate
 def test_404_do_cnj_inexistente_sai_nao_encontrado_sem_pesquisa(metodo):
-    sufixo = "/existe" if metodo == "existe" else METODOS_DE_LISTA[metodo][0]
+    sufixo = METODOS_DE_LISTA[metodo][0]
     _mock(f"{BASE_URL}/processos/{OUTRO}{sufixo}", status=404, body=PROCESSO_INEXISTENTE)
 
     with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: nao_encontrado"):
@@ -257,16 +257,49 @@ def test_500_com_pesquisa_404_sem_o_corpo_medido_retenta_pelo_perfil():
     assert df["motivo_falha"].tolist() == ["retry_esgotado_500"]
 
 
+# ---------------------------------------------------------------------
+# existe: a ausência é a resposta, e não falha (#1447)
+# ---------------------------------------------------------------------
+
+EXISTE = f"{BASE_URL}/processos/{OUTRO}/existe"
+
+
 @responses.activate
-def test_existe_com_lista_500_com_pesquisa_404_sai_nao_encontrado(esperas_do_backoff):
-    endpoint = f"{BASE_URL}/processos/{OUTRO}/existe"
-    _mock(endpoint, status=500)
+def test_existe_404_do_cnj_inexistente_e_false():
+    _mock(EXISTE, status=404, body=PROCESSO_INEXISTENTE)
+    s = _mk_scraper()
+
+    assert s.existe(OUTRO) is False
+    df = s.existe([OUTRO])
+
+    assert df.to_dict("records") == [{"processo": OUTRO_CNJ, "existe": False, "motivo_falha": None}]
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_existe_500_com_pesquisa_404_e_false(esperas_do_backoff):
+    _mock(EXISTE, status=500)
     _mock(PESQUISA, status=404, body=SEM_REGISTROS)
+    s = _mk_scraper()
 
-    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: nao_encontrado"):
-        df = _mk_scraper().existe([OUTRO])
+    assert s.existe(OUTRO) is False
+    df = s.existe([OUTRO])
 
-    assert len(chamadas_para(endpoint)) == 1
-    assert df["existe"].tolist() == [None]
-    assert df["motivo_falha"].tolist() == ["nao_encontrado"]
+    assert df.to_dict("records") == [{"processo": OUTRO_CNJ, "existe": False, "motivo_falha": None}]
+    assert len(chamadas_para(EXISTE)) == 2
     esperas_do_backoff.assert_not_called()
+
+
+@pytest.mark.parametrize("corpo", ["<html>Not Found</html>", SEM_REGISTROS, ""], ids=["html", "sem_registros", "vazio"])
+@responses.activate
+def test_existe_404_sem_a_mensagem_do_processo_continua_erro(corpo):
+    """Um 404 de roteamento não diz que o processo não existe; na lista, a retomada o pede de novo."""
+    _mock(EXISTE, status=404, body=corpo)
+    s = _mk_scraper()
+
+    with pytest.raises(requests.HTTPError):
+        s.existe(OUTRO)
+    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: http_404"):
+        df = s.existe([OUTRO])
+
+    assert df.to_dict("records") == [{"processo": OUTRO_CNJ, "existe": None, "motivo_falha": "http_404"}]
