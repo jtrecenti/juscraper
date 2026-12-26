@@ -29,8 +29,7 @@ DATA_PUBLICACAO_COM_MONOCRATICAS = "2026-11-20"
 
 # Busca de duas páginas, para o ``paginas=None``: em 24/12/2026, 12 decisões (10
 # acórdãos e 2 monocráticas, de 2023 a 2026). "enfiteuse", a de antes, passou de
-# 13 a 42, e "usufruto vidual" (18) traz acórdãos antigos, que listam as partes
-# sem o papel delas e que o pseudonimizador não acha.
+# 13 a 42, e "usufruto vidual" (18) traz acórdãos antigos.
 PESQUISA_DUAS_PAGINAS = "patinete elétrico"
 
 # A pausa do raspador entre as páginas.

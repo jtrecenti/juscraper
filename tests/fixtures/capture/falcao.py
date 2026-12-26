@@ -141,7 +141,6 @@ _TEXTOS_INTEIROS = [
     _texto_inteiro(
         "decisoesmonocraticas", "TRT4", "horas extras", {"104430657"}, {"conteudoDocumento", "textoDocumentoAnonim"},
     ),
-    # O do TRT4 lista os advogados com a OAB sem o rótulo, "FULANO (RS - 12345)", que a pseudonimização não acha.
     _texto_inteiro("recursorevista", "TRT3", "horas extras", {"107968386"}, {"textoRecursoRevista"}),
 ]
 
