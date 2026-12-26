@@ -515,6 +515,33 @@ Com as duas opções desligadas, o portal não devolve zero: ignora as duas e tr
 
 *Fonte:* medições de 25/12/2026, no [#1431](https://github.com/jtrecenti/juscraper/pull/1431). O juscraper para com um erro que explica o caso e diz quais períodos dá para coletar. Nas páginas que listam só uma parte, a tabela sai com menos decisões que o total do portal: em 26/12/2026, a busca "divórcio" publicada em agosto de 2024 contava 4 e listava 3. No fim da coleta completa, um aviso diz as linhas trazidas e o total ([#1460](https://github.com/jtrecenti/juscraper/issues/1460)).
 
+### Meses com quase nenhuma decisão, ou nenhuma
+
+**O que o sistema faz.** Na busca de jurisprudência do TJGO, alguns meses têm muito menos decisões que os vizinhos, e um não tem nenhuma. Decisões com a palavra "recurso" por mês de publicação, segundo o total do portal, em 26/12/2026:
+
+| Mês | 2023 | 2024 | 2025 |
+| --- | ---: | ---: | ---: |
+| Janeiro | 13 | 1.084 | 734 |
+| Fevereiro | 195 | 1.539 | 1.310 |
+| Março | 1.743 | 70 | 6.508 |
+| Abril | 1.048 | 3.645 | 1.334 |
+| Maio | 1.977 | 634 | 5.814 |
+| Junho | 772 | 0 | 3.611 |
+| Julho | 111 | 1.474 | não medido |
+| Agosto | 102 | 1.533 | não medido |
+| Setembro | 123 | 1.971 | não medido |
+| Outubro | 2.361 | 2.713 | não medido |
+| Novembro | 977 | 724 | não medido |
+| Dezembro | 483 | 389 | não medido |
+
+O número de fevereiro de 2024 é a diferença entre o de janeiro e fevereiro juntos (2.623) e o de janeiro. Com "direito", o resultado é parecido: nenhuma decisão em junho de 2024, 24 em março e 2.609 em outubro. O filtro de data não é a causa: os meses de 2024 somam 15.776, o mesmo que a busca do ano inteiro na véspera. Não se sabe por que as decisões desses meses faltam, nem se o portal ainda vai recebê-las. Os meses fora da tabela não foram conferidos.
+
+**Por que passa despercebido.** A resposta vem com sinal de sucesso e sem aviso. No mês vazio, é igual à de um termo que não existe. Num termo menos comum, o zero parece um acaso: "despejo" tem 94 decisões publicadas em 2024, e nenhuma em março.
+
+**O efeito na pesquisa.** Uma série mensal cai a quase zero e volta, sem que se possa dizer que o tribunal julgou menos. A soma do ano também sai menor, e a comparação entre 2023 e 2024 mistura a atividade do tribunal com o que está na base. Antes de ler uma queda, compare com o total de um termo muito comum, como "recurso", no mesmo mês.
+
+*Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
+
 ### Decisão na lista, sem o texto e sem o arquivo
 
 **O que o sistema faz.** Na busca de jurisprudência do TJPR, as decisões em segredo de justiça aparecem na lista, com processo, relator, órgão julgador e data, mas a página delas não traz o texto nem o arquivo. Parte das decisões de 1998 também vem com o espaço do texto vazio, sem aviso. Em 24/12/2026, de 40 decisões da busca "recurso" em cada um de 9 anos, de 1998 a 2026, 32 das 360 estavam em segredo e 25, todas de 1998, tinham o texto vazio. O arquivo original (PDF ou ZIP) só apareceu nas decisões de 2012 em diante, e não nas de 1998, 2004 e 2008.

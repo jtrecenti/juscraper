@@ -116,6 +116,11 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         páginas de 50). A coleta completa para neles, com ``UserWarning``:
         divida a busca por ``data_publicacao_*`` para trazer os demais.
 
+        Há meses quase sem decisões no portal: em 26/12/2026, "recurso"
+        publicado em 2024 contava 3.645 em abril, 70 em março e nenhuma em
+        junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
+        compare com um termo muito comum antes de ler uma queda.
+
         Args:
             pesquisa: Termo de busca livre; aspas duplas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas.
