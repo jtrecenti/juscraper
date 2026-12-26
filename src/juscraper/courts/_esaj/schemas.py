@@ -125,20 +125,8 @@ class InputCJSGEsajBase(  # pylint: disable=too-many-ancestors
     @model_validator(mode="after")
     def _ler_nome_antigo(self) -> Self:
         nome, desligar = self.NOME_ANTIGO
-        valor = getattr(self, nome)
-        if valor is None:
-            return self
-        if novos := {"segundo_grau", "turmas_recursais"} & self.model_fields_set:
-            raise ValueError(
-                f"{nome} é o nome antigo de segundo_grau e turmas_recursais e não combina com "
-                f"{' e '.join(sorted(novos))}: tire {nome} da chamada."
-            )
-        setattr(self, desligar[valor], False)
-        avisar(
-            f"{nome}={valor!r} está deprecado e sai na 0.9.0: use {desligar[valor]}=False, que faz a mesma busca. Sem "
-            "nenhum dos dois, o cjsg traz as decisões do tribunal e as das turmas recursais.",
-            DeprecationWarning,
-        )
+        if (valor := getattr(self, nome)) is not None:
+            self.ler_nome_antigo(nome, valor, desligar[valor])
         return self
 
 

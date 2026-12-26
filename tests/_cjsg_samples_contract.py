@@ -57,7 +57,7 @@ class Portal:
     o que vem antes dela (sessão, formulário). ``linhas`` são as do cenário de
     duas páginas e as do de página única, buscado com ``unica``. ``pausas``
     conta as da busca de duas páginas; ``argumentos`` vai ao ``cjsg`` (a
-    janela de anos do TJRJ, o tamanho de página dos samples do TJBA, do TJDFT
+    janela de anos e a instância do TJRJ, o tamanho de página dos samples do TJBA, do TJDFT
     e do TJES).
     """
 
@@ -203,7 +203,7 @@ PORTAIS: dict[str, Portal] = {
         (20, 2),
         unica="usucapiao extraordinario predio rural familia",
         inicio=_inicio_tjrj,
-        argumentos={"ano_inicio": 2024, "ano_fim": 2024},
+        argumentos={"ano_inicio": 2024, "ano_fim": 2024, "turmas_recursais": False},
     ),
     "tjrn": Portal(
         _pagina_tjrn,

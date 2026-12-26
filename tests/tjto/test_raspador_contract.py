@@ -26,13 +26,15 @@ CORPO_SEM_FILTROS = {
     "rows": "20",
     "type_minuta_selected": "1",
     "q": "dano moral",
-    "tip_criterio_inst": "2",
+    "tip_criterio_inst": "",
     "tip_criterio_data": "DESC",
     "numero_processo": "",
     "tempo_julgados": "",
     "dat_jul_ini": "",
     "dat_jul_fim": "",
 }
+
+CORPO_DO_CJPG = {**CORPO_SEM_FILTROS, "type_minuta_selected": "3", "tip_criterio_inst": "1"}
 
 
 def _corpos() -> list[dict[str, str]]:
@@ -72,7 +74,7 @@ def test_cjpg_com_datas_pede_o_intervalo_personalizado():
     )
 
     pedido = {
-        **CORPO_SEM_FILTROS, "tip_criterio_inst": "1", "tempo_julgados": "pers",
+        **CORPO_DO_CJPG, "tempo_julgados": "pers",
         "dat_jul_ini": "01/03/2024", "dat_jul_fim": "31/03/2024",
     }
     assert _corpos() == [pedido, {**pedido, "start": "20"}]
@@ -95,9 +97,7 @@ def test_cjpg_com_todos_os_filtros():
     )
 
     assert _corpos() == [{
-        **CORPO_SEM_FILTROS,
-        "type_minuta_selected": "3",
-        "tip_criterio_inst": "1",
+        **CORPO_DO_CJPG,
         "tip_criterio_data": "ASC",
         "numero_processo": "0002320-71.2025.8.27.2733",
         "tempo_julgados": "pers",
@@ -142,7 +142,7 @@ def test_cjpg_repassa_a_retomada_ao_download(tmp_path):
     tabela = jus.scraper("tjto").cjpg("despejo", paginas=1, retomada=tmp_path / "r")
 
     assert (tmp_path / "r" / "retomada.sqlite").is_file()
-    assert len(tabela) == 10
+    assert len(tabela) == 11
 
 
 @responses.activate
@@ -152,7 +152,7 @@ def test_cjpg_download_sem_filtros_pede_o_primeiro_grau_sem_soementa():
 
     jus.scraper("tjto").cjpg_download("despejo", paginas=1)
 
-    assert _corpos() == [{**CORPO_SEM_FILTROS, "q": "despejo", "tip_criterio_inst": "1"}]
+    assert _corpos() == [{**CORPO_DO_CJPG, "q": "despejo"}]
 
 
 def test_cjpg_download_confere_a_pesquisa_e_diz_o_metodo_no_filtro_desconhecido():

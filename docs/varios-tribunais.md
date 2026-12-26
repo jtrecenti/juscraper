@@ -130,18 +130,18 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJGO | Todas as instâncias do seletor, com as turmas recursais | 50 | Aspas buscam a frase exata |
 | TJMG | Só acórdãos de 2º grau; as monocráticas, a Vice-Presidência e as turmas recursais, com `base` no `cjsg` do TJMG | 50 | Na ementa |
 | TJMT | Só acórdãos | 10 | No documento, sem sinônimos |
-| TJPA | Acórdãos e monocráticas do TJPA, sem turmas recursais | 100 | Palavras soltas: qualquer uma delas; `E` exige todas |
+| TJPA | Acórdãos e monocráticas, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`) | 100 | Palavras soltas: qualquer uma delas; `E` exige todas |
 | TJPB | Só acórdãos, das turmas recursais, do Pleno e das câmaras; `ementa` cortada em 500 caracteres | 10 | Na ementa |
 | TJPE | Só acórdãos | 100 | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres |
 | TJPI | Acórdãos, decisões terminativas, súmulas e teses | 25 | Sem regra documentada |
 | TJPR | Acórdãos e monocráticas, sem os precedentes da Corte IDH | até 50 | Sem regra documentada |
-| TJRJ | Acórdãos e monocráticas de 2ª instância, **só do ano corrente** (`ano_inicio`, `ano_fim`) | 10 | Sem regra documentada |
+| TJRJ | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada, **só do ano corrente** (`ano_inicio`, `ano_fim`) | 10 | Sem regra documentada |
 | TJRN | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos | 10 | Na ementa; ignora "e" e "ou" minúsculos |
 | TJRO | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 100 | `termo_exato` põe aspas |
 | TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
 | TJRS | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `nome_tribunal` | 10 | Na ementa; aspas sem fechar dão erro do portal |
 | TJSC | Todos os tipos, inclusive das turmas recursais; na ementa, na prática, acórdãos | 10 | Na ementa |
-| TJTO | Só acórdãos de 2º grau | 100 | Sem regra documentada |
+| TJTO | Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, `turmas_recursais`) | 100 | Sem regra documentada |
 | TRF3 | Só acórdãos do TRF3, sem as turmas recursais | 50 | Operadores do portal; "e" entre as palavras |
 | TSE | Só o TSE, sem os TREs: acórdãos e resoluções | 250 | `AND`, `OR`, `NOT` e aspas, na ementa |
 | STM | Sem filtro de tipo | 200 | `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata |
@@ -189,9 +189,9 @@ Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da dispo
 | TJMS | Sentenças do eSAJ | 10 | Ao campo "Data" da busca do eSAJ |
 | TJES | Decisões do PJe de 1º grau (core `pje1g`) | 250 | À juntada (`dt_juntada`) |
 | TJMG | Sentenças, quase só antigas (71.112 de "dano moral" publicadas em 2016 e 3 em 2025), sem o texto | 50 | À data da publicação |
-| TJTO | Acórdãos das turmas recursais (`tipo_documento="acordaos"`); as sentenças só com `tipo_documento="sentencas"` no `cjpg` do TJTO | 100 | À data do julgamento |
+| TJTO | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO | 100 | À data do julgamento |
 
-O padrão do TJTO é o do portal: sem `tipo_documento`, o `cjpg` traz os acórdãos das turmas recursais, com o texto em `ementa`, e não sentenças. Para as sentenças do TJTO, chame `jus.scraper("tjto").cjpg(..., tipo_documento="sentencas")` e junte a tabela com `pd.concat`.
+O portal do TJTO guarda as turmas recursais junto do 1º grau. O `cjpg` tira da tabela as poucas decisões delas que vêm com as sentenças, e por isso uma página pode ter menos de 100 linhas; elas saem no `cjsg` do TJTO, com `segundo_grau=False`.
 
 O TJMG não mostra o texto da sentença na busca: baixe o arquivo de cada linha com `jus.scraper("tjmg").baixar_sentencas(tabela)`. O portal dele pede captcha (extra `captcha`, ver [Instalação](setup.md)) e exige `pesquisa`.
 

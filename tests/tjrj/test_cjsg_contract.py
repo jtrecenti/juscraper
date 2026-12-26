@@ -38,6 +38,7 @@ def test_cjsg_pagina_fora_do_total_e_pulada_sem_requisicao(mocker, caplog):
     with caplog.at_level("WARNING", logger="juscraper.tjrj"):
         df = jus.scraper("tjrj").cjsg(
             "dano moral", ano_inicio=2024, ano_fim=2024, paginas=[1, alem_do_total],
+            turmas_recursais=False,
         )
 
     assert len(df) == 10
@@ -57,6 +58,7 @@ def test_cjsg_so_paginas_alem_do_total_nao_viram_requisicao(mocker, caplog):
     with caplog.at_level("WARNING", logger="juscraper.tjrj"):
         brutos = jus.scraper("tjrj").cjsg_download(
             "dano moral", ano_inicio=2024, ano_fim=2024, paginas=[alem_do_total],
+            turmas_recursais=False,
         )
 
     assert brutos == []
@@ -79,6 +81,7 @@ def test_cjsg_payload_carries_blocked_words_hidden(mocker):
 
     jus.scraper("tjrj").cjsg(
         "dano moral", ano_inicio=2024, ano_fim=2024, paginas=1,
+        turmas_recursais=False,
     )
 
     post_calls = [c for c in responses.calls if c.request.method == "POST"
@@ -109,7 +112,7 @@ def test_cjsg_sem_ano_usa_ano_corrente(mocker):
     add_form_post("dano moral", ano_inicio="2026", ano_fim="2026")
     add_xhr(0, "xhr_page_01.json")
 
-    jus.scraper("tjrj").cjsg("dano moral", paginas=1)
+    jus.scraper("tjrj").cjsg("dano moral", paginas=1, turmas_recursais=False)
 
     post_calls = [c for c in responses.calls if c.request.method == "POST"
                   and url_enviada(c.request).startswith(FORM_URL)]
@@ -135,7 +138,7 @@ def test_cjsg_so_ano_inicio_completa_o_fim_com_ano_corrente(mocker):
     add_form_post("dano moral", ano_inicio="2020", ano_fim="2026")
     add_xhr(0, "xhr_page_01.json")
 
-    jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2020, paginas=1)
+    jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2020, paginas=1, turmas_recursais=False)
 
     post_calls = [c for c in responses.calls if c.request.method == "POST"
                   and url_enviada(c.request).startswith(FORM_URL)]
@@ -158,7 +161,7 @@ def test_cjsg_so_ano_fim_comeca_no_ano_mais_antigo_da_origem(mocker):
     add_form_post("dano moral", ano_inicio="1975", ano_fim="2020")
     add_xhr(0, "xhr_page_01.json")
 
-    df = jus.scraper("tjrj").cjsg("dano moral", ano_fim=2020, paginas=1)
+    df = jus.scraper("tjrj").cjsg("dano moral", ano_fim=2020, paginas=1, turmas_recursais=False)
 
     assert len(df) > 0
 
@@ -198,8 +201,11 @@ def test_cjsg_mesma_instancia_le_a_busca_corrente(mocker):
     primeira = tjrj.cjsg_download(
         "usucapiao extraordinario predio rural familia",
         ano_inicio=2024, ano_fim=2024, paginas=1,
+        turmas_recursais=False,
     )
-    segunda = tjrj.cjsg_download("dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
+    segunda = tjrj.cjsg_download(
+        "dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), turmas_recursais=False
+    )
 
     assert primeira == [xhr_payload("xhr_single_page.json")["d"]]
     assert segunda == [xhr_payload("xhr_page_01.json")["d"], xhr_payload("xhr_page_02.json")["d"]]
@@ -213,7 +219,9 @@ def test_cjsg_form_sem_redirect_levanta_erro(mocker):
                  content_type="text/html; charset=utf-8")
         rsps.add(responses.POST, FORM_URL, body=form_html(), status=200)
         with pytest.raises(RuntimeError) as erro:
-            jus.scraper("tjrj").cjsg_download("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+            jus.scraper("tjrj").cjsg_download(
+                "dano moral", ano_inicio=2024, ano_fim=2024, paginas=1, turmas_recursais=False
+            )
 
     assert str(erro.value) == (
         "TJRJ: o form de busca nao redirecionou para os resultados "
@@ -372,7 +380,7 @@ def test_cjsg_ano_vazio_vale_como_sem_filtro(mocker):
     add_form_post("dano moral", ano_inicio="2026", ano_fim="2026")
     add_xhr(0, "xhr_single_page.json")
 
-    df = jus.scraper("tjrj").cjsg("dano moral", ano_inicio="", ano_fim="", paginas=1)
+    df = jus.scraper("tjrj").cjsg("dano moral", ano_inicio="", ano_fim="", paginas=1, turmas_recursais=False)
 
     assert len(df) > 0
 
@@ -441,7 +449,7 @@ def test_cjsg_xhr_sem_a_lista_de_documentos_levanta(mocker, corpo):
     _add_xhr_corpo(0, corpo)
 
     with pytest.raises(PaginaInesperadaError, match="não é a página de resultados") as exc_info:
-        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1, turmas_recursais=False)
 
     assert exc_info.value.pagina == 1
 
@@ -457,7 +465,7 @@ def test_cjsg_sem_totaldocs_levanta(mocker):
     _add_xhr_corpo(0, corpo)
 
     with pytest.raises(PaginaInesperadaError) as erro:
-        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=None)
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=None, turmas_recursais=False)
 
     assert str(erro.value) == (
         "TJRJ: a página lida não traz a contagem de resultados; "
@@ -484,7 +492,9 @@ def test_cjsg_pagina_2_reprovada_levanta(mocker, pagina_2, mensagem):
     add_xhr(1, pagina_2)
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
+        jus.scraper("tjrj").cjsg(
+            "dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), turmas_recursais=False
+        )
 
     causa = exc_info.value.__cause__
     assert isinstance(causa, PaginaInesperadaError)
@@ -502,7 +512,7 @@ def test_cjsg_formulario_sem_viewstate_levanta(mocker):
     add_form_get("<html><body>Sistema indisponível</body></html>")
 
     with pytest.raises(PaginaInesperadaError, match="TJRJ formulário de busca"):
-        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1, turmas_recursais=False)
 
     assert len(responses.calls) == 1
 
@@ -516,4 +526,4 @@ def test_cjsg_xhr_com_html_no_lugar_do_json_levanta(mocker):
     responses.add(responses.POST, RESULT_URL, body=form_html(), status=200, content_type="text/html; charset=utf-8")
 
     with pytest.raises(PaginaInesperadaError, match="não é a página de resultados"):
-        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+        jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1, turmas_recursais=False)

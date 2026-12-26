@@ -133,6 +133,14 @@ CAMPOS_TROCADOS: Mapping[tuple[str, str], Mapping[str, Mapping[Any, Mapping[str,
         (tribunal, "cjsg"): {"origem": {"T": _SO_SEGUNDO_GRAU, "R": _SO_TURMAS_RECURSAIS}}
         for tribunal in ("TJAC", "TJAL", "TJAM", "TJCE", "TJMS")
     },
+    # A ``origem`` do TJRJ, com o padrão "1", escolhe ainda os Tribunais de Alçada e o Conselho da Magistratura.
+    ("TJRJ", "cjsg"): {
+        "origem": {
+            "1": {"origem": None, **_SO_SEGUNDO_GRAU},
+            "4": {"origem": None, **_SO_TURMAS_RECURSAIS},
+            **{origem: {"origem": origem, "segundo_grau": False, "turmas_recursais": False} for origem in "235"},
+        }
+    },
 }
 
 

@@ -3,13 +3,14 @@
 import responses
 from responses.matchers import urlencoded_params_matcher
 
-from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjto.download import BASE_URL, TODAS_AS_INSTANCIAS, Escopo, build_cjsg_payload
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
 from tests._helpers import load_sample
 
 
 def _add_post(
-    query: str, *, start: int, sample_path: str, instancia: str = "2", corpo: str | None = None, **filtros
+    query: str, *, start: int, sample_path: str, escopo: Escopo = TODAS_AS_INSTANCIAS, corpo: str | None = None,
+    **filtros,
 ) -> None:
     """Registra o POST da página ``start``; ``corpo`` troca o sample lido de ``sample_path``.
 
@@ -23,7 +24,7 @@ def _add_post(
         content_type="text/html; charset=utf-8",
         match=[
             urlencoded_params_matcher(
-                build_cjsg_payload(InputCJSGTJTO(pesquisa=query, **filtros), start=start, instancia=instancia),
+                build_cjsg_payload(InputCJSGTJTO(pesquisa=query, **filtros), start=start, escopo=escopo),
                 allow_blank=True,
             )
         ],

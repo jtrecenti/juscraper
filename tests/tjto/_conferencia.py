@@ -1,7 +1,7 @@
 """Casos de TJTO no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
-from juscraper.courts.tjto.download import cjsg_download_manager
+from juscraper.courts.tjto.download import TODAS_AS_INSTANCIAS, cjsg_download_manager
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
 from tests._conferencia import CasoDeConferencia, mutacao_que_troca, responder, texto_do_sample, trocar_o_ultimo
 
@@ -9,7 +9,7 @@ from tests._conferencia import CasoDeConferencia, mutacao_que_troca, responder, 
 def _baixar(*respostas, paginas):
     return cjsg_download_manager(
         InputCJSGTJTO(pesquisa="alimentos avoengos", paginas=paginas),
-        instancia="2",
+        escopo=TODAS_AS_INSTANCIAS,
         request_fn=responder(*respostas),
         sleep_time=0,
     )
