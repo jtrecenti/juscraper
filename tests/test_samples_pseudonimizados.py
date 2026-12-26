@@ -63,6 +63,7 @@ SEM_PESSOAS = {
     "tests/stf/samples/collection/*.json": "só contagens",
     "tests/stf/samples/baixar_peca/*.html": "aviso de documento restrito",
     "tests/stf/samples/contar_decisoes/*.json": "só contagens",
+    "tests/stf/samples/listar_facetas/*.json": "só contagens",
     "tests/stf/samples/listar_pecas/*.html": "títulos das peças e relator da ADI 3220, sem as partes",
     "tests/*/samples/*/README.md": "descrição dos samples",
     "tests/stm/samples/inteiro_teor/*.html": "página de documento não encontrado",

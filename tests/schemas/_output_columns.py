@@ -34,7 +34,7 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
-from juscraper.courts.stf.parse import parse_contagem, parse_decisoes, tabela_de_decisoes
+from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
 from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
@@ -480,7 +480,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "BuscaRecusadaError no download e não chega ao parser"
         },
     ),
-    ("stf", "contar_decisoes"): Leitura(_json_solto, parse_contagem),
+    ("stf", "listar_facetas"): Leitura(_json_solto, parse_facetas),
     ("stf", "listar_pecas"): Leitura(
         lambda arquivo: (_texto(arquivo), "2224694"),
         lambda html, incidente: tabela(parse_pecas(html, incidente), COLUNAS_PECAS),

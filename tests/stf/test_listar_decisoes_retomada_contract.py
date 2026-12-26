@@ -164,7 +164,7 @@ def test_resultado_parcial_traz_as_datas_como_o_inteiro(stf, tmp_path):
     "change",
     [
         {"pesquisa": "different"},
-        {"base": "acordaos"},
+        {"base": "decisoes"},
         {"tamanho_pagina": 1},
         {"paginas": [1]},
         {"classe": "Rcl"},
@@ -179,6 +179,24 @@ def test_outra_busca_levanta_antes_de_requisitar(stf, tmp_path, change):
     source.payloads.clear()
     with pytest.raises(PastaRecusadaError, match="guarda outra busca"):
         stf.listar_decisoes(retomada=tmp_path, **change)
+    assert not source.payloads
+
+
+@responses.activate
+def test_pasta_do_padrao_antigo_e_recusada_dizendo_a_base_e_continua_com_ela(stf, tmp_path):
+    """O padrão era ``base="decisoes"`` até a 0.7.0: a chamada sem ``base`` não junta acórdãos às monocráticas."""
+    source = Source(make_rows(2, base="decisoes")).install()
+    monocraticas = stf.listar_decisoes("x", base="decisoes", retomada=tmp_path)
+    source.payloads.clear()
+
+    with pytest.raises(PastaRecusadaError, match=r"base \('decisoes' na pasta, 'acordaos' agora\)"):
+        stf.listar_decisoes("x", retomada=tmp_path)
+
+    # O termo e a data entram na identidade traduzidos: a mensagem os nomeia sem o valor, que não serve na chamada.
+    with pytest.raises(PastaRecusadaError, match=r"diferem: data_julgamento_fim, pesquisa\)"):
+        stf.listar_decisoes("x ou y", base="decisoes", data_julgamento_fim="2020-01-01", retomada=tmp_path)
+
+    pd.testing.assert_frame_equal(stf.listar_decisoes("x", base="decisoes", retomada=tmp_path), monocraticas)
     assert not source.payloads
 
 

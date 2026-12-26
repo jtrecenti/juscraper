@@ -132,16 +132,38 @@ def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
     return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}
 
 
+#: Abaixo dos 64 caracteres do sha256 com que a lista de ids entra na identidade.
+_MAIOR_VALOR_MOSTRADO = 40
+
+
+def _mostravel(valor: object) -> bool:
+    """O número, o booleano, o ``None`` ou a palavra solta (``"decisoes"``), gravados como foram passados.
+
+    A data, a frase e a lista entram na busca normalizadas, e o valor delas não serviria na chamada.
+    """
+    if isinstance(valor, str):
+        return valor.isidentifier() and len(valor) <= _MAIOR_VALOR_MOSTRADO
+    return isinstance(valor, int | None)
+
+
+def _parametro_que_difere(campo: str, gravada: dict[str, Any], atual: dict[str, Any]) -> str:
+    """O nome do parâmetro e, quando os dois valores são mostráveis, o que passar para continuar a pasta."""
+    if campo in gravada and campo in atual and _mostravel(gravada[campo]) and _mostravel(atual[campo]):
+        return f"{campo} ({gravada[campo]!r} na pasta, {atual[campo]!r} agora)"
+    return campo
+
+
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
     """``None`` se ``gravada == atual``; senão, os parâmetros que diferem para a mensagem."""
     if gravada == atual:
         return None
     campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
     busca_gravada, busca_atual = gravada.get("busca", {}), atual.get("busca", {})
-    campos += sorted(
-        chave for chave in busca_gravada.keys() | busca_atual.keys()
+    campos += [
+        _parametro_que_difere(chave, busca_gravada, busca_atual)
+        for chave in sorted(busca_gravada.keys() | busca_atual.keys())
         if busca_gravada.get(chave) != busca_atual.get(chave)
-    )
+    ]
     return "parâmetros que diferem: " + ", ".join(campos) if campos else "formato diferente"
 
 

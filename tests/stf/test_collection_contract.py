@@ -43,7 +43,7 @@ def test_closed_disjoint_boundaries_and_empty_middle(stf, monkeypatch):
     df = stf.listar_decisoes(data_julgamento_inicio="2020-01-01", data_julgamento_fim="2020-01-08")
     assert set(df.id) == {row["id"] for row in rows}
     assert not any("collection_bounds" in body["aggs"] for body in source.payloads)
-    assert all(body["post_filter"]["bool"]["must"][0] == {"term": {"base": "decisoes"}} for body in source.payloads)
+    assert all(body["post_filter"]["bool"]["must"][0] == {"term": {"base": "acordaos"}} for body in source.payloads)
 
 
 @pytest.mark.parametrize("axis", ["julgamento", "publicacao"])
@@ -104,7 +104,7 @@ def test_document_identity_is_required_and_unique(stf, kind):
     elif kind == "empty":
         rows[0]["id"] = ""
     elif kind == "wrong_base":
-        rows[0]["base"] = "acordaos"
+        rows[0]["base"] = "decisoes"
     elif kind == "duplicated_page":
         rows[1]["id"] = rows[0]["id"]
     else:
