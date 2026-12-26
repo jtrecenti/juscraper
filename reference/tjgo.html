@@ -575,7 +575,12 @@ uma página sem nenhuma levanta <code class="docutils literal notranslate"><span
 período até 21/03/2021 e o que começa em 28/10/2022 em buscas
 separadas. Fora dele, as páginas também trazem um pouco menos
 decisões que o tamanho pedido, e a tabela fica menor que o total do
-portal, sem aviso.</p>
+portal: na coleta completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>), um
+<code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesNaoListadasWarning</span></code>
+diz as linhas trazidas e o total.</p>
+<p>O portal só entrega os 10.000 primeiros resultados de uma busca (200
+páginas de 50). A coleta completa para neles, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>:
+divida a busca por <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code> para trazer os demais.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -587,6 +592,7 @@ portal, sem aviso.</p>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido, inclusive <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Página além dos 10.000 primeiros resultados; nada é pedido.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido, inclusive código que os seletores
     do formulário não oferecem para <code class="docutils literal notranslate"><span class="pre">id_instancia</span></code>, <code class="docutils literal notranslate"><span class="pre">id_area</span></code> e
     <code class="docutils literal notranslate"><span class="pre">id_serventia_subtipo</span></code>, ou combinação deles que o formulário não monta.</p></li>
@@ -872,7 +878,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f01a1fbc720&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f67da1c4720&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -886,7 +892,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f01a1fbc720&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f67da1c4720&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -900,7 +906,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f01a1fbc720&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f67da1c4720&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -921,7 +927,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f01a1fbc9a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f67da1c49a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
