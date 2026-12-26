@@ -20,6 +20,7 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
     """Raspador do Tribunal de Justiça de Roraima (TJRR).
 
     Usa a busca de jurisprudência em JSF/PrimeFaces de ``jurisprudencia.tjrr.jus.br``.
+    Os perfis de ``politica`` são ``"formulario"`` e ``"cjsg"``.
     """
 
     cpopg = sem_cpopg

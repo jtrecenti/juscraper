@@ -83,6 +83,8 @@ def _descartar_na_transacao(conn: sqlite3.Connection, chave: str, *, incluir_sub
     if incluir_subpartes:
         conn.execute("DELETE FROM partes WHERE chave != :chave AND substr(chave, 1, length(:prefixo)) = :prefixo", alvo)
         conn.execute("UPDATE partes SET filhas = NULL, concluida = 0 WHERE chave = :chave", alvo)
+        if not chave:  # sem os totais, a pasta volta a contar como vazia, e outra busca pode usá-la
+            conn.execute("UPDATE partes SET n_pags = NULL, n_resultados = NULL WHERE chave = ''")
     return n
 
 

@@ -34,6 +34,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
     """Raspador do Tribunal de Justiça do Tocantins.
 
     Entre dois inteiros teores, a pausa é a maior entre ``sleep_time`` e 120 s (:meth:`baixar_acordao`).
+    Os perfis de ``politica`` são ``"ementa"``, ``"cjsg"`` e ``"acordao"``.
     """
 
     cpopg = sem_cpopg

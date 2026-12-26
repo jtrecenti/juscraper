@@ -223,7 +223,7 @@ def baixar_em_lote(
     avisar_falhas(falhas, chamada.metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
     # Não as linhas gravadas: a tabela de CSV de outra sessão é a mesma busca, com outros tipos.
     entrada = tabela.reset_index(drop=True) if com_pasta else tabela
-    return entrada.assign(**{coluna: lida[coluna].tolist() for coluna in colunas})
+    return entrada.assign(**{coluna: lida[coluna].to_numpy() for coluna in colunas})
 
 
 class _Pasta(NamedTuple):

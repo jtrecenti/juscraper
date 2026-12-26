@@ -437,8 +437,8 @@ class HTTPScraper(BaseScraper):
     def _recusa_da_resposta(self, resp: requests.Response, url: str, policy: RequestPolicy, attempt: int) -> str | None:
         """O texto da recusa que se repete; ``None`` na resposta aceita (e JSON, com ``expect_json``).
 
-        Levanta na última tentativa e no status que não se repete: ``HTTPError`` ou, no 401 da credencial de quem
-        usa, ``CredencialRecusadaError``.
+        Levanta na última tentativa e no status que não se repete: ``HTTPError``, no 401 da credencial de quem usa
+        ``CredencialRecusadaError``, e de 600 em diante ``RetryExhaustedError``.
         """
         ultima = attempt == policy.max_retries
         if resp.status_code < 400:
@@ -446,7 +446,7 @@ class HTTPScraper(BaseScraper):
                 return None
             if ultima:
                 raise InvalidJSONResponseError.da_resposta(resp, url=url, attempts=attempt)
-            return f"Corpo nao-JSON em HTTP {resp.status_code}"
+            return f"Corpo nao-JSON (HTTP {resp.status_code})"
         if resp.status_code not in policy.retryable_statuses:
             try:
                 resp.raise_for_status()
@@ -454,6 +454,7 @@ class HTTPScraper(BaseScraper):
                 if self.credencial_de_quem_usa and resp.status_code == STATUS_TOKEN_INVALIDO:
                     raise CredencialRecusadaError(*exc.args, request=exc.request, response=resp) from None
                 raise
+            ultima = True  # o status de 600 em diante, que o ``raise_for_status`` deixa passar
         if ultima:
             raise RetryExhaustedError(resp.status_code, attempt)
         return f"HTTP {resp.status_code}"

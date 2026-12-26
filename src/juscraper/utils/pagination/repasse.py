@@ -77,7 +77,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         onde: A lista, para o aviso do que faltou.
         datas: O intervalo da lista, para a barra de progresso.
         fim: Onde a busca acaba, no portal cujo total não dá a última página (``ha_mais``, nas ``OpcoesDoLaco``).
-        em_curso: A passada e a página do último pedido.
+        em_curso: A passada e a página do pedido em curso; ``None`` fora das passadas.
         feitas: As páginas da primeira passada que estão em ``baixadas``.
     """
 
@@ -93,7 +93,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
     onde: str = "a busca"
     datas: str = ""
     fim: FimDaBusca[_Pagina] | None = None
-    em_curso: tuple[int, int] = (0, 0)
+    em_curso: tuple[int, int] | None = None
     feitas: set[int] = field(default_factory=set)
 
     def __post_init__(self) -> None:
@@ -116,6 +116,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
             faltam = [p for p in range(1, n_pags + 1) if passada * n_pags + p not in self.gravadas]
             self._passar(passada, faltam, {})
             passada += 1
+        self.em_curso = None
         self._avisar_o_que_faltou(passada, total, self.repasse.aviso)
 
     def _avisar_o_que_faltou(self, feitas: int, total: int, aviso: type[Warning]) -> None:
@@ -190,9 +191,13 @@ class PassadasPelasPaginas(Generic[_Pagina]):
 
     def mensagem_da_falha(self, n_baixadas: int, exc: Exception) -> str:
         """O texto da coleta parcial quando a falha é numa passada extra: a primeira passada está inteira."""
-        passada, pagina = self.em_curso
+        if self.em_curso is None:  # o aviso do que faltou, que o filtro de avisos de quem usa fez virar erro
+            parada = "as passadas pelas páginas acabaram"
+        else:
+            passada, pagina = self.em_curso
+            parada = f"a passada {passada + 1} pelas páginas parou na página {pagina}"
         return (
-            f"a passada {passada + 1} pelas páginas parou na página {pagina} ({descrever_erro(exc)}). As "
+            f"{parada} ({descrever_erro(exc)}). As "
             f"{n_baixadas} página(s) baixadas estão, já lidas, no atributo .resultado do erro, com todas as "
             "decisões da primeira passada; ela não explicou todo o total do portal, que não tem ordem estável e pode "
             "contar cópias: se faltam decisões, só vêm de passadas seguintes, e repetir a busca as recupera."

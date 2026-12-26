@@ -22,6 +22,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     """Raspador do Tribunal de Justiça de Santa Catarina (TJSC).
 
     Usa a busca de jurisprudência do eproc em ``eprocwebcon.tjsc.jus.br``.
+    Os perfis de ``politica`` são ``"cjsg"`` e ``"acordao"``.
     """
 
     cpopg = sem_cpopg
