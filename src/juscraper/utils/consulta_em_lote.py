@@ -9,6 +9,7 @@ pasta de ``retomada``. O motivo e o destino de cada falha vêm de
 from __future__ import annotations
 
 import contextlib
+import copy
 import logging
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import KW_ONLY, dataclass, field
@@ -135,6 +136,9 @@ def consultar_em_lote(
     recusa sai ``lote.falha(item, MOTIVO_ENTRADA_INVALIDA)``, sem consulta nem
     espera. ``falha`` é chamada na ordem da entrada, no lugar do item.
 
+    O texto (o CNJ) que se repete em ``cnjs`` é consultado uma vez: a repetição sai com uma cópia da consulta
+    feita, sem pedido nem espera. A que falhou por motivo passageiro é refeita.
+
     Com ``retomada``, cada item vai para a pasta na posição dele (1-based); o já
     gravado sem falha ou com motivo de :data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS` não é pedido
     de novo nem entra no retorno, salvo o gravado sem falha que ``lote.refazer`` manda refazer. O lote
@@ -160,6 +164,7 @@ def consultar_em_lote(
     intervalo = IntervaloEntrePedidos()
     espera = partial(intervalo.pedido, lote.sleep_time) if lote.sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
+    feitas: dict[str, _Consulta] = {}
     pasta = None
     if retomada is not None and tabela_do_item is not None:
         pasta = _PastaDoLote(retomada, retomada.gravadas(), tabela_do_item)
@@ -167,7 +172,7 @@ def consultar_em_lote(
     with avisar_mantidos, tqdm(cnjs, desc=descricao, disable=descricao is None) as barra:
         pendentes = _itens_pendentes(barra, pasta, lote.refazer)
         for posicao, cnj in pendentes:
-            consulta = _consulta_do_item(cnj, lote, espera)
+            consulta = _consulta_sem_repetir(cnj, lote, espera, feitas)
             consultas.append(consulta)
             parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
             if pasta is not None:
@@ -190,8 +195,7 @@ class _PastaDoLote(Generic[_Item, _Consulta]):
     def gravar(self, lote: LoteDeItens[_Item, _Consulta], posicao: int, item: _Item, consulta: _Consulta) -> None:
         """Grava a consulta do item; a refeita sem dados de um item gravado com dados vai para ``mantidos``."""
         tabela = self.tabela_do_item(item, consulta)
-        motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
-        motivo = _motivo_do_item(tabela, motivo)
+        motivo = _motivo_do_item(tabela, _motivo_da_consulta(lote, consulta))
         if lote.sem_dados is not None and posicao in self.gravados and lote.sem_dados(_primeira_tabela(tabela)):
             gravada = self.retomada.tabela_gravada(posicao)
             if gravada is not None and not lote.sem_dados(gravada):
@@ -232,6 +236,32 @@ def _consulta_do_item(
         return lote.falha(item, MOTIVO_ENTRADA_INVALIDA)
     with espera():
         return lote.consultar(item)
+
+
+def _motivo_da_consulta(lote: LoteDeItens[_Item, _Consulta], consulta: _Consulta) -> str | None:
+    """O ``motivo`` da consulta, ou o que ``lote.motivo_na_pasta`` lê dela (o da peça que falhou)."""
+    return consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
+
+
+def _consulta_sem_repetir(
+    item: _Item,
+    lote: LoteDeItens[_Item, _Consulta],
+    espera: Callable[[], contextlib.AbstractContextManager[object]],
+    feitas: dict[str, _Consulta],
+) -> _Consulta:
+    """A consulta do item, ou uma cópia da que está em ``feitas`` para o mesmo texto, sem pedido nem espera.
+
+    Só entra em ``feitas`` a consulta que repetir não muda: a sem falha ou com motivo definitivo.
+    """
+    if not isinstance(item, str):
+        return _consulta_do_item(item, lote, espera)
+    if item in feitas:
+        return copy.deepcopy(feitas[item])
+    consulta = _consulta_do_item(item, lote, espera)
+    motivo = _motivo_da_consulta(lote, consulta)
+    if motivo is None or motivo in MOTIVOS_DEFINITIVOS:
+        feitas[item] = consulta
+    return consulta
 
 
 def _completar_lote(

@@ -268,7 +268,7 @@ def test_desafio_no_meio_do_lote_preserva_as_linhas_anteriores(tjpe, obter):
     _desafio(responses.POST)
 
     with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
-        df = tjpe.cpopg([CNJ, CNJ, CNJ])
+        df = tjpe.cpopg([CNJ, OUTRO_CNJ, CNJ_PAGINADO])
 
     assert df.iloc[0]["processo"] is not None
     assert list(df["motivo_falha"]) == [None, "bloqueio_anti_bot", "bloqueio_anti_bot"]

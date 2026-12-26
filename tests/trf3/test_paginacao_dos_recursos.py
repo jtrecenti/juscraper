@@ -61,7 +61,7 @@ def _servir(paginas: list[dict[str, Any]]) -> None:
             responses.GET,
             URL_MOVIMENTACOES,
             json=envelope,
-            match=[matchers.query_param_matcher({"page": str(indice)})],
+            match=[matchers.query_param_matcher({"page": str(indice), "size": "100"})],
         )
 
 
@@ -130,7 +130,7 @@ def test_primeira_pagina_vazia_com_contagem_positiva_levanta() -> None:
     assert envelope["pageInfo"]["count"] == 3
     envelope["result"] = []
     url = recurso_url(BASE_URL_1G, ID_PROCESSO, "poloAtivo")
-    responses.add(responses.GET, url, json=envelope, match=[matchers.query_param_matcher({"page": "0"})])
+    responses.add(responses.GET, url, json=envelope, match=[matchers.query_param_matcher({"page": "0", "size": "100"})])
 
     with pytest.raises(PaginaInesperadaError) as exc_info:
         baixar_recurso_paginado(_request_fn, APLICACAO_1G, ID_PROCESSO, "poloAtivo")
