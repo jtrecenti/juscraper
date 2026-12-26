@@ -60,7 +60,7 @@ import functools
 import html
 import json
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, TypeVar, cast
 
 import lxml.html
@@ -68,12 +68,21 @@ from cssselect import HTMLTranslator
 from lxml import etree
 
 from juscraper.common.avisos import avisar
-from juscraper.common.texto import traduzir_c1_cp1252
+from juscraper.common.texto import traduzir_c1_cp1252_utf8
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 
 HtmlElement = lxml.html.HtmlElement
 
 _CSS_TRANSLATOR = HTMLTranslator()
+
+# A classe de cada nó, sem as próprias dos campos de formulário (``InputElement``, ``FormElement``), que o
+# pacote não usa: para dá-las, o ``lxml.html.HTMLParser`` chama uma função Python a cada nó que se lê da árvore.
+_CLASSES_DOS_NOS = etree.ElementDefaultClassLookup(
+    element=lxml.html.HtmlElement,
+    comment=lxml.html.HtmlComment,
+    pi=lxml.html.HtmlProcessingInstruction,
+    entity=lxml.html.HtmlEntity,
+)
 
 _MB = 1024 * 1024
 
@@ -169,20 +178,22 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     """
     _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))
-    # O controle C1 é o caractere do windows-1252 que o portal declarou latin-1 (o navegador o lê assim). Aqui, antes
-    # de qualquer ``split`` do parser, que comeria o ``\x85`` ("…") como espaço.
-    texto = traduzir_c1_cp1252(decodificar_html(origem))
+    texto = decodificar_html(origem)
     if "\x00" in texto:
         texto = texto.replace("\x00", "")
     # Só a página com ``&nbsp`` sem ponto e vírgula passa pela regex; o eSAJ
     # traz milhares de ``&nbsp;`` por página.
     if texto.count("&nbsp") != texto.count("&nbsp;"):
         texto = _NBSP_SEM_PONTO_E_VIRGULA.sub("&nbsp;", texto)
-    if not texto or texto.isspace():
+    # ``\x85`` (NEL) conta como espaço antes de virar ``…`` em :func:`traduzir_c1_cp1252_utf8`.
+    if not texto or (texto.isspace() and "\x85" not in texto):
         return vazio()
-    dados = texto.encode("utf-8")
+    # O controle C1 é o caractere do windows-1252 que o portal declarou latin-1 (o navegador o lê assim). Aqui, antes
+    # de qualquer ``split`` do parser, que comeria o ``\x85`` ("…") como espaço.
+    dados = traduzir_c1_cp1252_utf8(texto.encode("utf-8"))
     _exigir_tamanho(len(dados))
     parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
+    parser.set_element_class_lookup(_CLASSES_DOS_NOS)
     try:
         lido = ler(dados, parser=parser)
     except etree.ParserError:
@@ -205,16 +216,38 @@ def _exigir_tamanho(n_bytes: int) -> None:
         )
 
 
+# O seletor só de id ou de classe, com ou sem a tag: ``#id``, ``.classe``, ``div.classe``.
+_CSS_SIMPLES = re.compile(r"([a-zA-Z][a-zA-Z0-9]*)?([#.])([a-zA-Z_][a-zA-Z0-9_-]*)")
+
+
+def _xpath_do_css(seletor: str) -> str:
+    """O XPath descendente de um seletor CSS.
+
+    O seletor simples (:data:`_CSS_SIMPLES`) parte do atributo e volta ao elemento, em vez de avaliar uma
+    condição em cada elemento, como faz o XPath do ``cssselect``: acha os mesmos nós, na mesma ordem, e na
+    página inteira custa de 1/2 a 1/5 do tempo (medido em 25/12/2026).
+    """
+    simples = _CSS_SIMPLES.fullmatch(seletor)
+    if simples is None:
+        return _CSS_TRANSLATOR.css_to_xpath(seletor, prefix="descendant::")
+    tag, tipo, nome = simples.groups()
+    elemento = f"descendant::{tag.lower() if tag else '*'}"
+    if tipo == "#":
+        return f"{elemento}/@id[. = '{nome}']/.."
+    # O primeiro ``contains``, barato, poupa o segundo de quase todos os nós.
+    return f"{elemento}/@class[contains(., '{nome}')][contains(concat(' ', normalize-space(.), ' '), ' {nome} ')]/.."
+
+
 @functools.lru_cache(maxsize=1024)
 def _compilar_css(seletor: str) -> etree.XPath:
     """Compila um seletor CSS em XPath descendente (mesma semântica de ``Tag.select``)."""
-    return etree.XPath(_CSS_TRANSLATOR.css_to_xpath(seletor, prefix="descendant::"))
+    return etree.XPath(_xpath_do_css(seletor))
 
 
 @functools.lru_cache(maxsize=1024)
 def _compilar_css_primeiro(seletor: str) -> etree.XPath:
     """Compila um seletor CSS para o primeiro descendente, sem materializar a lista inteira."""
-    return etree.XPath(f"({_CSS_TRANSLATOR.css_to_xpath(seletor, prefix='descendant::')})[1]")
+    return etree.XPath(f"({_xpath_do_css(seletor)})[1]")
 
 
 def css_select(node: HtmlElement, seletor: str) -> list[HtmlElement]:
@@ -242,9 +275,15 @@ def _textos_visiveis(node: HtmlElement) -> Iterator[str]:
             yield filho.tail
 
 
-def _juntar_textos(textos: Iterator[str], separator: str, *, strip: bool) -> str:
+# Os nós de texto como ``str`` comum, na ordem da página, sem criar em Python o elemento de cada um (o
+# ``itertext`` cria); medido em 25/12/2026, metade do tempo dele nas linhas do eSAJ.
+_TEXTOS = etree.XPath("descendant::text()", smart_strings=False)
+
+
+def _juntar_textos(textos: Iterable[str], separator: str, *, strip: bool) -> str:
     if strip:
-        return separator.join(parte for texto in textos if (parte := texto.strip()))
+        # Lista, e não gerador: o ``join`` monta a lista de qualquer jeito.
+        return separator.join([parte for texto in textos if (parte := texto.strip())])
     return separator.join(textos)
 
 
@@ -259,7 +298,7 @@ def element_text(node: HtmlElement | None, separator: str = "", *, strip: bool =
         return _juntar_textos(_textos_visiveis(node), separator, strip=strip)
     if not strip and not separator:
         return node.text_content()
-    return _juntar_textos(node.itertext(), separator, strip=strip)
+    return _juntar_textos(cast("list[str]", _TEXTOS(node)), separator, strip=strip)
 
 
 def element_classes(node: HtmlElement) -> list[str]:
