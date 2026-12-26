@@ -505,7 +505,7 @@
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(50, 11)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJPI: 100%|██████████| 2/2 [00:03&lt;00:00,  1.60s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJPI: 100%|██████████| 2/2 [00:02&lt;00:00,  1.36s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -684,9 +684,10 @@
 </section>
 <section id="ver-uma-ementa">
 <h2>Ver uma ementa<a class="headerlink" href="#ver-uma-ementa" title="Link para este cabeçalho">¶</a></h2>
+<p>Parte das decisões terminativas não tem ementa, e nelas a coluna vem vazia.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">300</span><span class="p">])</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">300</span><span class="p">])</span>
 </pre></div>
 </div>
 </div>
@@ -710,7 +711,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(25, 10)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(25, 11)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -734,6 +735,7 @@
       <th>processo</th>
       <th>tipo</th>
       <th>classe</th>
+      <th>assunto</th>
       <th>relator</th>
       <th>orgao_julgador</th>
       <th>data_publicacao</th>
@@ -749,6 +751,7 @@
       <td>0801330-50.2017.8.18.0026</td>
       <td>Acórdão de 2º Grau</td>
       <td>APELAÇÃO CÍVEL</td>
+      <td>NaN</td>
       <td>AGRIMAR RODRIGUES DE ARAUJO</td>
       <td>3ª Câmara de Direito Público</td>
       <td>2026-12-19</td>
@@ -762,6 +765,7 @@
       <td>0766518-79.2025.8.18.0000</td>
       <td>Acórdão de 2º Grau</td>
       <td>AGRAVO DE INSTRUMENTO</td>
+      <td>NaN</td>
       <td>AGRIMAR RODRIGUES DE ARAUJO</td>
       <td>3ª Câmara Especializada Cível</td>
       <td>2026-12-18</td>
@@ -775,6 +779,7 @@
       <td>0800346-03.2026.8.18.0042</td>
       <td>Acórdão de 2º Grau</td>
       <td>APELAÇÃO CÍVEL</td>
+      <td>NaN</td>
       <td>AGRIMAR RODRIGUES DE ARAUJO</td>
       <td>3ª Câmara Especializada Cível</td>
       <td>2026-12-16</td>

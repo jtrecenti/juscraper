@@ -26,7 +26,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-Baixando páginas TJPI: 100%|██████████| 2/2 [00:03<00:00,  1.60s/it]
+Baixando páginas TJPI: 100%|██████████| 2/2 [00:02<00:00,  1.36s/it]
 ```
 
 ## Colunas disponíveis
@@ -45,8 +45,10 @@ df_parsed.head(3)
 
 ## Ver uma ementa
 
+Parte das decisões terminativas não tem ementa, e nelas a coluna vem vazia.
+
 ```ipython3
-print(df['ementa'].iloc[0][:300])
+print(df['ementa'].dropna().iloc[0][:300])
 ```
 
 ```myst-ansi
@@ -65,7 +67,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(25, 10)
+(25, 11)
 ```
 
 ## Inteiro teor
