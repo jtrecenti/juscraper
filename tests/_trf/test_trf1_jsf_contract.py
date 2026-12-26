@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 import responses
 
-from juscraper.courts._trf.download import MOVIMENTACOES, extract_documento_urls, paginacao_da_tabela
+from juscraper.courts._trf.download import MOVIMENTACOES, MovsPagination, extract_documento_urls, paginacao_da_tabela
 from juscraper.courts._trf.parse import parse_detail
 from tests._helpers import corpo_form_parcial_matcher, load_sample, load_sample_bytes, urls_enviadas
 from tests._trf._samples import cpopg_html
@@ -59,7 +59,7 @@ def test_paginacao_das_movimentacoes_traz_o_slider() -> None:
     paginacao = paginacao_da_tabela(detail, MOVIMENTACOES, "TRF1")
     assert paginacao is not None
     info = paginacao.paginador
-    assert info is not None
+    assert isinstance(info, MovsPagination)
     assert info.max_pages > 1
     assert info.container_id != info.form_id
     assert info.slider_input_name.startswith(info.form_id + ":")

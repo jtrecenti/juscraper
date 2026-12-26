@@ -860,7 +860,7 @@ def capturar_paginado(
                 f"{rotulo}: esperava {esperado} {tabela.itens}, veio {obtido} (os contratos contam com o número antigo)"
             )
     paginacao = paginacao_da_tabela(html, MOVIMENTACOES, scraper.TRIBUNAL_NAME)
-    if paginacao is None or paginacao.paginador is None:
+    if paginacao is None or not isinstance(paginacao.paginador, MovsPagination):
         raise RuntimeError(f"{rotulo}: o detalhe veio sem o paginador das movimentações")
     arquivos = {"detail_paginated.html": respostas[1].content, "movs_page_2.html": respostas[2].content}
     return arquivos, paginacao.paginador

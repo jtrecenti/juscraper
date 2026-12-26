@@ -50,6 +50,8 @@ from .download import (
     DETALHE,
     DOCUMENTOS,
     MOVIMENTACOES,
+    POLO_ATIVO,
+    POLO_PASSIVO,
     FormFieldIds,
     SessaoExpiradaError,
     SessaoRenovadaExpiradaError,
@@ -257,7 +259,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         detail = fetch_detail(self, self.BASE_URL, ca)
         # A página 2 das tabelas e a 1ª peça esperam o intervalo desde o detalhe.
         self.intervalo_entre_pedidos.marcar_pedido()
-        for tabela in (MOVIMENTACOES, DOCUMENTOS):
+        for tabela in (POLO_ATIVO, POLO_PASSIVO, MOVIMENTACOES, DOCUMENTOS):
             detail = com_paginas_extras(self, detail, tabela, ca)
         return detail
 

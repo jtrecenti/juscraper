@@ -27,7 +27,9 @@ def _paginador(detail: str, tabela: TabelaPaginada) -> MovsPagination | None:
     """O slider que :func:`paginacao_da_tabela` acha para ``tabela``, o caminho de produção."""
     paginacao = paginacao_da_tabela(detail, tabela, "TRF3")
     assert paginacao is not None
-    return paginacao.paginador
+    paginador = paginacao.paginador
+    assert paginador is None or isinstance(paginador, MovsPagination)
+    return paginador
 
 
 def test_paginador_das_movimentacoes_e_o_das_movimentacoes_nao_o_dos_documentos() -> None:
