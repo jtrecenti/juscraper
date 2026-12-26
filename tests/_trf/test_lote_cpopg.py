@@ -43,7 +43,7 @@ def test_consulta_que_da_certo_sem_renovar_tambem_zera_a_conta() -> None:
     _buscas("one_result", "sessao_expirada", "sessao_expirada", "one_result")
 
     with pytest.warns(UserWarning, match=f"processo {CNJ_AUSENTE}: resposta_inesperada"):
-        df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ_AUSENTE, CNJ])
+        df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ_AUSENTE, CNJ_PAGINADO])
 
     assert list(df["motivo_falha"]) == [None, "resposta_inesperada", None]
     assert df.iloc[2]["processo"] == PROCESSO

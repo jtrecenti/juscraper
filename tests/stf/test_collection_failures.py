@@ -186,7 +186,7 @@ def test_busca_vazia_com_paginas_nao_avisa_pagina_fora(stf, caplog):
         resultado = stf.listar_decisoes(paginas=1, tamanho_pagina=2)
 
     assert resultado.empty
-    assert not [corpo for corpo in fonte.payloads if corpo["size"]]
+    assert len(fonte.payloads) == 1  # a página pedida já traz o total 0
     assert "fora do intervalo" not in caplog.text
 
 

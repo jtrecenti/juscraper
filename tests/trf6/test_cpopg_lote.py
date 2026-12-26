@@ -42,7 +42,7 @@ def test_pausa_sleep_time_entre_cnjs(mocker: Any, kwargs: dict[str, float], paus
     for _ in range(3):
         _consulta("detail_normal.html")
 
-    jus.scraper("trf6", **kwargs).cpopg(["10052295520234063801"] * 3)
+    jus.scraper("trf6", **kwargs).cpopg(CNJS[:3])
 
     assert pausas == [pausa, pausa]
 
