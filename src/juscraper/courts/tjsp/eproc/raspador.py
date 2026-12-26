@@ -180,9 +180,9 @@ class EprocTJSPMixin(EsajSearchScraper):
             return BuscaNoEproc(
                 (ORIGEM_PRIMEIRO_GRAU,), inp.pesquisa, (inp.id_processo or "").strip(), tipos[inp.tipo_decisao]
             )
-        caixas = ((ORIGEM_SEGUNDO_GRAU, inp.segundo_grau), (ORIGEM_COLEGIO_RECURSAL, inp.turmas_recursais))
+        origens = {"segundo_grau": ORIGEM_SEGUNDO_GRAU, "turma_recursal": ORIGEM_COLEGIO_RECURSAL}
         return BuscaNoEproc(
-            tuple(origem for origem, ligada in caixas if ligada),
+            tuple(origens[instancia] for instancia in inp.instancias),
             inp.pesquisa,
             (inp.numero_recurso or "").strip(),
             TIPO_ACORDAO if inp.tipo_decisao == "acordao" else TIPO_MONOCRATICA,

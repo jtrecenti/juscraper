@@ -14,8 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date
-from types import MappingProxyType
-from typing import Annotated, ClassVar, Literal, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
@@ -97,9 +96,8 @@ class InputCJSGEsajBase(  # pylint: disable=too-many-ancestors
 ):
     """Filtros do ``cjsg`` comuns ao eSAJ, que o código compartilhado lê; base do schema de cada tribunal."""
 
-    # As duas caixas de "Origem" do formulário (2º grau e Colégio Recursal) somam na mesma busca: em 25 e 26/12/2026,
-    # "dano moral" deu 1.059 + 240 = 1.299 no TJSP, 166 + 74 = 240 no TJMS, 23 + 16 = 39 no TJAC e
-    # 1.479 + 140 = 1.619 no TJAL.
+    NOME_ANTIGO: ClassVar[tuple[str, dict[Any, str]]]
+    """O parâmetro deprecado da instância (``origem`` ou ``baixar_sg``) e o que cada valor dele desliga."""
 
     # Ao vivo em 22/12/2026, nos seis eSAJ, as duas buscas dão totais e decisões diferentes.
     tipo_decisao: TipoDecisao = Field(
@@ -123,12 +121,31 @@ class InputCJSGEsajBase(  # pylint: disable=too-many-ancestors
         "``listar_juizes_prolatores()``; com lista, as de qualquer um.",
     )
 
+    @model_validator(mode="after")
+    def _ler_nome_antigo(self) -> Self:
+        nome, desligar = self.NOME_ANTIGO
+        valor = getattr(self, nome)
+        if valor is None:
+            return self
+        if novos := {"segundo_grau", "turmas_recursais"} & self.model_fields_set:
+            raise ValueError(
+                f"{nome} é o nome antigo de segundo_grau e turmas_recursais e não combina com "
+                f"{' e '.join(sorted(novos))}: tire {nome} da chamada."
+            )
+        setattr(self, desligar[valor], False)
+        avisar(
+            f"{nome}={valor!r} está deprecado e sai na 0.9.0: use {desligar[valor]}=False, que faz a mesma busca. Sem "
+            "nenhum dos dois, o cjsg traz as decisões do tribunal e as das turmas recursais.",
+            DeprecationWarning,
+        )
+        return self
+
 
 # Como a base: os filtros vêm por mixins.
 class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors
     """Filtros de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
 
-    NOME_ANTIGO: ClassVar = ("origem", MappingProxyType({"T": (True, False), "R": (False, True)}))
+    NOME_ANTIGO: ClassVar = ("origem", {"T": "turmas_recursais", "R": "segundo_grau"})
 
     origem: Literal["T", "R"] | None = Field(
         default=None,

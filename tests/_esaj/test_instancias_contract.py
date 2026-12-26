@@ -1,6 +1,6 @@
 """``segundo_grau`` e ``turmas_recursais`` no ``cjsg`` do eSAJ: o pedido, a coluna e os nomes antigos (#1457)."""
 from collections import Counter
-from typing import Any
+from urllib.parse import parse_qs
 
 import pytest
 import responses
@@ -9,12 +9,15 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._esaj.cjsg import BASES, add_get
-from tests._helpers import corpo_enviado, gravar_meta_da_retomada, load_sample_bytes, meta_da_retomada
+from tests._helpers import chamadas_para, corpo_enviado, gravar_instancia_como_a_0_7_0, load_sample_bytes
 
-#: O nome antigo da instância, com o valor de cada uma: do tribunal e do Colégio Recursal.
-NOMES_ANTIGOS: dict[str, tuple[str, object, object]] = {
-    sigla: ("baixar_sg", True, False) if sigla == "tjsp" else ("origem", "T", "R") for sigla in BASES
+#: O nome antigo da instância e o valor que equivale a desligar cada parâmetro novo.
+NOMES_ANTIGOS: dict[str, tuple[str, dict[str, object]]] = {
+    sigla: ("baixar_sg", {"turmas_recursais": True, "segundo_grau": False}) if sigla == "tjsp"
+    else ("origem", {"turmas_recursais": "T", "segundo_grau": "R"})
+    for sigla in BASES
 }
+ORIGEM_QUE_FICA = {"turmas_recursais": ["T"], "segundo_grau": ["R"]}
 #: Quantas decisões de cada instância o ``duas_instancias.html`` traz. O TJAM e o TJCE não responderam em 26/12/2026.
 DUAS_INSTANCIAS = {
     "tjac": {"segundo_grau": 13, "turma_recursal": 3},
@@ -28,9 +31,8 @@ pytestmark = pytest.mark.usefixtures("pausas")
 
 def _origens(numero: int = 0) -> list[str]:
     """Os valores de ``dados.origensSelecionadas`` do POST ``numero``, na ordem."""
-    posts = [c.request for c in responses.calls if c.request.method == "POST"]
-    pares = corpo_enviado(posts[numero]).split("&")
-    return [par.partition("=")[2] for par in pares if par.startswith("dados.origensSelecionadas=")]
+    pedido = chamadas_para("resultadoCompleta.do")[numero]
+    return parse_qs(corpo_enviado(pedido))["dados.origensSelecionadas"]
 
 
 def _responder(sigla: str, sample: str = "cjsg/single_page.html") -> None:
@@ -75,56 +77,44 @@ def test_as_duas_desligadas_sao_recusadas_antes_da_rede(sigla):
 
 
 @pytest.mark.parametrize("sigla", BASES)
-@pytest.mark.parametrize("do_tribunal", [True, False])
+@pytest.mark.parametrize("desligada", ORIGEM_QUE_FICA)
 @responses.activate
-def test_nome_antigo_faz_a_mesma_busca_com_um_aviso(sigla, do_tribunal):
-    nome, tribunal, colegio = NOMES_ANTIGOS[sigla]
-    novo = "turmas_recursais" if do_tribunal else "segundo_grau"
+def test_nome_antigo_faz_a_mesma_busca_com_um_aviso(sigla, desligada):
+    nome, valores = NOMES_ANTIGOS[sigla]
     _responder(sigla)
     raspador = jus.scraper(sigla)
 
-    with pytest.warns(DeprecationWarning, match=rf"{nome}=.* sai na 0\.9\.0: use {novo}=False") as avisos:
-        antes = raspador.cjsg("dano moral", paginas=1, **{nome: tribunal if do_tribunal else colegio})
-    depois = raspador.cjsg("dano moral", paginas=1, **{novo: False})
+    with pytest.warns(DeprecationWarning, match=rf"{nome}=.* sai na 0\.9\.0: use {desligada}=False") as avisos:
+        antes = raspador.cjsg("dano moral", paginas=1, **{nome: valores[desligada]})
+    depois = raspador.cjsg("dano moral", paginas=1, **{desligada: False})
 
     # No TJSP, o aviso da cobertura do eproc sai junto.
     deprecados = [aviso for aviso in avisos if aviso.category is DeprecationWarning]
     assert [aviso.filename for aviso in deprecados] == [__file__]
     assert antes.equals(depois)
-    assert _origens(0) == _origens(1) == (["T"] if do_tribunal else ["R"])
+    assert _origens(0) == _origens(1) == ORIGEM_QUE_FICA[desligada]
 
 
 @pytest.mark.parametrize("sigla", BASES)
 @responses.activate
 def test_nome_antigo_com_o_novo_e_recusado(sigla):
-    nome, tribunal, _ = NOMES_ANTIGOS[sigla]
+    nome, valores = NOMES_ANTIGOS[sigla]
     with pytest.raises(ValidationError, match=f"{nome} é o nome antigo .* não combina com turmas_recursais"):
-        jus.scraper(sigla).cjsg("dano moral", turmas_recursais=True, **{nome: tribunal})
+        jus.scraper(sigla).cjsg("dano moral", turmas_recursais=True, **{nome: valores["segundo_grau"]})
     assert not responses.calls
 
 
-def _pasta_da_0_7_0(sigla: str, pasta: Any, valor: object) -> None:
-    """Uma coleta de uma página, com a busca gravada na pasta como a 0.7.0 a gravava: só o nome antigo."""
-    _responder(sigla)
-    nome, tribunal, _ = NOMES_ANTIGOS[sigla]
-    desligada = "turmas_recursais" if valor == tribunal else "segundo_grau"
-    jus.scraper(sigla).cjsg("dano moral", paginas=1, retomada=pasta, **{desligada: False})
-    identidade = meta_da_retomada(pasta, "identidade")
-    assert nome not in identidade["busca"]
-    busca = {k: v for k, v in identidade["busca"].items() if k not in ("segundo_grau", "turmas_recursais")}
-    gravar_meta_da_retomada(pasta, "identidade", {**identidade, "busca": {**busca, nome: valor}})
-    responses.calls.reset()
-
-
 @pytest.mark.parametrize("sigla", BASES)
-@pytest.mark.parametrize("do_tribunal", [True, False])
+@pytest.mark.parametrize("desligada", ORIGEM_QUE_FICA)
 @responses.activate
-def test_pasta_antiga_continua_a_mesma_busca_e_recusa_o_padrao_novo(sigla, do_tribunal, tmp_path):
+def test_pasta_antiga_continua_a_mesma_busca_e_recusa_o_padrao_novo(sigla, desligada, tmp_path):
     """O padrão era só o tribunal até a 0.7.0: a pasta daquela época não se mistura com a busca nas duas instâncias."""
-    _, tribunal, colegio = NOMES_ANTIGOS[sigla]
-    desligada = "turmas_recursais" if do_tribunal else "segundo_grau"
-    _pasta_da_0_7_0(sigla, tmp_path, tribunal if do_tribunal else colegio)
+    nome, valores = NOMES_ANTIGOS[sigla]
+    _responder(sigla)
     raspador = jus.scraper(sigla)
+    raspador.cjsg("dano moral", paginas=1, retomada=tmp_path, **{desligada: False})
+    gravar_instancia_como_a_0_7_0(tmp_path, nome=nome, valor=valores[desligada])
+    responses.calls.reset()
 
     with pytest.raises(PastaRecusadaError, match=rf"parâmetros que diferem: {desligada} \(na pasta, False\)"):
         raspador.cjsg("dano moral", paginas=1, retomada=tmp_path)

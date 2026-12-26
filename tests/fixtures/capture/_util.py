@@ -28,7 +28,7 @@ from bs4 import BeautifulSoup, Comment
 import juscraper as jus
 from juscraper.core.download import MARCA_DO_CAS, tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
-from juscraper.core.html import css_first, css_select, parse_html
+from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 
@@ -36,7 +36,7 @@ from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 # capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
 # TJSP (UA de Chrome) são importados direto em ``tjsp.py``.
 from juscraper.courts._esaj.download import HEADERS_DO_ESAJ as ESAJ_HEADERS
-from juscraper.courts._esaj.parse import _total_declarado
+from juscraper.courts._esaj.parse import _total_declarado, cjsg_ler_paginas, cjsg_n_results
 from juscraper.courts._trf.base import TRFConsultaScraper
 from juscraper.courts._trf.download import (
     DETAIL_PATH,
@@ -530,28 +530,25 @@ def capture_cjsg_duas_instancias(
     headers: Mapping[str, str] | None = None,
     body_builder=None,
     **filtros: Any,
-) -> bool:
+) -> None:
     """Grava ``cjsg/duas_instancias.html``: uma busca com decisões do tribunal e das turmas recursais numa página só.
 
-    O ``cdforo`` do link de cada decisão diz de quem ela é: ``0``, do tribunal.
     A busca que não cabe numa página ou não traz as duas não é gravada.
     """
     _, resps = fetch_cjsg_pages(
         build_session(headers=headers), base_url, pesquisa,
         body_builder=lambda termo, **kw: (body_builder or make_esaj_body)(termo, **filtros, **kw),
     )
-    doc = parse_html(resps[0].text)
-    foros = {link.get("cdforo") for link in css_select(doc, "tr.fundocinza1 a.downloadEmenta[cdacordao]")}
-    total, linhas = _total_declarado(doc), len(css_select(doc, "tr.fundocinza1"))
-    if "0" not in foros or len(foros) == 1 or total != linhas:
+    total, tabela = cjsg_n_results(resps[0].text), cjsg_ler_paginas([resps[0].text])
+    contagem = tabela["instancia"].value_counts().to_dict()
+    if len(contagem) < 2 or total != len(tabela):
         logger.warning(
-            "[%s] cjsg duas_instancias (%r): %s resultados, %s linhas, foros %s; nada gravado",
-            tribunal, pesquisa, total, linhas, sorted(map(str, foros)),
+            "[%s] cjsg duas_instancias (%r): %s resultados, %s na página; nada gravado",
+            tribunal, pesquisa, total, contagem,
         )
-        return False
+        return
     dump(samples_dir_for(tribunal, "cjsg") / "duas_instancias.html", resps[0].content)
-    logger.info("[%s] cjsg duas_instancias (%r, %s resultados) → saved", tribunal, pesquisa, total)
-    return True
+    logger.info("[%s] cjsg duas_instancias (%r, %s) → saved", tribunal, pesquisa, contagem)
 
 
 def capture_cjsg_monocratica_sample(

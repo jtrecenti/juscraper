@@ -33,7 +33,7 @@ _INSTANCIAS: dict[str, tuple[date, str]] = {
         ("no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 "
         "e a Fazenda Pública de 24/08 a 16/11/2026"),
     ),
-    "colegio_recursal": (
+    "turmas_recursais": (
         date(2025, 3, 31),
         "no Colégio Recursal, as turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde 24/08/2026",
     ),
@@ -49,16 +49,12 @@ def _instancias_do_cjsg(filtros: Mapping[str, Any]) -> tuple[str, ...]:
     # Lido como o schema lê: ``"false"`` é ``False``.
     try:
         if (antigo := filtros.get("baixar_sg")) is not None:
-            segundo_grau = _BOOL.validate_python(antigo)
-            turmas_recursais = not segundo_grau
-        else:
-            segundo_grau, turmas_recursais = (
-                _BOOL.validate_python(filtros.get(nome, True)) for nome in ("segundo_grau", "turmas_recursais")
-            )
+            return ("segundo_grau",) if _BOOL.validate_python(antigo) else ("turmas_recursais",)
+        return tuple(
+            nome for nome in ("turmas_recursais", "segundo_grau") if _BOOL.validate_python(filtros.get(nome, True))
+        )
     except ValidationError:
         return ()
-    ligadas = (("colegio_recursal", turmas_recursais), ("segundo_grau", segundo_grau))
-    return tuple(instancia for instancia, ligada in ligadas if ligada)
 
 
 def aviso_fora_do_esaj(endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> str | None:

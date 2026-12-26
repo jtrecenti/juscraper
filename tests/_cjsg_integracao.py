@@ -31,6 +31,7 @@ from juscraper.common.cnj import clean_cnj
 from juscraper.courts._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
+from juscraper.courts._esaj.parse import cjsg_n_results
 
 TERMO = "direito"
 """Termo das buscas que os testes comuns só leem."""
@@ -389,19 +390,27 @@ class CJSGComumEsaj(CJSGPastaEsaj, FiltrosDePessoaEsaj, FiltrosDoCjsgEsaj):
             assert set(scraper.cjsg("", numero_recurso=pedido, paginas=1)["processo"]) == {numero}
         assert scraper.cjsg("", numero_recurso="0000000-00.1999.8.00.0000", paginas=1).empty
 
-    def test_filtro_instancia(self, scraper: EsajSearchScraper) -> None:
+    def test_filtro_instancia(self, scraper: EsajSearchScraper, tmp_path: Path) -> None:
         """Uma instância por vez não traz a outra, e o padrão conta a soma das duas.
 
         A janela é o 1º trimestre de 2020: no TJAM e no TJCE, o colégio recursal
         quase não tem acórdão no eSAJ em 2025 (1 e 32 de "recurso", em 22/12/2026).
         """
-        janela = {"data_julgamento_inicio": "01/01/2020", "data_julgamento_fim": "31/03/2020"}
-        conferir_colegio_recursal(
-            scraper.cjsg("dano moral", segundo_grau=False, paginas=1, **janela),
-            scraper.cjsg("dano moral", turmas_recursais=False, paginas=1, **janela),
+        janela: dict[str, Any] = {"data_julgamento_inicio": "01/01/2020", "data_julgamento_fim": "31/03/2020"}
+        # A página 1 gravada dá as linhas e o total, sem pedir a contagem à parte.
+        recursal = scraper.cjsg_download(
+            "dano moral", segundo_grau=False, paginas=1, diretorio=tmp_path / "recursal", **janela,
         )
-        contar = partial(scraper.cjsg, "dano moral", count_only=True, **janela)
-        assert contar() == contar(segundo_grau=False) + contar(turmas_recursais=False)
+        segundo_grau = scraper.cjsg_download(
+            "dano moral", turmas_recursais=False, paginas=1, diretorio=tmp_path / "segundo_grau", **janela,
+        )
+        conferir_colegio_recursal(scraper.cjsg_parse(recursal), scraper.cjsg_parse(segundo_grau))
+        totais = [
+            cjsg_n_results(pagina.read_bytes())
+            for pasta in (recursal, segundo_grau)
+            for pagina in Path(pasta).glob("*.html")
+        ]
+        assert scraper.cjsg("dano moral", count_only=True, **janela) == sum(totais)
 
     def test_lista_de_comarcas(self, scraper: EsajSearchScraper) -> None:
         """Os ids de :attr:`comarcas`, que :meth:`test_filtro_comarca` confere, saem de ``listar_comarcas()``."""

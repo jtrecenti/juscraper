@@ -452,9 +452,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
         é consultado, para achar o documento. O arquivo que não começa com
         ``%PDF-`` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
         decisão do eproc (``fonte="eproc"`` no cjsg) não está na consulta de
-        2º grau do eSAJ, nem a do Colégio Recursal (``instancia`` igual a
-        ``"turma_recursal"``): o processo sai não encontrado ou sem acórdão. A
-        do Colégio Recursal se baixa por ``baixar_acordaos``.
+        2º grau do eSAJ: o processo sai não encontrado ou sem acórdão. As
+        quatro do Colégio Recursal (``instancia="turma_recursal"``) conferidas
+        em 26/12/2026 também saíram não encontradas, e o ``baixar_acordaos`` as
+        baixa.
 
         Args:
             processo: Número CNJ, como na coluna ``processo`` do cjsg.
@@ -598,8 +599,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 que veio do eproc (``fonte="eproc"``) sai com
                 ``entrada_invalida``, sem pedido: o acórdão dela não está no
                 eSAJ. A conferência lê a coluna ``fonte``; sem ela, a linha
-                do eproc vai ao eSAJ. A linha do Colégio Recursal sai com
-                ``nao_encontrado``.
+                do eproc vai ao eSAJ.
 
         Examples: Exemplo
             >>> import juscraper as jus

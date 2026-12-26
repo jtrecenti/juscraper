@@ -1,13 +1,11 @@
 """Bases dos schemas das buscas (``cjsg``, ``cjpg`` e as listagens com ``pesquisa``) e a conferência dos critérios."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar, Literal, Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ..common.avisos import avisar
 from .mixins import OutputRelatoriaMixin, PaginasMixin
 
 Instancia = Literal["segundo_grau", "turma_recursal"]
@@ -121,12 +119,6 @@ def exigir_alguma_ligada(devolveria: str | None, **opcoes: bool) -> None:
 class InstanciasMixin(BaseModel):
     """Filtros ``segundo_grau`` e ``turmas_recursais``, que escolhem de quem são as decisões do ``cjsg``."""
 
-    # O schema que tinha outro nome para a escolha declara o campo antigo, com ``default=None`` e ``exclude=True``
-    # (fora da identidade da pasta de ``retomada``), e diz em ``NOME_ANTIGO`` o par de cada valor dele.
-
-    NOME_ANTIGO: ClassVar[tuple[str, Mapping[Any, tuple[bool, bool]]] | None] = None
-    """O parâmetro deprecado e, por valor dele, ``(segundo_grau, turmas_recursais)``."""
-
     segundo_grau: bool = Field(
         default=True,
         description="``False`` deixa de fora as decisões do tribunal. Com ``turmas_recursais=False``, levanta "
@@ -140,26 +132,13 @@ class InstanciasMixin(BaseModel):
 
     @model_validator(mode="after")
     def _alguma_instancia(self) -> Self:
-        self._ler_nome_antigo()
         exigir_alguma_ligada(None, segundo_grau=self.segundo_grau, turmas_recursais=self.turmas_recursais)
         return self
 
-    def _ler_nome_antigo(self) -> None:
-        if self.NOME_ANTIGO is None:
-            return
-        nome, pares = self.NOME_ANTIGO
-        valor = getattr(self, nome)
-        if valor is None:
-            return
-        if novos := {"segundo_grau", "turmas_recursais"} & self.model_fields_set:
-            raise ValueError(
-                f"{nome} é o nome antigo de segundo_grau e turmas_recursais e não combina com "
-                f"{' e '.join(sorted(novos))}: tire {nome} da chamada."
-            )
-        self.segundo_grau, self.turmas_recursais = pares[valor]
-        desligada = "turmas_recursais" if self.segundo_grau else "segundo_grau"
-        avisar(
-            f"{nome}={valor!r} está deprecado e sai na 0.9.0: use {desligada}=False, que faz a mesma busca. Sem "
-            "nenhum dos dois, o cjsg traz as decisões do tribunal e as das turmas recursais.",
-            DeprecationWarning,
+    @property
+    def instancias(self) -> tuple[Instancia, ...]:
+        """As instâncias ligadas, com os valores da coluna ``instancia``."""
+        ligadas: tuple[tuple[Instancia, bool], ...] = (
+            ("segundo_grau", self.segundo_grau), ("turma_recursal", self.turmas_recursais),
         )
+        return tuple(instancia for instancia, ligada in ligadas if ligada)

@@ -21,7 +21,6 @@ validador de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``
 """
 from __future__ import annotations
 
-from types import MappingProxyType
 from typing import Any, ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -146,7 +145,7 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     )
     FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = tuple(CAMPOS_DOS_FILTROS["cjsg"])
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
-    NOME_ANTIGO: ClassVar = ("baixar_sg", MappingProxyType({True: (True, False), False: (False, True)}))
+    NOME_ANTIGO: ClassVar = ("baixar_sg", {True: "turmas_recursais", False: "segundo_grau"})
 
     numero_recurso: str | None = Field(
         default=None,

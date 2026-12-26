@@ -60,10 +60,13 @@ _ROTULOS = {
 _ROTULOS_SEM_COLUNA = frozenset({"PROCESSO", "UF"})
 
 COLUNAS = [
-    "id_jurisprudencia", "processo", "classe", "tipo_documento", "orgao_julgador", "instancia", "relator",
+    "id_jurisprudencia", "processo", "classe", "tipo_documento", "orgao_julgador", "sufixo", "relator",
     "relator_para_acordao", "data_julgamento", "data_publicacao", "ementa", "decisao",
 ]
-"""As colunas que a página pode trazer, na ordem da tabela; a busca vazia sai com elas."""
+"""As colunas que a página pode trazer, na ordem da tabela; a busca vazia sai com elas.
+
+O ``sufixo`` do número do processo só vai à pasta de ``retomada``: na saída do ``cjsg``, ele vira ``instancia``.
+"""
 
 
 class PaginaDoEprocInesperadaError(PaginaInesperadaError):
@@ -148,7 +151,7 @@ def _processo(valor: HtmlElement, pagina: int | None) -> dict[str, str | None]:
     processo, _, sufixo = numero.partition("/")
     return {
         "processo": processo,
-        "instancia": _INSTANCIA_DO_SUFIXO.get(sufixo.strip()),
+        "sufixo": sufixo.strip() or None,
         "classe": classe.split(" - ", 1)[-1].strip() if classe else None,
     }
 
@@ -239,7 +242,7 @@ def ler_pagina(conteudo: str | bytes, *, pagina: int | None = None, url: str | N
     return PaginaDoEproc(total=total, linhas=linhas, facetas=_facetas(doc))
 
 
-_SEM_USO_NO_CJPG = ["ementa", "relator_para_acordao", "instancia"]
+_SEM_USO_NO_CJPG = ["ementa", "relator_para_acordao", "sufixo"]
 # No 1º grau, "DECISÃO" traz a sentença inteira, do cabeçalho à assinatura (100 sentenças conferidas ao vivo
 # em 24/12/2026, #1373): sai em ``inteiro_teor``, como no eSAJ e nos demais ``cjpg``.
 _TEXTO_NO_CJPG = {"decisao": "inteiro_teor"}
@@ -259,13 +262,18 @@ def tabela_do_eproc(endpoint: Endpoint, linhas: pd.DataFrame) -> pd.DataFrame:
     """As linhas lidas do eproc com as colunas do endpoint, sem a decisão repetida e com ``fonte``.
 
     ``data_julgamento`` e ``data_publicacao`` saem em ``date`` (``NaT`` a que falta). No ``cjpg``,
-    a ementa, o relator para o acórdão e a instância, que o 1º grau não tem, saem, e a decisão vai para
-    ``inteiro_teor``. No ``cjsg``, a linha sem instância é avisada.
+    a ementa e o relator para o acórdão, que o 1º grau não tem, saem, e a decisão vai para ``inteiro_teor``.
+    No ``cjsg``, o sufixo do número vira ``instancia``, e a linha que fica sem ela é avisada.
     """
     linhas = coerce_br_date_columns(sem_repetidos(linhas, "id_jurisprudencia"), ["data_julgamento", "data_publicacao"])
     if endpoint == "cjpg":
         linhas = linhas.drop(columns=_SEM_USO_NO_CJPG, errors="ignore").rename(columns=_TEXTO_NO_CJPG)
-    elif "instancia" in linhas and (sem_instancia := int(linhas["instancia"].isna().sum())):
+        return com_fonte(linhas, "eproc")
+    # A pasta de ``retomada`` da 0.7.0 não tem o sufixo.
+    linhas = linhas.reindex(columns=[*linhas.columns, *({"sufixo"} - set(linhas.columns))])
+    linhas = linhas.rename(columns={"sufixo": "instancia"})
+    linhas["instancia"] = linhas["instancia"].map(_INSTANCIA_DO_SUFIXO.get)
+    if sem_instancia := int(linhas["instancia"].isna().sum()):
         avisar(
             f"{TRIBUNAL} eproc: {sem_instancia} de {len(linhas)} decisões saem com 'instancia' vazia, porque o número "
             "do processo na página tem um sufixo desconhecido ou a página foi gravada por uma versão anterior."

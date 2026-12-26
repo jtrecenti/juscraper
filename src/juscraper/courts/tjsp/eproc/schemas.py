@@ -104,7 +104,6 @@ class OutputCJSGEprocTJSP(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublic
     """Colunas das linhas do eproc em :meth:`TJSPScraper.cjsg`."""
 
     id_jurisprudencia: str | None = None
-    # Pelo sufixo do número na página: ``/TJSP`` ou ``/SP``.
     instancia: Instancia | None = None
     classe: str | None = None
     tipo_documento: str | None = None

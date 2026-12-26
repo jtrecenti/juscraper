@@ -40,7 +40,7 @@ from juscraper.courts.tjsp.eproc.busca import (
 )
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEprocInesperadaError, ler_pagina
 from juscraper.utils.pagination.pasta import BANCO
-from tests._helpers import corpo_enviado, gravar_meta_da_retomada, load_sample_bytes, meta_da_retomada
+from tests._helpers import corpo_enviado, gravar_instancia_como_a_0_7_0, load_sample_bytes
 from tests.tjsp._eproc import enviado as _corpo_enviado
 from tests.tjsp._eproc import responder as _responder
 
@@ -186,15 +186,21 @@ def test_cjsg_no_padrao_pede_as_duas_origens_e_diz_de_qual_e_cada_linha(tjsp):
     assert (df["instancia"] == "turma_recursal").tolist() == da_turma.tolist()
 
 
-def test_o_sufixo_das_turmas_da_fazenda_e_do_colegio_recursal():
-    pagina = _sample("cjsg/eproc_duas_instancias.html").replace(b"/SP", b"/EF")
-    assert {linha["instancia"] for linha in ler_pagina(pagina).linhas} == {"segundo_grau", "turma_recursal"}
+def _com_sufixo(sufixo: bytes) -> None:
+    pagina = _sample("cjsg/eproc_duas_instancias.html").replace(b"/SP", sufixo)
+    responses.add(responses.POST, URL, body=pagina, content_type="text/html; charset=iso-8859-1")
+
+
+@responses.activate
+def test_o_sufixo_das_turmas_da_fazenda_e_do_colegio_recursal(tjsp):
+    _com_sufixo(b"/EF")
+    df = tjsp.cjsg("overbooking", fonte="eproc", paginas=1, **DATAS_DO_DIA)
+    assert df["instancia"].value_counts().to_dict() == {"turma_recursal": 6, "segundo_grau": 5}
 
 
 @responses.activate
 def test_sufixo_desconhecido_deixa_a_instancia_vazia_com_aviso(tjsp):
-    pagina = _sample("cjsg/eproc_duas_instancias.html").replace(b"/SP", b"/XX")
-    responses.add(responses.POST, URL, body=pagina, content_type="text/html; charset=iso-8859-1")
+    _com_sufixo(b"/XX")
     with pytest.warns(UserWarning, match="6 de 11 decisões saem com 'instancia' vazia"):
         df = tjsp.cjsg("overbooking", fonte="eproc", paginas=1, **DATAS_DO_DIA)
     assert df["instancia"].isna().sum() == 6
@@ -304,9 +310,7 @@ def test_pasta_da_0_7_0_continua_o_colegio_e_recusa_o_padrao_novo(tjsp, tmp_path
     pasta = tmp_path / "coleta"
     _responder("cjsg/eproc_colegio_recursal.html")
     antes = tjsp.cjsg(fonte="eproc", retomada=str(pasta), **COLEGIO)
-    identidade = meta_da_retomada(pasta / "eproc", "identidade")
-    busca = {k: v for k, v in identidade["busca"].items() if k not in ("segundo_grau", "turmas_recursais")}
-    gravar_meta_da_retomada(pasta / "eproc", "identidade", {**identidade, "busca": {**busca, "baixar_sg": False}})
+    gravar_instancia_como_a_0_7_0(pasta / "eproc", nome="baixar_sg", valor=False)
 
     with pytest.raises(PastaRecusadaError, match=r"parâmetros que diferem: segundo_grau \(na pasta, False\)"):
         tjsp.cjsg(fonte="eproc", retomada=str(pasta), **{**COLEGIO, "segundo_grau": True})
@@ -331,10 +335,9 @@ def test_baixar_sg_nas_duas_fontes_avisa_uma_vez_e_faz_a_mesma_busca(tjsp, mocke
 
 
 @responses.activate
-@pytest.mark.parametrize("fonte", ["eproc", "ambos"])
-def test_as_duas_instancias_desligadas_sao_recusadas_antes_do_pedido(tjsp, fonte):
+def test_as_duas_instancias_desligadas_sao_recusadas_antes_do_pedido(tjsp):
     with pytest.raises(ValidationError, match="não podem ser False ao mesmo tempo"):
-        tjsp.cjsg(fonte=fonte, **{**COLEGIO, "turmas_recursais": False})
+        tjsp.cjsg(fonte="eproc", **{**COLEGIO, "turmas_recursais": False})
     assert len(responses.calls) == 0
 
 

@@ -16,12 +16,16 @@ if TYPE_CHECKING:
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
 
-def origens_selecionadas(inp: InputCJSGEsajBase) -> list[str]:
-    """As caixas de "Origem" marcadas: ``T`` (2º grau) e ``R`` (Colégio Recursal), que o portal soma.
+_ORIGENS = {"segundo_grau": "T", "turma_recursal": "R"}
 
-    Vão repetidas em ``dados.origensSelecionadas``, como o navegador as manda.
+
+def origens_selecionadas(inp: InputCJSGEsajBase) -> list[str]:
+    """As caixas de "Origem" marcadas, repetidas em ``dados.origensSelecionadas``, como o navegador as manda.
+
+    O portal soma as duas: em 25 e 26/12/2026, "dano moral" deu 1.059 + 240 = 1.299 no TJSP,
+    166 + 74 = 240 no TJMS, 23 + 16 = 39 no TJAC e 1.479 + 140 = 1.619 no TJAL.
     """
-    return [valor for valor, ligada in (("T", inp.segundo_grau), ("R", inp.turmas_recursais)) if ligada]
+    return [_ORIGENS[instancia] for instancia in inp.instancias]
 
 
 def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:

@@ -768,6 +768,14 @@ def gravar_meta_da_retomada(pasta: Path, chave: str, valor: Any) -> None:
         con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
 
 
+def gravar_instancia_como_a_0_7_0(pasta: Path, *, nome: str, valor: object) -> None:
+    """Troca, na busca gravada na pasta, ``segundo_grau`` e ``turmas_recursais`` pelo ``nome`` antigo."""
+    identidade = meta_da_retomada(pasta, "identidade")
+    assert nome not in identidade["busca"]
+    busca = {k: v for k, v in identidade["busca"].items() if k not in ("segundo_grau", "turmas_recursais")}
+    gravar_meta_da_retomada(pasta, "identidade", {**identidade, "busca": {**busca, nome: valor}})
+
+
 def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
     """As unidades gravadas na pasta de ``retomada`` e o fim da divisão fixado no banco.
 
