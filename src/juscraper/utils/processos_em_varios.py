@@ -11,18 +11,18 @@ raspadores. A saída de cada um vai ao formato comum pela função que a classe 
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 import inspect
+import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from functools import partial
 from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
 
 from juscraper.common.avisos import avisar, listar_com_resto
 from juscraper.common.cnj import clean_cnj, cnj_formatado, numero_de_processo_valido, tribunais_do_cnj
+from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.sob_demanda import pd
-from juscraper.core.exceptions import ColetaParcialError, causa_original
+from juscraper.core.exceptions import ColetaParcialError, ProcessoEmOutroTribunalWarning, causa_original
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
@@ -63,15 +63,15 @@ class Pedido:
     """Um número pedido: como veio, o tribunal dele e, quando fica sem pedido, o motivo.
 
     ``cnj`` é o número só com os dígitos, ``None`` no inválido; ``tribunal`` é a sigla em
-    maiúsculas, ``None`` no número que não é de um tribunal. ``repasse`` são os outros tribunais com a
-    consulta que podem ter o processo, para quando ``tribunal`` não o tem.
+    maiúsculas, ``None`` no número que não é de um tribunal. ``repasse`` é o outro tribunal que
+    pode ter o processo, para quando ``tribunal`` não o tem.
     """
 
     numero: object
     cnj: str | None
     tribunal: str | None
     motivo_falha: str | None = None
-    repasse: tuple[str, ...] = ()
+    repasse: str | None = None
 
 
 @dataclass
@@ -169,18 +169,15 @@ def _coletar_e_juntar(
         roteamento.raspadores.__getitem__,
         lambda sigla, raspador: coletar(raspador, roteamento.cnjs(sigla), sigla),
     )
-    for sigla, cnjs in _repassar_nao_encontrados(roteamento, resultados).items():
-        # Numa subpasta com o resumo da lista: ela muda se o primeiro tribunal falhou antes, e a pasta de outra
-        # lista seria recusada.
-        subpasta = f"{sigla}-repasse-{hashlib.sha256(','.join(cnjs).encode()).hexdigest()[:8]}"
-        do_repasse, falhas_do_repasse = um_tribunal_por_vez(
-            roteamento.rotulo,
-            [sigla],
-            roteamento.abrir_de_novo,
-            partial(_coletar_o_repasse, coletar, cnjs, subpasta),
-        )
-        resultados += do_repasse
-        falhas += falhas_do_repasse
+    repassados = _repassar_nao_encontrados(roteamento, resultados)
+    do_repasse, falhas_do_repasse = um_tribunal_por_vez(
+        roteamento.rotulo,
+        repassados,
+        roteamento.abrir_de_novo,
+        lambda sigla, raspador: _coletar_o_repasse(coletar, raspador, sigla, repassados[sigla]),
+    )
+    resultados += do_repasse
+    falhas += falhas_do_repasse
     for sigla, _, erro in falhas:
         roteamento.falhas[sigla] = motivo_falha_ou_inesperada(causa_original(erro))
     _avisar_sem_pedido(roteamento, onde_saem)
@@ -195,10 +192,15 @@ def _coletar_e_juntar(
 
 
 def _coletar_o_repasse(
-    coletar: Callable[[Any, list[str], str], object], cnjs: list[str], subpasta: str, _sigla: str, raspador: object
+    coletar: Callable[[Any, list[str], str], object], raspador: object, sigla: str, cnjs: list[str]
 ) -> object:
-    """``coletar`` com os números que outro tribunal não tinha, na forma que o laço de tribunais chama."""
-    return coletar(raspador, cnjs, subpasta)
+    """``coletar`` com os números que outro tribunal não tinha, sem o aviso de procurá-los nele antes."""
+    # Numa subpasta com o resumo da lista: ela muda se o primeiro tribunal falhou antes, e a pasta de outra lista
+    # seria recusada. A lista que mudou é pedida inteira de novo.
+    subpasta = f"{sigla}-repasse-{impressao_dos_itens(cnjs)[:8]}"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ProcessoEmOutroTribunalWarning)
+        return coletar(raspador, cnjs, subpasta)
 
 
 def _repassar_nao_encontrados(roteamento: Roteamento, resultados: Sequence[Resultado]) -> dict[str, list[str]]:
@@ -208,9 +210,8 @@ def _repassar_nao_encontrados(roteamento: Roteamento, resultados: Sequence[Resul
         com_repasse = [p for p in roteamento.pedidos if p.tribunal == sigla and p.cnj and p.repasse]
         ausentes = _nao_encontrados(roteamento, sigla, resultado) if com_repasse else set()
         for pedido in com_repasse:
-            if pedido.cnj and _id_cnj(pedido) in ausentes:
-                pedido.tribunal, *restantes = pedido.repasse
-                pedido.repasse = tuple(restantes)
+            if pedido.cnj and pedido.repasse and _id_cnj(pedido) in ausentes:
+                pedido.tribunal = pedido.repasse
                 repassados.setdefault(pedido.tribunal, []).append(pedido.cnj)
     return repassados
 
@@ -254,14 +255,14 @@ def rotear(fabrica: Callable[[str], Any], metodo: Metodo, processos: object) -> 
     return roteamento
 
 
-def _primeiro_com_a_consulta(candidatos: tuple[str, ...], roteamento: Roteamento) -> tuple[str, tuple[str, ...]]:
-    """O primeiro dos ``candidatos`` com a consulta, com o raspador aberto, e os seguintes; sem nenhum, o último."""
+def _primeiro_com_a_consulta(candidatos: tuple[str, ...], roteamento: Roteamento) -> tuple[str, str | None]:
+    """O primeiro dos ``candidatos`` com a consulta, com o raspador aberto, e o seguinte; sem nenhum, o último."""
     for posicao, sigla in enumerate(candidatos):
         if sigla not in roteamento.raspadores and sigla not in roteamento.sem_consulta:
             _abrir_raspador(roteamento.fabrica, roteamento.metodo, sigla, roteamento)
         if sigla in roteamento.raspadores:
-            return sigla, candidatos[posicao + 1 :]
-    return candidatos[-1], ()
+            return sigla, next(iter(candidatos[posicao + 1 :]), None)
+    return candidatos[-1], None
 
 
 def _numeros(processos: object, metodo: Metodo) -> list[object]:

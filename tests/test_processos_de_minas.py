@@ -9,7 +9,7 @@ import pytest
 import requests
 
 import juscraper as jus
-from juscraper.common.cnj import format_cnj, tribunais_do_cnj, tribunal_do_cnj
+from juscraper.common.cnj import clean_cnj, format_cnj, tribunais_do_cnj, tribunal_do_cnj
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.trf1.exceptions import ProcessosDeMinasNoTRF6Warning
 from juscraper.courts.trf6.client import TRF6Scraper
@@ -20,10 +20,6 @@ from tests._helpers import falsificar_metodo
 NO_TRF6 = "0000963-15.2016.4.01.3805"
 SO_NO_TRF1 = "1008714-38.2022.4.01.3801"
 DE_GOIAS = "1008828-35.2021.4.01.3502"
-
-
-def _digitos(numero: str) -> str:
-    return numero.replace("-", "").replace(".", "")
 
 
 def _tabela(cnjs: list[str], motivo: Any = None) -> pd.DataFrame:
@@ -42,7 +38,7 @@ def _trf1(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
 
 
 def _trf6(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
-    tem = [cnj for cnj in cnjs if cnj == _digitos(NO_TRF6)]
+    tem = [cnj for cnj in cnjs if cnj == clean_cnj(NO_TRF6)]
     return pd.concat([_tabela(tem), _tabela([c for c in cnjs if c not in tem], "nao_encontrado")], ignore_index=True)
 
 
@@ -56,7 +52,7 @@ def _formato_do_trf6(mocker) -> None:
     ("numero", "tribunais"),
     [
         (NO_TRF6, ("TRF6", "TRF1")),
-        (_digitos(NO_TRF6), ("TRF6", "TRF1")),
+        (clean_cnj(NO_TRF6), ("TRF6", "TRF1")),
         (DE_GOIAS, ("TRF1",)),
         ("1005229-55.2023.4.06.3801", ("TRF6",)),
         # A unidade 38xx de outro tribunal, e o processo que começou no 2º grau, que não diz o estado.
@@ -84,11 +80,11 @@ def test_cpopg_vai_ao_trf6_e_so_o_que_ele_nao_tem_volta_ao_trf1(mocker, tmp_path
         {"tribunal": "TRF1", "id_cnj": DE_GOIAS, "motivo_falha": None},
         {"tribunal": "TRF6", "id_cnj": NO_TRF6, "motivo_falha": None},
     ]
-    assert mocks["trf6"].call_args.args[1] == [_digitos(SO_NO_TRF1), _digitos(NO_TRF6)]
+    assert mocks["trf6"].call_args.args[1] == [clean_cnj(SO_NO_TRF1), clean_cnj(NO_TRF6)]
     pedidos = [(c.args[1], c.kwargs["retomada"].name) for c in mocks["trf1"].call_args_list]
-    assert pedidos[0] == ([_digitos(DE_GOIAS)], "trf1")
+    assert pedidos[0] == ([clean_cnj(DE_GOIAS)], "trf1")
     # A lista do repasse depende do que o TRF6 respondeu: outra lista vai para outra pasta.
-    assert pedidos[1][0] == [_digitos(SO_NO_TRF1)]
+    assert pedidos[1][0] == [clean_cnj(SO_NO_TRF1)]
     assert pedidos[1][1].startswith("trf1-repasse-")
 
 
@@ -96,6 +92,17 @@ def test_cpopg_sem_ausente_no_trf6_nao_pede_nada_ao_trf1(mocker) -> None:
     mocks = falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": _trf6})
     assert jus.cpopg(NO_TRF6)["processos"]["tribunal"].tolist() == ["TRF6"]
     mocks["trf1"].assert_not_called()
+
+
+def test_repasse_cala_o_aviso_do_trf1_porque_o_trf6_ja_foi_consultado(mocker) -> None:
+    def trf1_que_avisa(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
+        warnings.warn("consulte antes o TRF6", ProcessosDeMinasNoTRF6Warning, stacklevel=1)
+        return _tabela(cnjs)
+
+    falsificar_metodo(mocker, "cpopg", {"trf1": trf1_que_avisa, "trf6": _trf6})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert jus.cpopg(SO_NO_TRF1)["processos"]["tribunal"].tolist() == ["TRF1"]
 
 
 def test_falha_no_repasse_sai_com_o_motivo_e_mantem_o_que_o_trf6_trouxe(mocker) -> None:

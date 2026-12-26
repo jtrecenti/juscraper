@@ -338,6 +338,13 @@ class BloqueioAntiBotWarning(UserWarning):
     """
 
 
+class ProcessoEmOutroTribunalWarning(UserWarning):
+    """Aviso de que o número pedido a um tribunal pode ter o andamento atual em outro.
+
+    ``jus.cpopg`` e ``jus.vinculos`` o calam ao consultar o segundo tribunal, porque já procuraram no outro.
+    """
+
+
 class WafChallengeError(BotChallengeBlockedError):
     """Levantada quando o AWS WAF desafia de novo logo depois de o cookie ser renovado.
 
