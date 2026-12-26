@@ -111,7 +111,9 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
                 demais tipos, ``inteiro_teor`` é o texto que o portal dá para copiar
                 (nas decisões terminativas, a decisão inteira), com a citação no fim.
                 ``relator`` e ``orgao_julgador`` vêm dessa citação, como a
-                ``classe``; nas súmulas, saem vazios.
+                ``classe``; nas súmulas, saem vazios. ``instancia``, do nome do
+                órgão, diz de quem é a decisão (``"segundo_grau"`` ou
+                ``"turma_recursal"``) e sai vazia sem ele.
                 Fora dos acórdãos, ``ementa`` é a da própria decisão, com ou sem o
                 rótulo "Ementa", e sai ``None`` quando não há uma, como nas súmulas,
                 ou quando o texto foge das formas que o parser reconhece.

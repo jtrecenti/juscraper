@@ -43,8 +43,8 @@ def _linha(item: dict) -> dict:
     linha = {
         _RENOMEAR.get(chave, chave): valor for chave, valor in item.items() if chave != "inteiroTeor"
     }
-    # Pelo órgão, e não pelo ``turmaRecursal`` da API: em 26/12/2026, ele faltava em todas as monocráticas e vinha
-    # ``False`` nos acórdãos das "TURMAS RECURSAIS REUNIDAS".
+    # Pelo órgão, e não pelo ``turmaRecursal`` da API: em 26/12/2026, ele faltava nas 106 monocráticas vistas e vinha
+    # ``False`` num acórdão das "TURMAS RECURSAIS REUNIDAS".
     linha["instancia"] = instancia_do_orgao(item.get("descricaoOrgaoJulgador"))
     inteiro_teor = campo_de_texto(item, "inteiroTeor", item.get("processo"))
     linha["inteiro_teor"] = texto_em_linhas(inteiro_teor) or None
