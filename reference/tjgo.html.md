@@ -83,13 +83,14 @@ a data que a página mostra é a do julgamento.
 
 O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
 todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
-uma página sem nenhuma levanta `PaginaInesperadaError`: colete o
-período até 21/03/2021 e o que começa em 28/10/2022 em buscas
-separadas. Fora dele, as páginas também trazem um pouco menos
-decisões que o tamanho pedido, e a tabela fica menor que o total do
-portal: na coleta completa (`paginas=None`), um
+uma página sem nenhuma, antes da última, levanta
+`PaginaInesperadaError`: colete o período até 21/03/2021 e o que
+começa em 28/10/2022 em buscas separadas. Fora dele, as páginas
+também trazem um pouco menos decisões que o tamanho pedido, e a
+tabela fica menor que o total do portal: na coleta completa (`paginas=None`), um
 `DecisoesNaoListadasWarning`
-diz as linhas trazidas e o total.
+diz as linhas trazidas e o total. Com `paginas`, o aviso só sai
+quando a última página da busca é pedida e vem sem nenhuma.
 
 O portal só entrega os 10.000 primeiros resultados de uma busca (200
 páginas de 50). A coleta completa para neles, com `UserWarning`:
@@ -117,9 +118,10 @@ compare com um termo muito comum antes de ler uma queda.
         tentativas de uma página; fica em `juscraper.courts.tjgo.download`.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – A página 1 traz resultados sem o total, uma
         resposta não é a página da busca, ou uma página dentro do total
-        vem sem resultados ou repete outra. Com outra página pedida já
-        baixada, vem dentro do `ColetaParcialError`. Com o aviso do
-        portal no lugar da busca, sai a subclasse `BuscaRecusadaError`.
+        vem sem resultados (menos a última, que sai com o aviso) ou
+        repete outra. Com outra página pedida já baixada, vem dentro do
+        `ColetaParcialError`. Com o aviso do portal no lugar da
+        busca, sai a subclasse `BuscaRecusadaError`.
 * **Retorna:**
   Uma linha por decisão. `processo` sai no formato CNJ, também nas
   : decisões antigas, que o portal mostra com ponto no lugar do
@@ -337,7 +339,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=False`, e `0`, o padrão.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f9bc8ac8b80>
+  - **func** = <function \_id_como_texto at 0x7f2d2cda8b80>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -345,7 +347,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 `0` todas, `1` cível, `2` criminal. Com `segundo_grau=False`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f9bc8ac8b80>
+  - **func** = <function \_id_como_texto at 0x7f2d2cda8b80>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -353,7 +355,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f9bc8ac8b80>
+  - **func** = <function \_id_como_texto at 0x7f2d2cda8b80>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -366,7 +368,7 @@ Itens por página (`qtdeItensPagina`), até 50, o máximo do formulário.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f9bc8ac8d60>
+  - **func** = <function \_reject_bool at 0x7f2d2cda8d60>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *property* codigo_da_instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*

@@ -571,13 +571,14 @@ a caixa “Confirme que é humano” na janela, a coleta para.</p>
 a data que a página mostra é a do julgamento.</p>
 <p>O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
 todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
-uma página sem nenhuma levanta <code class="docutils literal notranslate"><span class="pre">PaginaInesperadaError</span></code>: colete o
-período até 21/03/2021 e o que começa em 28/10/2022 em buscas
-separadas. Fora dele, as páginas também trazem um pouco menos
-decisões que o tamanho pedido, e a tabela fica menor que o total do
-portal: na coleta completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>), um
+uma página sem nenhuma, antes da última, levanta
+<code class="docutils literal notranslate"><span class="pre">PaginaInesperadaError</span></code>: colete o período até 21/03/2021 e o que
+começa em 28/10/2022 em buscas separadas. Fora dele, as páginas
+também trazem um pouco menos decisões que o tamanho pedido, e a
+tabela fica menor que o total do portal: na coleta completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>), um
 <code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesNaoListadasWarning</span></code>
-diz as linhas trazidas e o total.</p>
+diz as linhas trazidas e o total. Com <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, o aviso só sai
+quando a última página da busca é pedida e vem sem nenhuma.</p>
 <p>O portal só entrega os 10.000 primeiros resultados de uma busca (200
 páginas de 50). A coleta completa para neles, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>:
 divida a busca por <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code> para trazer os demais.</p>
@@ -607,9 +608,10 @@ compare com um termo muito comum antes de ler uma queda.</p>
     tentativas de uma página; fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tjgo.download</span></code>.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – A página 1 traz resultados sem o total, uma
     resposta não é a página da busca, ou uma página dentro do total
-    vem sem resultados ou repete outra. Com outra página pedida já
-    baixada, vem dentro do <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>. Com o aviso do
-    portal no lugar da busca, sai a subclasse <code class="docutils literal notranslate"><span class="pre">BuscaRecusadaError</span></code>.</p></li>
+    vem sem resultados (menos a última, que sai com o aviso) ou
+    repete outra. Com outra página pedida já baixada, vem dentro do
+    <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>. Com o aviso do portal no lugar da
+    busca, sai a subclasse <code class="docutils literal notranslate"><span class="pre">BuscaRecusadaError</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
@@ -881,7 +883,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f66643b8cc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f2490dd4cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -895,7 +897,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f66643b8cc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f2490dd4cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -909,7 +911,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f66643b8cc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f2490dd4cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -930,7 +932,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f66643b8ea0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f2490dd4ea0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
