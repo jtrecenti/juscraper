@@ -153,12 +153,12 @@ class TestFalcaoIntegration:
         assert set(self.scraper.listar_decisoes_parse(pasta)["relator"]) == {relatora}
 
     def test_filtro_orgao_julgador(self, pasta_dano_moral, tmp_path):
-        """Nos acórdãos, o órgão julgador é a turma (coluna ``turma``, que vem em caixa alta em parte dos TRTs)."""
+        """Nos acórdãos, o órgão julgador é a turma (``turma``, em caixa alta em parte dos TRTs e "03ª" no TRT3)."""
         pasta = self.scraper.listar_decisoes_download(
             "dano moral", paginas=1, tamanho_pagina=10, orgao_julgador="3ª Turma", diretorio=str(tmp_path), **SEMANA,
         )
         assert 0 < _total(pasta) < _total(pasta_dano_moral)
-        assert set(self.scraper.listar_decisoes_parse(pasta)["turma"].str.upper()) == {"3ª TURMA"}
+        assert set(self.scraper.listar_decisoes_parse(pasta)["turma"].str.upper().str.lstrip("0")) == {"3ª TURMA"}
 
     def test_filtro_prioridade(self, pasta_dano_moral, tmp_path):
         """O valor é o rótulo do site, "Acidente de Trabalho"; cada documento traz a lista de prioridades."""

@@ -5,11 +5,14 @@ A recusa pelo método público, sem rede, fica em ``test_falcao_contract.py`` e
 """
 from __future__ import annotations
 
+import json
+
 import pytest
 from pydantic import ValidationError
 
 from juscraper.aggregators.falcao.download import ler_listas
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
+from tests._helpers import load_sample_bytes
 
 
 def test_retomada_e_campo_do_schema(tmp_path):
@@ -110,3 +113,22 @@ def test_lista_que_nao_soma_a_colecao_nao_e_completa():
     assert ler_listas(_dados(3), "acordaos")["classe"].completa
     assert not ler_listas(_dados(4), "acordaos")["classe"].completa
     assert not ler_listas(_dados(0), "acordaos")["classe"].completa
+
+
+@pytest.mark.parametrize(
+    ("digitado", "grafias"),
+    [
+        ("5ª Turma", ["5ª Turma", "05ª Turma"]),
+        ("5ª turma", ["5ª Turma", "05ª Turma"]),
+        ("05ª Turma", ["05ª Turma"]),
+        # A caixa do TRT18, que é o nome exato de uma opção.
+        ("1ª TURMA", ["1ª TURMA", "01ª Turma"]),
+        ("10ª Turma", ["10ª Turma"]),
+    ],
+)
+def test_turma_numerada_leva_a_grafia_com_zero_do_trt3(digitado, grafias):
+    """``tribunais="TRT3"`` com ``"5ª Turma"`` dava zero: só o TRT3 escreve ``"05ª Turma"`` (26/12/2026)."""
+    dados = json.loads(load_sample_bytes("falcao", "pesquisa/opcoes_acordaos.json"))
+    orgaos = ler_listas(dados, "acordaos")["orgao_julgador"]
+    assert orgaos.completa
+    assert orgaos.grafias(digitado) == grafias

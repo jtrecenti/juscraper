@@ -2,9 +2,9 @@
 
 Rodar da raiz do repositório::
 
-    uv run python -m tests.fixtures.capture.trf5 [cpopg] [vinculos]
+    uv run python -m tests.fixtures.capture.trf5 [cpopg] [vinculos] [polos]
 
-Sem argumento, captura os dois.
+Sem argumento, captura os três.
 
 Grava em ``tests/trf5/samples/cpopg/`` ``form_initial.html``,
 ``search_one_result.html``, ``detail_normal.html``, ``search_no_results.html``,
@@ -21,7 +21,8 @@ primeira peça do processo paginado, pelo visualizador) e ``peca_erro.html``
 existe).
 
 O ``vinculos`` grava na mesma pasta ``search_derivados.html``,
-``detail_derivado.html`` e ``search_derivados_incompletos.html``.
+``detail_derivado.html`` e ``search_derivados_incompletos.html``. O ``polos`` grava
+``detail_polo_paginado.html``, ``polo_ativo_page_2.html`` e ``polo_ativo_page_3.html``.
 
 Os arquivos saem do ``cpopg_download`` de :class:`TRF5Scraper`, o fluxo de
 produção, por um hook de resposta na sessão: se o TRF5 deixar de aceitar o que
@@ -34,7 +35,19 @@ from __future__ import annotations
 import logging
 import sys
 
-from juscraper.courts._trf.download import DETAIL_PATH, DOCUMENTOS, LISTVIEW_PATH, MOVIMENTACOES, MovsPagination
+from juscraper.common.cnj import format_cnj
+from juscraper.courts._trf.download import (
+    DETAIL_PATH,
+    DOCUMENTOS,
+    LISTVIEW_PATH,
+    MOVIMENTACOES,
+    POLO_ATIVO,
+    MovsPagination,
+    ca_da_busca,
+    com_paginas_extras,
+    fetch_detail,
+    linhas_da_tabela,
+)
 from juscraper.courts.trf5.client import TRF5Scraper
 
 from ._pje_vinculos import capturar_derivados_incompletos, capturar_vinculos
@@ -44,6 +57,7 @@ from ._util import (
     capturar_paginas_de_erro,
     capturar_pecas,
     dump_juntos,
+    respostas_da_sessao,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -129,7 +143,28 @@ def _main_vinculos() -> None:
     dump_juntos(samples_dir_for("trf5", "cpopg"), arquivos)
 
 
-CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos}
+def _main_polos() -> None:
+    """Grava o detalhe de ``INCOMPLETO_CNJ``, com 28 partes no polo ativo, e as páginas 2 e 3 delas.
+
+    Para no polo: as 335 movimentações dele seriam mais 22 pedidos.
+    """
+    scraper = TRF5Scraper(sleep_time=3)
+    busca = scraper._buscar(numero=format_cnj(INCOMPLETO_CNJ))  # noqa: SLF001 - a busca de produção, sem o lote
+    ca = ca_da_busca(busca, "TRF5")
+    if ca is None:
+        raise RuntimeError(f"[trf5] {INCOMPLETO_CNJ}: a busca não achou o processo")
+    with respostas_da_sessao(scraper.session) as respostas:
+        completo = com_paginas_extras(scraper, fetch_detail(scraper, scraper.BASE_URL, ca), POLO_ATIVO, ca)
+    partes = linhas_da_tabela(completo, POLO_ATIVO) or []
+    if len(partes) != 28 or len(respostas) != 3:
+        raise RuntimeError(f"[trf5] {INCOMPLETO_CNJ}: esperava 28 partes em 3 páginas, veio {len(partes)}")
+    nomes = ("detail_polo_paginado.html", "polo_ativo_page_2.html", "polo_ativo_page_3.html")
+    dump_juntos(
+        samples_dir_for("trf5", "cpopg"), {nome: r.content for nome, r in zip(nomes, respostas, strict=True)}
+    )
+
+
+CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos, "polos": _main_polos}
 
 
 def main(metodos: list[str]) -> None:

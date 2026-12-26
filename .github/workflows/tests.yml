@@ -50,17 +50,19 @@ jobs:
           cache-dependency-glob: uv.lock
       - name: Instalar dependências de desenvolvimento
         run: uv sync --frozen --extra dev
-      # -n auto: um worker por núcleo do runner, como no hook pytest local; o
+      # -n logical: um worker por vCPU (4 no runner). O `auto`, com o psutil
+      # instalado, conta núcleos físicos e abre só 2: 129 s contra 98 s no
+      # ubuntu-latest (mediana de 6 rodadas de cada, alternadas, 26/12/2026). O
       # pytest-cov junta a cobertura dos workers antes de aplicar o piso.
       # Os testes `gate` (análise estática que não depende da versão nem do
       # sistema; lista e motivo no CONTRIBUTING.md) rodam só na perna de
       # cobertura. O -m substitui o do addopts, por isso repete o `integration`.
       - name: Rodar a suíte offline
         if: ${{ !matrix.cobertura }}
-        run: uv run pytest -n auto -m "not integration and not gate"
+        run: uv run pytest -n logical -m "not integration and not gate"
       - name: Rodar a suíte offline com cobertura
         if: ${{ matrix.cobertura }}
-        run: uv run pytest -n auto --cov --cov-report=
+        run: uv run pytest -n logical --cov --cov-report=
       # Publica também quando o piso reprova o passo anterior, que é quando a
       # tabela por arquivo mais serve; --fail-under=0 impede que o próprio
       # relatório saia com erro antes de escrever.
@@ -126,7 +128,7 @@ jobs:
       - name: Rodar a suíte offline com os pisos
         env:
           JUSCRAPER_EXIGE_EXTRAS: "1"
-        run: uv run --no-sync pytest -n auto -m "not integration and not gate"
+        run: uv run --no-sync pytest -n logical -m "not integration and not gate"
 
   # Gera o site com o Sphinx em todo PR: -W faz qualquer aviso (link quebrado,
   # docstring mal formatada, notebook sem título) reprovar. Os testes que leem o
@@ -224,7 +226,7 @@ jobs:
       - name: Mostrar a versão da libxml2 do lxml
         run: uv run python -c "from lxml import etree; print('LIBXML_VERSION', etree.LIBXML_VERSION)"
       - name: Rodar a suíte offline
-        run: uv run pytest -n auto -m "not integration and not gate"
+        run: uv run pytest -n logical -m "not integration and not gate"
 
   # Check obrigatório é casado pelo nome do job. Este job dá um nome só para o
   # resultado de todas as pernas bloqueantes, que não muda quando a matriz muda.

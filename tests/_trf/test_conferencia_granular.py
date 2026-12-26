@@ -22,6 +22,7 @@ from juscraper.courts._trf.download import (
     DOCUMENTOS,
     FORMULARIO,
     MOVIMENTACOES,
+    MovsPagination,
     SessaoExpiradaError,
     ca_da_busca,
     com_paginas_extras,
@@ -276,7 +277,7 @@ def test_pagina_2_e_lida_como_utf8_com_o_paginador_do_detalhe(tribunal: str) -> 
     paginacao = paginacao_da_tabela(cpopg_html(tribunal, "detail_paginated.html"), MOVIMENTACOES, tribunal.upper())
     assert paginacao is not None
     info = paginacao.paginador
-    assert info is not None
+    assert isinstance(info, MovsPagination)
     scraper = RASPADORES[tribunal](sleep_time=0)
     responses.add(
         responses.POST,

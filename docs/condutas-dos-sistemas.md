@@ -129,6 +129,16 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 *Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJRO, TJPI e STM), [#1154](https://github.com/jtrecenti/juscraper/pull/1154) (TJRO, classe e termo exato), [#1165](https://github.com/jtrecenti/juscraper/pull/1165) (TJRO, relator no campo exato e termo exato entre aspas), [#1138](https://github.com/jtrecenti/juscraper/pull/1138) (TJPA), [#1449](https://github.com/jtrecenti/juscraper/issues/1449) (STF, busca de jurisprudência), [#1520](https://github.com/jtrecenti/juscraper/pull/1520) (as duas grafias no TJRN, TJES, TJRO e STM); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
 
+### A mesma turma com e sem o zero
+
+**O que o sistema faz.** No Falcão, o TRT3 (Minas Gerais) escreve as nove primeiras turmas com um zero na frente, "05ª Turma". Os outros tribunais que as numeram escrevem "5ª Turma". O filtro de órgão julgador trata os dois nomes como órgãos diferentes. O TRT5, o TRT6, o TRT14, o TRT19, o TRT20 e o TRT21 escrevem por extenso, como "Quinta Turma".
+
+**Por que passa despercebido.** "5ª Turma" traz muitos acórdãos, de vários tribunais, e nada diz que o TRT3 ficou de fora.
+
+**O efeito na pesquisa.** Na lista do site em 26/12/2026, a "05ª Turma" do TRT3 tinha 99.340 acórdãos, e as nove turmas com zero, 909.060. Quem compara a 5ª Turma entre tribunais perde o TRT3 inteiro; quem filtra o TRT3 pela "5ª Turma" recebe zero.
+
+*Fonte:* lista de órgãos do próprio site ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)). No juscraper, `orgao_julgador="5ª Turma"` leva as duas grafias, e `"05ª Turma"`, só a do TRT3. Os nomes por extenso precisam ser pedidos à parte, como em `["5ª Turma", "Quinta Turma"]`.
+
 ### O mesmo assunto com vários nomes
 
 **O que o sistema faz.** No buscador de jurisprudência do eproc do TJSP, o mesmo tema aparece na lista de assuntos com nomes diferentes. A inscrição indevida em cadastro de devedores, por exemplo, está em "Inclusão Indevida em Cadastro de Inadimplentes", no mesmo nome seguido de "(Direito Civil)" ou de "(Direito Bancário)" e em "Inclusão Indevida no Cadastro de Inadimplentes (Contratos Bancários)". Cada decisão conta só no nome em que o processo foi cadastrado, e o portal não liga um nome ao outro. Também há nomes que só mudam nas maiúsculas, como "Indenização por dano moral" e "Indenização por Dano Moral".
@@ -176,6 +186,16 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 **O efeito na pesquisa.** No TRF4, a contagem de processos de BPC dizia 10.000. O total real era **509.395**, cinquenta vezes mais. Qualquer dimensionamento feito com esse número (força de trabalho, custo, amostra) erra na mesma proporção.
 
 *Fonte:* [issue #51](https://github.com/jtrecenti/juscraper/issues/51). O juscraper sempre pede o total exato.
+
+### No DataJud, a classe de cima não traz as de baixo, e o total conta registros
+
+**O que o sistema faz.** As classes e os assuntos do CNJ formam uma árvore, dos mais gerais aos mais específicos. O DataJud guarda em cada processo só os códigos que o tribunal registrou, e o filtro compara o código exato: pedir um código geral não traz os processos registrados nos específicos. Além disso, cada resultado é um registro, um por grau em que o processo tramitou, e não um processo.
+
+**Por que passa despercebido.** O zero, ou o número pequeno, é uma resposta possível, e quem usa a árvore no site do CNJ espera que o ramo inclua os seus galhos. O total vem com o nome de "processos" em quase toda descrição.
+
+**O efeito na pesquisa.** No TJAC, em 26/12/2026, a classe 1107 dava 0 registros, e a 7, abaixo dela, 66.446. O assunto 6220 dava 762, e o 7779, abaixo dele, 15.371, sem nenhum registro com os dois. No TRF6, 15 números de processo correspondiam a 23 registros.
+
+*Fonte:* medições de 26/12/2026 ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)). O juscraper não abre a árvore: liste os códigos específicos, uma busca por classe ou vários em `assunto`. Para contar processos, conte os números distintos de `listar_processos`.
 
 ### Sistemas que só entregam os 10.000 primeiros
 
@@ -233,6 +253,16 @@ Além da última página, o portal responde com erro do servidor (HTTP 500), e n
 **O efeito na pesquisa.** O tempo até a decisão sai menor do que foi, e as decisões por mês vão para o mês errado. Quem procura o texto pela data de julgamento acha outra decisão do processo. Em 24/12/2026, numa amostra de 142 decisões do TJAC, do TJAL, do TJAM e do TJSP, com datas de julgamento de 2014 a 2026, 18 das 68 monocráticas tinham a data de uma decisão anterior; as outras, a sua. Para achar o documento, o juscraper usa a data de publicação: ele entrou no processo nesse dia, ou até três dias antes, em todas as 67 monocráticas baixadas. Nos acórdãos de 2014 do TJAM, a data de publicação é a de uma carga feita meses depois, e vale a do julgamento.
 
 *Fonte:* [#1341](https://github.com/jtrecenti/juscraper/issues/1341) (dezembro de 2026).
+
+### "Julgado em" que não é o dia do julgamento
+
+**O que o sistema faz.** Na busca de jurisprudência do TJGO, cada decisão traz "Julgado em", com dia e hora. Em dois acórdãos conferidos no inteiro teor, essa data não era a do julgamento: a página dizia 07/03/2024, às 23:05 e às 23:06, e o texto, "04 de março de 2024".
+
+**Por que passa despercebido.** O rótulo diz "Julgado", e a diferença é de poucos dias. Só a hora, perto da meia-noite, destoa.
+
+**O efeito na pesquisa.** O tempo até o julgamento sai maior, e decisões do fim de um mês podem ir para o seguinte.
+
+*Fonte:* quatro inteiros teores baixados em 26/12/2026 ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)). Os dois que trazem a data por extenso são os de cima; os outros dois não a trazem. É pouco para dizer que a diferença existe sempre, ou de quantos dias é. No juscraper, a coluna `data_julgamento` do TJGO traz o "Julgado em" da página.
 
 ## 3. "Sucesso" que esconde uma falha
 
@@ -602,13 +632,13 @@ Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado tam
 
 ### Movimentações atrás de um botão
 
-**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link "Clique aqui para listar todos os eventos", no fim da página.
+**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras, e só as 10 primeiras partes de cada polo; o resto fica nos números de página sob cada tabela. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link "Clique aqui para listar todos os eventos", no fim da página.
 
 **Por que passa despercebido.** A página do processo vem completa, com partes, classe e assunto.
 
-**O efeito na pesquisa.** Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. No TRF6, um processo com 141 eventos aparecia com 10, e o que some são os mais antigos: a distribuição, a citação e, muitas vezes, a sentença (medido em 25/12/2026). No TJAL, quem procura o acórdão pelas movimentações do processo passou a não achar nenhum documento, e o acórdão parece não existir: em 23/12/2026, foi o que aconteceu com uma apelação e uns embargos de declaração julgados em 23/09/2026, cujos acórdãos estavam no processo. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados. O juscraper passou a decidir pela própria página se as movimentações vêm nela ou à parte, e a parar com erro quando não acha nenhuma das duas.
+**O efeito na pesquisa.** Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. Com as partes é igual: em 26/12/2026, uma ação coletiva do TRF5 com 28 pessoas no polo ativo aparecia com 10, e uma ação do TJPE com 344 réus, também com 10. Contar litisconsortes ou procurar uma parte pelo nome nesses processos dá resultado errado. No TRF6, um processo com 141 eventos aparecia com 10, e o que some são os mais antigos: a distribuição, a citação e, muitas vezes, a sentença (medido em 25/12/2026). No TJAL, quem procura o acórdão pelas movimentações do processo passou a não achar nenhum documento, e o acórdão parece não existir: em 23/12/2026, foi o que aconteceu com uma apelação e uns embargos de declaração julgados em 23/09/2026, cujos acórdãos estavam no processo. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados. O juscraper passou a decidir pela própria página se as movimentações vêm nela ou à parte, e a parar com erro quando não acha nenhuma das duas.
 
-*Fontes:* [#476](https://github.com/jtrecenti/juscraper/pull/476) (TJSP), [#126](https://github.com/jtrecenti/juscraper/pull/126) (PJe), [#1307](https://github.com/jtrecenti/juscraper/pull/1307) (TJAL), [#1443](https://github.com/jtrecenti/juscraper/issues/1443) (TRF6).
+*Fontes:* [#476](https://github.com/jtrecenti/juscraper/pull/476) (TJSP), [#126](https://github.com/jtrecenti/juscraper/pull/126) e [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (PJe), [#1307](https://github.com/jtrecenti/juscraper/pull/1307) (TJAL), [#1443](https://github.com/jtrecenti/juscraper/issues/1443) (TRF6).
 
 ### O sorteio do processo escondido no campo da data
 

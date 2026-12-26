@@ -252,7 +252,7 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
         "acordaos",
         tribunais="TST,TRT3",
         nomeRelator="DULCE MARIA SOLER GOMES RIJO",
-        orgaoJulgador="1ª Turma,2ª Turma",
+        orgaoJulgador="1ª Turma,01ª Turma,2ª Turma,02ª Turma",
         classeProcesso="ROT",
         prioridade="Acidente de Trabalho",
         temEmenta="S",

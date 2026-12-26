@@ -124,7 +124,9 @@ class ComunicaCNJScraper(HTTPScraper):
             Uma linha por comunicação, com as chaves do JSON ``items`` da API
                 (``siglaTribunal``, ``texto``, ``link``...), menos o número do
                 processo, que sai em ``processo``, no formato CNJ;
-                ``data_disponibilizacao`` sai em ``date``.
+                ``data_disponibilizacao`` sai em ``date``. O mesmo ato pode sair
+                em mais de uma, com o mesmo ``texto`` e outro destinatário: para
+                contar atos, junte as de mesmo processo, data e texto.
 
         Raises:
             TypeError: Filtro desconhecido.
