@@ -11,9 +11,10 @@ BASE = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search"
 TAMANHO_DOS_SAMPLES = 20
 
 
-def _clausula(campo: str, nome: str) -> str:
-    """O filtro na ``q``: o nome com e sem espaço nas pontas, fora da nota de relevância."""
-    return f'{campo}:("{nome}" OR "{nome} " OR " {nome}" OR " {nome} ")^=0'
+def _clausula(campo: str, *nomes: str) -> str:
+    """O filtro na ``q``: cada nome com e sem espaço nas pontas, fora da nota de relevância."""
+    formas = " OR ".join(f'"{nome}" OR "{nome} " OR " {nome}" OR " {nome} "' for nome in nomes)
+    return f"{campo}:({formas})^=0"
 
 
 def _params(  # noqa: PLR0913 - assinatura de um parâmetro por campo do payload

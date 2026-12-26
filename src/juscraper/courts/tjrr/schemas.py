@@ -9,6 +9,7 @@ from pydantic import Field, field_validator, model_validator
 
 from ...common.cnj import clean_cnj
 from ...common.datas import ler_data_br
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...common.texto import sem_acento
 from ...schemas import (
     DiretorioMixin,
@@ -50,16 +51,17 @@ class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin, DiretorioMixin):
 
     relator: NomeOuLista = Field(
         default=None,
-        description='Nome regimental, como na coluna ``relator`` (``"ALMIRO PADILHA"``); vale para as listas '
-        "de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.",
+        description=f'Nome regimental, {PELO_NOME_DA_OPCAO}, como na coluna ``relator`` (``"ALMIRO PADILHA"``); '
+        "vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.",
     )
     orgao_julgador: NomeOuLista = Field(
         default=None,
-        description='Nome como no formulário (``"Primeira Turma Cível"``) ou código (``"PRIMEIRA_TURMA_CIVEL"``).',
+        description=f'Nome, {PELO_NOME_DA_OPCAO} (``"Primeira Turma Cível"``), ou código '
+        '(``"PRIMEIRA_TURMA_CIVEL"``).',
     )
     classe: str | None = Field(
         default=None,
-        description="Espécie de recurso como no formulário, como ``Apelação Cível``, que a coluna ``classe`` "
+        description=f"Espécie de recurso, {PELO_NOME_DA_OPCAO}, como ``Apelação Cível``, que a coluna ``classe`` "
         "traz como ``AC - Apelação Cível``.",
     )
     numero_processo: str | None = Field(

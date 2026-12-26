@@ -12,6 +12,7 @@ from typing import Annotated, ClassVar
 from pydantic import Field, StringConstraints, model_validator
 
 from ...common.cnj import clean_cnj
+from ...common.opcoes import SEM_CONFERENCIA
 from ...schemas import (
     AutoChunkMixin,
     DataConvertida,
@@ -38,8 +39,8 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
     sigla_tribunal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | None = Field(
         default=None,
         description='Sigla do tribunal de origem, como a coluna ``siglaTribunal`` a traz (``"TRT2"``, '
-        '``"TJSP"``); vai à API como ``siglaTribunal``. Restringe a busca e não dispensa ``pesquisa`` nem '
-        "``numero_processo``.",
+        f'``"TJSP"``), {SEM_CONFERENCIA}; vai à API como ``siglaTribunal``. Restringe a '
+        "busca e não dispensa ``pesquisa`` nem ``numero_processo``.",
     )
     # O nome diz a data: o ComunicaCNJ filtra pela disponibilização, e não pela de julgamento.
     data_disponibilizacao_inicio: DataConvertida = None

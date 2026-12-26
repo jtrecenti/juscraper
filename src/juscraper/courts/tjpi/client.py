@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
 from juscraper.utils.params import trocar_datas_renomeadas
@@ -32,7 +32,9 @@ from .schemas import InputBaixarAcordaosTJPI, InputCJSGTJPI
 _MOTIVO_DA_TROCA = "O portal só filtra pela data de publicação, e não tem filtro pela de julgamento."
 
 
-class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
+class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as listas do portal e o parser são mixins
+    ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPI], CjsgScraper[InputCJSGTJPI]
+):
     """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
     Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
@@ -44,7 +46,6 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJPI"
     INPUT_CJSG = InputCJSGTJPI
-    _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
     BASE_URL = PORTAL
@@ -53,6 +54,8 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
         "cjsg": RequestPolicy(timeout=30),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
+
+    _cjsg_download = staticmethod(cjsg_download_manager)
 
     def cjsg(
         self,
@@ -75,7 +78,8 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido, ou ``pesquisa`` vazia: sem termo,
                 o portal devolve só a moldura da página, também com os filtros.
-            ValueError: A menor página pedida não permite fixar o total de
+            ValueError: ``relator``, ``classe`` ou ``orgao`` fora da lista do
+                formulário, com os mais parecidos, antes da busca. A menor página pedida não permite fixar o total de
                 páginas (casos em :func:`juscraper.utils.pagination.resolve_total_pages`),
                 ou ``data_julgamento_*`` junto de ``data_publicacao_*``.
 

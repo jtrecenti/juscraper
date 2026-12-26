@@ -13,7 +13,7 @@ from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.courts._cjsg import CjsgDownloadScraper
+from juscraper.courts._cjsg import CjsgComCatalogos
 from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
@@ -60,7 +60,7 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
 )
 
 
-class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
+class STMScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGSTM]):
     """Raspador do Superior Tribunal Militar.
 
     Usa a Consulta Judicial Unificada da Justiça Militar da União
@@ -134,8 +134,8 @@ class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
             paginas: Páginas 1-based, de 200 documentos; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGSTM) de :class:`InputCJSGSTM`.
                 Os de "Filtrar por" (``classe``, ``relator``, ``relator_acordao``,
-                ``revisor`` e ``assunto``) casam com o valor exato que o portal
-                exibe, em maiúsculas.
+                ``revisor`` e ``assunto``) são conferidos no menu do portal antes
+                da busca, o que custa um pedido por raspador.
 
         Com filtro de data, a busca vai pela pesquisa avançada, a única que
         filtra por intervalo: ela procura ``pesquisa`` como expressão exata no
@@ -147,7 +147,8 @@ class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
         Raises:
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
-            ValueError: Data inválida ou início depois do fim; com filtro de data,
+            ValueError: Filtro que não está no menu do portal, com os nomes mais
+                parecidos; data inválida ou início depois do fim; com filtro de data,
                 ``pesquisa`` com aspas no meio ou barra invertida; em
                 ``buscar_em="numero"``, algo além do número; página sem o
                 contador nem o aviso de busca vazia, ou vazia dentro do total
@@ -181,7 +182,8 @@ class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
             avisar_expressao_exata(inp.pesquisa, inp.buscar_em)
         filtros = inp.model_dump(include={"buscar_em", *FILTROS_DO_CJSG})
         baixar = self._com_pedidos(
-            cjsg_download_manager, inp.pesquisa, inp.paginas_normalizadas, datas=datas, **filtros
+            cjsg_download_manager, inp.pesquisa, inp.paginas_normalizadas, datas=datas, catalogos=self._catalogos,
+            **filtros,
         )
         return baixar(retomada)
 
@@ -368,13 +370,14 @@ class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
                 processos em 05/12/2026).
             paginas: Páginas 1-based, de 200 processos; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputListarProcessosSTM) de :class:`InputListarProcessosSTM`.
-                São os de "Filtrar por" e casam com o valor exato que o portal
-                exibe, em maiúsculas.
+                São os de "Filtrar por", conferidos no menu do portal antes da
+                busca, o que custa um pedido por raspador.
 
         Raises:
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
-            ValueError: Página sem o contador nem o aviso de busca vazia, vazia
+            ValueError: Filtro que não está no menu do portal, com os nomes mais
+                parecidos; página sem o contador nem o aviso de busca vazia, vazia
                 dentro do total, incompleta ou repetida
                 (:class:`~juscraper.core.exceptions.PaginaInesperadaError`).
             BotChallengeBlockedError: O WAF do portal recusou a requisição.
@@ -426,7 +429,8 @@ class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
         )
         filtros = inp.model_dump(exclude={"pesquisa", "paginas", "retomada"})
         baixar = self._com_pedidos(
-            processos_download_manager, inp.pesquisa.strip(), inp.paginas_normalizadas, **filtros
+            processos_download_manager, inp.pesquisa.strip(), inp.paginas_normalizadas,
+            catalogos=self._catalogos, **filtros,
         )
         return baixar_com_retomada(inp, tribunal="STM", metodo="listar_processos", baixar=baixar)
 

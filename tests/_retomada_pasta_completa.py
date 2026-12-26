@@ -42,6 +42,7 @@ from tests._helpers import (
     registrar_rota_acordao,
     trocar_o_chrome_dos_tokens,
 )
+from tests._listas_de_opcoes import registrar_listas
 from tests._trf import _vinculos as pje_vinculos
 from tests.datajud._listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP
 from tests.datajud._listar_processos_retomada_contract import TAMANHO as DATAJUD_TAMANHO
@@ -464,6 +465,7 @@ def _tjpr(_mocker) -> Chamada:
 
 
 def _stm_listar_processos(_mocker) -> Chamada:
+    registrar_listas("stm")
     stm_processos.add_aer(1)
     stm_processos.add_aer(2)
     return lambda pasta: jus.scraper("stm", sleep_time=0).listar_processos(**stm_processos.AER_FISICO, retomada=pasta)

@@ -15,7 +15,12 @@ diferentes: a chave de um processo é número, classe e órgão.
 """
 from __future__ import annotations
 
+import functools
+from typing import Any
+
+from juscraper.common.opcoes import CatalogosLidos
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     Contagem,
     Paginas,
@@ -25,7 +30,7 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .download import baixar_pagina, total_de_documentos, valor_do_filtro
+from .download import Aba, baixar_pagina, conferir_filtros, total_de_documentos, valor_do_filtro
 from .listar_processos_parse import chave, paineis, processos_parse_manager
 
 # O portal corta em 200 processos por página, mesmo pedindo mais.
@@ -93,17 +98,21 @@ def processos_download_manager(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
-    **filtros: str | None,
+    **filtros: Any,
 ) -> list[str]:
     """Baixa as páginas de resultados da busca de processos do STM.
 
-    ``filtros`` leva os filtros de :data:`FILTROS` (``None`` não entra na busca).
+    ``filtros`` leva os filtros de :data:`FILTROS` (``None`` não entra na busca),
+    conferidos antes da busca no menu do portal, salvo ``meio``, de dois valores,
+    que o schema já conferiu; e, em ``catalogos``, os menus já lidos pela
+    instância do raspador.
     Cada página passa pela conferência do laço comum: a que não traz o
     contador nem o aviso de busca vazia, a que vem sem processo dentro do
     total, a primeira de várias que não vem cheia (200 processos) e a que
     repete processos de outra (pela chave número, classe e órgão) levantam.
 
     Raises:
+        ValueError: Quando um filtro não está no menu do portal.
         BotChallengeBlockedError: Quando o WAF recusa a requisição.
         PaginaInesperadaError: Quando uma página reprova na conferência.
             Herda de ``ValueError``.
@@ -112,9 +121,14 @@ def processos_download_manager(
         O HTML de cada página, na ordem pedida; vazio com ``retomada``, cujas
             tabelas ficam na pasta.
     """
+    # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
+    catalogos: CatalogosLidos | None = filtros.pop("catalogos", None)
+    aba = Aba("processos", build_processos_params(""), {f: campo for f, campo in FILTROS.items() if f != "meio"})
+    conferido = functools.cache(lambda: filtros | conferir_filtros(filtros, aba, request_fn, catalogos))
     return baixar_paginas_pedidas(
         paginas,
-        lambda pagina: baixar_pagina(request_fn, build_processos_params(pesquisa, pagina, **filtros), "processos"),
+        lambda pagina: baixar_pagina(request_fn, build_processos_params(pesquisa, pagina, **conferido()), "processos"),
         processos_contagem,
         OpcoesDoLaco(
             tribunal="STM",

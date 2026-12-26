@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import difflib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Generic, TypeVar
 
@@ -20,6 +20,10 @@ _V = TypeVar("_V")
 #: Remissão à regra, para a ``Field(description=...)`` do filtro que passa por :class:`Opcoes` (a página de filtros
 #: fica na raiz de ``docs/``, ao lado de ``api-conventions.md``).
 PELO_NOME_DA_OPCAO = "[pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao)"
+
+#: O limite declarado na ``Field(description=...)`` do filtro que vai ao portal como foi escrito, sem lista em que o
+#: conferir. ``tests/test_filtros_pelo_nome_gates.py`` cobra um dos dois em todo filtro de texto.
+SEM_CONFERENCIA = "[sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome)"
 
 #: Quantos nomes parecidos a mensagem do nome desconhecido sugere.
 SUGESTOES = 5
@@ -105,6 +109,12 @@ class Opcoes(Generic[_V]):
             quando o valor não está na lista).
         com_valor: As mensagens mostram o valor ao lado do nome, quando ele
             também vale como entrada (o ID do Sistema Interamericano do TRF3).
+        completa: ``False`` quando o portal também filtra por nomes que não
+            estão na lista (as facetas do TJES param em 100 nomes): o nome fora
+            dela não é erro, e :meth:`grafias` diz o que dela mandar junto.
+        ignora_espaco: As opções que só diferem por espaço sobrando não são
+            ambíguas em :meth:`valor`: vale a sem ele. Quem liga avisa das
+            demais (:meth:`com_outro_espaco`), que trazem outros documentos.
     """
 
     opcoes: list[Opcao[_V]]
@@ -115,6 +125,8 @@ class Opcoes(Generic[_V]):
     por_trecho: bool = False
     dica: str = ""
     com_valor: bool = False
+    completa: bool = True
+    ignora_espaco: bool = False
     _por_nome: dict[str, list[Opcao[_V]]] = field(init=False, repr=False, default_factory=dict)
     _por_atalho: dict[str, list[Opcao[_V]]] = field(init=False, repr=False, default_factory=dict)
 
@@ -168,6 +180,27 @@ class Opcoes(Generic[_V]):
         candidatas = self._candidatas(nome)
         return self._uma(nome, candidatas) if candidatas else None
 
+    def grafias(self, nome: str) -> list[_V]:
+        """Os valores de toda opção que casa com ``nome``, ou só o da que o escreve exatamente assim; vazia sem nenhuma.
+
+        Para a lista que não é ``completa`` e o portal que aceita vários nomes: a ambiguidade não recusa ``nome``,
+        que pode ser uma grafia válida que a lista não traz.
+        """
+        candidatas = self._candidatas(nome)
+        return [op.valor for op in candidatas if op.nome == nome] or [op.valor for op in candidatas]
+
+    def com_outro_espaco(self, nome: str) -> list[str]:
+        """Os nomes da lista que só diferem de ``nome`` por espaço sobrando (o ``"X "`` ao lado do ``"X"`` do STM)."""
+        return [op.nome for op in self.opcoes if op.nome != nome and op.nome.split() == nome.split()]
+
+    def aviso_de_busca_vazia(self, nome: str) -> str:
+        """O aviso da busca que deu zero com ``nome`` fora de uma lista que não é ``completa``."""
+        return (
+            f"{self.rotulo}: a busca não trouxe nada, e {self.filtro} {nome!r} não está {self.onde}, que não tem "
+            "todos os nomes: ele foi ao portal como veio, e pode não existir. "
+            f"Os nomes mais parecidos: {self._parecidos(nome) or '(nenhum)'}."
+        )
+
     def _candidatas(self, nome: str) -> list[Opcao[_V]]:
         chave = self.chave(nome)
         if pelo_nome := self._por_nome.get(chave):
@@ -212,6 +245,8 @@ class Opcoes(Generic[_V]):
         if all(op.valor == candidatas[0].valor for op in candidatas):
             return candidatas[0].valor
         exatas = [op for op in candidatas if op.nome == nome]
+        if self.ignora_espaco and not exatas and len({tuple(op.nome.split()) for op in candidatas}) == 1:
+            exatas = [op for op in candidatas if op.nome == " ".join(op.nome.split())]
         if exatas and all(op.valor == exatas[0].valor for op in exatas):
             return exatas[0].valor
         raise self._ambiguo(nome, candidatas)
@@ -245,11 +280,29 @@ class CatalogosLidos:
 
     def __init__(self) -> None:
         """Começa sem nenhuma lista lida."""
-        self._lidas: dict[str, Opcoes] = {}
+        self._lidas: dict[str | tuple[str, str], Opcoes] = {}
 
     def ler(self, chave: str, ler: Callable[[], Opcoes[_V]]) -> Opcoes[_V]:
         """A lista guardada em ``chave``; na primeira vez, a que ``ler()`` devolve, guardada com a dica dela."""
         if chave not in self._lidas:
-            opcoes = ler()
-            self._lidas[chave] = dataclasses.replace(opcoes, dica=f"{opcoes.dica} {_DICA_DA_LISTA_GUARDADA}".strip())
+            self._guardar(chave, ler())
         return self._lidas[chave]
+
+    def ler_do_conjunto(self, conjunto: str, filtro: str, ler: Callable[[], Mapping[str, Opcoes]]) -> Opcoes:
+        """A lista de ``filtro`` no ``conjunto`` que o portal manda numa resposta só.
+
+        Na primeira vez, ``ler()`` devolve as listas de todos os filtros, e todas ficam guardadas: a busca seguinte
+        com outro filtro do conjunto não a pede de novo. A que vier vazia não fica guardada, e só interessa a quem a
+        pediu: a de outro filtro não derruba a busca.
+        """
+        if (conjunto, filtro) not in self._lidas:
+            listas = ler()
+            for nome, opcoes in listas.items():
+                if opcoes.opcoes:
+                    self._guardar((conjunto, nome), opcoes)
+            if not listas[filtro].opcoes:
+                return listas[filtro]
+        return self._lidas[conjunto, filtro]
+
+    def _guardar(self, chave: str | tuple[str, str], opcoes: Opcoes) -> None:
+        self._lidas[chave] = dataclasses.replace(opcoes, dica=f"{opcoes.dica} {_DICA_DA_LISTA_GUARDADA}".strip())

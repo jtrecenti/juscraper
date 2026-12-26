@@ -9,6 +9,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.common.texto import normalizar_texto
 from tests._helpers import load_sample
+from tests._listas_de_opcoes import registrar_listas
 from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES, _add_page
 
 
@@ -164,6 +165,7 @@ def test_cjsg_colunas_de_nome_saem_sem_espaco_nas_pontas(  # noqa: PLR0913 - um 
 ):
     """O nome guardado com e sem espaço nas pontas sai numa grafia só, e nenhuma coluna de nome traz o espaço."""
     mocker.patch("time.sleep")
+    registrar_listas("tjes")
     _add_page(pesquisa, 1, sample_path, core=core, tamanho_pagina=tamanho_pagina, **{filtro: valor})
     documentos = json.loads(load_sample("tjes", sample_path))["docs"]
     # O sample traz o nome com espaço, senão o teste não confere nada.

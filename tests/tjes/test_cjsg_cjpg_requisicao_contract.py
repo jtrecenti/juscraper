@@ -31,7 +31,7 @@ def _bruto(caminho: str) -> dict:
 def test_q_so_com_filtros_junta_por_and():
     inp = InputCJSGTJES(pesquisa="", relator="Fulano", orgao_julgador="Primeira Câmara Cível")
 
-    assert _q(inp, "pje2g") == (
+    assert _q(inp, "pje2g", {}) == (
         'magistrado:("Fulano" OR "Fulano " OR " Fulano" OR " Fulano ")^=0 AND '
         'orgao_julgador:("Primeira Câmara Cível" OR "Primeira Câmara Cível " OR " Primeira Câmara Cível" '
         'OR " Primeira Câmara Cível ")^=0'
@@ -39,7 +39,7 @@ def test_q_so_com_filtros_junta_por_and():
 
 
 def test_q_sem_termo_nem_filtro_busca_tudo():
-    assert _q(InputCJSGTJES(pesquisa=""), "pje2g") == "*"
+    assert _q(InputCJSGTJES(pesquisa=""), "pje2g", {}) == "*"
 
 
 @pytest.mark.parametrize(
@@ -48,7 +48,7 @@ def test_q_sem_termo_nem_filtro_busca_tudo():
     ids=["so_inicio", "so_fim"],
 )
 def test_q_com_uma_data_so_poe_o_termo_entre_parenteses(datas):
-    assert _q(InputCJSGTJES(pesquisa="dano moral", **datas), "pje2g") == "(dano moral)"
+    assert _q(InputCJSGTJES(pesquisa="dano moral", **datas), "pje2g", {}) == "(dano moral)"
 
 
 # --- parse ---

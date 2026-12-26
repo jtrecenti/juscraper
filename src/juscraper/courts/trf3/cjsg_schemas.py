@@ -11,6 +11,7 @@ from typing import Annotated, ClassVar, Literal, Self
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
 from ...common.avisos import avisar
+from ...common.opcoes import PELO_NOME_DA_OPCAO, SEM_CONFERENCIA
 from ...common.texto import chave_de_comparacao
 from ...schemas import (
     InteiroPositivo,
@@ -107,18 +108,19 @@ class InputCJSGTRF3(SearchBase, InstanciasMixin, UmaDataSoMixin, RetomadaMixin):
     relator: str | None = Field(
         default=None,
         description=(
-            "Nome do relator ou do relator para o acórdão, como no formulário (``NERY JUNIOR``); "
-            "o portal casa nomes parciais."
+            "Nome do relator ou do relator para o acórdão, como no formulário (``NERY JUNIOR``), "
+            f"{SEM_CONFERENCIA}: o portal casa nomes parciais."
         ),
     )
     classe: str | None = Field(
-        default=None, description="Classe como no formulário, com a sigla (``AI - AGRAVO DE INSTRUMENTO``).",
+        default=None,
+        description=f"Classe como no formulário, com a sigla (``AI - AGRAVO DE INSTRUMENTO``), {SEM_CONFERENCIA}.",
     )
     orgao_julgador: str | None = Field(
         default=None,
         description=(
-            "Rótulo da opção (``3ª Turma``) ou nome indexado (``TERCEIRA TURMA``), sem diferença de "
-            "acento, caixa e espaços; o valor da coluna ``orgao_julgador`` do resultado também serve. "
+            f"Rótulo da opção (``3ª Turma``) ou nome indexado (``TERCEIRA TURMA``), {PELO_NOME_DA_OPCAO}; "
+            "o valor da coluna ``orgao_julgador`` do resultado também serve. "
             "A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados "
             "com qualquer dos dois. O nome diz a instância, e a busca só vai a ela. Rótulo de mais de uma opção "
             "(``5ª Turma`` nos acórdãos) levanta "

@@ -1,10 +1,13 @@
 """Baixa o HTML da pesquisa de jurisprudência do TJPI."""
+import functools
 import re
 from urllib.parse import parse_qs, urlparse
 
+from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
@@ -23,6 +26,31 @@ from .schemas import InputCJSGTJPI
 PORTAL = "https://jurisprudencia.tjpi.jus.br"
 BASE_URL = f"{PORTAL}/jurisprudences/search"
 RESULTS_PER_PAGE = 25
+#: Os filtros pelo nome, com o mesmo nome no ``select`` do formulário.
+FILTROS_PELO_NOME = ("relator", "classe", "orgao")
+#: O termo da busca que só serve para ler o formulário: a página inicial não o traz, e a de uma busca sem resultado
+#: é a menor que o traz (26 KB).
+TERMO_DO_CATALOGO = "juscraper_lista_de_opcoes"
+
+
+def _ler_catalogo(request_fn: RequestFn) -> dict[str, Opcoes[str]]:
+    """As listas de opções do formulário, que vêm em toda página de busca.
+
+    Medido em 26/12/2026: as listas seguem o índice. As três classes que saíram delas desde a captura anterior dão
+    zero, e todo relator, classe e órgão dos samples está nelas.
+    """
+    resp = request_fn("GET", BASE_URL, params={"q": TERMO_DO_CATALOGO}, perfil="cjsg")
+    resp.encoding = "utf-8"
+    doc = parse_html(resp.text)
+    return {
+        filtro: opcoes_do_portal(
+            [opcao.get("value") or "" for opcao in css_select(doc, f'select[name="{filtro}"] option')],
+            rotulo="TJPI cjsg",
+            filtro=filtro,
+            onde="na lista do formulário",
+        )
+        for filtro in FILTROS_PELO_NOME
+    }
 
 
 def build_cjsg_params(inp: InputCJSGTJPI, page: int = 1) -> dict:
@@ -157,7 +185,12 @@ def _contagem(html: str) -> Contagem:
 
 
 def cjsg_download_manager(
-    inp: InputCJSGTJPI, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
+    inp: InputCJSGTJPI,
+    *,
+    request_fn: RequestFn,
+    sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list:
     """Baixa o HTML da busca, uma string por página.
 
@@ -171,19 +204,32 @@ def cjsg_download_manager(
         sleep_time: Intervalo mínimo, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
+        catalogos: As listas de opções já lidas pela instância do raspador; com ``None``, são lidas nesta busca.
 
     Raises:
-        ValueError: A menor página pedida não permite fixar o total de páginas
+        ValueError: ``relator``, ``classe`` ou ``orgao`` fora da lista do formulário, antes da busca, ou a
+            menor página pedida não permite fixar o total de páginas
             (:func:`_contagem`).
         PaginaInesperadaError: Página dentro do total sem a contagem, sem
             jurisprudência ou repetindo as de outra.
     """
-    intervalo = IntervaloEntrePedidos()  # o do laço, que separa também a página 1 pedida só para o total
+    intervalo = IntervaloEntrePedidos()  # o do laço, que separa também a lista e a página 1 pedida só para o total
+    request_fn = intervalo.em_cada(sleep_time, request_fn)
+
+    @functools.cache
+    def _conferido() -> InputCJSGTJPI:
+        # A lista é lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+        lidas = catalogos or CatalogosLidos()
+        nomes = conferir_nomes(
+            {filtro: getattr(inp, filtro) for filtro in FILTROS_PELO_NOME},
+            lambda filtro: ler_lista(lidas, "formulário", filtro, lambda: _ler_catalogo(request_fn)),
+        ).nomes
+        # O filtro em branco fica fora de ``nomes``, e da busca.
+        return inp.model_copy(update={f: nomes[f][0] if f in nomes else None for f in FILTROS_PELO_NOME})
 
     def _get_page(pagina_1based: int) -> str:
-        params = build_cjsg_params(inp, page=pagina_1based)
-        with intervalo.pedido(sleep_time):
-            resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
+        params = build_cjsg_params(_conferido(), page=pagina_1based)
+        resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
         resp.encoding = "utf-8"
         return resp.text
 

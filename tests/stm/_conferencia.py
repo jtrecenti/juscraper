@@ -84,6 +84,8 @@ CASOS: tuple[CasoDeConferencia, ...] = (
 
 # Busca de processos (``listar_processos``): o mesmo contador e o mesmo aviso
 # de busca vazia, com páginas de 200 processos.
+#: O menu "Filtrar por", pedido antes da busca para conferir o ``orgao``.
+_MENU_DOS_PROCESSOS = texto_do_sample("stm", "processos/opcoes.html")
 _AER_FISICO: dict[str, Any] = {"orgao": "1ª AUDITORIA(AER) DA 1ª CJM", "meio": "FÍSICO"}
 CASOS += (
     CasoDeConferencia(
@@ -99,7 +101,9 @@ CASOS += (
         lambda pagina_2: processos_download_manager(
             "",
             selecao_de_paginas([1, 2]),
-            request_fn=responder(texto_do_sample("stm", "processos/results_normal_page_01.html")(), pagina_2),
+            request_fn=responder(
+                _MENU_DOS_PROCESSOS(), texto_do_sample("stm", "processos/results_normal_page_01.html")(), pagina_2
+            ),
             sleep_time=0,
             **_AER_FISICO,
         ),
@@ -109,7 +113,11 @@ CASOS += (
         texto_do_sample("stm", "processos/results_normal_page_01.html"),
         trocar_o_ultimo('<div class="row-title">Capa do Processo</div>', '<div class="row-title">Outra</div>'),
         lambda pagina_1: processos_download_manager(
-            "", selecao_de_paginas([1]), request_fn=responder(pagina_1), sleep_time=0, **_AER_FISICO
+            "",
+            selecao_de_paginas([1]),
+            request_fn=responder(_MENU_DOS_PROCESSOS(), pagina_1),
+            sleep_time=0,
+            **_AER_FISICO,
         ),
         pagina_cheia=True,
     ),
