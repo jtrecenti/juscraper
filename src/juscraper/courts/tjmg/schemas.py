@@ -83,7 +83,9 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     order_by: Literal[0, 1, 2, "0", "1", "2"] = Field(
         default=2, description="``2`` data de julgamento, ``1`` data de publicação, ``0`` precisão."
     )
-    tamanho_pagina: Literal[10, 20, 50] = 10
+    tamanho_pagina: Literal[10, 20, 50] = Field(
+        default=50, description="``50``, o máximo do formulário, pede menos páginas, e menos captchas."
+    )
     orgao_julgador: NomeOuLista = Field(
         default=None,
         description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um. "
@@ -176,7 +178,7 @@ class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):
         default="todas", description="``todas`` as palavras, ``qualquer`` uma delas ou a ``frase`` exata."
     )
     tamanho_pagina: Literal[10, 20, 50] = Field(
-        default=10, description="``50`` pede menos páginas, e menos captchas, numa busca grande."
+        default=50, description="``50``, o máximo do formulário, pede menos páginas, e menos captchas."
     )
     comarca: UmNome = Field(default=None, description="Nome como no formulário, como ``Uberlândia``.")
     orgao_julgador: UmNome = Field(

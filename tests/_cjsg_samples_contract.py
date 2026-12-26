@@ -25,6 +25,7 @@ from tests.tjdft._cjsg_contract import _add_page as pagina_tjdft
 from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJES
 from tests.tjes._cjsg_contract import _add_page as pagina_tjes
 from tests.tjmg._cjsg_contract import _add_search as busca_tjmg
+from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES as TAMANHO_TJMG
 from tests.tjmg._helpers import add_sessao
 from tests.tjpa._cjsg_contract import _add_page as pagina_tjpa
 from tests.tjpb._cjsg_contract import _add_post as pagina_tjpb
@@ -146,6 +147,7 @@ PORTAIS: dict[str, Portal] = {
         (20, 10),
         unica="homicidio qualificado dolo eventual",
         inicio=_inicio_tjmg,
+        argumentos={"tamanho_pagina": TAMANHO_TJMG},
         extensao="html",
     ),
     "tjpa": Portal(

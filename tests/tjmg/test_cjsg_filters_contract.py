@@ -24,7 +24,7 @@ import juscraper as jus
 from juscraper.courts.tjmg.download import _build_params, _listas
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import chamadas_para, load_sample_bytes, query_param_subset_matcher, trocar, url_enviada
-from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import FORM_URL, SEARCH_URL, TAMANHO_DOS_SAMPLES, add_captcha, add_dwr, add_form
 
 
 def _add_search(expected_query_subset: dict[str, str]):
@@ -103,6 +103,7 @@ def test_filtros_de_selecao_vao_nas_listas_do_formulario(mocker):
         classe="Apelação Cível",
         assunto="ADMINISTRATIVO E OUTRAS MATÉRIAS DE PÚBLICO > Responsabilidade da Administração > "
         "Indenização por Dano Moral",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
 
     enviados = _busca_enviada()
@@ -127,7 +128,9 @@ def test_nome_com_duas_opcoes_no_formulario_leva_as_duas(mocker):
     add_dwr()
     _add_search({"palavras": "dano moral"})
 
-    jus.scraper("tjmg").cjsg("dano moral", paginas=1, classe="Arg Inconstitucionalidade")
+    jus.scraper("tjmg").cjsg(
+        "dano moral", paginas=1, classe="Arg Inconstitucionalidade", tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )
 
     assert sorted(_busca_enviada()["listaClasse"]) == ["232", "254"]
 
@@ -162,7 +165,7 @@ def test_relator_sem_o_sufixo_do_jd_leva_tambem_o_convocado(mocker, relator, cod
     add_dwr()
     _add_search({"palavras": "dano moral"})
 
-    jus.scraper("tjmg").cjsg("dano moral", paginas=1, relator=relator)
+    jus.scraper("tjmg").cjsg("dano moral", paginas=1, relator=relator, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert _busca_enviada()["listaRelator"] == codigos
 
@@ -182,7 +185,7 @@ def test_nome_fora_do_formulario_levanta_antes_do_captcha(mocker, filtro, valor,
     add_form()
 
     with pytest.raises(ValueError, match=mensagem):
-        jus.scraper("tjmg").cjsg("dano moral", paginas=1, **{filtro: valor})
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1, **{filtro: valor}, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(responses.calls) == 1
 
@@ -204,7 +207,10 @@ def test_busca_categorizada_com_classe_segue_as_classes_do_link():
         "&amp;excluirRepetitivos=true&linhasPorPagina=10",
         "&amp;listaClasse=8&amp;listaClasse=600&amp;excluirRepetitivos=true&linhasPorPagina=10",
     )
-    inp = InputCJSGTJMG(pesquisa="usucapiao", data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/12/2025")
+    inp = InputCJSGTJMG(
+        pesquisa="usucapiao", data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/12/2025",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+    )
 
     listas = _listas(html, _build_params(inp, 1, 1, {"listaClasse": ["8", "600"]}))
 

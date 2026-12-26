@@ -40,7 +40,7 @@ from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.parse import cjsg_parse
 from tests._helpers import load_sample_bytes, query_param_subset_matcher, timeout_enviado, urls_enviadas
 from tests.tjmg._cjsg_contract import _add_search
-from tests.tjmg._helpers import FALHAS_DE_REDE, IMAGEM_URL, SEARCH_URL, add_captcha, add_dwr
+from tests.tjmg._helpers import FALHAS_DE_REDE, IMAGEM_URL, SEARCH_URL, TAMANHO_DOS_SAMPLES, add_captcha, add_dwr
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -53,7 +53,9 @@ def test_cjsg_no_results_sem_a_pagina_1_pedida_nao_avisa_pagina_fora(mocker, cap
     _add_search("cjsg/no_results.html", {"numeroRegistro": "1"})
 
     with caplog.at_level("WARNING", logger="juscraper.tjmg"):
-        df = jus.scraper("tjmg").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=[2, 3])
+        df = jus.scraper("tjmg").cjsg(
+            "juscraper_probe_zero_hits_xyzqwe", paginas=[2, 3], tamanho_pagina=TAMANHO_DOS_SAMPLES
+        )
 
     assert df.empty
     assert "fora do intervalo" not in caplog.text
@@ -77,7 +79,7 @@ def test_cjsg_revalida_captcha_quando_sessao_expira(mocker):
     add_dwr()
     _add_search("cjsg/results_normal_page_02.html", {"numeroRegistro": "11"})
 
-    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df["processo"].nunique() > 10
     assert sum("isCaptchaValid" in url for url in urls_enviadas()) == 2
@@ -104,7 +106,7 @@ def test_cjsg_401_que_persiste_apos_revalidar_guarda_as_paginas_baixadas(mocker)
         )
 
     with pytest.raises(ColetaParcialError) as erro:
-        jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+        jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(erro.value.__cause__, requests.HTTPError)
     assert not isinstance(erro.value.__cause__, CredencialRecusadaError)
@@ -129,7 +131,7 @@ def test_cjsg_retenta_falha_de_rede_na_paginacao(mocker, falha):
     )
     _add_search("cjsg/results_normal_page_02.html", {"numeroRegistro": "11"})
 
-    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df["processo"].nunique() > 10
     assert sum("numeroRegistro=11" in url for url in urls_enviadas()) == 2
@@ -146,7 +148,7 @@ def test_cjsg_retenta_falha_de_rede_no_captcha(mocker, falha):
     add_dwr()
     _add_search("cjsg/single_page.html", {"numeroRegistro": "1"})
 
-    df = jus.scraper("tjmg").cjsg("homicidio qualificado dolo eventual", paginas=1)
+    df = jus.scraper("tjmg").cjsg("homicidio qualificado dolo eventual", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) > 0
 
@@ -160,7 +162,7 @@ def test_cjsg_falha_de_rede_persistente_sobe_a_excecao_original(mocker):
         responses.add(responses.GET, IMAGEM_URL, body=requests.ConnectionError("reset"))
 
     with pytest.raises(requests.ConnectionError, match="reset"):
-        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 def _falha_persistente_na_pagina(numero_registro: str) -> None:
@@ -208,7 +210,7 @@ def test_cjsg_falha_persistente_sem_pagina_baixada_sobe_a_excecao_original(mocke
     _falha_persistente_na_pagina("11")
 
     with pytest.raises(requests.ConnectionError, match="reset"):
-        jus.scraper("tjmg").cjsg("dano moral", paginas=[2, 3])
+        jus.scraper("tjmg").cjsg("dano moral", paginas=[2, 3], tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -227,6 +229,6 @@ def test_cjsg_timeout_vem_do_perfil(mocker, politica, timeout):
     add_dwr()
     _add_search("cjsg/single_page.html", {"numeroRegistro": "1"})
 
-    jus.scraper("tjmg", politica=politica).cjsg("homicidio", paginas=1)
+    jus.scraper("tjmg", politica=politica).cjsg("homicidio", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert [timeout_enviado(c.request) for c in responses.calls] == [timeout] * 3
