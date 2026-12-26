@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
 
 from juscraper.common.avisos import avisar, listar_com_resto
-from juscraper.common.cnj import clean_cnj, cnj_formatado, numero_de_processo_valido, tribunais_do_cnj
+from juscraper.common.cnj import clean_cnj, cnj_formatado, format_cnj, numero_de_processo_valido, tribunais_do_cnj
 from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.sob_demanda import pd
 from juscraper.core.download import gravar_arquivo
@@ -134,7 +134,7 @@ def consultar_em_varios(
     """
     roteamento = rotear(fabrica, metodo, processos)
     try:
-        _recusar_parametros_que_faltam(roteamento.rotulo, metodo, roteamento.raspadores, parametros)
+        _recusar_parametros_que_faltam(roteamento, parametros)
     except ValueError:
         for raspador in roteamento.raspadores.values():
             fechar(raspador)
@@ -198,6 +198,7 @@ def _coletar_e_juntar(
     for sigla, _, erro in falhas:
         roteamento.falhas[sigla] = motivo_falha_ou_inesperada(causa_original(erro))
     _avisar_sem_pedido(roteamento, onde_saem)
+    _avisar_do_repasse(roteamento, primeiros, repassados)
     if not falhas:
         return juntar_resultados(roteamento, resultados)
 
@@ -229,7 +230,7 @@ def _coletar_lotes(
                 roteamento.falhas[sigla] = motivo
                 break
             resultados.append((sigla, resultado))
-        # No repasse, o aviso de procurar antes no outro tribunal não vale: ele já respondeu que não tem.
+        # No repasse, o aviso é o de ``_avisar_do_repasse``: o outro tribunal já foi consultado.
         sem_o_aviso = warnings.catch_warnings(action="ignore", category=ProcessoEmOutroTribunalWarning)
         with intervalo.pedido(sleep_time), sem_o_aviso if subpasta != sigla else nullcontext():
             resultado = coletar(cnjs, subpasta)
@@ -267,6 +268,19 @@ def _repassar_nao_encontrados(roteamento: Roteamento, resultados: Sequence[Resul
                 pedido.tribunal = pedido.repasse
                 repassados.setdefault(pedido.tribunal, []).append(pedido.cnj)
     return repassados
+
+
+def _avisar_do_repasse(roteamento: Roteamento, primeiros: list[str], repassados: dict[str, list[str]]) -> None:
+    """Avisa dos números que vieram do segundo tribunal: o primeiro também não mostra o que está sob sigilo."""
+    for sigla, cnjs in repassados.items():
+        numeros = [format_cnj(cnj) for cnj in cnjs]
+        primeiro = " ou ".join(primeiros)
+        avisar(
+            f"{roteamento.rotulo}: {len(numeros)} número(s) que o {primeiro} não mostrou foram procurados no {sigla}: "
+            f"{listar_com_resto(numeros[:3], len(numeros))}. Se o processo estiver sob sigilo no {primeiro}, o que o "
+            f"{sigla} traz pode ser uma cópia sem o andamento atual.",
+            ProcessoEmOutroTribunalWarning,
+        )
 
 
 def _nao_encontrados(roteamento: Roteamento, sigla: str, resultado: object) -> set[object]:
@@ -355,17 +369,26 @@ def _abrir_raspador(fabrica: Callable[[str], Any], metodo: Metodo, sigla: str, r
     fechar(raspador)
 
 
-def _recusar_parametros_que_faltam(
-    rotulo: str, metodo: Metodo, raspadores: dict[str, Any], parametros: dict[str, object]
-) -> None:
-    """``ValueError`` com os tribunais cujo ``metodo`` não tem algum dos ``parametros``, antes de qualquer pedido."""
-    aceitos = {sigla: inspect.signature(getattr(raspador, metodo)).parameters for sigla, raspador in raspadores.items()}
+def _recusar_parametros_que_faltam(roteamento: Roteamento, parametros: dict[str, object]) -> None:
+    """``ValueError`` com os tribunais cujo método não tem algum dos ``parametros``, antes de qualquer pedido."""
+    metodo = roteamento.metodo
+    aceitos = {
+        sigla: inspect.signature(getattr(raspador, metodo)).parameters
+        for sigla, raspador in roteamento.raspadores.items()
+    }
     siglas, descricao = faltas(parametros, aceitos)
-    if siglas:
-        raise ValueError(
-            f"{rotulo}: parâmetro que o {metodo} de algum tribunal da lista não tem: {descricao}. "
-            "Tire o parâmetro ou os números desses tribunais; nenhum pedido foi feito."
-        )
+    if not siglas:
+        return
+    # O número diz outro tribunal: sem isto, quem procurasse na lista os do TRF6 não os acharia.
+    desviados = [p for p in roteamento.pedidos if p.repasse and p.tribunal in siglas]
+    dica = "".join(
+        f" {p.numero} vai antes ao {p.tribunal}: para o parâmetro, use jus.scraper(\"{str(p.repasse).lower()}\")."
+        for p in desviados[:3]
+    )
+    raise ValueError(
+        f"{roteamento.rotulo}: parâmetro que o {metodo} de algum tribunal da lista não tem: {descricao}. "
+        f"Tire o parâmetro ou os números desses tribunais; nenhum pedido foi feito.{dica}"
+    )
 
 
 def _avisar_sem_pedido(roteamento: Roteamento, onde_saem: str) -> None:

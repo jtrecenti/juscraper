@@ -1,6 +1,7 @@
 """Os números da Justiça Federal de Minas do tempo do TRF1 (``4.01.38xx``), que foram quase todos ao TRF6 (#1470)."""
 from __future__ import annotations
 
+import re
 import warnings
 from collections.abc import Iterator
 from typing import Any
@@ -11,14 +12,18 @@ import requests
 
 import juscraper as jus
 from juscraper.common.cnj import clean_cnj, format_cnj, tribunais_do_cnj, tribunal_do_cnj
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, ProcessoEmOutroTribunalWarning
 from juscraper.courts.trf1.exceptions import ProcessosDeMinasNoTRF6Warning
 from juscraper.courts.trf6.client import TRF6Scraper
 from juscraper.utils.consulta_padrao import padronizar_pje
 from juscraper.utils.vinculos import linha_sem_informacao, tabela_de_vinculos
 from tests._helpers import falsificar_metodo
 
-pytestmark = pytest.mark.usefixtures("pausas")
+pytestmark = [
+    pytest.mark.usefixtures("pausas"),
+    # O aviso do repasse sai em quase todo teste daqui; o texto dele tem o seu.
+    pytest.mark.filterwarnings("ignore::juscraper.core.exceptions.ProcessoEmOutroTribunalWarning"),
+]
 
 NO_TRF6 = "0000963-15.2016.4.01.3805"
 SO_NO_TRF1 = "1008714-38.2022.4.01.3801"
@@ -97,15 +102,21 @@ def test_cpopg_sem_ausente_no_trf6_nao_pede_nada_ao_trf1(mocker) -> None:
     mocks["trf1"].assert_not_called()
 
 
-def test_repasse_cala_o_aviso_do_trf1_porque_o_trf6_ja_foi_consultado(mocker) -> None:
+def test_repasse_troca_o_aviso_do_trf1_pelo_de_copia_parada(mocker) -> None:
     def trf1_que_avisa(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
         warnings.warn("consulte antes o TRF6", ProcessosDeMinasNoTRF6Warning, stacklevel=1)
         return _tabela(cnjs)
 
     falsificar_metodo(mocker, "cpopg", {"trf1": trf1_que_avisa, "trf6": _trf6})
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with pytest.warns(ProcessoEmOutroTribunalWarning) as avisos:
         assert jus.cpopg(SO_NO_TRF1)["processos"]["tribunal"].tolist() == ["TRF1"]
+    (aviso,) = avisos
+    assert f"1 número(s) que o TRF6 não mostrou foram procurados no TRF1: {SO_NO_TRF1}" in str(aviso.message)
+
+
+def test_download_pecas_recusado_diz_que_o_numero_vai_ao_trf6(tmp_path) -> None:
+    with pytest.raises(ValueError, match=rf'{re.escape(NO_TRF6)} vai antes ao TRF6.*jus\.scraper\("trf1"\)'):
+        jus.cpopg(NO_TRF6, download_pecas=True, diretorio=tmp_path)
 
 
 def test_pausa_entre_os_numeros_do_trf1_e_os_do_repasse(mocker, pausas) -> None:
