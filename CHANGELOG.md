@@ -134,6 +134,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- DataJud `listar_processos`: sem `paginas`, a coleta que passa de 100 pedidos num tribunal emite um `UserWarning` com o total de processos e o número de pedidos, que antes só saíam no log (#1451). O TJSP sem filtro, por exemplo, tem 71,9 milhões de processos, ou 14.380 pedidos. A documentação passa a dizer que os processos vêm na ordem do identificador interno (tribunal, classe e grau), e que por isso `paginas=1` não serve de amostra, e que o filtro por movimentação só mostra as movimentações com `mostrar_movs=True`. O resultado não muda.
 - **BREAKING:** STF: o padrão deixa de ser as monocráticas, e a contagem separa os tipos (#1448). Quem buscava sem `base` ficava sem os acórdãos, sem aviso: em 26/12/2026, "pejotização" tinha 441 acórdãos e 3.491 monocráticas.
   - `listar_decisoes` sem `base` traz os acórdãos, com o texto inteiro em `inteiro_teor`. Para as monocráticas, como antes, passe `base="decisoes"`.
   - `contar_decisoes` devolve um dicionário com a contagem de cada tipo, num pedido só: `{"acordaos": 441, "decisoes": 3491, "sumulas": 0, "informativos": 0}`. As súmulas não têm classe, nem os informativos, data de publicação: com esses filtros, saem `0`. Não recebe mais `base`, que levanta `TypeError`.
