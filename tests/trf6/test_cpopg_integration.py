@@ -28,7 +28,10 @@ def test_cpopg_lookup_returns_real_data() -> None:
     assert row["processo"] == "1005229-55.2023.4.06.3801"
     assert row["classe"]  # truthy
     assert isinstance(row["movimentacoes"], list)
-    assert row["movimentacoes"]
+    # A página só mostra os 10 últimos eventos; a lista completa vai até a autuação.
+    assert len(row["movimentacoes"]) > 10
+    assert row["movimentacoes"][-1]["evento"] == "1"
+    assert row["motivo_falha"] is None
     # Em cumprimento de sentença desde 2026, os polos vêm como EXEQUENTE/EXECUTADO.
     assert row["polo_ativo"]
     assert row["polo_passivo"]

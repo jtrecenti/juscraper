@@ -18,6 +18,7 @@ from juscraper.common.texto import (
 )
 from juscraper.core.tabelas import (
     coerce_iso_date_columns,
+    colunas_na_ordem,
     juntar_tabelas,
     limpar_textos,
     tabela,
@@ -436,3 +437,12 @@ def test_juntar_tabelas_renumera_o_indice():
 )
 def test_desfazer_mojibake(texto, esperado):
     assert desfazer_mojibake(texto) == esperado
+
+
+def test_colunas_na_ordem_poe_as_presentes_na_frente_e_no_fim():
+    df = pd.DataFrame([{"extra": 1, "motivo": None, "b": 2, "a": 3, "outra": 4}])
+
+    ordenada = colunas_na_ordem(df, ["a", "ausente", "b", "motivo"], ["motivo", "tambem_ausente"])
+
+    assert list(ordenada.columns) == ["a", "b", "extra", "outra", "motivo"]
+    assert ordenada.iloc[0].to_dict() == df.iloc[0].to_dict()

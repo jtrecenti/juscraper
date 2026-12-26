@@ -8,6 +8,7 @@ from juscraper.common.texto import normalizar_texto
 from juscraper.core.tabelas import (
     coerce_iso_date_and_datetime_columns,
     coerce_iso_date_columns,
+    colunas_na_ordem,
 )
 
 DEFAULT_CORE: Final = "pje2g"
@@ -218,11 +219,8 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
             elif core == "legado":
                 linha |= _processo_do_legado(linha["processo"])
             linhas.append(linha)
-    colunas = colunas or _colunas_do_core(core_sem_pagina)
-
-    principais = [coluna for coluna in _ORDEM_COLUNAS if coluna in colunas]
-    extras = [coluna for coluna in colunas if coluna not in _ORDEM_COLUNAS]
-    df = pd.DataFrame(linhas, columns=principais + extras)
+    df = pd.DataFrame(linhas, columns=list(colunas or _colunas_do_core(core_sem_pagina)))
+    df = colunas_na_ordem(df, _ORDEM_COLUNAS)
 
     # ``dt_juntada`` traz a hora; as datas dos cores legados são só a meia-noite de Brasília.
     coerce_iso_date_and_datetime_columns(df, ["dt_juntada"])

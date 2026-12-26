@@ -144,10 +144,7 @@ def _ler_um_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
 
 def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.DataFrame]:
     """As tabelas da pasta passada ao :func:`cpopg_parse_manager`, com as linhas de falha e o aviso delas."""
-    # O download grava em <path>/cpopg/; o cposg, no mesmo download_path, em
-    # <path>/cposg/, com os mesmos nomes de pasta. Só a pasta do cpopg entra.
-    if (root / 'cpopg').is_dir():
-        root = root / 'cpopg'
+    root = pasta_do_grau(root, 'cpopg')
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
     with tqdm(files, desc="Processando documentos") as barra:
         parsed, falhas = ler_arquivos(barra, _tabelas_do_arquivo)
@@ -212,6 +209,16 @@ def ler_arquivos(files: Iterable[Path], ler: Callable[[Path], _T]) -> tuple[list
 
 def _tabelas_do_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
     return cpopg_parse_single(str(arquivo))
+
+
+def pasta_do_grau(raiz: Path, grau: str) -> Path:
+    """A pasta do ``grau`` (``"cpopg"`` ou ``"cposg"``) em ``raiz``, ou a própria ``raiz``, se ela não existe.
+
+    O download de cada grau grava em ``<path>/<grau>/``, com os mesmos nomes no mesmo ``download_path``: havendo a
+    pasta do grau, só ela entra.
+    """
+    do_grau = raiz / grau
+    return do_grau if do_grau.is_dir() else raiz
 
 
 def arquivos_candidatos(root: Path) -> list[Path]:

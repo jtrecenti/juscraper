@@ -26,7 +26,7 @@ from ...common.texto import normalizar_texto, para_ascii
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
+from ...core.tabelas import coerce_br_date_columns, colunas_na_ordem, esvaziar_data_ausente, juntar_tabelas
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -394,17 +394,13 @@ _COLUNAS_CJSG = [
 DATA_AUSENTE = date(1899, 12, 30)
 
 
-def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
-    if not processes:
-        return pd.DataFrame(columns=_COLUNAS_CJSG)
-    colunas_de_data = ["data_julgamento", "data_publicacao"]
-    dataframe = coerce_br_date_columns(
-        esvaziar_data_ausente(pd.DataFrame(processes), colunas_de_data, DATA_AUSENTE), colunas_de_data
+def tabela_de_decisoes(linhas: list[dict], colunas: list[str], colunas_de_data: list[str]) -> pd.DataFrame:
+    """A tabela do cjsg ou do cjpg, com as datas em ``date`` e a :data:`DATA_AUSENTE` vazia; sem linha, ``colunas``."""
+    if not linhas:
+        return pd.DataFrame(columns=colunas)
+    return coerce_br_date_columns(
+        esvaziar_data_ausente(pd.DataFrame(linhas), colunas_de_data, DATA_AUSENTE), colunas_de_data
     )
-    if "ementa" not in dataframe.columns:
-        return dataframe
-    columns = [column for column in dataframe.columns if column != "ementa"]
-    return dataframe[[*columns, "ementa"]]
 
 
 def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
@@ -438,7 +434,8 @@ def _parse_html(content: bytes) -> pd.DataFrame:
         if process is not None:
             processos.append({**process, "tipo_decisao": tipo_decisao})
 
-    return _to_dataframe(processos)
+    tabela = tabela_de_decisoes(processos, _COLUNAS_CJSG, ["data_julgamento", "data_publicacao"])
+    return colunas_na_ordem(tabela, (), ["ementa"])
 
 
 _ARVORE_COLUNAS = ["id", "nome", "id_pai", "nivel", "selecionavel", "caminho"]

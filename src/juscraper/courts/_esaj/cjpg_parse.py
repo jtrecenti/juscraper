@@ -6,15 +6,15 @@ from pathlib import Path
 import pandas as pd
 
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
+from ...core.tabelas import juntar_tabelas
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
-    DATA_AUSENTE,
     _levantar_sem_contagem,
     _raise_page_error,
     contar_pelo_texto,
     ler_arquivo_ou_diretorio,
     paginas_da_busca,
+    tabela_de_decisoes,
 )
 
 _CJPG_PAGE_SIZE = 10
@@ -177,18 +177,13 @@ def _parse_html(texto: str) -> pd.DataFrame:
             tabela_dados = tr_processo.find('.//table')
             if tabela_dados is not None:
                 processos.append(_extrair_dados_processo(tabela_dados))
-    if not processos:
-        if cjpg_n_itens(doc) is None:
-            # Nem resultados nem o aviso de busca vazia: a recusa ("Preencha ao
-            # menos um campo de pesquisa."), o formulário ou outra página de
-            # erro, que o download também levanta.
-            _levantar_sem_contagem(doc, tribunal="eSAJ")
-        return pd.DataFrame(columns=_COLUNAS)
+    if not processos and cjpg_n_itens(doc) is None:
+        # Nem resultados nem o aviso de busca vazia: a recusa ("Preencha ao
+        # menos um campo de pesquisa."), o formulário ou outra página de
+        # erro, que o download também levanta.
+        _levantar_sem_contagem(doc, tribunal="eSAJ")
     # A disponibilização que falta vem como a data do cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`).
-    colunas_de_data = ["data_disponibilizacao"]
-    return coerce_br_date_columns(
-        esvaziar_data_ausente(pd.DataFrame(processos), colunas_de_data, DATA_AUSENTE), colunas_de_data
-    )
+    return tabela_de_decisoes(processos, _COLUNAS, ["data_disponibilizacao"])
 
 
 def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:

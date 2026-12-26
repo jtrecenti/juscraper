@@ -26,7 +26,7 @@ from juscraper.courts.tjgo.download import TurnstileRecusadoError
 from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO
 from tests._helpers import load_sample_bytes, trocar_o_chrome_dos_tokens
 from tests.tjgo._acordao_contract import IDS, PDF, RECUSADO, pedidos, registrar, tabela
-from tests.tjgo._helpers import responder
+from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES, responder
 
 ID, OUTRO, TERCEIRO = IDS
 INDISPONIVEL = load_sample_bytes("tjgo", "inteiro_teor/indisponivel.html")
@@ -188,7 +188,7 @@ def test_lote_para_quando_o_chrome_nao_da_o_token(tmp_path, mocker):
 def test_lote_le_a_saida_do_cjsg_e_espera_sleep_time_entre_os_pedidos(pausas, tmp_path):
     responder("results_normal_page_01.html")
     tjgo = _tjgo(sleep_time=2.0)
-    cjsg = tjgo.cjsg("dano moral", paginas=1).head(3)
+    cjsg = tjgo.cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES).head(3)
     assert tuple(cjsg["id_arquivo"]) == IDS
     responses.reset()
     pausas.clear()

@@ -23,7 +23,7 @@ from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, recusou
 from juscraper.schemas import OutputCJSGBase
 from tests._helpers import corpo_enviado, ler_html, load_sample_bytes, trocar, trocar_o_chrome_dos_tokens, trocar_todas
 from tests.fixtures.capture.tjgo import PESQUISA_DE_UM_RESULTADO
-from tests.tjgo._helpers import formularios, paginas_pedidas, responder, tokens_enviados
+from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES, formularios, paginas_pedidas, responder, tokens_enviados
 
 pytestmark = pytest.mark.usefixtures("pausas", "tokens")
 
@@ -41,7 +41,7 @@ def _sample(nome: str) -> str:
 def test_a_primeira_pagina_leva_o_token_e_a_seguinte_vai_sem_ele(tokens):
     responder(PAGINA_1, PAGINA_2)
 
-    df = jus.scraper("tjgo").cjsg("dano moral", paginas=range(1, 3))
+    df = jus.scraper("tjgo").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 20
     assert set(df.columns) == CJSG_FIELDS
@@ -64,7 +64,7 @@ def test_a_busca_vai_em_iso_8859_1():
     """Em UTF-8, o Projudi leria "usucapião" como "usucapiÃ£o" e buscaria outro termo."""
     responder("single_page.html")
 
-    df = jus.scraper("tjgo").cjsg(PESQUISA_DE_UM_RESULTADO, paginas=1)
+    df = jus.scraper("tjgo").cjsg(PESQUISA_DE_UM_RESULTADO, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 1
     corpo = corpo_enviado(responses.calls[0].request)
@@ -76,7 +76,7 @@ def test_a_busca_vai_em_iso_8859_1():
 def test_caractere_fora_do_iso_8859_1_vai_como_referencia_numerica():
     responder("no_results.html")
 
-    jus.scraper("tjgo").cjsg("dano — moral", paginas=1)
+    jus.scraper("tjgo").cjsg("dano — moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert formularios()[0]["Texto"] == "dano &#8212; moral"
 
@@ -86,7 +86,9 @@ def test_busca_vazia_volta_vazia_sem_aviso():
     """A busca vazia não traz o aviso da recusa: volta o DataFrame vazio, com as colunas, sem ``UserWarning``."""
     responder("no_results.html")
 
-    df = jus.scraper("tjgo").cjsg("juscraper_probe_zero_hits_xyzqwe")  # filterwarnings=error
+    df = jus.scraper("tjgo").cjsg(
+        "juscraper_probe_zero_hits_xyzqwe", tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )  # filterwarnings=error
 
     assert df.empty
     assert set(df.columns) == CJSG_FIELDS
@@ -103,14 +105,14 @@ def test_aviso_do_portal_levanta_e_nao_vira_busca_vazia():
     responder(corpo)
 
     with pytest.raises(BuscaRecusadaError, match=aviso) as erro:
-        jus.scraper("tjgo").cjsg("dano moral", paginas=1)
+        jus.scraper("tjgo").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
     assert erro.value.mensagem_do_portal == aviso
 
 
 @pytest.mark.parametrize("pesquisa", ["", "   "])
 def test_busca_sem_termo_nem_processo_e_recusada_antes_do_chrome(tokens, pesquisa):
     with pytest.raises(ValueError, match="informe ao menos um de: pesquisa, numero_processo"):
-        jus.scraper("tjgo").cjsg(pesquisa)
+        jus.scraper("tjgo").cjsg(pesquisa, tamanho_pagina=TAMANHO_DOS_SAMPLES)
     assert tokens == []
 
 
@@ -118,7 +120,9 @@ def test_busca_sem_termo_nem_processo_e_recusada_antes_do_chrome(tokens, pesquis
 def test_o_numero_do_processo_basta_sem_termo():
     responder("single_page.html")
 
-    jus.scraper("tjgo").cjsg("", numero_processo="5031152-56.2026.8.09.0094", paginas=1)
+    jus.scraper("tjgo").cjsg(
+        "", numero_processo="5031152-56.2026.8.09.0094", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )
 
     assert formularios()[0]["Texto"] == ""
     assert formularios()[0]["ProcessoNumero"] == "5031152-56.2026.8.09.0094"
@@ -134,7 +138,7 @@ def test_a_recusa_se_distingue_da_busca_vazia():
 def test_a_recusa_e_tentada_de_novo_com_outro_token():
     responder("recusada.html", PAGINA_1)
 
-    df = jus.scraper("tjgo").cjsg("dano moral", paginas=1)
+    df = jus.scraper("tjgo").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 10
     assert tokens_enviados() == ["token-1", "token-2"]
@@ -145,7 +149,7 @@ def test_a_recusa_em_todas_as_tentativas_levanta():
     responder("recusada.html")
 
     with pytest.raises(TurnstileRecusadoError, match="recusou o token do Turnstile 3 vezes na página 1"):
-        jus.scraper("tjgo").cjsg("dano moral", paginas=1)
+        jus.scraper("tjgo").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert tokens_enviados() == [f"token-{n}" for n in range(1, TOKENS_POR_RECUSA + 1)]
 
@@ -155,7 +159,7 @@ def test_a_pagina_seguinte_recusada_e_pedida_de_novo_com_token():
     """A sessão que perdeu a autorização (a recusa a desautoriza) volta a ser aberta pela página pedida."""
     responder(PAGINA_1, "recusada.html", PAGINA_2)
 
-    df = jus.scraper("tjgo").cjsg("dano moral", paginas=range(1, 3))
+    df = jus.scraper("tjgo").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 20
     assert tokens_enviados() == ["token-1", "", "token-2"]
@@ -167,7 +171,7 @@ def test_a_pagina_1_incompleta_nao_e_reprovada():
     """O Projudi entrega menos itens que o tamanho da página: "divórcio", 697 resultados, trouxe 8 na página 1."""
     responder("pagina_incompleta.html")
 
-    df = jus.scraper("tjgo").cjsg("divórcio", paginas=1)
+    df = jus.scraper("tjgo").cjsg("divórcio", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 8
 
@@ -182,7 +186,7 @@ def test_falha_do_chrome_levanta_antes_de_pedir_a_busca(mocker):
     trocar_o_chrome_dos_tokens(mocker, sem_token)
 
     with pytest.raises(TokenDoCaptchaError, match="Turnstile do TJGO"):
-        jus.scraper("tjgo").cjsg("dano moral", paginas=1)
+        jus.scraper("tjgo").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert formularios() == []
 
@@ -191,7 +195,7 @@ def test_falha_do_chrome_levanta_antes_de_pedir_a_busca(mocker):
 def test_navegador_informado_vai_ao_gerador_de_tokens(tokens):
     responder(PAGINA_1)
 
-    jus.scraper("tjgo", navegador="/opt/chrome").cjsg("dano moral", paginas=1)
+    jus.scraper("tjgo", navegador="/opt/chrome").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert tokens == ["/opt/chrome"]
 
@@ -210,7 +214,7 @@ def test_pagina_2_reprovada_levanta(pagina_2, mensagem):
     responder(PAGINA_1, pagina_2)
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3))
+        jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     causa = exc_info.value.__cause__
     assert isinstance(causa, PaginaInesperadaError)
@@ -225,7 +229,7 @@ def test_total_sem_nenhuma_decisao_listada_levanta_com_a_saida(pagina):
     responder(*([PAGINA_1] if pagina == 2 else []), "total_sem_lista.html")
 
     with pytest.raises((PaginaInesperadaError, ColetaParcialError)) as exc_info:
-        jus.scraper("tjgo").cjsg("recurso", paginas=range(1, 3))
+        jus.scraper("tjgo").cjsg("recurso", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     erro = exc_info.value.__cause__ if isinstance(exc_info.value, ColetaParcialError) else exc_info.value
     assert isinstance(erro, PaginaInesperadaError)
@@ -243,7 +247,7 @@ def test_resposta_que_nao_e_a_pagina_da_busca_levanta(pagina):
     responder(*([PAGINA_1] if pagina == 2 else []), manutencao)
 
     with pytest.raises((PaginaInesperadaError, ColetaParcialError)) as exc_info:
-        jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3))
+        jus.scraper("tjgo").cjsg_download("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     # Depois da página 1 baixada, a falha vem dentro do ``ColetaParcialError``.
     erro = exc_info.value.__cause__ if isinstance(exc_info.value, ColetaParcialError) else exc_info.value

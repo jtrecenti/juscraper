@@ -9,7 +9,7 @@ import juscraper as jus
 from juscraper.common.cnj import clean_cnj
 from juscraper.schemas import OutputVinculos
 from tests._helpers import linhas_com_none, trocar
-from tests.trf6._mock import POST_URL, busca, buscados, detalhe, form
+from tests.trf6._mock import achou, busca, buscados, detalhe, form
 
 pytestmark = pytest.mark.usefixtures("pausas", "fake_captcha_solver")
 
@@ -23,7 +23,7 @@ NO_SEGUNDO_GRAU = "Relacionado no 2o. grau"
 def _responder(html: str) -> None:
     """Registra o formulário e a busca que responde com ``html``."""
     form()
-    responses.add(responses.POST, POST_URL, body=html.encode("latin-1"))
+    achou(html)
 
 
 def _linhas(tabela: pd.DataFrame, *colunas: str) -> list[list]:
