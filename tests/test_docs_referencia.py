@@ -105,6 +105,41 @@ def test_schemas_publicados_com_todos_os_campos_e_so_eles():
 
 
 @le_o_site
+def test_restricoes_publicadas_sao_os_limites_do_campo():
+    """A lista "Constraints" traz os limites de cada campo, e nada dos validadores internos (``func``, ``recusa``)."""
+    limites = ("ge", "gt", "le", "lt", "multiple_of", "min_length", "max_length")
+    esperadas: dict[str, dict[tuple[str, str], list[str]]] = {}
+    for par in schemas_mapeados():
+        da_sigla = esperadas.setdefault(par.sigla, {})
+        for nome, campo in par.schema.model_fields.items():
+            pares = [(k, getattr(m, k, None)) for m in campo.metadata for k in limites]
+            if restricoes := sorted(f"{k} = {valor}" for k, valor in pares if valor is not None):
+                da_sigla[par.schema.__name__, nome] = restricoes
+    assert any(esperadas.values()), "nenhum schema com limite: o teste não confere nada"
+    for sigla, da_sigla in esperadas.items():
+        pagina = BeautifulSoup((SITE / "reference" / f"{sigla}.html").read_text(encoding="utf-8"), "html.parser")
+        publicadas = {}
+        for entrada in pagina.select("dl.pydantic_field"):
+            if itens := entrada.select('dl.field-list > dt:-soup-contains("Constraints") + dd li'):
+                _, schema, nome = str(entrada.select("dt")[0]["id"]).rsplit(".", 2)
+                publicadas[schema, nome] = sorted(item.get_text().strip() for item in itens)
+        assert publicadas == da_sigla, sigla
+
+
+@le_o_site
+def test_site_sem_endereco_de_memoria():
+    """O endereço de um objeto do Python (``<function f at 0x72e4f67711c0>``) muda a cada build e não diz nada."""
+    assert (SITE / "searchindex.js").is_file(), f"site não gerado em {SITE}"
+    endereco = re.compile(rb".{0,60}0x[0-9a-f]{6,}")
+    achados = {
+        str(arquivo.relative_to(SITE)): trecho.group().decode("utf-8", "replace")
+        for arquivo in sorted(SITE.rglob("*"))
+        if arquivo.is_file() and (trecho := endereco.search(arquivo.read_bytes()))
+    }
+    assert not achados, f"endereço de memória no site (o primeiro de cada arquivo): {achados}"
+
+
+@le_o_site
 def test_filtros_publicados():
     """Cada seção da página de filtros traz os campos do schema, e cada remissão leva a uma seção que existe."""
     pagina = BeautifulSoup((SITE / "filtros.html").read_text(encoding="utf-8"), "html.parser")
