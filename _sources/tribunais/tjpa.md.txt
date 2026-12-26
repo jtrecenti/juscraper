@@ -26,7 +26,7 @@ flowchart LR
 
 | Método | O que faz |
 | --- | --- |
-| {py:meth}`cjsg <juscraper.courts.tjpa.client.TJPAScraper.cjsg>` | Busca jurisprudência no TJPA. |
+| {py:meth}`cjsg <juscraper.courts.tjpa.client.TJPAScraper.cjsg>` | Busca jurisprudência do 2º grau e das turmas recursais no TJPA. |
 
 ## O site que o juscraper consulta
 

@@ -1271,7 +1271,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJSP (eproc)        | Monocrática                                               | Texto inteiro                                         | Coluna `decisao`, em texto                                                                                      | Em 25/12/2026, as do 2º grau paravam em 13/11/2026.                                                                                                    |
 | TJSP (eproc)        | Sentença                                                  | Texto inteiro                                         | Coluna `inteiro_teor` do `cjpg`, em texto                                                                       |                                                                                                                                                        |
 | TJTO                | Acórdão                                                   | Ementa                                                | `baixar_acordaos`, em HTML                                                                                      | 120 s por documento, por causa do bloqueio do portal.                                                                                                  |
-| TJTO                | Monocrática e sentença                                    | Texto inteiro                                         | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto                                                          | Pede `tipo_documento="decisoes"` ou `tipo_documento="sentencas"`.                                                                                      |
+| TJTO                | Monocrática e sentença                                    | Texto inteiro                                         | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto                                                          | No `cjsg`, pede `tipo_documento="decisoes"` ou `"sentencas"`; no `cjpg`, as sentenças são o padrão.                                                    |
 | TRF3                | Acórdão                                                   | Ementa e, nos processos do PJe, texto inteiro         | Coluna `inteiro_teor`, em texto; quando ela vem vazia, `baixar_acordaos` (HTML ou PDF)                          | Vazia em quase todos os julgados até 2016 e em parte dos de 2017 a 2023, em que só vem o resultado, em `decisao`. Até 2002, o PDF é imagem, sem texto. |
 | TRF3                | Monocrática                                               | Texto inteiro                                         | Coluna `inteiro_teor`, em texto                                                                                 |                                                                                                                                                        |
 | Falcão (TST e TRTs) | Acórdão, monocrática, sentença e recurso de revista       | Texto inteiro; ementa, quando há                      | Coluna `inteiro_teor` do `listar_decisoes`, em texto                                                            | Com `colecao="precedentes"`, vêm enunciados, sem essa coluna.                                                                                          |
@@ -4018,9 +4018,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](reference/tjpa.html.md#juscraper.courts.tjpa.client.TJPAScraper.cjsg) | Busca jurisprudência no TJPA. |
+| Método                                                                                              | O que faz                                                       |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| [`cjsg`](reference/tjpa.html.md#juscraper.courts.tjpa.client.TJPAScraper.cjsg) | Busca jurisprudência do 2º grau e das turmas recursais no TJPA. |
 
 ## O site que o juscraper consulta
 
@@ -4097,7 +4097,7 @@ Ementa: DIREITO PENAL E PROCESSUAL PENAL. APELAÇÃO CRIMINAL. ORGANIZAÇÃO CRI
 
 ## Filtros
 
-O raspador do TJPA aceita vários filtros: intervalos de datas, relator, órgão julgador colegiado, classe e assunto.
+O raspador do TJPA aceita vários filtros: intervalos de datas, relator, órgão julgador colegiado, classe e assunto. A busca traz as decisões do tribunal e das turmas recursais, que a coluna `instancia` separa; `turmas_recursais=False` ou `segundo_grau=False` deixa uma das duas de fora.
 
 ```ipython3
 # Filter by judgment date range
@@ -4650,11 +4650,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                    |
-|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg)                       | Busca acórdãos e decisões monocráticas no TJRJ.                              |
-| [`baixar_acordao`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática. |
-| [`baixar_acordaos`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.    |
+| Método                                                                                                                    | O que faz                                                                           |
+|---------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg)                       | Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ. |
+| [`baixar_acordao`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática.        |
+| [`baixar_acordaos`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.           |
 
 ## O site que o juscraper consulta
 
@@ -4689,10 +4689,10 @@ tjrj = jus.scraper('tjrj')
 
 ## Busca básica
 
-Baixa duas páginas de resultados, para conferir que a paginação funciona.
+Baixa duas páginas de resultados da 2ª instância, para conferir que a paginação funciona. Sem `turmas_recursais=False`, a busca traz também as duas primeiras páginas da Turma Recursal, e a coluna `instancia` separa as duas.
 
 ```ipython3
-df = tjrj.cjsg('dano moral', ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
+df = tjrj.cjsg('dano moral', ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), turmas_recursais=False)
 print(df.shape)
 df.head(3)
 ```
@@ -4722,7 +4722,7 @@ AGRAVO DE INSTRUMENTO. DECISÃO PROFERIDA SOB A ÉGIDE DO NOVO CÓDIGO DE PROCES
 `cjsg_download` devolve as respostas JSON brutas do servidor, o que é útil para guardar os dados originais.
 
 ```ipython3
-raw = tjrj.cjsg_download('dano moral', ano_inicio=2024, ano_fim=2024, paginas=1)
+raw = tjrj.cjsg_download('dano moral', ano_inicio=2024, ano_fim=2024, paginas=1, turmas_recursais=False)
 print(type(raw), len(raw))
 print('Total de documentos na base:', raw[0]['TotalDocs'])
 df_raw = tjrj.cjsg_parse(raw)
@@ -5947,13 +5947,13 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                        |
-|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)                       | Busca jurisprudência de 2º grau no TJTO.                                         |
-| [`cjpg`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)                       | Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de `cjsg`. |
-| [`baixar_acordao`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.   |
-| [`baixar_acordaos`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.      |
-| [`cjsg_ementa`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa)         | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.            |
+| Método                                                                                                                    | O que faz                                                                      |
+|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)                       | Busca jurisprudência do 2º grau e das turmas recursais no TJTO.                |
+| [`cjpg`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)                       | Busca sentenças e decisões de 1º grau no TJTO, com as condutas de `cjsg`.      |
+| [`baixar_acordao`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve. |
+| [`baixar_acordaos`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
+| [`cjsg_ementa`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa)         | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.          |
 
 ## O site que o juscraper consulta
 
@@ -5992,20 +5992,20 @@ Busca de jurisprudência do TJTO: o método cjsg_ementa traz também o texto da 
 
 # TJTO: Tribunal de Justiça do Estado do Tocantins
 
-Raspador da busca de jurisprudência do TJTO, de segundo grau (`cjsg`) e de primeiro grau (`cjpg`). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtros e tipos de documento e o download separado da leitura.
+Raspador da busca de jurisprudência do TJTO, de segundo grau e das turmas recursais (`cjsg`) e de primeiro grau (`cjpg`). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtros e tipos de documento e o download separado da leitura.
 
-| Funcionalidade                                 | Situação         |
-|------------------------------------------------|------------------|
-| cjsg (acórdãos, 2º grau)                       | Disponível       |
-| cjsg (decisões monocráticas, 2º grau)          | Disponível       |
-| cjpg (sentenças, 1º grau)                      | Disponível       |
-| cjsg_ementa (ementa de um documento pelo UUID) | Disponível       |
-| cpopg                                          | Não implementado |
-| cposg                                          | Não implementado |
+| Funcionalidade                                           | Situação         |
+|----------------------------------------------------------|------------------|
+| cjsg (acórdãos, 2º grau e turmas recursais)              | Disponível       |
+| cjsg (decisões monocráticas, 2º grau e turmas recursais) | Disponível       |
+| cjpg (sentenças, 1º grau)                                | Disponível       |
+| cjsg_ementa (ementa de um documento pelo UUID)           | Disponível       |
+| cpopg                                                    | Não implementado |
+| cposg                                                    | Não implementado |
 
 O portal de busca fica atrás de um WAF da AWS (um filtro que bloqueia acessos automáticos), que bloqueia um IP depois de cerca de 7 buscas seguidas e o libera de novo depois de 10 minutos ou mais. Cada página é uma busca; por isso, este notebook pede uma só página por chamada e reaproveita cada resultado em várias células. Quando o WAF bloqueia antes de qualquer página, a chamada levanta `BotChallengeBlockedError`; quando bloqueia no meio da paginação, levanta `ColetaParcialError`, com as páginas já baixadas em `.resultado`.
 
-## Busca básica (2º grau)
+## Busca básica (2º grau e turmas recursais)
 
 ```ipython3
 import juscraper as jus
@@ -6052,13 +6052,14 @@ Ementa: EMENTA: DIREITO PROCESSUAL CIVIL. CONFLITO NEGATIVO DE COMPETÊNCIA. AGR
 
 ## Filtros e tipos de documento
 
-É possível filtrar por intervalo de datas de julgamento e escolher o tipo de documento: `acordaos` (padrão), `decisoes` (decisões monocráticas) ou `sentencas`. A ordem é definida por `ordenacao`: `"DESC"` (mais recentes primeiro, o padrão), `"ASC"` ou `"RELEV"`.
+É possível filtrar por intervalo de datas de julgamento e escolher o tipo de documento: `acordaos` (padrão), `decisoes` (decisões monocráticas) ou `sentencas`. A coluna `instancia` separa o tribunal das turmas recursais, e `turmas_recursais=False` ou `segundo_grau=False` deixa um dos dois de fora. A ordem é definida por `ordenacao`: `"DESC"` (mais recentes primeiro, o padrão), `"ASC"` ou `"RELEV"`.
 
 ```ipython3
 dados_decisoes = tjto.cjsg(
     'direito',
     paginas=1,
     tipo_documento='decisoes',
+    turmas_recursais=False,
     data_julgamento_inicio='01/01/2025',
     data_julgamento_fim='30/06/2025',
 )
@@ -6082,10 +6083,10 @@ Name: inteiro_teor, dtype: float64
 
 ## Busca de primeiro grau (`cjpg`) e download separado da leitura
 
-Use `cjpg()` para buscar a jurisprudência de primeiro grau; ele aceita os mesmos parâmetros de `cjsg()`. Os dois fazem um download seguido de uma leitura, e as duas etapas também existem sozinhas: `cjpg_download()` devolve as páginas HTML brutas e `cjpg_parse()` as transforma no mesmo DataFrame (`cjsg_download()` e `cjsg_parse()` fazem o mesmo no 2º grau).
+Use `cjpg()` para buscar a jurisprudência de primeiro grau; ele aceita os mesmos parâmetros de `cjsg()`, menos os das instâncias, e traz sentenças por padrão. Os dois fazem um download seguido de uma leitura, e as duas etapas também existem sozinhas: `cjpg_download()` devolve as páginas HTML brutas e `cjpg_parse()` as transforma no mesmo DataFrame (`cjsg_download()` e `cjsg_parse()` fazem o mesmo no 2º grau).
 
 ```ipython3
-brutos = tjto.cjpg_download('direito', paginas=1, tipo_documento='sentencas')
+brutos = tjto.cjpg_download('direito', paginas=1)
 print(f"Pages downloaded: {len(brutos)}")
 print(f"Raw HTML size (page 1): {len(brutos[0])} chars")
 
@@ -8331,18 +8332,18 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJGO             | Todas as instâncias do seletor, com as turmas recursais                                                                                                                                                                                                       | 50                    | Aspas buscam a frase exata                                      |
 | TJMG             | Só acórdãos de 2º grau; as monocráticas, a Vice-Presidência e as turmas recursais, com `base` no `cjsg` do TJMG                                                                                                                                               | 50                    | Na ementa                                                       |
 | TJMT             | Só acórdãos                                                                                                                                                                                                                                                   | 10                    | No documento, sem sinônimos                                     |
-| TJPA             | Acórdãos e monocráticas do TJPA, sem turmas recursais                                                                                                                                                                                                         | 100                   | Palavras soltas: qualquer uma delas; `E` exige todas            |
+| TJPA             | Acórdãos e monocráticas, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`)                                                                                                                                                               | 100                   | Palavras soltas: qualquer uma delas; `E` exige todas            |
 | TJPB             | Só acórdãos, das turmas recursais, do Pleno e das câmaras; `ementa` cortada em 500 caracteres                                                                                                                                                                 | 10                    | Na ementa                                                       |
 | TJPE             | Só acórdãos                                                                                                                                                                                                                                                   | 100                   | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres       |
 | TJPI             | Acórdãos, decisões terminativas, súmulas e teses                                                                                                                                                                                                              | 25                    | Sem regra documentada                                           |
 | TJPR             | Acórdãos e monocráticas, sem os precedentes da Corte IDH                                                                                                                                                                                                      | até 50                | Sem regra documentada                                           |
-| TJRJ             | Acórdãos e monocráticas de 2ª instância, **só do ano corrente** (`ano_inicio`, `ano_fim`)                                                                                                                                                                     | 10                    | Sem regra documentada                                           |
+| TJRJ             | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada, **só do ano corrente** (`ano_inicio`, `ano_fim`)                                                                                   | 10                    | Sem regra documentada                                           |
 | TJRN             | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos                                                                                                                                                                    | 10                    | Na ementa; ignora “e” e “ou” minúsculos                         |
 | TJRO             | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia                                                                                                                                                | 100                   | `termo_exato` põe aspas                                         |
 | TJRR             | Acórdãos e monocráticas                                                                                                                                                                                                                                       | até 20                | Na ementa                                                       |
 | TJRS             | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `nome_tribunal`                                                                                                              | 10                    | Na ementa; aspas sem fechar dão erro do portal                  |
 | TJSC             | Todos os tipos, inclusive das turmas recursais; na ementa, na prática, acórdãos                                                                                                                                                                               | 10                    | Na ementa                                                       |
-| TJTO             | Só acórdãos de 2º grau                                                                                                                                                                                                                                        | 100                   | Sem regra documentada                                           |
+| TJTO             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                         | 100                   | Sem regra documentada                                           |
 | TRF3             | Só acórdãos do TRF3, sem as turmas recursais                                                                                                                                                                                                                  | 50                    | Operadores do portal; “e” entre as palavras                     |
 | TSE              | Só o TSE, sem os TREs: acórdãos e resoluções                                                                                                                                                                                                                  | 250                   | `AND`, `OR`, `NOT` e aspas, na ementa                           |
 | STM              | Sem filtro de tipo                                                                                                                                                                                                                                            | 200                   | `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata |
@@ -8384,15 +8385,15 @@ Abrem a tabela, nesta ordem:
 
 Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em `data_disponibilizacao`, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em `dt_juntada`. Nos dois, `data_julgamento` fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. O TJMG só dá a da publicação, em `data_publicacao`. Pelo mesmo motivo, o filtro `data_julgamento_*` vale para datas diferentes em cada portal:
 
-| Tribunal   | O que a busca traz por padrão                                                                                                   |   Decisões por página | A que data `data_julgamento_*` se aplica   |
-|------------|---------------------------------------------------------------------------------------------------------------------------------|-----------------------|--------------------------------------------|
-| TJSP       | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP                                            |                    10 | Ao campo “Data” da busca do eSAJ           |
-| TJMS       | Sentenças do eSAJ                                                                                                               |                    10 | Ao campo “Data” da busca do eSAJ           |
-| TJES       | Decisões do PJe de 1º grau (core `pje1g`)                                                                                       |                   250 | À juntada (`dt_juntada`)                   |
-| TJMG       | Sentenças, quase só antigas (71.112 de “dano moral” publicadas em 2016 e 3 em 2025), sem o texto                                |                    50 | À data da publicação                       |
-| TJTO       | Acórdãos das turmas recursais (`tipo_documento="acordaos"`); as sentenças só com `tipo_documento="sentencas"` no `cjpg` do TJTO |                   100 | À data do julgamento                       |
+| Tribunal   | O que a busca traz por padrão                                                                                            |   Decisões por página | A que data `data_julgamento_*` se aplica   |
+|------------|--------------------------------------------------------------------------------------------------------------------------|-----------------------|--------------------------------------------|
+| TJSP       | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP                                     |                    10 | Ao campo “Data” da busca do eSAJ           |
+| TJMS       | Sentenças do eSAJ                                                                                                        |                    10 | Ao campo “Data” da busca do eSAJ           |
+| TJES       | Decisões do PJe de 1º grau (core `pje1g`)                                                                                |                   250 | À juntada (`dt_juntada`)                   |
+| TJMG       | Sentenças, quase só antigas (71.112 de “dano moral” publicadas em 2016 e 3 em 2025), sem o texto                         |                    50 | À data da publicação                       |
+| TJTO       | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO |                   100 | À data do julgamento                       |
 
-O padrão do TJTO é o do portal: sem `tipo_documento`, o `cjpg` traz os acórdãos das turmas recursais, com o texto em `ementa`, e não sentenças. Para as sentenças do TJTO, chame `jus.scraper("tjto").cjpg(..., tipo_documento="sentencas")` e junte a tabela com `pd.concat`.
+O portal do TJTO guarda as turmas recursais junto do 1º grau. O `cjpg` tira da tabela as poucas decisões delas que vêm com as sentenças, e por isso uma página pode ter menos de 100 linhas; elas saem no `cjsg` do TJTO, com `segundo_grau=False`.
 
 O TJMG não mostra o texto da sentença na busca: baixe o arquivo de cada linha com `jus.scraper("tjmg").baixar_sentencas(tabela)`. O portal dele pede captcha (extra `captcha`, ver [Instalação](setup.html.md)) e exige `pesquisa`.
 
@@ -8969,11 +8970,13 @@ Filtros de `InputCJSGTJPA`, passados por `**kwargs`.
 * `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 * `relator` (`str | None`, padrão `None`). Um relator do catálogo de filtros do portal, [pelo nome da opção](api-conventions.html.md#id1).
 * `orgao_julgador_colegiado` (`str | None`, padrão `None`). Um órgão julgador colegiado do catálogo de filtros do portal, [pelo nome da opção](api-conventions.html.md#id1).
 * `classe` (`str | None`, padrão `None`). Uma classe do catálogo de filtros do portal, como `apelação cível`, [pelo nome da opção](api-conventions.html.md#id1).
 * `assunto` (`str | None`, padrão `None`). Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas não contam. Vai como foi escrito: o catálogo do portal traz só os 250 primeiros assuntos em ordem alfabética, e o portal filtra também pelos que ficam fora dele (`indenização por dano moral`).
-* `origem` (`str | list[str] | None`, padrão `None`). `tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.html.md#id1).
+* `origem` (`str | list[str] | None`, padrão `None`). Deprecado, sai na 0.9.0: `tribunal de justiça do estado do pará` é `turmas_recursais=False`, e `turmas recursais dos juizados especiais`, `segundo_grau=False`.
 * `tipo` (`str | list[str] | None`, padrão `None`). `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.html.md#id1).
 * `sort_order` (`Literal["asc", "desc"]`, padrão `'desc'`).
 * `sort_by` (`Literal["datajulgamento", "datapublicacao", "relevancia"]`, padrão `'datajulgamento'`). O índice tem datas de julgamento impossíveis, como o ano 8201, que vêm primeiro em `datajulgamento` decrescente; `data_julgamento_fim` as exclui.
@@ -9049,10 +9052,12 @@ Filtros de `InputCJSGTJPR`, passados por `**kwargs`.
 Filtros de `InputCJSGTJRJ`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 * `ano_inicio` (`str | int | None`, padrão `None`). Ano de julgamento, o único filtro de data do portal. Sem valor, o mais recente que o formulário da origem oferece (o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998); só com `ano_fim`, o mais antigo da origem.
 * `ano_fim` (`str | int | None`, padrão `None`). Ano de julgamento; sem valor, o mais recente da origem.
-* `competencia` (`Literal["1", "2", "3"] | Literal[1, 2, 3] | None`, padrão `None`). `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
-* `origem` (`Literal["1", "2", "3", "4", "5"] | Literal[1, 2, 3, 4, 5]`, padrão `'1'`). `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
+* `competencia` (`Literal["1", "2", "3"] | Literal[1, 2, 3] | None`, padrão `None`). `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
+* `origem` (`Literal["1", "2", "3", "4", "5"] | Literal[1, 2, 3, 4, 5] | None`, padrão `None`). Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 * `tipo_acordao` (`bool`, padrão `True`). Inclui os acórdãos. `False` com `tipo_monocratica=False` levanta `ValidationError`.
 * `tipo_monocratica` (`bool`, padrão `True`). Inclui as decisões monocráticas. `False` com `tipo_acordao=False` levanta `ValidationError`.
 * `magistrado_codigo` (`str | None`, padrão `None`). IDs internos do magistrado no formulário, separados por `;`; com vírgula, levanta `ValidationError`.
@@ -9206,12 +9211,14 @@ Filtros de `InputCJPGTJTO`, passados por `**kwargs`.
 
 Filtros de `InputCJSGTJTO`, passados por `**kwargs`.
 
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-* `tipo_documento` (`Literal["acordaos", "decisoes", "sentencas"]`, padrão `'acordaos'`). `decisoes` são as monocráticas.
 * `ordenacao` (`Literal["ASC", "DESC", "RELEV"]`, padrão `'DESC'`). `DESC` mais recentes, `ASC` mais antigos, `RELEV` mais relevantes.
 * `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
 * `soementa` (`bool`, padrão `False`). Busca só no texto da ementa.
+* `tipo_documento` (`Literal["acordaos", "decisoes", "sentencas"]`, padrão `'acordaos'`). `decisoes` são as monocráticas; `sentencas`, as poucas que o portal guarda nas turmas recursais.
 
 <a id="inputcpopgtrf1"></a>
 
@@ -9701,7 +9708,7 @@ números de processo a consultar, que têm regra própria:
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, a sigla
+TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
@@ -10111,6 +10118,45 @@ A pasta de `retomada` começada na 0.7.0 guarda a busca numa instância só.
 Repetir a chamada sem dizer a instância levanta `PastaRecusadaError`, para não
 juntar duas buscas diferentes na mesma pasta: passe `turmas_recursais=False`
 para continuar a coleta ou use outra pasta para a busca nova.
+
+### TJPA, TJRJ e TJTO: turmas recursais no `cjsg`, sentenças no `cjpg` (depois da 0.7.0)
+
+O `cjsg` dos três também passa a trazer as decisões das turmas recursais, com
+os mesmos `segundo_grau` e `turmas_recursais` e a mesma coluna `instancia` do
+eSAJ (ver acima).
+
+| Quero                          | TJPA, antes                    | TJRJ, antes               | TJTO, antes                       | Agora                    |
+|--------------------------------|--------------------------------|---------------------------|-----------------------------------|--------------------------|
+| Só o 2º grau (o padrão antigo) | sem `origem`                   | `origem="1"`              | `cjsg`                            | `turmas_recursais=False` |
+| Só as turmas recursais         | `origem` com o nome das turmas | `origem="4"`              | `cjpg(tipo_documento="acordaos")` | `segundo_grau=False`     |
+| As duas                        | `origem` com os dois nomes     | duas buscas e `pd.concat` | duas buscas e `pd.concat`         | o padrão                 |
+- **TJPA.** `origem` continua a fazer a mesma busca, com `DeprecationWarning`,
+  e sai na 0.9.0.
+- **TJRJ.** Cada instância é uma busca do portal: `paginas=1` traz a primeira
+  página de cada uma. `origem` continua, para os Tribunais de Alçada (`"2"` e
+  `"3"`) e o Conselho da Magistratura (`"5"`), e não combina com os dois
+  parâmetros.
+- **TJTO.** Os acórdãos das duas instâncias vêm numa busca só; as
+  monocráticas, em uma busca para cada. As sentenças são só das turmas.
+
+O `cjpg` do TJTO trazia, sem `tipo_documento`, acórdãos de turma recursal, que
+o portal guarda junto do 1º grau. O padrão agora são as sentenças:
+
+```python
+# Antes: acórdãos de turma recursal
+tjto.cjpg("dano moral")
+# Depois: os mesmos acórdãos
+tjto.cjsg("dano moral", segundo_grau=False)
+
+# Antes: as sentenças
+tjto.cjpg("dano moral", tipo_documento="sentencas")
+# Depois: as sentenças, sem as poucas de turma recursal
+tjto.cjpg("dano moral")
+```
+
+A pasta de `retomada` do TJRJ começada na 0.7.0 continua com
+`turmas_recursais=False`. As do TJPA e do TJTO não continuam, porque o tamanho
+da página também mudou.
 
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
@@ -12793,6 +12839,7 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 - **TJRN:** a data em formato diferente é descartada, e um termo de busca feito só de preposições conta como busca vazia, que traz tudo.
 - **TRF3:** o servidor ignora o código da opção escolhida na lista do formulário e pesquisa só o texto que o formulário copia para um campo escondido. Quem envia só o código recebe a busca sem aquele filtro.
 - **TJMG:** a jurisprudência lê o termo de busca em ISO-8859-1, uma codificação antiga de texto. O termo com acento enviado em UTF-8, o padrão dos programas de hoje, dá zero resultados, sem erro: em 24/12/2026, na busca de setembro de 2024, “usucapião” dava 0 em UTF-8 e 158 em ISO-8859-1, os mesmos 158 de “usucapiao” sem acento. O juscraper envia na codificação do portal.
+- **TJTO:** o filtro “1º grau” traz também as decisões das turmas recursais, que julgam recursos, e a página só as distingue pela competência “TURMAS RECURSAIS”. Quem busca acórdãos no 1º grau recebe só os delas: em 26/12/2026, os 14 acórdãos de 1º grau com “despejo” eram todos de turma recursal. O portal tem filtro para ver só as turmas, e não para tirá-las. O juscraper as entrega na busca de 2º grau, com a instância em cada linha, e as tira da busca de 1º grau.
 - **TJRJ:** trocar a origem e o ano na mesma consulta faz o ano voltar para o corrente.
 - **TJRJ:** com os acórdãos desmarcados, sobram alguns documentos que a lista rotula como “Acórdão”. Em 18/12/2026, na busca criminal de “dano moral” em 2025, os 3.665 resultados caíam para 2, os dois rotulados “Acórdão”; na busca cível de 2024, dos 6.365 que sobravam dos 78.523, a primeira página trazia um acórdão. Aqui o filtro não falha: a linha mostra a primeira decisão do processo, e a monocrática que casou é outra (ver **O total conta processos, e as páginas andam por decisões**). Quem separa acórdãos de monocráticas pelo filtro e quem separa pela coluna do tipo chegam a números um pouco diferentes. O juscraper entrega o tipo como o portal o rotula, e o de cada decisão do processo em `decisoes`.
 - **eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS):** na jurisprudência de 2º grau, o servidor ignora a caixa onde se digita o código da comarca e filtra só pela comarca que o formulário guarda num campo escondido quando ela é escolhida na lista. Quem envia só a caixa recebe o tribunal inteiro: em 17/12/2026, no TJSP, a busca por um assunto com julgamento em 2025 trouxe os mesmos 38.829 acórdãos com e sem a comarca de Campinas, 17 comarcas diferentes já na primeira página; pelo campo escondido, vieram 1.020, todos de Campinas. Os outros cinco tribunais nem mostram a comarca no formulário, mas o servidor filtra pelo mesmo campo escondido. O juscraper envia a comarca nesse campo. O relator e o juiz prolator da jurisprudência de 2º grau, e o magistrado da de 1º grau, seguem a mesma regra: só filtra a pessoa escolhida na lista, e não a caixa de digitação. No 2º grau, a pessoa tem um código para o Tribunal e outro para o Colégio Recursal, e cada busca lê só o da sua origem: em 17/12/2026, no TJSP, o código de uma relatora no campo do Colégio Recursal deu zero acórdãos na busca do Tribunal, onde o outro código deu 12. O juscraper envia a pessoa no campo da lista, com os dois códigos.
@@ -13631,11 +13678,7 @@ primeiro pedido, como em [`cjsg()`](reference/index.html.md#juscraper.cjsg).
     dá a data da sentença, só `data_disponibilizacao`, e o TJES, só
     `dt_juntada`, e o TJMG, só `data_publicacao`: neles,
     `data_julgamento` fica vazia. No TJMG, `inteiro_teor` também: o
-    texto sai com o `baixar_sentencas` dele. O
-    `cjpg` do TJTO traz por padrão os acórdãos das turmas recursais,
-    com o texto em `ementa` e `inteiro_teor` vazio; as sentenças
-    dele vêm só com `tipo_documento="sentencas"`, no `cjpg` do
-    TJTO.
+    texto sai com o `baixar_sentencas` dele.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: sigla desconhecida, raspador sem
         `cjpg` ou chamada que o schema de algum tribunal recusa.
@@ -14209,7 +14252,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* incluir_inteiro_teor *: StrictBool* *= True*
@@ -14253,7 +14296,7 @@ Filtros de `STFScraper.listar_pecas()`.
 
 * **Constraints:**
   - **tipo_do_item** = str | int | None
-  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f97b1ef22a0>)
+  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f6de07df600>)
   - **id_solto** = True
 
 #### model_post_init(context, `/`)
@@ -14729,10 +14772,10 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 #### *field* codigos_decisao *: Annotated[list[Any], IdsDoLote(lambda: int | np.integer | float | str, recusa=Recusa('codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos', coluna='codigo_decisao', dica=_dica_do_codigo_solto), id_solto=False, tabela=_codigos_da_tabela)]* *[Required]*
 
 * **Constraints:**
-  - **tipo_do_item** = <function <lambda> at 0x7f97b1f03100>
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f97b1f02e80>)
+  - **tipo_do_item** = <function <lambda> at 0x7f6de06684a0>
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f6de0668220>)
   - **id_solto** = False
-  - **tabela** = <function \_codigos_da_tabela at 0x7f97b1f037e0>
+  - **tabela** = <function \_codigos_da_tabela at 0x7f6de0668b80>
 
 ### *pydantic model* juscraper.courts.tse.schemas.InputCJSGTSE
 
@@ -14751,7 +14794,7 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
@@ -14765,7 +14808,7 @@ Cada página pede um token do captcha; `None` usa o padrão.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -15415,8 +15458,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7f97b1dccc20>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7f97b1dcccc0>
+  - **item** = <function \_acordao at 0x7f6de06a9f80>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7f6de06aa020>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -15486,7 +15529,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f97b1dcc7c0>
+  - **item** = <function \_celula at 0x7f6de06a9b20>
 
 #### model_post_init(context, `/`)
 
@@ -15532,7 +15575,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f97b1dcc7c0>
+  - **item** = <function \_celula at 0x7f6de06a9b20>
 
 #### model_post_init(context, `/`)
 
@@ -16265,7 +16308,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -16998,7 +17041,7 @@ Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_gr
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -17006,7 +17049,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -17034,7 +17077,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -17042,7 +17085,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -17075,7 +17118,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -17813,7 +17856,7 @@ Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_gr
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -17821,7 +17864,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -17849,7 +17892,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -17857,7 +17900,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -17890,7 +17933,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -18254,7 +18297,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -18262,7 +18305,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -18270,7 +18313,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -18297,7 +18340,7 @@ Decisões por página. O padrão poupa pedidos ao portal; para uma amostra peque
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -18991,7 +19034,7 @@ Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_gr
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -18999,7 +19042,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -19027,7 +19070,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -19035,7 +19078,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -19068,7 +19111,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -19307,7 +19350,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -19964,7 +20007,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f97b2cb0540>
+  - **func** = <function \_id_como_texto at 0x7f6de1598540>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -19972,7 +20015,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f97b2cb0540>
+  - **func** = <function \_id_como_texto at 0x7f6de1598540>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -19980,7 +20023,7 @@ Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Un
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f97b2cb0540>
+  - **func** = <function \_id_como_texto at 0x7f6de1598540>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -19993,7 +20036,7 @@ Itens por página (`qtdeItensPagina`), até 50, o máximo do formulário.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -20647,7 +20690,7 @@ Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou 
 Só nas turmas recursais: nome como no formulário, como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f97b2131da0>
+  - **func** = <function \_sem_branco at 0x7f6de0a1b100>
 
 #### *field* pesquisar_por *: Literal['ementa', 'acordao']* *= 'ementa'*
 
@@ -20666,7 +20709,7 @@ Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas;
 Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um. Nas turmas recursais, um só, da `comarca` informada; as outras bases não o têm.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -20674,7 +20717,7 @@ Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer
 Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele. Fora dos acórdãos, um só, e o nome com mais de uma opção é recusado.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -20682,7 +20725,7 @@ Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `New
 Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -20690,7 +20733,7 @@ Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -20742,21 +20785,21 @@ Sentenças por página. O padrão, o máximo do portal, poupa pedidos e captchas
 Nome como no formulário, como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f97b2131da0>
+  - **func** = <function \_sem_branco at 0x7f6de0a1b100>
 
 #### *field* orgao_julgador *: UmNome* *= None*
 
 Nome da vara como no formulário, depois de escolhida a `comarca`, que ele exige.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f97b2131da0>
+  - **func** = <function \_sem_branco at 0x7f6de0a1b100>
 
 #### *field* relator *: UmNome* *= None*
 
 Nome do juiz como no formulário ou na coluna `relator`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f97b2131da0>
+  - **func** = <function \_sem_branco at 0x7f6de0a1b100>
 
 #### model_post_init(context, `/`)
 
@@ -20802,7 +20845,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (17, 20)
   - **na_lista** = False
 
@@ -20830,7 +20873,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -21768,7 +21811,7 @@ Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_gr
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -21776,7 +21819,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -21804,7 +21847,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -21812,7 +21855,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -21845,7 +21888,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -21890,7 +21933,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f97b2cb04a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f6de15984a0>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -21898,7 +21941,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f97b2cb04a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f6de15984a0>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -21906,7 +21949,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f97b2cb04a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f6de15984a0>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -21914,7 +21957,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f97b2cb04a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f6de15984a0>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -22180,7 +22223,7 @@ Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVAD
 Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -22192,7 +22235,7 @@ Amplia a busca com sinônimos.
 * **Constraints:**
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -22262,7 +22305,7 @@ Cria o raspador.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJPA.
+Busca jurisprudência do 2º grau e das turmas recursais no TJPA.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, procurado na ementa e no inteiro teor; o portal
@@ -22284,7 +22327,7 @@ Acima do teto, o portal informa 10.000 e não o total real. Com
 `paginas=None` e `auto_chunk`, a busca que chega a ele é dividida
 por data de julgamento a partir do ano 1 (o índice tem datas como 0015);
 `sort_by` vale dentro de cada janela. O dia que sozinho fica no teto,
-como 01/01/1970, é baixado em pedaços por origem, relator, órgão
+como 01/01/1970, é baixado em pedaços por instância, relator, órgão
 colegiado e classe, com as contagens da resposta; o pedaço que nenhum
 deles parte vem até 10.000 decisões, e as classes fora das 10 que a
 contagem traz ficam de fora. A decisão sem data de julgamento ou datada
@@ -22294,7 +22337,7 @@ depois de hoje fica fora de toda janela, sem aviso.
   * [**InvalidJSONResponseError**](reference/excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem JSON depois das tentativas do
         perfil `"cjsg"`, ou JSON que não é objeto.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
-  * **ValidationError** – Filtro inválido, `tipo` ou `origem` fora do
+  * **ValidationError** – Filtro inválido, `tipo` fora do
         catálogo do portal, ou só monocráticas com
         `data_julgamento_inicio` de 2023 em diante.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 100, antes da requisição; `relator`,
@@ -22314,12 +22357,12 @@ depois de hoje fica fora de toda janela, sem aviso.
   * **requisições, ou busca no teto com \`\`auto_chunk=False\`\`; pedaço do dia**
   * **que fica no teto e classes que nenhum pedaço alcança.**
 * **Retorna:**
-  Uma linha por decisão. `ementa` é `None` na decisão monocrática,
-  : que o portal manda sem ela, e `assunto` junta os assuntos com
-    `"; "`. `data_julgamento` e `data_publicacao` vêm vazias
-    (`NaT`) quando o índice não tem a data, que ele grava como
-    01/01/1970 ou `null`; `data_documento` traz a data dessas
-    decisões, como vem.
+  Uma linha por decisão; `instancia` diz de quem ela é –     `"segundo_grau"` ou `"turma_recursal"`. `ementa` é `None` na decisão monocrática,
+  que o portal manda sem ela, e `assunto` junta os assuntos com
+  `"; "`. `data_julgamento` e `data_publicacao` vêm vazias
+  (`NaT`) quando o índice não tem a data, que ele grava como
+  01/01/1970 ou `null`; `data_documento` traz a data dessas
+  decisões, como vem.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -22388,7 +22431,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjpa.schemas.InputCJSGTJPA
 
-Base: `SearchBase`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `AutoChunkMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `AutoChunkMixin`, `RetomadaMixin`
 
 Filtros de `TJPAScraper.cjsg()`.
 
@@ -22412,10 +22455,10 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 
 #### *field* origem *: NomeOuLista* *= None*
 
-`tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+Deprecado, sai na 0.9.0: `tribunal de justiça do estado do pará` é `turmas_recursais=False`, e `turmas recursais dos juizados especiais`, `segundo_grau=False`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo *: NomeOuLista* *= None*
@@ -22423,7 +22466,7 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* sort_order *: Literal['asc', 'desc']* *= 'desc'*
@@ -22431,6 +22474,10 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 #### *field* sort_by *: SortBy* *= 'datajulgamento'*
 
 O índice tem datas de julgamento impossíveis, como o ano 8201, que vêm primeiro em `datajulgamento` decrescente; `data_julgamento_fim` as exclui.
+
+#### *property* origens *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+Os valores de `origem` das instâncias ligadas, como o portal os recebe.
 
 #### model_post_init(context, `/`)
 
@@ -23130,7 +23177,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -23940,12 +23987,19 @@ Lê as páginas de [`cjsg_download()`](reference/tjrj.html.md#juscraper.courts.t
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca acórdãos e decisões monocráticas no TJRJ.
+Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ.
+
+O portal busca uma origem por vez: a pesquisa faz uma busca na 2ª
+instância e outra na Turma Recursal, e a tabela traz primeiro as linhas
+de uma, e depois as da outra. `turmas_recursais=False` economiza a
+segunda. O órgão ou o magistrado que só uma delas tem dá zero na outra.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas, até a 1.999, a
-    última que o portal entrega. Elas andam pelas decisões
+    última que o portal entrega. Valem para cada busca:
+    `paginas=1` traz a primeira da 2ª instância e a da Turma
+    Recursal. Elas andam pelas decisões
     encontradas, e não pelos processos: um processo pode estar em
     mais de uma (na tabela, sai uma vez), e a busca pode ter mais
     páginas que o total dividido por 10.
@@ -23957,7 +24011,7 @@ Busca acórdãos e decisões monocráticas no TJRJ.
         `ano_fim` (o portal devolveria zero documentos), ou
         `pesquisa` vazia, que o formulário não deixa buscar.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `ano_inicio`, `ano_fim` ou `competencia` que o
-        formulário da `origem` não oferece (como `ano_inicio=2020`
+        formulário da origem não oferece (como `ano_inicio=2020`
         com `origem="2"`), que o portal responderia com HTTP 500.
   * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Formulário sem `__VIEWSTATE`, página sem
         `DocumentosConsulta` ou `ResultConsulta`, primeira sem
@@ -23965,7 +24019,9 @@ Busca acórdãos e decisões monocráticas no TJRJ.
         repetida.
 * **Retorna:**
   Uma linha por processo, com a primeira decisão dele;
-  : `cod_documento` é a chave dela no portal, e
+  : `instancia` diz de quem é (`"segundo_grau"` ou
+    `"turma_recursal"`);
+    `cod_documento` é a chave dela no portal, e
     `numero_antigo`, o número anterior ao CNJ. `ementa` não é o
     texto inteiro, que [`baixar_acordaos()`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) baixa em PDF pela
     coluna `arq_ged`. Ela vem vazia em segredo de justiça
@@ -24140,7 +24196,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjrj.schemas.InputCJSGTJRJ
 
-Base: `SearchBase`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `RetomadaMixin`
 
 Filtros de `TJRJScraper.cjsg()`.
 
@@ -24154,19 +24210,19 @@ Ano de julgamento; sem valor, o mais recente da origem.
 
 #### *field* competencia *: Annotated[Competencia | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_int_vira_texto, json_schema_input_type=Competencia | CompetenciaInt | [None](https://docs.python.org/3/builtins/constants.html#None))]* *= None*
 
-`1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
+`1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f97b20b16c0>
+  - **func** = <function \_int_vira_texto at 0x7f6de0996340>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
-#### *field* origem *: Annotated[Origem, BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt)]* *= '1'*
+#### *field* origem *: Annotated[Origem | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt | [None](https://docs.python.org/3/builtins/constants.html#None))]* *= None*
 
-`1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
+Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f97b20b16c0>
-  - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5]]
+  - **func** = <function \_int_vira_texto at 0x7f6de0996340>
+  - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5], NoneType]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
@@ -24183,6 +24239,10 @@ IDs internos do magistrado no formulário, separados por `;`; com vírgula, leva
 #### *field* orgao_codigo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 IDs internos do órgão julgador, separados por `;`, como `magistrado_codigo`.
+
+#### *property* origens *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['1', '2', '3', '4', '5']]*
+
+O nome de cada busca que a pesquisa pede, com o `cmbOrigem` dela.
 
 #### model_post_init(context, `/`)
 
@@ -24651,7 +24711,7 @@ Filtros de `TJROScraper.cjsg()`.
 Tipos de documento, em maiúsculas e com acento: `EMENTA`, `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`; sem valor, `["EMENTA", "ACÓRDÃO"]`. `ACORDAO` ou `ementa` devolvem zero resultados. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`; só as ementas, `["EMENTA"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -24679,7 +24739,7 @@ Nome inteiro e com acento, como na coluna `classe`, como `APELAÇÃO CÍVEL`; ca
 Como `[2]` ou `[1, 2]`. Com o `tipo` padrão, só de 2º grau, `[1]` devolve zero resultados sem `SENTENÇA`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* termo_exato *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -24887,7 +24947,7 @@ Filtros de `TJRRScraper.cjsg()`; com `diretorio`, a pasta dos PDFs das decisões
 Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: NomeOuLista* *= None*
@@ -24895,7 +24955,7 @@ Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as lis
 Nome como no formulário (`"Primeira Turma Cível"`) ou código (`"PRIMEIRA_TURMA_CIVEL"`).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -25438,7 +25498,7 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -26837,7 +26897,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -26951,13 +27011,21 @@ apelido de [`InputCJPGTJTO`](reference/tjto.html.md#juscraper.courts.tjto.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência de 2º grau no TJTO.
+Busca jurisprudência do 2º grau e das turmas recursais no TJTO.
+
+Os acórdãos das duas instâncias vêm na mesma busca, na ordem pedida.
+As monocráticas (`tipo_documento="decisoes"`) custam uma busca por
+instância, porque o portal guarda as turmas recursais junto do 1º
+grau: vêm primeiro as do tribunal, e depois as das turmas. As
+sentenças são só das turmas, porque o tribunal não as tem.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. A
-    menor página pedida sai primeiro, e o total dela descarta as
-    páginas além do fim da busca, sem pedi-las, com aviso no logger `juscraper.tjto`.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. Nas
+    monocráticas, valem para cada busca: `paginas=1` traz a
+    primeira de cada instância. A menor página pedida sai
+    primeiro, e o total dela descarta as páginas além do fim da
+    busca, sem pedi-las, com aviso no logger `juscraper.tjto`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjto) de `InputCJSGTJTO`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
@@ -26976,7 +27044,9 @@ Busca jurisprudência de 2º grau no TJTO.
     `ementa`, igual à de [`cjsg_ementa()`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa), sem o rodapé de
     citação; com `"decisoes"` (monocráticas) ou `"sentencas"`,
     a decisão inteira, até a assinatura, em `inteiro_teor`, com um
-    parágrafo por linha. A outra coluna fica `None`.
+    parágrafo por linha. A outra coluna fica `None`. `instancia`
+    diz de quem é a decisão: `"segundo_grau"` ou
+    `"turma_recursal"`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -26989,7 +27059,7 @@ Busca jurisprudência de 2º grau no TJTO.
 ...                data_julgamento_inicio="2024-01-01")
 ```
 
-#### cjpg_download(pesquisa=None, paginas=None, tipo_documento='acordaos', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
+#### cjpg_download(pesquisa=None, paginas=None, tipo_documento='sentencas', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
 
 Baixa as páginas HTML de [`cjpg()`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjpg), com os mesmos argumentos.
 
@@ -26999,7 +27069,7 @@ Baixa as páginas HTML de [`cjpg()`](reference/tjto.html.md#juscraper.courts.tjt
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
-  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'acordaos'* *,*  *'decisoes'* *,*  *'sentencas'* *]*)
+  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'sentencas'* *,*  *'decisoes'* *]*)
   * **ordenacao** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'ASC'* *,*  *'DESC'* *,*  *'RELEV'* *]*)
   * **numero_processo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **data_julgamento_inicio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*date*](https://docs.python.org/3/library/datetime.html#datetime.date) *|* *None*)
@@ -27020,14 +27090,20 @@ Lê as páginas de [`cjpg_download()`](reference/tjto.html.md#juscraper.courts.t
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### cjpg(pesquisa=None, paginas=None, tipo_documento='acordaos', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
+#### cjpg(pesquisa=None, paginas=None, tipo_documento='sentencas', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
 
-Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjsg()`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg).
+Busca sentenças e decisões de 1º grau no TJTO, com as condutas de [`cjsg()`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg).
+
+O portal guarda as turmas recursais junto do 1º grau e não tem filtro
+que as tire: as poucas sentenças e decisões delas que vêm nas páginas
+não entram na tabela, que pode ter menos linhas que o total do portal.
+Elas saem em [`cjsg()`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg), com `segundo_grau=False`.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
-  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'acordaos'* *,*  *'decisoes'* *,*  *'sentencas'* *]*) – Acórdãos, decisões monocráticas ou sentenças.
+  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'sentencas'* *,*  *'decisoes'* *]*) – `"sentencas"`, ou `"decisoes"`, as do juiz fora
+    da sentença, como as liminares.
   * **ordenacao** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'ASC'* *,*  *'DESC'* *,*  *'RELEV'* *]*) – `"DESC"` (mais recentes), `"ASC"` (mais antigos) ou
     `"RELEV"` (mais relevantes).
   * **numero_processo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Número CNJ do processo.
@@ -27038,7 +27114,8 @@ Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjs
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjpgtjto) de `InputCJPGTJTO`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
-  * **ValidationError** – Filtro inválido.
+  * **ValidationError** – Filtro inválido, como `tipo_documento="acordaos"`,
+        que o 1º grau não tem.
   * [**BotChallengeBlockedError**](reference/excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O AWS WAF desafia ou pede CAPTCHA antes de
         qualquer página.
   * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Página que falha depois de outra baixada;
@@ -27046,10 +27123,9 @@ Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjs
   * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – A resposta não é a lista de resultados, ou
         uma página dentro do total vem vazia ou repetida.
 * **Retorna:**
-  Uma linha por decisão, com as colunas de [`cjsg()`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg); `relator`
-  : traz o juiz. Com `tipo_documento="sentencas"` ou
-    `"decisoes"`, a decisão inteira vem em `inteiro_teor`; com
-    `"acordaos"` (os das turmas recursais), a ementa, em `ementa`.
+  Uma linha por decisão, com as colunas de [`cjsg()`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg), menos
+  : `instancia`; `relator` traz o juiz, e `inteiro_teor`, a
+    decisão inteira. `ementa` vem vazia.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -27058,7 +27134,7 @@ Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjs
 ```pycon
 >>> import juscraper as jus
 >>> tjto = jus.scraper("tjto")
->>> df = tjto.cjpg("dano moral", paginas=1, tipo_documento="sentencas")
+>>> df = tjto.cjpg("dano moral", paginas=1)
 ```
 
 #### cjsg_ementa(uuid)
@@ -27274,9 +27350,13 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjto.schemas.InputCJSGTJTO
 
-Base: `_InputFiltrosTJTO`
+Base: `_InputFiltrosTJTO`, `InstanciasMixin`
 
 Filtros de `TJTOScraper.cjsg()`.
+
+#### *field* tipo_documento *: Literal['acordaos', 'decisoes', 'sentencas']* *= 'acordaos'*
+
+`decisoes` são as monocráticas; `sentencas`, as poucas que o portal guarda nas turmas recursais.
 
 #### model_post_init(context, `/`)
 
@@ -27294,7 +27374,11 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 Base: `_InputFiltrosTJTO`
 
-Filtros de `TJTOScraper.cjpg()`, os mesmos do `cjsg`.
+Filtros de `TJTOScraper.cjpg()`.
+
+#### *field* tipo_documento *: Literal['sentencas', 'decisoes']* *= 'sentencas'*
+
+`decisoes` são as decisões do juiz fora da sentença, como as liminares.
 
 #### model_post_init(context, `/`)
 
@@ -27651,7 +27735,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -28229,7 +28313,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -28330,8 +28414,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7f97b20413a0>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f97b2cb0720>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f6de0922700>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f6de1598720>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -28612,7 +28696,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -28833,7 +28917,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -28989,7 +29073,7 @@ Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"T
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_disponibilizacao_fim *: DataConvertida* *= None*
@@ -28997,7 +29081,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* itens_por_pagina *: TamanhoPagina* *= 1000*
@@ -29008,7 +29092,7 @@ Abaixo de 5, a API serve 5 por página assim mesmo.
   - **ge** = 5
   - **le** = 1000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -29210,7 +29294,7 @@ Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repe
   - **ge** = 10
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -29483,7 +29567,7 @@ Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursor
 Só `5` ou `10`, os tamanhos que o backend libera sem login.
 
 * **Constraints:**
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tribunais *: FiltroCsv* *= None*
@@ -29491,7 +29575,7 @@ Só `5` ou `10`, os tamanhos que o backend libera sem login.
 Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: FiltroCsv* *= None*
@@ -29499,7 +29583,7 @@ Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírg
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: FiltroCsv* *= None*
@@ -29507,7 +29591,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: FiltroCsv* *= None*
@@ -29515,7 +29599,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* fase_processual *: FiltroCsv* *= None*
@@ -29523,7 +29607,7 @@ Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* prioridade *: FiltroCsv* *= None*
@@ -29531,7 +29615,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tem_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -29551,7 +29635,7 @@ Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recent
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_juntada_fim *: DataConvertida* *= None*
@@ -29559,7 +29643,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f97b2cb09a0>
+  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### model_post_init(context, `/`)
@@ -30520,7 +30604,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f97b293c220>
+  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -30564,7 +30648,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f97b2cb0720>
+  - **func** = <function \_reject_bool at 0x7f6de1598720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

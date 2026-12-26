@@ -143,7 +143,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJSP (eproc) | Monocrática | Texto inteiro | Coluna `decisao`, em texto | Em 25/12/2026, as do 2º grau paravam em 13/11/2026. |
 | TJSP (eproc) | Sentença | Texto inteiro | Coluna `inteiro_teor` do `cjpg`, em texto |  |
 | TJTO | Acórdão | Ementa | `baixar_acordaos`, em HTML | 120 s por documento, por causa do bloqueio do portal. |
-| TJTO | Monocrática e sentença | Texto inteiro | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto | Pede `tipo_documento="decisoes"` ou `tipo_documento="sentencas"`. |
+| TJTO | Monocrática e sentença | Texto inteiro | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto | No `cjsg`, pede `tipo_documento="decisoes"` ou `"sentencas"`; no `cjpg`, as sentenças são o padrão. |
 | TRF3 | Acórdão | Ementa e, nos processos do PJe, texto inteiro | Coluna `inteiro_teor`, em texto; quando ela vem vazia, `baixar_acordaos` (HTML ou PDF) | Vazia em quase todos os julgados até 2016 e em parte dos de 2017 a 2023, em que só vem o resultado, em `decisao`. Até 2002, o PDF é imagem, sem texto. |
 | TRF3 | Monocrática | Texto inteiro | Coluna `inteiro_teor`, em texto |  |
 | Falcão (TST e TRTs) | Acórdão, monocrática, sentença e recurso de revista | Texto inteiro; ementa, quando há | Coluna `inteiro_teor` do `listar_decisoes`, em texto | Com `colecao="precedentes"`, vêm enunciados, sem essa coluna. |

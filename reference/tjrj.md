@@ -67,12 +67,19 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca acórdãos e decisões monocráticas no TJRJ.
+Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ.
+
+O portal busca uma origem por vez: a pesquisa faz uma busca na 2ª
+instância e outra na Turma Recursal, e a tabela traz primeiro as linhas
+de uma, e depois as da outra. `turmas_recursais=False` economiza a
+segunda. O órgão ou o magistrado que só uma delas tem dá zero na outra.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas, até a 1.999, a
-    última que o portal entrega. Elas andam pelas decisões
+    última que o portal entrega. Valem para cada busca:
+    `paginas=1` traz a primeira da 2ª instância e a da Turma
+    Recursal. Elas andam pelas decisões
     encontradas, e não pelos processos: um processo pode estar em
     mais de uma (na tabela, sai uma vez), e a busca pode ter mais
     páginas que o total dividido por 10.
@@ -84,7 +91,7 @@ Busca acórdãos e decisões monocráticas no TJRJ.
         `ano_fim` (o portal devolveria zero documentos), ou
         `pesquisa` vazia, que o formulário não deixa buscar.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `ano_inicio`, `ano_fim` ou `competencia` que o
-        formulário da `origem` não oferece (como `ano_inicio=2020`
+        formulário da origem não oferece (como `ano_inicio=2020`
         com `origem="2"`), que o portal responderia com HTTP 500.
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Formulário sem `__VIEWSTATE`, página sem
         `DocumentosConsulta` ou `ResultConsulta`, primeira sem
@@ -92,7 +99,9 @@ Busca acórdãos e decisões monocráticas no TJRJ.
         repetida.
 * **Retorna:**
   Uma linha por processo, com a primeira decisão dele;
-  : `cod_documento` é a chave dela no portal, e
+  : `instancia` diz de quem é (`"segundo_grau"` ou
+    `"turma_recursal"`);
+    `cod_documento` é a chave dela no portal, e
     `numero_antigo`, o número anterior ao CNJ. `ementa` não é o
     texto inteiro, que [`baixar_acordaos()`](#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) baixa em PDF pela
     coluna `arq_ged`. Ela vem vazia em segredo de justiça
@@ -267,7 +276,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjrj.schemas.InputCJSGTJRJ
 
-Base: `SearchBase`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `RetomadaMixin`
 
 Filtros de `TJRJScraper.cjsg()`.
 
@@ -281,19 +290,19 @@ Ano de julgamento; sem valor, o mais recente da origem.
 
 #### *field* competencia *: Annotated[Competencia | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_int_vira_texto, json_schema_input_type=Competencia | CompetenciaInt | [None](https://docs.python.org/3/builtins/constants.html#None))]* *= None*
 
-`1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
+`1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f97b20b16c0>
+  - **func** = <function \_int_vira_texto at 0x7f6de0996340>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
-#### *field* origem *: Annotated[Origem, BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt)]* *= '1'*
+#### *field* origem *: Annotated[Origem | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt | [None](https://docs.python.org/3/builtins/constants.html#None))]* *= None*
 
-`1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
+Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f97b20b16c0>
-  - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5]]
+  - **func** = <function \_int_vira_texto at 0x7f6de0996340>
+  - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5], NoneType]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
@@ -310,6 +319,10 @@ IDs internos do magistrado no formulário, separados por `;`; com vírgula, leva
 #### *field* orgao_codigo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 IDs internos do órgão julgador, separados por `;`, como `magistrado_codigo`.
+
+#### *property* origens *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['1', '2', '3', '4', '5']]*
+
+O nome de cada busca que a pesquisa pede, com o `cmbOrigem` dela.
 
 #### model_post_init(context, `/`)
 

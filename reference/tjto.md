@@ -45,13 +45,21 @@ apelido de [`InputCJPGTJTO`](#juscraper.courts.tjto.schemas.InputCJPGTJTO)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência de 2º grau no TJTO.
+Busca jurisprudência do 2º grau e das turmas recursais no TJTO.
+
+Os acórdãos das duas instâncias vêm na mesma busca, na ordem pedida.
+As monocráticas (`tipo_documento="decisoes"`) custam uma busca por
+instância, porque o portal guarda as turmas recursais junto do 1º
+grau: vêm primeiro as do tribunal, e depois as das turmas. As
+sentenças são só das turmas, porque o tribunal não as tem.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. A
-    menor página pedida sai primeiro, e o total dela descarta as
-    páginas além do fim da busca, sem pedi-las, com aviso no logger `juscraper.tjto`.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. Nas
+    monocráticas, valem para cada busca: `paginas=1` traz a
+    primeira de cada instância. A menor página pedida sai
+    primeiro, e o total dela descarta as páginas além do fim da
+    busca, sem pedi-las, com aviso no logger `juscraper.tjto`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjsgtjto) de `InputCJSGTJTO`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
@@ -70,7 +78,9 @@ Busca jurisprudência de 2º grau no TJTO.
     `ementa`, igual à de [`cjsg_ementa()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa), sem o rodapé de
     citação; com `"decisoes"` (monocráticas) ou `"sentencas"`,
     a decisão inteira, até a assinatura, em `inteiro_teor`, com um
-    parágrafo por linha. A outra coluna fica `None`.
+    parágrafo por linha. A outra coluna fica `None`. `instancia`
+    diz de quem é a decisão: `"segundo_grau"` ou
+    `"turma_recursal"`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -83,7 +93,7 @@ Busca jurisprudência de 2º grau no TJTO.
 ...                data_julgamento_inicio="2024-01-01")
 ```
 
-#### cjpg_download(pesquisa=None, paginas=None, tipo_documento='acordaos', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
+#### cjpg_download(pesquisa=None, paginas=None, tipo_documento='sentencas', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
 
 Baixa as páginas HTML de [`cjpg()`](#juscraper.courts.tjto.client.TJTOScraper.cjpg), com os mesmos argumentos.
 
@@ -93,7 +103,7 @@ Baixa as páginas HTML de [`cjpg()`](#juscraper.courts.tjto.client.TJTOScraper.c
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
-  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'acordaos'* *,*  *'decisoes'* *,*  *'sentencas'* *]*)
+  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'sentencas'* *,*  *'decisoes'* *]*)
   * **ordenacao** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'ASC'* *,*  *'DESC'* *,*  *'RELEV'* *]*)
   * **numero_processo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **data_julgamento_inicio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*date*](https://docs.python.org/3/library/datetime.html#datetime.date) *|* *None*)
@@ -114,14 +124,20 @@ Lê as páginas de [`cjpg_download()`](#juscraper.courts.tjto.client.TJTOScraper
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### cjpg(pesquisa=None, paginas=None, tipo_documento='acordaos', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
+#### cjpg(pesquisa=None, paginas=None, tipo_documento='sentencas', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
 
-Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg).
+Busca sentenças e decisões de 1º grau no TJTO, com as condutas de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg).
+
+O portal guarda as turmas recursais junto do 1º grau e não tem filtro
+que as tire: as poucas sentenças e decisões delas que vêm nas páginas
+não entram na tabela, que pode ter menos linhas que o total do portal.
+Elas saem em [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg), com `segundo_grau=False`.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
-  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'acordaos'* *,*  *'decisoes'* *,*  *'sentencas'* *]*) – Acórdãos, decisões monocráticas ou sentenças.
+  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'sentencas'* *,*  *'decisoes'* *]*) – `"sentencas"`, ou `"decisoes"`, as do juiz fora
+    da sentença, como as liminares.
   * **ordenacao** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'ASC'* *,*  *'DESC'* *,*  *'RELEV'* *]*) – `"DESC"` (mais recentes), `"ASC"` (mais antigos) ou
     `"RELEV"` (mais relevantes).
   * **numero_processo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Número CNJ do processo.
@@ -132,7 +148,8 @@ Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjs
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjpgtjto) de `InputCJPGTJTO`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
-  * **ValidationError** – Filtro inválido.
+  * **ValidationError** – Filtro inválido, como `tipo_documento="acordaos"`,
+        que o 1º grau não tem.
   * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O AWS WAF desafia ou pede CAPTCHA antes de
         qualquer página.
   * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Página que falha depois de outra baixada;
@@ -140,10 +157,9 @@ Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjs
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – A resposta não é a lista de resultados, ou
         uma página dentro do total vem vazia ou repetida.
 * **Retorna:**
-  Uma linha por decisão, com as colunas de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg); `relator`
-  : traz o juiz. Com `tipo_documento="sentencas"` ou
-    `"decisoes"`, a decisão inteira vem em `inteiro_teor`; com
-    `"acordaos"` (os das turmas recursais), a ementa, em `ementa`.
+  Uma linha por decisão, com as colunas de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg), menos
+  : `instancia`; `relator` traz o juiz, e `inteiro_teor`, a
+    decisão inteira. `ementa` vem vazia.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -152,7 +168,7 @@ Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjs
 ```pycon
 >>> import juscraper as jus
 >>> tjto = jus.scraper("tjto")
->>> df = tjto.cjpg("dano moral", paginas=1, tipo_documento="sentencas")
+>>> df = tjto.cjpg("dano moral", paginas=1)
 ```
 
 #### cjsg_ementa(uuid)
@@ -368,9 +384,13 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjto.schemas.InputCJSGTJTO
 
-Base: `_InputFiltrosTJTO`
+Base: `_InputFiltrosTJTO`, `InstanciasMixin`
 
 Filtros de `TJTOScraper.cjsg()`.
+
+#### *field* tipo_documento *: Literal['acordaos', 'decisoes', 'sentencas']* *= 'acordaos'*
+
+`decisoes` são as monocráticas; `sentencas`, as poucas que o portal guarda nas turmas recursais.
 
 #### model_post_init(context, `/`)
 
@@ -388,7 +408,11 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 Base: `_InputFiltrosTJTO`
 
-Filtros de `TJTOScraper.cjpg()`, os mesmos do `cjsg`.
+Filtros de `TJTOScraper.cjpg()`.
+
+#### *field* tipo_documento *: Literal['sentencas', 'decisoes']* *= 'sentencas'*
+
+`decisoes` são as decisões do juiz fora da sentença, como as liminares.
 
 #### model_post_init(context, `/`)
 

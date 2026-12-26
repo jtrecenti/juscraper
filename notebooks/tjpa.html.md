@@ -52,7 +52,7 @@ Ementa: DIREITO PENAL E PROCESSUAL PENAL. APELAÇÃO CRIMINAL. ORGANIZAÇÃO CRI
 
 ## Filtros
 
-O raspador do TJPA aceita vários filtros: intervalos de datas, relator, órgão julgador colegiado, classe e assunto.
+O raspador do TJPA aceita vários filtros: intervalos de datas, relator, órgão julgador colegiado, classe e assunto. A busca traz as decisões do tribunal e das turmas recursais, que a coluna `instancia` separa; `turmas_recursais=False` ou `segundo_grau=False` deixa uma das duas de fora.
 
 ```ipython3
 # Filter by judgment date range

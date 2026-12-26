@@ -14,11 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                    |
-|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`cjsg`](../reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg)                       | Busca acórdãos e decisões monocráticas no TJRJ.                              |
-| [`baixar_acordao`](../reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática. |
-| [`baixar_acordaos`](../reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.    |
+| Método                                                                                                                    | O que faz                                                                           |
+|---------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg)                       | Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ. |
+| [`baixar_acordao`](../reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática.        |
+| [`baixar_acordaos`](../reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.           |
 
 ## O site que o juscraper consulta
 

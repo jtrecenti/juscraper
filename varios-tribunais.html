@@ -656,7 +656,7 @@
 <td><p>No documento, sem sinônimos</p></td>
 </tr>
 <tr class="row-even"><td><p>TJPA</p></td>
-<td><p>Acórdãos e monocráticas do TJPA, sem turmas recursais</p></td>
+<td><p>Acórdãos e monocráticas, do 2º grau e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>)</p></td>
 <td><p>100</p></td>
 <td><p>Palavras soltas: qualquer uma delas; <code class="docutils literal notranslate"><span class="pre">E</span></code> exige todas</p></td>
 </tr>
@@ -681,7 +681,7 @@
 <td><p>Sem regra documentada</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJRJ</p></td>
-<td><p>Acórdãos e monocráticas de 2ª instância, <strong>só do ano corrente</strong> (<code class="docutils literal notranslate"><span class="pre">ano_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">ano_fim</span></code>)</p></td>
+<td><p>Acórdãos e monocráticas, da 2ª instância e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>), uma busca para cada, <strong>só do ano corrente</strong> (<code class="docutils literal notranslate"><span class="pre">ano_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">ano_fim</span></code>)</p></td>
 <td><p>10</p></td>
 <td><p>Sem regra documentada</p></td>
 </tr>
@@ -711,7 +711,7 @@
 <td><p>Na ementa</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJTO</p></td>
-<td><p>Só acórdãos de 2º grau</p></td>
+<td><p>Só acórdãos, do 2º grau e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>)</p></td>
 <td><p>100</p></td>
 <td><p>Sem regra documentada</p></td>
 </tr>
@@ -822,14 +822,14 @@
 <td><p>À data da publicação</p></td>
 </tr>
 <tr class="row-even"><td><p>TJTO</p></td>
-<td><p>Acórdãos das turmas recursais (<code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;acordaos&quot;</span></code>); as sentenças só com <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;sentencas&quot;</span></code> no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO</p></td>
+<td><p>Sentenças; as decisões do juiz fora da sentença, como as liminares, só com <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;decisoes&quot;</span></code> no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO</p></td>
 <td><p>100</p></td>
 <td><p>À data do julgamento</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>O padrão do TJTO é o do portal: sem <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> traz os acórdãos das turmas recursais, com o texto em <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, e não sentenças. Para as sentenças do TJTO, chame <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjto&quot;).cjpg(...,</span> <span class="pre">tipo_documento=&quot;sentencas&quot;)</span></code> e junte a tabela com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
+<p>O portal do TJTO guarda as turmas recursais junto do 1º grau. O <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> tira da tabela as poucas decisões delas que vêm com as sentenças, e por isso uma página pode ter menos de 100 linhas; elas saem no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJTO, com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>.</p>
 <p>O TJMG não mostra o texto da sentença na busca: baixe o arquivo de cada linha com <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjmg&quot;).baixar_sentencas(tabela)</span></code>. O portal dele pede captcha (extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code>, ver <a class="reference internal" href="setup.html"><span class="std std-doc">Instalação</span></a>) e exige <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>.</p>
 <p>O eSAJ recusa a busca de sentenças sem nenhum critério (“Preencha ao menos um campo de pesquisa.”): <code class="docutils literal notranslate"><span class="pre">jus.cjpg</span></code> com <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> vazia e sem data levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer pedido, e, com <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, deixa o TJSP e o TJMS de fora, com aviso.</p>
 </section>

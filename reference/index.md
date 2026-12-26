@@ -226,11 +226,7 @@ primeiro pedido, como em [`cjsg()`](#juscraper.cjsg).
     dá a data da sentença, só `data_disponibilizacao`, e o TJES, só
     `dt_juntada`, e o TJMG, só `data_publicacao`: neles,
     `data_julgamento` fica vazia. No TJMG, `inteiro_teor` também: o
-    texto sai com o `baixar_sentencas` dele. O
-    `cjpg` do TJTO traz por padrão os acórdãos das turmas recursais,
-    com o texto em `ementa` e `inteiro_teor` vazio; as sentenças
-    dele vêm só com `tipo_documento="sentencas"`, no `cjpg` do
-    TJTO.
+    texto sai com o `baixar_sentencas` dele.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: sigla desconhecida, raspador sem
         `cjpg` ou chamada que o schema de algum tribunal recusa.

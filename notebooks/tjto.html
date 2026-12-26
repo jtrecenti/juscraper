@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tjto.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Raspador da busca de jurisprudência do TJTO, de segundo grau ( cjsg) e de primeiro grau ( cjpg). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtro..." />
-<meta name="description" content="Raspador da busca de jurisprudência do TJTO, de segundo grau ( cjsg) e de primeiro grau ( cjpg). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtro..." />
+<meta property="og:description" content="Raspador da busca de jurisprudência do TJTO, de segundo grau e das turmas recursais ( cjsg) e de primeiro grau ( cjpg). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto ..." />
+<meta name="description" content="Raspador da busca de jurisprudência do TJTO, de segundo grau e das turmas recursais ( cjsg) e de primeiro grau ( cjpg). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto ..." />
 
 <link rel="alternate" type="text/markdown" href="tjto.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TRF1: Tribunal Regional Federal da 1ª Região" href="../tribunais/trf1.html"><link rel="prev" title="TJTO: Tribunal de Justiça do Tocantins" href="../tribunais/tjto.html">
@@ -464,7 +464,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjto-tribunal-de-justica-do-estado-do-tocantins">
 <h1>TJTO: Tribunal de Justiça do Estado do Tocantins<a class="headerlink" href="#tjto-tribunal-de-justica-do-estado-do-tocantins" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador da busca de jurisprudência do TJTO, de segundo grau (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>) e de primeiro grau (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtros e tipos de documento e o download separado da leitura.</p>
+<p>Raspador da busca de jurisprudência do TJTO, de segundo grau e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>) e de primeiro grau (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtros e tipos de documento e o download separado da leitura.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -473,10 +473,10 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>cjsg (acórdãos, 2º grau)</p></td>
+<tr class="row-even"><td><p>cjsg (acórdãos, 2º grau e turmas recursais)</p></td>
 <td><p>Disponível</p></td>
 </tr>
-<tr class="row-odd"><td><p>cjsg (decisões monocráticas, 2º grau)</p></td>
+<tr class="row-odd"><td><p>cjsg (decisões monocráticas, 2º grau e turmas recursais)</p></td>
 <td><p>Disponível</p></td>
 </tr>
 <tr class="row-even"><td><p>cjpg (sentenças, 1º grau)</p></td>
@@ -495,8 +495,8 @@
 </table>
 </div>
 <p>O portal de busca fica atrás de um WAF da AWS (um filtro que bloqueia acessos automáticos), que bloqueia um IP depois de cerca de 7 buscas seguidas e o libera de novo depois de 10 minutos ou mais. Cada página é uma busca; por isso, este notebook pede uma só página por chamada e reaproveita cada resultado em várias células. Quando o WAF bloqueia antes de qualquer página, a chamada levanta <code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code>; quando bloqueia no meio da paginação, levanta <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, com as páginas já baixadas em <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>.</p>
-<section id="busca-basica-2o-grau">
-<h2>Busca básica (2º grau)<a class="headerlink" href="#busca-basica-2o-grau" title="Link para este cabeçalho">¶</a></h2>
+<section id="busca-basica-2o-grau-e-turmas-recursais">
+<h2>Busca básica (2º grau e turmas recursais)<a class="headerlink" href="#busca-basica-2o-grau-e-turmas-recursais" title="Link para este cabeçalho">¶</a></h2>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
@@ -651,13 +651,14 @@ Ementa: EMENTA: DIREITO PROCESSUAL CIVIL. CONFLITO NEGATIVO DE COMPETÊNCIA. AGR
 </section>
 <section id="filtros-e-tipos-de-documento">
 <h2>Filtros e tipos de documento<a class="headerlink" href="#filtros-e-tipos-de-documento" title="Link para este cabeçalho">¶</a></h2>
-<p>É possível filtrar por intervalo de datas de julgamento e escolher o tipo de documento: <code class="docutils literal notranslate"><span class="pre">acordaos</span></code> (padrão), <code class="docutils literal notranslate"><span class="pre">decisoes</span></code> (decisões monocráticas) ou <code class="docutils literal notranslate"><span class="pre">sentencas</span></code>. A ordem é definida por <code class="docutils literal notranslate"><span class="pre">ordenacao</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;DESC&quot;</span></code> (mais recentes primeiro, o padrão), <code class="docutils literal notranslate"><span class="pre">&quot;ASC&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;RELEV&quot;</span></code>.</p>
+<p>É possível filtrar por intervalo de datas de julgamento e escolher o tipo de documento: <code class="docutils literal notranslate"><span class="pre">acordaos</span></code> (padrão), <code class="docutils literal notranslate"><span class="pre">decisoes</span></code> (decisões monocráticas) ou <code class="docutils literal notranslate"><span class="pre">sentencas</span></code>. A coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> separa o tribunal das turmas recursais, e <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code> ou <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code> deixa um dos dois de fora. A ordem é definida por <code class="docutils literal notranslate"><span class="pre">ordenacao</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;DESC&quot;</span></code> (mais recentes primeiro, o padrão), <code class="docutils literal notranslate"><span class="pre">&quot;ASC&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;RELEV&quot;</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">dados_decisoes</span> <span class="o">=</span> <span class="n">tjto</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
     <span class="s1">'direito'</span><span class="p">,</span>
     <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">tipo_documento</span><span class="o">=</span><span class="s1">'decisoes'</span><span class="p">,</span>
+    <span class="n">turmas_recursais</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s1">'01/01/2025'</span><span class="p">,</span>
     <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s1">'30/06/2025'</span><span class="p">,</span>
 <span class="p">)</span>
@@ -729,10 +730,10 @@ Name: inteiro_teor, dtype: float64
 </section>
 <section id="busca-de-primeiro-grau-cjpg-e-download-separado-da-leitura">
 <h2>Busca de primeiro grau (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>) e download separado da leitura<a class="headerlink" href="#busca-de-primeiro-grau-cjpg-e-download-separado-da-leitura" title="Link para este cabeçalho">¶</a></h2>
-<p>Use <code class="docutils literal notranslate"><span class="pre">cjpg()</span></code> para buscar a jurisprudência de primeiro grau; ele aceita os mesmos parâmetros de <code class="docutils literal notranslate"><span class="pre">cjsg()</span></code>. Os dois fazem um download seguido de uma leitura, e as duas etapas também existem sozinhas: <code class="docutils literal notranslate"><span class="pre">cjpg_download()</span></code> devolve as páginas HTML brutas e <code class="docutils literal notranslate"><span class="pre">cjpg_parse()</span></code> as transforma no mesmo DataFrame (<code class="docutils literal notranslate"><span class="pre">cjsg_download()</span></code> e <code class="docutils literal notranslate"><span class="pre">cjsg_parse()</span></code> fazem o mesmo no 2º grau).</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">cjpg()</span></code> para buscar a jurisprudência de primeiro grau; ele aceita os mesmos parâmetros de <code class="docutils literal notranslate"><span class="pre">cjsg()</span></code>, menos os das instâncias, e traz sentenças por padrão. Os dois fazem um download seguido de uma leitura, e as duas etapas também existem sozinhas: <code class="docutils literal notranslate"><span class="pre">cjpg_download()</span></code> devolve as páginas HTML brutas e <code class="docutils literal notranslate"><span class="pre">cjpg_parse()</span></code> as transforma no mesmo DataFrame (<code class="docutils literal notranslate"><span class="pre">cjsg_download()</span></code> e <code class="docutils literal notranslate"><span class="pre">cjsg_parse()</span></code> fazem o mesmo no 2º grau).</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">brutos</span> <span class="o">=</span> <span class="n">tjto</span><span class="o">.</span><span class="n">cjpg_download</span><span class="p">(</span><span class="s1">'direito'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tipo_documento</span><span class="o">=</span><span class="s1">'sentencas'</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">brutos</span> <span class="o">=</span> <span class="n">tjto</span><span class="o">.</span><span class="n">cjpg_download</span><span class="p">(</span><span class="s1">'direito'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Pages downloaded: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">brutos</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Raw HTML size (page 1): </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">brutos</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="si">}</span><span class="s2"> chars"</span><span class="p">)</span>
 
@@ -893,7 +894,7 @@ Parsed shape: (100, 12)
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">TJTO: Tribunal de Justiça do Estado do Tocantins</a><ul>
-<li><a class="reference internal" href="#busca-basica-2o-grau">Busca básica (2º grau)</a></li>
+<li><a class="reference internal" href="#busca-basica-2o-grau-e-turmas-recursais">Busca básica (2º grau e turmas recursais)</a></li>
 <li><a class="reference internal" href="#colunas-disponiveis">Colunas disponíveis</a></li>
 <li><a class="reference internal" href="#campos-de-um-resultado">Campos de um resultado</a></li>
 <li><a class="reference internal" href="#filtros-e-tipos-de-documento">Filtros e tipos de documento</a></li>

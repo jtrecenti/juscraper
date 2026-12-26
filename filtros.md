@@ -331,11 +331,13 @@ Filtros de `InputCJSGTJPA`, passados por `**kwargs`.
 * `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 * `relator` (`str | None`, padrão `None`). Um relator do catálogo de filtros do portal, [pelo nome da opção](api-conventions.md#id1).
 * `orgao_julgador_colegiado` (`str | None`, padrão `None`). Um órgão julgador colegiado do catálogo de filtros do portal, [pelo nome da opção](api-conventions.md#id1).
 * `classe` (`str | None`, padrão `None`). Uma classe do catálogo de filtros do portal, como `apelação cível`, [pelo nome da opção](api-conventions.md#id1).
 * `assunto` (`str | None`, padrão `None`). Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas não contam. Vai como foi escrito: o catálogo do portal traz só os 250 primeiros assuntos em ordem alfabética, e o portal filtra também pelos que ficam fora dele (`indenização por dano moral`).
-* `origem` (`str | list[str] | None`, padrão `None`). `tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.md#id1).
+* `origem` (`str | list[str] | None`, padrão `None`). Deprecado, sai na 0.9.0: `tribunal de justiça do estado do pará` é `turmas_recursais=False`, e `turmas recursais dos juizados especiais`, `segundo_grau=False`.
 * `tipo` (`str | list[str] | None`, padrão `None`). `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#id1).
 * `sort_order` (`Literal["asc", "desc"]`, padrão `'desc'`).
 * `sort_by` (`Literal["datajulgamento", "datapublicacao", "relevancia"]`, padrão `'datajulgamento'`). O índice tem datas de julgamento impossíveis, como o ano 8201, que vêm primeiro em `datajulgamento` decrescente; `data_julgamento_fim` as exclui.
@@ -411,10 +413,12 @@ Filtros de `InputCJSGTJPR`, passados por `**kwargs`.
 Filtros de `InputCJSGTJRJ`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 * `ano_inicio` (`str | int | None`, padrão `None`). Ano de julgamento, o único filtro de data do portal. Sem valor, o mais recente que o formulário da origem oferece (o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998); só com `ano_fim`, o mais antigo da origem.
 * `ano_fim` (`str | int | None`, padrão `None`). Ano de julgamento; sem valor, o mais recente da origem.
-* `competencia` (`Literal["1", "2", "3"] | Literal[1, 2, 3] | None`, padrão `None`). `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
-* `origem` (`Literal["1", "2", "3", "4", "5"] | Literal[1, 2, 3, 4, 5]`, padrão `'1'`). `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
+* `competencia` (`Literal["1", "2", "3"] | Literal[1, 2, 3] | None`, padrão `None`). `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
+* `origem` (`Literal["1", "2", "3", "4", "5"] | Literal[1, 2, 3, 4, 5] | None`, padrão `None`). Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 * `tipo_acordao` (`bool`, padrão `True`). Inclui os acórdãos. `False` com `tipo_monocratica=False` levanta `ValidationError`.
 * `tipo_monocratica` (`bool`, padrão `True`). Inclui as decisões monocráticas. `False` com `tipo_acordao=False` levanta `ValidationError`.
 * `magistrado_codigo` (`str | None`, padrão `None`). IDs internos do magistrado no formulário, separados por `;`; com vírgula, levanta `ValidationError`.
@@ -568,12 +572,14 @@ Filtros de `InputCJPGTJTO`, passados por `**kwargs`.
 
 Filtros de `InputCJSGTJTO`, passados por `**kwargs`.
 
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-* `tipo_documento` (`Literal["acordaos", "decisoes", "sentencas"]`, padrão `'acordaos'`). `decisoes` são as monocráticas.
 * `ordenacao` (`Literal["ASC", "DESC", "RELEV"]`, padrão `'DESC'`). `DESC` mais recentes, `ASC` mais antigos, `RELEV` mais relevantes.
 * `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
 * `soementa` (`bool`, padrão `False`). Busca só no texto da ementa.
+* `tipo_documento` (`Literal["acordaos", "decisoes", "sentencas"]`, padrão `'acordaos'`). `decisoes` são as monocráticas; `sentencas`, as poucas que o portal guarda nas turmas recursais.
 
 <a id="inputcpopgtrf1"></a>
 

@@ -10,10 +10,10 @@ tjrj = jus.scraper('tjrj')
 
 ## Busca básica
 
-Baixa duas páginas de resultados, para conferir que a paginação funciona.
+Baixa duas páginas de resultados da 2ª instância, para conferir que a paginação funciona. Sem `turmas_recursais=False`, a busca traz também as duas primeiras páginas da Turma Recursal, e a coluna `instancia` separa as duas.
 
 ```ipython3
-df = tjrj.cjsg('dano moral', ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
+df = tjrj.cjsg('dano moral', ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), turmas_recursais=False)
 print(df.shape)
 df.head(3)
 ```
@@ -43,7 +43,7 @@ AGRAVO DE INSTRUMENTO. DECISÃO PROFERIDA SOB A ÉGIDE DO NOVO CÓDIGO DE PROCES
 `cjsg_download` devolve as respostas JSON brutas do servidor, o que é útil para guardar os dados originais.
 
 ```ipython3
-raw = tjrj.cjsg_download('dano moral', ano_inicio=2024, ano_fim=2024, paginas=1)
+raw = tjrj.cjsg_download('dano moral', ano_inicio=2024, ano_fim=2024, paginas=1, turmas_recursais=False)
 print(type(raw), len(raw))
 print('Total de documentos na base:', raw[0]['TotalDocs'])
 df_raw = tjrj.cjsg_parse(raw)

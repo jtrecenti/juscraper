@@ -14,13 +14,13 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                        |
-|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`cjsg`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)                       | Busca jurisprudência de 2º grau no TJTO.                                         |
-| [`cjpg`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)                       | Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de `cjsg`. |
-| [`baixar_acordao`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.   |
-| [`baixar_acordaos`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.      |
-| [`cjsg_ementa`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa)         | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.            |
+| Método                                                                                                                    | O que faz                                                                      |
+|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)                       | Busca jurisprudência do 2º grau e das turmas recursais no TJTO.                |
+| [`cjpg`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)                       | Busca sentenças e decisões de 1º grau no TJTO, com as condutas de `cjsg`.      |
+| [`baixar_acordao`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve. |
+| [`baixar_acordaos`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
+| [`cjsg_ementa`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa)         | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.          |
 
 ## O site que o juscraper consulta
 

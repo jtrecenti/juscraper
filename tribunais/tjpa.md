@@ -14,9 +14,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](../reference/tjpa.md#juscraper.courts.tjpa.client.TJPAScraper.cjsg) | Busca jurisprudência no TJPA. |
+| Método                                                                                              | O que faz                                                       |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| [`cjsg`](../reference/tjpa.md#juscraper.courts.tjpa.client.TJPAScraper.cjsg) | Busca jurisprudência do 2º grau e das turmas recursais no TJPA. |
 
 ## O site que o juscraper consulta
 

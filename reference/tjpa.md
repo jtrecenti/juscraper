@@ -50,7 +50,7 @@ Cria o raspador.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJPA.
+Busca jurisprudência do 2º grau e das turmas recursais no TJPA.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, procurado na ementa e no inteiro teor; o portal
@@ -72,7 +72,7 @@ Acima do teto, o portal informa 10.000 e não o total real. Com
 `paginas=None` e `auto_chunk`, a busca que chega a ele é dividida
 por data de julgamento a partir do ano 1 (o índice tem datas como 0015);
 `sort_by` vale dentro de cada janela. O dia que sozinho fica no teto,
-como 01/01/1970, é baixado em pedaços por origem, relator, órgão
+como 01/01/1970, é baixado em pedaços por instância, relator, órgão
 colegiado e classe, com as contagens da resposta; o pedaço que nenhum
 deles parte vem até 10.000 decisões, e as classes fora das 10 que a
 contagem traz ficam de fora. A decisão sem data de julgamento ou datada
@@ -82,7 +82,7 @@ depois de hoje fica fora de toda janela, sem aviso.
   * [**InvalidJSONResponseError**](excecoes.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem JSON depois das tentativas do
         perfil `"cjsg"`, ou JSON que não é objeto.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
-  * **ValidationError** – Filtro inválido, `tipo` ou `origem` fora do
+  * **ValidationError** – Filtro inválido, `tipo` fora do
         catálogo do portal, ou só monocráticas com
         `data_julgamento_inicio` de 2023 em diante.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 100, antes da requisição; `relator`,
@@ -102,12 +102,12 @@ depois de hoje fica fora de toda janela, sem aviso.
   * **requisições, ou busca no teto com \`\`auto_chunk=False\`\`; pedaço do dia**
   * **que fica no teto e classes que nenhum pedaço alcança.**
 * **Retorna:**
-  Uma linha por decisão. `ementa` é `None` na decisão monocrática,
-  : que o portal manda sem ela, e `assunto` junta os assuntos com
-    `"; "`. `data_julgamento` e `data_publicacao` vêm vazias
-    (`NaT`) quando o índice não tem a data, que ele grava como
-    01/01/1970 ou `null`; `data_documento` traz a data dessas
-    decisões, como vem.
+  Uma linha por decisão; `instancia` diz de quem ela é –     `"segundo_grau"` ou `"turma_recursal"`. `ementa` é `None` na decisão monocrática,
+  que o portal manda sem ela, e `assunto` junta os assuntos com
+  `"; "`. `data_julgamento` e `data_publicacao` vêm vazias
+  (`NaT`) quando o índice não tem a data, que ele grava como
+  01/01/1970 ou `null`; `data_documento` traz a data dessas
+  decisões, como vem.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -176,7 +176,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjpa.schemas.InputCJSGTJPA
 
-Base: `SearchBase`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `AutoChunkMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `AutoChunkMixin`, `RetomadaMixin`
 
 Filtros de `TJPAScraper.cjsg()`.
 
@@ -200,10 +200,10 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 
 #### *field* origem *: NomeOuLista* *= None*
 
-`tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+Deprecado, sai na 0.9.0: `tribunal de justiça do estado do pará` é `turmas_recursais=False`, e `turmas recursais dos juizados especiais`, `segundo_grau=False`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo *: NomeOuLista* *= None*
@@ -211,7 +211,7 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f97b2cb05e0>
+  - **func** = <function \_sem_item_vazio at 0x7f6de15985e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* sort_order *: Literal['asc', 'desc']* *= 'desc'*
@@ -219,6 +219,10 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 #### *field* sort_by *: SortBy* *= 'datajulgamento'*
 
 O índice tem datas de julgamento impossíveis, como o ano 8201, que vêm primeiro em `datajulgamento` decrescente; `data_julgamento_fim` as exclui.
+
+#### *property* origens *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+Os valores de `origem` das instâncias ligadas, como o portal os recebe.
 
 #### model_post_init(context, `/`)
 
