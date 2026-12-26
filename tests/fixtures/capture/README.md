@@ -12,22 +12,6 @@ num `gravacao_conjunta()`, que grava tudo só se nada falhar. O sample guarda o
 que o portal serviu, sem troca de nomes: são decisões e processos públicos
 (a pseudonimização dos samples saiu em 26/12/2026).
 
-## Samples grandes ficam com gzip
-
-O sample a partir de 16 KB fica no repositório como `<nome>.gz`. O `dump` grava
-o arquivo comum; depois da captura, rode
-
-```bash
-python -m tests._samples
-```
-
-que comprime os grandes e apaga o `.gz` da captura anterior. Sem isso, o sample
-regravado fica ao lado do antigo, e `tests/test_samples_comprimidos.py` reprova.
-Os testes leem pelo nome sem `.gz`, por `load_sample`, `load_sample_bytes` ou
-`tests/_samples.py`. Para ver um sample, `gzip -dc <arquivo>.gz`; para editá-lo,
-`python -m tests._samples --abrir <arquivo>` e, no fim, o comando acima. Para o `git diff` mostrar o texto de
-dentro, rode uma vez `git config diff.gzip.textconv "gzip -dc"`.
-
 ## Páginas de recusa e de erro
 
 A captura que grava uma página de recusa ou de erro conferindo um marcador no
@@ -105,8 +89,7 @@ Ao mudar a convenção, atualizar este README e os contratos em conjunto.
 ## Re-captura após falha de teste
 
 1. Reproduza a falha e identifique qual sample quebrou (via `pytest -x -s`).
-2. Rode o script do tribunal afetado e `python -m tests._samples` (ver "Samples
-   grandes ficam com gzip", inclusive para o `git diff` mostrar o texto).
+2. Rode o script do tribunal afetado.
 3. Revise o `git diff` dos samples para confirmar que a mudança é um upgrade
    de layout legítimo, não ruído.
 4. Ajuste o parser ou o teste conforme necessário e commite sample + fix

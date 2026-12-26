@@ -61,7 +61,6 @@ import pandas as pd
 import pytest
 
 from juscraper.core.failures import MOTIVOS_FALHA
-from tests._samples import samples_em
 from tests.schemas._canonical_types import DEPRECATED_SYNONYMS
 from tests.schemas._output_columns import (
     CASOS,
@@ -263,7 +262,7 @@ def test_excecoes_ainda_sao_necessarias():
         and not _nao_declaradas(tribunal, endpoint, entregues[(tribunal, endpoint)])
     ]
     for (tribunal, endpoint), leitura in LEITURAS.items():
-        nomes = [arquivo.name for arquivo in samples_em(_pasta(tribunal, endpoint, leitura))]
+        nomes = [arquivo.name for arquivo in _pasta(tribunal, endpoint, leitura).iterdir()]
         orfas += [
             f"Leitura.ignorar: {tribunal}.{endpoint} {padrao!r} (nenhum arquivo da pasta)"
             for padrao in leitura.ignorar
@@ -321,7 +320,7 @@ def test_pagina_de_erro_levanta_no_parser(tribunal, endpoint, padrao):
     """
     leitura = LEITURAS[(tribunal, endpoint)]
     parser = _parser(tribunal, endpoint, leitura)
-    arquivos = samples_em(_pasta(tribunal, endpoint, leitura), padrao)
+    arquivos = sorted(_pasta(tribunal, endpoint, leitura).glob(padrao))
     assert arquivos, f"{tribunal}.{endpoint}: {padrao!r} não casa com nenhum sample"
     falhas = [
         f"{arquivo.name}: {problema}"

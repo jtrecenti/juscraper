@@ -51,7 +51,6 @@ from juscraper.core.waf import USER_AGENT
 from juscraper.courts.tjto.acordao import DOCUMENTO_URL, conteudo_do_documento
 from juscraper.courts.tjto.download import BASE_URL, EMENTA_URL, build_cjsg_payload, eh_bloqueio_waf
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
-from tests._samples import ler_sample
 
 from ._util import dump, samples_dir_for
 
@@ -161,11 +160,10 @@ def _capture_endpoint(session: requests.Session, endpoint: str, padroes: list[st
 def _ementa_uuids() -> list[str]:
     """Os dois primeiros UUIDs distintos do sample típico do cjsg, lido do disco."""
     sample = samples_dir_for("tjto", "cjsg") / "results_normal_page_01.html"
-    try:
-        html = ler_sample(sample).decode("utf-8", errors="replace")
-    except FileNotFoundError:
+    if not sample.exists():
         logger.warning("[tjto/cjsg] sem %s; as ementas ficam de fora", sample.name)
         return []
+    html = sample.read_bytes().decode("utf-8", errors="replace")
     return list(dict.fromkeys(_UUID_RE.findall(html)))[:2]
 
 
