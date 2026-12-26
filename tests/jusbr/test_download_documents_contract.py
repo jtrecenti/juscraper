@@ -130,7 +130,7 @@ def test_download_documents_baixa_texto_e_binario(mocker):
         content_type="application/pdf",
     )
 
-    df = scraper.download_documents(base_df)
+    df = scraper.download_documents(base_df, with_binary=True)
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
@@ -144,6 +144,20 @@ def test_download_documents_baixa_texto_e_binario(mocker):
     assert [chamada.request.headers["Authorization"] for chamada in responses.calls] == [
         f"Bearer {jwt_de_teste()}"
     ] * 2
+
+
+@responses.activate
+def test_download_documents_so_pede_o_binario_com_with_binary(mocker):
+    """Sem ``with_binary``, um pedido por documento: o do texto."""
+    mocker.patch("time.sleep")
+    base_df = _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=_href_binario(UUID_BIN_1))])
+    responses.add(responses.GET, f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_1}/texto", body="Vistos.")
+
+    df = raspador_autenticado().download_documents(base_df)
+
+    assert len(responses.calls) == 1
+    assert df.loc[0, "_raw_text_api"] == "Vistos."
+    assert df.loc[0, ["_raw_binary_api", "motivo_falha"]].tolist() == [None, None]
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -192,7 +206,7 @@ def test_download_documents_sem_href_texto_baixa_so_binario(mocker):
         content_type="application/pdf",
     )
 
-    df = scraper.download_documents(base_df)
+    df = scraper.download_documents(base_df, with_binary=True)
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     assert df.iloc[0]["texto"] is None
@@ -220,7 +234,7 @@ def test_download_documents_href_texto_malformado_baixa_so_binario(mocker):
         content_type="application/pdf",
     )
 
-    df = scraper.download_documents(base_df)
+    df = scraper.download_documents(base_df, with_binary=True)
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     assert df.iloc[0]["texto"] is None
@@ -283,7 +297,7 @@ def test_download_documents_max_docs_per_process_limita(mocker):
         content_type="application/pdf",
     )
 
-    df = scraper.download_documents(base_df, max_docs_per_process=1)
+    df = scraper.download_documents(base_df, max_docs_per_process=1, with_binary=True)
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     assert df.iloc[0]["idDocumento"] == "doc-1"
@@ -423,7 +437,7 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
         status=200,
     )
 
-    df = scraper.download_documents(_base_df_with_details(detalhes))
+    df = scraper.download_documents(_base_df_with_details(detalhes), with_binary=True)
 
     assert df["idDocumento"].tolist() == [expected_id]
 
@@ -543,7 +557,7 @@ def test_download_documents_sem_auth_levanta_runtime_error():
     scraper = jus.scraper("jusbr")
     base_df = _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=_href_binario(UUID_BIN_1))])
     with pytest.raises(RuntimeError, match=r"[Aa]utentica"):
-        scraper.download_documents(base_df)
+        scraper.download_documents(base_df, with_binary=True)
 
 
 @responses.activate(registry=OrderedRegistry)

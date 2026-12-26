@@ -117,6 +117,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **BREAKING:** JusBR `download_documents`: o arquivo original de cada peça (em geral, o PDF, em `_raw_binary_api`) só é baixado com `with_binary=True`, como no PDPJ. O padrão traz o texto, com metade dos pedidos; a coluna `_raw_binary_api` continua na tabela, com `None`. A pasta de `retomada=` começada com uma versão anterior tem os arquivos e continua com `with_binary=True`; sem ele, é recusada antes do primeiro pedido.
 - Menos pedidos aos portais, com o mesmo resultado (parte do levantamento de 25/12/2026):
   - STF `listar_decisoes`: sem pedidos só de contagem antes e depois das páginas. O total vem na resposta de cada página, e uma busca que cabe numa página passa de três pedidos para um. A busca acima de 10.000 decisões, dividida por data, ainda confere a soma das partes com uma contagem.
   - TJSP `cposg` e `vinculos`: a página inicial da consulta de 2º grau não é mais aberta antes de cada processo, um pedido a menos por processo.
