@@ -439,7 +439,7 @@ mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha))
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `tamanho_pagina` | `int` | Resultados por página (padrão `10`; `20` no TJES, por causa do servidor Elasticsearch, `100` no TSE e `250` no TJBA e no STF, para pedir menos páginas ao portal) |
+| `tamanho_pagina` | `int` | Resultados por página (padrão `10`; `20` no TJES, por causa do servidor Elasticsearch, `50` no TJMG, menos nas turmas recursais, `100` no TSE e `250` no TJBA e no STF, para pedir menos páginas ao portal) |
 
 `tamanho_pagina` é o nome canônico em todos os tribunais que deixam escolher
 o tamanho da página. O nome histórico que cada tribunal aceitava até a 0.5.0
@@ -1666,6 +1666,12 @@ resultados foram listados, e 5.023 foram recusados; `N` é o total real.
   (9.102). As turmas recursais têm outro limite: o portal repete documentos,
   e a coleta pode não trazer todos (ver
   [Página que se repete](condutas-dos-sistemas.md#pagina-que-se-repete)).
+- **50 resultados por página**, o máximo do portal. O padrão era 10 até a
+  0.7.0 e subiu para mandar cinco vezes menos pedidos: em 25/12/2026, a página
+  de 50 acórdãos levou 9,5 segundos, e a de 10, 9,2. Nas turmas recursais, o
+  padrão continua 10, que recupera mais documentos. Para ver só uma amostra,
+  use `tamanho_pagina=10` com `paginas=1`. A pasta de `retomada` começada com
+  o padrão antigo pede `tamanho_pagina=10` para continuar.
 
 **TJPE.** O `cjsg` do TJPE (a API +Jurisprudência, desde dezembro de 2026)
 entrega no máximo 10.000 decisões por busca, e a contagem para aí. Com
