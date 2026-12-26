@@ -1,4 +1,5 @@
 """Integration tests for the TJPI scraper."""
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -28,12 +29,13 @@ class TestCJSGTJPI(CJSGComum):
         df = scraper.cjsg(
             "dano moral",
             tipo="Decisão Terminativa",
-            data_julgamento_inicio="2025-03-01",
-            data_julgamento_fim="2025-03-31",
+            data_publicacao_inicio="2025-03-01",
+            data_publicacao_fim="2025-03-31",
             paginas=1,
         )
         assert len(df) > 0
         assert all(tipo.startswith("Decisão Terminativa") for tipo in df["tipo"])
+        assert df["data_publicacao"].between(date(2025, 3, 1), date(2025, 3, 31)).all()
 
     # Filtros conferidos na auditoria de 17/12/2026 (#1127): o total cai em relação ao da página 1 crua de
     # ``TERMO`` (fixture ``brutos``), lido no rótulo "de um total de N jurisprudência(s)", e a página 1 com o

@@ -158,6 +158,23 @@ CAMPOS_TROCADOS: Mapping[tuple[str, str], Mapping[str, Mapping[Any, Mapping[str,
 }
 
 
+#: ``(tribunal, método)`` -> parâmetro que só mudou de nome -> o nome novo; o valor gravado não muda.
+#: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
+CAMPOS_RENOMEADOS: Mapping[tuple[str, str], Mapping[str, str]] = {
+    # O filtro de data do TJPI, que sempre foi o da publicação (#1454).
+    ("TJPI", "cjsg"): {
+        "data_julgamento_inicio": "data_publicacao_inicio",
+        "data_julgamento_fim": "data_publicacao_fim",
+    },
+}
+
+
+def renomear_campos(gravada: Mapping[str, Any], campos: Mapping[str, Any]) -> dict[str, Any]:
+    """Os ``campos`` da pasta de identidade ``gravada`` com os nomes de hoje (:data:`CAMPOS_RENOMEADOS`)."""
+    nomes = CAMPOS_RENOMEADOS.get((gravada.get("tribunal", ""), gravada.get("metodo", "")), {})
+    return {nomes.get(campo, campo): valor for campo, valor in campos.items()}
+
+
 def _trocar_campos(busca: dict[str, Any], trocas: Mapping[str, Mapping[Any, Mapping[str, Any]]]) -> dict[str, Any]:
     trocada = dict(busca)
     for campo, valores in trocas.items():
@@ -169,14 +186,14 @@ def _trocar_campos(busca: dict[str, Any], trocas: Mapping[str, Mapping[Any, Mapp
 def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
     """A identidade ``gravada`` na pasta com os parâmetros de hoje.
 
-    Os :data:`CAMPOS_TROCADOS` passam aos nomes novos, saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes,
-    e entram os :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
+    Os :data:`CAMPOS_RENOMEADOS` e os :data:`CAMPOS_TROCADOS` passam aos nomes novos, saem os
+    :data:`CAMPOS_RETIRADOS` que trazem o valor de antes, e entram os :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
     """
     busca = gravada.get("busca")
     if not isinstance(busca, dict):
         return gravada
     chave = (gravada.get("tribunal", ""), gravada.get("metodo", ""))
-    busca = _trocar_campos(busca, CAMPOS_TROCADOS.get(chave, {}))
+    busca = _trocar_campos(renomear_campos(gravada, busca), CAMPOS_TROCADOS.get(chave, {}))
     retirados = CAMPOS_RETIRADOS.get(chave, {})
     mantidos = {campo: valor for campo, valor in busca.items() if campo not in retirados or valor != retirados[campo]}
     return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}

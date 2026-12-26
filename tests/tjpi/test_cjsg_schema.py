@@ -16,7 +16,7 @@ from juscraper.courts.tjpi.schemas import InputCJSGTJPI
         {"tipo": "Acórdão"},
         {"classe": "AGRAVO DE INSTRUMENTO"},
         {"orgao": "1ª Câmara Especializada Cível"},
-        {"data_julgamento_inicio": "2025-01-01", "data_julgamento_fim": "2025-01-31"},
+        {"data_publicacao_inicio": "2025-01-01", "data_publicacao_fim": "2025-01-31"},
     ],
     ids=["sem-filtro", "tipo", "classe", "orgao", "datas"],
 )
