@@ -70,7 +70,8 @@ do valor (o 400 da PDPJ ao id de documento).
 """
 
 MOTIVO_SEM_CONSULTA = "sem_consulta"
-"""O tribunal do número não tem a consulta no juscraper (``jus.cpopg`` e ``jus.cposg``); nada foi pedido."""
+"""O tribunal do número não tem a consulta no juscraper (``jus.cpopg``, ``jus.cposg`` e ``jus.vinculos``);
+nada foi pedido."""
 
 MOTIVO_BLOQUEIO_ANTI_BOT = "bloqueio_anti_bot"
 """Um bot manager desafiou ou bloqueou (:class:`BotChallengeBlockedError`).
