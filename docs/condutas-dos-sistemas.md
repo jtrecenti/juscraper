@@ -724,7 +724,16 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 | Despachos/Decisões do Primeiro Grau | 0 | 152.308 |
 | Termos de Audiência do Primeiro Grau | 0 | 3.825 |
 
-*Fonte:* [#1332](https://github.com/jtrecenti/juscraper/issues/1332). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela.
+No TJPR, a busca também começa na ementa, e o formulário oferece "INTEIRO TEOR" e "AMBAS". Ficam de fora as decisões monocráticas publicadas sem ementa e os acórdãos que só trazem o termo no voto. A opção "INTEIRO TEOR" não resolve sozinha, porque deixa de fora as decisões com o termo só na ementa. Registros da busca "dano moral" julgada em março de 2025, medidos em 26/12/2026 (os totais do portal incluem os precedentes da Corte Interamericana que ele mistura à lista):
+
+| Tipo de decisão | "EMENTA" | "INTEIRO TEOR" | "AMBAS" |
+| --- | ---: | ---: | ---: |
+| Todas | 4.013 | 8.732 | 8.792 |
+| Só monocráticas | 275 | não medido | 778 |
+
+Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a lista da busca no inteiro teor mostra ainda o começo da decisão no lugar da ementa que não existe, sem dizer que não é uma ementa.
+
+*Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela.
 
 ### Resposta que pesa mais que o conteúdo
 

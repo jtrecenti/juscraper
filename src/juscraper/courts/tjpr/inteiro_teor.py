@@ -42,7 +42,7 @@ _CAMPOS_DAS_SELECIONADAS = [("pageSize", "50"), ("pageNumber", "1"), ("page", "1
 _DECISAO_RE = re.compile(r'name="idsSelecionadosImp"[^>]*value="(\d+)"')
 # O ``</div>`` do modelo da página fecha também a célula. Sem a célula na expressão, um ``</div>`` dentro do texto,
 # que o portal não escapa, o cortaria ali, sem aviso.
-_TEXTO_RE = re.compile(r'<div id="texto(\d+)">(.*?)</div>\s*</td>', re.DOTALL)
+TEXTO_RE = re.compile(r'<div id="texto(\d+)">(.*?)</div>\s*</td>', re.DOTALL)
 _SEGREDO_RE = re.compile(r"Segredo de Justiça:</b>\s*Sim\b")
 # O portal não escapa o texto: "<http://...>" e o lixo binário de 1998 viram tag. Só o ``<br>`` é marcação (a única
 # tag nos 328 textos vistos em 24/12/2026, sem nenhuma entidade completa) e, na ementa, o ``<span>`` do destaque.
@@ -97,7 +97,7 @@ def ler_textos(html: str) -> dict[str, str | None]:
     # ``split`` com um grupo alterna o que há antes do primeiro id, o id e o trecho dele.
     _, *partes = _DECISAO_RE.split(html)
     for id_documento, trecho in zip(partes[::2], partes[1::2], strict=True):
-        brutos = dict(_TEXTO_RE.findall(trecho))
+        brutos = dict(TEXTO_RE.findall(trecho))
         if id_documento in brutos:
             textos[id_documento] = _texto_da_decisao(brutos[id_documento])
         else:

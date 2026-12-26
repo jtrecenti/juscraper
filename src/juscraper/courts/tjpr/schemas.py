@@ -4,8 +4,10 @@ from __future__ import annotations
 from pydantic import Field, StrictBool, field_validator
 
 from ...schemas import (
+    BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NoneUsaOPadrao,
     OutputCJSGBase,
     OutputRelatoriaMixin,
     RetomadaMixin,
@@ -29,6 +31,11 @@ def exigir_bool_incluir_corte_idh(valor: object) -> None:
 class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Filtros de :meth:`TJPRScraper.cjsg`."""
 
+    buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
+        default="ementa",
+        description="``inteiro_teor`` procura no texto da decisão e na ementa, e é o que acha as monocráticas sem "
+        "ementa; ``None`` usa o padrão.",
+    )
     # Não vai na requisição: está no schema para entrar na identidade da pasta de ``retomada``.
     incluir_corte_idh: StrictBool = Field(
         default=False,

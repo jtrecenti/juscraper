@@ -33,7 +33,7 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .inteiro_teor import escapar_soltos, ler_textos, pedir_selecionadas
+from .inteiro_teor import TEXTO_RE, escapar_soltos, ler_textos, pedir_selecionadas
 from .parse import ID_DAS_EMENTAS, ID_DOS_TEXTOS, PAGINA_DE_RESULTADOS, EmentaCortada, ementas_cortadas
 from .schemas import InputCJSGTJPR
 
@@ -156,6 +156,7 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
 _EMENTA_RE = re.compile(r'<div id="ementa(\d+)">(.*?)</div>\s*<div[^>]*id="ementaRef', re.DOTALL)
 # Só os brancos ASCII, como o portal: o espaço estreito (U+202F), comum nas ementas, ele deixa como está.
 _BRANCOS_RE = re.compile(r"\s{2,}", re.ASCII)
+_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 
 
 def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
@@ -170,8 +171,14 @@ def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
     """
     # Antes de ler o HTML, que juntaria o ``\r\n`` numa quebra só.
     texto = _texto_da_ementa(_BRANCOS_RE.sub(" ", bruta.replace("\xa0", " ")))
-    inicio = texto.find(trecho) if trecho else -1
-    return None if inicio < 0 else texto[inicio:]
+    # Entre as palavras, a lista às vezes troca a quebra de linha por espaço.
+    inicio = re.search(r"\s+".join(map(re.escape, trecho.split())), texto) if trecho else None
+    return None if inicio is None else texto[inicio.start():]
+
+
+def _textos_brutos(selecionadas: str) -> dict[str, str]:
+    """O texto de cada decisão da página das selecionadas, com a quebra de linha da lista no lugar do ``<br/>``."""
+    return {id_: _BR_RE.sub("\n", texto) for id_, texto in TEXTO_RE.findall(selecionadas)}
 
 
 def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: str) -> str | None:
@@ -182,8 +189,13 @@ def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: 
 def _ementas_completas(
     cortadas: list[EmentaCortada], selecionadas: str, request_fn: RequestFn, criterio: str
 ) -> dict[str, str | None]:
-    """A ementa completa de cada linha, da página das ``selecionadas`` ou, se não casa com a lista, pedida sozinha."""
-    brutas = dict(_EMENTA_RE.findall(selecionadas))
+    """A ementa completa de cada linha, da página das ``selecionadas`` ou, se não casa com a lista, pedida sozinha.
+
+    Na busca no inteiro teor, a lista mostra o texto da decisão sem ementa no
+    lugar dela. A página das selecionadas o traz como texto, e o pedido
+    individual de cada uma, dezenas por página, levaria ao bloqueio.
+    """
+    brutas = {**_textos_brutos(selecionadas), **dict(_EMENTA_RE.findall(selecionadas))}
     # A chave da Corte IDH nunca é a de uma ementa das selecionadas, que só trazem as do TJ.
     completas = {c.chave: _a_partir_do_trecho(brutas.get(c.chave, ""), c.trecho) for c in cortadas}
     do_tj = [c.chave for c in cortadas if not c.corte_idh]
@@ -233,6 +245,11 @@ def completar_pagina(
     return anexar_json(html, ID_DAS_EMENTAS, _ementas_completas(cortadas, selecionadas, request_fn, criterio))
 
 
+#: Valor de ``idLocalPesquisa`` (as opções do formulário) para cada ``buscar_em``. O inteiro teor é o "AMBAS", e não o
+#: "INTEIRO TEOR" (2), que deixa de fora a decisão com o termo só na ementa: "dano moral" julgado em março de 2025 deu
+#: 4.013 registros em 1, 8.732 em 2 e 8.792 em 99 (26/12/2026).
+_LOCAL_PESQUISA = {"ementa": "1", "inteiro_teor": "99"}
+
 # Aspas curvas e travessão estão fora do ISO-8859-1: iriam como "?", que o portal ignora, e a busca entre
 # aspas curvas virava a das palavras soltas (#1153). Retos, buscam a expressão; o hífen solto não muda a busca.
 _TIPOGRAFICOS = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", "–": "-", "—": "-"})
@@ -259,8 +276,9 @@ def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
     envio passa por :func:`corpo_latin1`.
 
     Args:
-        inp: Busca validada: o termo vai em ``criterioPesquisa`` e as datas,
-            já em ``DD/MM/AAAA``, nos campos de data; data ausente vai vazia.
+        inp: Busca validada: o termo vai em ``criterioPesquisa``, onde o
+            procurar, em ``idLocalPesquisa``, e as datas, já em
+            ``DD/MM/AAAA``, nos campos de data; data ausente vai vazia.
         page: Página pedida (1-based).
     """
     return {
@@ -280,7 +298,7 @@ def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
         'idClasseProcessual': '',
         'idAssunto': '',
         'pageVoltar': str(page - 1),
-        'idLocalPesquisa': '1',
+        'idLocalPesquisa': _LOCAL_PESQUISA[inp.buscar_em],
         'ambito': '-1',
         'descricaoAssunto': '',
         'descricaoClasseProcessual': '',
