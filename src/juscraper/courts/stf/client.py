@@ -321,7 +321,8 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             Quantos documentos há de cada tipo: ``acordaos``, ``decisoes`` (as
                 monocráticas), ``sumulas`` e ``informativos``. Os dois primeiros
                 nomes são os valores de ``base`` em :meth:`listar_decisoes`, que
-                não lista súmulas nem informativos.
+                não lista súmulas nem informativos. As súmulas não têm classe, nem
+                os informativos, data de publicação: com esses filtros, saem ``0``.
 
         Examples: Exemplo
             >>> import juscraper as jus

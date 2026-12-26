@@ -26,7 +26,10 @@ monocraticas = stf.listar_decisoes("pejotização", base="decisoes")
 
 - **Os nomes.** `decisoes` é o nome que o STF dá às monocráticas. `acordaos` e
   `decisoes` são também os valores de `base`. As súmulas e os informativos só são
-  contados: `listar_decisoes` não os traz.
+  contados: `listar_decisoes` não os traz. As súmulas não têm classe no índice, e os
+  informativos não têm data de publicação: com esses filtros, a contagem deles sai `0`
+  (conferido em 26/12/2026 com "aposentadoria": 15 súmulas sem filtro, e nenhuma com
+  `classe="RE"`).
 - **As duas numa tabela.** Colete cada base e junte com
   `pd.concat([acordaos, monocraticas])`. A coluna `base` diz de onde veio cada
   linha. As colunas próprias de uma base ficam vazias na outra: `ementa` e

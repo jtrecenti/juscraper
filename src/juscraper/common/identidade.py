@@ -138,15 +138,21 @@ def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
 _MAIOR_VALOR_MOSTRADO = 40
 
 
-def _valores_que_diferem(gravado: object, atual: object) -> str:
-    """Os dois valores de um parâmetro, quando são curtos; a lista, o texto longo e a impressão ficam de fora.
+def _opcao_mostrada(busca: dict[str, Any], campo: str) -> str | None:
+    """O valor de ``campo`` como o usuário o escreve; ``None`` se a busca não o traz ou o guarda noutra forma.
 
-    Mostra ao usuário o que passar para continuar a pasta quando foi o padrão que mudou, e não a chamada dele.
+    Só o número, o booleano, o ``None`` e a palavra solta (``"decisoes"``) são gravados como foram passados: a
+    data, o termo e a lista entram normalizados, e o valor deles não serviria na chamada.
     """
-    valores = (gravado, atual)
-    if all(isinstance(valor, str | int | None) and len(str(valor)) <= _MAIOR_VALOR_MOSTRADO for valor in valores):
-        return f" ({gravado!r} na pasta, {atual!r} agora)"
-    return ""
+    valor = busca.get(campo, "")
+    palavra = isinstance(valor, str) and valor.isidentifier() and len(valor) <= _MAIOR_VALOR_MOSTRADO
+    return repr(valor) if palavra or isinstance(valor, int | None) else None
+
+
+def _parametro_que_difere(campo: str, gravada: dict[str, Any], atual: dict[str, Any]) -> str:
+    """O parâmetro e, quando dá para mostrar os dois valores, o que passar para continuar a pasta."""
+    na_pasta, agora = _opcao_mostrada(gravada, campo), _opcao_mostrada(atual, campo)
+    return campo if na_pasta is None or agora is None else f"{campo} ({na_pasta} na pasta, {agora} agora)"
 
 
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
@@ -156,7 +162,7 @@ def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str |
     campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
     busca_gravada, busca_atual = gravada.get("busca", {}), atual.get("busca", {})
     campos += [
-        chave + _valores_que_diferem(busca_gravada.get(chave), busca_atual.get(chave))
+        _parametro_que_difere(chave, busca_gravada, busca_atual)
         for chave in sorted(busca_gravada.keys() | busca_atual.keys())
         if busca_gravada.get(chave) != busca_atual.get(chave)
     ]

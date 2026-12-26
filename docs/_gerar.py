@@ -90,7 +90,7 @@ TIPOS: dict[str, Tipo] = {
     # Títulos curtos: o Mermaid não reserva espaço para o título que quebra de linha, e as caixas o cobrem.
     "busca": Tipo("Buscar", "Tabela com os resultados"),
     "processo": Tipo("Abrir pelo número", "Tabela com os dados dos processos"),
-    "contagem": Tipo("Contar resultados", "Um número"),
+    "contagem": Tipo("Contar resultados", "Contagens, sem a lista"),
     "arquivo": Tipo("Baixar arquivos", "Arquivos (PDF ou HTML) numa pasta"),
 }
 

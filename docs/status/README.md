@@ -12,8 +12,8 @@ Tabelas geradas em 2026-12-26.
 | Fonte | Método | Resultado | Verificação | Válido até |
 |---|---|---|---|---|
 | STF | `listar_decisoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| STF | `contar_decisoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| STF | `listar_facetas` | Não verificado | - | - |
+| STF | `contar_decisoes` | Não verificado | - | - |
+| STF | `listar_facetas` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | STF | `listar_pecas` | Não verificado | - | - |
 | STF | `baixar_peca` | Não verificado | - | - |
 | STF | `baixar_pecas` | Não verificado | - | - |
@@ -153,15 +153,15 @@ Tabelas geradas em 2026-12-26.
 
 Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
 
-Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').listar_decisoes(pesquisa='pejotização', classe='Rcl', paginas=1, tamanho_pagina=5). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').listar_decisoes(pesquisa='pejotização', classe='Rcl', paginas=1, tamanho_pagina=5). O padrão era base='decisoes'. Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L362)
 
-### STF: `contar_decisoes`
+### STF: `listar_facetas`
 
 Retornou 52 linhas de total e facetas; o total foi positivo.
 
-Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').contar_decisoes(pesquisa='pejotização', classe='Rcl'). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').contar_decisoes(pesquisa='pejotização', classe='Rcl'). O método se chamava contar_decisoes e via só as monocráticas, hoje base='decisoes'. Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L469)
 

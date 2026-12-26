@@ -192,6 +192,10 @@ def test_pasta_do_padrao_antigo_e_recusada_dizendo_a_base_e_continua_com_ela(stf
     with pytest.raises(PastaRecusadaError, match=r"base \('decisoes' na pasta, 'acordaos' agora\)"):
         stf.listar_decisoes("x", retomada=tmp_path)
 
+    # O termo e a data entram na identidade traduzidos: a mensagem os nomeia sem o valor, que não serve na chamada.
+    with pytest.raises(PastaRecusadaError, match=r"diferem: data_julgamento_fim, pesquisa\)"):
+        stf.listar_decisoes("x ou y", base="decisoes", data_julgamento_fim="2020-01-01", retomada=tmp_path)
+
     pd.testing.assert_frame_equal(stf.listar_decisoes("x", base="decisoes", retomada=tmp_path), monocraticas)
     assert not source.payloads
 
