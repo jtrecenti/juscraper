@@ -41,9 +41,34 @@ def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> 
         O próprio ``df``.
     """
     for col in cols:
-        if col in df.columns:
-            df[col] = df[col].map(lambda valor: None if e_data_ausente(valor, marcador) else valor)
+        if col not in df.columns:
+            continue
+        valores = df[col].tolist()
+        # Quase nenhuma tabela traz o marcador: a coluna sem ele fica como está.
+        if any(e_data_ausente(valor, marcador) for valor in valores):
+            df[col] = pd.Series(
+                [None if e_data_ausente(valor, marcador) else valor for valor in valores],
+                index=df.index,
+                dtype=df[col].dtype,
+            )
     return df
+
+
+def _coagir_coluna(valores: list[object], ler: Callable[[object], date | None]) -> list[object]:
+    """Lê cada texto único de ``valores`` uma vez só, devolvendo ``pd.NaT`` fora do formato."""
+    cache: dict[str, object] = {}
+    lidas: list[object] = []
+    for valor in valores:
+        if not isinstance(valor, str):
+            lidas.append(pd.NaT)
+            continue
+        lida = cache.get(valor)
+        if lida is None:
+            data = ler(valor)
+            lida = pd.NaT if data is None else data
+            cache[valor] = lida
+        lidas.append(lida)
+    return lidas
 
 
 def _coagir_datas(df: pd.DataFrame, cols: list[str], ler: Callable[[object], date | None]) -> pd.DataFrame:
@@ -52,8 +77,7 @@ def _coagir_datas(df: pd.DataFrame, cols: list[str], ler: Callable[[object], dat
         return df
     for col in cols:
         if col in df.columns:
-            lidas = [pd.NaT if (lida := ler(valor)) is None else lida for valor in df[col]]
-            df[col] = pd.Series(lidas, index=df.index, dtype="object")
+            df[col] = pd.Series(_coagir_coluna(df[col].tolist(), ler), index=df.index, dtype="object")
     return df
 
 
@@ -102,9 +126,21 @@ _LerDataEHora = Callable[[object], tuple[date | None, datetime | None]]
 
 def _dia_e_hora(coluna: pd.Series, ler: _LerDataEHora) -> tuple[pd.Series, pd.Series]:
     """O dia (``object``) e a data com a hora de cada célula, lidos uma vez, com ``NaT`` no lugar de ``None``."""
-    lidas = [ler(valor) for valor in coluna]
-    dias = [pd.NaT if dia is None else dia for dia, _ in lidas]
-    horas = [pd.NaT if hora is None else hora for _, hora in lidas]
+    cache: dict[str, tuple[object, object]] = {}
+    dias: list[object] = []
+    horas: list[object] = []
+    for valor in coluna.tolist():
+        if not isinstance(valor, str):
+            dias.append(pd.NaT)
+            horas.append(pd.NaT)
+            continue
+        par = cache.get(valor)
+        if par is None:
+            dia, hora = ler(valor)
+            par = (pd.NaT if dia is None else dia, pd.NaT if hora is None else hora)
+            cache[valor] = par
+        dias.append(par[0])
+        horas.append(par[1])
     # Sem ``dtype``, o pandas escolhe: ``datetime64``, ou ``object`` com o ano que ele não representa.
     return pd.Series(dias, index=coluna.index, dtype="object"), pd.Series(horas, index=coluna.index)
 

@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from typing import Annotated, ClassVar, Literal
+from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 
 from ...common.cnj import clean_cnj
 from ...common.datas import ler_data_br
+from ...common.texto import sem_acento
 from ...schemas import (
     DiretorioMixin,
     NomeOuLista,
@@ -17,7 +18,6 @@ from ...schemas import (
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
-    SemItemVazio,
     UmaDataSoMixin,
 )
 
@@ -25,6 +25,14 @@ from ...schemas import (
 _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
 
 _CAMPOS_DE_DATA = ("data_julgamento_inicio", "data_julgamento_fim", "data_publicacao_inicio", "data_publicacao_fim")
+
+
+def _codigo_do_orgao(nome: str) -> str:
+    """O código do portal para o órgão: ``"Vice-Presidência"`` vira ``"VICE_PRESIDENCIA"``, e o código fica igual.
+
+    Vale para os 12 órgãos do formulário; o download confere o código nas opções dele.
+    """
+    return re.sub(r"[^A-Z0-9]+", "_", sem_acento(nome).upper()).strip("_")
 
 
 class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin, DiretorioMixin):
@@ -44,8 +52,9 @@ class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin, DiretorioMixin):
         description='Nome regimental, como na coluna ``relator`` (``"ALMIRO PADILHA"``); vale para as listas '
         "de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.",
     )
-    orgao_julgador: Annotated[list | None, SemItemVazio] = Field(
-        default=None, description='Códigos do órgão, como ``["PRIMEIRA_TURMA_CIVEL"]``.'
+    orgao_julgador: NomeOuLista = Field(
+        default=None,
+        description='Nome como no formulário (``"Primeira Turma Cível"``) ou código (``"PRIMEIRA_TURMA_CIVEL"``).',
     )
     classe: str | None = Field(
         default=None,
@@ -55,6 +64,13 @@ class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin, DiretorioMixin):
     numero_processo: str | None = Field(
         default=None, description="CNJ (20 dígitos) ou SISCOM (13), com ou sem máscara."
     )
+
+    @field_validator("orgao_julgador")
+    @classmethod
+    def _orgao_pelo_codigo(cls, valor: list[str] | None) -> list[str] | None:
+        # Aqui, e não só no download, para a pasta de ``retomada`` guardar o código: o nome e o código são a mesma
+        # busca, e a pasta que uma versão até a 0.7.0 gravou com o nome, sem filtro nenhum (#1452), é recusada.
+        return None if valor is None else [_codigo_do_orgao(nome) for nome in valor]
 
     @field_validator("numero_processo")
     @classmethod

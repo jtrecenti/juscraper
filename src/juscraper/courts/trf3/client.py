@@ -21,7 +21,14 @@ from juscraper.common.sob_demanda import np, pd
 from ...core.download import baixar_com_extensao
 from ...core.http import RequestPolicy
 from ...utils.lote import baixar_em_lote, recusar_monocratica
-from ...utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
+from ...utils.pagination import (
+    Chamada,
+    PastaDeRetomada,
+    Retomada,
+    baixar_com_retomada,
+    baixar_em_sequencia,
+    tabela_da_retomada,
+)
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe, guarda_anti_bot
@@ -108,10 +115,13 @@ class TRF3Scraper(PJeAPIScraper):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa jurisprudência no portal do TRF3 (``web.trf3.jus.br/jurisprudencia``).
+        """Pesquisa jurisprudência do TRF3 e das Turmas Recursais dos JEFs (``web.trf3.jus.br/jurisprudencia``).
 
-        A lista resumida já traz a ementa e o ``inteiro_teor``; a busca custa
-        três requisições e mais uma por página. Nos acórdãos que não saíram do
+        O portal guarda as Turmas Recursais numa aba à parte: a pesquisa faz
+        uma busca no TRF3 e outra nelas, nessa ordem, e ``turmas_recursais=False``
+        ou ``segundo_grau=False`` tira uma das duas. A lista resumida já traz a
+        ementa e o ``inteiro_teor``; cada busca custa três requisições e mais
+        uma por página. Nos acórdãos que não saíram do
         PJe (quase todos até 2016 e parte dos de 2017 a 2023), o portal só
         manda o parágrafo do resultado ("decide a Egrégia Turma..."), sem o
         relatório e o voto: ele sai em ``decisao``, e ``inteiro_teor`` fica
@@ -124,7 +134,8 @@ class TRF3Scraper(PJeAPIScraper):
                 portal (operador padrão ``e``). Pode ficar vazio quando outro
                 critério for informado.
             paginas: Páginas 1-based; ``None`` baixa
-                todas. Páginas além do total são ignoradas sem requisição.
+                todas. Valem para cada busca: ``paginas=1`` traz a primeira
+                de cada instância. Páginas além do total são ignoradas sem requisição.
             **kwargs: [Filtros](../filtros.md#InputCJSGTRF3) de
                 :class:`InputCJSGTRF3`. Nas monocráticas, ``data_julgamento_*``
                 é a data da decisão.
@@ -152,7 +163,8 @@ class TRF3Scraper(PJeAPIScraper):
                 ``data_julgamento``, ``data_publicacao``, ``meio_publicacao``,
                 ``ementa`` (nas monocráticas, o texto da decisão), ``decisao``
                 (o resultado do julgamento, só nos acórdãos sem o texto
-                inteiro na busca; nos mais antigos, também pode faltar), ``base``,
+                inteiro na busca; nos mais antigos, também pode faltar), ``base``
+                (a do portal), ``instancia`` (``"segundo_grau"`` ou ``"turma_recursal"``),
                 ``url_inteiro_teor`` (vazio nas monocráticas; nos acórdãos, a
                 página que lista os acórdãos do processo) e ``inteiro_teor``
                 (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas
@@ -163,7 +175,7 @@ class TRF3Scraper(PJeAPIScraper):
             >>> import juscraper as jus
             >>> trf3 = jus.scraper("trf3")
             >>> df = trf3.cjsg(
-            ...     "medicamento", base="turmas_recursais", paginas=range(1, 3),
+            ...     "medicamento", segundo_grau=False, paginas=range(1, 3),
             ...     data_julgamento_inicio="2026-01-01", data_julgamento_fim="2026-06-30",
             ... )
         """
@@ -193,15 +205,20 @@ class TRF3Scraper(PJeAPIScraper):
             nullable_pesquisa=True,
         )
 
-        def baixar(retomada: Retomada | None) -> list[str]:
-            with build_cjsg_session() as session:
+        def buscar(da_instancia: InputCJSGTRF3, retomada: Retomada | None) -> list[str]:
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time), build_cjsg_session() as session:
                 return cjsg_download_manager(
-                    inp,
+                    da_instancia,
                     request_fn=self._request_with_retry,
                     session=session,
                     sleep_time=self.sleep_time,
                     retomada=retomada,
                 )
+
+        def baixar(retomada: Retomada | None) -> list[str]:
+            return baixar_em_sequencia(
+                inp.por_instancia, buscar, cjsg_parse_manager, tribunal="TRF3", retomada=retomada
+            )
 
         return baixar_com_retomada(inp, tribunal="TRF3", metodo="cjsg", baixar=baixar)
 

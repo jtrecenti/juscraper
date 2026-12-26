@@ -182,7 +182,7 @@ def test_bloqueio_encerra_o_lote(tmp_path):
         df = _tjsp().baixar_acordaos(tabela(ID_ACORDAO, ID_COLEGIO), diretorio=tmp_path)
 
     assert list(df["motivo_falha"]) == [MOTIVO_BLOQUEIO_ANTI_BOT] * 2
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == 2  # o primeiro documento e a repetição dele
 
 
 @responses.activate

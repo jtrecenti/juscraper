@@ -1,6 +1,6 @@
 """Filter-propagation contract for TJRR cjsg.
 
-TJRR's ``cjsg`` exposes ``orgao_julgador`` (list of body codes), the date
+TJRR's ``cjsg`` exposes ``orgao_julgador`` (name or code of the form), the date
 ranges ``data_julgamento_*`` and ``data_publicacao_*``, ``numero_processo``,
 ``classe`` and ``relator`` (regimental names of the three relator lists,
 resolved via lookup no form GET inicial — refs #158), pela regra de
@@ -61,6 +61,54 @@ def test_cjsg_all_filters_land_in_body(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
+
+
+@pytest.mark.parametrize(
+    ("digitado", "codigos"),
+    [
+        (["Primeira Turma Cível"], "PRIMEIRA_TURMA_CIVEL"),
+        ("primeira turma civel", "PRIMEIRA_TURMA_CIVEL"),
+        ("camara_civel", "CAMARA_CIVEL"),
+        (["Vice-Presidência", "CAMARA_CRIMINAL"], ["VICE_PRESIDENCIA", "CAMARA_CRIMINAL"]),
+    ],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_orgao_julgador_vai_pelo_codigo(mocker, digitado, codigos):
+    """O portal ignora o nome sem erro e devolve a busca inteira (#1452): ao corpo vai sempre o código."""
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_post_initial({"menuinicial:tipoOrgaoList": codigos})
+
+    jus.scraper("tjrr").cjsg("dano moral", paginas=1, orgao_julgador=digitado)
+
+    assert len(responses.calls) == 2
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_orgao_julgador_pelo_nome_e_pelo_codigo_sao_a_mesma_retomada(mocker, tmp_path):
+    """A pasta guarda o código: a coleta começada com ele continua com o nome, sem pedido, e não é recusada."""
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_post_initial({"menuinicial:tipoOrgaoList": "CAMARA_CIVEL"})
+    tjrr = jus.scraper("tjrr")
+
+    tjrr.cjsg("dano moral", paginas=1, orgao_julgador="CAMARA_CIVEL", retomada=tmp_path)
+    tjrr.cjsg("dano moral", paginas=1, orgao_julgador="Câmara Cível", retomada=tmp_path)
+
+    assert len(responses.calls) == 2
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_orgao_julgador_fora_do_formulario_levanta_com_as_opcoes(mocker):
+    """O órgão que não existe não chega à busca, e a mensagem lista os 12 do formulário."""
+    mocker.patch("time.sleep")
+    add_get_initial()
+
+    with pytest.raises(ValueError, match=r"'QUINTA_TURMA' não está no formulário \(12 opções\)") as erro:
+        jus.scraper("tjrr").cjsg("dano moral", paginas=1, orgao_julgador=["Quinta Turma"])
+
+    assert "As opções: Primeira Turma Cível, " in str(erro.value)
+    assert len(responses.calls) == 1  # só o formulário
 
 
 _RELATOR_ALMIRO_VALUE = (

@@ -241,8 +241,9 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 traz a ``ementa``. Nas outras bases, as colunas são ``processo``,
                 ``processo_interno``, ``relator``, ``data_julgamento`` (só nas
                 monocráticas), ``data_publicacao``, ``ementa`` (vazia),
-                ``inteiro_teor``, ``tipo_documento``, ``id_acordao`` e ``base``. As
-                monocráticas e a Vice-Presidência trazem a decisão inteira em
+                ``inteiro_teor``, ``tipo_documento``, ``id_acordao`` e ``base``. ``instancia``
+                é ``"turma_recursal"`` nas bases das turmas e ``"segundo_grau"`` nas
+                demais. As monocráticas e a Vice-Presidência trazem a decisão inteira em
                 ``inteiro_teor``; as turmas recursais só dão o arquivo, que
                 :meth:`baixar_acordaos` baixa, numa linha por arquivo: até 2018,
                 parte dos processos tem o voto e a ata em arquivos separados

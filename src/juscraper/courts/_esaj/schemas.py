@@ -125,20 +125,8 @@ class InputCJSGEsajBase(  # pylint: disable=too-many-ancestors
     @model_validator(mode="after")
     def _ler_nome_antigo(self) -> Self:
         nome, desligar = self.NOME_ANTIGO
-        valor = getattr(self, nome)
-        if valor is None:
-            return self
-        if novos := {"segundo_grau", "turmas_recursais"} & self.model_fields_set:
-            raise ValueError(
-                f"{nome} é o nome antigo de segundo_grau e turmas_recursais e não combina com "
-                f"{' e '.join(sorted(novos))}: tire {nome} da chamada."
-            )
-        setattr(self, desligar[valor], False)
-        avisar(
-            f"{nome}={valor!r} está deprecado e sai na 0.9.0: use {desligar[valor]}=False, que faz a mesma busca. Sem "
-            "nenhum dos dois, o cjsg traz as decisões do tribunal e as das turmas recursais.",
-            DeprecationWarning,
-        )
+        if (valor := getattr(self, nome)) is not None:
+            self.ler_nome_antigo(nome, valor, desligar[valor])
         return self
 
 
@@ -165,7 +153,7 @@ class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublica
     instancia: Instancia | None = None
     # Rótulos do HTML de resultado: "Classe/Assunto:" e "Comarca:"; "Relator(a):" sai em ``relator``.
     classe_assunto: str | None = None
-    # O ``classe_assunto`` separado, quando ele tem uma barra só (#12); algumas páginas do TJSP e do
+    # O ``classe_assunto`` separado, pela lista de classes do portal (#12, #1466); algumas páginas do TJSP e do
     # TJMS trazem o rótulo "Classe:" sozinho, em vez de "Classe/Assunto:", e só ``classe``.
     classe: str | None = None
     assunto: str | None = None
@@ -354,6 +342,8 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
 
 
 class OutputCPOPGEsaj(SaidaAberta):
-    """Colunas de :meth:`EsajCpopgScraper.cpopg`: o número, em ``basicos``; as demais estão no ``Returns`` dele."""
+    """Colunas de :meth:`EsajCpopgScraper.cpopg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
 
+    id_cnj: str | None = None
+    cd_processo: str | None = None
     processo: str | None  # None na linha entrada_invalida da célula vazia

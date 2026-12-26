@@ -22,7 +22,7 @@ Regras conferidas:
    famílias irmãs não se importam e ``courts/`` não se cruza com ``aggregators/``.
 5. Functional Core nos parsers: módulos ``*parse*.py`` de ``courts/`` e ``aggregators/`` não
    importam ``*download*``, ``core/http.py``, ``core/sessao.py``, ``core/download.py`` nem clientes HTTP
-   (``requests``, ``httpx``, ``curl_cffi``, ``playwright``).
+   (``requests``, ``httpx``, ``curl_cffi``, ``playwright``, ``websockets``).
 6. Sem módulo satélite só de constantes: o módulo sem função nem classe importado só pela
    própria unidade fragmenta a leitura, e as constantes moram em quem as usa. Fica permitido o
    módulo leve que um ``schemas`` importa (o schema não pode importar o download, ver
@@ -69,7 +69,9 @@ MODULOS_L6: frozenset[str] = frozenset(
     }
 )
 
-CLIENTES_HTTP_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"requests", "httpx", "curl_cffi", "playwright"})
+CLIENTES_HTTP_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset(
+    {"requests", "httpx", "curl_cffi", "playwright", "websockets"}
+)
 MODULOS_IO_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"core/http.py", "core/sessao.py", "core/download.py"})
 
 _CAMADA_POR_TOPO: dict[str, int] = {

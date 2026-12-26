@@ -202,7 +202,9 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
             ``juscraper.courts.tjba.exceptions``.
 
         Returns:
-            Uma linha por decisão. ``inteiro_teor`` traz o texto inteiro, um
+            Uma linha por decisão. ``instancia`` diz de quem ela é,
+                ``"segundo_grau"`` (as Câmaras) ou ``"turma_recursal"``.
+                ``inteiro_teor`` traz o texto inteiro, um
                 parágrafo por linha, onde a API o entrega: nas decisões do
                 Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
                 monocráticas do PJe. Nos acórdãos do PJe, das Câmaras e das

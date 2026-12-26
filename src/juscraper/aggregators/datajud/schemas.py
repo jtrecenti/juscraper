@@ -251,7 +251,9 @@ class InputListarProcessosDataJud(_InputFiltrosDataJud, PaginasMixin, RetomadaMi
 
     mostrar_movs: bool = Field(
         default=False,
-        description="Inclui ``movimentos`` e ``movimentacoes`` em cada processo; sem eles, a paginação é mais leve.",
+        description="Inclui ``movimentos`` e ``movimentacoes`` em cada processo; sem eles, a paginação é mais leve. "
+        "``tipos_movimentacao`` e ``movimentos_codigo`` escolhem os processos, mas não mostram as movimentações: para "
+        "ver a que casou com o filtro, e a data dela, use ``mostrar_movs=True``.",
     )
     # Limites do parametro ``size`` da API publica do DataJud
     # (datajud-wiki.cnj.jus.br/api-publica/exemplos/exemplo3/): a doc

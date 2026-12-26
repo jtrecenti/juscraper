@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 from collections.abc import Hashable
-from pathlib import Path
 from typing import Any
 
 from juscraper.common.sob_demanda import pd
 
 from ...utils.consulta_padrao import CHAVE, Tabelas, advogado, advogados_da_coluna, com_chave, padronizada
-from .falhas_processo import cnj_da_pasta
+from .cpopg_parse import com_identidade
 
 
 def padronizar_cpopg(saida: dict[str, pd.DataFrame] | pd.DataFrame) -> Tabelas:
@@ -23,8 +22,7 @@ def padronizar_cpopg(saida: dict[str, pd.DataFrame] | pd.DataFrame) -> Tabelas:
     tabelas = {"basicos": saida} if isinstance(saida, pd.DataFrame) else saida
     basicos = tabelas["basicos"]
     if "file_path" in basicos:
-        pedidos = pd.Series([_cnj_do_arquivo(arquivo) for arquivo in basicos["file_path"]], index=basicos.index)
-        basicos = basicos.assign(id_cnj=pedidos)
+        basicos = com_identidade(basicos)
     processos = com_chave(basicos)
     chave_do_arquivo: dict[object, dict[Hashable, Any]] = (
         dict(zip(processos["file_path"], processos[list(CHAVE)].to_dict("records"), strict=True))
@@ -37,11 +35,6 @@ def padronizar_cpopg(saida: dict[str, pd.DataFrame] | pd.DataFrame) -> Tabelas:
     return padronizada(processos.drop(columns="file_path", errors="ignore"), **outras)
 
 
-def _cnj_do_arquivo(arquivo: object) -> str | None:
-    """O CNJ da pasta do arquivo baixado; ``None`` na linha sem arquivo (a falha, com o CNJ em ``processo``)."""
-    return cnj_da_pasta(Path(arquivo)) if isinstance(arquivo, str) else None
-
-
 def _ligada(tabela: pd.DataFrame, chave_do_arquivo: dict[object, dict[Hashable, Any]], nome: str) -> pd.DataFrame:
     """A tabela ligada a ``basicos`` pela chave comum em vez de ``file_path``."""
     sem_chave = dict.fromkeys(CHAVE)
@@ -50,7 +43,9 @@ def _ligada(tabela: pd.DataFrame, chave_do_arquivo: dict[object, dict[Hashable, 
         columns=list(CHAVE),
         index=tabela.index,
     )
-    ligada = com_chave(pd.concat([chaves, tabela.drop(columns=["file_path", *CHAVE], errors="ignore")], axis=1))
+    # ``cd_processo`` fica só em ``processos``, como no ``cposg``: aqui, quem distingue a página é a chave.
+    resto = tabela.drop(columns=["file_path", "cd_processo", *CHAVE], errors="ignore")
+    ligada = com_chave(pd.concat([chaves, resto], axis=1))
     if nome == "partes" and "advogados" in ligada:
         ligada.insert(len(CHAVE), "polo", None)
         ligada["advogados"] = advogados_da_coluna(ligada, advogado)

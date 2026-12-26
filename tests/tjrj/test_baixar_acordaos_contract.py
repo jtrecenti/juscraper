@@ -169,7 +169,7 @@ def test_documento_espera_sleep_time_depois_da_busca(pausas, tmp_path):
     registrar(MONOCRATICA)
     tjrj = _tjrj(sleep_time=2.0)
 
-    df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+    df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1, turmas_recursais=False)
     tjrj.baixar_acordao(df["arq_ged"][0], diretorio=tmp_path)
 
     assert pausas == [2.0]

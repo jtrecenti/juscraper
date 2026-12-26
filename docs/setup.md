@@ -67,7 +67,7 @@ uv add 'juscraper[navegador,captcha]'
 
 | Extra | O que instala | Quem precisa |
 |-------|---------------|--------------|
-| `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `auth_govbr()` do JusBR e do PDPJ (ver abaixo), o `cjsg` do TSE e o `cpopg` do TJMS, que usam o navegador já instalado no computador (ver [TSE](#tse) e [TJMS](#tjms)). |
+| `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `cjsg` do TSE e do TJGO e o `cpopg` do TJMS, que usam o navegador já instalado no computador (ver [TSE](#tse), [TJGO](#tjgo) e [TJMS](#tjms)). |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
 | `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` e `vinculos` do TRF6. |
 
@@ -107,15 +107,11 @@ Num ambiente virtual sem projeto, basta
 ## Login no JusBR e no PDPJ
 
 O JusBR e o PDPJ usam a mesma chave de acesso: um *token* JWT (uma credencial
-temporária, em forma de texto longo) emitido pelo login único do PJe. Com o
-extra `navegador`, `auth_govbr()` abre o Google Chrome, o Chromium ou o
-Microsoft Edge instalado no computador, com um perfil temporário, no portal de
-serviços do PDPJ. Você entra com a sua conta gov.br, o token é capturado e a
-janela fecha sozinha:
-
-```bash
-uv add 'juscraper[navegador]'
-```
+temporária, em forma de texto longo) emitido pelo login único do PJe. Sem
+precisar de nenhum extra opcional, `auth_govbr()` abre o Google Chrome, o
+Chromium ou o Microsoft Edge instalado no computador, com um perfil temporário,
+no portal de serviços do PDPJ. Você entra com a sua conta gov.br, o token é
+capturado e a janela fecha sozinha:
 
 ```python
 import juscraper as jus
@@ -248,7 +244,7 @@ Antes de contar com ele, considere que:
   caixa de clique, o quebra-cabeça ou o desafio de imagens, a coleta para.
   Nenhum serviço pago de resolução de CAPTCHA entra no pacote.
 - **Não traz dependência nova.** O navegador é o Chrome da máquina, ligado
-  pelo Playwright do extra `navegador`, o mesmo do `auth_govbr()`.
+  pelo Playwright do extra `navegador`.
 - **A janela fica aberta entre as chamadas.** O raspador abre o Chrome no
   primeiro token e o usa nas chamadas seguintes, porque abri-lo muitas vezes
   seguidas bloqueia o endereço IP (ver [TJGO](#tjgo)). A janela fecha com

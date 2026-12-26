@@ -8,6 +8,8 @@ from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL, build_cjsg_payl
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
 
+_P = "ctl00$ContentPlaceHolder1$"
+_ANOS = {"cmbAnoInicio": "ano_inicio", "cmbAnoFim": "ano_fim"}
 RESULTS_PAGE_URL = "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
 
 
@@ -26,8 +28,11 @@ def _expected_body_subset(pesquisa: str, **overrides) -> dict:
     Built off ``build_cjsg_payload`` so the contract drifts with the source.
     """
     hidden = extract_viewstate_fields(form_html())
-    anos = {campo: overrides.pop(campo) for campo in ("ano_inicio", "ano_fim", "competencia") if campo in overrides}
-    body: dict = build_cjsg_payload(hidden, InputCJSGTJRJ(pesquisa=pesquisa, **overrides), **anos)
+    do_form = {nome: overrides.pop(nome) for nome in ("origem", "competencia") if nome in overrides}
+    anos = {f"{_P}{combo}": overrides.pop(nome) for combo, nome in _ANOS.items() if nome in overrides}
+    body: dict = build_cjsg_payload(
+        hidden, InputCJSGTJRJ(pesquisa=pesquisa, **overrides), **{"origem": "1", **do_form}
+    ) | anos
     for campo in ("__VIEWSTATE", "__VIEWSTATEGENERATOR", "__EVENTVALIDATION"):
         body.pop(campo, None)
     return body

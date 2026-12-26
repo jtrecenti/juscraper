@@ -12,8 +12,9 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
+from . import parse
 from .download import cjsg_download
-from .parse import CJPG_CORE, cjpg_parse, cjsg_parse
+from .parse import CJPG_CORE, conferir_copias
 from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
 
 
@@ -25,7 +26,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
     TRIBUNAL_NAME = "TJES"
     INPUT_CJSG = InputCJSGTJES
     INPUT_CJPG = InputCJPGTJES
-    _cjsg_parse = staticmethod(cjsg_parse)
+    _cjsg_parse = staticmethod(parse.cjsg_parse)
 
     BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -36,13 +37,27 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
     def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
         return self._com_pedidos(cjsg_download, inp, core=inp.core)(retomada)
 
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
+        """Converte os resultados de :meth:`cjsg_download` em tabela e avisa das cópias da mesma decisão.
+
+        As cópias ficam na tabela, como o portal as entrega; :meth:`cjsg` as tira na coleta completa.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download` ou
+                pasta de ``retomada``, cujas tabelas são juntadas.
+
+        Returns:
+            Uma linha por resultado do portal, com as colunas descritas em :meth:`cjsg`.
+        """
+        return conferir_copias(super().cjsg_parse(resultados_brutos), "cjsg", tirar=False)
+
     def cjsg(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência de 2º grau do TJES.
+        """Busca jurisprudência do 2º grau e das turmas recursais no TJES.
 
         Args:
             pesquisa: Termo de busca.
@@ -54,6 +69,14 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         às 23:59 de Brasília entra na janela do dia seguinte. Para o 1º grau, use
         :meth:`cjpg`.
 
+        O portal guarda em dobro parte das monocráticas (``pje2g_mono``), com o
+        mesmo processo, ``id_bin`` e texto, outro ``id`` e, às vezes, outra
+        ``dt_juntada``. A coleta completa (``paginas=None``) deixa uma linha de
+        cada, a que traz ``localizacao``; com ``paginas``, as cópias ficam. Nos
+        dois casos, um :class:`~juscraper.courts.tjes.exceptions.DecisoesRepetidasWarning`
+        diz quantas são. A tabela do ``ColetaParcialError`` as traz, sem o
+        aviso. Os cores legados não têm ``id_bin`` e saem como vêm.
+
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
             ValidationError: Filtro inválido, ``core`` fora dos de 2º grau,
@@ -63,7 +86,8 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
                 dentro do total sem ``docs``, vazia ou com os de outra.
 
         Returns:
-            Uma linha por decisão. O texto sai em ``ementa`` e ``acordao`` no
+            Uma linha por decisão, salvo as cópias acima. ``instancia`` diz de quem ela é,
+                ``"segundo_grau"`` ou ``"turma_recursal"``. O texto sai em ``ementa`` e ``acordao`` no
                 ``pje2g`` e em ``inteiro_teor`` no ``pje2g_mono``. ``dt_juntada``
                 é a juntada do documento, distinta de ``data_julgamento``, e
                 ``data_hora_juntada``, a juntada com a hora de Brasília; nos
@@ -84,7 +108,8 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             >>> df = tjes.cjsg("dano moral", paginas=1,
             ...                data_julgamento_inicio="2024-01-01")
         """
-        return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
+        brutos = self.cjsg_download(pesquisa, paginas, **kwargs)
+        return conferir_copias(super().cjsg_parse(brutos), "cjsg", tirar=paginas is None)
 
     # --- cjpg (1º grau) ---
 
@@ -115,16 +140,21 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
-        """Lê as respostas de :meth:`cjpg_download`.
+        """Lê as respostas de :meth:`cjpg_download` e avisa das cópias da mesma sentença, que ficam na tabela.
 
         Args:
             resultados_brutos: Respostas de :meth:`cjpg_download`, ou a pasta de
                 ``retomada``.
 
         Returns:
-            O DataFrame de :meth:`cjpg`.
+            O DataFrame de :meth:`cjpg`, com as cópias.
         """
-        return tabela_da_retomada(resultados_brutos, cjpg_parse, tribunal="TJES", metodo="cjpg")
+        return self._ler_cjpg(resultados_brutos, tirar_copias=False)
+
+    @staticmethod
+    def _ler_cjpg(resultados_brutos: list | PastaDeRetomada, *, tirar_copias: bool) -> pd.DataFrame:
+        tabela = tabela_da_retomada(resultados_brutos, parse.cjpg_parse, tribunal="TJES", metodo="cjpg")
+        return conferir_copias(tabela, "cjpg", tirar=tirar_copias)
 
     def cjpg(
         self,
@@ -145,6 +175,15 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         o dia em UTC; ``dt_juntada`` e ``data_hora_juntada`` saem no horário de
         Brasília, como em :meth:`cjsg`.
 
+        O portal guarda em dobro muitas sentenças, com o mesmo processo,
+        ``id_bin`` e texto e outro ``id``, e o total dele conta as duas: em
+        dezembro de 2026, perto de um quarto das linhas eram cópias. A coleta
+        completa (``paginas=None``) deixa uma linha de cada, a que traz
+        ``localizacao``; com ``paginas``, as cópias ficam. Nos dois casos, um
+        :class:`~juscraper.courts.tjes.exceptions.DecisoesRepetidasWarning` diz
+        quantas são. A tabela do ``ColetaParcialError`` traz as cópias, sem
+        o aviso.
+
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``,
                 ``core`` e ``jurisdicao``.
@@ -153,7 +192,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
                 dentro do total sem ``docs``, vazia ou com os de outra.
 
         Returns:
-            Uma linha por sentença, com o texto em ``inteiro_teor``, a comarca
+            Uma linha por sentença, salvo as cópias acima, com o texto em ``inteiro_teor``, a comarca
                 em ``comarca`` e ``id_comarca`` e as colunas de nome sem o espaço
                 nas pontas que o índice guarda em parte dos nomes.
 
@@ -162,4 +201,5 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             >>> tjes = jus.scraper("tjes")
             >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
         """
-        return self.cjpg_parse(self.cjpg_download(pesquisa, paginas, tamanho_pagina, **kwargs))
+        brutos = self.cjpg_download(pesquisa, paginas, tamanho_pagina, **kwargs)
+        return self._ler_cjpg(brutos, tirar_copias=paginas is None)

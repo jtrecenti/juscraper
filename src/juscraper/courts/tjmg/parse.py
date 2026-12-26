@@ -241,13 +241,14 @@ def _parse_block(block: str) -> dict:
         "proc_ano": proc_id_match.group(1) if proc_id_match else None,
         "proc_numero": proc_id_match.group(4) if proc_id_match else None,
         "id_acordao": id_acordao(block),
+        "instancia": "segundo_grau",  # o formulário de acórdãos não tem as turmas recursais
     }
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "processo_interno", "tipo_ato", "relator", "data_julgamento",
-    "data_publicacao", "ementa", "proc_ano", "proc_numero", "id_acordao",
+    "data_publicacao", "ementa", "proc_ano", "proc_numero", "id_acordao", "instancia",
 ]
 
 

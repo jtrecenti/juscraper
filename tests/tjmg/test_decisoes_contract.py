@@ -24,7 +24,7 @@ pytestmark = pytest.mark.usefixtures("txtcaptcha_falso", "pausas")
 
 COLUNAS = [
     "processo", "processo_interno", "relator", "data_julgamento", "data_publicacao",
-    "ementa", "inteiro_teor", "tipo_documento", "id_acordao", "base",
+    "ementa", "inteiro_teor", "tipo_documento", "id_acordao", "base", "instancia",
 ]
 TURMA_1, TURMA_2 = "cjsg/turmas_recursais_page_01.html", "cjsg/turmas_recursais_page_02.html"
 TURMA_FIM = "cjsg/turmas_recursais_fim.html"
