@@ -154,6 +154,12 @@ class EsajCjpgScraper(EsajSentencaScraper):
         maior é dividido em janelas; com ``count_only=True``, o total é a soma
         das janelas, com as decisões repetidas.
 
+        A busca sem resultados é repetida, com pausas, antes de o zero ser
+        aceito, porque o portal às vezes responde zero a uma busca que tem
+        decisões: são mais de 3 minutos, em cada ano da busca dividida. Um
+        :class:`~juscraper.courts._esaj.exceptions.BuscaVaziaRepetidaWarning`
+        avisa no começo, e ``tentativas_no_zero`` muda o número de consultas.
+
         Args:
             pesquisa: Termo livre buscado na decisão. Vazio, a busca vai só
                 pelos filtros (ex.: as decisões de uma vara num intervalo de

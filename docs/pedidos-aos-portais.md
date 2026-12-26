@@ -60,7 +60,7 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 Estes foram estudados em 25/12/2026 e continuam, porque tirá-los poria o resultado em risco ou renderia muito pouco:
 
 - **A primeira página pedida de novo no `cjsg` dos tribunais do eSAJ (TJAC, TJAM e TJMS).** A resposta da busca já traz a primeira página, e o raspador a pede outra vez. Aproveitá-la pouparia um pedido por busca. No TJAL, a resposta da busca deixou de trazer decisões; no TJMS, o total de decisões monocráticas nela é outro (38.264, contra 38.161 na página).
-- **A busca sem resultados repetida no `cjpg` do TJSP e do TJMS.** O portal às vezes responde zero a uma busca que tem decisões, e por isso o zero só é aceito depois de até cinco consultas ([#1089](https://github.com/jtrecenti/juscraper/issues/1089)).
+- **A busca sem resultados repetida no `cjpg` do TJSP e do TJMS.** O portal às vezes responde zero a uma busca que tem decisões, e por isso o zero só é aceito depois de até cinco consultas, com um aviso antes da primeira pausa ([#1089](https://github.com/jtrecenti/juscraper/issues/1089)).
 - **O CAPTCHA de cada processo no TRF6.** O portal não aceita o segundo processo com o CAPTCHA do primeiro.
 - **As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes na divisão das buscas do eproc do TJSP.** Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.
 - **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, o código de segurança do formulário no TJPB, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.

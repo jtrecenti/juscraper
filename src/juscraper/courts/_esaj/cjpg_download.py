@@ -31,6 +31,7 @@ from .cjpg_passadas import (
     pedir_refazendo_a_busca,
 )
 from .download import RaspadorDaBusca, pasta_da_chamada
+from .exceptions import BuscaVaziaRepetidaWarning
 from .pessoas import MAGISTRADOS_CJPG
 from .schemas import PAUSA_ANTES_DE_CONFIRMAR_ZERO, PAUSA_DO_ZERO, ZERO_DEMORADO
 from .tentativas import TENTATIVAS as _TENTATIVAS
@@ -139,7 +140,9 @@ def fetch_cjpg_first_page(scraper: RaspadorDaBusca, inp: InputCJPGEsaj) -> reque
     página não traz nenhum sinal que a distinga da busca vazia de verdade.
     Enquanto volta zero, a busca é repetida até ``tentativas_no_zero``
     consultas, contando a primeira, com pausas de 30, 60, 90 s... depois da
-    segunda (:data:`PAUSA_DO_ZERO`), como no pacote ``tjsp``. O
+    segunda (:data:`PAUSA_DO_ZERO`), como no pacote ``tjsp``; um
+    :class:`~.exceptions.BuscaVaziaRepetidaWarning` diz isso antes da
+    primeira pausa. O
     zero falso chega depois de cerca de 30 s, o tempo estourado do portal:
     se a última resposta ainda é um zero demorado (:data:`ZERO_DEMORADO`),
     um ``UserWarning`` diz que o zero pode ser falso.
@@ -151,6 +154,8 @@ def fetch_cjpg_first_page(scraper: RaspadorDaBusca, inp: InputCJPGEsaj) -> reque
         resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
     consultas = 1
     while _sem_resultados(resposta) and consultas < tentativas_no_zero:
+        if inp.primeira_busca_vazia():
+            _avisar_repeticao(scraper.tribunal_name, inp)
         pausa = _pausa_antes_da_consulta(consultas + 1)
         logger.info(
             "cjpg: a busca voltou sem resultados depois de %.0f s; consulta %d de %d em %.0f s",
@@ -161,7 +166,7 @@ def fetch_cjpg_first_page(scraper: RaspadorDaBusca, inp: InputCJPGEsaj) -> reque
             break  # a nova consulta falhou: vale o zero que já chegou
         resposta, consultas = nova, consultas + 1
     if _sem_resultados(resposta) and _segundos(resposta) >= ZERO_DEMORADO:
-        _avisar_zero_demorado(consultas, _segundos(resposta), inp.data_julgamento_inicio, inp.data_julgamento_fim)
+        _avisar_zero_demorado(consultas, _segundos(resposta), inp)
     return resposta
 
 
@@ -203,12 +208,30 @@ def _segundos(resposta: requests.Response) -> float:
     return resposta.elapsed.total_seconds()
 
 
-def _avisar_zero_demorado(consultas: int, ultima: float, data_inicio: str | None, data_fim: str | None) -> None:
+def _avisar_repeticao(tribunal: str, inp: InputCJPGEsaj) -> None:
+    """Diz, antes da primeira pausa, por que a busca vazia demora, quanto, e como mudar (#1468)."""
+    pausas = sum(_pausa_antes_da_consulta(consulta) for consulta in range(2, inp.tentativas_no_zero + 1))
+    # O termo, o processo e as datas distinguem as chamadas de um laço: o filtro padrão do Python cala o texto repetido.
+    busca = f"a busca {inp.id_processo or inp.pesquisa!r}{_datas(inp)}"
+    avisar(
+        f"{tribunal} cjpg: {busca} voltou sem resultados e será repetida enquanto voltar vazia, até "
+        f"{inp.tentativas_no_zero} consultas no total, porque o portal às vezes responde zero a uma busca que tem "
+        f"decisões. As pausas somam até {pausas:.0f} s, mais o tempo das consultas; na busca dividida por ano, em "
+        "cada ano sem resultados. Para mudar, use tentativas_no_zero no cjpg do tribunal: 1 aceita o primeiro zero.",
+        BuscaVaziaRepetidaWarning,
+    )
+
+
+def _datas(inp: InputCJPGEsaj) -> str:
+    inicio, fim = inp.data_julgamento_inicio, inp.data_julgamento_fim
+    return f" de {inicio or '...'} a {fim or '...'}" if inicio or fim else ""
+
+
+def _avisar_zero_demorado(consultas: int, ultima: float, inp: InputCJPGEsaj) -> None:
     vezes = "uma vez" if consultas == 1 else f"em {consultas} consultas"
     # Com ``auto_chunk``, cada janela tem a sua busca: as datas dizem qual zerou (#1099).
-    datas = f" de {data_inicio or '...'} a {data_fim or '...'}" if data_inicio or data_fim else ""
     avisar(
-        f"cjpg: a busca{datas} voltou sem resultados {vezes}, a última depois de {ultima:.0f} s. "
+        f"cjpg: a busca{_datas(inp)} voltou sem resultados {vezes}, a última depois de {ultima:.0f} s. "
         "O portal responde \"Não foi encontrado nenhum resultado\" quando a busca estoura o tempo dele "
         "(cerca de 30 s), e o zero pode ser falso; se esperava resultados, repita a busca mais tarde "
         "(docs/condutas-dos-sistemas.md, \"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\").",

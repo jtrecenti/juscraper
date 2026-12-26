@@ -76,6 +76,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- TJSP e TJMS `cjpg` e `cjpg_download`: a busca sem resultados avisa, antes da primeira pausa, que vai ser repetida, por quê e por quanto tempo, num `BuscaVaziaRepetidaWarning` (subclasse de `UserWarning`, em `juscraper.courts._esaj.exceptions`) (#1468). A repetição existe porque o portal às vezes responde zero a uma busca que tem decisões, e soma até 190 s de pausas, em cada ano da busca dividida; até aqui, só saía no log. O número de consultas não muda, e `tentativas_no_zero` o ajusta.
 - Todos os raspadores com `retomada`: o `*_parse` recusa com `PastaRecusadaError` a pasta de metadados inválidos, como a coleta já fazia.
 - TJBA e TSE `cjsg` e `cjsg_download`: com os avisos tratados como erro (`-W error`), o aviso de que as passadas pelas páginas não trouxeram todo o total sai como `ColetaParcialError`, com o que foi baixado em `.resultado`. Antes, o que tinha vindo se perdia, fora da pasta de `retomada`.
 - Raspadores que usam o `RequestPolicy`: a resposta com status HTTP de 600 em diante levanta `RetryExhaustedError` no primeiro pedido. Antes, o pedido se repetia sem pausa e terminava em `RuntimeError`.

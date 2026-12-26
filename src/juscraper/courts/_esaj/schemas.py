@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, ValidationInfo, model_validator
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
@@ -212,10 +212,18 @@ class InputCJPGEsaj(
             exclude=True,
             description="Consultas à busca que volta sem resultados, contando a primeira, com pausas "
             f"crescentes ({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g} s, depois {PAUSA_DO_ZERO:g}, {2 * PAUSA_DO_ZERO:g}, "
-            f"{3 * PAUSA_DO_ZERO:g} s); se o último zero demora {ZERO_DEMORADO:g} s ou mais (o tempo estourado do "
-            "portal), emite ``UserWarning``. ``1`` desliga a confirmação do zero.",
+            f"{3 * PAUSA_DO_ZERO:g} s), depois de um aviso (``BuscaVaziaRepetidaWarning``); se o último zero demora "
+            f"{ZERO_DEMORADO:g} s ou mais (o tempo estourado do portal), emite ``UserWarning``. ``1`` desliga a "
+            "confirmação do zero.",
         ),
     ] = TENTATIVAS_NO_ZERO
+    # Lista, e não ``bool``: as janelas da busca dividida são cópias rasas (``model_copy``) e a dividem.
+    _buscas_vazias: list[bool] = PrivateAttr(default_factory=list)
+
+    def primeira_busca_vazia(self) -> bool:
+        """``True`` só na primeira vez em cada chamada pública, com uma janela ou várias."""
+        self._buscas_vazias.append(True)
+        return len(self._buscas_vazias) == 1
 
     @model_validator(mode="after")
     def _max_passadas_sem_efeito(self, info: ValidationInfo) -> InputCJPGEsaj:

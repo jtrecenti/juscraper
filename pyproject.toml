@@ -414,6 +414,8 @@ filterwarnings = [
     "error",
     # Toda busca do TJSP que chega a 2025 avisa que parte das decisões está no eproc; o teste do aviso o captura.
     "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
+    # A busca vazia do cjpg do eSAJ avisa que vai ser repetida; os testes do aviso o capturam.
+    "ignore::juscraper.courts._esaj.exceptions.BuscaVaziaRepetidaWarning",
     # Busca do TJPR traz ementas que o portal ainda não liberou; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
     # O cjsg do TJBA avisa da decisão repetida entre páginas, conforme a ordem do portal no momento; o teste do aviso

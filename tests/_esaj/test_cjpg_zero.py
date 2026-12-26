@@ -19,6 +19,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.common.identidade import identidade_da_busca
+from juscraper.courts._esaj.exceptions import BuscaVaziaRepetidaWarning
 from juscraper.courts._esaj.schemas import InputCJPGEsaj
 from tests._helpers import chamadas_para, load_sample_bytes, relogio_do_intervalo
 
@@ -260,3 +261,55 @@ def test_tentativas_no_zero_fica_fora_da_busca_da_retomada():
 
     assert outra == padrao
     assert "tentativas_no_zero" not in padrao["busca"]
+
+
+@pytest.mark.parametrize("tribunal", TRIBUNAIS)
+@pytest.mark.parametrize(("tentativas", "pausas"), [(5, 190), (2, 10)])
+@responses.activate(registry=OrderedRegistry)
+def test_aviso_da_repeticao_sai_antes_da_primeira_pausa(tribunal, tentativas, pausas, espera, mocker):
+    """#1468: a repetição só saía no log, e a busca vazia parecia travada por mais de 3 minutos."""
+    _pesquisar(tribunal, *["no_results"] * tentativas)
+    esperas_no_aviso = []
+    mocker.patch("juscraper.common.avisos.warnings.warn", side_effect=lambda *a, **_k: esperas_no_aviso.append(
+        (len(espera), str(a[0]), a[1])
+    ))
+
+    assert jus.scraper(tribunal).cjpg("roubo", count_only=True, tentativas_no_zero=tentativas) == 0
+
+    [(feitas, mensagem, _)] = [a for a in esperas_no_aviso if a[2] is BuscaVaziaRepetidaWarning]
+    assert feitas == 0
+    assert sum(espera) == pausas
+    assert f"até {tentativas} consultas" in mensagem
+    assert f"até {pausas} s" in mensagem
+    assert "tentativas_no_zero" in mensagem
+
+
+@pytest.mark.parametrize("count_only", [True, False])
+@responses.activate(registry=OrderedRegistry)
+def test_aviso_da_repeticao_sai_uma_vez_por_chamada(count_only, tmp_path):
+    """Uma vez na busca dividida, e não por ano vazio; no laço, uma em cada busca vazia."""
+    _pesquisar("tjsp", *["no_results"] * 12)
+    tjsp = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("default")
+        for termo in ("roubo", "furto"):
+            tjsp.cjpg(
+                termo, data_julgamento_inicio="01/01/2015", data_julgamento_fim="31/12/2017",
+                count_only=count_only, tentativas_no_zero=2,
+            )
+
+    textos = [str(a.message) for a in avisos if a.category is BuscaVaziaRepetidaWarning]
+    assert len(textos) == 2
+    assert "'roubo' de 01/01/2015" in textos[0]
+    assert "'furto' de 01/01/2015" in textos[1]
+
+
+@pytest.mark.parametrize(("sample", "tentativas"), [("single_page", 5), ("no_results", 1)])
+@responses.activate(registry=OrderedRegistry)
+def test_sem_repeticao_nao_ha_aviso_dela(sample, tentativas):
+    _pesquisar("tjsp", sample)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", BuscaVaziaRepetidaWarning)
+        jus.scraper("tjsp").cjpg("roubo", count_only=True, tentativas_no_zero=tentativas)

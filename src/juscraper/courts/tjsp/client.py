@@ -501,6 +501,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas.
 
+        No eSAJ, a busca sem resultados é repetida, com pausas, antes de o
+        zero ser aceito, porque o portal às vezes responde zero a uma busca que tem
+        decisões: são mais de 3 minutos, em cada ano da busca dividida. Um
+        :class:`~juscraper.courts._esaj.exceptions.BuscaVaziaRepetidaWarning`
+        avisa no começo, e ``tentativas_no_zero`` muda o número de consultas.
+
         Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
         no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
         21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026. ``fonte="eproc"``
