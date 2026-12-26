@@ -5,7 +5,7 @@ import functools
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 from urllib.parse import urlparse
 
 import requests
@@ -15,6 +15,7 @@ from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.divisao import (
     BuscaComTeto,
     JanelaDaColeta,
@@ -46,6 +47,8 @@ from .parse import (
     total_de_muitos_resultados,
 )
 from .schemas import InputCJSGTJMG
+
+_T = TypeVar("_T")
 
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
@@ -289,6 +292,21 @@ def validar_captcha(request_fn: RequestFn, session: requests.Session, max_attemp
     exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=lambda: jsessionid(session), max_attempts=max_attempts)
 
 
+def resolver_nomes_e_captcha(
+    resolver: Callable[[RequestFn], _T], *, request_fn: RequestFn, session: requests.Session, sleep_time: float
+) -> _T:
+    """O que ``resolver`` leu nas listas do portal, com o captcha validado depois: o nome errado não o gasta.
+
+    O formulário só é pedido para ler as listas: ``resolver`` recebe a função HTTP com o ``sleep_time`` entre os
+    pedidos, e o captcha também o espera. Os pedidos do próprio captcha saem em seguida, como no navegador.
+    """
+    intervalo = IntervaloEntrePedidos()
+    resolvidos = resolver(intervalo.em_cada(sleep_time, request_fn))
+    with intervalo.pedido(sleep_time):
+        validar_captcha(request_fn, session)
+    return resolvidos
+
+
 def _abrir_formulario(request_fn: RequestFn) -> str:
     """O HTML do formulário de acórdãos (828 KB), de onde saem os códigos dos filtros."""
     resp = exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
@@ -348,12 +366,12 @@ def cjsg_download(
     Returns:
         HTML bruto de cada página baixada.
     """
-    # Os nomes são resolvidos antes do captcha: o nome que não está no formulário não gasta a validação.
     @functools.cache
     def abrir_a_sessao() -> dict[str, list[str]]:
-        selecoes = _selecoes_dos_filtros(inp, request_fn)
-        validar_captcha(request_fn, session)
-        return selecoes
+        return resolver_nomes_e_captcha(
+            functools.partial(_selecoes_dos_filtros, inp),
+            request_fn=request_fn, session=session, sleep_time=sleep_time,
+        )
 
     def pedir(pagina: int, total: int, extra: Mapping[str, Parametro]) -> str:
         params = {**_build_params(inp, pagina, total, abrir_a_sessao()), **extra}

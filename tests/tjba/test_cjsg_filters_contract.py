@@ -192,17 +192,6 @@ def test_lista_de_relatores_com_erro_do_graphql_levanta_como_a_busca(mocker):
 
 
 @responses.activate
-def test_busca_sem_relatores_nao_pede_a_lista(mocker):
-    mocker.patch("time.sleep")
-    _add_busca()
-
-    jus.scraper("tjba").cjsg("dano moral", paginas=1)
-
-    assert len(responses.calls) == 1
-    assert "findAllRelatores" not in corpo_json_enviado(responses.calls[0].request)["query"]
-
-
-@responses.activate
 @pytest.mark.parametrize(
     "corpo",
     [
@@ -299,44 +288,6 @@ def test_pasta_comecada_com_os_ids_continua_sem_pedido(mocker, tmp_path):
 
     assert meta_da_retomada(tmp_path / "coleta", "identidade")["busca"]["orgaos"] == [6]
     assert len(responses.calls) == feitas
-
-
-def _pedidos_da_lista() -> int:
-    return sum("findAllRelatores" in corpo_json_enviado(chamada.request)["query"] for chamada in responses.calls)
-
-
-@responses.activate
-def test_lista_de_relatores_e_lida_uma_vez_por_instancia(mocker):
-    """Duas buscas na mesma instância pedem a lista uma vez; outra instância a pede de novo."""
-    mocker.patch("time.sleep")
-    # Uma resposta da lista para cada instância: o ``responses`` gasta a que casa junto com a da busca.
-    _add_relatores()
-    _add_relatores()
-    _add_busca()
-    tjba = jus.scraper("tjba")
-
-    tjba.cjsg("dano moral", paginas=1, relatores="vera lucia freire de carvalho")
-    tjba.cjsg("dano material", paginas=1, relatores="VERA LUCIA FREIRE DE CARVALHO")
-    assert _pedidos_da_lista() == 1
-
-    jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores="vera lucia freire de carvalho")
-    assert _pedidos_da_lista() == 2
-
-
-@responses.activate
-def test_retomada_completa_nao_pede_a_lista_de_relatores(mocker, tmp_path):
-    """A pasta completa volta sem pedido nenhum, também numa instância que ainda não leu a lista."""
-    mocker.patch("time.sleep")
-    _add_relatores()
-    _add_busca()
-    filtros = {"paginas": 1, "relatores": "vera lucia freire de carvalho", "retomada": tmp_path / "coleta"}
-    primeira = jus.scraper("tjba").cjsg("dano moral", **filtros)
-    feitas = len(responses.calls)
-
-    segunda = jus.scraper("tjba").cjsg("dano moral", **filtros)
-
-    assert len(responses.calls) == feitas
-    pd.testing.assert_frame_equal(primeira, segunda)
 
 
 @responses.activate

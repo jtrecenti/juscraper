@@ -166,7 +166,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             inp,
             tribunal="TJES",
             metodo="cjpg",
-            baixar=self._com_pedidos(cjsg_download_manager, inp, catalogos=self._catalogos),
+            baixar=self._com_catalogos(cjsg_download_manager, inp),
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:

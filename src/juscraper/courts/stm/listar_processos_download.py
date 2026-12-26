@@ -20,7 +20,6 @@ from typing import Any
 
 from juscraper.common.opcoes import CatalogosLidos
 from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     Contagem,
     Paginas,
@@ -122,7 +121,6 @@ def processos_download_manager(
             tabelas ficam na pasta.
     """
     # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
-    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
     catalogos: CatalogosLidos | None = filtros.pop("catalogos", None)
     aba = Aba("processos", build_processos_params(""), {f: campo for f, campo in FILTROS.items() if f != "meio"})
     conferido = functools.cache(lambda: filtros | conferir_filtros(filtros, aba, request_fn, catalogos))

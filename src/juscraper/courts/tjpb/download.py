@@ -7,12 +7,12 @@ import requests
 
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
-from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
+from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.failures import descrever_erro, falha_vira_linha
 from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import ler_lista_avulsa, opcoes_do_portal
 from juscraper.utils.divisao import (
     REQUISICOES_SEM_AVISO,
     SEM_A_DATA,
@@ -72,22 +72,15 @@ def token_da_resposta(response: requests.Response) -> str:
 
 
 def _ler_ids(pedir: Callable[[str], requests.Response], filtro: str) -> Opcoes[str]:
-    """Os ids da lista de ``filtro`` (:data:`LISTAS_DE_IDS`).
-
-    Raises:
-        PaginaInesperadaError: Uma resposta que não traz id nenhum.
-    """
+    """Os ids da lista de ``filtro`` (:data:`LISTAS_DE_IDS`)."""
     url, campo = LISTAS_DE_IDS[filtro]
     itens = exigir_json(pedir(url), list)
-    ids = [str(item[campo]) for item in itens if isinstance(item, dict) and item.get(campo) is not None]
-    if not ids:
-        raise PaginaInesperadaError(
-            f"TJPB cjsg: a lista de {filtro} do portal ({url}) veio sem o campo {campo}: {str(itens)[:300]}",
-            tribunal="TJPB",
-            etapa=f"lista de {filtro}",
-        )
-    opcoes = [Opcao(id_, id_) for id_ in ids]
-    return Opcoes(opcoes, rotulo="TJPB cjsg", filtro=filtro, onde=f"na lista do portal ({url})")
+    return opcoes_do_portal(
+        [str(item[campo]) for item in itens if isinstance(item, dict) and item.get(campo) is not None],
+        rotulo="TJPB cjsg",
+        filtro=filtro,
+        onde=f"na lista do portal ({url})",
+    )
 
 
 def avisar_de_id_fora_da_lista(
@@ -111,7 +104,7 @@ def avisar_de_id_fora_da_lista(
         if not (id_ := getattr(inp, filtro)):
             continue
         try:
-            opcoes = catalogos.ler(filtro, functools.partial(_ler_ids, pedir, filtro))
+            opcoes = ler_lista_avulsa(catalogos, filtro, functools.partial(_ler_ids, pedir, filtro))
         except Exception as erro:
             if not falha_vira_linha(erro):
                 raise
@@ -196,12 +189,10 @@ class _DatasDosDocumentos:
     """
 
     def __init__(
-        self, request_fn: RequestFn, sleep_time: float, busca_inteira: tuple[str | None, str | None] | None
+        self, request_fn: RequestFn, busca_inteira: tuple[str | None, str | None] | None
     ) -> None:
         self._request_fn = request_fn
-        self._sleep_time = sleep_time
         self._busca_inteira = busca_inteira
-        self._entre_registros = IntervaloEntrePedidos()
         # A decisão de cada janela sai da primeira página lida dela: o total pode mudar durante a coleta.
         self._consulta: dict[tuple[str, str], bool] = {}
 
@@ -212,7 +203,6 @@ class _DatasDosDocumentos:
             for item in itens:
                 item[DATA_DO_DOCUMENTO] = to_br_date(inicio)
         elif self._busca_inteira and inicio and fim and self._consultar(pagina, inicio, fim):
-            self._entre_registros.marcar_pedido()
             for item in itens:
                 item[DATA_DO_DOCUMENTO] = self._do_registro(item["_id"])
 
@@ -239,8 +229,7 @@ class _DatasDosDocumentos:
         A falha de rede e o bloqueio (4xx, 429 inclusive) sobem: a coleta para e pode ser retomada.
         """
         try:
-            with self._entre_registros.pedido(self._sleep_time):
-                resposta = self._request_fn("GET", url_do_documento(id_documento), perfil=PERFIL_ACORDAO)
+            resposta = self._request_fn("GET", url_do_documento(id_documento), perfil=PERFIL_ACORDAO)
             return campo_do_registro(resposta, id_documento, "dt_teor")
         except DocumentoIndisponivelError:
             return None
@@ -263,7 +252,8 @@ def cjsg_download_manager(
 
     Args:
         inp: Filtros validados da busca, repassados a :func:`build_cjsg_payload`.
-        request_fn: Função HTTP com retry e ``raise_for_status``.
+        request_fn: Função HTTP com retry e ``raise_for_status``, já com a
+            pausa entre os pedidos (``CjsgComCatalogos``).
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
@@ -293,7 +283,7 @@ def cjsg_download_manager(
         and bool(inp.data_julgamento_inicio and inp.data_julgamento_fim)
     )
     datas = _DatasDosDocumentos(
-        request_fn, sleep_time, (inp.data_julgamento_inicio, inp.data_julgamento_fim) if inteira else None
+        request_fn, (inp.data_julgamento_inicio, inp.data_julgamento_fim) if inteira else None
     )
 
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
