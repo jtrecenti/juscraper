@@ -4,3 +4,5 @@
 # não no actions/checkout, porque vale para todo clone no Windows.
 * text=auto eol=lf
 tests/*/samples/** -text
+# Diff do texto de dentro, para quem rodar `git config diff.gzip.textconv "gzip -dc"`.
+tests/*/samples/**/*.gz diff=gzip

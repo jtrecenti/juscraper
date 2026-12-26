@@ -36,6 +36,7 @@ import pytest
 from juscraper.common.datas import ler_data_br
 from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests._helpers import load_sample
+from tests._samples import ler_sample
 from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import CASOS as LEITURAS_DE_SAMPLES
 from tests.schemas._output_columns import LEITURAS, _pasta, celulas, resultado_lido, resultados_lidos
@@ -132,7 +133,7 @@ CASOS = [
 @pytest.mark.parametrize("caso", CASOS, ids=[f"{c.tribunal}-{c.endpoint}-{c.arquivo}" for c in CASOS])
 def test_data_marcador_sai_vazia(caso):
     caminho = _pasta(caso.tribunal, caso.endpoint, LEITURAS[(caso.tribunal, caso.endpoint)]) / caso.arquivo
-    assert caso.marcador in caminho.read_bytes().decode("utf-8", "replace")
+    assert caso.marcador in ler_sample(caminho).decode("utf-8", "replace")
 
     resultado = resultado_lido(caso.tribunal, caso.endpoint, caso.arquivo)
     tabela = resultado[caso.tabela] if caso.tabela else resultado

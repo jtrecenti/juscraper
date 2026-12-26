@@ -1,607 +1,0 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-
-
- 
- 
- 
- 
- 
-
-
-<html xmlns="http://www.w3.org/1999/xhtml">
-    <head>
-        <meta http-equiv="X-UA-Compatible" content="IE=EmulateIE7; IE=9" >
-        <meta http-equiv="Pragma" content="no-cache"/>
-        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-        <meta http-equiv="Expires" content="0" />    
-        <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
-        <link href="css/sistema_antigo.css" rel="stylesheet" type="text/css" />
-        <title>TJMG - Pesquisa por Jurisprud&ecirc;ncia</title>
-        <script language="JavaScript" src="/js/tjmg_ui.js"></script>
-        <script language="JavaScript" src="/js/tjmg.js"></script>
-        <script language="JavaScript" src="js/valida_dv_nu.js"></script>
-        <script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
-                
-        <link title="geral" rel="stylesheet" type="text/css" href="/portaltjmg/css/screen.css" media="screen" />        
-        <link title="alternativo" rel="stylesheet" type="text/css" href="/portaltjmg/css/alternativo.css" media="screen" />   
-        
-    </head>
-    
-        <style type="text/css" media="screen">
-            a:link.linkListaEspelhoAcordaos {color: #990000;}
-            a:visited.linkListaEspelhoAcordaos {color: #2F2F0F;}
-
-            .cabecalho
-            {
-                width: 99%;                   
-                border: solid #CCCCCC 1px;
-                background-color:#DFDFDF;                
-                color: #880000;
-                height: 18px;                    
-                font-family: Verdana, Arial, Helvetica, sans-serif;
-                font-size: 9pt;
-                font-weight: bold;
-                font-style: normal;                
-            }
-
-            .caixa_processo
-            {
-                    width: 99%;                   
-                    margin-top: 20px;
-                    -webkit-border-radius: 5px;
-                    -moz-border-radius: 5px;
-                    border-radius: 5px;
-                    border: solid #CCCCCC 1px;
-                    background-color:#DFDFDF;
-                    text-indent: 5px;
-                    padding: 5px;
-            }
-
-            .corpo 
-            {
-                color: #333333;
-            }           
-            
-        </style>        
-    
-    <style type="text/css" media="print">        
-        td.leftRight
-        {
-            margin: 0;                
-        }
-
-        span#tabelaEspelho
-        {
-            width: 100%;    
-            margin-right: 0;
-        }
-
-        body
-        {
-            margin: 0;
-        }
-
-        img#logoTJ
-        {
-            visibility: visible;
-        }
-
-        img#imgBotao1
-        {
-            visibility: visible;
-        }
-
-        table#tabelaInformacoesAcordaos
-        {
-            margin-left: 0;
-        }
-
-        td.rightTop
-        {
-            visibility: hidden;
-        }
-
-        img#AWMEL3_4
-        {
-            visibility: hidden;
-        }
-
-        div#menutop
-        {
-            visibility: hidden;
-        }
-
-        img
-        {
-            visibility: hidden;
-        }
-
-        div.tabbar
-        {
-            visibility: hidden;
-        }
-
-        div#caminho
-        {
-            visibility: hidden;
-        }            
-
-        div#botaoImprimirInteiroTeor
-        {
-            visibility: hidden;
-        } 
-
-        div#panel2
-        {
-            visibility: hidden;
-        }   
-
-        div#botoesEspelho
-        {
-            visibility: hidden;
-        }        
-
-        div#cabecalhoMenu
-        {
-            visibility: hidden;
-            display: none;
-        }
-
-        td#curvaBotton
-        {
-            visibility: hidden;
-        }
-
-        div.menuPortal
-        {
-            visibility: hidden;                    
-        }        
-    </style>
-        
-    <script>
-    if (navigator.userAgent.toLowerCase().indexOf("msie 7") != -1)
-    {
-        //Comentado, pois alguns navegadores IE 8 estão emulando o IE 7
-        //alert("ATENÇÃO: A versão do seu navegador é Internet Explorer 7.\nA Consulta à Jurisprudência está homologada para Internet Explorer 8 ou versão superior. Favor atualizar a versão do seu navegador.");
-    }
-    </script>
-        
-        <body onload="if (document.getElementById('panel2').style.display == 'none' && (document.getElementById('siglaLegislativa').value != '' || document.getElementById('observacoes').value != '')) mostrarOcultarPanel(2);" onkeydown="if (capturaCtrlP(event)) { return false;}" onkeyup="if (capturaCtrlP(event)) {imprimirEspelho(); return false;}">        
-        	
-            <div id="cabecalhoMenu"><style type="text/css">
-    header .wrapper-header
-    {
-        background: #7e1819;
-        color: white;
-        padding: 0px 0 0px 0;
-    }
-</style>
-
-<header role="banner">             
-    <div class="wrapper-header">
-        <a target="_blank" title="Link para Portal TJMG" 
-        aria-label="Logo do Tribunal de Justiça do Estado de Minas Gerais" class="brand-logo logo-tjmg" 
-        href="http://www.tjmg.jus.br">
-        <img src="imagens/logo_tjmg.png"/>
-        </a>
-    </div>
-</header>  </div>
-            
-            <br />
-            
-            <div id="sistema">
-                <div class="containerSis" style="width: 1200px">
-    
-                
-                <table align="center" width="90%" border="0" cellspacing="0" cellpadding="0">                       
-                      
-                <tr>
-                    <td colspan="4" align="left" valign="top" class="leftRight" bgcolor="#FFFFFF">
-
-                        
-                        <h1>
-                            Decisão Monocrática
-                        </h1>
-
-                        <div class="textoUmaColuna" >
-                            <div class="tabbar" align="left">
-  <a href="formEspelhoAcordao.do">Ac&oacute;rd&atilde;os</a>
-  <a href="decisao.do" class="tabact">Decis&otilde;es Monocr&aacute;ticas</a>
-  <a href="decisaoVice.do">Decis&otilde;es da 1&ordf; e 3&ordf; Vice-Presid&ecirc;ncia</a>   
-  <a href="sumulas.do">S&uacute;mulas</a>
-  <a href="decisaoTurmaRecursal.do">Decis&otilde;es de Turma Recursal</a>
-    <a href="decisaoTurmaRecursalPJe.do">Decis&otilde;es de Turma Recursal - PJe</a>
-  <a href="sentenca.do">Senten&ccedil;as</a>
-  <a href="ajuda.do">Ajuda</a>
-</div>
-
-<div class="tabbar" align="left">
-  <a href="" class="tabact">Lista de Resultados</a>
-</div>
-
-                        </div>
-                        <br />
-                        <div align="left"><div class="textoUmaColuna">
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<!-- Mensagem de erro geral do Struts (Validate por Ex) -->
-
-
-<!-- Mensagem geral do Struts  -->
-
-
-</div></div>
-
-                        
-
-
-
-
-
- 
-	
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<script language="JavaScript" src='/jurisprudencia/js/ea_util.js'></script>
-<script type='text/javascript' src='dwr/engine.js'></script>
-<script type='text/javascript' src='dwr/util.js'></script>        
-<script type='text/javascript' src='dwr/interface/ValidacaoCaptchaAction.js'></script>
-
-<br>
-
-
-<div id="tabelaDecisao" class="textoUmaColuna">
-    <table width="90%" border="0" >
-        <tr>
-            <td height="2" >        
-                <form method="GET" action="decisaoResultado.do">
-
-                    <input type="hidden" name="numeroProcesso" value="" />
-                    <input type="hidden" name="complemento" value="" />
-                    <input type="hidden" name="acordaoEmenta" value="" />
-                    <input type="hidden" name="palavrasConsulta" value="conflito de competência município prejudicado" />
-                    <input type="hidden" name="tipoFiltro" value="and" />
-                    <input type="hidden" name="relator" value="" />
-                    <input type="hidden" name="codigoCompostoRelator" value="" />
-                    <input type="hidden" name="dataInicial" value="03/04/2023" />
-                    <input type="hidden" name="dataFinal" value="05/04/2023" />
-
-                    
-
-                    <input type="hidden" name="resultPagina" value="10" />
-                    <input type="hidden" name="pg" value="0" />
-                    
-                    <input type="hidden" name="pesquisar" value="Pesquisar" />
-                    
-                    
-                    
-                    <input type="button" class="botao_vinho" value="Voltar" onClick="this.form.pesquisar.value = ''; this.form.submit()" />
-                    
-                    
-                </form>
-            </td>
-            <td align="right">
-                <form method="get" action="decisao.do">
-                            
-                    <input type="button" class="botao_vinho" value="Imprimir" onClick="imprimirDecisao();" />
-                    
-                    <input type="submit" class="botao_vinho" value="Nova Consulta" />
-                </form>
-            </td>
-        </tr>
-    </table>
-
-    
-
-    
-    <br/>
-    <div >Listando documentos de <b>1</b> até <b>2</b> do total de <b>2</b>. </div>
-    
-    <hr />
-    <!-- Numeração Única: ao exibir número de processos no resultado -->
-    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
-    <!-- Se for anterior colocar as duas numerações -->
-
-
-    <div class="caixa_processo" style="height:35px;">
-        <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000230363392001" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
-            
-            <div style="position: relative; float: left; padding-left: 10px;">
-                1.0000.23.036339-2/001(1)
-            </div>
-            
-            <div style="position:relative; float: right; padding-right: 10px">
-                0017003-18.2016.8.13.0697
-            </div>
-            
-        </a>
-    </div>
-    
-    <div class="corpo">
-        <b>Relator:</b> Des.(a) WAGNER WILSON
-    </div>
-    <div class="corpo">
-        <b>Data da decis&atilde;o: </b>
-         03/04/2023
-    </div>
-    <div class="corpo">
-        <b>Data da publicação:</b>
-        03/04/2023
-    </div>
-    <div class="corpo">
-        <b>Decis&atilde;o:</b>
-    </div>
-    <div style="text-align: justify; width: 95%;" class="corpo">
-         <p></p>
-<p>APELAÇÃO CÍVEL Nº 1.0000.23.036339-2/001 - COMARCA DE TURMALINA - APELANTE(S): Parte Ficticia 1 - APELADO(A)(S): <font color="#FF0000"><b>MUNICIPIO</b></font> DE VEREDINHA</p>
-<p>      </p>
-<p>      DECISÃO MONOCRÁTICA</p>
-<p>      </p>
-<p>      Vistos.</p>
-<p>      Recurso de apelação interposto pelo Parte Ficticia 1 contra a sentença do juízo Vara Única da Comarca de Turmalina, proferida nos autos da ação de cobrança e de obrigação de fazer, ajuizada em face do <font color="#FF0000"><b>MUNICÍPIO</b></font> DE VEREDINHA. </p>
-<p>      No despacho de ordem n.º 52, intimei as partes para se manifestarem acerca da aparente incompetência da Justiça Comum.</p>
-<p>      Ambas as partes concordaram com a declaração de incompetência da Justiça Comum e com a remessa, dos autos, à Turma Recursal competente. </p>
-<p>      É o relatório.</p>
-<p>      Decido.</p>
-<p>      Cuida-se de ação de cobrança e de obrigação de fazer ajuizada por Parte Ficticia 1 em face do <font color="#FF0000"><b>MUNICÍPIO</b></font> DE VEREDINHA. A autora ajuizou a demanda em 22/04/2021 e atribuiu à causa o valor de R$ 1.000,00 (um mil reais), isto é, inferior a sessenta salários mínimos, o que faz incidir a hipótese do art. 2º da Lei nº 12.153/09, que passou a vigorar em 23/06/2015:</p>
-<p></p>
-<p>Art. 2o  É de <font color="#FF0000"><b>competência</b></font> dos Juizados Especiais da Fazenda Pública processar, conciliar e julgar causas cíveis de interesse dos Estados, do Distrito Federal, dos Territórios e dos Municípios, até o valor de 60 (sessenta) salários mínimos.</p>
-<p></p>
-<p>      O caso dos autos também se enquadra no disposto no art. 5º da referida lei:</p>
-<p></p>
-<p>Art. 5º Podem ser partes no Juizado Especial da Fazenda Pública:</p>
-<p>I - como autores, as pessoas físicas e as microempresas e empresas de pequeno porte, assim definidas na Lei Complementar nº 123, de 14 de dezembro de 2006;</p>
-<p>II - como réus, os Estados, o Distrito Federal, os Territórios e os Municípios, bem como autarquias, fundações e empresas públicas a eles vinculadas.</p>
-<p></p>
-<p>      Destaco ainda que, quando a demanda foi distribuída em 2021 já estava em vigor a <font color="#FF0000"><b>competência</b></font> plena dos Juizados Especiais da Fazenda Pública.</p>
-<p>      Assim, forçoso reconhecer a incompetência desse Tribunal para julgamento do presente feito, consoante reiteradamente decidido:</p>
-<p></p>
-<p>AGRAVO DE INSTRUMENTO. AÇÃO ORDINÁRIA. DATA DO AJUIZAMENTO DA DEMANDA. VALOR DA CAUSA. JUIZADO ESPECIAL DA FAZENDA PÚBLICA. INCOMPETÊNCIA ABSOLUTA DA JUSTIÇA COMUM. DECISÃO DESCONSTITUÍDA DE OFÍCIO. RECURSO <font color="#FF0000"><b>PREJUDICADO</b></font>.</p>
-<p>1. A <font color="#FF0000"><b>competência</b></font> para processar, conciliar e julgar causas cíveis de interesse dos Estados, do Distrito Federal, dos Territórios e dos Municípios, até o valor de 60 (sessenta) salários mínimos, é dos Juizados Especiais da Fazenda Pública (artigo 2º, da Lei nº 12.153/09).</p>
-<p>2. Constatado que a ação ordinária fora ajuizada após 23/06/2015, e que o valor dado à causa é inferior à 60 (sessenta) salários mínimos, a <font color="#FF0000"><b>competência</b></font> para seu julgamento é do Juizado Especial da Fazenda Pública.</p>
-<p>(...)</p>
-<p> (TJMG -  Agravo de Instrumento-Cv  1.0000.18.016206-7/001, Relator(a): Des.(a) Bitencourt Marcondes , 1ª CÂMARA CÍVEL, julgamento em 26/06/0018, publicação da súmula em 03/07/2018) - destaquei.</p>
-<p></p>
-<p>AGRAVO DE INSTRUMENTO. AÇÃO DE REPETIÇÃO DE INDÉBITO. PETIÇÃO INICIAL DISTRIBUÍDA APÓS 23.06.2015. <font color="#FF0000"><b>COMPETÊNCIA</b></font> DOS JUIZADOS ESPECIAIS DA FAZENDA PÚBLICA. INCOMPETÊNCIA ABSOLUTA DECLARADA. </p>
-<p>1. A <font color="#FF0000"><b>competência</b></font> dos Juizados Especiais da Fazenda Pública, no caso de ação de repetição de indébito que vise a suspensão de descontos a título de restituição e de valor inferior a sessenta salários mínimos, é absoluta a partir de 23.06.2015. </p>
-<p>2. Assim, distribuída ação em 01.09.2017 e com valor inferior ao da alçada, é patente a incompetência absoluta da Justiça comum para processar e julgar o <font color="#FF0000"><b>conflito</b></font> de interesses. </p>
-<p>3. Acolhida a preliminar suscitada pelo agravante e declinada a <font color="#FF0000"><b>competência</b></font> para os Juizados Especiais da Fazenda Pública. (TJMG - Agravo de Instrumento-Cv 1.0000.17.090021-1/001, Relator(a): Des.(a) Caetano Levi Lopes, 2ª CÂMARA CÍVEL, julgamento em 07/08/2018, publicação da súmula em 10/08/2018) - destaquei.</p>
-<p>      </p>
-<p>      Contudo, a sentença não deve ser anulada, pois o Juízo da Comarca de Turmalina não possui unidade independente do Juizado Especial.</p>
-<p>      Nesse contexto, considerando os princípios da economia e celeridade processuais, devem ser os autos remetidos à Turma Recursal competente, ou seja, a de Teófilo Otoni. </p>
-<p>      Por tais razões, nos termos do art. 64, § 1º, do Código de Processo Civil, DECLARO A INCOMPETÊNCIA DA JUSTIÇA COMUM e determino a remessa dos autos à Turma Recursal competente para julgamento deste recurso, Grupo Jurisdicional Jesp de Teófilo Otoni.</p>
-<p>      Belo Horizonte, 31 de março de 2023.</p>
-<p></p>
-<p></p>
-<p>DES. WAGNER WILSON FERREIRA</p>
-<p>Relator</p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-    </div>
-    
-    <hr />
-    <!-- Numeração Única: ao exibir número de processos no resultado -->
-    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
-    <!-- Se for anterior colocar as duas numerações -->
-
-
-    <div class="caixa_processo" style="height:35px;">
-        <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000230416877001" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
-            
-            <div style="position: relative; float: left; padding-left: 10px;">
-                1.0000.23.041687-7/001(1)
-            </div>
-            
-            <div style="position:relative; float: right; padding-right: 10px">
-                0416885-84.2023.8.13.0000
-            </div>
-            
-        </a>
-    </div>
-    
-    <div class="corpo">
-        <b>Relator:</b> Des.(a) WAGNER WILSON
-    </div>
-    <div class="corpo">
-        <b>Data da decis&atilde;o: </b>
-         31/03/2023
-    </div>
-    <div class="corpo">
-        <b>Data da publicação:</b>
-        03/04/2023
-    </div>
-    <div class="corpo">
-        <b>Decis&atilde;o:</b>
-    </div>
-    <div style="text-align: justify; width: 95%;" class="corpo">
-         <p>AGRAVO DE INSTRUMENTO-CV Nº 1.0000.23.041687-7/001 - COMARCA DE BELO HORIZONTE - AGRAVANTE(S): Parte Ficticia 2 - AGRAVADO(A)(S): EMPRESA DE TRANSPORTE  E Parte Ficticia 3, <font color="#FF0000"><b>MUNICIPIO</b></font> DE BELO HORIZONTE, SUPERINTENDENCIA DE MOBILIDADE DO <font color="#FF0000"><b>MUNICIPIO</b></font> DE BELO HORIZONTE</p>
-<p>      </p>
-<p>      </p>
-<p>      </p>
-<p>      DECISÃO MONOCRÁTICA</p>
-<p>      </p>
-<p>      </p>
-<p>      </p>
-<p>      Vistos.</p>
-<p>      Trata-se de Agravo de Instrumento interposto por Parte Ficticia 2 contra decisão do Juízo da 1ª Vara de Feitos da Fazenda Pública Municipal da Comarca de Belo Horizonte, proferida nos autos de ação ajuizada contra o <font color="#FF0000"><b>MUNICÍPIO</b></font> DE BELO HORIZONTE e outros, que indeferiu tutela de urgência.</p>
-<p>      As partes, após intimadas, manifestaram-se sobre a incompetência da Justiça Comum, conforme documentos de ordens nºs 43, 44 e 45.</p>
-<p>      É o relatório. </p>
-<p>      O autor ajuizou a ação de origem em 31/08/2022 e atribuiu à causa o valor de R$10.000,00 (dez mil reais) que é inferior a sessenta salários mínimos, o que faz incidir a hipótese do art. 2º da Lei nº 12.153/09:</p>
-<p>      </p>
-<p>Art. 2o É de <font color="#FF0000"><b>competência</b></font> dos Juizados Especiais da Fazenda Pública processar, conciliar e julgar causas cíveis de interesse dos Estados, do Distrito Federal, dos Territórios e dos Municípios, até o valor de 60 (sessenta) salários mínimos.</p>
-<p>      </p>
-<p>      O caso dos autos também se enquadra no disposto no art. 5º da referida lei:</p>
-<p>      </p>
-<p>Art. 5o Podem ser partes no Juizado Especial da Fazenda Pública:</p>
-<p>I - como autores, as pessoas físicas e as microempresas e empresas de pequeno porte, assim definidas na Lei Complementar nº 123, de 14 de dezembro de 2006;</p>
-<p>II - como réus, os Estados, o Distrito Federal, os Territórios e os Municípios, bem como autarquias, fundações e empresas públicas a eles vinculadas.</p>
-<p>      </p>
-<p>      Destaco ainda que, quando a demanda foi distribuída já estava em vigor a <font color="#FF0000"><b>competência</b></font> plena dos Juizados Especiais da Fazenda Pública (a partir de 23/06/2015).</p>
-<p>      Assim, forçoso reconhecer a incompetência desse Tribunal para julgamento do presente feito, consoante reiteradamente decidido:</p>
-<p>      </p>
-<p>AGRAVO DE INSTRUMENTO. AÇÃO ORDINÁRIA. DATA DO AJUIZAMENTO DA DEMANDA. VALOR DA CAUSA. JUIZADO ESPECIAL DA FAZENDA PÚBLICA. INCOMPETÊNCIA ABSOLUTA DA JUSTIÇA COMUM. DECISÃO DESCONSTITUÍDA DE OFÍCIO. RECURSO <font color="#FF0000"><b>PREJUDICADO</b></font>.</p>
-<p>1. A <font color="#FF0000"><b>competência</b></font> para processar, conciliar e julgar causas cíveis de interesse dos Estados, do Distrito Federal, dos Territórios e dos Municípios, até o valor de 60 (sessenta) salários mínimos, é dos Juizados Especiais da Fazenda Pública (artigo 2º, da Lei nº 12.153/09).</p>
-<p>2. Constatado que a ação ordinária fora ajuizada após 23/06/2015, e que o valor dado à causa é inferior à 60 (sessenta) salários mínimos, a <font color="#FF0000"><b>competência</b></font> para seu julgamento é do Juizado Especial da Fazenda Pública.</p>
-<p>(...)</p>
-<p> (TJMG - Agravo de Instrumento-Cv 1.0000.18.016206-7/001, Relator(a): Des.(a) Bitencourt Marcondes , 1ª CÂMARA CÍVEL, julgamento em 26/06/0018, publicação da súmula em 03/07/2018) </p>
-<p>      </p>
-<p>AGRAVO DE INSTRUMENTO. AÇÃO DE REPETIÇÃO DE INDÉBITO. PETIÇÃO INICIAL DISTRIBUÍDA APÓS 23.06.2015. <font color="#FF0000"><b>COMPETÊNCIA</b></font> DOS JUIZADOS ESPECIAIS DA FAZENDA PÚBLICA. INCOMPETÊNCIA ABSOLUTA DECLARADA. </p>
-<p>1. A <font color="#FF0000"><b>competência</b></font> dos Juizados Especiais da Fazenda Pública, no caso de ação de repetição de indébito que vise a suspensão de descontos a título de restituição e de valor inferior a sessenta salários mínimos, é absoluta a partir de 23.06.2015. </p>
-<p>2. Assim, distribuída ação em 01.09.2017 e com valor inferior ao da alçada, é patente a incompetência absoluta da Justiça comum para processar e julgar o <font color="#FF0000"><b>conflito</b></font> de interesses. </p>
-<p>3. Acolhida a preliminar suscitada pelo agravante e declinada a <font color="#FF0000"><b>competência</b></font> para os Juizados Especiais da Fazenda Pública. (TJMG - Agravo de Instrumento-Cv 1.0000.17.090021-1/001, Relator(a): Des.(a) Caetano Levi Lopes, 2ª CÂMARA CÍVEL, julgamento em 07/08/2018, publicação da súmula em 10/08/2018) </p>
-<p>      </p>
-<p>      Como a ação foi proposta perante a Vara de Fazenda Pública Municipal desta capital, comarca dotada de diversas Unidades do Juizado Especial, também é manifesta a incompetência do Juízo prolator da decisão, devendo ser desconstituída a decisão, mantidos seus efeitos até ulterior deliberação do Juízo competente, consoante art. 64, § 4º, do Código de Processo Civil:</p>
-<p>      </p>
-<p>§ 4o Salvo decisão judicial em sentido contrário, conservar-se-ão os efeitos de decisão proferida pelo juízo incompetente até que outra seja proferida, se for o caso, pelo juízo competente.</p>
-<p>      </p>
-<p>      CONCLUSÃO</p>
-<p>      </p>
-<p>      Mediante o exposto, DE OFÍCIO, DECLARO A INCOMPETÊNCIA ABSOLUTA DA JUSTIÇA COMUM, DESCONSTITUO A DECISÃO E DETERMINO A REDISTRIBUIÇÃO DO FEITO AO JUIZADO ESPECIAL DA FAZENDA PÚBLICA DE BELO HORZINTE, cabendo a este deliberar sobre a conservação ou não, dos atos processuais já efetivados.</p>
-<p>      </p>
-<p>      Publique-se e cumpra-se.</p>
-<p>      Belo Horizonte, 31 de março de 2023.</p>
-<p></p>
-<p></p>
-<p>DES. WAGNER WILSON FERREIRA</p>
-<p>Relator</p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-    </div>
-    
-</div>
-
-
-
-<br/>
-<div class="corpo">Listando documentos de <b>1</b> até <b>2</b> do total de <b>2</b>. </div>
-<hr>
-
-
-</div>
-
-<table width="90%" border="0" >
-    <tr>
-        <td height="2" >
-            <form method="GET" action="decisaoResultado.do">
-                <input type="hidden" name="numeroProcesso" value="" />
-                <input type="hidden" name="complemento" value="" />
-                <input type="hidden" name="acordaoEmenta" value="" />
-                <input type="hidden" name="palavrasConsulta" value="conflito de competência município prejudicado" />
-                <input type="hidden" name="tipoFiltro" value="and" />
-                <input type="hidden" name="relator" value="" />
-                <input type="hidden" name="codigoCompostoRelator" value="" />
-                <input type="hidden" name="dataInicial" value="03/04/2023" />
-                <input type="hidden" name="dataFinal" value="05/04/2023" />
-                <!--
-                        <input type="hidden" name="numeroCNJ" value="null" />
-                        <input type="hidden" name="dvCNJ" value="null" />
-                        <input type="hidden" name="anoCNJ" value="null" />
-                        <input type="hidden" name="origemCNJ" value="null" />
-                -->      	
-                
-                <input type="hidden" name="resultPagina" value="10" />
-                <input type="hidden" name="pg" value="0" />
-                
-                <input type="hidden" name="pesquisar" value="Pesquisar" />
-                
-                
-                
-                <input type="button" class="botao_vinho" value="Voltar" onClick="this.form.pesquisar.value = ''; this.form.submit()" />
-                
-                
-            </form>
-        </td>
-        <td align="right">
-            <form method="get" action="decisao.do">
-                       
-                <input type="button" class="botao_vinho" value="Imprimir" onClick="imprimirDecisao()" />
-                
-                <input type="submit" class="botao_vinho" value="Nova Consulta" />
-            </form>
-        </td>
-    </tr>
-</table>
-
-
-
-                        
-
-                    </td>
-                </tr>
-
-            </table>
-            <br /><br />
-            </div>
-            </div>
-                        
-            
-
-             
-
-
-
-
-
-        
-        
-
-    </body>    
-        
-        
-</html>
-
