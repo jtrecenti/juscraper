@@ -36,8 +36,15 @@ class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retomad
         default="ementa",
         description="``inteiro_teor`` inclui a ementa; ``numero`` busca o número do processo, completo ou parcial.",
     )
-    classe: str | None = Field(default=None, description="Como ``APELAÇÃO``.")
-    relator: str | None = Field(default=None, description="Como ``CARLOS VUYK DE AQUINO``.")
+    # Medido em 26/12/2026: ``classe="apelacao"`` e um relator inventado davam 0 decisões, sem erro.
+    classe: str | None = Field(
+        default=None,
+        description="Como ``APELAÇÃO``: com a grafia da coluna ``classe``, porque outra dá zero decisões, sem erro.",
+    )
+    relator: str | None = Field(
+        default=None,
+        description="Como ``CARLOS VUYK DE AQUINO``, com a grafia da coluna ``relator``, como em ``classe``.",
+    )
     relator_acordao: str | None = None
     revisor: str | None = None
     assunto: str | None = Field(default=None, description="Como ``PECULATO``.")

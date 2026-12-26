@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import functools
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-from juscraper.common.opcoes import CatalogosLidos
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 from .download import RESULTS_PER_PAGE, cjsg_download_manager
@@ -17,9 +15,10 @@ from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPA
 
 
-class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
+class TJPAScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJPA], CjsgScraper[InputCJSGTJPA]):
     """Raspador do Tribunal de Justiça do Estado do Pará."""
 
+    TRIBUNAL_NAME = "TJPA"
     cpopg = sem_cpopg
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJPA
@@ -32,19 +31,6 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
-
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
-        """Cria o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
-            politica: Ajustes por campo dos perfis HTTP
-                (:class:`~juscraper.core.http.RequestPolicy`), como
-                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
-        """
-        super().__init__("TJPA", sleep_time=sleep_time, politica=politica)
-        # As listas do catálogo de filtros lidas do portal ficam nesta instância (``CatalogosLidos``).
-        self._cjsg_download = functools.partial(cjsg_download_manager, catalogos=CatalogosLidos())
 
     def cjsg(
         self,

@@ -7,14 +7,14 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 
 from .download import PERFIL_CJSG, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRS
 
 
-class TJRSScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRS]):
+class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[InputCJSGTJRS]):
     """Raspador do Tribunal de Justiça do Rio Grande do Sul."""
 
     cpopg = sem_cpopg
@@ -73,6 +73,12 @@ class TJRSScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRS]):
         Raises:
             TypeError: ``pesquisa`` ausente, ou só filtros desconhecidos.
             ValueError: Data inválida, ou início depois do fim.
+            ValueError: Nome de ``classe``, ``orgao_julgador`` ou ``relator``
+                fora da lista do portal, ou que vale para mais de um código;
+                ou ``tipo_processo`` que só a lista distingue pelo acento e
+                não vem escrito como numa das opções.
+            PaginaInesperadaError: Lista do portal sem opções, lida antes da
+                busca com um desses nomes ou com ``tipo_processo``.
             ValidationError: Os demais erros de validação.
             TJRSBuscaError: O portal responde com erro do Solr, como em
                 ``pesquisa`` com aspas sem fechar.
@@ -80,7 +86,8 @@ class TJRSScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRS]):
                 ``.resultado`` traz as anteriores, e a mensagem, as que faltam.
 
         Avisos:
-            ``UserWarning``: Intervalo de datas só com o início ou só com o fim.
+            ``UserWarning``: Intervalo de datas só com o início ou só com o fim;
+            e ``tipo_processo`` fora da lista do portal.
             ``SemInteiroTeorDoEprocWarning``: Busca com
             ``buscar_em="inteiro_teor"`` cujo período chega a março de 2019 ou
             não tem fim: o portal não procura no texto das decisões do eproc.

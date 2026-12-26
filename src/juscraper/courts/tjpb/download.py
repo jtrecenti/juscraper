@@ -1,12 +1,16 @@
 """Baixa as respostas da pesquisa de jurisprudência do TJPB (API Laravel)."""
 import functools
+from collections.abc import Callable
 from urllib.parse import unquote
+
+import requests
 
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
+from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
-from juscraper.core.failures import descrever_erro
+from juscraper.core.failures import descrever_erro, falha_vira_linha
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.divisao import (
@@ -19,11 +23,11 @@ from juscraper.utils.divisao import (
 )
 from juscraper.utils.pagination import RespostaJson, Retomada
 
-from .acordao import BASE_URL, PERFIL_ACORDAO, DocumentoIndisponivelError, campo_do_registro, url_do_documento
+from .acordao import PERFIL_ACORDAO, DocumentoIndisponivelError, campo_do_registro, url_do_documento
 from .parse import DATA_DO_DOCUMENTO, cjsg_parse_manager
-from .schemas import InputCJSGTJPB
+from .schemas import BASE_URL, LISTAS_DE_IDS, InputCJSGTJPB
 
-CLASSES_URL = f"{BASE_URL}/api/pje/classes/list"
+CLASSES_URL = LISTAS_DE_IDS["id_classe"][0]
 SEARCH_URL = f"{BASE_URL}/api/jurisprudencia/pesquisar"
 RESULTS_PER_PAGE = 10
 # O backend entrega só os 10.000 primeiros resultados de uma busca. Medido em
@@ -46,21 +50,82 @@ PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 _RESPOSTA = RespostaJson(("total",), ("hits",), "_id")
 
 
-def fetch_csrf_token(request_fn: RequestFn) -> str:
-    """Obtém o cookie ``XSRF-TOKEN`` exigido pela API de pesquisa do TJPB.
-
-    O GET vai à API de classes, que responde sem o desafio do Cloudflare
-    que hoje bloqueia a home. Ele passa por ``request_fn`` para que os
-    cookies ``XSRF-TOKEN`` e ``laravel_session`` fiquem na sessão
-    compartilhada pelo ``HTTPScraper``; os POSTs seguintes herdam esses
-    cookies e enviam o token decodificado no header ``X-XSRF-TOKEN``.
-    """
-    response = request_fn("GET", CLASSES_URL, perfil="classes")
+def pedir_lista(request_fn: RequestFn, url: str) -> requests.Response:
+    """O ``GET`` de uma lista de opções do portal."""
+    response = request_fn("GET", url, perfil="classes")
     response.raise_for_status()
+    return response
+
+
+def token_da_resposta(response: requests.Response) -> str:
+    """O cookie ``XSRF-TOKEN`` que a API de pesquisa exige, da resposta da lista de classes (:data:`CLASSES_URL`).
+
+    A API de classes responde sem o desafio do Cloudflare que hoje bloqueia a
+    home. O ``GET`` dela passa pela sessão do ``HTTPScraper`` (:func:`pedir_lista`),
+    e os POSTs seguintes herdam os cookies ``XSRF-TOKEN`` e ``laravel_session`` e
+    enviam o token decodificado no header ``X-XSRF-TOKEN``.
+    """
     token = response.cookies.get("XSRF-TOKEN")
     if not token:
         raise RuntimeError("Could not find XSRF-TOKEN cookie in TJPB API response.")
     return unquote(token)
+
+
+def _ler_ids(pedir: Callable[[str], requests.Response], filtro: str) -> Opcoes[str]:
+    """Os ids da lista de ``filtro`` (:data:`LISTAS_DE_IDS`).
+
+    Raises:
+        PaginaInesperadaError: Uma resposta que não traz id nenhum.
+    """
+    url, campo = LISTAS_DE_IDS[filtro]
+    itens = exigir_json(pedir(url), list)
+    ids = [str(item[campo]) for item in itens if isinstance(item, dict) and item.get(campo) is not None]
+    if not ids:
+        raise PaginaInesperadaError(
+            f"TJPB cjsg: a lista de {filtro} do portal ({url}) veio sem o campo {campo}: {str(itens)[:300]}",
+            tribunal="TJPB",
+            etapa=f"lista de {filtro}",
+        )
+    opcoes = [Opcao(id_, id_) for id_ in ids]
+    return Opcoes(opcoes, rotulo="TJPB cjsg", filtro=filtro, onde=f"na lista do portal ({url})")
+
+
+def avisar_de_id_fora_da_lista(
+    inp: InputCJSGTJPB, pedir: Callable[[str], requests.Response], catalogos: CatalogosLidos
+) -> None:
+    """Avisa do id que não está na lista do portal, com que a API responde zero decisões, sem erro.
+
+    Avisa, e não recusa, porque as listas têm falhas. Medido em 26/12/2026, em
+    "recurso" (198.325 acórdãos): a soma das 14 opções de órgão dá 197.151, e
+    as 1.174 que faltam são dos órgãos 3, 4, 11 e 12, fora da lista; faltam
+    também 94 decisões na soma das 108 classes e 57 na dos 66 relatores. O id
+    999999 deu zero nos três filtros.
+
+    Cada filtro informado custa o ``GET`` da sua lista, só na primeira busca
+    que a usa: ela fica em ``catalogos``, da instância do raspador. A das
+    classes vem no pedido que já busca o token.
+
+    A lista que falha também vira aviso, e a busca segue: o filtro não depende dela.
+    """
+    for filtro, (url, _) in LISTAS_DE_IDS.items():
+        if not (id_ := getattr(inp, filtro)):
+            continue
+        try:
+            opcoes = catalogos.ler(filtro, functools.partial(_ler_ids, pedir, filtro))
+        except Exception as erro:
+            if not falha_vira_linha(erro):
+                raise
+            avisar(
+                f"TJPB: a lista de {filtro} do portal não pôde ser lida ({descrever_erro(erro)}), e a busca segue sem "
+                f"conferir o id {id_!r}. O portal devolve zero decisões, sem erro, para o id que não existe."
+            )
+            continue
+        if opcoes.procurar(id_) is None:
+            avisar(
+                f"TJPB: {filtro} {id_!r} não está na lista do portal ({url}). A busca segue com ele, porque a lista "
+                "não traz todos os ids, mas o portal devolve zero decisões, sem erro, para o id que não existe."
+                + (" O filtro leva o id interno do PJe, e não o código do CNJ." if filtro == "id_classe" else "")
+            )
 
 
 def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
@@ -187,7 +252,12 @@ class _DatasDosDocumentos:
 
 
 def cjsg_download_manager(
-    inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
+    inp: InputCJSGTJPB,
+    *,
+    request_fn: RequestFn,
+    sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list:
     """Baixa as respostas JSON da busca, uma por página.
 
@@ -197,15 +267,22 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
+        catalogos: As listas de ids já lidas pela instância do raspador; com
+            ``None``, são lidas nesta busca.
 
     Raises:
-        PaginaInesperadaError: Página sem ``total`` ou sem a lista ``hits``, ou
-            página dentro do total vazia ou com as decisões de outra.
+        PaginaInesperadaError: Página sem ``total`` ou sem a lista ``hits``, ou página dentro do total vazia ou
+            com as decisões de outra.
     """
-    # O token sai antes do primeiro pedido de página, e não do começo do download: a pasta completa não pede nada.
+    pedir = functools.cache(functools.partial(pedir_lista, request_fn))
+
+    # O token e as listas saem antes do primeiro pedido de página, e não do começo do download: a pasta completa não
+    # pede nada.
     @functools.cache
     def headers() -> dict[str, str]:
-        return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": fetch_csrf_token(request_fn)}
+        token = token_da_resposta(pedir(CLASSES_URL))
+        avisar_de_id_fora_da_lista(inp, pedir, catalogos or CatalogosLidos())
+        return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": token}
 
     pela_do_documento = filtra_pela_data_do_documento(inp.pesquisa)
     # A busca inteira e com data; as páginas escolhidas a dedo não pagam os pedidos a mais.

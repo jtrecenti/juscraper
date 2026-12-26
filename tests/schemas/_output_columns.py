@@ -233,6 +233,7 @@ def _cposg_tjsp(arquivo: str) -> pd.DataFrame:
 
 _ESAJ_CJSG = Leitura(_caminho)
 
+_LISTA_DE_OPCOES = "lista de opções do portal, lida no download para conferir o filtro"
 _PAGINAS = Leitura()
 
 _MOTIVO_PJE_PIVOT = "o Output cobre só o pivot (id_cnj); o detalhe do PJe vem descrito no docstring"
@@ -321,7 +322,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjba", "cjsg"): Leitura(
         ignorar={
             "documento_*.html": "inteiro teor de uma decisão, que o baixar_acordao grava como veio",
-            "relatores.json": "lista de relatores, lida no download",
+            **dict.fromkeys(("relatores.json", "orgaos.json", "classes.json"), _LISTA_DE_OPCOES),
         }
     ),
     ("tjdft", "cjsg"): Leitura(_registros_tjdft, tabela_tjdft),
@@ -367,12 +368,12 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjmt", "cjsg"): Leitura(parser=tabela_tjmt),
     ("tjpa", "cjsg"): _PAGINAS,
-    ("tjpb", "cjsg"): _PAGINAS,
+    ("tjpb", "cjsg"): Leitura(ignorar={"lista_*.json": _LISTA_DE_OPCOES}),
     ("tjpe", "cjsg"): Leitura(
         _busca_tjpe,
         ignorar=dict.fromkeys(
             ("relatores.json", "classes.json", "assuntos.json"),
-            "lista de opções do formulário, lida no download para conferir o filtro",
+            _LISTA_DE_OPCOES,
         ),
     ),
     ("tjpi", "cjsg"): _PAGINAS,
@@ -436,7 +437,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("tjrs", "cjsg"): Leitura(
-        ignorar={"erro_solr.json": f"erro do Solr, {PARSER_LEVANTA}"},
+        ignorar={"erro_solr.json": f"erro do Solr, {PARSER_LEVANTA}", "lista_*.json": _LISTA_DE_OPCOES},
     ),
     ("tjsc", "cjsg"): _PAGINAS,
     ("tjto", "cjsg"): Leitura(ignorar={"ementa_*.json": "resposta do cjsg_ementa, outro endpoint"}),

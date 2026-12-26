@@ -10,14 +10,16 @@ of date ranges.
 """
 
 import pandas as pd
+import pytest
 import responses
+from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload
-from juscraper.courts.tjpb.schemas import InputCJSGTJPB
+from juscraper.courts.tjpb.schemas import LISTAS_DE_IDS, InputCJSGTJPB
 from tests._helpers import corpo_json_enviado, load_sample
-from tests.tjpb._helpers import add_get_classes
+from tests.tjpb._helpers import add_get_classes, add_get_lista
 
 
 def _add_post_no_results(expected_payload: dict) -> None:
@@ -41,6 +43,8 @@ def test_cjsg_all_filters_land_in_body(mocker):
     """
     mocker.patch("time.sleep")
     add_get_classes()
+    add_get_lista("id_orgao_julgador")
+    add_get_lista("id_relator")
     _add_post_no_results(build_cjsg_payload(
         InputCJSGTJPB(
             pesquisa="dano moral",
@@ -87,3 +91,72 @@ def test_cjsg_all_filters_land_in_body(mocker):
         },
         "page": 1,
     }
+
+
+def _add_busca() -> None:
+    responses.add(responses.POST, SEARCH_URL, body=load_sample("tjpb", "cjsg/no_results.json"))
+
+
+def _pedidos(url: str) -> int:
+    return sum(chamada.request.url == url for chamada in responses.calls)
+
+
+@responses.activate
+@pytest.mark.parametrize("filtro", list(LISTAS_DE_IDS))
+def test_id_fora_da_lista_avisa_e_a_busca_segue(mocker, filtro):
+    """O portal devolvia zero, sem erro; as listas têm falhas (o órgão 11 tem 446 decisões), e o id vai assim mesmo."""
+    mocker.patch("time.sleep")
+    add_get_classes()
+    if filtro != "id_classe":
+        add_get_lista(filtro)
+    _add_busca()
+
+    with pytest.warns(UserWarning, match=f"{filtro} '999999' não está na lista do portal"):
+        jus.scraper("tjpb").cjsg("dano moral", paginas=1, **{filtro: 999999})
+
+    busca = corpo_json_enviado(responses.calls[-1].request)["jurisprudencia"]
+    assert "999999" in busca.values()
+
+
+@responses.activate
+@pytest.mark.parametrize("filtro", list(LISTAS_DE_IDS))
+@pytest.mark.parametrize("nome", ["1ª Câmara Cível", "50,53", "５０"])
+def test_nome_no_lugar_do_id_levanta_antes_de_qualquer_pedido(filtro, nome):
+    """Com o nome, a API respondia HTTP 500, depois das novas tentativas (26/12/2026)."""
+    with pytest.raises(ValidationError, match=f"id interno do PJe.*{LISTAS_DE_IDS[filtro][0]}"):
+        jus.scraper("tjpb").cjsg("dano moral", paginas=1, **{filtro: nome})
+
+    assert not responses.calls
+
+
+@responses.activate
+def test_listas_de_ids_sao_lidas_uma_vez_por_instancia(mocker):
+    """A das classes vem no pedido do token, sem pedido a mais; a dos relatores, só na primeira busca que a usa."""
+    mocker.patch("time.sleep")
+    add_get_classes()
+    add_get_lista("id_relator")
+    _add_busca()
+    tjpb = jus.scraper("tjpb")
+
+    tjpb.cjsg("dano moral", paginas=1, id_classe=" 50 ")
+    assert _pedidos(LISTAS_DE_IDS["id_classe"][0]) == 1
+    tjpb.cjsg("dano moral", paginas=1, id_relator="18")
+    tjpb.cjsg("dano material", paginas=1, id_relator="18")
+
+    assert _pedidos(LISTAS_DE_IDS["id_relator"][0]) == 1
+    assert len(responses.calls) == 7  # três buscas, o token de cada uma e a lista
+
+
+@responses.activate
+@pytest.mark.parametrize("resposta", [{"json": [{"outro": 1}]}, {"body": "<html>"}, {"status": 500}, {"status": 404}])
+def test_lista_que_falha_avisa_e_a_busca_segue(mocker, resposta):
+    """A lista só serve ao aviso: sem ela, o filtro vai como veio."""
+    mocker.patch("time.sleep")
+    add_get_classes()
+    responses.add(responses.GET, LISTAS_DE_IDS["id_relator"][0], **resposta)
+    _add_busca()
+
+    with pytest.warns(UserWarning, match="lista de id_relator do portal não pôde ser lida"):
+        jus.scraper("tjpb").cjsg("dano moral", paginas=1, id_relator="18")
+
+    assert corpo_json_enviado(responses.calls[-1].request)["jurisprudencia"]["id_relator"] == "18"

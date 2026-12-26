@@ -2,18 +2,15 @@
 
 from __future__ import annotations
 
-import functools
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NoReturn
 
 from juscraper.common.avisos import avisar
-from juscraper.common.opcoes import CatalogosLidos
 from juscraper.common.sob_demanda import np, pd
-from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, OpcoesDaPasta, PastaDeRetomada
 
@@ -32,9 +29,12 @@ from .exceptions import DecisoesRepetidasWarning
 from .schemas import InputBaixarAcordaosTJBA, InputCJSGTJBA
 
 
-class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
+class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as listas do portal e o parser são mixins
+    ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJBA], CjsgScraper[InputCJSGTJBA]
+):
     """Raspador do Tribunal de Justiça do Estado da Bahia."""
 
+    TRIBUNAL_NAME = "TJBA"
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJBA
     _cjsg_download = staticmethod(cjsg_download)
@@ -47,29 +47,6 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
-
-    def __init__(
-        self,
-        *,
-        sleep_time: float = 1.0,
-        download_path: str | None = None,
-        politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> None:
-        """Cria o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira e entre dois inteiros teores. Default 1.
-            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
-                diretório temporário.
-            politica: Ajustes por campo dos perfis HTTP do raspador (ver
-                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
-                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
-        """
-        super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
-        self.set_download_path(download_path)
-        # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
-        self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa da decisão que veio repetida.
@@ -171,20 +148,21 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
         porque o portal segue indexando. O dia que sozinho passa do teto vem até
         10.000 resultados, com ``UserWarning``.
 
-        ``relatores`` é conferido na lista de relatores do portal, lida na
-        primeira busca que a usa e guardada na instância do raspador, sem
-        validade: para a lista nova, crie outro raspador.
+        ``relatores``, ``orgaos`` e ``classe`` são conferidos nas listas do
+        portal, cada uma lida na primeira busca que a usa e guardada na
+        instância do raspador, sem validade: para a lista nova, crie outro
+        raspador.
 
         Raises:
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
             ValueError: Página além do teto de 10.000 resultados, antes da
-                requisição; nome de ``relatores`` fora da lista de relatores do
+                requisição; ``relatores``, ``orgaos`` ou ``classe`` fora da lista do
                 portal, antes da busca; ou erro na resposta da API GraphQL.
             InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
-            PaginaInesperadaError: Lista de relatores do portal que não vem,
-                lida antes da busca com ``relatores``; primeira página sem
+            PaginaInesperadaError: Lista do portal que não vem, lida antes da
+                busca com ``relatores``, ``orgaos`` ou ``classe``; primeira página sem
                 ``itemCount``; ou página dentro do total vazia ou com as
                 decisões de outra.
             ColetaParcialError: Falha depois de outra página baixada, também na
