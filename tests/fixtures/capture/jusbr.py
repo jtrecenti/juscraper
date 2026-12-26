@@ -22,6 +22,10 @@ inexistente, e esse caminho e coberto por testes com ``status=404``.
 2. Campos textuais longos (``ementa``, ``descricao``, ``decisao``, ...) sao
    truncados em 80 chars + ``"..."``, e o texto dos documentos, em 2.000 e
    8.000 chars.
+3. Os campos de contato e de documento (``email``, ``telefone``, ``endereco``,
+   ``cpf``, ``nomeMae``, o ``numero`` de ``tipo`` CPF/CNPJ...) viram
+   ``"REDACTED"`` (o número, ``0``). Os nomes ficam; CPF, OAB e e-mail no texto
+   saem no ``dump``.
 
 Os samples gravados sao usados pelos contratos em ``tests/jusbr/`` via
 ``responses``. O script **nao roda no pytest** — e ferramenta de manutencao.
@@ -60,19 +64,34 @@ _TRUNCATE_KEYS = {
     "conteudo",
 }
 _TRUNCATE_LEN = 80
+# Campos de contato e de documento da parte, que saem do sample (em minúsculas).
+_CAMPOS_PESSOAIS = frozenset({
+    "email", "telefone", "celular", "endereco", "logradouro", "bairro", "cep", "complemento", "rg", "passaporte",
+    "login", "cpf", "nomemae", "nomepai", "nomegenitora", "nomegenitor", "filiacao", "datanascimento", "oab",
+    "numerooab", "inscricaooab",
+})
 
 
 def _neutralizar(obj: Any, replacements: dict[str, str]) -> Any:
-    """Troca os CNJs reais pelos neutros e trunca os campos textuais longos, em todo o JSON."""
+    """Troca os CNJs reais pelos neutros, trunca os campos textuais longos e tira os pessoais, em todo o JSON."""
     if isinstance(obj, dict):
+        documento = str(obj.get("tipo", "")).upper() in {"CPF", "CNPJ"}
         return {
-            k: _truncar(k.lower(), _neutralizar(v, replacements)) for k, v in obj.items()
+            k: _redigir_campo(k.lower(), _truncar(k.lower(), _neutralizar(v, replacements)), documento=documento)
+            for k, v in obj.items()
         }
     if isinstance(obj, list):
         return [_neutralizar(item, replacements) for item in obj]
     if isinstance(obj, str):
         return _trocar_cnjs(obj, replacements)
     return obj
+
+
+def _redigir_campo(chave: str, valor: Any, *, documento: bool) -> Any:
+    """``"REDACTED"`` (ou ``0``, no número) no lugar do campo pessoal e do ``numero`` do CPF/CNPJ."""
+    if not (chave in _CAMPOS_PESSOAIS or (documento and chave == "numero")) or valor in (None, "") or valor is False:
+        return valor
+    return 0 if isinstance(valor, (int, float)) and not isinstance(valor, bool) else "REDACTED"
 
 
 def _truncar(chave: str, valor: Any) -> Any:
@@ -229,12 +248,10 @@ def _gravar_documentos(
     if text_blob is None or binary_blob is None:
         logger.warning("[jusbr] nao encontrou documento com ambos hrefs; pulando documents/")
     elif _looks_binary(binary_blob):
-        # A troca dos nomes so funciona em texto/HTML. Um PDF/binario opaco
-        # carregaria os nomes das partes sem troca possivel: escolha um
-        # documento HTML (ex.: acordao/despacho .html).
+        # O CNJ e o CPF so saem de texto/HTML: escolha um documento HTML (ex.: acordao/despacho .html).
         logger.warning(
             "[jusbr] binario do documento parece PDF/opaco — nao da para "
-            "trocar os nomes. Pulando documents/. Escolha um CNJ cujo primeiro "
+            "tirar o CNJ e o CPF. Pulando documents/. Escolha um CNJ cujo primeiro "
             "documento seja HTML."
         )
     else:

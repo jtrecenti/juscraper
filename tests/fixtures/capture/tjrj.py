@@ -152,7 +152,7 @@ CENARIOS_INTEIRO_TEOR: list[tuple[str, str]] = [
 
 
 def _capture_inteiro_teor() -> None:
-    """Save the ``gedcacheweb`` answers."""
+    """Save the ``gedcacheweb`` answers; ``dump`` troca o PDF por um fictício."""
     for arquivo, arq_ged in CENARIOS_INTEIRO_TEOR:
         time.sleep(1)
         resposta = requests.get(

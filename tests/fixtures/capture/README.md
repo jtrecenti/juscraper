@@ -8,9 +8,11 @@ contrato offline (`test_*_contract.py`) via `responses` + `load_sample` ou
 Estes scripts **não são rodados pelo pytest**. São ferramentas de manutenção.
 
 Todo script grava pelo `dump` de `_util.py`. Os arquivos de um cenário vão
-num `gravacao_conjunta()`, que grava tudo só se nada falhar. O sample guarda o
-que o portal serviu, sem troca de nomes: são decisões e processos públicos
-(a pseudonimização dos samples saiu em 26/12/2026).
+num `gravacao_conjunta()`, que grava tudo só se nada falhar. Os nomes ficam
+como o portal os serviu, porque são decisões e processos públicos (a troca por
+fictícios saiu em 26/12/2026). O `dump` só zera os números de CPF e de OAB,
+troca o e-mail e põe um PDF fictício no lugar do PDF de processo
+(`_redigir.py`).
 
 ## Páginas de recusa e de erro
 
@@ -192,11 +194,13 @@ Saida em `tests/jusbr/samples/`:
 ado e inofensivo.
 
 **Saneamento pos-captura.** O script so troca os CNJs reais por neutros
-(`00...0`, `11...1`) e trunca os campos textuais longos (`ementa`, `decisao`,
-...) em 80 caracteres.
+(`00...0`, `11...1`), trunca os campos textuais longos (`ementa`, `decisao`,
+...) em 80 caracteres e troca os campos de contato e de documento (`email`,
+`telefone`, `endereco`, `cpf`, `nomeMae`, o `numero` de `tipo` CPF/CNPJ...) por
+`"REDACTED"`.
 
 Um documento cujo binario seja PDF/opaco (nao-sanitizavel como texto) faz o
-script pular `documents/` com aviso, para nao vazar dado pessoal.
+script pular `documents/` com aviso: o CNJ e o CPF so saem de texto.
 
 ### PDPJ e JusBR: respostas de ausência
 

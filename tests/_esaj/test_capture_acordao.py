@@ -1,4 +1,4 @@
-"""``capture_acordao_samples`` grava as páginas do processo, e a ``gravacao_conjunta`` grava tudo ou nada."""
+"""``capture_acordao_samples`` grava as páginas do processo pelo ``dump``, e a ``gravacao_conjunta``, tudo ou nada."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,6 +10,7 @@ import responses
 from juscraper.courts.tjam.client import TJAMScraper
 from tests._helpers import load_sample_bytes, registrar_rota_acordao
 from tests.fixtures.capture import _util
+from tests.fixtures.capture._redigir import redigir
 from tests.fixtures.capture._util import apagar_ao_gravar, capture_acordao_samples, dump, gravacao_conjunta
 
 CENARIO = "modal_incidentes"
@@ -26,7 +27,7 @@ def escrever(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
 
 @responses.activate
-def test_grava_as_paginas_do_processo_como_vieram(
+def test_grava_as_paginas_do_processo(
     escrever: MagicMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("time.sleep", lambda _segundos: None)
@@ -37,7 +38,7 @@ def test_grava_as_paginas_do_processo_como_vieram(
 
     gravados = {caminho.name: conteudo for (caminho, conteudo), _ in escrever.call_args_list}
     for nome in ("show_P00008GJO0000.html", "pasta_P00008GJO0000_74.html"):
-        assert gravados[nome] == load_sample_bytes("tjam", f"acordao/{CENARIO}/{nome}")
+        assert gravados[nome] == redigir(tmp_path / nome, load_sample_bytes("tjam", f"acordao/{CENARIO}/{nome}"))
 
 
 def _gravar_e_falhar(pasta: Path) -> None:

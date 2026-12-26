@@ -111,5 +111,5 @@ def capturar_peca(
     id_documento = bruto["documentos"][0]["result"][0]["id"]
     # Passa pelo retry do próprio raspador, que não é público.
     pdf = baixar_documento(scraper._request_with_retry, app, id_documento, bruto["busca"]["idProcesso"])  # noqa: SLF001 - ver acima
-    dump(destino, pdf)
+    dump(destino, pdf)  # o dump grava o PDF fictício, com o cabeçalho do original
     logger.info("[%s] %s (%d bytes)", app.tribunal.lower(), destino.relative_to(destino.parents[1]), len(pdf))

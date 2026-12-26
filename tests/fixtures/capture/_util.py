@@ -55,6 +55,7 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from tests._helpers import corpo_form_enviado
+from tests.fixtures.capture._redigir import redigir
 
 logger = logging.getLogger(__name__)
 
@@ -486,8 +487,11 @@ def _entregar(prontos: dict[Path, bytes], apagar: Iterable[Path] = ()) -> None:
 
 
 def dump(path: Path, data: bytes) -> None:
-    """Grava o sample em ``path``, ou o guarda até o fim do :func:`gravacao_conjunta` aberto."""
-    _entregar({path: data})
+    """Grava o sample em ``path`` sem CPF, OAB e e-mail (:func:`~tests.fixtures.capture._redigir.redigir`).
+
+    Dentro de um :func:`gravacao_conjunta`, o arquivo espera o fim do bloco.
+    """
+    _entregar({path: redigir(path, data)})
 
 
 def dump_juntos(dest: Path, arquivos: dict[str, bytes]) -> None:
