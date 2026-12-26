@@ -1,6 +1,6 @@
 # TJAL: Tribunal de Justiça de Alagoas
 
-Raspador da consulta de jurisprudência de segundo grau (`cjsg`) do Tribunal de Justiça de Alagoas, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.
+Raspador da consulta de jurisprudência de segundo grau e das turmas recursais (`cjsg`) do Tribunal de Justiça de Alagoas, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.
 
 | Funcionalidade   | Disponível   |
 |------------------|--------------|

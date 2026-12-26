@@ -605,7 +605,7 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>TJAC, TJAL, TJCE</p></td>
-<td><p>Só acórdãos de 2º grau, sem o Colégio Recursal (<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, <code class="docutils literal notranslate"><span class="pre">origem</span></code>)</p></td>
+<td><p>Só acórdãos, do 2º grau e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>)</p></td>
 <td><p>20</p></td>
 <td><p>No texto da decisão, com sinônimos</p></td>
 </tr>
@@ -620,7 +620,7 @@
 <td><p>Como TJAC</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJSP</p></td>
-<td><p>Só acórdãos de 2º grau, sem o Colégio Recursal, só do eSAJ (<code class="docutils literal notranslate"><span class="pre">fonte</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_sg</span></code>)</p></td>
+<td><p>Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>, <code class="docutils literal notranslate"><span class="pre">fonte</span></code>)</p></td>
 <td><p>20</p></td>
 <td><p>No acórdão e na ementa, até 120 caracteres</p></td>
 </tr>
@@ -732,7 +732,7 @@
 </tbody>
 </table>
 </div>
-<p>Para mudar o escopo de um tribunal (incluir as monocráticas, o Colégio Recursal, outro ano no TJRJ), use o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dele com o filtro próprio, descrito na página do tribunal e em <a class="reference internal" href="filtros.html"><span class="std std-doc">Filtros</span></a>, e junte a tabela com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
+<p>Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, outro ano no TJRJ), use o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dele com o filtro próprio, descrito na página do tribunal e em <a class="reference internal" href="filtros.html"><span class="std std-doc">Filtros</span></a>, e junte a tabela com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
 <section id="tribunais-que-abrem-o-chrome">
 <h3>Tribunais que abrem o Chrome<a class="headerlink" href="#tribunais-que-abrem-o-chrome" title="Link para este cabeçalho">¶</a></h3>
 <p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de tela (ver <a class="reference internal" href="setup.html"><span class="std std-doc">Instalação</span></a>). <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.</p>

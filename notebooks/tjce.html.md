@@ -1,6 +1,6 @@
 # TJCE: Tribunal de Justiça do Ceará
 
-Raspador da consulta de jurisprudência de segundo grau (`cjsg`) do Tribunal de Justiça do Ceará, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.
+Raspador da consulta de jurisprudência de segundo grau e das turmas recursais (`cjsg`) do Tribunal de Justiça do Ceará, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.
 
 Na tabela abaixo, *Yes* quer dizer que o método está disponível, e *No*, que não está.
 

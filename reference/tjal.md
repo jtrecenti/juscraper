@@ -55,7 +55,8 @@ O PDF escolhido que já está no destino (o arquivo começa com
 é consultado, para achar o documento. O arquivo que não começa com
 `%PDF-` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
 decisão do eproc (`fonte="eproc"` no cjsg) não está na consulta de
-2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.
+2º grau do eSAJ, nem a do Colégio Recursal: o processo sai não
+encontrado ou sem acórdão. A do Colégio se baixa por `baixar_acordaos`.
 
 * **Parâmetros:**
   * **processo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Número CNJ, como na coluna `processo` do cjsg.
@@ -140,7 +141,10 @@ Baixa o PDF da decisão de cada linha do cjsg; ver [`baixar_acordao_por_processo
     que veio do eproc (`fonte="eproc"`) sai com
     `entrada_invalida`, sem pedido: o acórdão dela não está no
     eSAJ. A conferência lê a coluna `fonte`; sem ela, a linha
-    do eproc vai ao eSAJ.
+    do eproc vai ao eSAJ. A do Colégio Recursal
+    (`instancia="turma_recursal"`) também sai com
+    `entrada_invalida`, sem pedido: baixe-a por
+    `baixar_acordaos`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -155,7 +159,12 @@ Baixa o PDF da decisão de cada linha do cjsg; ver [`baixar_acordao_por_processo
 
 #### cjsg(pesquisa, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência de segundo grau do tribunal (CJSG).
+Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+
+Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
+recursais dos juizados), na mesma busca, e a coluna `instancia` diz
+de quem é cada uma. `turmas_recursais=False` traz só as do tribunal,
+e `segundo_grau=False`, só as das turmas.
 
 Baixa e lê como [`cjsg_download()`](#juscraper.courts.tjal.client.TJALScraper.cjsg_download) e [`cjsg_parse()`](#juscraper.courts.tjal.client.TJALScraper.cjsg_parse) e remove o
 diretório temporário antes de retornar. Se a leitura falha, ou o
@@ -658,6 +667,8 @@ Base: `InputCJSGEsajBase`, `DataPublicacaoMixin`
 
 Filtros de `EsajSearchScraper.cjsg()` no TJAC, TJAL, TJAM, TJCE e TJMS.
 
+#### NOME_ANTIGO *: ClassVar* *= ('origem', {'R': 'segundo_grau', 'T': 'turmas_recursais'})*
+
 #### model_post_init(context, `/`)
 
 This function is meant to behave like a BaseModel method to initialize private attributes.
@@ -670,9 +681,9 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 * **Tipo de retorno:**
   None
 
-#### *field* origem *: Literal['T', 'R']* *= 'T'*
+#### *field* origem *: Literal['T', 'R'] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-`"T"`, segundo grau; `"R"`, colégio recursal.
+Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_grau=False`.
 
 #### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
 
@@ -683,7 +694,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f16f73e1bc0>
+  - **func** = <function \_ja_convertida at 0x7f96c88e1d00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -691,7 +702,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f16f73e1bc0>
+  - **func** = <function \_ja_convertida at 0x7f96c88e1d00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -706,12 +717,20 @@ Devolve só o total de resultados (`int`), sem baixar as páginas.
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
+#### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+
+#### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
+
 #### *field* data_publicacao_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f16f73e1bc0>
+  - **func** = <function \_ja_convertida at 0x7f96c88e1d00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -719,7 +738,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f16f73e1bc0>
+  - **func** = <function \_ja_convertida at 0x7f96c88e1d00>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -752,7 +771,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f16f72204a0>
+  - **item** = <function \_sem_celula_vazia at 0x7f96c870c720>
   - **digitos** = (20,)
   - **na_lista** = False
 

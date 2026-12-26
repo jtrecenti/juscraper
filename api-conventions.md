@@ -188,8 +188,8 @@ tjsp.cjsg("dano moral", relator=ids)
 
 O mesmo nome pode aparecer em mais de uma linha da lista. No TJSP, o juiz
 que atuou no Colégio Recursal tem uma linha própria, com o sufixo
-“- Colégio Recursal” no nome. O id de uma linha vale nas duas origens do
-`cjsg` (`baixar_sg` no TJSP, `origem` nos demais).
+“- Colégio Recursal” no nome. O `cjsg` busca nas duas
+instâncias, e o id de cada linha filtra em qualquer uma delas.
 
 A `comarca` do `cjsg` do eSAJ também recebe o id interno, que vem de
 `listar_comarcas()`, com as mesmas colunas `id` e `nome`, e aceita um id ou
@@ -614,6 +614,43 @@ df["dia_em_utc"] = dia_em_utc.where(hora.notna(), df["data_publicacao"])
 Com `retomada=`, as tabelas gravadas por uma versão anterior continuam no
 tipo antigo e sem as colunas `data_hora*`. Para ter a coluna num tipo só,
 colete numa pasta nova.
+
+### eSAJ `cjsg`: as turmas recursais vêm no padrão (depois da 0.7.0)
+
+O `cjsg` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS trazia só as decisões do
+tribunal, e as das turmas recursais (o Colégio Recursal, no TJSP) ficavam de
+fora sem aviso. Agora a mesma busca traz as duas, também com `fonte="eproc"`
+ou `"ambos"` no TJSP, e a coluna `instancia` diz de quem é cada decisão:
+`"segundo_grau"` ou `"turma_recursal"`. O total, o `count_only` e o número de
+páginas crescem: no TJSP, “dano moral” julgado em 12/03/2025 passa de 1.059
+para 1.299 acórdãos.
+
+Para escolher uma instância só, use `segundo_grau` e `turmas_recursais`, ambos
+`True` por padrão. Os dois em `False` levantam `ValidationError`.
+
+| Quero                          | TJSP, antes               | TJAC, TJAL, TJAM, TJCE e TJMS, antes   | Agora                    |
+|--------------------------------|---------------------------|----------------------------------------|--------------------------|
+| Só o 2º grau (o padrão antigo) | `baixar_sg=True`          | `origem="T"`                           | `turmas_recursais=False` |
+| Só as turmas recursais         | `baixar_sg=False`         | `origem="R"`                           | `segundo_grau=False`     |
+| As duas                        | duas buscas e `pd.concat` | duas buscas e `pd.concat`              | o padrão                 |
+```python
+# Antes: só o 2º grau
+tjsp.cjsg("dano moral")
+
+# Depois: a mesma busca
+tjsp.cjsg("dano moral", turmas_recursais=False)
+```
+
+`jus.cjsg` não recebe os dois parâmetros: nele, filtre a tabela pela coluna
+`instancia`, ou chame o `cjsg` de cada tribunal.
+
+`baixar_sg` e `origem` continuam a fazer a mesma busca de antes, com
+`DeprecationWarning`, e saem na 0.9.0.
+
+A pasta de `retomada` começada na 0.7.0 guarda a busca numa instância só.
+Repetir a chamada sem dizer a instância levanta `PastaRecusadaError`, para não
+juntar duas buscas diferentes na mesma pasta: passe `turmas_recursais=False`
+para continuar a coleta ou use outra pasta para a busca nova.
 
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 

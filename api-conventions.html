@@ -676,8 +676,8 @@ uma das pessoas:</p>
 </div>
 <p>O mesmo nome pode aparecer em mais de uma linha da lista. No TJSP, o juiz
 que atuou no Colégio Recursal tem uma linha própria, com o sufixo
-“- Colégio Recursal” no nome. O id de uma linha vale nas duas origens do
-<code class="docutils literal notranslate"><span class="pre">cjsg</span></code> (<code class="docutils literal notranslate"><span class="pre">baixar_sg</span></code> no TJSP, <code class="docutils literal notranslate"><span class="pre">origem</span></code> nos demais).</p>
+“- Colégio Recursal” no nome. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> busca nas duas
+instâncias, e o id de cada linha filtra em qualquer uma delas.</p>
 <p>A <code class="docutils literal notranslate"><span class="pre">comarca</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do eSAJ também recebe o id interno, que vem de
 <code class="docutils literal notranslate"><span class="pre">listar_comarcas()</span></code>, com as mesmas colunas <code class="docutils literal notranslate"><span class="pre">id</span></code> e <code class="docutils literal notranslate"><span class="pre">nome</span></code>, e aceita um id ou
 uma lista:</p>
@@ -1281,6 +1281,61 @@ que a API grava, e não a de Brasília):</p>
 <p>Com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, as tabelas gravadas por uma versão anterior continuam no
 tipo antigo e sem as colunas <code class="docutils literal notranslate"><span class="pre">data_hora*</span></code>. Para ter a coluna num tipo só,
 colete numa pasta nova.</p>
+</section>
+<section id="esaj-cjsg-as-turmas-recursais-vem-no-padrao-depois-da-0-7-0">
+<h3>eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: as turmas recursais vêm no padrão (depois da 0.7.0)<a class="headerlink" href="#esaj-cjsg-as-turmas-recursais-vem-no-padrao-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS trazia só as decisões do
+tribunal, e as das turmas recursais (o Colégio Recursal, no TJSP) ficavam de
+fora sem aviso. Agora a mesma busca traz as duas, também com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code>
+ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code> no TJSP, e a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem é cada decisão:
+<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>. O total, o <code class="docutils literal notranslate"><span class="pre">count_only</span></code> e o número de
+páginas crescem: no TJSP, “dano moral” julgado em 12/03/2025 passa de 1.059
+para 1.299 acórdãos.</p>
+<p>Para escolher uma instância só, use <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code> e <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>, ambos
+<code class="docutils literal notranslate"><span class="pre">True</span></code> por padrão. Os dois em <code class="docutils literal notranslate"><span class="pre">False</span></code> levantam <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Quero</p></th>
+<th class="head"><p>TJSP, antes</p></th>
+<th class="head"><p>TJAC, TJAL, TJAM, TJCE e TJMS, antes</p></th>
+<th class="head"><p>Agora</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Só o 2º grau (o padrão antigo)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sg=True</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">origem=&quot;T&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Só as turmas recursais</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sg=False</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">origem=&quot;R&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>As duas</p></td>
+<td><p>duas buscas e <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code></p></td>
+<td><p>duas buscas e <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code></p></td>
+<td><p>o padrão</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes: só o 2º grau</span>
+<span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">)</span>
+
+<span class="c1"># Depois: a mesma busca</span>
+<span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">turmas_recursais</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> não recebe os dois parâmetros: nele, filtre a tabela pela coluna
+<code class="docutils literal notranslate"><span class="pre">instancia</span></code>, ou chame o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de cada tribunal.</p>
+<p><code class="docutils literal notranslate"><span class="pre">baixar_sg</span></code> e <code class="docutils literal notranslate"><span class="pre">origem</span></code> continuam a fazer a mesma busca de antes, com
+<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>, e saem na 0.9.0.</p>
+<p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> começada na 0.7.0 guarda a busca numa instância só.
+Repetir a chamada sem dizer a instância levanta <code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code>, para não
+juntar duas buscas diferentes na mesma pasta: passe <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>
+para continuar a coleta ou use outra pasta para a busca nova.</p>
 </section>
 <section id="tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">
 <h3>TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)<a class="headerlink" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
@@ -3999,6 +4054,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#esaj-cjsg-e-cjpg-datas-em-date-depois-da-0-7-0">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: datas em <code class="docutils literal notranslate"><span class="pre">date</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#processos-agregadores-e-stm-datas-em-date-com-a-hora-em-data-hora-depois-da-0-7-0">Processos, agregadores e STM: datas em <code class="docutils literal notranslate"><span class="pre">date</span></code>, com a hora em <code class="docutils literal notranslate"><span class="pre">data_hora*</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#hora-com-fuso-o-dia-e-a-hora-de-brasilia-depois-da-0-7-0">Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#esaj-cjsg-as-turmas-recursais-vem-no-padrao-depois-da-0-7-0">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: as turmas recursais vêm no padrão (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#o-numero-do-processo-em-processo-no-formato-cnj-em-todo-lugar-depois-da-0-7-0">O número do processo em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, em todo lugar (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#classe-assunto-e-orgao-julgador-em-classe-assunto-e-orgao-julgador-depois-da-0-7-0">Classe, assunto e órgão julgador em <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (depois da 0.7.0)</a></li>

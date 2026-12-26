@@ -523,7 +523,7 @@
 </table>
 </div>
 <p>O processo novo dessas áreas nasce no eproc, e o antigo está sendo levado para lá (o do Juizado desde outubro de 2025, o cível desde fevereiro de 2026); no eSAJ, ele fica só com as decisões de antes da migração. Em novembro de 2026, o eSAJ trazia cerca de 5% das sentenças do Juizado Especial Cível, um terço das do procedimento comum cível e 61% dos acórdãos de segundo grau. A medição está em <a class="reference internal" href="../condutas-dos-sistemas.html"><span class="std std-doc">O que os sistemas dos tribunais fazem sem avisar</span></a>.</p>
-<p>Por isso, toda busca só no eSAJ do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> ou do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> cujo intervalo de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> chega a 31/03/2025 (no segundo grau, a 21/07/2025), ou que não tem data final, emite um <code class="docutils literal notranslate"><span class="pre">DecisoesNoEprocWarning</span></code> (subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>), uma vez por chamada. Para silenciá-lo depois de lido:</p>
+<p>Por isso, toda busca só no eSAJ do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> ou do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> cujo intervalo de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> chega a 31/03/2025 (no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, a 21/07/2025), ou que não tem data final, emite um <code class="docutils literal notranslate"><span class="pre">DecisoesNoEprocWarning</span></code> (subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>), uma vez por chamada. Para silenciá-lo depois de lido:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">juscraper.courts.tjsp.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">DecisoesNoEprocWarning</span>
 
@@ -536,25 +536,27 @@
 <p>O eproc entrega 100 decisões por página, e só a primeira página é estável. Para trazer a busca inteira, o juscraper a parte por dia e, no dia com mais de 100 decisões, pelo órgão julgador, pela classe, pelo assunto e pelo relator, e confere cada pedaço contra a contagem que o gerou. Uma semana de “golpe do pix” no 2º grau tem cerca de 125 acórdãos e sai em poucos pedidos. Os filtros que só o eSAJ entende (as árvores de classe, assunto, vara, comarca e órgão julgador) levantam <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># acórdãos de 2º grau nas duas fontes, numa semana</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># acórdãos do 2º grau e do Colégio Recursal nas duas fontes, numa semana</span>
 <span class="n">acordaos</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
     <span class="s2">"golpe do pix"</span><span class="p">,</span>
     <span class="n">fonte</span><span class="o">=</span><span class="s2">"ambos"</span><span class="p">,</span>
     <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/11/2026"</span><span class="p">,</span>
     <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"07/11/2026"</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">acordaos</span><span class="p">[</span><span class="s2">"fonte"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span>
+<span class="n">acordaos</span><span class="p">[[</span><span class="s2">"fonte"</span><span class="p">,</span> <span class="s2">"instancia"</span><span class="p">]]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJSP: 100%|██████████| 4/4 [00:02&lt;00:00,  1.32it/s]
-Processando documentos: 100%|██████████| 4/4 [00:00&lt;00:00, 171.82it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJSP: 100%|██████████| 5/5 [00:03&lt;00:00,  1.03it/s]
+Processando documentos: 100%|██████████| 5/5 [00:00&lt;00:00, 40.81it/s]
 </pre></div>
 </div>
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>fonte
-eproc    125
-esaj      79
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>fonte  instancia     
+eproc  segundo_grau      125
+       turma_recursal    106
+esaj   segundo_grau       79
+       turma_recursal      3
 Name: count, dtype: int64
 </pre></div>
 </div>
@@ -702,21 +704,21 @@ Name: count, dtype: int64
   <tbody>
     <tr>
       <th>0</th>
-      <td>4146571-61.2026.8.26.0000</td>
-      <td>318</td>
-      <td>10834</td>
-    </tr>
-    <tr>
-      <th>1</th>
       <td>4006224-94.2025.8.26.0005</td>
       <td>327</td>
       <td>12362</td>
     </tr>
     <tr>
+      <th>1</th>
+      <td>4001524-42.2025.8.26.0016</td>
+      <td>256</td>
+      <td>16725</td>
+    </tr>
+    <tr>
       <th>2</th>
-      <td>1011861-83.2025.8.26.0003</td>
-      <td>324</td>
-      <td>19463</td>
+      <td>4003641-57.2026.8.26.0020</td>
+      <td>283</td>
+      <td>16988</td>
     </tr>
   </tbody>
 </table>
@@ -772,11 +774,10 @@ Name: count, dtype: int64
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 14)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/1770479200.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjpg do eSAJ não as traz. Decidem no eproc, no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjpg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_34022/1770479200.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjpg do eSAJ não as traz. Decidem no eproc, no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjpg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
   dados_cjpg = tjsp.cjpg('golpe do pix', paginas=range(1,3))
-Baixando documentos:  50%|█████     | 1/2 [00:00&lt;?, ?it/s]cjpg: página 2, tentativa 1 de 5: 500 Server Error:  for url: https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=2&amp;conversationId=
-Baixando documentos: 100%|██████████| 2/2 [00:33&lt;00:00, 33.27s/it]
-Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 118.15it/s]
+Baixando documentos: 100%|██████████| 2/2 [00:30&lt;00:00, 30.53s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 39.68it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -873,7 +874,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 </section>
 <section id="cjsg-consulta-de-julgados-de-segundo-grau">
 <h2>CJSG: Consulta de Julgados de Segundo Grau<a class="headerlink" href="#cjsg-consulta-de-julgados-de-segundo-grau" title="Link para este cabeçalho">¶</a></h2>
-<p>A função <code class="docutils literal notranslate"><span class="pre">cjsg()</span></code> busca acórdãos e decisões monocráticas (de um só desembargador) de segundo grau. É uma das consultas mais usadas na pesquisa de jurisprudência.</p>
+<p>A função <code class="docutils literal notranslate"><span class="pre">cjsg()</span></code> busca acórdãos e decisões monocráticas (de um só juiz) do segundo grau e do Colégio Recursal. É uma das consultas mais usadas na pesquisa de jurisprudência.</p>
 <section id="id1">
 <span id="parametros-principais-1"></span><h3>Parâmetros principais<a class="headerlink" href="#id1" title="Link para este cabeçalho">¶</a></h3>
 <ul class="simple">
@@ -886,7 +887,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 <li><p><code class="docutils literal notranslate"><span class="pre">comarca</span></code> (int | str, opcional): código interno de uma comarca (uma só).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (int | str | list, opcional): código(s) interno(s) de órgãos julgadores.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> / <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code> (str, opcional): intervalo de julgamento no formato <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_sg</span></code> (bool, opcional): se <code class="docutils literal notranslate"><span class="pre">True</span></code> (o padrão), busca no segundo grau; se <code class="docutils literal notranslate"><span class="pre">False</span></code>, busca no colégio recursal.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code> / <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code> (bool, opcionais): as decisões do tribunal e as do colégio recursal. O padrão traz as duas, e a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem é cada uma; <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code> deixa só o segundo grau.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> (str, opcional): tipo de decisão, <code class="docutils literal notranslate"><span class="pre">'acordao'</span></code> (o padrão) ou <code class="docutils literal notranslate"><span class="pre">'monocratica'</span></code>.</p></li>
 </ul>
 <p>Filtros desconhecidos levantam <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>, inclusive os nomes antigos removidos na versão 0.7.0 (<code class="docutils literal notranslate"><span class="pre">query</span></code>/<code class="docutils literal notranslate"><span class="pre">termo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_inicio</span></code>/<code class="docutils literal notranslate"><span class="pre">data_fim</span></code>): use <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code>/<code class="docutils literal notranslate"><span class="pre">_fim</span></code>.</p>
@@ -903,6 +904,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 <li><p><code class="docutils literal notranslate"><span class="pre">relator</span></code>: nome do relator</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">comarca</span></code>: comarca de origem</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>: órgão julgador (ex.: “13ª Câmara de Direito Privado”)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">instancia</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>, de quem é a decisão</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>: data do julgamento</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>: data de publicação</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code>: texto da ementa do acórdão</p></li>
@@ -921,13 +923,13 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 13)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 15)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/210757183.py:2: DecisoesNoEprocWarning: TJSP: desde 21/07/2025, parte das decisões é dada no eproc, e o cjsg do eSAJ não as traz. Decidem no eproc, no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjsg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_34022/210757183.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjsg do eSAJ não as traz. Decidem no eproc, no Colégio Recursal, as turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde 24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjsg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
   dados_cjsg = tjsp.cjsg('golpe do pix', paginas=range(1,3))
-Baixando CJSG TJSP: 100%|██████████| 2/2 [00:00&lt;00:00,  1.20it/s]
-Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 254.18it/s]
+Baixando CJSG TJSP: 100%|██████████| 2/2 [00:01&lt;00:00,  1.83s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 61.20it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -959,6 +961,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <th>orgao_julgador</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
+      <th>instancia</th>
+      <th>tipo_decisao</th>
       <th>ementa</th>
       <th>fonte</th>
     </tr>
@@ -977,6 +981,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>18ª Câmara de Direito Privado</td>
       <td>2026-12-19</td>
       <td>2026-12-21</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>DIREITO CIVIL E DO CONSUMIDOR. RECURSOS DE APE...</td>
       <td>esaj</td>
     </tr>
@@ -993,6 +999,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>18ª Câmara de Direito Privado</td>
       <td>2026-12-21</td>
       <td>2026-12-21</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>DIREITO DO CONSUMIDOR E BANCÁRIO. APELAÇÃO CÍV...</td>
       <td>esaj</td>
     </tr>
@@ -1009,6 +1017,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>13ª Câmara de Direito Criminal</td>
       <td>2026-12-12</td>
       <td>2026-12-20</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>1 - APELAÇÕES BILATERAIS - ESTELIONATO MEDIANT...</td>
       <td>esaj</td>
     </tr>
@@ -1084,8 +1094,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando processos: 100%|██████████| 1/1 [00:02&lt;00:00,  2.25s/it]
-Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 64.60it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando processos: 100%|██████████| 1/1 [00:02&lt;00:00,  2.71s/it]
+Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 23.90it/s]
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>{'basicos':                                            file_path  \
@@ -1310,9 +1320,9 @@ Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando processos: 100%|██████████| 3/3 [00:05&lt;00:00,  1.69s/it]
-Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 125.35it/s]
-/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/1905175911.py:1: UserWarning: TJSPScraper.cposg: 1 consulta(s) de processo falharam. Falhas: 0003941-71.2024.8.26.0048: nao_encontrado. nao_encontrado: a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça. Eles saem no DataFrame, com o motivo em motivo_falha.
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando processos: 100%|██████████| 3/3 [00:05&lt;00:00,  1.93s/it]
+Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 58.77it/s]
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_34022/1905175911.py:1: UserWarning: TJSPScraper.cposg: 1 consulta(s) de processo falharam. Falhas: 0003941-71.2024.8.26.0048: nao_encontrado. nao_encontrado: a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça. Eles saem no DataFrame, com o motivo em motivo_falha.
   res = tjsp.cposg(['00221752420038260344', '10001497120248260346', '00039417120248260048'])
 </pre></div>
 </div>
@@ -1334,6 +1344,7 @@ Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 
   <thead>
     <tr style="text-align: right;">
       <th></th>
+      <th>id_cnj</th>
       <th>id_original</th>
       <th>processo</th>
       <th>status</th>
@@ -1360,6 +1371,7 @@ Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 
       <th>0</th>
       <td>0022175-24.2003.8.26.0344</td>
       <td>0022175-24.2003.8.26.0344</td>
+      <td>0022175-24.2003.8.26.0344</td>
       <td>Encerrado</td>
       <td>Recurso em Sentido Estrito</td>
       <td>DIREITO PENAL - Crime Tentado</td>
@@ -1380,6 +1392,7 @@ Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 
     </tr>
     <tr>
       <th>1</th>
+      <td>0022175-24.2003.8.26.0344</td>
       <td>0022175-24.2003.8.26.0344</td>
       <td>0022175-24.2003.8.26.0344</td>
       <td>Encerrado</td>
@@ -1404,6 +1417,7 @@ Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 
       <th>2</th>
       <td>1000149-71.2024.8.26.0346</td>
       <td>1000149-71.2024.8.26.0346</td>
+      <td>1000149-71.2024.8.26.0346</td>
       <td>Encerrado</td>
       <td>Apelação Cível</td>
       <td>DIREITO DO CONSUMIDOR - Contratos de Consumo -...</td>
@@ -1424,6 +1438,7 @@ Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 
     </tr>
     <tr>
       <th>3</th>
+      <td>0003941-71.2024.8.26.0048</td>
       <td>None</td>
       <td>0003941-71.2024.8.26.0048</td>
       <td>None</td>

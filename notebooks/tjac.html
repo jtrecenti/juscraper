@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tjac.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Raspador da consulta de jurisprudência de segundo grau ( cjsg) do Tribunal de Justiça do Acre, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os..." />
-<meta name="description" content="Raspador da consulta de jurisprudência de segundo grau ( cjsg) do Tribunal de Justiça do Acre, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os..." />
+<meta property="og:description" content="Raspador da consulta de jurisprudência de segundo grau e das turmas recursais ( cjsg) do Tribunal de Justiça do Acre, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o..." />
+<meta name="description" content="Raspador da consulta de jurisprudência de segundo grau e das turmas recursais ( cjsg) do Tribunal de Justiça do Acre, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o..." />
 
 <link rel="alternate" type="text/markdown" href="tjac.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJAL: Tribunal de Justiça de Alagoas" href="../tribunais/tjal.html"><link rel="prev" title="TJAC: Tribunal de Justiça do Acre" href="../tribunais/tjac.html">
@@ -463,7 +463,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjac-tribunal-de-justica-do-acre">
 <h1>TJAC: Tribunal de Justiça do Acre<a class="headerlink" href="#tjac-tribunal-de-justica-do-acre" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador da consulta de jurisprudência de segundo grau (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>) do Tribunal de Justiça do Acre, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.</p>
+<p>Raspador da consulta de jurisprudência de segundo grau e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>) do Tribunal de Justiça do Acre, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.</p>
 <p>Na tabela abaixo, <em>Yes</em> quer dizer que o método está disponível, e <em>No</em>, que não está.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -511,11 +511,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 12)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 14)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJAC: 100%|██████████| 2/2 [00:01&lt;00:00,  1.49s/it]
-Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 107.75it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJAC: 100%|██████████| 2/2 [00:01&lt;00:00,  1.55s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 39.56it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -539,62 +539,70 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <th>processo</th>
       <th>cd_acordao</th>
       <th>cd_foro</th>
-      <th>classe_assunto</th>
-      <th>classe</th>
       <th>assunto</th>
       <th>relator</th>
       <th>comarca</th>
       <th>orgao_julgador</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
+      <th>instancia</th>
+      <th>tipo_decisao</th>
+      <th>classe_assunto</th>
+      <th>classe</th>
       <th>ementa</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
+      <td>0701014-84.2025.8.01.0070</td>
+      <td>2514477</td>
+      <td>9000</td>
+      <td>Inclusão Indevida em Cadastro de Inadimplentes</td>
+      <td>Juiz de Direito Danniel Gustavo Bomfim Araújo ...</td>
+      <td>Rio Branco</td>
+      <td>1ª Turma Recursal</td>
+      <td>2026-12-11</td>
+      <td>2026-12-18</td>
+      <td>turma_recursal</td>
+      <td>acordao</td>
+      <td>None</td>
+      <td>None</td>
+      <td>JUÍZO DE RETRATAÇÃO. DIREITO CONSTITUCIONAL E ...</td>
+    </tr>
+    <tr>
+      <th>1</th>
       <td>0800077-56.2025.8.01.0014</td>
       <td>2514476</td>
       <td>0</td>
-      <td>Apelação Cível / Obrigação de Fazer / Não Fazer</td>
-      <td>None</td>
       <td>None</td>
       <td>Des. Elcio Mendes</td>
       <td>Tarauacá</td>
       <td>Primeira Câmara Cível</td>
       <td>2026-12-17</td>
       <td>2026-12-18</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
+      <td>Apelação Cível / Obrigação de Fazer / Não Fazer</td>
+      <td>None</td>
       <td>EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CÍVEL. AÇÃO...</td>
     </tr>
     <tr>
-      <th>1</th>
+      <th>2</th>
       <td>0708794-88.2025.8.01.0001</td>
       <td>2514475</td>
       <td>0</td>
-      <td>Apelação Cível / Empréstimo consignado</td>
-      <td>Apelação Cível</td>
       <td>Empréstimo consignado</td>
       <td>Des. Elcio Mendes</td>
       <td>Rio Branco</td>
       <td>Primeira Câmara Cível</td>
       <td>2026-12-14</td>
       <td>2026-12-18</td>
-      <td>DIREITO DO CONSUMIDOR E BANCÁRIO. APELAÇÃO CÍV...</td>
-    </tr>
-    <tr>
-      <th>2</th>
-      <td>0700037-80.2022.8.01.0011</td>
-      <td>2514352</td>
-      <td>0</td>
-      <td>Apelação Cível / Fornecimento de medicamentos</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
+      <td>Apelação Cível / Empréstimo consignado</td>
       <td>Apelação Cível</td>
-      <td>Fornecimento de medicamentos</td>
-      <td>Des. Lois Arruda</td>
-      <td>Sena Madureira</td>
-      <td>Primeira Câmara Cível</td>
-      <td>2026-12-17</td>
-      <td>2026-12-18</td>
-      <td>DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÃO CÍV...</td>
+      <td>DIREITO DO CONSUMIDOR E BANCÁRIO. APELAÇÃO CÍV...</td>
     </tr>
   </tbody>
 </table>
@@ -613,14 +621,16 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>['processo',
  'cd_acordao',
  'cd_foro',
- 'classe_assunto',
- 'classe',
  'assunto',
  'relator',
  'comarca',
  'orgao_julgador',
  'data_julgamento',
  'data_publicacao',
+ 'instancia',
+ 'tipo_decisao',
+ 'classe_assunto',
+ 'classe',
  'ementa']
 </pre></div>
 </div>
@@ -636,7 +646,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CÍVEL. AÇÃO CIVIL PÚBLICA. ESCOLA ESTADUAL INDÍGENA NISHIUAKÁ. CONSTRUÇÃO, ESTRUTURAÇÃO E EQUIPAGEM DE UNIDADE ESCOLAR. ACÓRDÃO EMBARGADO QUE, APESAR DE IDENTIFICAR CORRETAMENTE A DEMANDA NO RELATÓRIO, DESENVOLVE FUNDAMENTAÇÃO SOBRE OBJETO E FATOS ESTRANHOS AOS AUT
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>JUÍZO DE RETRATAÇÃO. DIREITO CONSTITUCIONAL E CIVIL. JUIZADO ESPECIAL CÍVEL. PUBLICAÇÃO EM REDE SOCIAL. RETRATAÇÃO PÚBLICA E INDENIZAÇÃO POR DANOS MORAIS . LIBERDADE DE EXPRESSÃO. DIREITOS À HONRA E À IMAGEM. TEMA 837 DO STF. AUSÊNCIA DE INCOMPATIBILIDADE ENTRE O ACÓRDÃO RECORRIDO E A TESE DE REPERC
 </pre></div>
 </div>
 </div>
@@ -659,10 +669,10 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 12)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 14)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 135.34it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 52.29it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -694,6 +704,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <th>orgao_julgador</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
+      <th>instancia</th>
+      <th>tipo_decisao</th>
       <th>ementa</th>
     </tr>
   </thead>
@@ -711,6 +723,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>Câmara Criminal</td>
       <td>2024-06-27</td>
       <td>2024-08-29</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>PENAL. PROCESSUAL PENAL. APELAÇÕES CRIMINAIS D...</td>
     </tr>
     <tr>
@@ -726,6 +740,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>Câmara Criminal</td>
       <td>2024-05-21</td>
       <td>2024-07-09</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>VV. APELAÇÃO CRIMINAL - LESÃO CORPORAL. TORTUR...</td>
     </tr>
     <tr>
@@ -741,6 +757,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>Câmara Criminal</td>
       <td>2024-06-27</td>
       <td>2024-07-09</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>DIREITO PENAL. PROCESSO PENAL. TRÁFICO DE DROG...</td>
     </tr>
   </tbody>
@@ -763,7 +781,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmp1_v8m4_z/cjsg/20261224105135_xqi4cr3f
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmplg1ce78d/cjsg/20261226015248_slqw7wk1
 Files: ['cjsg_00001.html']
 </pre></div>
 </div>
@@ -778,10 +796,10 @@ Files: ['cjsg_00001.html']
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 12)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 14)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 263.51it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 45.30it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -813,6 +831,8 @@ Files: ['cjsg_00001.html']
       <th>orgao_julgador</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
+      <th>instancia</th>
+      <th>tipo_decisao</th>
       <th>ementa</th>
     </tr>
   </thead>
@@ -830,6 +850,8 @@ Files: ['cjsg_00001.html']
       <td>Tribunal Pleno Administrativo</td>
       <td>2026-12-18</td>
       <td>2026-12-21</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>MAGISTRATURA ESTADUAL – CONCURSO DE PROMOÇÃO –...</td>
     </tr>
     <tr>
@@ -845,6 +867,8 @@ Files: ['cjsg_00001.html']
       <td>Tribunal Pleno Administrativo</td>
       <td>2026-12-21</td>
       <td>2026-12-21</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>em&gt;DIREITO ADMINISTRATIVO. ORGANIZAÇÃO JUDICIÁ...</td>
     </tr>
     <tr>
@@ -860,6 +884,8 @@ Files: ['cjsg_00001.html']
       <td>Tribunal Pleno Administrativo</td>
       <td>2026-12-18</td>
       <td>2026-12-21</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
       <td>DIREITO ADMINISTRATIVO. PROCESSO ADMINISTRATIV...</td>
     </tr>
   </tbody>

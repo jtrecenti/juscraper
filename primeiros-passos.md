@@ -99,15 +99,15 @@ len(acordaos)  # quantas decisões vieram
 
 Como os campos do formulário do TJSP viram parâmetros:
 
-| No site do TJSP                                   | No juscraper                                                     |
-|---------------------------------------------------|------------------------------------------------------------------|
-| Pesquisa livre                                    | o primeiro valor, `pesquisa` (aqui, `"golpe do pix"`)            |
-| Ementa                                            | `ementa="..."`                                                   |
-| Número do recurso                                 | `numero_recurso="..."`                                           |
-| Data de julgamento (de / até)                     | `data_julgamento_inicio="..."`, `data_julgamento_fim="..."`      |
-| Classe, assunto, relator, comarca, órgão julgador | `classe=`, `assunto=`, `relator=`, `comarca=`, `orgao_julgador=` |
-| Acórdãos ou decisões monocráticas                 | `tipo_decisao="acordao"` ou `"monocratica"`                      |
-| Segundo grau ou colégio recursal                  | `baixar_sg=True` (2º grau) ou `False` (colégio recursal)         |
+| No site do TJSP                                   | No juscraper                                                                                           |
+|---------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| Pesquisa livre                                    | o primeiro valor, `pesquisa` (aqui, `"golpe do pix"`)                                                  |
+| Ementa                                            | `ementa="..."`                                                                                         |
+| Número do recurso                                 | `numero_recurso="..."`                                                                                 |
+| Data de julgamento (de / até)                     | `data_julgamento_inicio="..."`, `data_julgamento_fim="..."`                                            |
+| Classe, assunto, relator, comarca, órgão julgador | `classe=`, `assunto=`, `relator=`, `comarca=`, `orgao_julgador=`                                       |
+| Acórdãos ou decisões monocráticas                 | `tipo_decisao="acordao"` ou `"monocratica"`                                                            |
+| Segundo grau ou colégio recursal                  | vêm os dois; só o 2º grau com `turmas_recursais=False`, só o colégio recursal com `segundo_grau=False` |
 
 A lista de cada tribunal está na página [Filtros](filtros.md).
 

@@ -75,7 +75,11 @@ Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).
 
 Com `fonte="esaj"` (o default), busca no eSAJ, como
 `EsajSearchScraper.cjsg`, mas `pesquisa` aceita string vazia,
-para buscar só por filtros. O eSAJ aceita até 1 ano entre
+para buscar só por filtros. Vêm as decisões do tribunal e as do
+Colégio Recursal (as turmas recursais dos juizados), na mesma busca, e
+a coluna `instancia` diz de quem é cada uma;
+`turmas_recursais=False` traz só as do tribunal, e
+`segundo_grau=False`, só as das turmas. O eSAJ aceita até 1 ano entre
 `data_julgamento_inicio` e `data_julgamento_fim`; com
 `auto_chunk` (o default), o intervalo maior é dividido em janelas, e
 o acórdão (`cd_acordao`) que aparece em duas sai uma vez.
@@ -88,7 +92,7 @@ levado ao eproc fica no eSAJ só com os acórdãos de antes da migração.
 `fonte="eproc"` busca só no eproc, e `fonte="ambos"`, nos dois
 (em 144 decisões do eproc sorteadas, nenhuma estava no eSAJ). Com
 `fonte="esaj"`, a busca cujo intervalo de julgamento chega a
-21/07/2025 (a 31/03/2025, com `baixar_sg=False`), ou que não tem
+31/03/2025 (a 21/07/2025, com `turmas_recursais=False`), ou que não tem
 fim, emite `DecisoesNoEprocWarning`
 (subclasse de `UserWarning`), uma vez por chamada. A medição está em
 `docs/condutas-dos-sistemas.md`.
@@ -138,7 +142,8 @@ Os filtros `assunto_eproc`, `classe_eproc`,
   Uma linha por decisão (colunas de
   : `OutputCJSGTJSP` — `processo`, `ementa`,
     `data_julgamento`, `relator`, `orgao_julgador`,
-    `classe`, mais `cd_acordao`, `classe_assunto` e
+    `classe` e `instancia` (`"segundo_grau"` ou
+    `"turma_recursal"`), mais `cd_acordao`, `classe_assunto` e
     `assunto` nas linhas do eSAJ e
     `id_jurisprudencia`, `tipo_documento`,
     `relator_para_acordao` e `decisao` nas do eproc), com
@@ -422,7 +427,9 @@ baixado outra vez.
     `float` inteiro.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino. Default
     [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path). O PDF vai para
-    `<diretorio>/acordaos/<cd_acordao>.pdf`.
+    `<diretorio>/acordaos/<cd_acordao>.pdf` ou, na decisão de turma
+    recursal, `<cd_acordao>_<cd_foro>.pdf`: no TJSP, o mesmo
+    `cd_acordao` é de decisões diferentes em foros diferentes.
 * **Levanta:**
   * **EntradaInvalidaError** – Código vazio ou que não é só dígitos. Herda
         de `ValueError`.
@@ -499,7 +506,8 @@ O PDF escolhido que já está no destino (o arquivo começa com
 é consultado, para achar o documento. O arquivo que não começa com
 `%PDF-` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
 decisão do eproc (`fonte="eproc"` no cjsg) não está na consulta de
-2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.
+2º grau do eSAJ, nem a do Colégio Recursal: o processo sai não
+encontrado ou sem acórdão. A do Colégio se baixa por `baixar_acordaos`.
 
 * **Parâmetros:**
   * **processo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Número CNJ, como na coluna `processo` do cjsg.
@@ -584,7 +592,10 @@ Baixa o PDF da decisão de cada linha do cjsg; ver [`baixar_acordao_por_processo
     que veio do eproc (`fonte="eproc"`) sai com
     `entrada_invalida`, sem pedido: o acórdão dela não está no
     eSAJ. A conferência lê a coluna `fonte`; sem ela, a linha
-    do eproc vai ao eSAJ.
+    do eproc vai ao eSAJ. A do Colégio Recursal
+    (`instancia="turma_recursal"`) também sai com
+    `entrada_invalida`, sem pedido: baixe-a por
+    `baixar_acordaos`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -984,8 +995,8 @@ filtra por um só perde as decisões dos outros.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo livre, como no [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg) e no [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg).
   * **grau** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – `"1"`, as decisões do [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg); `"2"`, as do
-    [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg) (com `baixar_sg=False`, as do Colégio
-    Recursal).
+    [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg), do tribunal e do Colégio Recursal (só as de um,
+    com `turmas_recursais=False` ou `segundo_grau=False`).
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Os filtros do eproc de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg) ou de [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg),
     como `data_julgamento_inicio` e `tipo_decisao`. Com um
     filtro pelo nome, as listas dos outros campos contam só as
@@ -1248,9 +1259,15 @@ Filtros de `TJSPScraper.cjsg()`: os do eSAJ e os do eproc, sem `data_publicacao_
 
 O campo do número do processo, que basta ao eproc como critério.
 
+#### NOME_ANTIGO *: ClassVar* *= ('baixar_sg', {False: 'segundo_grau', True: 'turmas_recursais'})*
+
 #### *field* numero_recurso *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Número do recurso (a coluna `processo`), com ou sem máscara. No eproc, vai em `txtProcesso`, em que o recurso guarda o número do processo de origem.
+
+#### *field* baixar_sg *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Deprecado, sai na 0.9.0: `True` é `turmas_recursais=False`, e `False`, `segundo_grau=False`.
 
 #### model_post_init(context, `/`)
 
@@ -1344,7 +1361,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f16f72204a0>
+  - **item** = <function \_sem_celula_vazia at 0x7f96c870c720>
   - **digitos** = (20,)
   - **na_lista** = False
 

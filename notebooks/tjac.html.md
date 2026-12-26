@@ -1,6 +1,6 @@
 # TJAC: Tribunal de Justiça do Acre
 
-Raspador da consulta de jurisprudência de segundo grau (`cjsg`) do Tribunal de Justiça do Acre, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.
+Raspador da consulta de jurisprudência de segundo grau e das turmas recursais (`cjsg`) do Tribunal de Justiça do Acre, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.
 
 Na tabela abaixo, *Yes* quer dizer que o método está disponível, e *No*, que não está.
 
@@ -27,12 +27,12 @@ df.head(3)
 ```
 
 ```myst-ansi
-(40, 12)
+(40, 14)
 ```
 
 ```myst-ansi
-Baixando CJSG TJAC: 100%|██████████| 2/2 [00:01<00:00,  1.49s/it]
-Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 107.75it/s]
+Baixando CJSG TJAC: 100%|██████████| 2/2 [00:01<00:00,  1.55s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 39.56it/s]
 ```
 
 ## Colunas disponíveis
@@ -48,7 +48,7 @@ print(df['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CÍVEL. AÇÃO CIVIL PÚBLICA. ESCOLA ESTADUAL INDÍGENA NISHIUAKÁ. CONSTRUÇÃO, ESTRUTURAÇÃO E EQUIPAGEM DE UNIDADE ESCOLAR. ACÓRDÃO EMBARGADO QUE, APESAR DE IDENTIFICAR CORRETAMENTE A DEMANDA NO RELATÓRIO, DESENVOLVE FUNDAMENTAÇÃO SOBRE OBJETO E FATOS ESTRANHOS AOS AUT
+JUÍZO DE RETRATAÇÃO. DIREITO CONSTITUCIONAL E CIVIL. JUIZADO ESPECIAL CÍVEL. PUBLICAÇÃO EM REDE SOCIAL. RETRATAÇÃO PÚBLICA E INDENIZAÇÃO POR DANOS MORAIS . LIBERDADE DE EXPRESSÃO. DIREITOS À HONRA E À IMAGEM. TEMA 837 DO STF. AUSÊNCIA DE INCOMPATIBILIDADE ENTRE O ACÓRDÃO RECORRIDO E A TESE DE REPERC
 ```
 
 ## Filtros
@@ -67,11 +67,11 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(20, 12)
+(20, 14)
 ```
 
 ```myst-ansi
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 135.34it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 52.29it/s]
 ```
 
 ## Baixar e ler em etapas separadas
@@ -88,7 +88,7 @@ print('Files:', os.listdir(pasta))
 ```
 
 ```myst-ansi
-Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmp1_v8m4_z/cjsg/20261224105135_xqi4cr3f
+Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmplg1ce78d/cjsg/20261226015248_slqw7wk1
 Files: ['cjsg_00001.html']
 ```
 
@@ -99,9 +99,9 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(20, 12)
+(20, 14)
 ```
 
 ```myst-ansi
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 263.51it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 45.30it/s]
 ```

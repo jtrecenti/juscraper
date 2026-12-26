@@ -43,7 +43,7 @@ O TJSP está trocando o eSAJ pelo eproc, uma área de cada vez, e as decisões d
 
 O processo novo dessas áreas nasce no eproc, e o antigo está sendo levado para lá (o do Juizado desde outubro de 2025, o cível desde fevereiro de 2026); no eSAJ, ele fica só com as decisões de antes da migração. Em novembro de 2026, o eSAJ trazia cerca de 5% das sentenças do Juizado Especial Cível, um terço das do procedimento comum cível e 61% dos acórdãos de segundo grau. A medição está em [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.html.md).
 
-Por isso, toda busca só no eSAJ do `cjpg` ou do `cjsg` cujo intervalo de `data_julgamento_*` chega a 31/03/2025 (no segundo grau, a 21/07/2025), ou que não tem data final, emite um `DecisoesNoEprocWarning` (subclasse de `UserWarning`), uma vez por chamada. Para silenciá-lo depois de lido:
+Por isso, toda busca só no eSAJ do `cjpg` ou do `cjsg` cujo intervalo de `data_julgamento_*` chega a 31/03/2025 (no `cjsg` com `turmas_recursais=False`, a 21/07/2025), ou que não tem data final, emite um `DecisoesNoEprocWarning` (subclasse de `UserWarning`), uma vez por chamada. Para silenciá-lo depois de lido:
 
 ```python
 import warnings
@@ -59,19 +59,19 @@ A tabela ganha a coluna `fonte` (`"esaj"` ou `"eproc"`). As colunas do eproc sã
 O eproc entrega 100 decisões por página, e só a primeira página é estável. Para trazer a busca inteira, o juscraper a parte por dia e, no dia com mais de 100 decisões, pelo órgão julgador, pela classe, pelo assunto e pelo relator, e confere cada pedaço contra a contagem que o gerou. Uma semana de “golpe do pix” no 2º grau tem cerca de 125 acórdãos e sai em poucos pedidos. Os filtros que só o eSAJ entende (as árvores de classe, assunto, vara, comarca e órgão julgador) levantam `ValueError` com `fonte="eproc"` ou `"ambos"`.
 
 ```ipython3
-# acórdãos de 2º grau nas duas fontes, numa semana
+# acórdãos do 2º grau e do Colégio Recursal nas duas fontes, numa semana
 acordaos = tjsp.cjsg(
     "golpe do pix",
     fonte="ambos",
     data_julgamento_inicio="01/11/2026",
     data_julgamento_fim="07/11/2026",
 )
-acordaos["fonte"].value_counts()
+acordaos[["fonte", "instancia"]].value_counts()
 ```
 
 ```myst-ansi
-Baixando CJSG TJSP: 100%|██████████| 4/4 [00:02<00:00,  1.32it/s]
-Processando documentos: 100%|██████████| 4/4 [00:00<00:00, 171.82it/s]
+Baixando CJSG TJSP: 100%|██████████| 5/5 [00:03<00:00,  1.03it/s]
+Processando documentos: 100%|██████████| 5/5 [00:00<00:00, 40.81it/s]
 ```
 
 ```ipython3
@@ -155,16 +155,15 @@ dados_cjpg.head(3)
 ```
 
 ```myst-ansi
-/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/1770479200.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjpg do eSAJ não as traz. Decidem no eproc, no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjpg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_34022/1770479200.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjpg do eSAJ não as traz. Decidem no eproc, no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjpg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
   dados_cjpg = tjsp.cjpg('golpe do pix', paginas=range(1,3))
-Baixando documentos:  50%|█████     | 1/2 [00:00<?, ?it/s]cjpg: página 2, tentativa 1 de 5: 500 Server Error:  for url: https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=2&conversationId=
-Baixando documentos: 100%|██████████| 2/2 [00:33<00:00, 33.27s/it]
-Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 118.15it/s]
+Baixando documentos: 100%|██████████| 2/2 [00:30<00:00, 30.53s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 39.68it/s]
 ```
 
 ## CJSG: Consulta de Julgados de Segundo Grau
 
-A função `cjsg()` busca acórdãos e decisões monocráticas (de um só desembargador) de segundo grau. É uma das consultas mais usadas na pesquisa de jurisprudência.
+A função `cjsg()` busca acórdãos e decisões monocráticas (de um só juiz) do segundo grau e do Colégio Recursal. É uma das consultas mais usadas na pesquisa de jurisprudência.
 
 ### Parâmetros principais
 
@@ -177,7 +176,7 @@ A função `cjsg()` busca acórdãos e decisões monocráticas (de um só desemb
 - `comarca` (int | str, opcional): código interno de uma comarca (uma só).
 - `orgao_julgador` (int | str | list, opcional): código(s) interno(s) de órgãos julgadores.
 - `data_julgamento_inicio` / `data_julgamento_fim` (str, opcional): intervalo de julgamento no formato `DD/MM/AAAA`.
-- `baixar_sg` (bool, opcional): se `True` (o padrão), busca no segundo grau; se `False`, busca no colégio recursal.
+- `segundo_grau` / `turmas_recursais` (bool, opcionais): as decisões do tribunal e as do colégio recursal. O padrão traz as duas, e a coluna `instancia` diz de quem é cada uma; `turmas_recursais=False` deixa só o segundo grau.
 - `tipo_decisao` (str, opcional): tipo de decisão, `'acordao'` (o padrão) ou `'monocratica'`.
 
 Filtros desconhecidos levantam `TypeError`, inclusive os nomes antigos removidos na versão 0.7.0 (`query`/`termo`, `data_inicio`/`data_fim`): use `pesquisa` e `data_julgamento_inicio`/`_fim`.
@@ -194,6 +193,7 @@ A função devolve um `pandas.DataFrame` com estas colunas principais:
 - `relator`: nome do relator
 - `comarca`: comarca de origem
 - `orgao_julgador`: órgão julgador (ex.: “13ª Câmara de Direito Privado”)
+- `instancia`: `"segundo_grau"` ou `"turma_recursal"`, de quem é a decisão
 - `data_julgamento`: data do julgamento
 - `data_publicacao`: data de publicação
 - `ementa`: texto da ementa do acórdão
@@ -209,14 +209,14 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(40, 13)
+(40, 15)
 ```
 
 ```myst-ansi
-/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/210757183.py:2: DecisoesNoEprocWarning: TJSP: desde 21/07/2025, parte das decisões é dada no eproc, e o cjsg do eSAJ não as traz. Decidem no eproc, no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjsg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_34022/210757183.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjsg do eSAJ não as traz. Decidem no eproc, no Colégio Recursal, as turmas cíveis desde 31/03/2025 e as da Fazenda Pública desde 24/08/2026; no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjsg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
   dados_cjsg = tjsp.cjsg('golpe do pix', paginas=range(1,3))
-Baixando CJSG TJSP: 100%|██████████| 2/2 [00:00<00:00,  1.20it/s]
-Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 254.18it/s]
+Baixando CJSG TJSP: 100%|██████████| 2/2 [00:01<00:00,  1.83s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 61.20it/s]
 ```
 
 ### Buscas grandes: divida em intervalos de datas
@@ -290,8 +290,8 @@ res
 ```
 
 ```myst-ansi
-Baixando processos: 100%|██████████| 1/1 [00:02<00:00,  2.25s/it]
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 64.60it/s]
+Baixando processos: 100%|██████████| 1/1 [00:02<00:00,  2.71s/it]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 23.90it/s]
 ```
 
 ## CPOSG: Consulta Processual de Segundo Grau
@@ -335,9 +335,9 @@ res
 ```
 
 ```myst-ansi
-Baixando processos: 100%|██████████| 3/3 [00:05<00:00,  1.69s/it]
-Processando arquivos: 100%|██████████| 3/3 [00:00<00:00, 125.35it/s]
-/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/1905175911.py:1: UserWarning: TJSPScraper.cposg: 1 consulta(s) de processo falharam. Falhas: 0003941-71.2024.8.26.0048: nao_encontrado. nao_encontrado: a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça. Eles saem no DataFrame, com o motivo em motivo_falha.
+Baixando processos: 100%|██████████| 3/3 [00:05<00:00,  1.93s/it]
+Processando arquivos: 100%|██████████| 3/3 [00:00<00:00, 58.77it/s]
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_34022/1905175911.py:1: UserWarning: TJSPScraper.cposg: 1 consulta(s) de processo falharam. Falhas: 0003941-71.2024.8.26.0048: nao_encontrado. nao_encontrado: a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça. Eles saem no DataFrame, com o motivo em motivo_falha.
   res = tjsp.cposg(['00221752420038260344', '10001497120248260346', '00039417120248260048'])
 ```
 

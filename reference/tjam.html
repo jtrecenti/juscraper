@@ -526,7 +526,8 @@ O documento que não corresponde à linha não é entregue.</p>
 é consultado, para achar o documento. O arquivo que não começa com
 <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code> (vazio, uma página HTML) é baixado outra vez. No TJSP, a
 decisão do eproc (<code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> no cjsg) não está na consulta de
-2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.</p>
+2º grau do eSAJ, nem a do Colégio Recursal: o processo sai não
+encontrado ou sem acórdão. A do Colégio se baixa por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -624,7 +625,10 @@ gravado (disco cheio, pasta sem permissão). No TJSP, a linha
 que veio do eproc (<code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code>) sai com
 <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, sem pedido: o acórdão dela não está no
 eSAJ. A conferência lê a coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code>; sem ela, a linha
-do eproc vai ao eSAJ.</p>
+do eproc vai ao eSAJ. A do Colégio Recursal
+(<code class="docutils literal notranslate"><span class="pre">instancia=&quot;turma_recursal&quot;</span></code>) também sai com
+<code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, sem pedido: baixe-a por
+<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>.</p>
 </dd>
 </dl>
 </p>
@@ -645,7 +649,11 @@ do eproc vai ao eSAJ.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjam.client.TJAMScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjam.client.TJAMScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Pesquisa jurisprudência de segundo grau do tribunal (CJSG).</p>
+<dd><p>Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).</p>
+<p>Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
+recursais dos juizados), na mesma busca, e a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz
+de quem é cada uma. <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code> traz só as do tribunal,
+e <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, só as das turmas.</p>
 <p>Baixa e lê como <a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.cjsg_download" title="juscraper.courts.tjam.client.TJAMScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> e <a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.cjsg_parse" title="juscraper.courts.tjam.client.TJAMScraper.cjsg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_parse()</span></code></a> e remove o
 diretório temporário antes de retornar. Se a leitura falha, ou o
 download depois de gravar alguma página, o diretório fica, e o erro
@@ -1273,6 +1281,11 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts._esaj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGEsajPuro</span></span></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGEsajBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">EsajSearchScraper.cjsg()</span></code> no TJAC, TJAL, TJAM, TJCE e TJMS.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">NOME_ANTIGO</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('origem',</span> <span class="pre">{'R':</span> <span class="pre">'segundo_grau',</span> <span class="pre">'T':</span> <span class="pre">'turmas_recursais'})</span></span></dt>
+<dd></dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span></dt>
@@ -1293,8 +1306,8 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">origem</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'T'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'R'</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'T'</span></span></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">&quot;T&quot;</span></code>, segundo grau; <code class="docutils literal notranslate"><span class="pre">&quot;R&quot;</span></code>, colégio recursal.</p>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">origem</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'T'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'R'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span></dt>
+<dd><p>Deprecado, sai na 0.9.0: <code class="docutils literal notranslate"><span class="pre">&quot;T&quot;</span></code> é <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, e <code class="docutils literal notranslate"><span class="pre">&quot;R&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -1314,7 +1327,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd537807740&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fc6487db920&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1328,7 +1341,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd537807740&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fc6487db920&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1355,12 +1368,24 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segundo_grau</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as decisões do tribunal. Com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">turmas_recursais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as turmas recursais dos juizados. Com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span></dt>
 <dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd537807740&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fc6487db920&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1374,7 +1399,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd537807740&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fc6487db920&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1422,7 +1447,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fd53782e2a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fc64810e520&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
