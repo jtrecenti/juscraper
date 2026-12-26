@@ -113,9 +113,20 @@ def fetch_processo_existe(
     *,
     base_url: str = BASE_URL,
 ) -> bool:
-    """Consulta ``/existe``. Uma resposta fora dos booleanos JSON levanta ``InvalidJSONResponseError``."""
+    """Consulta ``/existe``. Uma resposta fora dos booleanos JSON levanta ``InvalidJSONResponseError``.
+
+    A API nega o processo com 404, e não com ``false`` (#1393); o 404 sem a mensagem dela sobe. O processo que o
+    gancho de :func:`confirmador_de_ausencia` dá por ausente também não existe.
+    """
     url = f"{base_url}/processos/{numero_processo}/existe"
-    response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
+    try:
+        response = request_fn("GET", url, perfil=PERFIL_LISTAGEM)
+    except ProcessoAusenteError:
+        return False
+    except requests.HTTPError as exc:
+        if e_processo_inexistente(exc):
+            return False
+        raise
     return exigir_json(response, bool)
 
 

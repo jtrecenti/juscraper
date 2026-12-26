@@ -123,7 +123,8 @@ def test_cpopg_no_results(mocker):
         match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
     )
 
-    df = scraper.cpopg(NEUTRAL_CNJ_1)
+    with pytest.warns(UserWarning, match=f"processo {NEUTRAL_CNJ_1}: nao_encontrado"):
+        df = scraper.cpopg(NEUTRAL_CNJ_1)
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1

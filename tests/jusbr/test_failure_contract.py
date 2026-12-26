@@ -192,15 +192,35 @@ def test_download_documents_401_no_binario_propaga():
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cpopg_404_da_listagem_e_ausencia_sem_motivo(recwarn):
+def test_cpopg_404_da_listagem_sai_nao_encontrado_com_aviso():
+    """Antes, saía com ``motivo_falha`` ``None``, o da consulta que respondeu, e só no log (#1447)."""
     scraper = _scraper()
-    _add_lista(CNJ_1, status=404, json={"erro": "Processo não encontrado"})
+    _add_lista(CNJ_1, status=404, json={"message": "Processo informado não existe no ambiente consultado."})
+    numero = _add_lista_tipica(CNJ_2)
+    _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
 
-    df = scraper.cpopg(CNJ_1)
+    with pytest.warns(UserWarning, match="nao_encontrado") as avisos:
+        df = scraper.cpopg([CNJ_1, CNJ_2])
 
+    assert [str(aviso.message) for aviso in avisos] == [(
+        f"JusbrScraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo {CNJ_1_FORMATADO}: nao_encontrado. "
+        "nao_encontrado: a listagem respondeu 404 ao número, ou sem nenhum processo. "
+        "As linhas correspondentes saem com o conteúdo None."
+    )]
     assert df.loc[0, "status_consulta"] == "Nao encontrado na lista inicial"
-    assert df["motivo_falha"].loc[0] is None
-    assert not [w for w in recwarn if issubclass(w.category, UserWarning)]
+    assert df["motivo_falha"].tolist() == ["nao_encontrado", None]
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_401_leva_o_nao_encontrado_anterior_na_nota():
+    scraper = _scraper()
+    _add_lista(CNJ_1, status=404, json={"erro": "x"})
+    _add_lista(CNJ_2, status=401, json={"erro": "x"})
+
+    with pytest.raises(requests.HTTPError) as erro:
+        scraper.cpopg([CNJ_1, CNJ_2])
+
+    assert f"processo {CNJ_1_FORMATADO}: nao_encontrado" in _notas(erro.value)
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -227,15 +247,17 @@ def _lista_com_dois_processos(primeiro: dict[str, Any]) -> str:
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_cpopg_item_da_listagem_sem_numero_nao_interrompe_os_seguintes():
+def test_cpopg_item_da_listagem_sem_numero_sai_na_tabela_e_nao_interrompe_os_seguintes():
     scraper = _scraper()
     numero = _numero_oficial("cpopg/typical_single.json")
     _add_lista(CNJ_1, body=_lista_com_dois_processos({"numeroProcesso": None}), status=200)
     _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
 
-    df = scraper.cpopg(CNJ_1)
+    with pytest.warns(UserWarning, match=f"processo {CNJ_1_FORMATADO}: resposta_inesperada"):
+        df = scraper.cpopg(CNJ_1)
 
-    assert df["numeroProcesso"].tolist() == [numero]
+    assert df["motivo_falha"].tolist() == ["resposta_inesperada", None]
+    assert df.loc[1, "numeroProcesso"] == numero
 
 
 @responses.activate(registry=OrderedRegistry)

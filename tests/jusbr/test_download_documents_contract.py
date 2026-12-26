@@ -512,7 +512,8 @@ def test_download_documents_linha_sem_numero_processo_e_pulada(mocker, vazio):
         status=200,
     )
 
-    df = scraper.download_documents(base_df)
+    with pytest.warns(UserWarning, match=f"1 linha.*puladas: processo {CNJ_1}: sem 'numeroProcesso' utilizável"):
+        df = scraper.download_documents(base_df)
 
     assert df["hrefTexto"].tolist() == [_href_texto(UUID_TEXT_1)]
 
@@ -540,6 +541,23 @@ def test_download_documents_rejeita_limite_negativo():
 
     with pytest.raises(ValidationError, match="max_docs_per_process"):
         scraper.download_documents(_base_df([]), max_docs_per_process=-1)
+
+
+@responses.activate
+def test_download_documents_avisa_das_linhas_puladas_com_o_motivo_do_cpopg():
+    """O processo que o ``cpopg`` não achou e a célula ``detalhes`` lida de CSV, em texto, saíam só no log (#1447)."""
+    ausente = {"processo": CNJ_1_FORMATADO, "numeroProcesso": None, "motivo_falha": "nao_encontrado"}
+    de_csv = {"numeroProcesso": CNJ_2, "detalhes": "{}"}
+
+    with pytest.warns(UserWarning, match="puladas") as avisos:
+        df = raspador_autenticado().download_documents(pd.DataFrame([ausente, de_csv]))
+
+    assert df.empty
+    assert [str(aviso.message) for aviso in avisos] == [(
+        "JusbrScraper.download_documents: 2 linha(s) de base_df sem documentos a baixar, puladas: "
+        f"processo {CNJ_1_FORMATADO}: nao_encontrado; processo {CNJ_2}: sem 'detalhes' utilizável."
+    )]
+    assert avisos[0].filename == __file__
 
 
 @responses.activate

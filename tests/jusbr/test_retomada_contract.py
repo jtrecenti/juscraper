@@ -13,6 +13,7 @@ import pytest
 import responses
 from responses.matchers import query_param_matcher
 
+from juscraper.aggregators.jusbr.linhas import linha_cpopg
 from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
@@ -189,7 +190,7 @@ def test_cpopg_refeito_sem_o_processo_mantem_os_detalhes_gravados(tmp_path) -> N
     _registrar_listagem([])
     # O aviso da linha gravada com falha passageira sai de novo, com o da consulta refeita.
     with pytest.warns(UserWarning, match="retry_esgotado_503"), pytest.warns(
-        UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ_1}: não achado"
+        UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ_1}: nao_encontrado"
     ):
         mantida = jusbr.cpopg([CNJ_1], retomada=pasta)
     assert len(responses.calls) == 1
@@ -202,3 +203,21 @@ def test_cpopg_refeito_sem_o_processo_mantem_os_detalhes_gravados(tmp_path) -> N
     recuperada = jusbr.cpopg([CNJ_1], retomada=pasta)
     assert recuperada["motivo_falha"].isna().all()
     assert len(recuperada) == 2
+
+
+@responses.activate
+def test_processo_ausente_da_pasta_da_0_7_0_sai_nao_encontrado(tmp_path, mocker) -> None:
+    """A 0.7.0 gravava a ausência com ``motivo_falha`` ``None``; ela não é pedida de novo e sai com o motivo."""
+    responses.add(responses.GET, LIST_URL, status=404)
+    pasta = tmp_path / "cpopg"
+    antiga = linha_cpopg(CNJ_1, "Nao encontrado na lista inicial")
+    mocker.patch("juscraper.aggregators.jusbr.client.linha_nao_encontrada", return_value=antiga)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        raspador_jusbr().cpopg([CNJ_1], retomada=pasta)
+    responses.calls.reset()
+
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        df = raspador_jusbr().cpopg([CNJ_1], retomada=pasta)
+
+    assert df["motivo_falha"].tolist() == ["nao_encontrado"]
+    assert not responses.calls

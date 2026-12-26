@@ -16,11 +16,18 @@ from juscraper.common.sob_demanda import pd
 from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj, cnj_formatado
 from ...common.texto import clean_document_text
-from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos
+from ...core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVO_NAO_ENCONTRADO,
+    falhas_de_documentos,
+    nao_encontrado_pelo_status,
+)
 from ...core.tabelas import colunas_na_ordem
 from .parse import documentos_do_detalhe, uuid_do_documento
 
 logger = logging.getLogger(__name__)
+
+_STATUS_NAO_ENCONTRADO = 'Nao encontrado na lista inicial'
 
 _COLUNAS_DOCUMENTO = (
     'processo', 'grau', 'idDocumento', 'idCodex', 'sequencia', 'descricao', 'nome',
@@ -31,7 +38,7 @@ _COLUNAS_DOCUMENTO = (
 
 
 def linha_cpopg(cnj: object, status_consulta: str, motivo: str | None = None, **extras: Any) -> dict[str, Any]:
-    """A linha do CNJ sem os detalhes do processo: a da falha ou a do processo que a listagem não achou.
+    """A linha do CNJ sem os detalhes do processo: a da falha ou :func:`linha_nao_encontrada`.
 
     ``extras`` entram entre ``processo_pesquisado`` e ``status_consulta``. ``processo`` sai no formato
     CNJ; ``processo_pesquisado``, como foi pedido (só os dígitos, ou a entrada inválida como veio).
@@ -40,6 +47,11 @@ def linha_cpopg(cnj: object, status_consulta: str, motivo: str | None = None, **
         'processo': cnj_formatado(cnj), 'processo_pesquisado': cnj, **extras,
         'status_consulta': status_consulta, COLUNA_MOTIVO_FALHA: motivo,
     }
+
+
+def linha_nao_encontrada(cnj: str) -> dict[str, Any]:
+    """A linha do CNJ que a listagem não achou."""
+    return linha_cpopg(cnj, _STATUS_NAO_ENCONTRADO, MOTIVO_NAO_ENCONTRADO)
 
 
 def sem_detalhes(tabela: pd.DataFrame) -> bool:
@@ -56,6 +68,11 @@ def tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
         # As colunas que toda linha traz, de sucesso ou de fallback.
         return pd.DataFrame(columns=['processo', COLUNA_MOTIVO_FALHA])
     return colunas_na_ordem(pd.DataFrame(linhas), ['processo_pesquisado'])
+
+
+def tabela_cpopg_da_pasta(lida: pd.DataFrame) -> pd.DataFrame:
+    """A tabela da pasta da retomada; o processo ausente que a 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
+    return nao_encontrado_pelo_status(tabela_cpopg(lida), _STATUS_NAO_ENCONTRADO)
 
 
 def tabela_documentos(rows: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
@@ -94,6 +111,13 @@ def linha_documento(
     }
 
 
+def coluna_que_falta(linha: Mapping[str, Any] | pd.Series) -> str | None:
+    """A coluna sem a qual ``download_documents`` pula a linha de ``base_df``; ``None`` na linha que serve."""
+    if not texto_da_celula(linha.get('numeroProcesso')):
+        return 'numeroProcesso'
+    return None if isinstance(linha.get('detalhes'), dict) else 'detalhes'
+
+
 def processo_da_linha(row: pd.Series) -> str | None:
     """O ``numeroProcesso`` limpo de uma linha de ``download_documents``, que junta as linhas seguidas do processo."""
     numero_processo = texto_da_celula(row.get('numeroProcesso'))
@@ -117,20 +141,12 @@ DocumentosDoProcesso = list[tuple[str, dict[str, Any]]]
 def documentos_da_linha(index: Hashable, row: pd.Series) -> DocumentosDoProcesso:
     """Os documentos com uuid da linha; a linha sem ``numeroProcesso`` ou sem ``detalhes`` não dá documento."""
     numero_processo = texto_da_celula(row.get('numeroProcesso'))
-    if not numero_processo:
-        logger.warning(
-            "Linha %s (CNJ: %s) sem 'numeroProcesso' para download de documentos", index, row.get('processo'),
-        )
-        return []
-    detalhes = row.get('detalhes')
-    if not isinstance(detalhes, dict):
-        logger.warning(
-            "Campo 'detalhes' não é um dicionário para o processo %s (linha %s). Tipo: %s. Pulando documentos.",
-            numero_processo, index, type(detalhes).__name__,
-        )
+    coluna = coluna_que_falta(row)
+    if coluna or not numero_processo:
+        logger.info("Linha %s de base_df sem '%s' utilizável: pulada.", index, coluna)
         return []
     documentos: DocumentosDoProcesso = []
-    for metadado in documentos_do_detalhe(detalhes, numero_processo):
+    for metadado in documentos_do_detalhe(row['detalhes'], numero_processo):
         if uuid_do_documento(metadado):
             documentos.append((numero_processo, metadado))
         else:
