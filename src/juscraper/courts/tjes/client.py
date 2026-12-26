@@ -12,7 +12,7 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.params import apply_input_pipeline_search, trocar_datas_renomeadas
 
 from . import parse
-from .download import cjsg_download
+from .download import cjsg_download_manager
 from .parse import conferir_copias
 from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
 
@@ -33,7 +33,25 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    _cjsg_download = staticmethod(cjsg_download)
+    _cjsg_download = staticmethod(cjsg_download_manager)
+
+    def cjsg_download(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> list | str:
+        """Baixa as respostas JSON de :meth:`cjsg`, com os mesmos argumentos.
+
+        Returns:
+            Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
+                que :meth:`cjsg_parse` lê.
+        """
+        trocar_datas_renomeadas(
+            kwargs, "TJES", "cjsg",
+            "Nos cores do PJe, o portal só filtra a data da juntada; a do julgamento, só nos legados.",
+        )
+        return super().cjsg_download(pesquisa, paginas, **kwargs)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa das cópias da mesma decisão.
@@ -62,9 +80,12 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJES) de :class:`InputCJSGTJES`.
 
-        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``, com
-        o dia em UTC, e ``dt_juntada`` sai no dia de Brasília: a juntada das 21:00
-        às 23:59 de Brasília entra na janela do dia seguinte. Para o 1º grau, use
+        O portal filtra uma data só em cada core. Nos legados, é a do julgamento,
+        ``data_julgamento_*``. Nos do PJe (``pje2g`` e ``pje2g_mono``), é a da
+        juntada, ``data_juntada_*``, com o dia em UTC, e ``dt_juntada`` sai no dia
+        de Brasília: a juntada das 21:00 às 23:59 de Brasília entra na janela do dia
+        seguinte. Neles, ``data_julgamento_*`` é o nome antigo desse filtro: faz a
+        mesma busca, com ``DeprecationWarning``, e sai na 0.9.0. Para o 1º grau, use
         :meth:`cjpg`.
 
         O portal guarda em dobro parte das monocráticas (``pje2g_mono``), com o
@@ -82,10 +103,11 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
             ValueError: Nome fora da lista do formulário, quando ela é completa,
-                antes da busca.
+                antes da busca; ou, num core do PJe, ``data_julgamento_*``, o nome
+                antigo, junto de ``data_juntada_*``.
             ValidationError: Filtro inválido, ``core`` fora dos de 2º grau,
-                ``ordenacao`` de outro core ou filtro que o core não tem, que o
-                Solr trataria como busca no texto.
+                ``ordenacao`` ou data de outro core ou filtro que o core não tem,
+                que o Solr trataria como busca no texto.
             PaginaInesperadaError: Primeira página sem ``total``, ou página
                 dentro do total sem ``docs``, vazia ou com os de outra.
 
@@ -110,7 +132,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             >>> import juscraper as jus
             >>> tjes = jus.scraper("tjes")
             >>> df = tjes.cjsg("dano moral", paginas=1,
-            ...                data_julgamento_inicio="2024-01-01")
+            ...                data_juntada_inicio="2024-01-01")
         """
         brutos = self.cjsg_download(pesquisa, paginas, **kwargs)
         return conferir_copias(super().cjsg_parse(brutos), "cjsg", tirar=paginas is None)
@@ -144,7 +166,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             inp,
             tribunal="TJES",
             metodo="cjpg",
-            baixar=self._com_pedidos(cjsg_download, inp, catalogos=self._catalogos),
+            baixar=self._com_pedidos(cjsg_download_manager, inp, catalogos=self._catalogos),
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:

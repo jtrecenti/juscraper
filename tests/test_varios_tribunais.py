@@ -405,17 +405,17 @@ def test_todos_nao_cria_o_raspador_que_nao_vai_buscar(mocker):
 def test_todos_deixa_de_fora_com_aviso_o_tribunal_sem_o_filtro(mocker):
     siglas = _com_o_metodo("cjsg")
     mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in siglas})
-    sem_o_filtro = ["tjba", "tjmt", "tjpi", "tjrj", "tjgo"]
+    de_fora = ["tjba", "tjmt", "tjpi", "tjrj", "tjgo", "tjes"]  # o TJES só filtra o julgamento nas bases antigas
 
     aviso = (
         r"jus\.cjsg\('todos'\): ficam de fora os tribunais sem o filtro: "
         r"data_julgamento_inicio \(TJBA, TJMT, TJPI, TJRJ, TJGO\)\.$"
     )
-    with pytest.warns(UserWarning, match=aviso):
+    with pytest.warns(UserWarning, match=aviso), pytest.warns(UserWarning, match="recusam a chamada:\n- TJES:"):
         df = jus.cjsg("todos", "dano", data_julgamento_inicio="01/01/2025")
 
-    assert df["tribunal"].tolist() == [sigla.upper() for sigla in siglas if sigla not in sem_o_filtro]
-    assert not any(mocks[sigla].called for sigla in sem_o_filtro)
+    assert df["tribunal"].tolist() == [sigla.upper() for sigla in siglas if sigla not in de_fora]
+    assert not any(mocks[sigla].called for sigla in de_fora)
 
 
 def test_todos_dentro_da_lista_e_recusado():

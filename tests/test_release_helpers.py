@@ -43,6 +43,8 @@ def test_bateria_nao_pede_a_data_pelo_nome_antigo(monkeypatch, bateria):
     pedidos: list[set[str]] = []
 
     def cjsg(_pesquisa: str, **kwargs: object) -> pd.DataFrame:
+        if "data_juntada_inicio" in kwargs:
+            raise TypeError("data_juntada_inicio não é aceito")
         pedidos.append(set(kwargs) - {"paginas"})
         return pd.DataFrame({"data_publicacao": ["2025-04-29"]})
 
