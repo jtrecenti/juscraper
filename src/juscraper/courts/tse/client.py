@@ -197,7 +197,7 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
             **kwargs: [Filtros](../filtros.md#InputCJSGTSE) de :class:`InputCJSGTSE`.
 
         A API só entrega os primeiros 10.000 resultados de uma busca: com
-        ``tamanho_pagina=100``, as 100 primeiras páginas. Para ir além,
+        ``tamanho_pagina=250``, o padrão, as 40 primeiras páginas. Para ir além,
         divida a busca por data.
 
         A API desempata de um jeito diferente a cada pedido as decisões da

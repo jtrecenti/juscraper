@@ -20,6 +20,7 @@ from tests.fixtures.capture.tjdft import PESQUISA_DUAS_PAGINAS
 from tests.jusbr import _retomada_contract as jusbr
 from tests.pdpj import _pdpj_retomada_contract as pdpj
 from tests.stm._cjsg import add_page as pagina_stm
+from tests.tjdft._cjsg_contract import TAMANHO_DOS_SAMPLES
 from tests.tjdft._cjsg_contract import _add_page as pagina_tjdft
 from tests.tjmg import _cposg_retomada_contract as tjmg_cposg
 from tests.tjms import _acordao_retomada_contract as tjms
@@ -55,30 +56,31 @@ def _tjdft(pesquisa, pagina, status):
 @responses.activate
 def test_cjsg_retoma_da_ultima_pagina_e_reabre_sem_rede(sigla, pesquisa, registrar, falha, tmp_path):
     ultima, parcial = falha
+    filtros = {"tamanho_pagina": TAMANHO_DOS_SAMPLES} if sigla == "tjdft" else {}
     scraper = jus.scraper(sigla, sleep_time=0)
     for numero in range(1, ultima + 1):
         registrar(pesquisa, numero, 200)
-    inteiro = scraper.cjsg(pesquisa)
+    inteiro = scraper.cjsg(pesquisa, **filtros)
     responses.reset()
 
     for numero in range(1, ultima):
         registrar(pesquisa, numero, 200)
     registrar(pesquisa, ultima, 404)
     with pytest.raises(ColetaParcialError, match="mesma retomada=") as erro:
-        scraper.cjsg(pesquisa, retomada=tmp_path)
+        scraper.cjsg(pesquisa, retomada=tmp_path, **filtros)
     assert len(erro.value.resultado) == parcial
     responses.reset()
 
     registrar(pesquisa, 1, 200)  # relê o total
     registrar(pesquisa, ultima, 200)
     novo = jus.scraper(sigla, sleep_time=0)
-    pd.testing.assert_frame_equal(novo.cjsg(pesquisa, retomada=tmp_path), inteiro)
+    pd.testing.assert_frame_equal(novo.cjsg(pesquisa, retomada=tmp_path, **filtros), inteiro)
     # Cada matcher identifica a página exata pelo corpo ou pela query.
     assert list(responses.calls) == [registro.calls[0] for registro in responses.registered()]
     responses.reset()
 
-    pd.testing.assert_frame_equal(novo.cjsg(pesquisa, retomada=tmp_path), inteiro)
-    assert novo.cjsg_download(pesquisa, retomada=tmp_path) == str(tmp_path)
+    pd.testing.assert_frame_equal(novo.cjsg(pesquisa, retomada=tmp_path, **filtros), inteiro)
+    assert novo.cjsg_download(pesquisa, retomada=tmp_path, **filtros) == str(tmp_path)
     pd.testing.assert_frame_equal(novo.cjsg_parse(str(tmp_path)), inteiro)
     assert not responses.calls
 
@@ -87,7 +89,9 @@ def test_cjsg_retoma_da_ultima_pagina_e_reabre_sem_rede(sigla, pesquisa, registr
 def test_tjdft_recusa_outro_tamanho_de_pagina(tmp_path):
     for numero in (1, 2):
         _tjdft(PESQUISA_DUAS_PAGINAS, numero, 200)
-    jus.scraper("tjdft", sleep_time=0).cjsg(PESQUISA_DUAS_PAGINAS, retomada=tmp_path)
+    jus.scraper("tjdft", sleep_time=0).cjsg(
+        PESQUISA_DUAS_PAGINAS, tamanho_pagina=TAMANHO_DOS_SAMPLES, retomada=tmp_path
+    )
     responses.reset()
     with pytest.raises(PastaRecusadaError, match="tamanho_pagina"):
         jus.scraper("tjdft").cjsg(PESQUISA_DUAS_PAGINAS, tamanho_pagina=20, retomada=tmp_path)

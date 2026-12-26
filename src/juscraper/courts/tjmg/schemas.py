@@ -133,7 +133,7 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
         ausentes = _SO_DOS_ACORDAOS + (() if self.base in _BASES_COM_COMARCA else ("comarca", "orgao_julgador"))
         fora_do_padrao = [
             nome
-            for nome, padrao in (("pesquisar_por", "ementa"), ("order_by", "2"))
+            for nome, padrao in (("pesquisar_por", "ementa"), ("order_by", "2"), ("auto_chunk", "True"))
             if str(getattr(self, nome)) != padrao
         ]
         return [nome for nome in ausentes if informado(getattr(self, nome))] + fora_do_padrao

@@ -61,12 +61,14 @@ from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
+#: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
+TAMANHO_DA_PAGINA = 10
 SEMESTRE = {"data_julgamento_inicio": "01/01/2026", "data_julgamento_fim": "30/06/2026"}
 
 
 def _capture(scraper, dest: Path, filenames: dict[int, str], **busca) -> None:
     paginas = sorted(filenames)
-    htmls = scraper.cjsg_download(paginas=paginas, **busca)
+    htmls = scraper.cjsg_download(paginas=paginas, tamanho_pagina=TAMANHO_DA_PAGINA, **busca)
     for pagina, html in zip(paginas, htmls, strict=True):
         dump(dest / filenames[pagina], html.encode("utf-8"))
         logger.info("[trf3 cjsg] wrote %s", filenames[pagina])

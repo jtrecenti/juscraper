@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import re
+from typing import Final
 
 import lxml.html
 import responses
@@ -22,6 +23,9 @@ from tests._helpers import load_sample_bytes
 FIRST_PAGE_URL = BASE_URL + "Home/ListaResumida/1"
 REDIRECT_LOCATION = "/jurisprudencia/Home/ListaResumida/1?np=0"
 HTML = "text/html; charset=utf-8"
+
+#: Decisões por página nos samples; o padrão do raspador é maior, e a busca que os usa tem de pedir este.
+TAMANHO_DOS_SAMPLES: Final = 10
 
 
 def sample(nome: str) -> bytes:
@@ -125,7 +129,7 @@ def corpo_busca(**campos: str) -> dict[str, str]:
         "txtPesquisaLivre": "",
         "chkAcordaos": "on",
         "chkMostrarLista": "on",
-        "opcaoQtdePagina": "10",
+        "opcaoQtdePagina": str(TAMANHO_DOS_SAMPLES),
         "numero": "",
         "magistrado": "0",
         "data_inicial": "",

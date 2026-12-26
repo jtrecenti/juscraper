@@ -10,7 +10,7 @@ import juscraper as jus
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import InvalidJSONResponseError
 from tests._helpers import load_sample
-from tests.tjes._cjsg_contract import BASE, _add_page, _params
+from tests.tjes._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page, _params
 
 CJPG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}
 
@@ -43,7 +43,7 @@ def test_cjpg_typical_com_paginacao(mocker):
         core="pje1g",
     )
 
-    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=range(1, 3))
+    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJPG_MIN_COLUMNS
@@ -61,7 +61,7 @@ def test_cjpg_single_page(mocker):
         core="pje1g",
     )
 
-    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1)
+    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJPG_MIN_COLUMNS
@@ -79,7 +79,7 @@ def test_cjpg_no_results(mocker):
         core="pje1g",
     )
 
-    df = jus.scraper("tjes").cjpg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
+    df = jus.scraper("tjes").cjpg("juscraper_probe_zero_hits_xyzqwe", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
@@ -94,7 +94,7 @@ def test_cjpg_empty_body_retried_then_succeeds(mocker):
     _add_empty_page("obrigacao de fazer", 1, core="pje1g")
     _add_page("obrigacao de fazer", 1, "cjpg/results_normal_page_01.json", core="pje1g")
 
-    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1)
+    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJPG_MIN_COLUMNS
@@ -110,7 +110,7 @@ def test_cjpg_empty_body_persistent_raises_invalid_json(mocker):
         _add_empty_page("obrigacao de fazer", 1, core="pje1g")
 
     with pytest.raises(InvalidJSONResponseError):
-        jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1)
+        jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 @responses.activate
@@ -120,7 +120,7 @@ def test_cjpg_traz_o_inteiro_teor_e_a_comarca_da_sentenca(mocker):
     _add_page("obrigacao de fazer", 1, "cjpg/results_normal_page_01.json", core="pje1g")
     documentos = json.loads(load_sample("tjes", "cjpg/results_normal_page_01.json"))["docs"]
 
-    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1)
+    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df["inteiro_teor"].tolist() == [normalizar_texto(doc["inteiro_teor"]) for doc in documentos]
     assert df["inteiro_teor"].notna().all()
