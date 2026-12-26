@@ -731,7 +731,7 @@ No TJPR, a busca também começa na ementa, e o formulário oferece "INTEIRO TEO
 | Todas | 4.013 | 8.732 | 8.792 |
 | Só monocráticas | 275 | não medido | 778 |
 
-Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a lista da busca no inteiro teor mostra ainda o começo da decisão no lugar da ementa que não existe, sem dizer que não é uma ementa.
+Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a lista da busca no inteiro teor mostra ainda o começo da decisão no lugar da ementa que não existe, sem dizer que não é uma ementa; o juscraper deixa a coluna `ementa` vazia nessas linhas.
 
 *Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela.
 

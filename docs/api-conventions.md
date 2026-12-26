@@ -2901,9 +2901,8 @@ aviso.
   procura no texto e na ementa (a opção "AMBAS" do portal; a opção "INTEIRO
   TEOR" dele deixa de fora as decisões com o termo só na ementa).
 - **`ementa` é `None` em dois casos.** Parte das decisões, em geral
-  monocráticas, não tem ementa no portal. Com `buscar_em="inteiro_teor"`, o
-  portal mostra o texto da decisão no lugar dela, e a coluna traz esse texto.
-  As decisões cuja ementa o portal ainda não liberou
+  monocráticas, não tem ementa no portal, que na busca no inteiro teor mostra
+  o texto no lugar dela; o texto vem com `incluir_inteiro_teor=True`. As decisões cuja ementa o portal ainda não liberou
   mostram o aviso "Conteúdo pendente de análise e liberação para consulta
   pública." no lugar do texto. Isso é comum, e não só em decisões recentes
   (79 das 100 primeiras linhas de `cjsg('"apostas online"')` em 30/11/2026;

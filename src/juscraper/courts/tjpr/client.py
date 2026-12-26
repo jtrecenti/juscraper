@@ -218,8 +218,7 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         Por padrão o termo é procurado só na ementa, como no site, e ficam de
         fora as monocráticas que o portal publica sem ementa e os acórdãos que
         só trazem o termo no voto. ``buscar_em="inteiro_teor"`` procura no
-        texto e na ementa: "dano moral" julgado em março de 2025 passou de
-        4.013 para 8.792 registros (26/12/2026). A busca sem termo traz todas.
+        texto e na ementa. A busca sem termo traz todas.
 
         O portal mistura à tabela até 10 precedentes da Corte IDH por página.
         Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
@@ -268,9 +267,7 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
                 ``orgao_julgador``, ``relator``, ``id_documento``,
                 ``tipo_decisao`` e ``url_documento`` vêm vazios. ``ementa`` é ``None``
                 na decisão que o portal publica sem ementa, em geral
-                monocrática, e na que tem a ementa pendente. Com
-                ``buscar_em="inteiro_teor"``, o portal mostra o texto da decisão no
-                lugar da ementa que falta, e a coluna o traz. ``tipo_decisao`` é ``"Acórdão"`` ou
+                monocrática, e na que tem a ementa pendente. ``tipo_decisao`` é ``"Acórdão"`` ou
                 ``"Decisão monocrática"``, ``id_documento`` serve a
                 :meth:`baixar_acordaos` e ``url_documento`` abre a decisão no
                 portal. ``inteiro_teor``, só com ``incluir_inteiro_teor=True``,

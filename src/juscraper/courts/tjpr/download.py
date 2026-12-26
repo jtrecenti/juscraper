@@ -33,7 +33,7 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .inteiro_teor import TEXTO_RE, escapar_soltos, ler_textos, pedir_selecionadas
+from .inteiro_teor import escapar_soltos, ler_textos, pedir_selecionadas
 from .parse import ID_DAS_EMENTAS, ID_DOS_TEXTOS, PAGINA_DE_RESULTADOS, EmentaCortada, ementas_cortadas
 from .schemas import InputCJSGTJPR
 
@@ -156,7 +156,6 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
 _EMENTA_RE = re.compile(r'<div id="ementa(\d+)">(.*?)</div>\s*<div[^>]*id="ementaRef', re.DOTALL)
 # Só os brancos ASCII, como o portal: o espaço estreito (U+202F), comum nas ementas, ele deixa como está.
 _BRANCOS_RE = re.compile(r"\s{2,}", re.ASCII)
-_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 
 
 def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
@@ -171,14 +170,26 @@ def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
     """
     # Antes de ler o HTML, que juntaria o ``\r\n`` numa quebra só.
     texto = _texto_da_ementa(_BRANCOS_RE.sub(" ", bruta.replace("\xa0", " ")))
-    # Entre as palavras, a lista às vezes troca a quebra de linha por espaço.
-    inicio = re.search(r"\s+".join(map(re.escape, trecho.split())), texto) if trecho else None
-    return None if inicio is None else texto[inicio.start():]
+    inicio = texto.find(trecho) if trecho else -1
+    return None if inicio < 0 else texto[inicio:]
 
 
-def _textos_brutos(selecionadas: str) -> dict[str, str]:
-    """O texto de cada decisão da página das selecionadas, com a quebra de linha da lista no lugar do ``<br/>``."""
-    return {id_: _BR_RE.sub("\n", texto) for id_, texto in TEXTO_RE.findall(selecionadas)}
+def _sem_ementa(cortadas: list[EmentaCortada], selecionadas: str) -> set[str]:
+    """As decisões em que o trecho da lista é do texto, porque o portal não tem a ementa delas.
+
+    É o que a busca no inteiro teor mostra nas monocráticas sem ementa. A
+    página das ``selecionadas`` traz o texto delas e nem cita a ementa, que nas
+    outras tem também um botão: assim, o ``div`` da ementa que mudar de nome
+    não passa por decisão sem ementa. Foi assim nas 18 vistas em 26/12/2026.
+    """
+    textos = ler_textos(selecionadas)
+    return {
+        c.chave
+        for c in cortadas
+        if f"ementa{c.chave}" not in selecionadas
+        # A lista e o texto quebram a linha em lugares diferentes.
+        and " ".join(c.trecho.split()) in " ".join((textos.get(c.chave) or "").split())
+    }
 
 
 def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: str) -> str | None:
@@ -191,13 +202,15 @@ def _ementas_completas(
 ) -> dict[str, str | None]:
     """A ementa completa de cada linha, da página das ``selecionadas`` ou, se não casa com a lista, pedida sozinha.
 
-    Na busca no inteiro teor, a lista mostra o texto da decisão sem ementa no
-    lugar dela. A página das selecionadas o traz como texto, e o pedido
-    individual de cada uma, dezenas por página, levaria ao bloqueio.
+    ``""`` é a decisão sem ementa (:func:`_sem_ementa`), que o pedido individual
+    traria com o texto inteiro no lugar dela: um por monocrática, dezenas por
+    página na busca no inteiro teor, levaria ao bloqueio.
     """
-    brutas = {**_textos_brutos(selecionadas), **dict(_EMENTA_RE.findall(selecionadas))}
+    brutas = dict(_EMENTA_RE.findall(selecionadas))
     # A chave da Corte IDH nunca é a de uma ementa das selecionadas, que só trazem as do TJ.
     completas = {c.chave: _a_partir_do_trecho(brutas.get(c.chave, ""), c.trecho) for c in cortadas}
+    if None in completas.values():
+        completas.update(dict.fromkeys(_sem_ementa(cortadas, selecionadas), ""))
     do_tj = [c.chave for c in cortadas if not c.corte_idh]
     faltam = sum(completas[chave] is None for chave in do_tj)
     if faltam > 1 and faltam > len(do_tj) / 2:

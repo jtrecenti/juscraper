@@ -70,7 +70,7 @@ from juscraper.courts.tjpr.inteiro_teor import (
 )
 from juscraper.courts.tjpr.parse import ementas_cortadas
 
-from ._util import dump, samples_dir_for
+from ._util import dump, respostas_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -133,20 +133,11 @@ def capturar_busca_no_inteiro_teor() -> None:
     """Capture a busca de ``BUSCA_NO_INTEIRO_TEOR`` e a página que completa as linhas dela."""
     dest = samples_dir_for("tjpr", "cjsg")
     scraper = jus.scraper("tjpr", sleep_time=3)
-
-    def hook(resp, *_args, **_kwargs):
-        action = parse_qs(urlparse(resp.url).query).get("actionType", [""])[0]
-        nome = {
-            "pesquisar": "busca_no_inteiro_teor.html",
-            "visualizar": "selecionadas_do_inteiro_teor.html",
-        }.get(action)
-        if nome:
-            dump(dest / nome, resp.content)
-            logger.info("[tjpr/busca_no_inteiro_teor] -> %s", nome)
-        return resp
-
-    scraper.session.hooks["response"].append(hook)
-    scraper.cjsg(paginas=1, **BUSCA_NO_INTEIRO_TEOR)
+    with respostas_da_sessao(scraper.session) as respostas:
+        scraper.cjsg(paginas=1, **BUSCA_NO_INTEIRO_TEOR)
+    _home, busca, selecionadas = respostas
+    dump(dest / "busca_no_inteiro_teor.html", busca.content)
+    dump(dest / "selecionadas_do_inteiro_teor.html", selecionadas.content)
 
 
 def capturar_ementa_individual() -> None:
