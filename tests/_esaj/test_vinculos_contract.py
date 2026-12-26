@@ -78,7 +78,7 @@ def test_principal_aponta_os_cumprimentos_sem_pedido_a_mais(tmp_path):
         ["0000586-95.2025.8.26.0346", "9M0002NDZ0000", date(2025, 7, 14)],
         ["0000788-72.2025.8.26.0346", "9M0002THU0000", date(2025, 9, 9)],
     ]
-    assert rotas_enviadas() == ["search.do", "open.do", "search.do"]
+    assert rotas_enviadas() == ["search.do", "search.do"]
     assert not list(tmp_path.rglob("*.html"))
 
 

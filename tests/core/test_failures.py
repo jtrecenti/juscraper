@@ -368,6 +368,24 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
     assert consultas[3].pecas is not consultas[4].pecas
 
 
+def test_consultar_em_lote_consulta_uma_vez_o_item_repetido(mocker):
+    """O CNJ repetido na entrada tem a linha dele sem novo pedido nem espera; o que falhou por conexão é refeito."""
+    pausas = relogio_do_intervalo(mocker)
+    motivos = {"a": None, "b": "conexao", "c": "nao_encontrado"}
+    consultados: list[str] = []
+
+    def consultar(cnj: str) -> _Consulta:
+        consultados.append(cnj)
+        return _Consulta(cnj, motivos[cnj], [])
+
+    consultas = consultar_em_lote(["a", "b", "c", "a", "b", "c"], LoteDeItens(consultar, _falha, sleep_time=1))
+
+    assert consultados == ["a", "b", "c", "b"]
+    assert [(c.html, c.motivo) for c in consultas] == [*motivos.items()] * 2
+    assert consultas[0].pecas is not consultas[3].pecas
+    assert pausas == [1, 1, 1]
+
+
 def test_consultar_em_lote_sem_pausa_depois_do_ultimo(mocker):
     pausas = relogio_do_intervalo(mocker)
     consultas = consultar_em_lote(["a", "b"], LoteDeItens(lambda cnj: _Consulta(cnj, None, []), _falha, sleep_time=1))

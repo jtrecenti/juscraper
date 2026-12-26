@@ -25,6 +25,7 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 | TJES `cjpg` | 250 | 12,5 MB em 3,6 s | `tamanho_pagina` |
 | TJRO `cjsg` | 100 | 4,5 MB em 11,6 s | não |
 | TJTO `cjsg` e `cjpg` | 100 | 1,9 MB em 3,8 s | não |
+| TRF1 e TRF3 `cpopg` e `cposg` (partes, movimentações e documentos) | 100 | 18 kB em 0,2 s, com 55 movimentações (26/12/2026) | não |
 | TRF3 `cjsg` | 50 | 2,7 MB em 1,1 s | `tamanho_pagina`: 10, 30 ou 50 (o máximo do formulário) |
 | TSE `cjsg` | 250 | 2,5 MB em 2,5 s | `tamanho_pagina`, até 250 (o máximo do formulário) |
 
