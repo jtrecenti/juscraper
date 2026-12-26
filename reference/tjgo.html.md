@@ -95,6 +95,11 @@ O portal só entrega os 10.000 primeiros resultados de uma busca (200
 páginas de 50). A coleta completa para neles, com `UserWarning`:
 divida a busca por `data_publicacao_*` para trazer os demais.
 
+Há meses quase sem decisões no portal: em 26/12/2026, “recurso”
+publicado em 2024 contava 3.645 em abril, 70 em março e nenhuma em
+junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
+compare com um termo muito comum antes de ler uma queda.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; aspas duplas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
@@ -335,7 +340,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=False`, e `0`, o padrão.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7ff4c97949a0>
+  - **func** = <function \_id_como_texto at 0x7f5328fac9a0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -343,7 +348,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 `0` todas, `1` cível, `2` criminal. Com `segundo_grau=False`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7ff4c97949a0>
+  - **func** = <function \_id_como_texto at 0x7f5328fac9a0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -351,7 +356,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7ff4c97949a0>
+  - **func** = <function \_id_como_texto at 0x7f5328fac9a0>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -364,7 +369,7 @@ Itens por página (`qtdeItensPagina`), até 50, o máximo do formulário.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7ff4c9794b80>
+  - **func** = <function \_reject_bool at 0x7f5328facb80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *property* codigo_da_instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
