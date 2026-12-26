@@ -206,7 +206,7 @@ def test_partes_e_movimentacoes_juntas_na_ordem_dos_pedidos(mocker):
 def test_processo_que_a_consulta_nao_mostra_sai_nao_encontrado(mocker):
     def sem_o_processo(cnjs, **_kwargs):
         saida = _pje(cnjs)
-        saida.loc[:, ["processo", "classe", "polo_ativo", "movimentacoes"]] = None
+        saida.loc[:, saida.columns != "id_cnj"] = None
         return saida
 
     _falsificar(mocker, "cpopg", {"trf5": sem_o_processo})
