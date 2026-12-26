@@ -7,6 +7,10 @@ Run from repo root::
 Só as decisões inteiras, sem corte, e os documentos do ``baixar_acordao``::
 
     python -m tests.fixtures.capture.tjba --inteiro-teor
+
+Só as listas de opções dos filtros::
+
+    python -m tests.fixtures.capture.tjba --listas
 """
 import logging
 import sys
@@ -15,7 +19,7 @@ import time
 import requests
 
 from juscraper.courts.tjba.acordao import INTEIRO_TEOR_URL
-from juscraper.courts.tjba.download import FILTER_QUERY, RELATORES_QUERY
+from juscraper.courts.tjba.download import CLASSES_QUERY, FILTER_QUERY, ORGAOS_QUERY, RELATORES_QUERY
 
 from ._util import dump, samples_dir_for, sessao_de_captura
 
@@ -55,9 +59,12 @@ def _capture(session: requests.Session, dest, payload: dict, filename: str) -> N
     logger.info("[tjba] wrote %s", filename)
 
 
-def capture_relatores(session: requests.Session, dest) -> None:
-    """A lista de relatores que ``relatores`` confere antes da busca (``findAllRelatores``): magistrados, que ficam."""
-    _capture(session, dest, {"query": RELATORES_QUERY}, "relatores.json")
+def capturar_listas(session: requests.Session, dest) -> None:
+    """As listas que o ``cjsg`` confere antes da busca; os relatores são magistrados, e os nomes ficam."""
+    listas = {"relatores": RELATORES_QUERY, "orgaos": ORGAOS_QUERY, "classes": CLASSES_QUERY}
+    for nome, consulta in listas.items():
+        _capture(session, dest, {"query": consulta}, f"{nome}.json")
+        time.sleep(1)
 
 
 #: Uma decisão de cada sistema de origem (``source``): arquivo -> número do processo (24/12/2026).
@@ -104,7 +111,7 @@ def main() -> None:
     _capture(session, dest, _payload("juscraper_probe_zero_hits_xyzqwe", 0), "no_results.json")
     # pageNumber 900 de uma busca com 65 páginas: além do total, dentro do teto de 10.000.
     _capture(session, dest, _payload("enfiteuse laudêmio", 900), "alem_do_total.json")
-    capture_relatores(session, dest)
+    capturar_listas(session, dest)
     capturar_inteiro_teor(session, dest)
 
 
@@ -112,5 +119,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if "--inteiro-teor" in sys.argv[1:]:
         capturar_inteiro_teor(sessao_de_captura(), samples_dir_for("tjba", "cjsg"))
+    elif "--listas" in sys.argv[1:]:
+        capturar_listas(sessao_de_captura(), samples_dir_for("tjba", "cjsg"))
     else:
         main()

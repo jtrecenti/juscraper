@@ -33,7 +33,7 @@ df = jus.cjsg("todos", "dano moral", data_julgamento_inicio="01/01/2025", pagina
 # data_julgamento_inicio (TJBA, TJMT, TJPI, TJRJ, TJGO).
 ```
 
-Com `"todos"`, o `cjsg` do TJGO e o do TSE abrem o Chrome da máquina, como na lista explícita, mas só no fim da busca (ver [Tribunais que abrem o Chrome](#tribunais-que-abrem-o-chrome)). Sem o extra `navegador` ou sem tela, os dois falham, e a falha sai no `ColetaParcialError` do fim, com os outros coletados. Uma busca sem `paginas` em todos os tribunais baixa todas as páginas de cada um e pode levar horas: comece com `paginas=1` e use `retomada=`.
+Com `"todos"`, o `cjsg` do TJGO e o do TSE abrem o Chrome da máquina, como na lista explícita, mas só no fim da busca (ver [Tribunais que abrem o Chrome](#tribunais-que-abrem-o-chrome)). Sem o Chrome (ou o Chromium, ou o Edge) instalado ou sem tela, os dois falham, e a falha sai no `ColetaParcialError` do fim, com os outros coletados. Uma busca sem `paginas` em todos os tribunais baixa todas as páginas de cada um e pode levar horas: comece com `paginas=1` e use `retomada=`.
 
 ## O que vem na tabela
 
@@ -158,7 +158,7 @@ Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas r
 
 ### Tribunais que abrem o Chrome
 
-O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra `navegador` e de tela (ver [Instalação](setup.md)). `jus.cjsg` fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.
+O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do Chrome (ou do Chromium, ou do Edge) instalado e de tela (ver [Instalação](setup.md)). `jus.cjsg` fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.
 
 ## Sentenças: `jus.cjpg`
 

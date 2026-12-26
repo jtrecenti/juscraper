@@ -11,10 +11,20 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError, PastaRecusadaError
-from juscraper.courts.tjba.download import RELATORES_QUERY
+from juscraper.courts.tjba.download import CLASSES_QUERY, ORGAOS_QUERY, RELATORES_QUERY
 from juscraper.courts.tjba.exceptions import AcordaosDoSajForaWarning
-from tests._helpers import corpo_json_enviado, gravar_meta_da_retomada, load_sample
+from tests._helpers import corpo_json_enviado, gravar_meta_da_retomada, load_sample, meta_da_retomada
 from tests.tjba._cjsg_contract import BASE, _payload
+
+_CONSULTAS = {"relatores": RELATORES_QUERY, "orgaos": ORGAOS_QUERY, "classes": CLASSES_QUERY}
+
+
+def _add_lista(nome: str) -> None:
+    """Uma das listas do portal que a busca confere antes, com a resposta gravada dele."""
+    responses.add(
+        responses.POST, BASE, body=load_sample("tjba", f"cjsg/{nome}.json"), content_type="application/json",
+        match=[json_params_matcher({"query": _CONSULTAS[nome]})],
+    )
 
 
 def _add_relatores(body: str | None = None) -> None:
@@ -54,6 +64,8 @@ def test_cjsg_all_filters_land_in_graphql_body(mocker):
         "tamanho_pagina": 5,
     }
     _add_relatores()
+    _add_lista("orgaos")
+    _add_lista("classes")
     responses.add(
         responses.POST,
         BASE,
@@ -215,6 +227,78 @@ def test_relatores_recusa_id_numerico(relatores):
     """O id numérico do relator não filtra; o schema o recusa em vez de devolver 0 resultados."""
     with pytest.raises(ValidationError, match="relatores"):
         jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores=relatores)
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("filtro", "lista", "valor", "no_portal"),
+    [
+        ("orgaos", "orgaos", [6], [6]),
+        ("orgaos", "orgaos", "6", [6]),
+        ("orgaos", "orgaos", 6, [6]),
+        # O portal repete o nome no 2º grau e nas turmas recursais.
+        ("orgaos", "orgaos", "Primeira  Câmara Cível", [6, 29]),
+        ("orgaos", "orgaos", ["QUARTA TURMA RECURSAL", 6], [2, 6]),
+        ("classe", "classes", ["198", "460"], [198, 460]),
+        ("classe", "classes", "apelacao", [198, 417]),
+    ],
+)
+def test_orgao_e_classe_pelo_id_ou_pelo_nome(mocker, filtro, lista, valor, no_portal):
+    """O GraphQL só entende o id; com o nome, respondia "Internal Server Error(s)" (26/12/2026)."""
+    mocker.patch("time.sleep")
+    _add_lista(lista)
+    _add_busca()
+
+    jus.scraper("tjba").cjsg("dano moral", paginas=1, **{filtro: valor})
+
+    assert len(responses.calls) == 2
+    enviado = corpo_json_enviado(responses.calls[1].request)["variables"]["decisaoFilter"]
+    assert sorted(enviado[lista]) == no_portal
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("filtro", "lista", "valor", "mensagem"),
+    [
+        ("orgaos", "orgaos", [6, 999999], "'999999' não está na lista de orgaos"),
+        ("orgaos", "orgaos", "primeira camara civel x", "6: PRIMEIRA CAMARA CÍVEL"),
+        ("classe", "classes", 999999, "'999999' não está na lista de classe"),
+        ("classe", "classes", "Recurso Inominada", "460: Recurso Inominado"),
+    ],
+)
+def test_orgao_ou_classe_fora_da_lista_levanta_antes_da_busca(mocker, filtro, lista, valor, mensagem):
+    """O id que não existe dava 0 resultados, sem erro (26/12/2026)."""
+    mocker.patch("time.sleep")
+    _add_lista(lista)
+
+    with pytest.raises(ValueError, match=mensagem):
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, **{filtro: valor})
+
+    assert len(responses.calls) == 1
+
+
+@pytest.mark.parametrize("filtro", ["orgaos", "classe"])
+@pytest.mark.parametrize("valor", [True, [True]])
+def test_orgao_e_classe_recusam_bool(filtro, valor):
+    """``True`` viraria o id 1."""
+    with pytest.raises(ValidationError, match=filtro):
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, **{filtro: valor})
+
+
+@responses.activate
+def test_pasta_comecada_com_os_ids_continua_sem_pedido(mocker, tmp_path):
+    """A pasta guarda os ids como o usuário os deu: a que já existia, com ``[6]``, é a mesma busca."""
+    mocker.patch("time.sleep")
+    _add_lista("orgaos")
+    _add_busca()
+    filtros: dict[str, Any] = {"paginas": 1, "orgaos": [6], "retomada": tmp_path / "coleta"}
+    jus.scraper("tjba").cjsg("dano moral", **filtros)
+    feitas = len(responses.calls)
+
+    jus.scraper("tjba").cjsg("dano moral", **filtros)
+
+    assert meta_da_retomada(tmp_path / "coleta", "identidade")["busca"]["orgaos"] == [6]
+    assert len(responses.calls) == feitas
 
 
 def _pedidos_da_lista() -> int:

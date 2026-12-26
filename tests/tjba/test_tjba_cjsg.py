@@ -99,6 +99,17 @@ class TestCJSGTJBA(CJSGComum):
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["classe_id"].astype(str)) == {"198"}
 
+    def test_filtro_classe_pelo_nome(self, scraper: TJBAScraper, brutos: list) -> None:
+        """"Apelação" são duas classes na lista do portal, a 198 e a 417; a busca traz só elas."""
+        com = scraper.cjsg_download(TERMO, paginas=1, classe="apelacao")
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        assert set(scraper.cjsg_parse(com)["classe_id"].astype(str)) <= {"198", "417"}
+
+    def test_orgao_fora_da_lista_levanta(self, scraper: TJBAScraper) -> None:
+        """O id que não existe dava 0 resultados, sem erro (26/12/2026)."""
+        with pytest.raises(ValueError, match="'999999' não está na lista de orgaos"):
+            scraper.cjsg(TERMO, orgaos=999999, paginas=1)
+
     def test_filtro_segundo_grau(self, scraper: TJBAScraper, brutos: list) -> None:
         """Sem o segundo grau, só as turmas recursais."""
         com = scraper.cjsg_download(TERMO, paginas=1, segundo_grau=False)

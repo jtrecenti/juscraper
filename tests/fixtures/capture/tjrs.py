@@ -13,6 +13,10 @@ covered by ``inteiro_teor_completo_*``, which keep ``documento_text`` whole.
 
 ``python -m tests.fixtures.capture.tjrs origens`` grava só ``turmas_recursais.json``
 e ``tribunal_de_alcada.json`` (:data:`_ORIGENS`).
+
+As listas de opções do formulário vão para ``lista_*.json``::
+
+    python -m tests.fixtures.capture.tjrs --listas
 """
 import json
 import logging
@@ -23,7 +27,7 @@ from urllib.parse import urlencode
 
 import requests
 
-from juscraper.courts.tjrs.download import BASE_URL, build_cjsg_inner_payload
+from juscraper.courts.tjrs.download import BASE_URL, LISTAS, build_cjsg_inner_payload
 from juscraper.courts.tjrs.parse import TJRSBuscaError, exigir_resultados
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
 
@@ -95,6 +99,16 @@ def _capture(
     logger.info("[tjrs] wrote %s", filename)
 
 
+def capturar_listas(session: requests.Session, dest) -> None:
+    """Grava ``lista_<metodo>_<id_tribunal>.json``, as listas do formulário que levam o nome ao código."""
+    for metodo, id_tribunal in dict.fromkeys(pedido for pedidos in LISTAS.values() for pedido in pedidos):
+        data = {"action": "consultas_solr_ajax", "metodo": metodo, "id_tribunal": id_tribunal}
+        response = session.post(BASE_URL, data=data, timeout=30)
+        response.raise_for_status()
+        dump(dest / f"lista_{metodo}_{id_tribunal}.json", _json(response.json()))
+        time.sleep(1)
+
+
 def main() -> None:
     """Capture cjsg JSON samples for TJRS."""
     dest = samples_dir_for("tjrs", "cjsg")
@@ -109,6 +123,7 @@ def main() -> None:
     capturar_textos_inteiros(session, dest)
     capturar_origens(session, dest)
     capture_erro_solr(session)
+    capturar_listas(session, dest)
 
 
 # Uma decisão por sistema e tipo, pelo número do processo e pelo ``cod_ementa``. Escolhidas à mão em 24/12/2026, entre
@@ -178,7 +193,9 @@ def capture_erro_solr(session: requests.Session) -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    if sys.argv[1:] == ["origens"]:
+    if "--listas" in sys.argv[1:]:
+        capturar_listas(requests.Session(), samples_dir_for("tjrs", "cjsg"))
+    elif sys.argv[1:] == ["origens"]:
         capturar_origens(requests.Session(), samples_dir_for("tjrs", "cjsg"))
     else:
         main()

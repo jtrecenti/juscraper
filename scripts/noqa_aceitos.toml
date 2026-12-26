@@ -83,11 +83,6 @@ codigo = "PLR0913"
 criterio = "Método público: os filtros nomeados são a assinatura da API."
 
 [[aceito]]
-arquivo = "src/juscraper/core/token_no_navegador.py"
-codigo = "PLC0415"
-criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."
-
-[[aceito]]
 arquivo = "src/juscraper/schemas/types.py"
 codigo = "TRY004"
 criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."

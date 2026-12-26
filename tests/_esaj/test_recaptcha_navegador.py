@@ -1,4 +1,4 @@
-"""O reCAPTCHA do ``cpopg`` do eSAJ (``_esaj/recaptcha.py``) no gerador comum, com um Playwright e um Chrome falsos.
+"""O reCAPTCHA do ``cpopg`` do eSAJ (``_esaj/recaptcha.py``) no gerador comum, com um Chrome falso.
 
 O Chrome é o de :mod:`juscraper.core.token_no_navegador`
 (``tests/core/test_token_no_navegador.py``); aqui ficam a página do TJMS e o
@@ -14,18 +14,18 @@ from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperada
 from juscraper.core.html import parse_html
 from juscraper.core.token_no_navegador import ChromeDoCaptcha, TokenDoCaptchaError
 from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
-from tests._chrome_falso import ErroDoPlaywrightFalso, montar_chrome
+from tests._chrome_falso import ErroNaPaginaFalsa, montar_chrome
 
 URL_CPOPG = "https://esaj.tjms.jus.br/cpopg5/"
 
 
 @pytest.fixture
-def chrome(mocker, monkeypatch):
+def chrome(request, mocker):
     # O ``uuidCaptcha`` vem antes do token; aqui só o token interessa.
     mocker.patch.object(RecaptchaDoCpopg, "_pedir_uuid", return_value="uuid")
 
     def montar(tokens):
-        return montar_chrome(mocker, monkeypatch, tokens)
+        return montar_chrome(request, mocker, tokens)
 
     return montar
 
@@ -60,7 +60,7 @@ def test_a_chave_do_site_sai_da_pagina_e_a_acao_e_a_do_formulario():
 
 def test_desafio_ou_prazo_esgotado_e_um_bloqueio_que_encerra_o_lote(chrome, mocker):
     """No lote, a falha do Chrome é :class:`TokenDoCaptchaError`, um bloqueio que encerra o lote."""
-    chrome([ErroDoPlaywrightFalso("prazo esgotado")])
+    chrome([ErroNaPaginaFalsa("prazo esgotado")])
 
     with pytest.raises(TokenDoCaptchaError, match="reCAPTCHA do TJMS") as erro:
         jus.scraper("tjms")._captcha_do_cpopg().campos(mocker.Mock())  # noqa: SLF001 - o CAPTCHA do lote

@@ -19,7 +19,7 @@ class TJMSScraper(  # pylint: disable=too-many-ancestors
     temporário, só para gerar os tokens; a janela fica aberta para as chamadas
     seguintes e fecha com ``close()``, na saída de ``with jus.scraper("tjms")
     as tjms:`` ou no fim do processo. Os processos vêm por pedidos HTTP
-    comuns. Precisa do extra ``juscraper[navegador]`` e de um computador com
+    comuns. Precisa de um desses navegadores instalado e de um computador com
     tela. Ver :mod:`juscraper.courts._esaj.recaptcha`.
     O PDF da sentença sai de ``baixar_sentenca``.
 

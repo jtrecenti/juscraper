@@ -16,10 +16,10 @@ BASE = "https://esaj.tjsp.jus.br/cjsg"
 
 _EMENTA = "responsabilidade"
 _NUMERO_RECURSO = "1507541-25.2025.8.26.0425"
-_CLASSE = "cls-value"
-_ASSUNTO = "subj-value"
+_CLASSE = "9001"
+_ASSUNTO = "9002"
 _COMARCAS = ["94", "1"]  # Brodowski e Adamantina (#1098): ids reais, de listar_varas()
-_ORGAO = "og-value"
+_ORGAO = "0-9003"
 _RELATORES = ["14563", "10145"]  # ids reais, de listar_relatores() (17/12/2026)
 _JUIZ_PROLATOR = "16575"  # id real, de listar_juizes_prolatores() (17/12/2026)
 _DATA_INI = "01/01/2024"
