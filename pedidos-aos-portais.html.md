@@ -14,19 +14,20 @@ A economia não vale tudo. O raspador não abre pedidos em paralelo, não encurt
 
 Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que funcionou com folga nas medições. As de baixo são de 25/12/2026, uma por portal, com uma conexão residencial; em outra conexão, os tempos mudam.
 
-| Método                            |   Resultados por página | Tamanho e tempo da resposta     | Dá para mudar?                                          |
-|-----------------------------------|-------------------------|---------------------------------|---------------------------------------------------------|
-| ComunicaCNJ `listar_comunicacoes` |                       1 | 19,5 MB em 4,2 s                | `itens_por_pagina`, de 5 a 1.000                        |
-| STM `cjsg`                        |                     200 | 3 MB em 4,7 s                   | não                                                     |
-| STM `listar_sessoes`              |                       1 | todas as 308 sessões num pedido | não                                                     |
-| TJBA `cjsg`                       |                     250 | 11 MB em 23 s                   | `tamanho_pagina`                                        |
-| TJDFT `cjsg`                      |                      40 | 1,6 MB em 0,7 s                 | `tamanho_pagina`, até 40 (o máximo do portal)           |
-| TJES `cjsg`                       |                     250 | 18,5 MB em 2,3 s                | `tamanho_pagina`                                        |
-| TJES `cjpg`                       |                     250 | 12,5 MB em 3,6 s                | `tamanho_pagina`                                        |
-| TJRO `cjsg`                       |                     100 | 4,5 MB em 11,6 s                | não                                                     |
-| TJTO `cjsg` e `cjpg`              |                     100 | 1,9 MB em 3,8 s                 | não                                                     |
-| TRF3 `cjsg`                       |                      50 | 2,7 MB em 1,1 s                 | `tamanho_pagina`: 10, 30 ou 50 (o máximo do formulário) |
-| TSE `cjsg`                        |                     250 | 2,5 MB em 2,5 s                 | `tamanho_pagina`, até 250 (o máximo do formulário)      |
+| Método                                                             |   Resultados por página | Tamanho e tempo da resposta                       | Dá para mudar?                                          |
+|--------------------------------------------------------------------|-------------------------|---------------------------------------------------|---------------------------------------------------------|
+| ComunicaCNJ `listar_comunicacoes`                                  |                       1 | 19,5 MB em 4,2 s                                  | `itens_por_pagina`, de 5 a 1.000                        |
+| STM `cjsg`                                                         |                     200 | 3 MB em 4,7 s                                     | não                                                     |
+| STM `listar_sessoes`                                               |                       1 | todas as 308 sessões num pedido                   | não                                                     |
+| TJBA `cjsg`                                                        |                     250 | 11 MB em 23 s                                     | `tamanho_pagina`                                        |
+| TJDFT `cjsg`                                                       |                      40 | 1,6 MB em 0,7 s                                   | `tamanho_pagina`, até 40 (o máximo do portal)           |
+| TJES `cjsg`                                                        |                     250 | 18,5 MB em 2,3 s                                  | `tamanho_pagina`                                        |
+| TJES `cjpg`                                                        |                     250 | 12,5 MB em 3,6 s                                  | `tamanho_pagina`                                        |
+| TJRO `cjsg`                                                        |                     100 | 4,5 MB em 11,6 s                                  | não                                                     |
+| TJTO `cjsg` e `cjpg`                                               |                     100 | 1,9 MB em 3,8 s                                   | não                                                     |
+| TRF1 e TRF3 `cpopg` e `cposg` (partes, movimentações e documentos) |                     100 | 18 kB em 0,2 s, com 55 movimentações (26/12/2026) | não                                                     |
+| TRF3 `cjsg`                                                        |                      50 | 2,7 MB em 1,1 s                                   | `tamanho_pagina`: 10, 30 ou 50 (o máximo do formulário) |
+| TSE `cjsg`                                                         |                     250 | 2,5 MB em 2,5 s                                   | `tamanho_pagina`, até 250 (o máximo do formulário)      |
 
 Se a sua conexão for lenta e a página não chegar a tempo, aumente o prazo com `politica` (por exemplo, `jus.scraper("tjes", politica={"cjsg": {"timeout": 180}})`) ou, onde dá, peça páginas menores.
 

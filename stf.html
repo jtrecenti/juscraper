@@ -592,8 +592,8 @@ divide 10.000.</p>
 <h2>O que as conferências garantem<a class="headerlink" href="#o-que-as-conferencias-garantem" title="Link para este cabeçalho">¶</a></h2>
 <p>Toda janela exige três coisas: um total exato (<code class="docutils literal notranslate"><span class="pre">relation=&quot;eq&quot;</span></code>), o número
 esperado de linhas recebidas e documentos com identidade única <code class="docutils literal notranslate"><span class="pre">(base,</span> <span class="pre">id)</span></code>. O
-número do processo não identifica o documento. O raspador compara as contagens
-antes e depois de cada janela e confere o total de cada janela dividida contra
+número do processo não identifica o documento. O raspador compara o total que
+vem em cada página com o da primeira, sem pedidos só de contagem, e confere o total de cada janela dividida contra
 as filhas concluídas. Ele recusa identificadores que faltam ou se repetem,
 contagens que não batem e páginas incompletas.</p>
 <p>A coleta integral (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) ordena só pelo campo <code class="docutils literal notranslate"><span class="pre">id</span></code>, um campo de
