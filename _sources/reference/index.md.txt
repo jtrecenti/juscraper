@@ -20,6 +20,20 @@ Se você está começando, prefira a [página de cada tribunal](../tribunais.md)
 .. autofunction:: juscraper.cjpg
 ```
 
+## Processos de vários tribunais
+
+```{eval-rst}
+.. autofunction:: juscraper.cpopg
+```
+
+```{eval-rst}
+.. autofunction:: juscraper.cposg
+```
+
+```{eval-rst}
+.. autofunction:: juscraper.vinculos
+```
+
 ## Raspadores de tribunais
 
 - [STF](stf.md): `STFScraper`

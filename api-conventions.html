@@ -371,6 +371,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="varios-tribunais.html">Buscar em vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="vinculos.html">Achar os recursos e cumprimentos de sentença de um processo</a></li>
 <li class="toctree-l1"><a class="reference internal" href="filtros.html">Filtros</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -2871,7 +2872,8 @@ número de processo e os downloads de documentos também aceitam
 <ul class="simple">
 <li><p>o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJSP, TJPE, TRF1, TRF3, TRF5, TRF6, JusBR e PDPJ;</p></li>
 <li><p>o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP, TJMG, TRF1 e TRF3;</p></li>
-<li><p>o <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do TJMG e do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS);</p></li>
+<li><p>o <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do TJMG, TJPE, TRF1, TRF3, TRF5, TRF6 e do eSAJ (TJSP, TJAC,
+TJAL, TJAM, TJCE e TJMS);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">documentos</span></code>, <code class="docutils literal notranslate"><span class="pre">movimentos</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code> e <code class="docutils literal notranslate"><span class="pre">existe</span></code> do PDPJ;</p></li>
 <li><p>no eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> (TJSP, TJMS, TJCE),
 <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> (TJSP, TJAC, TJAL, TJAM) e
@@ -3415,7 +3417,7 @@ continua; o traceback (o rastro do erro) fica no log.</p></li>
 <td><p>A linha de entrada não tem um valor utilizável (CNJ, data, código), e nada foi pedido; ou a própria fonte recusou o formato do valor (o id de documento, no <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> do JusBR e do PDPJ).</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sem_consulta</span></code></p></td>
-<td><p>O tribunal do número não tem a consulta no juscraper (<code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code>); nada foi pedido.</p></td>
+<td><p>O tribunal do número não tem a consulta no juscraper (<code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.vinculos</span></code>); nada foi pedido.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">http_&lt;status&gt;</span></code></p></td>
 <td><p>O pedido falhou com esse status HTTP.</p></td>

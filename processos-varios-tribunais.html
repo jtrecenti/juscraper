@@ -11,7 +11,7 @@
 <meta name="description" content="jus.cpopg e jus.cposg recebem uma lista de números CNJ, de tribunais quaisquer, e consultam cada um no tribunal dele, numa chamada só: O tribunal sai do próprio número: em NNNNNNN-DD.AAAA.J.TR.OOOO..." />
 
 <link rel="alternate" type="text/markdown" href="processos-varios-tribunais.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="Filtros" href="filtros.html"><link rel="prev" title="Buscar em vários tribunais" href="varios-tribunais.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="Achar os recursos e cumprimentos de sentença de um processo" href="vinculos.html"><link rel="prev" title="Buscar em vários tribunais" href="varios-tribunais.html">
         <link rel="canonical" href="https://jtrecenti.github.io/juscraper/processos-varios-tribunais.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
@@ -371,6 +371,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="varios-tribunais.html">Buscar em vários tribunais</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Consultar processos de vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="vinculos.html">Achar os recursos e cumprimentos de sentença de um processo</a></li>
 <li class="toctree-l1"><a class="reference internal" href="filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -498,6 +499,7 @@
 <p>O número de outro tribunal não é pedido: ele aparece na tabela <code class="docutils literal notranslate"><span class="pre">processos</span></code> com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> igual a <code class="docutils literal notranslate"><span class="pre">sem_consulta</span></code>, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> diz quantos números de cada tribunal ficaram sem consulta e por quê. É o caso dos tribunais sem raspador no juscraper (os TRTs, os TREs, o TRF2 e o TRF4, entre outros) e dos que têm raspador mas não a consulta (no <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, o TJRS e o TJBA, por exemplo). O número inválido (letras, tamanho errado, célula vazia, segmento e tribunal que não existem) sai com <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, também sem pedido.</p>
 <p>O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> não os usa. Para eles, veja <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;jusbr&quot;)</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;pdpj&quot;)</span></code>.</p>
 <p>No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>. Pelo número não dá para saber se o processo está no eproc.</p>
+<p>Para os recursos e cumprimentos de sentença ligados a cada número, use <a class="reference internal" href="vinculos.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">jus.vinculos</span></code></span></a>.</p>
 </section>
 <section id="o-que-vem">
 <h2>O que vem<a class="headerlink" href="#o-que-vem" title="Link para este cabeçalho">¶</a></h2>
@@ -600,12 +602,12 @@
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="filtros.html">
+          <a class="next-page" href="vinculos.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Filtros</div>
+                <div class="title">Achar os recursos e cumprimentos de sentença de um processo</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

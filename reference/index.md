@@ -248,6 +248,165 @@ primeiro pedido, como em [`cjsg()`](#juscraper.cjsg).
 >>> df = jus.cjpg("todos", "dano moral", paginas=1)
 ```
 
+## Processos de vários tribunais
+
+### juscraper.cpopg(processos, `*`, retomada=None, download_pecas=False, diretorio=None)
+
+Consulta processos de primeiro grau de vários tribunais, cada um no tribunal do número.
+
+O tribunal sai do próprio número CNJ (segmento e tribunal, `J.TR`):
+cada número vai ao `cpopg` do raspador desse tribunal, um tribunal por
+vez, na ordem em que aparece, e as saídas, que têm formas diferentes em
+cada portal, viram as mesmas tabelas. Veja a página
+[Consultar processos de vários tribunais](../processos-varios-tribunais.html).
+
+Têm `cpopg` o TJAC, o TJAL, o TJAM, o TJCE, o TJMS e o TJSP (eSAJ), o
+TJPE e o TRF5 (consulta pública do PJe), o TRF1 e o TRF3 (API do PJe) e o
+TRF6 (eproc). O número de outro tribunal, e o inválido, não é pedido:
+sai em `processos` com `motivo_falha` `sem_consulta` ou
+`entrada_invalida`, e um `UserWarning` os lista. No TJSP, a consulta é
+a do eSAJ: o processo que corre no eproc sai `nao_encontrado`.
+
+* **Parâmetros:**
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Iterable* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
+    DataFrame), de tribunais quaisquer, com ou sem máscara.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Pasta da coleta retomável. Cada tribunal grava na subpasta
+    com a sigla dele (`<retomada>/tjsp`); repetida a mesma chamada
+    com a mesma pasta, cada tribunal consulta só o que falta.
+  * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Baixa também as peças de cada processo, onde o
+    raspador do tribunal oferece. Exige `diretorio`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Onde gravar as peças, numa subpasta com a sigla de cada
+    tribunal (`<diretorio>/trf1`). Só com `download_pecas=True`.
+* **Retorna:**
+  Dicionário de tabelas, ligadas por `tribunal`, `id_cnj` (o número
+  : pedido, com máscara), `processo` (o número que o tribunal
+    devolveu) e `pagina` (1, 2… entre as páginas que o número
+    trouxe: o eSAJ traz uma por processo e incidente do mesmo
+    número). `processos` tem os números pedidos, e só eles, uma
+    linha por página, com `tribunal`, `id_cnj`, `processo`,
+    `pagina`, `motivo_falha` (`None` no processo lido), `classe`,
+    `assunto`, `orgao_julgador` e `data_distribuicao` na frente,
+    seguidas das demais colunas de cada tribunal. `partes` tem uma
+    linha por parte, com `polo`, `tipo`, `nome`, `documento` e
+    `advogados` (lista de `{"nome", "oab"}`); `movimentacoes`,
+    uma por movimentação, com `data`, `data_hora`, `movimento`
+    (o andamento) e `observacao` (o complemento). As listas que só
+    parte dos tribunais tem viram tabelas com o nome delas
+    (`documentos`, `audiencias`, `incidentes`, as `pecas`…).
+* **Levanta:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: `download_pecas` sem
+        `diretorio` (ou o contrário), ou `download_pecas` com número
+        de tribunal cujo `cpopg` não baixa peças (o TRF6).
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `processos` não é texto nem coleção de textos.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Algum tribunal falhou. Os demais são consultados
+        mesmo assim; `.resultado` traz o dicionário de tabelas, com os
+        números do tribunal que falhou em `processos`, com o motivo, e
+        `.falhas` traz o erro de cada tribunal, com a sigla numa nota.
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), pd.DataFrame]
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> res = jus.cpopg(["1000149-71.2024.8.26.0346", "0800123-45.2023.4.05.8300"])
+>>> res["processos"][["tribunal", "processo", "classe", "motivo_falha"]]
+```
+
+### juscraper.cposg(processos, `*`, retomada=None, download_pecas=False, diretorio=None)
+
+Consulta processos de segundo grau de vários tribunais, cada um no tribunal do número.
+
+Como [`cpopg()`](#juscraper.cpopg), com o `cposg` de cada raspador: o do TJSP, o do
+TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
+todos os recursos dele, uma página de `processos` por recurso, com o
+número do recurso em `processo`.
+
+* **Parâmetros:**
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Iterable* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
+    DataFrame), de tribunais quaisquer, com ou sem máscara.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Pasta da coleta retomável. Cada tribunal grava na subpasta
+    com a sigla dele (`<retomada>/tjsp`); repetida a mesma chamada
+    com a mesma pasta, cada tribunal consulta só o que falta.
+  * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Baixa também as peças de cada processo, onde o
+    raspador do tribunal oferece. Exige `diretorio`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Onde gravar as peças, numa subpasta com a sigla de cada
+    tribunal (`<diretorio>/trf1`). Só com `download_pecas=True`.
+* **Retorna:**
+  As tabelas de [`cpopg()`](#juscraper.cpopg). Do `cposg` do TJSP vêm também
+  : `decisoes`, `composicao`, `primeira_inst` e `historico`.
+* **Levanta:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: `download_pecas` sem
+        `diretorio` (ou o contrário), ou `download_pecas` com número
+        do TJSP ou do TJMG, cujo `cposg` não baixa peças.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `processos` não é texto nem coleção de textos.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Algum tribunal falhou; como em [`cpopg()`](#juscraper.cpopg).
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), pd.DataFrame]
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> res = jus.cposg(["0022175-24.2003.8.26.0344", "5000344-57.2025.8.13.0461"])
+>>> res["partes"]
+```
+
+### juscraper.vinculos(processos, `*`, retomada=None)
+
+Lista os recursos, cumprimentos de sentença e outros processos ligados a cada número, de vários tribunais.
+
+Cada número vai ao `vinculos` do raspador do tribunal dele, que sai do
+próprio número, como em [`cpopg()`](#juscraper.cpopg), um tribunal por vez, e as tabelas,
+que têm as mesmas colunas em todos, viram uma só. O que cada portal
+mostra, e o que fica de fora, está na página
+[Processos ligados](../vinculos.html).
+
+Têm `vinculos` o TJAC, o TJAL, o TJAM, o TJCE, o TJMS e o TJSP (eSAJ), o
+TJMG, o TJPE, o TRF1, o TRF3 e o TRF5 (PJe) e o TRF6 (eproc). O número de
+outro tribunal, e o inválido, não é pedido: sai com `motivo_falha`
+`sem_consulta` ou `entrada_invalida`, e um `UserWarning` os lista.
+
+A busca segue um nível só: para ver os embargos de um agravo, chame de
+novo com o número do agravo. O cumprimento de sentença nos mesmos autos
+não aparece, porque o número do processo não muda.
+
+* **Parâmetros:**
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Iterable* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
+    DataFrame), de tribunais quaisquer, com ou sem máscara.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Pasta da coleta retomável. Cada tribunal grava na subpasta
+    com a sigla dele (`<retomada>/tjsp`); repetida a mesma chamada
+    com a mesma pasta, cada tribunal consulta só o que falta. Não use
+    a pasta de [`cpopg()`](#juscraper.cpopg) nem de [`cposg()`](#juscraper.cposg).
+* **Retorna:**
+  Uma linha por vínculo ou, sem nenhum, uma por fonte consultada, na
+  : ordem dos pedidos: todo número pedido aparece. As colunas são
+    `id_cnj` (o número pedido, com máscara), `tribunal`, `fonte`
+    (`cpopg` ou `cposg`), `situacao` (`vinculado`,
+    `sem_vinculo`, que só diz que aquela fonte declara não haver, ou
+    `nao_informado`), `sentido` (o que o outro processo é:
+    `derivado`, `principal` ou `relacionado`), `tipo`
+    (`cumprimento`, `recurso` ou `outro`),
+    `processo_vinculado`, `id_vinculado`, `classe`, `relacao`,
+    `data` e `motivo_falha`. `fonte` fica vazia no número que
+    não chegou a ser consultado, e `tribunal`, no inválido.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `processos` não é texto nem coleção de textos.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Algum tribunal falhou. Os demais são consultados
+        mesmo assim; `.resultado` traz a tabela, com os números do
+        tribunal que falhou como `nao_informado`, com o motivo, e
+        `.falhas` traz o erro de cada tribunal, com a sigla numa nota.
+* **Tipo de retorno:**
+  pd.DataFrame
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> df = jus.vinculos(["1000149-71.2024.8.26.0346", "1008828-35.2021.4.01.3502"])
+>>> df[["id_cnj", "tribunal", "fonte", "situacao", "sentido", "tipo", "processo_vinculado"]]
+```
+
 ## Raspadores de tribunais
 
 - [STF](stf.md): `STFScraper`

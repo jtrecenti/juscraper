@@ -371,6 +371,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../varios-tribunais.html">Buscar em vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../vinculos.html">Achar os recursos e cumprimentos de sentença de um processo</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -740,6 +741,196 @@ TJTO.</p>
 </dd></dl>
 
 </section>
+<section id="processos-de-varios-tribunais">
+<h2>Processos de vários tribunais<a class="headerlink" href="#processos-de-varios-tribunais" title="Link para este cabeçalho">¶</a></h2>
+<dl class="py function">
+<dt class="sig sig-object py" id="juscraper.cpopg">
+<span class="sig-prename descclassname"><span class="pre">juscraper.</span></span><span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_pecas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.cpopg" title="Link para esta definição">¶</a></dt>
+<dd><p>Consulta processos de primeiro grau de vários tribunais, cada um no tribunal do número.</p>
+<p>O tribunal sai do próprio número CNJ (segmento e tribunal, <code class="docutils literal notranslate"><span class="pre">J.TR</span></code>):
+cada número vai ao <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do raspador desse tribunal, um tribunal por
+vez, na ordem em que aparece, e as saídas, que têm formas diferentes em
+cada portal, viram as mesmas tabelas. Veja a página
+<a class="reference external" href="../processos-varios-tribunais.html">Consultar processos de vários tribunais</a>.</p>
+<p>Têm <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> o TJAC, o TJAL, o TJAM, o TJCE, o TJMS e o TJSP (eSAJ), o
+TJPE e o TRF5 (consulta pública do PJe), o TRF1 e o TRF3 (API do PJe) e o
+TRF6 (eproc). O número de outro tribunal, e o inválido, não é pedido:
+sai em <code class="docutils literal notranslate"><span class="pre">processos</span></code> com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">sem_consulta</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> os lista. No TJSP, a consulta é
+a do eSAJ: o processo que corre no eproc sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>processos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
+DataFrame), de tribunais quaisquer, com ou sem máscara.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em> | </em><em>None</em>) – Pasta da coleta retomável. Cada tribunal grava na subpasta
+com a sigla dele (<code class="docutils literal notranslate"><span class="pre">&lt;retomada&gt;/tjsp</span></code>); repetida a mesma chamada
+com a mesma pasta, cada tribunal consulta só o que falta.</p></li>
+<li><p><strong>download_pecas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><em>bool</em></a>) – Baixa também as peças de cada processo, onde o
+raspador do tribunal oferece. Exige <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em> | </em><em>None</em>) – Onde gravar as peças, numa subpasta com a sigla de cada
+tribunal (<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/trf1</span></code>). Só com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Dicionário de tabelas, ligadas por <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> (o número</dt><dd><p>pedido, com máscara), <code class="docutils literal notranslate"><span class="pre">processo</span></code> (o número que o tribunal
+devolveu) e <code class="docutils literal notranslate"><span class="pre">pagina</span></code> (1, 2… entre as páginas que o número
+trouxe: o eSAJ traz uma por processo e incidente do mesmo
+número). <code class="docutils literal notranslate"><span class="pre">processos</span></code> tem os números pedidos, e só eles, uma
+linha por página, com <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, <code class="docutils literal notranslate"><span class="pre">processo</span></code>,
+<code class="docutils literal notranslate"><span class="pre">pagina</span></code>, <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> no processo lido), <code class="docutils literal notranslate"><span class="pre">classe</span></code>,
+<code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code> na frente,
+seguidas das demais colunas de cada tribunal. <code class="docutils literal notranslate"><span class="pre">partes</span></code> tem uma
+linha por parte, com <code class="docutils literal notranslate"><span class="pre">polo</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, <code class="docutils literal notranslate"><span class="pre">nome</span></code>, <code class="docutils literal notranslate"><span class="pre">documento</span></code> e
+<code class="docutils literal notranslate"><span class="pre">advogados</span></code> (lista de <code class="docutils literal notranslate"><span class="pre">{&quot;nome&quot;,</span> <span class="pre">&quot;oab&quot;}</span></code>); <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>,
+uma por movimentação, com <code class="docutils literal notranslate"><span class="pre">data</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora</span></code>, <code class="docutils literal notranslate"><span class="pre">movimento</span></code>
+(o andamento) e <code class="docutils literal notranslate"><span class="pre">observacao</span></code> (o complemento). As listas que só
+parte dos tribunais tem viram tabelas com o nome delas
+(<code class="docutils literal notranslate"><span class="pre">documentos</span></code>, <code class="docutils literal notranslate"><span class="pre">audiencias</span></code>, <code class="docutils literal notranslate"><span class="pre">incidentes</span></code>, as <code class="docutils literal notranslate"><span class="pre">pecas</span></code>…).</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Antes de qualquer pedido: <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code> sem
+    <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> (ou o contrário), ou <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code> com número
+    de tribunal cujo <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> não baixa peças (o TRF6).</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">processos</span></code> não é texto nem coleção de textos.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Algum tribunal falhou. Os demais são consultados
+    mesmo assim; <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> traz o dicionário de tabelas, com os
+    números do tribunal que falhou em <code class="docutils literal notranslate"><span class="pre">processos</span></code>, com o motivo, e
+    <code class="docutils literal notranslate"><span class="pre">.falhas</span></code> traz o erro de cada tribunal, com a sigla numa nota.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)">dict</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a>, pd.DataFrame]</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">res</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cpopg</span><span class="p">([</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">,</span> <span class="s2">"0800123-45.2023.4.05.8300"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">res</span><span class="p">[</span><span class="s2">"processos"</span><span class="p">][[</span><span class="s2">"tribunal"</span><span class="p">,</span> <span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"motivo_falha"</span><span class="p">]]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="juscraper.cposg">
+<span class="sig-prename descclassname"><span class="pre">juscraper.</span></span><span class="sig-name descname"><span class="pre">cposg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_pecas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.cposg" title="Link para esta definição">¶</a></dt>
+<dd><p>Consulta processos de segundo grau de vários tribunais, cada um no tribunal do número.</p>
+<p>Como <a class="reference internal" href="#juscraper.cpopg" title="juscraper.cpopg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, com o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> de cada raspador: o do TJSP, o do
+TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
+todos os recursos dele, uma página de <code class="docutils literal notranslate"><span class="pre">processos</span></code> por recurso, com o
+número do recurso em <code class="docutils literal notranslate"><span class="pre">processo</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>processos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
+DataFrame), de tribunais quaisquer, com ou sem máscara.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em> | </em><em>None</em>) – Pasta da coleta retomável. Cada tribunal grava na subpasta
+com a sigla dele (<code class="docutils literal notranslate"><span class="pre">&lt;retomada&gt;/tjsp</span></code>); repetida a mesma chamada
+com a mesma pasta, cada tribunal consulta só o que falta.</p></li>
+<li><p><strong>download_pecas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><em>bool</em></a>) – Baixa também as peças de cada processo, onde o
+raspador do tribunal oferece. Exige <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em> | </em><em>None</em>) – Onde gravar as peças, numa subpasta com a sigla de cada
+tribunal (<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/trf1</span></code>). Só com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>As tabelas de <a class="reference internal" href="#juscraper.cpopg" title="juscraper.cpopg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cpopg()</span></code></a>. Do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP vêm também</dt><dd><p><code class="docutils literal notranslate"><span class="pre">decisoes</span></code>, <code class="docutils literal notranslate"><span class="pre">composicao</span></code>, <code class="docutils literal notranslate"><span class="pre">primeira_inst</span></code> e <code class="docutils literal notranslate"><span class="pre">historico</span></code>.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Antes de qualquer pedido: <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code> sem
+    <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> (ou o contrário), ou <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code> com número
+    do TJSP ou do TJMG, cujo <code class="docutils literal notranslate"><span class="pre">cposg</span></code> não baixa peças.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">processos</span></code> não é texto nem coleção de textos.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Algum tribunal falhou; como em <a class="reference internal" href="#juscraper.cpopg" title="juscraper.cpopg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cpopg()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)">dict</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a>, pd.DataFrame]</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">res</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cposg</span><span class="p">([</span><span class="s2">"0022175-24.2003.8.26.0344"</span><span class="p">,</span> <span class="s2">"5000344-57.2025.8.13.0461"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">res</span><span class="p">[</span><span class="s2">"partes"</span><span class="p">]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="juscraper.vinculos">
+<span class="sig-prename descclassname"><span class="pre">juscraper.</span></span><span class="sig-name descname"><span class="pre">vinculos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.vinculos" title="Link para esta definição">¶</a></dt>
+<dd><p>Lista os recursos, cumprimentos de sentença e outros processos ligados a cada número, de vários tribunais.</p>
+<p>Cada número vai ao <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do raspador do tribunal dele, que sai do
+próprio número, como em <a class="reference internal" href="#juscraper.cpopg" title="juscraper.cpopg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, um tribunal por vez, e as tabelas,
+que têm as mesmas colunas em todos, viram uma só. O que cada portal
+mostra, e o que fica de fora, está na página
+<a class="reference external" href="../vinculos.html">Processos ligados</a>.</p>
+<p>Têm <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> o TJAC, o TJAL, o TJAM, o TJCE, o TJMS e o TJSP (eSAJ), o
+TJMG, o TJPE, o TRF1, o TRF3 e o TRF5 (PJe) e o TRF6 (eproc). O número de
+outro tribunal, e o inválido, não é pedido: sai com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>
+<code class="docutils literal notranslate"><span class="pre">sem_consulta</span></code> ou <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> os lista.</p>
+<p>A busca segue um nível só: para ver os embargos de um agravo, chame de
+novo com o número do agravo. O cumprimento de sentença nos mesmos autos
+não aparece, porque o número do processo não muda.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>processos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Iterable</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
+DataFrame), de tribunais quaisquer, com ou sem máscara.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em> | </em><em>None</em>) – Pasta da coleta retomável. Cada tribunal grava na subpasta
+com a sigla dele (<code class="docutils literal notranslate"><span class="pre">&lt;retomada&gt;/tjsp</span></code>); repetida a mesma chamada
+com a mesma pasta, cada tribunal consulta só o que falta. Não use
+a pasta de <a class="reference internal" href="#juscraper.cpopg" title="juscraper.cpopg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cpopg()</span></code></a> nem de <a class="reference internal" href="#juscraper.cposg" title="juscraper.cposg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cposg()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por vínculo ou, sem nenhum, uma por fonte consultada, na</dt><dd><p>ordem dos pedidos: todo número pedido aparece. As colunas são
+<code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> (o número pedido, com máscara), <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, <code class="docutils literal notranslate"><span class="pre">fonte</span></code>
+(<code class="docutils literal notranslate"><span class="pre">cpopg</span></code> ou <code class="docutils literal notranslate"><span class="pre">cposg</span></code>), <code class="docutils literal notranslate"><span class="pre">situacao</span></code> (<code class="docutils literal notranslate"><span class="pre">vinculado</span></code>,
+<code class="docutils literal notranslate"><span class="pre">sem_vinculo</span></code>, que só diz que aquela fonte declara não haver, ou
+<code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>), <code class="docutils literal notranslate"><span class="pre">sentido</span></code> (o que o outro processo é:
+<code class="docutils literal notranslate"><span class="pre">derivado</span></code>, <code class="docutils literal notranslate"><span class="pre">principal</span></code> ou <code class="docutils literal notranslate"><span class="pre">relacionado</span></code>), <code class="docutils literal notranslate"><span class="pre">tipo</span></code>
+(<code class="docutils literal notranslate"><span class="pre">cumprimento</span></code>, <code class="docutils literal notranslate"><span class="pre">recurso</span></code> ou <code class="docutils literal notranslate"><span class="pre">outro</span></code>),
+<code class="docutils literal notranslate"><span class="pre">processo_vinculado</span></code>, <code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relacao</span></code>,
+<code class="docutils literal notranslate"><span class="pre">data</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. <code class="docutils literal notranslate"><span class="pre">fonte</span></code> fica vazia no número que
+não chegou a ser consultado, e <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, no inválido.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">processos</span></code> não é texto nem coleção de textos.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Algum tribunal falhou. Os demais são consultados
+    mesmo assim; <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> traz a tabela, com os números do
+    tribunal que falhou como <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>, com o motivo, e
+    <code class="docutils literal notranslate"><span class="pre">.falhas</span></code> traz o erro de cada tribunal, com a sigla numa nota.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>pd.DataFrame</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">vinculos</span><span class="p">([</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">,</span> <span class="s2">"1008828-35.2021.4.01.3502"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span><span class="p">[[</span><span class="s2">"id_cnj"</span><span class="p">,</span> <span class="s2">"tribunal"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">,</span> <span class="s2">"situacao"</span><span class="p">,</span> <span class="s2">"sentido"</span><span class="p">,</span> <span class="s2">"tipo"</span><span class="p">,</span> <span class="s2">"processo_vinculado"</span><span class="p">]]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
 <section id="raspadores-de-tribunais">
 <h2>Raspadores de tribunais<a class="headerlink" href="#raspadores-de-tribunais" title="Link para este cabeçalho">¶</a></h2>
 <ul class="simple">
@@ -862,6 +1053,12 @@ TJTO.</p>
 <li><a class="reference internal" href="#busca-em-varios-tribunais">Busca em vários tribunais</a><ul>
 <li><a class="reference internal" href="#juscraper.cjsg"><code class="docutils literal notranslate"><span class="pre">cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.cjpg"><code class="docutils literal notranslate"><span class="pre">cjpg()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#processos-de-varios-tribunais">Processos de vários tribunais</a><ul>
+<li><a class="reference internal" href="#juscraper.cpopg"><code class="docutils literal notranslate"><span class="pre">cpopg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.cposg"><code class="docutils literal notranslate"><span class="pre">cposg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.vinculos"><code class="docutils literal notranslate"><span class="pre">vinculos()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#raspadores-de-tribunais">Raspadores de tribunais</a></li>
