@@ -651,11 +651,14 @@ que toda linha traz.</p>
 <dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.download_documents">
 <span class="sig-name descname"><span class="pre">download_documents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_docs_per_process</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.download_documents" title="Link para esta definição">¶</a></dt>
 <dd><p>Baixa e limpa os documentos dos processos de um DataFrame.</p>
+<p>De cada documento vem o texto que a API extraiu dele. O arquivo original (em geral, o PDF)
+só vem com <code class="docutils literal notranslate"><span class="pre">with_binary=True</span></code>, porque é um pedido a mais por documento; sem ele, a coluna
+<code class="docutils literal notranslate"><span class="pre">_raw_binary_api</span></code> sai <code class="docutils literal notranslate"><span class="pre">None</span></code>, e a peça que só tem o arquivo (sem <code class="docutils literal notranslate"><span class="pre">hrefTexto</span></code>) sai sem conteúdo.</p>
 <p>O limite é aplicado ao <code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code> em todo o DataFrame, inclusive
 quando o mesmo processo aparece em mais de uma linha.</p>
 <p>Um download que falha não interrompe o lote: o conteúdo sai <code class="docutils literal notranslate"><span class="pre">None</span></code> e a
 coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> traz o motivo, o do texto quando o texto falha,
-senão o do binário. O <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> agregado cita as duas falhas.</p>
+senão o do binário pedido. O <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> agregado cita as duas falhas.</p>
 <p>O documento que a API diz não existir (404 com “Não foram encontrados
 registros”) sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, e o de id fora do formato (400 com
 “Filtro Id do Documento inválido”), <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>: a <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
@@ -725,6 +728,7 @@ documento a baixar, sai vazio com as colunas fixas da saída.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span><span class="o">.</span><span class="n">auth_govbr</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">processos</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.0.00.0000"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">docs</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">download_documents</span><span class="p">(</span><span class="n">processos</span><span class="p">,</span> <span class="n">max_docs_per_process</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">com_pdf</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">download_documents</span><span class="p">(</span><span class="n">processos</span><span class="p">,</span> <span class="n">with_binary</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -862,6 +866,12 @@ renovações também são gravadas. Default <code class="docutils literal notran
 </dl>
 </dd></dl>
 
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.with_binary">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">with_binary</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.with_binary" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">True</span></code> baixa também o arquivo original de cada peça (em geral, o PDF), em bytes, na coluna <code class="docutils literal notranslate"><span class="pre">_raw_binary_api</span></code>: um pedido a mais por documento. O texto não depende dele.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init">
 <span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init" title="Link para esta definição">¶</a></dt>
@@ -970,6 +980,7 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.base_df"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.base_df</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.max_docs_per_process"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.max_docs_per_process</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.with_binary"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.with_binary</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.model_post_init()</span></code></a></li>
 </ul>
 </li>

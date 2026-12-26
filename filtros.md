@@ -726,6 +726,7 @@ Filtros de `InputCPOPGJusBR`, passados por `**kwargs`.
 Filtros de `InputDownloadDocumentsJusBR`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `with_binary` (`bool`, padrão `False`). `True` baixa também o arquivo original de cada peça (em geral, o PDF), em bytes, na coluna `_raw_binary_api`: um pedido a mais por documento. O texto não depende dele.
 
 <a id="inputauthgovbrpdpj"></a>
 

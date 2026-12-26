@@ -555,6 +555,10 @@
 <p>Se a sua conexão for lenta e a página não chegar a tempo, aumente o prazo com <code class="docutils literal notranslate"><span class="pre">politica</span></code> (por exemplo, <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjes&quot;,</span> <span class="pre">politica={&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">180}})</span></code>) ou, onde dá, peça páginas menores.</p>
 <p>Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e não com resultados a menos: o raspador confere se a primeira página veio cheia e se o total bate. Nesse caso, <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues">abra uma issue</a>.</p>
 </section>
+<section id="o-que-so-vem-se-voce-pedir">
+<h2>O que só vem se você pedir<a class="headerlink" href="#o-que-so-vem-se-voce-pedir" title="Link para este cabeçalho">¶</a></h2>
+<p>Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com <code class="docutils literal notranslate"><span class="pre">with_binary=True</span></code>.</p>
+</section>
 <section id="onde-a-pagina-nao-pode-ser-maior">
 <h2>Onde a página não pode ser maior<a class="headerlink" href="#onde-a-pagina-nao-pode-ser-maior" title="Link para este cabeçalho">¶</a></h2>
 <p>Nestes tribunais, tentamos e não deu, ou não compensa:</p>
@@ -677,6 +681,7 @@
             <ul>
 <li><a class="reference internal" href="#">Menos pedidos aos portais</a><ul>
 <li><a class="reference internal" href="#quantos-resultados-vem-em-cada-pagina">Quantos resultados vêm em cada página</a></li>
+<li><a class="reference internal" href="#o-que-so-vem-se-voce-pedir">O que só vem se você pedir</a></li>
 <li><a class="reference internal" href="#onde-a-pagina-nao-pode-ser-maior">Onde a página não pode ser maior</a></li>
 <li><a class="reference internal" href="#pedidos-que-parecem-sobrar-mas-ficam">Pedidos que parecem sobrar, mas ficam</a></li>
 </ul>

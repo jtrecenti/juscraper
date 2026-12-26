@@ -154,12 +154,16 @@ que marca o processo ausente com `nao_encontrado`.
 
 Baixa e limpa os documentos dos processos de um DataFrame.
 
+De cada documento vem o texto que a API extraiu dele. O arquivo original (em geral, o PDF)
+só vem com `with_binary=True`, porque é um pedido a mais por documento; sem ele, a coluna
+`_raw_binary_api` sai `None`, e a peça que só tem o arquivo (sem `hrefTexto`) sai sem conteúdo.
+
 O limite é aplicado ao `numeroProcesso` em todo o DataFrame, inclusive
 quando o mesmo processo aparece em mais de uma linha.
 
 Um download que falha não interrompe o lote: o conteúdo sai `None` e a
 coluna `motivo_falha` traz o motivo, o do texto quando o texto falha,
-senão o do binário. O `UserWarning` agregado cita as duas falhas.
+senão o do binário pedido. O `UserWarning` agregado cita as duas falhas.
 
 O documento que a API diz não existir (404 com “Não foram encontrados
 registros”) sai `nao_encontrado`, e o de id fora do formato (400 com
@@ -219,6 +223,7 @@ requisição e fora do aviso: o metadado já diz por que não há texto.
 >>> jusbr.auth_govbr()
 >>> processos = jusbr.cpopg("0000000-00.0000.0.00.0000")
 >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
+>>> com_pdf = jusbr.download_documents(processos, with_binary=True)
 ```
 
 #### auth_govbr(timeout=300.0, `*`, salvar=True, navegador=None, \*\*kwargs)
@@ -321,6 +326,10 @@ Filtros de `JusbrScraper.download_documents()`.
 
 * **Constraints:**
   - **ge** = 0
+
+#### *field* with_binary *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+`True` baixa também o arquivo original de cada peça (em geral, o PDF), em bytes, na coluna `_raw_binary_api`: um pedido a mais por documento. O texto não depende dele.
 
 #### model_post_init(context, `/`)
 
