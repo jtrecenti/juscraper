@@ -5,6 +5,7 @@ Da raiz do repositório::
     python -m tests.fixtures.capture.stf          # tudo
     python -m tests.fixtures.capture.stf pecas    # só as peças (pede o extra ``navegador``)
     python -m tests.fixtures.capture.stf textos   # só as decisões com o texto sem corte
+    python -m tests.fixtures.capture.stf classes  # só as siglas das classes
 
 Desde novembro de 2026 o portal responde sem o desafio do AWS WAF; o extra
 ``waf`` (Playwright) so e usado se o desafio voltar.
@@ -17,6 +18,9 @@ o ``acordaos`` traz um acórdão com o texto e um de 2009, sem ele; o
 ``collection/limites.json`` e a resposta a consulta de limites da coleta
 integral (``bounds_payload``, sem hits): o servidor falso de
 ``tests/stf/_collection_helpers.py`` a usa como molde do envelope.
+
+``collection/classes.json`` traz a sigla de cada classe do indice, em todas as
+bases: a lista do schema (``CLASSES``) e conferida contra ela.
 
 ``listar_decisoes/recusa_limite_por_consulta.json`` e o corpo do HTTP 403 com
 que a API recusa mais de 250 documentos por pagina (``detail``), gravado como
@@ -31,7 +35,7 @@ import time
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.stf._coleta import bounds_payload
 from juscraper.courts.stf.client import STFScraper, _levantar_limite_da_api
-from juscraper.courts.stf.download import BASE_URL
+from juscraper.courts.stf.download import _CAMPO_CLASSE, BASE_URL
 from juscraper.courts.stf.pecas import BUSCA_POR_NUMERO_URL, HOST_DOS_AUTOS, VISUALIZADOR_URL
 from tests.stf._collection_helpers import payload_esperado
 
@@ -108,9 +112,19 @@ def _capture_textos(stf: STFScraper) -> None:
              pesquisa="id:despacho1788313", tamanho_pagina=1)
 
 
+def _capture_classes(stf: STFScraper) -> None:
+    """As siglas das classes, sem o filtro de base que a faceta do portal leva."""
+    payload = payload_esperado(tamanho_pagina=0)
+    payload["aggs"] = {"classes": {"terms": {"field": _CAMPO_CLASSE, "size": 1000}}}
+    _capture(stf, "collection", "classes.json", payload)
+
+
 def main() -> None:
     """Captura os samples do STF."""
     stf = STFScraper()
+    if sys.argv[1:] == ["classes"]:
+        _capture_classes(stf)
+        return
     if sys.argv[1:] == ["textos"]:
         _capture_textos(stf)
         return
@@ -135,6 +149,7 @@ def main() -> None:
              pesquisa="pejotização", base="acordaos", classe="Rcl", tamanho_pagina=0)
     _capture(stf, "collection", "limites.json",
              bounds_payload(payload_esperado("pejotização", classe="Rcl", tamanho_pagina=0), "julgamento_data"))
+    _capture_classes(stf)
     _capture_recusa(stf, "recusa_limite_por_consulta.json", pesquisa="pejotização", pagina=1, tamanho_pagina=251)
 
 

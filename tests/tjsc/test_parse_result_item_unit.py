@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup, SoupStrainer
 from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
 from juscraper.courts.tjsc.parse import _parse_result_item, _resolve_field, cjsg_parse_manager
 from tests._helpers import load_sample, trocar
+from tests._samples import ler_sample_texto, samples_em
 
 # HTML mínimo com variantes de rótulo que as páginas reais gravadas não
 # reproduzem: DECISÃO antes e depois de EMENTA, rótulo sem acento, rótulo
@@ -83,9 +84,9 @@ def test_rotulos_das_paginas_gravadas_resolvem_para_o_campo_certo():
     pasta = Path(__file__).parent / "samples" / "cjsg"
     rotulos = {
         rotulo.get_text(strip=True).upper()
-        for arquivo in pasta.glob("*.html")
+        for arquivo in samples_em(pasta, "*.html")
         for rotulo in BeautifulSoup(
-            arquivo.read_text(encoding="latin-1"), "html.parser", parse_only=SoupStrainer("div", class_="resLabel")
+            ler_sample_texto(arquivo, "latin-1"), "html.parser", parse_only=SoupStrainer("div", class_="resLabel")
         ).find_all("div", class_="resLabel")
     }
     assert {rotulo: _resolve_field(rotulo) for rotulo in rotulos} == {

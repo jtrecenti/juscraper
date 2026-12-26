@@ -79,8 +79,8 @@ def _adicionar_filtro_data(consulta_bool: dict, campo: str, data_inicio: str | N
     consulta_bool["filter"].append({"range": {campo: faixa}})
 
 
-def _aplicar_filtro_classe(corpo: dict, classe: str | list[str]) -> None:
-    filtro = {"terms": {_CAMPO_CLASSE: [classe] if isinstance(classe, str) else list(classe)}}
+def _aplicar_filtro_classe(corpo: dict, classes: list[str]) -> None:
+    filtro = {"terms": {_CAMPO_CLASSE: classes}}
     corpo["post_filter"]["bool"]["must"].append(filtro)
     # A faceta de classe ignora o próprio filtro; todas as outras o respeitam.
     for nome, agregacao in corpo["aggs"].items():
