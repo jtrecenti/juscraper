@@ -49,10 +49,6 @@ USER_AGENT = (
 PERFIL_LISTAGEM = "listagem"
 PERFIL_DOCUMENTO = "documento"
 
-STATUS_SEM_REGISTRO = 404
-"""Resposta da API a processo inexistente nos endpoints por processo, e à
-``pesquisa`` sem resultado ("Não foram encontrados registros")."""
-
 
 # Querystring dos filtros de busca: os nomes canônicos dos schemas viram os nomes
 # camelCase que a API recebe em ``GET /api/v1/processos`` e ``/processos:contar``.

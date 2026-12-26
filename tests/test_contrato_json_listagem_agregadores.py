@@ -1,5 +1,7 @@
 """Corpo HTTP 200 sem JSON não vira processo ausente nos dois agregadores PDPJ."""
 
+import json
+
 import pytest
 import responses
 from responses.matchers import query_param_matcher
@@ -9,6 +11,7 @@ from juscraper.aggregators.pdpj.download import BASE_URL as PDPJ_BASE_URL
 from juscraper.core.exceptions import InvalidJSONResponseError
 from tests._helpers import jwt_de_teste
 from tests.jusbr._raspador import LIST_URL as JUSBR_URL
+from tests.jusbr._raspador import PROCESSO_INEXISTENTE
 
 CNJ = "10029886420194014100"
 
@@ -64,11 +67,11 @@ def test_pdpj_existe_escalar_preserva_excecao_publica_em_200_vazio():
 
 
 @pytest.mark.parametrize(
-    ("agregador", "status", "corpo"), [("jusbr", 404, ""), ("pdpj", 200, "[]")],
+    ("agregador", "status", "corpo"), [("jusbr", 404, json.dumps(PROCESSO_INEXISTENTE)), ("pdpj", 200, "[]")],
 )
 @responses.activate
 def test_ausencia_sai_nao_encontrado_sem_nova_tentativa(agregador, status, corpo):
-    """JusBR usa 404; PDPJ usa lista JSON vazia em 200 para ausência."""
+    """JusBR usa 404 com a mensagem do processo inexistente; PDPJ usa também lista JSON vazia em 200 para ausência."""
     scraper = _scraper(agregador)
     _add_lista(agregador, corpo, "application/json", status=status)
 

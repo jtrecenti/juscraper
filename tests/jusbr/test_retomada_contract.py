@@ -18,6 +18,7 @@ from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
 from tests._helpers import gravar_meta_da_retomada, load_sample, meta_da_retomada
+from tests.jusbr._raspador import PROCESSO_INEXISTENTE
 from tests.jusbr._retomada_contract import (
     CNJ_1,
     CNJ_2,
@@ -208,7 +209,7 @@ def test_cpopg_refeito_sem_o_processo_mantem_os_detalhes_gravados(tmp_path) -> N
 @responses.activate
 def test_processo_ausente_da_pasta_da_0_7_0_sai_nao_encontrado(tmp_path, mocker) -> None:
     """A 0.7.0 gravava a ausência com ``motivo_falha`` ``None``; ela não é pedida de novo e sai com o motivo."""
-    responses.add(responses.GET, LIST_URL, status=404)
+    responses.add(responses.GET, LIST_URL, status=404, json=PROCESSO_INEXISTENTE)
     pasta = tmp_path / "cpopg"
     antiga = linha_cpopg(CNJ_1, "Nao encontrado na lista inicial")
     mocker.patch("juscraper.aggregators.jusbr.client.linha_nao_encontrada", return_value=antiga)

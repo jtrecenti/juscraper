@@ -196,7 +196,7 @@ def test_403_numa_requisicao_so_nos_metodos_de_lista():
 @responses.activate
 def test_404_vira_linha_nao_encontrado_e_o_outro_processo_segue(metodo):
     sufixo, sample = METODOS_DE_LISTA[metodo]
-    _mock(f"/processos/{OUTRO}{sufixo}", status=404)
+    _mock(f"/processos/{OUTRO}{sufixo}", status=404, body=PROCESSO_INEXISTENTE)
     _mock_sample(f"/processos/{PROC}{sufixo}", sample)
 
     with pytest.warns(UserWarning, match="falharam") as avisos:
@@ -213,15 +213,15 @@ def test_404_vira_linha_nao_encontrado_e_o_outro_processo_segue(metodo):
     assert f"PdpjScraper.{metodo}: 1 consulta(s) de processo falharam" in mensagem
     assert f"processo {OUTRO_CNJ}: nao_encontrado" in mensagem
     assert (
-        f"processo {OUTRO_CNJ}: nao_encontrado. nao_encontrado: a API respondeu 404 ou lista vazia no endpoint do "
-        "processo, ou 500 com 404 na pesquisa por numeroProcesso. As linhas"
+        f"processo {OUTRO_CNJ}: nao_encontrado. nao_encontrado: a API respondeu 404 com a mensagem de que o "
+        "processo não existe, ou lista vazia, ou 500 com 404 na pesquisa por numeroProcesso. As linhas"
     ) in mensagem
 
 
 @responses.activate
 def test_404_no_cpopg_e_linha_de_falha_nao_encontrado():
     """O 404 e a lista vazia saem com o motivo; a lista vazia guarda o ``status_consulta`` dela."""
-    _mock(f"/processos/{OUTRO}", status=404)
+    _mock(f"/processos/{OUTRO}", status=404, body=PROCESSO_INEXISTENTE)
     _mock_sample(f"/processos/{PROC}", "cpopg/processo_nao_encontrado.json")
 
     with pytest.warns(UserWarning, match="nao_encontrado"):
@@ -281,7 +281,7 @@ def test_desafio_anti_bot_no_meio_do_lote_encerra_o_lote(metodo):
 def test_401_interrompe_com_as_falhas_anteriores_na_nota(metodo):
     """Sem aviso: com avisos promovidos a erro, o aviso trocaria o 401 durante a propagação."""
     sufixo, _sample = METODOS_DE_LISTA[metodo]
-    _mock(f"/processos/{OUTRO}{sufixo}", status=404)
+    _mock(f"/processos/{OUTRO}{sufixo}", status=404, body=PROCESSO_INEXISTENTE)
     _mock(f"/processos/{PROC}{sufixo}", status=401)
 
     with pytest.raises(requests.HTTPError) as erro:
@@ -580,7 +580,7 @@ def test_cpopg_item_que_nao_e_objeto_vira_json_invalido():
 @responses.activate
 def test_motivo_falha_e_a_ultima_coluna_mesmo_com_a_falha_primeiro(metodo):
     sufixo, sample = METODOS_DE_LISTA[metodo]
-    _mock(f"/processos/{OUTRO}{sufixo}", status=404)
+    _mock(f"/processos/{OUTRO}{sufixo}", status=404, body=PROCESSO_INEXISTENTE)
     _mock_sample(f"/processos/{PROC}{sufixo}", sample)
 
     with pytest.warns(UserWarning, match="falharam"):
@@ -596,7 +596,7 @@ def test_motivo_falha_e_a_ultima_coluna_mesmo_com_a_falha_primeiro(metodo):
 
 @responses.activate
 def test_download_de_documentos_que_so_falharam_devolve_vazio(caplog):
-    _mock(f"/processos/{PROC}/documentos", status=404)
+    _mock(f"/processos/{PROC}/documentos", status=404, body=PROCESSO_INEXISTENTE)
     s = _mk_scraper()
     with pytest.warns(UserWarning, match="falharam"):
         docs = s.documentos(PROC)
@@ -780,7 +780,7 @@ def test_aviso_do_download_aponta_para_quem_chamou_o_metodo():
 def test_falha_do_sso_interrompe_com_as_falhas_anteriores_na_nota(metodo):
     """A renovação do token falha na segunda requisição, como faria o ``AuthPdpj``."""
     sufixo, _sample = METODOS_DE_LISTA[metodo]
-    _mock(f"/processos/{OUTRO}{sufixo}", status=404)
+    _mock(f"/processos/{OUTRO}{sufixo}", status=404, body=PROCESSO_INEXISTENTE)
     scraper = _mk_scraper()
     chamadas = {"n": 0}
 

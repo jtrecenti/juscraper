@@ -12,7 +12,7 @@ from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.common.cnj import format_cnj
 from tests._amostras_de_falha import levantar
 from tests._helpers import LoteRetomavel, load_sample, processo_sem_mascara
-from tests.pdpj._raspador import FAKE_TOKEN
+from tests.pdpj._raspador import FAKE_TOKEN, PROCESSO_INEXISTENTE
 
 PROCESSOS = ["10029886420194014100", "00000011120248260100", "00000022220248260100"]
 
@@ -49,14 +49,11 @@ def _documentos(processo: str, falha: BaseException | None = None) -> None:
     url = f"{BASE_URL}/processos/{processo}/documentos"
     if falha is not None:
         responses.add_callback(responses.GET, url, callback=levantar(falha))
+    elif processo == PROCESSOS[1]:
+        responses.add(responses.GET, url, body=PROCESSO_INEXISTENTE, status=404, content_type="application/json")
     else:
-        responses.add(
-            responses.GET,
-            url,
-            body=load_sample("pdpj", "documentos/lista_normal.json"),
-            status=404 if processo == PROCESSOS[1] else 200,
-            content_type="application/json",
-        )
+        body = load_sample("pdpj", "documentos/lista_normal.json")
+        responses.add(responses.GET, url, body=body, content_type="application/json")
 
 
 def _pedidos() -> list[str]:
