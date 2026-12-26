@@ -175,6 +175,8 @@ class OpcoesDoLaco(Generic[_Pagina]):
         mensagem_parcial: O texto da ``ColetaParcialError`` no lugar do comum (páginas baixadas, total, erro).
         itens_da_pagina: Lê ``(n_itens, chaves)`` de uma página, ou ``None`` para a que não é de resultados;
             confere itens e repetição dentro do total.
+        aceita_vazia: Com ``itens_da_pagina``, diz se a página (número e conteúdo) sem item dentro do total é aceita,
+            no portal que conta itens que não lista (a última página do TJGO). ``None`` recusa toda página assim.
         itens: O nome do que a busca lista, nas mensagens da conferência.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
         intervalo: O :class:`IntervaloEntrePedidos` de quem já pediu antes do laço; ``None`` abre um novo.
@@ -199,6 +201,7 @@ class OpcoesDoLaco(Generic[_Pagina]):
     pagina_1: _Pagina | None = None
     mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None
     itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None = None
+    aceita_vazia: Callable[[int, _Pagina], bool] | None = None
     itens: str = "resultados"
     retomada: Retomada | None = None
     intervalo: IntervaloEntrePedidos | None = None
@@ -307,6 +310,7 @@ class _Laco(Generic[_Pagina]):
                 opcoes.tribunal, n_pags, lida.n_resultados, opcoes.itens, lida.resultados_por_pagina
             ),
             itens_da_pagina=opcoes.itens_da_pagina,
+            aceita_vazia=opcoes.aceita_vazia,
             ler=opcoes.ler_parcial,
             baixadas=self.baixadas,
             retomada=retomada,

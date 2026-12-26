@@ -4,8 +4,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date
 
 from juscraper.common.avisos import avisar
+from juscraper.common.datas import ler_data_br
 from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
@@ -19,6 +21,7 @@ from juscraper.utils.pagination import (
     exigir_pagina,
     extract_count_with_cascade,
     recusar_alem_do_teto,
+    resolve_total_pages,
 )
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 
@@ -35,6 +38,14 @@ CODIFICACAO = "iso-8859-1"
 # em "recurso" publicado em 2024 (15.776), a última página inteira dentro deles veio cheia (a 200ª de 50, a 333ª de 30 e
 # a 1.000ª de 10), e a seguinte, sem decisões e sem o total, mesmo a 334ª de 30, que só em parte passaria deles.
 MAX_RESULTS = 10_000
+
+# A primeira e a última data de publicação em que o Projudi não lista quase nenhuma decisão das que conta (25/12/2026).
+_PERIODO_SEM_LISTA = (date(2021, 3, 22), date(2022, 10, 27))
+_SAIDA_DO_PERIODO = (
+    "Em 25/12/2026, isso acontecia com quase todas as decisões publicadas de 22/03/2021 a 27/10/2022, também "
+    "no formulário do portal, e dividir o período não resolvia. Para coletar as outras, faça uma busca com "
+    "data_publicacao_fim até 21/03/2021 e outra com data_publicacao_inicio a partir de 28/10/2022."
+)
 
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
     "TJGO",
@@ -103,22 +114,10 @@ def _extract_total(html: str) -> int | None:
     )
 
 
-def _exigir_lista(html: str, page: int) -> None:
-    """Levanta se o portal conta decisões na busca e não lista nenhuma na página, com a saída que funciona."""
-    if n_resultados(html):
-        return
-    total = _extract_total(html)
-    if total:
-        raise PaginaInesperadaError(
-            f"TJGO cjsg: o Projudi conta {total} resultados nesta busca, mas não listou nenhum na página {page}. "
-            "Em 25/12/2026, isso acontecia com quase todas as decisões publicadas de 22/03/2021 a 27/10/2022, também "
-            "no formulário do portal, e dividir o período não resolvia. Para coletar as outras, faça uma busca com "
-            "data_publicacao_fim até 21/03/2021 e outra com data_publicacao_inicio a partir de 28/10/2022.",
-            tribunal="TJGO",
-            etapa="cjsg",
-            pagina=page,
-            url=SEARCH_URL,
-        )
+def _alcanca_o_periodo_sem_lista(inp: InputCJSGTJGO) -> bool:
+    """Se as datas da busca, ou a falta delas, alcançam :data:`_PERIODO_SEM_LISTA`."""
+    inicio, fim = ler_data_br(inp.data_publicacao_inicio), ler_data_br(inp.data_publicacao_fim)
+    return (inicio is None or inicio <= _PERIODO_SEM_LISTA[1]) and (fim is None or fim >= _PERIODO_SEM_LISTA[0])
 
 
 class _BuscaNoProjudi:
@@ -128,7 +127,11 @@ class _BuscaNoProjudi:
     busca, que vão sem token. A recusa desautoriza a sessão, e a página é
     pedida de novo com um token novo; a página ``n`` com token também abre a
     busca, de modo que a retomada que começa no meio não precisa da página 1.
+
+    ``n_pags`` é o total de páginas da busca, sem o corte do teto, lido da página 1 por quem a abriu.
     """
+
+    n_pags: int | None = None
 
     def __init__(self, inp: InputCJSGTJGO, request_fn: RequestFn, gerar_token: Callable[[], str]) -> None:
         self._inp = inp
@@ -151,29 +154,68 @@ class _BuscaNoProjudi:
                     # Sem o aviso, a busca que o Projudi não fez ("É necessário informar algum filtro da
                     # pesquisa.") voltava como a busca sem resultados.
                     raise BuscaRecusadaError(aviso, tribunal="TJGO", etapa="cjsg", pagina=page, url=SEARCH_URL)
-                _exigir_lista(html, page)
+                self._exigir_lista(html, page)
                 return html
         raise TurnstileRecusadoError(
             f"TJGO cjsg: o Projudi recusou o token do Turnstile {TOKENS_POR_RECUSA} vezes na página {page} "
             '("O sistema de proteção identificou um comportamento incomum"). Espere alguns minutos e tente de novo.'
         )
 
+    def e_a_ultima_sem_lista(self, page: int, html: str) -> bool:
+        """Se a página sem decisões é a última da busca e traz o total; sem ele, a resposta é a da busca vazia."""
+        return page == self.n_pags and _extract_total(html) is not None
 
-def _avisar_das_nao_listadas(total: int | None, n_linhas: int) -> None:
-    """Avisa que a coleta completa trouxe menos linhas que o ``total`` do portal."""
-    if not total or n_linhas >= total:
+    def _exigir_lista(self, html: str, page: int) -> None:
+        """Levanta se o portal conta decisões na busca e não lista nenhuma na página, com o que dá para fazer.
+
+        A última página passa: a falta, de uma página no máximo, sai em :func:`_avisar_das_nao_listadas`.
+        """
+        if n_resultados(html):
+            return
+        total = _extract_total(html)
+        if total and page != self.n_pags:
+            saida = _SAIDA_DO_PERIODO if _alcanca_o_periodo_sem_lista(self._inp) else (
+                "Tente de novo; se continuar, divida a busca por data_publicacao_* para coletar as decisões que o "
+                "portal lista."
+            )
+            raise PaginaInesperadaError(
+                f"TJGO cjsg: o Projudi conta {total} resultados nesta busca, mas não listou nenhum na página {page}. "
+                f"{saida}",
+                tribunal="TJGO",
+                etapa="cjsg",
+                pagina=page,
+                url=SEARCH_URL,
+            )
+
+
+def _avisar_das_nao_listadas(inp: InputCJSGTJGO, total: int | None, linhas: list[int | None]) -> None:
+    """Avisa que a coleta completa trouxe menos linhas que o ``total``, ou que a última página pedida veio vazia.
+
+    ``linhas`` são as de cada página da coleta. Só a última da busca passa vazia por ``_BuscaNoProjudi.pagina``.
+    """
+    if not total:  # a busca vazia
         return
-    # O laço também avisa do teto, mas não quando a pasta de ``retomada`` já está completa.
-    teto = (
-        " e só entrega os 10.000 primeiros resultados de uma busca: para os demais, divida-a por data_publicacao_*"
-        if total > MAX_RESULTS
-        else ""
-    )
-    avisar(
-        f"TJGO: a busca trouxe {n_linhas} de {total} decisões que o portal conta. "
-        f"O Projudi conta decisões que não lista{teto}.",
-        DecisoesNaoListadasWarning,
-    )
+    ultima_vazia = 0 in linhas
+    n_linhas = sum(filter(None, linhas))
+    teto = ""
+    if inp.paginas_normalizadas is None and n_linhas < total:
+        texto = f"a busca trouxe {n_linhas} de {total} decisões que o portal conta"
+        # O laço também avisa do teto, mas não quando a pasta de ``retomada`` já está completa.
+        if total > MAX_RESULTS:
+            teto = (
+                " e só entrega os 10.000 primeiros resultados de uma busca: para os demais, divida-a por "
+                "data_publicacao_*"
+            )
+    elif ultima_vazia:
+        ultima = resolve_total_pages(total, resultados_por_pagina=inp.tamanho_pagina, tribunal="TJGO")
+        texto = (
+            f"a página {ultima}, a última da busca, veio sem nenhuma das {total - (ultima - 1) * inp.tamanho_pagina} "
+            f"decisões que o portal conta nela ({total} na busca)"
+        )
+    else:
+        return
+    periodo = f" {_SAIDA_DO_PERIODO}" if ultima_vazia and _alcanca_o_periodo_sem_lista(inp) else ""
+    avisar(f"TJGO: {texto}. O Projudi conta decisões que não lista{teto}.{periodo}", DecisoesNaoListadasWarning)
 
 
 def cjsg_download(
@@ -206,8 +248,8 @@ def cjsg_download(
         PaginaInesperadaError: Uma resposta não é a página da busca; a página
             1 traz resultados sem o total (markup novo) ou mais resultados que
             ele; ou uma página dentro do total vem sem resultados
-            (:func:`_exigir_lista`) ou repete outra. Com o aviso do portal (``mensagemErro``) no lugar da busca, sai a
-            subclasse ``BuscaRecusadaError``.
+            (``_BuscaNoProjudi``), menos a última, que sai com ``DecisoesNaoListadasWarning``, ou repete outra. Com
+            o aviso do portal (``mensagemErro``) no lugar da busca, sai a subclasse ``BuscaRecusadaError``.
     """
     teto = MAX_RESULTS // inp.tamanho_pagina
     recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="TJGO")
@@ -215,13 +257,13 @@ def cjsg_download(
     completa = coleta_completa(retomada, inp.paginas_normalizadas, teto)
     busca = _BuscaNoProjudi(inp, request_fn, gerar_token)
     paginas = [] if completa else _baixar_paginas(inp, busca, sleep_time, retomada, teto)
-    if inp.paginas_normalizadas is None:
-        if retomada is None:
-            total, linhas = _extract_total(paginas[0]), [n_resultados(html) for html in paginas]
-        else:
-            total, linhas = retomada.total(), [gravada.n_itens for gravada in retomada.gravadas().values()]
-        # O ``None``, da página que não é a da busca, já levantou em ``busca.pagina``.
-        _avisar_das_nao_listadas(total, sum(filter(None, linhas)))
+    # O ``None``, da página que não é a da busca, já levantou em ``busca.pagina``.
+    if retomada is not None:
+        total, linhas = retomada.total(), [gravada.n_itens for gravada in retomada.gravadas().values()]
+    else:
+        # Sem página nenhuma, as pedidas passam todas da última.
+        total, linhas = _extract_total(paginas[0]) if paginas else None, [n_resultados(html) for html in paginas]
+    _avisar_das_nao_listadas(inp, total, linhas)
     return paginas
 
 
@@ -247,6 +289,7 @@ def _baixar_paginas(
             ),
             resultados_por_pagina=None,
         )
+    busca.n_pags = contagem.n_pags
 
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,
@@ -259,6 +302,7 @@ def _baixar_paginas(
             teto=teto,
             pagina_1=first,
             itens_da_pagina=resultados_da_pagina,
+            aceita_vazia=busca.e_a_ultima_sem_lista,
             retomada=retomada,
         ),
     )
