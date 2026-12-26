@@ -24,6 +24,7 @@ sys.path.insert(0, str(RAIZ))
 import _gerar  # noqa: E402 - depende do sys.path acima
 import _otimizacoes_sphinx  # noqa: E402 - depende do sys.path acima
 from sphinxcontrib.autodoc_pydantic.directives.autodocumenters import PydanticFieldDocumenter  # noqa: E402 - idem
+from sphinxcontrib.autodoc_pydantic.inspection import FieldInspector  # noqa: E402 - idem
 
 # O subprocesso ``llms-markdown`` roda logo depois do HTML com os arquivos já gerados.
 _tags_sphinx = globals().get("tags")
@@ -235,8 +236,27 @@ def _campos_dos_schemas() -> None:
     PydanticFieldDocumenter.update_annotations = lambda _documentador, _schema: None
 
 
+#: As restrições que a lista "Constraints" de cada campo publica: os limites e tamanhos do pydantic.
+_LIMITES = frozenset({"ge", "gt", "le", "lt", "multiple_of", "min_length", "max_length"})
+
+
+def _so_limites_nas_restricoes() -> None:
+    """Tira da lista "Constraints" os metadados dos validadores internos, como ``func`` e ``recusa``.
+
+    O autodoc-pydantic publica todo atributo de todo metadado do campo. Os dos validadores não ajudam quem lê,
+    e o endereço de memória das funções (``<function _reject_bool at 0x...>``) muda a cada build.
+    """
+    todas = FieldInspector.get_constraints
+
+    def so_limites(self: FieldInspector, field_name: str) -> dict[str, Any]:
+        return {chave: valor for chave, valor in todas(self, field_name).items() if chave in _LIMITES}
+
+    FieldInspector.get_constraints = so_limites
+
+
 def setup(app: Sphinx) -> None:
-    """Liga o ajuste das docstrings antes do napoleon (prioridade 500), a correção dos campos e as otimizações."""
+    """Liga o ajuste das docstrings antes do napoleon (prioridade 500), as correções dos campos e as otimizações."""
     _campos_dos_schemas()
+    _so_limites_nas_restricoes()
     app.connect("autodoc-process-docstring", _docstring, priority=400)
     _otimizacoes_sphinx.ativar(app)
