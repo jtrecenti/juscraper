@@ -83,12 +83,13 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
 
     A busca de jurisprudência pede um captcha de 5 dígitos, que o raspador
     resolve com o `txtcaptcha <https://github.com/jtrecenti/txtcaptcha>`_
-    uma vez por sessão; o ``cposg`` pede o mesmo captcha em parte do dia.
-    Quando a validação expira (HTTP 401), o raspador resolve de novo e repete
-    o pedido. O ``baixar_acordaos`` e o ``baixar_sentencas`` não pedem captcha. Os perfis HTTP
-    ``"cjsg"``, ``"cposg"`` e ``"acordao"`` repetem a requisição em
-    timeout, conexão derrubada e status 403, 429 e 5xx, que os portais dão de
-    forma intermitente (#440); ajuste-os com ``politica=``.
+    uma vez por busca; o ``cposg`` pede o mesmo captcha em parte do dia.
+    Quando a validação expira (HTTP 401, depois de 15 páginas de resultado), o
+    raspador resolve de novo e repete o pedido. O ``baixar_acordaos`` e o
+    ``baixar_sentencas`` não pedem captcha. Os perfis HTTP ``"cjsg"``,
+    ``"cposg"`` e ``"acordao"`` repetem a requisição em timeout, conexão
+    derrubada e status 403, 429 e 5xx, que os portais dão de forma
+    intermitente (#440); ajuste-os com ``politica=``.
     """
 
     #: Leva a saída do ``cposg`` ao formato comum de ``jus.cposg`` (:mod:`juscraper.utils.consulta_padrao`).
@@ -207,7 +208,8 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         entre as páginas e muda o total durante a busca: a coleta vai até a
         página vazia, tira os repetidos e avisa que pode faltar decisão. A
         página de 10 resultados (o padrão) recuperou mais documentos que a de
-        50. A busca das turmas no PJe diferencia o acento do termo, ao
+        50. Nenhuma delas tem o teto de 5.000 dos acórdãos, e ``auto_chunk=False``
+        é recusado. A busca das turmas no PJe diferencia o acento do termo, ao
         contrário das outras.
 
         ``orgao_julgador``, ``relator``, ``classe`` e ``assunto`` seguem a regra

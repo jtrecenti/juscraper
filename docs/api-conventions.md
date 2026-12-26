@@ -439,7 +439,9 @@ mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha))
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `tamanho_pagina` | `int` | Resultados por página (padrão `10`; `20` no TJES, por causa do servidor Elasticsearch, `100` no TSE e `250` no TJBA e no STF, para pedir menos páginas ao portal) |
+| `tamanho_pagina` | `int` | Resultados por página. O padrão é o maior que o portal serve com folga (ver [Menos pedidos aos portais](pedidos-aos-portais.md)) |
+
+No ComunicaCNJ e no PDPJ, o parâmetro se chama `itens_por_pagina`.
 
 `tamanho_pagina` é o nome canônico em todos os tribunais que deixam escolher
 o tamanho da página. O nome histórico que cada tribunal aceitava até a 0.5.0
@@ -1305,7 +1307,8 @@ a decisão, e `ementa` trazia só o começo dele. Agora, nas linhas de acórdão
   novas `relator` e `orgao_julgador`, também nas decisões terminativas.
 
 O acórdão com o relatório e o voto vem por `baixar_acordaos`. Nas decisões
-terminativas, nas súmulas e nas teses, `ementa` e `inteiro_teor` não mudam.
+terminativas, nas súmulas e nas teses, `inteiro_teor` não muda; `ementa` muda,
+como diz a seção seguinte.
 Não há ciclo de deprecação: a coluna não tem como avisar quem a lê, e manter a
 ementa nas duas duplicaria o dado.
 
@@ -1329,6 +1332,30 @@ df["texto"] = df["inteiro_teor"].fillna(df["ementa"])
 A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com a `ementa` cortada, com o texto em `inteiro_teor` e
 sem as colunas novas: colete numa pasta nova.
+
+### TJPI `cjsg`: `ementa` vazia nas decisões sem ementa (depois da 0.7.0)
+
+Nas decisões terminativas, nas súmulas e nas teses, `ementa` trazia o `resumo`
+(o trecho que a página mostra) quando o texto não tinha o rótulo "Ementa:", e a
+ementa de um precedente quando o rótulo era o de um julgado citado. Agora traz
+só a ementa da própria decisão, inteira, e sai `None` quando não há uma, ou
+quando o texto foge das formas que o parser reconhece (2 de 164 decisões de uma
+conferência de 25/12/2026). O acórdão sem ementa no texto também sai `None`.
+`resumo` e `inteiro_teor` não mudam. Não há ciclo de deprecação: a coluna não
+tem como avisar quem a lê.
+
+```python
+df = jus.scraper("tjpi").cjsg("dano moral", paginas=1)
+
+# Só as decisões com ementa
+df[df["ementa"].notna()]
+
+# Para voltar a ter o trecho da página onde não há ementa
+df["ementa"] = df["ementa"].fillna(df["resumo"])
+```
+
+A pasta de `retomada` começada antes da mudança guarda as páginas já lidas, com
+a `ementa` antiga: colete numa pasta nova.
 
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
 
@@ -1659,6 +1686,13 @@ resultados foram listados, e 5.023 foram recusados; `N` é o total real.
   `ValueError`, e a mensagem dá o total.
 - Cada pedido ao TJMG leva de alguns segundos a mais de um minuto. Por isso,
   dividir a busca de um termo amplo é uma coleta longa.
+- O teto é só da busca de acórdãos. Nas outras (`base` diferente de
+  `"acordaos"` e o `cjpg`), não há divisão, e `auto_chunk=False` é recusado
+  no `cjsg`. Em 25/12/2026, o portal listou a última página de "dano moral" nas
+  sentenças de 2016 (71.112), nas monocráticas (11.736) e na Vice-Presidência
+  (9.102). As turmas recursais têm outro limite: o portal repete documentos,
+  e a coleta pode não trazer todos (ver
+  [Página que se repete](condutas-dos-sistemas.md#pagina-que-se-repete)).
 
 **TJPE.** O `cjsg` do TJPE (a API +Jurisprudência, desde dezembro de 2026)
 entrega no máximo 10.000 decisões por busca, e a contagem para aí. Com

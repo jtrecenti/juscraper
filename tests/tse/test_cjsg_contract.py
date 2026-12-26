@@ -243,7 +243,7 @@ def test_consulta_padrao_tem_os_campos_e_os_tipos_do_formulario():
     assert _consulta(responses.calls[0])["bool"]["filter"] == []
     assert corpo["tribunais"] == ["tse"]
     assert corpo["ordenacao"] == "dj_desc"
-    assert corpo["tamanho"] == 100
+    assert corpo["tamanho"] == 250
 
 
 @responses.activate

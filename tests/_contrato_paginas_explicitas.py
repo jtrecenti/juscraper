@@ -21,6 +21,7 @@ from juscraper.courts.tjro import download as tjro_download
 from juscraper.courts.tjrs import download as tjrs_download
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
 from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes
+from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJES
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -114,8 +115,10 @@ BUSCAS = {
     "tjrs": (responses.POST, tjrs_download.BASE_URL, "json", _pagina_tjrs),
 }
 
-# O que vai ao ``cjsg`` além da pesquisa: os samples do TJBA são de páginas de 10, e o padrão dele é 250.
-ARGUMENTOS: defaultdict[str, dict[str, Any]] = defaultdict(dict, {"tjba": {"tamanho_pagina": 10}})
+# O que vai ao ``cjsg`` além da pesquisa: o tamanho de página dos samples, menor que o padrão destes raspadores.
+ARGUMENTOS: defaultdict[str, dict[str, Any]] = defaultdict(
+    dict, {"tjba": {"tamanho_pagina": 10}, "tjes": {"tamanho_pagina": TAMANHO_TJES}}
+)
 
 MODULOS_COM_TETO = {"tjba": tjba_download, "tjpb": tjpb_download, "tjro": tjro_download}
 

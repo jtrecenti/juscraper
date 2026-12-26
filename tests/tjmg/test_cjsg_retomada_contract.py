@@ -45,7 +45,7 @@ def _pedido(consulta: dict) -> tuple:
 
 
 def _n_capturas() -> int:
-    return sum(str(chamada.request.url).startswith(download.FORM_URL) for chamada in responses.calls)
+    return sum(str(chamada.request.url).startswith(download.CAPTCHA_CJSG.imagem_url) for chamada in responses.calls)
 
 
 def test_busca_categorizada_interrompida_retoma_sem_pedir_a_lista_completa(portal, tmp_path):

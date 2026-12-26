@@ -28,7 +28,7 @@ from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.utils import pagination
 from juscraper.utils.pagination import selecao_de_paginas
 from tests._helpers import load_sample, trocar_a_primeira, trocar_todas
-from tests.trf3._cjsg_mock import pagina_com_documentos, pagina_distinta
+from tests.trf3._cjsg_mock import TAMANHO_DOS_SAMPLES, pagina_com_documentos, pagina_distinta
 
 
 def _sample(nome: str) -> str:
@@ -248,7 +248,7 @@ def test_manager_pagina_que_repete_outra_levanta():
 
     with pytest.raises(ColetaParcialError) as exc_info:
         cjsg_download_manager(
-            InputCJSGTRF3(pesquisa="medicamento", paginas=range(1, 4)),
+            InputCJSGTRF3(pesquisa="medicamento", paginas=range(1, 4), tamanho_pagina=TAMANHO_DOS_SAMPLES),
             request_fn=request_fn,
             session=build_cjsg_session(),
             sleep_time=0,
@@ -296,7 +296,9 @@ def _baixar(pagina: str, paginas, **filtros):
         return _Resposta(pagina if np is None else pagina_distinta(pagina, np), url)
 
     brutos = cjsg_download_manager(
-        InputCJSGTRF3(pesquisa="medicamento", paginas=paginas, **filtros),
+        InputCJSGTRF3.model_validate(
+            {"pesquisa": "medicamento", "paginas": paginas, "tamanho_pagina": TAMANHO_DOS_SAMPLES, **filtros}
+        ),
         request_fn=request_fn,
         session=build_cjsg_session(),
         sleep_time=0,

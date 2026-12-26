@@ -284,7 +284,7 @@ def test_leitura_vazia_do_captcha_vai_ao_dwr_e_esgota_as_tentativas(txtcaptcha_f
     request_fn = MagicMock(side_effect=[img_resp, recusa] * 3)
 
     with pytest.raises(CaptchaEsgotadoError):
-        exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123")
+        exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=lambda: "JSID123")
 
     corpos = [c.kwargs["data"] for c in request_fn.call_args_list if c.args[0] == "POST"]
     assert corpos == [CAPTCHA_CJSG.corpo_dwr("", "JSID123")] * 3
@@ -306,7 +306,7 @@ def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(txtcaptcha_falso):
     dwr_resp = MagicMock()
     dwr_resp.text = "dwr.engine._remoteHandleCallback('0','0',true);"
     request_fn = MagicMock(side_effect=[img_resp, dwr_resp])
-    assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid="JSID123") is True
+    assert resolver_captcha(request_fn, CAPTCHA_CJSG, jsessionid=lambda: "JSID123") is True
 
     (leitura,) = txtcaptcha_falso.chamadas
     assert leitura.conteudo == img_resp.content

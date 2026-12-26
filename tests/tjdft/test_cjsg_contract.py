@@ -14,7 +14,7 @@ from juscraper.courts.tjdft.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
 from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS, DATAS_EM_UTC, PESQUISA_DUAS_PAGINAS
-from tests.tjdft._cjsg_contract import BASE, CJSG_MIN_COLUMNS, _add_page, _payload
+from tests.tjdft._cjsg_contract import BASE, CJSG_MIN_COLUMNS, TAMANHO_DOS_SAMPLES, _add_page, _payload
 
 # Nomes crus da API que o parser renomeia para os canônicos (refs #12); ``inteiroTeor`` sai em ``inteiro_teor`` (#1329).
 COLUNAS_CRUAS_RENOMEADAS = {"nomeRelator", "descricaoOrgaoJulgador", "dataJulgamento", "dataPublicacao", "inteiroTeor"}
@@ -82,10 +82,10 @@ def test_cjsg_parse_devolve_o_dataframe_do_cjsg(mocker, pesquisa, sample):
     _add_page(pesquisa, 1, sample)
     scraper = jus.scraper("tjdft")
 
-    df = scraper.cjsg_parse(scraper.cjsg_download(pesquisa, paginas=1))
+    df = scraper.cjsg_parse(scraper.cjsg_download(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES))
 
     assert isinstance(df, pd.DataFrame)
-    pd.testing.assert_frame_equal(df, scraper.cjsg(pesquisa, paginas=1))
+    pd.testing.assert_frame_equal(df, scraper.cjsg(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES))
 
 
 @responses.activate
@@ -107,6 +107,7 @@ def test_cjsg_decisoes_monocraticas_saem_sem_data_de_julgamento(mocker):
         paginas=1,
         data_publicacao_inicio=DATA_PUBLICACAO_COM_MONOCRATICAS,
         data_publicacao_fim=DATA_PUBLICACAO_COM_MONOCRATICAS,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
 
     monocraticas = df["base"] == "decisoes"
@@ -131,7 +132,7 @@ def test_cjsg_datas_saem_como_date(mocker):
         _add_page(pesquisa, 1, amostra)
 
     scraper = jus.scraper("tjdft")
-    df = pd.concat([scraper.cjsg(pesquisa, paginas=1) for pesquisa, _ in casos])
+    df = pd.concat([scraper.cjsg(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES) for pesquisa, _ in casos])
 
     brutos = [registro for _, amostra in casos for registro in json.loads(load_sample("tjdft", amostra))["registros"]]
     for col, chave in (("data_julgamento", "dataJulgamento"), ("data_publicacao", "dataPublicacao")):
@@ -156,7 +157,7 @@ def test_cjsg_paginas_none_busca_todas_as_paginas(mocker):
     _add_page(PESQUISA_DUAS_PAGINAS, 1, "cjsg/todas_paginas_page_01.json")
     _add_page(PESQUISA_DUAS_PAGINAS, 2, "cjsg/todas_paginas_page_02.json")
 
-    df = jus.scraper("tjdft").cjsg(PESQUISA_DUAS_PAGINAS, paginas=None)
+    df = jus.scraper("tjdft").cjsg(PESQUISA_DUAS_PAGINAS, paginas=None, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert [corpo_json_enviado(call.request)["pagina"] for call in responses.calls] == [0, 1]
     assert len(df) == 12
@@ -170,7 +171,7 @@ def test_cjsg_paginas_none_sem_resultados_faz_uma_requisicao(mocker):
     mocker.patch("time.sleep")
     _add_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjsg/no_results.json")
 
-    df = jus.scraper("tjdft").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=None)
+    df = jus.scraper("tjdft").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=None, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(responses.calls) == 1
     assert df.empty
@@ -188,7 +189,9 @@ def test_cjsg_pagina_repetida_uma_vez_e_alem_do_total_no_log(mocker, caplog):
     _add_page("dano moral", 3, "cjsg/results_normal_page_01.json")
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjdft"):
-        registros = jus.scraper("tjdft").cjsg_download("dano moral", paginas=[3, 2, 3, 10**6])
+        registros = jus.scraper("tjdft").cjsg_download(
+            "dano moral", paginas=[3, 2, 3, 10**6], tamanho_pagina=TAMANHO_DOS_SAMPLES
+        )
 
     por_pagina = len(json.loads(load_sample("tjdft", "cjsg/results_normal_page_02.json"))["registros"])
     assert [corpo_json_enviado(call.request)["pagina"] for call in responses.calls] == [1, 2]
@@ -205,9 +208,11 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
     scraper = jus.scraper("tjdft")
 
     with pytest.raises(ColetaParcialError, match=r"^TJDFT: a página 2 falhou") as erro:
-        scraper.cjsg("dano moral", paginas=[1, 2])
+        scraper.cjsg("dano moral", paginas=[1, 2], tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
-    pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))
+    pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg(
+        "dano moral", paginas=[1], tamanho_pagina=TAMANHO_DOS_SAMPLES
+    ))
 
 
 def test_cjsg_codigo_da_classe_em_texto_sai_em_int():
@@ -296,7 +301,7 @@ def test_cjsg_manda_o_corpo_como_json(mocker):
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
 
-    jus.scraper("tjdft").cjsg("dano moral", paginas=1)
+    jus.scraper("tjdft").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert responses.calls[0].request.headers["Content-Type"] == "application/json"
     assert corpo_json_enviado(responses.calls[0].request) == _payload("dano moral", 1)
@@ -323,18 +328,18 @@ def test_retomada_grava_as_paginas_e_completa_a_coleta(mocker, tmp_path):
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
     _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
     tjdft = jus.scraper("tjdft")
-    sem_retomada = tjdft.cjsg("dano moral", paginas=range(1, 3))
+    sem_retomada = tjdft.cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
     responses.reset()
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
     responses.add(responses.POST, BASE, status=500, match=[json_params_matcher(_payload("dano moral", 2))])
 
     with pytest.raises(ColetaParcialError, match=r"^TJDFT: a coleta parou .*mesma retomada="):
-        tjdft.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path)
+        tjdft.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     responses.reset()
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
     _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-    df = tjdft.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path)
+    df = tjdft.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     # A página 1 volta só para conferir a contagem; a tabela dela sai da pasta.
     assert [corpo_json_enviado(call.request)["pagina"] for call in responses.calls] == [0, 1]
