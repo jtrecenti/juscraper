@@ -128,6 +128,27 @@ def classe_da_sigla(sigla: str) -> type:
     return _classe(sigla)
 
 
+def _efeito_do_metodo(resposta: object) -> object:
+    """O ``side_effect`` do método falso: a exceção, ou a função chamada com os números, sem o ``self``."""
+    if isinstance(resposta, Exception) or not callable(resposta):
+        return resposta
+
+    def efeito(_self: object, cnjs: list[str], **kwargs: object) -> object:
+        return resposta(cnjs, **kwargs)
+
+    return efeito
+
+
+def falsificar_metodo(mocker, metodo: str, respostas: dict[str, object]) -> dict[str, Any]:
+    """Troca o ``metodo`` de cada sigla pela função (ou exceção) e devolve os mocks, pela sigla."""
+    return {
+        sigla: mocker.patch.object(
+            classe_da_sigla(sigla), metodo, autospec=True, side_effect=_efeito_do_metodo(resposta)
+        )
+        for sigla, resposta in respostas.items()
+    }
+
+
 def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
     """Caminho de ``tests/<tribunal>/samples/<relative_path>``, sem conferir se existe."""
     return _SAMPLES_ROOT / tribunal / "samples" / relative_path
