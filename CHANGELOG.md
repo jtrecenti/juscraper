@@ -117,6 +117,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **BREAKING:** TJGO `cjsg`: o padrão de `tamanho_pagina` passa de 10 para 50, o máximo do formulário, para mandar menos pedidos. A coleta completa traz os mesmos resultados; com `paginas=`, cada página traz mais. Para o tamanho antigo, passe `tamanho_pagina=10`, que também continua uma pasta de `retomada=` começada com o padrão antigo; sem ele, ela é recusada antes do primeiro pedido.
 - **BREAKING:** TRF6 `cpopg`, `cpopg_download`, `cpopg_parse` e `jus.cpopg`: `movimentacoes` traz todos os eventos do processo, e não só os 10 últimos (#1443). A página do eproc só mostra os 10 mais recentes e deixa os outros num link, que o juscraper não seguia nem avisava: sumiam a distribuição, a citação e, muitas vezes, a sentença. Em 25/12/2026, dois processos que saíam com 10 eventos têm 28 e 141. O número de pedidos é o mesmo de antes. Com `retomada=`, o processo que uma versão anterior gravou cortado é consultado de novo; na leitura da pasta pelo `cpopg_parse`, ele sai `resposta_parcial`, como o HTML cortado passado a ele. A consulta refeita que falha não apaga mais a linha gravada.
 - Menos pedidos aos portais, com o mesmo resultado (parte do levantamento de 25/12/2026):
   - STF `listar_decisoes`: sem pedidos só de contagem antes e depois das páginas. O total vem na resposta de cada página, e uma busca que cabe numa página passa de três pedidos para um. A busca acima de 10.000 decisões, dividida por data, ainda confere a soma das partes com uma contagem.
