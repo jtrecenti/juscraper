@@ -312,7 +312,7 @@ def test_pasta_da_0_7_0_continua_o_colegio_e_recusa_o_padrao_novo(tjsp, tmp_path
     antes = tjsp.cjsg(fonte="eproc", retomada=str(pasta), **COLEGIO)
     gravar_instancia_como_a_0_7_0(pasta / "eproc", nome="baixar_sg", valor=False)
 
-    with pytest.raises(PastaRecusadaError, match=r"parâmetros que diferem: segundo_grau \(na pasta, False\)"):
+    with pytest.raises(PastaRecusadaError, match=r"diferem: segundo_grau \(False na pasta, True agora\)"):
         tjsp.cjsg(fonte="eproc", retomada=str(pasta), **{**COLEGIO, "segundo_grau": True})
     depois = tjsp.cjsg(fonte="eproc", retomada=str(pasta), **COLEGIO)
 

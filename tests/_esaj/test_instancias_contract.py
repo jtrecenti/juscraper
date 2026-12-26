@@ -117,7 +117,7 @@ def test_pasta_antiga_continua_a_mesma_busca_e_recusa_o_padrao_novo(sigla, desli
     gravar_instancia_como_a_0_7_0(tmp_path, nome=nome, valor=valores[desligada])
     responses.calls.reset()
 
-    with pytest.raises(PastaRecusadaError, match=rf"parâmetros que diferem: {desligada} \(na pasta, False\)"):
+    with pytest.raises(PastaRecusadaError, match=rf"diferem: {desligada} \(False na pasta, True agora\)"):
         raspador.cjsg("dano moral", paginas=1, retomada=tmp_path)
 
     assert len(raspador.cjsg("dano moral", paginas=1, retomada=tmp_path, **{desligada: False}))

@@ -102,6 +102,10 @@ EXCECOES_LEITURA_JSON = {
         ("size e last do pageInfo (tamanho da página e última página, conferidos com a contagem), que não são a "
         "contagem nem a lista de itens; essas saem da RespostaJson"),
     ),
+    "courts/stf/parse.py": (
+        1,
+        "a contagem de cada base no contar_decisoes, que não pede página: são quatro números, e não o total da busca",
+    ),
 }
 
 EXCECOES_INDICE_FORA_DO_COMUM: dict[str, tuple[int, str]] = {}

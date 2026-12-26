@@ -37,10 +37,11 @@ def stf():
 @responses.activate
 def test_listar_decisoes_com_paginacao(stf):
     """Páginas explícitas preservam a seleção e as colunas canônicas."""
-    _add("results_normal_page_01.json", pesquisa="pejotização", classe="Rcl", pagina=1, tamanho_pagina=5)
-    _add("results_normal_page_02.json", pesquisa="pejotização", classe="Rcl", pagina=2, tamanho_pagina=5)
+    busca = {"pesquisa": "pejotização", "base": "decisoes", "classe": "Rcl", "tamanho_pagina": 5}
+    _add("results_normal_page_01.json", pagina=1, **busca)
+    _add("results_normal_page_02.json", pagina=2, **busca)
 
-    df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=range(1, 3), tamanho_pagina=5)
+    df = stf.listar_decisoes(paginas=range(1, 3), **busca)
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= MIN_COLUMNS
@@ -56,6 +57,7 @@ def test_listar_decisoes_todas_as_paginas_com_datas(stf):
         "single_page.json",
         integral=True,
         pesquisa="pejotização",
+        base="decisoes",
         pagina=1,
         tamanho_pagina=250,
         data_julgamento_inicio="01012020",
@@ -63,7 +65,7 @@ def test_listar_decisoes_todas_as_paginas_com_datas(stf):
     )
 
     df = stf.listar_decisoes(
-        "pejotização", data_julgamento_inicio="01/01/2020", data_julgamento_fim="2020-12-31"
+        "pejotização", base="decisoes", data_julgamento_inicio="01/01/2020", data_julgamento_fim="2020-12-31"
     )
 
     assert len(responses.calls) == 1
@@ -240,10 +242,10 @@ def test_paginas_none_acima_do_teto_fatia_sem_truncar(stf):
 
 @responses.activate
 def test_acordaos_preserve_canonical_fields_and_auxiliary_data(stf):
-    _add("acordaos.json", pesquisa="Rcl 53688", base="acordaos", tamanho_pagina=2)
+    _add("acordaos.json", pesquisa="Rcl 53688", tamanho_pagina=2, incluir_inteiro_teor=False)
 
     df = stf.listar_decisoes(
-        "Rcl 53688", base="acordaos", paginas=1, tamanho_pagina=2, incluir_inteiro_teor=False
+        "Rcl 53688", paginas=1, tamanho_pagina=2, incluir_inteiro_teor=False
     )
 
     assert (MIN_COLUMNS - {"decisao_texto"}) | {"ementa"} <= set(df.columns)
