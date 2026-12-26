@@ -20,9 +20,9 @@ from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import load_sample_bytes, params_enviados
 
 TRIBUNAIS = ["tjsp", "tjms"]
-MARCO = {"inicio": "01/03/2024", "fim": "31/03/2024"}
-NOVO = {f"data_disponibilizacao_{ponta}": dia for ponta, dia in MARCO.items()}
-ANTIGO = {f"data_julgamento_{ponta}": dia for ponta, dia in MARCO.items()}
+MARCO: dict[str, Any] = {"inicio": "01/03/2024", "fim": "31/03/2024"}
+NOVO: dict[str, Any] = {f"data_disponibilizacao_{ponta}": dia for ponta, dia in MARCO.items()}
+ANTIGO: dict[str, Any] = {f"data_julgamento_{ponta}": dia for ponta, dia in MARCO.items()}
 
 
 def _pesquisar(tribunal: str) -> None:
@@ -34,7 +34,7 @@ def _pesquisar(tribunal: str) -> None:
 
 def _datas_enviadas() -> list[tuple[str, str]]:
     enviados = (params_enviados(chamada.request) for chamada in responses.calls)
-    return [(pedido["dadosConsulta.dtInicio"], pedido["dadosConsulta.dtFim"]) for pedido in enviados]
+    return [(str(pedido["dadosConsulta.dtInicio"]), str(pedido["dadosConsulta.dtFim"])) for pedido in enviados]
 
 
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
@@ -196,7 +196,7 @@ def test_fim_aberto_da_pasta_antiga_vale_para_as_duas_fontes(subpasta, tmp_path)
 
     pasta = tmp_path / subpasta
     pasta.mkdir()
-    identidade = {"tribunal": "TJSP", "metodo": "cjpg" if subpasta == "esaj" else "cjpg_eproc", "busca": {}}
+    identidade: dict[str, Any] = {"tribunal": "TJSP", "metodo": "cjpg" if subpasta == "esaj" else "cjpg_eproc", "busca": {}}
     with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
         con.execute("CREATE TABLE meta (chave TEXT PRIMARY KEY, valor TEXT)")
         con.executemany("INSERT INTO meta VALUES (?, ?)", [

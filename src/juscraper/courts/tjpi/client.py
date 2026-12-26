@@ -13,6 +13,7 @@ from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
+from juscraper.utils.params import trocar_datas_renomeadas
 
 from .acordao import (
     LOTE_ACORDAOS,
@@ -25,6 +26,10 @@ from .acordao import (
 from .download import PORTAL, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJPI, InputCJSGTJPI
+
+#: O nome antigo do filtro de data nunca foi o do julgamento (#1454). Fora do schema, para ``jus.cjsg`` tratar o TJPI
+#: como tribunal sem data de julgamento.
+_MOTIVO_DA_TROCA = "O portal só filtra pela data de publicação, e não tem filtro pela de julgamento."
 
 
 class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
@@ -62,12 +67,17 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPI) de :class:`InputCJSGTJPI`.
 
+        O portal só filtra pela data de publicação. ``data_julgamento_*``, o nome
+        antigo do mesmo filtro, faz a mesma busca que ``data_publicacao_*``, com
+        ``DeprecationWarning``, e sai na 0.9.0.
+
         Raises:
-            TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
+            TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido, ou ``pesquisa`` vazia: sem termo,
                 o portal devolve só a moldura da página, também com os filtros.
             ValueError: A menor página pedida não permite fixar o total de
-                páginas (casos em :func:`juscraper.utils.pagination.resolve_total_pages`).
+                páginas (casos em :func:`juscraper.utils.pagination.resolve_total_pages`),
+                ou ``data_julgamento_*`` junto de ``data_publicacao_*``.
 
         Returns:
             Uma linha por decisão, com ``data_publicacao``; o portal não mostra a
@@ -87,9 +97,40 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
             >>> import juscraper as jus
             >>> tjpi = jus.scraper("tjpi")
             >>> df = tjpi.cjsg("dano moral", paginas=1,
-            ...                data_julgamento_inicio="2024-01-01")
+            ...                data_publicacao_inicio="2024-01-01")
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
+
+    def cjsg_download(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> list | str:
+        """Baixa o HTML das páginas de :meth:`cjsg`.
+
+        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
+
+        Args:
+            pesquisa: Termo de busca livre; obrigatório.
+            paginas: Páginas 1-based; ``None`` baixa todas.
+            **kwargs: Filtros do tribunal, descritos em :meth:`cjsg`.
+
+        Raises:
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido, ou ``pesquisa`` vazia.
+            ValueError: ``data_julgamento_*``, o nome antigo, junto de ``data_publicacao_*``.
+
+        Returns:
+            Um HTML por página, que :meth:`cjsg_parse` lê; com ``retomada``, a pasta.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpi = jus.scraper("tjpi")
+            >>> paginas = tjpi.cjsg_download("dano moral", paginas=1)
+        """
+        trocar_datas_renomeadas(kwargs, "TJPI", "cjsg", _MOTIVO_DA_TROCA)
+        return super().cjsg_download(pesquisa, paginas, **kwargs)
 
     def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
         """Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.

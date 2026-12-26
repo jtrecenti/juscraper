@@ -296,7 +296,7 @@ def build_cjsg_payload(inp: InputCJSGTRF3) -> dict[str, str]:
         "legislacao": _texto_campo(inp.legislacao, "{}"),
     }
     payload.update({campo: valor for campo, valor in filtros_acordaos.items() if valor})
-    payload.update(BASES[inp.base][1])
+    payload.update(BASES[inp.base_do_portal][1])
     return payload
 
 
@@ -410,7 +410,8 @@ def cjsg_download_manager(
     julgador (:func:`_campos_orgao`) e o ID do caso em ``sistema_interamericano``.
 
     Args:
-        inp: Filtros da busca; ``paginas`` é 1-based, e ``None`` baixa todas.
+        inp: Filtros da busca numa instância só (``InputCJSGTRF3.por_instancia``); ``paginas`` é 1-based, e ``None``
+            baixa todas.
         request_fn: ``HTTPScraper._request_with_retry`` do client.
         session: Sessão isolada da busca (:func:`build_cjsg_session`).
         sleep_time: Pausa, em segundos, entre páginas.
@@ -432,7 +433,7 @@ def cjsg_download_manager(
     if coleta_completa(retomada, inp.paginas_normalizadas, None):
         return []
     payload = build_cjsg_payload(inp)
-    index_url = INDEX_URL.format(indice=BASES[inp.base][0])
+    index_url = INDEX_URL.format(indice=BASES[inp.base_do_portal][0])
     comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal="TRF3")}
 
     with nota_sem_tls(session, index_url):

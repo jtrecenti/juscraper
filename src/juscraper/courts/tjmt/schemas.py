@@ -18,6 +18,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...schemas.cjsg import Instancia
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJMTScraper``.
 TipoConsulta = Literal["Acordao", "DecisaoMonocratica"]
@@ -144,7 +145,7 @@ class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     # A data com a hora, quando a API a grava sem fuso; ``NaT`` sem a hora ou com fuso.
     data_hora_julgamento: datetime | None = None
     data_hora_publicacao: datetime | None = None
-    instancia: str | None = None
+    instancia: Instancia | None = None
     origem: str | None = None
     julgamento: str | None = None
     uuid: str | None = None

@@ -82,6 +82,10 @@ CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
 _FILTROS_DO_EPROC_1G = dict.fromkeys(("assunto_eproc", "classe_eproc", "vara_eproc", "relator_eproc", "tipo_decisao"))
 _FILTROS_DO_EPROC_2G = dict.fromkeys(("assunto_eproc", "classe_eproc", "orgao_julgador_eproc", "relator_eproc"))
 
+_AS_DUAS_INSTANCIAS = {"segundo_grau": True, "turmas_recursais": True}
+_SO_SEGUNDO_GRAU = {"segundo_grau": True, "turmas_recursais": False}
+_SO_TURMAS_RECURSAIS = {"segundo_grau": False, "turmas_recursais": True}
+
 #: ``(tribunal, método)`` -> parâmetros que entraram na API, com o valor que repete a busca de antes. A pasta
 #: gravada antes da entrada não os traz: :func:`atualizar_busca_gravada` os completa antes da comparação.
 #: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
@@ -89,7 +93,9 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
     # O TJSC não tinha filtro de tipo até a #1332: vinham todos.
-    ("TJSC", "cjsg"): {"tipo_documento": None},
+    ("TJSC", "cjsg"): {"tipo_documento": None, **_AS_DUAS_INSTANCIAS},
+    # O TRF3 buscava só no tribunal; as ``base`` das turmas recursais estão em :data:`CAMPOS_TROCADOS`.
+    ("TRF3", "cjsg"): _SO_SEGUNDO_GRAU,
     # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`, e as páginas de 10.
     ("TJRO", "cjsg"): {"tipo": ["EMENTA"], "tamanho_pagina": 10},
     # O tamanho das páginas que a versão anterior pedia: a página 5 de 20 não é a página 5 de 100, e a pasta
@@ -117,10 +123,6 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("STF", "listar_decisoes"): {"incluir_inteiro_teor": False},
 }
 
-
-_SO_SEGUNDO_GRAU = {"segundo_grau": True, "turmas_recursais": False}
-_SO_TURMAS_RECURSAIS = {"segundo_grau": False, "turmas_recursais": True}
-
 #: ``(tribunal, método)`` -> parâmetro trocado por outros -> os novos que repetem a busca de cada valor gravado.
 #: A pasta gravada com o nome antigo continua a mesma busca com os nomes novos, e recusa a que os muda.
 #: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
@@ -142,13 +144,30 @@ CAMPOS_TROCADOS: Mapping[tuple[str, str], Mapping[str, Mapping[Any, Mapping[str,
             **{origem: {"origem": origem, "segundo_grau": False, "turmas_recursais": False} for origem in "235"},
         }
     },
+    ("TJES", "cjsg"): {
+        "jurisdicao": {
+            None: _AS_DUAS_INSTANCIAS, "Tribunal de Justiça": _SO_SEGUNDO_GRAU, "Turma Recursal": _SO_TURMAS_RECURSAIS,
+        }
+    },
+    # A ``base`` do TRF3 continua, sem as duas das turmas recursais.
+    ("TRF3", "cjsg"): {
+        "base": {
+            "turmas_recursais": {"base": "acordaos", **_SO_TURMAS_RECURSAIS},
+            "monocraticas_turmas_recursais": {"base": "monocraticas", **_SO_TURMAS_RECURSAIS},
+        }
+    },
 }
 
 
 #: ``(tribunal, método)`` -> parâmetro que só mudou de nome -> o nome novo; o valor gravado não muda.
 #: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
 CAMPOS_RENOMEADOS: Mapping[tuple[str, str], Mapping[str, str]] = {
-    # O filtro de data do cjpg do eSAJ, que sempre foi o da disponibilização (#1469).
+    # O filtro de data do TJPI, que sempre foi o da publicação (#1454).
+    ("TJPI", "cjsg"): {
+        "data_julgamento_inicio": "data_publicacao_inicio",
+        "data_julgamento_fim": "data_publicacao_fim",
+    },
+    # O do cjpg do eSAJ, que sempre foi o da disponibilização (#1469).
     **{
         (tribunal, "cjpg"): {
             "data_julgamento_inicio": "data_disponibilizacao_inicio",

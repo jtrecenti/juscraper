@@ -116,6 +116,7 @@ def test_cjsg_parse_linha_inteira_do_pje():
         "classe": "RECURSO INOMINADO CÍVEL",
         "orgao_julgador": "Gab. do Juiz João Afonso Morais Pordeus",
         "colegiado": "1ª Turma Recursal",
+        "instancia": "turma_recursal",
         "relator": "JOAO AFONSO MORAIS PORDEUS",
         "tipo_decisao": "Acórdão",
         "data_julgamento": date(2026, 4, 23),
@@ -142,6 +143,7 @@ def test_cjsg_parse_linha_inteira_do_saj():
         "classe": "Embargos de Declaração em Apelação Cível",
         "orgao_julgador": "1ª Câmara Cível",
         "colegiado": None,
+        "instancia": "segundo_grau",
         "relator": "Des. Claudio Santos",
         "tipo_decisao": "Acórdão",
         "data_julgamento": date(2020, 7, 7),
@@ -153,6 +155,11 @@ def test_cjsg_parse_linha_inteira_do_saj():
         "id_documento": "2271339",
     }
     assert ementa.startswith("EMENTA: PROCESSUAL CIVIL. EMBARGOS DE DECLARAÇÃO.")
+
+
+def test_pje_sem_colegiado_sai_sem_instancia():
+    """O gabinete não diz a turma: sem o colegiado, a linha da 1ª Turma Recursal não vira decisão do Tribunal."""
+    assert pd.isna(_linha("results_normal_page_01", 0, colegiado=None)["instancia"])
 
 
 def test_cjsg_parse_hora_em_utc_sai_no_dia_e_na_hora_de_brasilia():

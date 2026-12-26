@@ -28,6 +28,7 @@ from ..common.datas import (
     ler_limite,
     validate_intervalo_datas,
 )
+from ..common.identidade import CAMPOS_RENOMEADOS
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from .janelas import juntar_janelas
 from .pagination import fins_abertos_da_pasta
@@ -92,6 +93,37 @@ def normalize_datas(**kwargs: Any) -> dict[str, Any]:
         Dicionário com as chaves canônicas (valores podem ser ``None``).
     """
     return {key: kwargs.get(key) for key in DATE_CANONICAL}
+
+
+def trocar_datas_renomeadas(kwargs: dict[str, Any], tribunal: str, metodo: str, motivo: str) -> None:
+    """Passa a data de nome antigo (:data:`~juscraper.common.identidade.CAMPOS_RENOMEADOS`) ao nome novo, com aviso.
+
+    Para o filtro que nunca foi o da data do nome antigo. O nome antigo fica fora do schema, e sai na 0.9.0.
+
+    Args:
+        kwargs: Os filtros da chamada, alterados no lugar.
+        tribunal: Sigla em maiúsculas, a da identidade da pasta de ``retomada``.
+        metodo: ``"cjsg"`` ou ``"cjpg"``.
+        motivo: Que data o portal filtra, no fim do ``DeprecationWarning``.
+
+    Raises:
+        ValueError: Os dois nomes na mesma chamada.
+    """
+    nomes = CAMPOS_RENOMEADOS[tribunal, metodo]
+    antigas = [nome for nome in nomes if kwargs.get(nome) is not None]
+    if not antigas:
+        return
+    antigo, novo = (f"{nome.removesuffix('_inicio')}_*" for nome in next(iter(nomes.items())))
+    if any(kwargs.get(nome) is not None for nome in nomes.values()):
+        raise ValueError(
+            f"{tribunal}: {antigo} é o nome antigo de {novo} e não combina com ele: use só {novo}."
+        )
+    for nome in antigas:
+        kwargs[nomes[nome]] = kwargs.pop(nome)
+    avisar(
+        f"{tribunal}: {antigo} está deprecado no {metodo} e sai na 0.9.0: use {novo}, que faz a mesma busca. {motivo}",
+        DeprecationWarning,
+    )
 
 
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
@@ -450,5 +482,6 @@ __all__ = [
     "normalize_pesquisa",
     "pop_datas_canonicas",
     "raise_on_extra_kwargs",
+    "trocar_datas_renomeadas",
     "validar_entrada",
 ]

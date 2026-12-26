@@ -23,7 +23,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
     df = jus.scraper("tjba").cjsg_parse([_pagina("results_normal_page_01")])
 
     assert list(df.columns) == [
-        "processo", "relator", "orgao_julgador", "classe", "tipo_decisao",
+        "processo", "relator", "orgao_julgador", "instancia", "classe", "tipo_decisao",
         "data_publicacao", "ementa", "hash", "relator_id", "orgao_julgador_id", "classe_id",
         "inteiro_teor",
     ]
@@ -34,6 +34,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "processo": "8000948-61.2020.8.05.0041",
         "relator": "ALBERTO RAIMUNDO GOMES DOS SANTOS",
         "orgao_julgador": "TERCEIRA CAMARA CÍVEL",
+        "instancia": "segundo_grau",
         "classe": "Apelação",
         "tipo_decisao": "ACORDAO",
         "data_publicacao": date(2025, 12, 30),
@@ -49,6 +50,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "processo": "0003539-48.2025.8.05.0271",
         "relator": "IVANA CARVALHO SILVA FERNANDES",
         "orgao_julgador": "TERCEIRA TURMA RECURSAL",
+        "instancia": "turma_recursal",
         "classe": "Recurso Inominado",
         "tipo_decisao": "ACORDAO",
         "data_publicacao": date(2025, 12, 29),

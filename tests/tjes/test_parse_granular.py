@@ -78,6 +78,7 @@ def test_parse_preserva_valores_colunas_ordem_e_entrada():
         "ementa": "<p>Texto preservado</p>",
         "relator": "Relatora A; Relator B",
         "orgao_julgador": "Câmara Cível",
+        "instancia": "segundo_grau",
         "classe": "Apelação",
         "classe_judicial_sigla": "AC",
         "assunto": "Dano moral",

@@ -25,7 +25,7 @@ from ...utils.vinculos import avisar_falhas_dos_vinculos, coletar_nos_graus
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
-from .._esaj.cjpg import EsajCjpgScraper, trocar_datas_renomeadas
+from .._esaj.cjpg import EsajCjpgScraper, trocar_data_do_cjpg
 from .._esaj.classes import avisar_classe_sem_separar
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
@@ -68,11 +68,11 @@ def _trocar_datas_da_fonte(kwargs: dict[str, Any], tribunal: str) -> None:
     """
     fonte = kwargs.get("fonte", "esaj")
     if fonte == "esaj":
-        trocar_datas_renomeadas(kwargs, tribunal)
+        trocar_data_do_cjpg(kwargs, tribunal)
     elif fonte == "ambos":
         do_esaj = {nome: valor for nome, valor in kwargs.items() if nome.startswith("data_julgamento_")}
-        if not any(nome.startswith("data_disponibilizacao_") for nome in kwargs):
-            trocar_datas_renomeadas(do_esaj, tribunal)
+        if kwargs.get("data_disponibilizacao_inicio") is None and kwargs.get("data_disponibilizacao_fim") is None:
+            trocar_data_do_cjpg(do_esaj, tribunal)
             kwargs.update({nome: valor for nome, valor in do_esaj.items() if valor is not None})
 
 

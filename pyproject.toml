@@ -66,6 +66,11 @@ dependencies = [
     # lê o fuso do sistema e, onde ele falta (Windows, imagem mínima de contêiner), deste pacote.
     # O piso é o do pandas 2, que já o exige.
     "tzdata>=2022.7",
+    # Cliente WebSocket puro em Python, sem dependências transitivas, para falar CDP direto com o
+    # Chrome/Chromium/Edge já instalado na máquina (core/cdp.py, usado pelo `auth_govbr()`).
+    # O piso 15.0 traz o parâmetro `proxy=None` em `websockets.sync.client.connect`, que impede
+    # variáveis HTTP_PROXY/ALL_PROXY de interceptarem a conexão local em 127.0.0.1.
+    "websockets>=15.0",
 ]
 
 [project.optional-dependencies]
@@ -110,7 +115,7 @@ dev = [
 ]
 navegador = [
     # Playwright: obtém o cookie aws-waf-token dos portais atrás do desafio JavaScript do AWS WAF
-    # (STF, TJPE) e conecta por CDP ao Chrome da máquina no login gov.br do JusBR e do PDPJ (`auth_govbr()`).
+    # (STF, TJPE) e conecta por CDP ao Chrome da máquina nos CAPTCHAs de TSE, TJGO e TJMS.
     "playwright>=1.49",
 ]
 tls = [
@@ -424,6 +429,8 @@ filterwarnings = [
     # cobertura de 98% para 91%, #1116). tests/test_filtros_de_aviso_sem_import_pesado.py reprova a classe cujo import
     # puxa um raspador.
     "ignore:TJBA. .*repetida:UserWarning",
+    # O cjsg do TJMG sem base= avisa que as turmas recursais ficam em outras buscas; o teste do aviso o captura.
+    "ignore:TJMG cjsg. a busca traz só os acórdãos do tribunal:UserWarning",
     # O cjsg do TJBA avisa das decisões que o portal informa e não serve (1.020 informadas e 1.016 servidas em
     # 14/03/2024); o teste do aviso o captura. Também pelo texto, pelo mesmo motivo.
     "ignore:TJBA. .*passada.*pelas páginas trouxeram:UserWarning",

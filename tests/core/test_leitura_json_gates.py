@@ -17,9 +17,6 @@ PERMITIDOS: dict[tuple[str, str], str] = {
     ("core/corpo_json.py", "corpo_json"): "o helper que devolve None para o corpo que não é JSON",
     ("core/corpo_json.py", "exigir_json"): "o helper que levanta InvalidJSONResponseError com URL, status e corpo",
     ("core/http.py", "HTTPScraper._response_is_json"): "confere o corpo para o expect_json do _request_with_retry",
-    ("aggregators/_pdpj_sso/login.py", "_corpo_json"): (
-        "``Response`` do Playwright, não do ``requests``: os erros de leitura vêm por parâmetro"
-    ),
 }
 """Únicos lugares de ``src/juscraper`` que chamam ``.json()``: (arquivo, escopo qualificado) -> motivo."""
 

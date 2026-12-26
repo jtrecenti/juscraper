@@ -18,14 +18,14 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from ...schemas.cjsg import exigir_alguma_ligada
+from ...schemas.cjsg import Instancia, InstanciasMixin, exigir_alguma_ligada
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
 
-class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
+class InputCJSGTJBA(SearchBase, InstanciasMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Filtros de :meth:`TJBAScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
@@ -43,15 +43,6 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     )
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."
-    )
-    segundo_grau: bool = Field(
-        default=True,
-        description="``False`` deixa de fora as Câmaras. Com ``turmas_recursais=False``, levanta ``ValidationError``.",
-    )
-    turmas_recursais: bool = Field(
-        default=True,
-        description="``False`` deixa de fora as Turmas Recursais. Com ``segundo_grau=False``, levanta "
-        "``ValidationError``.",
     )
     tipo_acordaos: bool = Field(
         default=True,
@@ -76,15 +67,6 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
         description="Decisões por página. O padrão poupa pedidos ao portal; para uma amostra pequena, use um valor "
         "menor com ``paginas=1``. Acima de 500, a página pode passar de 20 MB.",
     )
-
-    @model_validator(mode="after")
-    def _alguma_instancia(self) -> InputCJSGTJBA:
-        # Como nos tipos de decisao: em junho de 2025, as duas desligadas deram as mesmas 34.961 decisoes que as duas
-        # ligadas, e 3.185 com "dano moral" (25/12/2026).
-        exigir_alguma_ligada(
-            "as decisões das duas instâncias", segundo_grau=self.segundo_grau, turmas_recursais=self.turmas_recursais
-        )
-        return self
 
     @model_validator(mode="after")
     def _algum_tipo_de_decisao(self) -> InputCJSGTJBA:
@@ -117,6 +99,7 @@ class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     classe_id: str | int | None = None
     tipo_decisao: str | None = None
+    instancia: Instancia | None = None
     hash: str | None = None
     inteiro_teor: str | None = None
 

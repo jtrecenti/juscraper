@@ -31,13 +31,13 @@ from tests._helpers import (
     leituras_do_corpo,
     load_sample_bytes,
 )
-from tests.trf3._cjsg_contract import SEMESTRE, _semestre
+from tests.trf3._cjsg_contract import SEMESTRE, _semestre, filtros_da_base
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, sample
 
 CJSG_MIN_COLUMNS = {
     "processo", "classe", "orgao_julgador", "relator", "relator_acordao",
     "data_julgamento", "data_publicacao", "meio_publicacao", "ementa", "decisao",
-    "base", "url_inteiro_teor", "inteiro_teor",
+    "base", "instancia", "url_inteiro_teor", "inteiro_teor",
 }
 
 
@@ -100,7 +100,7 @@ def test_cjsg_single_page_paginas_none(mocker):
     mocker.patch("time.sleep")
     add_search(_numero("5001743-27.2026.4.03.0000"), "single_page.html")
 
-    df = jus.scraper("trf3").cjsg(numero_processo="5001743-27.2026.4.03.0000")
+    df = jus.scraper("trf3").cjsg(numero_processo="5001743-27.2026.4.03.0000", turmas_recursais=False)
 
     assert set(df.columns) >= CJSG_MIN_COLUMNS
     assert len(df) == 2
@@ -192,11 +192,12 @@ def test_cjsg_outras_bases(mocker, base, sample_name, orgao_preenchido, tem_url)
     mocker.patch("time.sleep")
     add_search(_semestre("medicamento", base=base), sample_name, base=base)
 
-    df = jus.scraper("trf3").cjsg("medicamento", base=base, paginas=1, **SEMESTRE)
+    df = jus.scraper("trf3").cjsg("medicamento", paginas=1, **{**SEMESTRE, **filtros_da_base(base)})
 
     assert set(df.columns) >= CJSG_MIN_COLUMNS
     assert len(df) == 10
     assert (df["base"] == base).all()
+    assert (df["instancia"] == ("turma_recursal" if base.endswith("turmas_recursais") else "segundo_grau")).all()
     assert df["ementa"].notna().all()
     assert df["data_julgamento"].notna().all()
     assert df["orgao_julgador"].notna().all() == orgao_preenchido
@@ -243,7 +244,9 @@ def test_cjsg_paginas_alem_do_total_nao_sao_requisitadas(mocker):
     mocker.patch("time.sleep")
     add_search(_numero("5001743-27.2026.4.03.0000"), "single_page.html")
 
-    df = jus.scraper("trf3").cjsg(numero_processo="5001743-27.2026.4.03.0000", paginas=range(1, 4))
+    df = jus.scraper("trf3").cjsg(
+        numero_processo="5001743-27.2026.4.03.0000", paginas=range(1, 4), turmas_recursais=False
+    )
 
     assert len(df) == 2
     assert len(responses.calls) == 3

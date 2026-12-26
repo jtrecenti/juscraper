@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.sob_demanda import np, pd
 
-from ...common.avisos import avisar
 from ...core.exceptions import ColetaParcialError
 from ...core.tabelas import sem_repetidos
+from ...utils.params import trocar_datas_renomeadas
 from .base import EsajSearchScraper
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
@@ -38,33 +38,10 @@ processos, e nenhum ``cd_documento`` se repetia entre processos diferentes.
 """
 
 
-_DATAS_RENOMEADAS = {
-    "data_julgamento_inicio": "data_disponibilizacao_inicio",
-    "data_julgamento_fim": "data_disponibilizacao_fim",
-}
-"""O nome antigo do filtro de data, que nunca foi o do julgamento (#1469). Fora do schema; sai na 0.9.0."""
-
-
-def trocar_datas_renomeadas(kwargs: dict[str, Any], tribunal: str) -> None:
-    """Passa ``data_julgamento_*`` a ``data_disponibilizacao_*`` em ``kwargs``, com ``DeprecationWarning``.
-
-    Raises:
-        ValueError: Os dois nomes na mesma chamada.
-    """
-    antigas = [nome for nome in _DATAS_RENOMEADAS if kwargs.get(nome) is not None]
-    if not antigas:
-        return
-    if any(kwargs.get(nome) is not None for nome in _DATAS_RENOMEADAS.values()):
-        raise ValueError(
-            f"{tribunal} cjpg: data_julgamento_* é o nome antigo de data_disponibilizacao_* e não combina com ele: "
-            "use só data_disponibilizacao_*."
-        )
-    for nome in antigas:
-        kwargs[_DATAS_RENOMEADAS[nome]] = kwargs.pop(nome)
-    avisar(
-        f"{tribunal} cjpg: data_julgamento_* está deprecado no eSAJ e sai na 0.9.0: use data_disponibilizacao_*, que "
-        "faz a mesma busca. O eSAJ só filtra as sentenças pela data da disponibilização.",
-        DeprecationWarning,
+def trocar_data_do_cjpg(kwargs: dict[str, Any], tribunal: str) -> None:
+    """Passa ``data_julgamento_*``, o nome antigo do filtro (#1469), a ``data_disponibilizacao_*`` em ``kwargs``."""
+    trocar_datas_renomeadas(
+        kwargs, tribunal, "cjpg", "O eSAJ só filtra as sentenças pela data da disponibilização."
     )
 
 
@@ -243,7 +220,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         """
         # Orquestracao (probe count_only -> auto-chunk -> download -> parse
         # -> cleanup) compartilhada com ``cjsg`` via ``_run_search`` (#205).
-        trocar_datas_renomeadas(kwargs, self.tribunal_name)
+        trocar_data_do_cjpg(kwargs, self.tribunal_name)
         return self._run_search(self._busca_cjpg(), pesquisa=pesquisa, paginas=paginas, kwargs=kwargs)
 
     def _busca_cjpg(self) -> BuscaDoEsaj:
@@ -298,7 +275,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 ``retomada`` vêm juntos, ou ``data_julgamento_*``, o nome
                 antigo, com ``data_disponibilizacao_*``.
         """
-        trocar_datas_renomeadas(kwargs, self.tribunal_name)
+        trocar_data_do_cjpg(kwargs, self.tribunal_name)
         return self._baixar_busca(self._busca_cjpg(), pesquisa, paginas, diretorio, kwargs)
 
     def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:

@@ -201,8 +201,10 @@ def metodo_da_pasta(pasta: PastaDeRetomada) -> str | None:
 def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
     """Os ``*_fim`` preenchidos com hoje na primeira sessão da ``pasta``; vazio sem banco legível."""
     fins = _meta_da_pasta(pasta, "fins_abertos")
+    if not isinstance(fins, dict) or not fins:
+        return {}
     identidade = _meta_da_pasta(pasta, "identidade")
-    if not isinstance(fins, dict) or not isinstance(identidade, dict):
+    if not isinstance(identidade, dict):
         return {}
     return {str(chave): str(valor) for chave, valor in renomear_campos(identidade, fins).items()}
 
