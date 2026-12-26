@@ -158,10 +158,6 @@ def test_cposg_html_rejeita_codigo_malicioso(tmp_path, mocker):
     mocker.patch("time.sleep")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     responses.add(
-        responses.GET, f"{ESAJ}/cposg/open.do",
-        body="<html></html>", status=200, content_type="text/html",
-    )
-    responses.add(
         responses.GET, f"{ESAJ}/cposg/search.do",
         body=_LISTAGEM_MALICIOSA, status=200, content_type="text/html",
     )
@@ -179,10 +175,6 @@ def test_cposg_html_modal_rejeita_codigo_malicioso(tmp_path, mocker):
     mocker.patch("time.sleep")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     responses.add(
-        responses.GET, f"{ESAJ}/cposg/open.do",
-        body="<html></html>", status=200, content_type="text/html",
-    )
-    responses.add(
         responses.GET, f"{ESAJ}/cposg/search.do",
         body=_MODAL_MALICIOSO, status=200, content_type="text/html",
     )
@@ -198,10 +190,6 @@ def test_cposg_html_simples_rejeita_codigo_malicioso(tmp_path, mocker):
     """Caso 3 (resposta simples): cdProcesso com '..' levanta ValueError antes da escrita."""
     mocker.patch("time.sleep")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    responses.add(
-        responses.GET, f"{ESAJ}/cposg/open.do",
-        body="<html></html>", status=200, content_type="text/html",
-    )
     responses.add(
         responses.GET, f"{ESAJ}/cposg/search.do",
         body=_SIMPLES_MALICIOSO, status=200, content_type="text/html",

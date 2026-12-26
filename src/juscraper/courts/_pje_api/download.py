@@ -47,6 +47,10 @@ class AplicacaoPJe:
 PROCESSOS_PATH = "/v1/processos"
 DOCUMENTOS_PATH = "/v1/documentos"
 
+#: Itens por página dos recursos (``size``; sem ele, a API manda 15). Medido em 26/12/2026: 55 movimentações do
+#: TRF1 e 34 do 2º grau do TRF3 num pedido só, em 0,2 s. A conta das páginas usa o ``size`` que a resposta traz.
+ITENS_POR_PAGINA = 100
+
 # Alfabeto dos tokens da API (base64 para URL). O token entra em URL e em nome de
 # arquivo: sem ``/`` e ``.``, não desvia a rota nem grava fora da pasta; o teto
 # evita ``<token>.pdf`` acima dos 255 bytes do sistema de arquivos.
@@ -167,12 +171,12 @@ def baixar_recurso_paginado(
     rota = f"/processo/{id_processo}"
     intervalo = IntervaloEntrePedidos()  # entre as páginas do recurso: a conferência de cada uma abate da espera
     with intervalo.pedido(sleep_time):
-        primeira = _get_json(request_fn, app, url, rota=rota, params={"page": 0})
+        primeira = _get_json(request_fn, app, url, rota=rota, params={"page": 0, "size": ITENS_POR_PAGINA})
     n_pags, conferencia = _paginacao(app.tribunal, primeira, recurso, url)
     paginas = [primeira]
     for page in range(1, n_pags):
         with intervalo.pedido(sleep_time):
-            envelope = _get_json(request_fn, app, url, rota=rota, params={"page": page})
+            envelope = _get_json(request_fn, app, url, rota=rota, params={"page": page, "size": ITENS_POR_PAGINA})
         _conferir(conferencia, page + 1, envelope, url)
         paginas.append(envelope)
     return paginas

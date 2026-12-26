@@ -51,6 +51,7 @@ from .laco import (
 from .parcial import levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .pasta import (
     PastaDeRetomada,
+    anotacao_da_pasta,
     e_pasta_de_retomada,
     fins_abertos_da_pasta,
     metodo_da_pasta,
@@ -83,6 +84,7 @@ __all__ = [
     "RespostaJson",
     "Retomada",
     "SelecaoBruta",
+    "anotacao_da_pasta",
     "baixar_com_retomada",
     "baixar_paginas_pedidas",
     "coleta_completa",

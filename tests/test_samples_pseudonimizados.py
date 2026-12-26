@@ -450,6 +450,7 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
         ('"numero_oab": "70472-B"', '"numero_oab": "00000-B"'),
         ("médica Parte Ficticia 3, CRM/DF 31.520", "médica Parte Ficticia 3, CRM/DF 00.000"),
         ("Dr. Advogado Ficticio 1 CRM-SP 85020", "Dr. Advogado Ficticio 1 CRM-SP 00000"),
+        ("<td>CRMMG12345</td>", "<td>CRMMG00000</td>"),
         ("(CRM 165553)", "(CRM 000000)"),
         ("CRMV-MS nº 1234", "CRMV-MS nº 0000"),
         ("COREN/SP 123.456", "COREN/SP 000.000"),
