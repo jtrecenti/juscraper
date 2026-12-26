@@ -26,9 +26,10 @@ _SO_NO_1G_CNJ = "10030632720234013304"
 
 def test_cposg_traz_apelacao_com_todas_as_movimentacoes() -> None:
     """Consulta real: turma, relator e movimentações de todas as páginas."""
-    df = jus.scraper("trf1", sleep_time=0.5).cposg([_APELACAO_CNJ, _SO_NO_1G_CNJ])
+    with pytest.warns(UserWarning, match=f"{_SO_NO_1G_CNJ}: nao_encontrado"):
+        df = jus.scraper("trf1", sleep_time=0.5).cposg([_APELACAO_CNJ, _SO_NO_1G_CNJ])
     assert list(df["id_cnj"]) == [_APELACAO_CNJ, _SO_NO_1G_CNJ]
-    assert list(df["motivo_falha"]) == [None, None]
+    assert list(df["motivo_falha"]) == [None, "nao_encontrado"]
     apelacao, ausente = df.iloc[0], df.iloc[1]
     assert apelacao["processo"] == "1008828-35.2021.4.01.3502"
     assert apelacao["classe"].startswith("APELAÇÃO CÍVEL")

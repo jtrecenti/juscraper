@@ -5,14 +5,15 @@ com a coluna ``date`` dos demais tribunais. Uma página real de cada tribunal da
 família em que o formato aparece: o ``cjsg`` em TJSP, TJAC, TJAL, TJAM, TJCE e
 TJMS, e o ``cjpg`` em TJSP e TJMS.
 """
+import re
 from datetime import date
 
 import pandas as pd
 import pytest
 
 from juscraper.courts._esaj.cjpg_parse import cjpg_parse_single
-from juscraper.courts._esaj.parse import cjsg_parse_single_page
-from tests._helpers import caminho_do_sample
+from juscraper.courts._esaj.parse import cjsg_parse_manager, cjsg_parse_single_page
+from tests._helpers import caminho_do_sample, load_sample_bytes
 
 
 def _tipos(serie: pd.Series) -> set[type]:
@@ -45,3 +46,19 @@ def test_data_ausente_sai_nat():
     assert sum(valor is pd.NaT for valor in cjsg["data_julgamento"]) == 1
     assert any(valor is pd.NaT for valor in cjpg["data_disponibilizacao"])
     assert _tipos(cjsg["data_julgamento"]) == {date}
+
+
+def test_coluna_de_data_toda_vazia_sai_nat_na_pasta_como_na_pagina(tmp_path):
+    """Com uma página sem o rótulo da publicação e outra só com datas ausentes, a coluna sai ``NaT``, e não ``None``."""
+    pagina = load_sample_bytes("tjac", "cjsg/results_normal_page_01.html").decode("utf-8")
+    rotulo = re.compile(r"(<strong>\s*Data de publicação:\s*</strong>)\s*\d{2}/\d{2}/\d{4}")
+    sem_data, n_datas = rotulo.subn(r"\1 30/12/1899", pagina)
+    sem_rotulo, n_rotulos = rotulo.subn("", pagina)
+    assert n_datas == n_rotulos > 0
+    (tmp_path / "cjsg_00001.html").write_text(sem_data, encoding="utf-8")
+    (tmp_path / "cjsg_00002.html").write_text(sem_rotulo, encoding="utf-8")
+
+    df = cjsg_parse_manager(tmp_path)
+
+    assert len(df) == 2 * len(cjsg_parse_single_page(tmp_path / "cjsg_00001.html"))
+    assert all(valor is pd.NaT for valor in df["data_publicacao"])

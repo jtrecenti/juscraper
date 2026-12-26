@@ -8,6 +8,8 @@ páginas do ``www4`` vêm de ``add_cposg``.
 """
 from __future__ import annotations
 
+from typing import Final
+
 import pytest
 import requests
 import responses
@@ -20,6 +22,9 @@ BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
 IMAGEM_URL = f"{BASE}/captcha.svl"
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
+
+TAMANHO_DOS_SAMPLES: Final = 10
+"""Decisões por página nas respostas gravadas; o padrão do raspador é 50."""
 
 CPOSG_BASE = "https://www4.tjmg.jus.br/juridico/sf"
 RESULTADO_URL = f"{CPOSG_BASE}/proc_resultado2.jsp"

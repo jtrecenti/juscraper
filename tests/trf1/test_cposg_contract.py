@@ -89,13 +89,14 @@ def test_cposg_pagina_unica() -> None:
 
 @responses.activate
 def test_cposg_sem_resultado_no_2o_grau_mantem_colunas() -> None:
-    """Processo sem recurso no tribunal vira linha só com ``id_cnj``, sem motivo, sem tocar o 1º grau."""
+    """Processo sem recurso no tribunal vira linha só com ``id_cnj`` e ``nao_encontrado``, sem tocar o 1º grau."""
     _pje_api.registrar_busca(APLICACAO_2G, SAMPLES, "sem_resultado", "1003063-27.2023.4.01.3304")
-    df = jus.scraper("trf1", sleep_time=0).cposg(CNJ_SO_NO_1G)
+    with pytest.warns(UserWarning, match=rf"^TRF1Scraper\.cposg: .*{CNJ_SO_NO_1G}: nao_encontrado"):
+        df = jus.scraper("trf1", sleep_time=0).cposg(CNJ_SO_NO_1G)
 
     assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE, "motivo_falha"]
     assert df.iloc[0]["id_cnj"] == CNJ_SO_NO_1G
-    assert df.iloc[0]["motivo_falha"] is None
+    assert df.iloc[0]["motivo_falha"] == "nao_encontrado"
     assert df.iloc[0][list(COLUNAS_DETALHE)].isna().all()
     assert not any(url.startswith(API_URL_1G) for url in urls_enviadas())
 

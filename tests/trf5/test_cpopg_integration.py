@@ -71,11 +71,13 @@ def test_cpopg_missing_process_yields_id_only_row() -> None:
     # Synthetic CNJ shaped like a TRF5 process; the PJe form validates the
     # mask but the search returns no hits.
     scraper = jus.scraper("trf5", sleep_time=1.0)
-    df = scraper.cpopg(CNJ_AUSENTE)
+    with pytest.warns(UserWarning, match=f"{CNJ_AUSENTE}: nao_encontrado"):
+        df = scraper.cpopg(CNJ_AUSENTE)
     assert len(df) == 1
     row = df.iloc[0]
     assert row["id_cnj"] == CNJ_AUSENTE
-    assert pd.isna(row.get("processo")) or row.get("processo") is None
+    assert pd.isna(row["processo"])
+    assert row["motivo_falha"] == "nao_encontrado"
 
 
 @pytest.mark.integration
