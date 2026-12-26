@@ -74,8 +74,10 @@ class TJSCScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJSC]):
         entre um pedido e outro: uma página pode repetir uma decisão de outra e
         deixar de fora uma terceira. A busca inteira (``paginas=None``) tira as
         repetidas e, se faltam decisões para o total, pede todas as páginas de
-        novo, até quatro vezes. Com ``paginas``, a tabela sai como o portal a
-        entrega; para achar as repetidas, compare ``id_jurisprudencia``.
+        novo, até quatro vezes. Numa busca grande isso custa muitos pedidos:
+        divida-a por ``data_julgamento_*``, e só o período com falta se repete.
+        Com ``paginas``, a tabela sai como o portal a entrega; para achar as
+        repetidas, compare ``id_jurisprudencia``.
 
         Args:
             pesquisa: Termo de busca livre, procurado no campo de ``buscar_em``.

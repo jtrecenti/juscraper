@@ -74,6 +74,18 @@ def test_o_que_nenhuma_passada_traz_sai_no_aviso():
 
 
 @responses.activate
+def test_documento_sem_id_depois_de_um_repetido_nao_sai_com_ele():
+    """O item que segue o repetido, sem ``id``, continua na tabela: não há como saber se já veio."""
+    seguinte = b'id="resultado321794604005640981687886346512"'
+    _portal(trocar(_pagina(2), seguinte, b""), _pagina(2, completa=True))
+
+    df = jus.scraper("tjsc").cjsg("dano moral")
+
+    assert df["id_jurisprudencia"].isna().sum() == 1
+    assert df["id_jurisprudencia"].dropna().is_unique
+
+
+@responses.activate
 def test_paginas_explicitas_saem_como_o_portal_as_entrega():
     _portal(_pagina(2))
 

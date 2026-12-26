@@ -72,8 +72,9 @@ _CONTAGEM_RE = re.compile(r"(\d+)\s*documentos?\s*encontrados?", re.IGNORECASE)
 
 
 # Cada documento é um ``div.resultadoItem`` (o seletor do parser) com
-# ``id="resultado<id do documento>"``, em qualquer ordem de atributos.
-_DOCUMENTO_ID = re.compile(r'<div\b(?=[^>]*\bclass="[^"]*\bresultadoItem\b)[^>]*\bid="resultado(\d+)"')
+# ``id="resultado<id do documento>"``, em qualquer ordem de atributos. O que vier
+# sem o id conta como documento, com a chave ``None``, que o repasse nunca tira.
+_DOCUMENTO = re.compile(r'<div\b(?=[^>]*\bclass="[^"]*\bresultadoItem\b)(?=[^>]*\bid="resultado(\d+)")?')
 
 
 @dataclass
@@ -90,7 +91,7 @@ class _Pagina:
 
     @classmethod
     def ler(cls, html: str) -> _Pagina:
-        inicios = [achado.start() for achado in _DOCUMENTO_ID.finditer(html)]
+        inicios = [achado.start() for achado in _DOCUMENTO.finditer(html)]
         documentos = [html[inicio:fim] for inicio, fim in pairwise([*inicios, len(html)])]
         return cls(html[: inicios[0]] if inicios else html, documentos)
 
@@ -99,7 +100,7 @@ class _Pagina:
         return "".join([self.topo, *self.documentos])
 
 
-def _documentos(pagina: _Pagina) -> tuple[int, list[str]] | None:
+def _documentos(pagina: _Pagina) -> tuple[int, list[str | None]] | None:
     """Documentos da página e os ids deles, na ordem; ``None`` quando ela não traz "N documentos encontrados".
 
     Toda página de resultados traz a contagem, inclusive a busca vazia ("0
@@ -109,7 +110,7 @@ def _documentos(pagina: _Pagina) -> tuple[int, list[str]] | None:
     """
     if _CONTAGEM_RE.search(pagina.topo) is None:
         return None
-    ids = [achado[1] for documento in pagina.documentos if (achado := _DOCUMENTO_ID.match(documento))]
+    ids = [achado[1] for documento in pagina.documentos if (achado := _DOCUMENTO.match(documento))]
     return len(ids), ids
 
 
@@ -185,4 +186,6 @@ def cjsg_download_manager(
             repasse=Repasse(REPASSADAS, lambda pagina: pagina.documentos),
         ),
     )
-    return [pagina.html() for pagina in paginas]
+    # Cada página sai da lista ao ser juntada: as duas cópias de todas dobrariam a memória da coleta.
+    paginas.reverse()
+    return [paginas.pop().html() for _ in range(len(paginas))]
