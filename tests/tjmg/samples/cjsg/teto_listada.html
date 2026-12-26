@@ -1,0 +1,919 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+
+ 
+ 
+ 
+ 
+ 
+
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+    <head>
+        <meta http-equiv="X-UA-Compatible" content="IE=EmulateIE7; IE=9" >
+        <meta http-equiv="Pragma" content="no-cache"/>
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+        <meta http-equiv="Expires" content="0" />    
+        <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
+        <link href="css/sistema_antigo.css" rel="stylesheet" type="text/css" />
+        <title>TJMG - Pesquisa por Jurisprud&ecirc;ncia</title>
+        <script language="JavaScript" src="/js/tjmg_ui.js"></script>
+        <script language="JavaScript" src="/js/tjmg.js"></script>
+        <script language="JavaScript" src="js/valida_dv_nu.js"></script>
+        <script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
+                
+        <link title="geral" rel="stylesheet" type="text/css" href="/portaltjmg/css/screen.css" media="screen" />        
+        <link title="alternativo" rel="stylesheet" type="text/css" href="/portaltjmg/css/alternativo.css" media="screen" />   
+        
+    </head>
+    
+        <style type="text/css" media="screen">
+            a:link.linkListaEspelhoAcordaos {color: #990000;}
+            a:visited.linkListaEspelhoAcordaos {color: #2F2F0F;}
+
+            .cabecalho
+            {
+                width: 99%;                   
+                border: solid #CCCCCC 1px;
+                background-color:#DFDFDF;                
+                color: #880000;
+                height: 18px;                    
+                font-family: Verdana, Arial, Helvetica, sans-serif;
+                font-size: 9pt;
+                font-weight: bold;
+                font-style: normal;                
+            }
+
+            .caixa_processo
+            {
+                    width: 99%;                   
+                    margin-top: 20px;
+                    -webkit-border-radius: 5px;
+                    -moz-border-radius: 5px;
+                    border-radius: 5px;
+                    border: solid #CCCCCC 1px;
+                    background-color:#DFDFDF;
+                    text-indent: 5px;
+                    padding: 5px;
+            }
+
+            .corpo 
+            {
+                color: #333333;
+            }           
+            
+        </style>        
+    
+    <style type="text/css" media="print">        
+        td.leftRight
+        {
+            margin: 0;                
+        }
+
+        span#tabelaEspelho
+        {
+            width: 100%;    
+            margin-right: 0;
+        }
+
+        body
+        {
+            margin: 0;
+        }
+
+        img#logoTJ
+        {
+            visibility: visible;
+        }
+
+        img#imgBotao1
+        {
+            visibility: visible;
+        }
+
+        table#tabelaInformacoesAcordaos
+        {
+            margin-left: 0;
+        }
+
+        td.rightTop
+        {
+            visibility: hidden;
+        }
+
+        img#AWMEL3_4
+        {
+            visibility: hidden;
+        }
+
+        div#menutop
+        {
+            visibility: hidden;
+        }
+
+        img
+        {
+            visibility: hidden;
+        }
+
+        div.tabbar
+        {
+            visibility: hidden;
+        }
+
+        div#caminho
+        {
+            visibility: hidden;
+        }            
+
+        div#botaoImprimirInteiroTeor
+        {
+            visibility: hidden;
+        } 
+
+        div#panel2
+        {
+            visibility: hidden;
+        }   
+
+        div#botoesEspelho
+        {
+            visibility: hidden;
+        }        
+
+        div#cabecalhoMenu
+        {
+            visibility: hidden;
+            display: none;
+        }
+
+        td#curvaBotton
+        {
+            visibility: hidden;
+        }
+
+        div.menuPortal
+        {
+            visibility: hidden;                    
+        }        
+    </style>
+        
+    <script>
+    if (navigator.userAgent.toLowerCase().indexOf("msie 7") != -1)
+    {
+        //Comentado, pois alguns navegadores IE 8 estão emulando o IE 7
+        //alert("ATENÇÃO: A versão do seu navegador é Internet Explorer 7.\nA Consulta à Jurisprudência está homologada para Internet Explorer 8 ou versão superior. Favor atualizar a versão do seu navegador.");
+    }
+    </script>
+        
+        <body onload="if (document.getElementById('panel2').style.display == 'none' && (document.getElementById('siglaLegislativa').value != '' || document.getElementById('observacoes').value != '')) mostrarOcultarPanel(2);" onkeydown="if (capturaCtrlP(event)) { return false;}" onkeyup="if (capturaCtrlP(event)) {imprimirEspelho(); return false;}">        
+        	
+            <div id="cabecalhoMenu"><style type="text/css">
+    header .wrapper-header
+    {
+        background: #7e1819;
+        color: white;
+        padding: 0px 0 0px 0;
+    }
+</style>
+
+<header role="banner">             
+    <div class="wrapper-header">
+        <a target="_blank" title="Link para Portal TJMG" 
+        aria-label="Logo do Tribunal de Justiça do Estado de Minas Gerais" class="brand-logo logo-tjmg" 
+        href="http://www.tjmg.jus.br">
+        <img src="imagens/logo_tjmg.png"/>
+        </a>
+    </div>
+</header>  </div>
+            
+            <br />
+            
+            <div id="sistema">
+                <div class="containerSis" style="width: 1200px">
+    
+                
+                <table align="center" width="90%" border="0" cellspacing="0" cellpadding="0">                       
+                      
+                <tr>
+                    <td colspan="4" align="left" valign="top" class="leftRight" bgcolor="#FFFFFF">
+
+                        
+                        <h1>
+                            Resultado da busca
+                        </h1>
+
+                        <div class="textoUmaColuna" >
+                            <div class="tabbar" align="left">
+  <a href="formEspelhoAcordao.do" class="tabact">Ac&oacute;rd&atilde;os</a>
+  <a href="decisao.do">Decis&otilde;es Monocr&aacute;ticas</a>
+  <a href="decisaoVice.do">Decis&otilde;es da 1&ordf; e 3&ordf; Vice-Presid&ecirc;ncia</a>   
+  <a href="sumulas.do">S&uacute;mulas</a>
+  <a href="decisaoTurmaRecursal.do">Decis&otilde;es de Turma Recursal</a>
+    <a href="decisaoTurmaRecursalPJe.do">Decis&otilde;es de Turma Recursal - PJe</a>
+  <a href="sentenca.do">Senten&ccedil;as</a>
+  <a href="ajuda.do">Ajuda</a>
+</div>
+
+<div class="tabbar" align="left">
+  <a href="" class="tabact">Lista de Resultados</a>
+</div>
+
+                        </div>
+                        <br />
+                        <div align="left"><div class="textoUmaColuna">
+
+
+
+
+
+
+
+
+  <p class="info">
+	
+		Foram encontrados 4.927 Espelhos de Acórdãos com os critérios utilizados
+		<br>
+	
+		Palavras: dano E moral
+		<br>
+	
+		Utiliza termos relacionados: NÃO
+		<br>
+	
+		Data de julgamento inicial: 04/02/2025
+		<br>
+	
+		Data de julgamento final: 27/02/2025
+		<br>
+	
+  </p>
+
+
+
+
+
+
+
+
+<!-- Mensagem de erro geral do Struts (Validate por Ex) -->
+
+
+<!-- Mensagem geral do Struts  -->
+
+
+</div></div>
+
+                        
+
+
+
+
+
+ 
+	
+
+
+
+
+
+
+
+
+
+
+<script type='text/javascript' src='dwr/engine.js'></script>
+<script type='text/javascript' src='dwr/util.js'></script>
+<script type='text/javascript' src='dwr/interface/ValidacaoCaptchaAction.js'></script>
+
+
+<table align="center">
+    <tr><td>
+            <div class="textoUmaColuna">
+
+                
+
+                
+
+                    <div align="center">
+                        <strong>Para acessar mais informa&ccedil;&otilde;es clique no n&uacute;mero do ac&oacute;rd&atilde;o.</strong>
+                    </div>
+
+                    
+
+                    <br>
+                    <div align="right"><input type="button" value="Nova pesquisa" name="novaPesquisa" onclick="document.location.href='formEspelhoAcordao.do'" class="botao_vinho"/></div>
+
+
+                    
+                        
+                            
+                        
+                        
+                    
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=1&totalLinhas=4927&paginaNumero=1&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                1 - Processo: Apelação Criminal <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.23.312768-7/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0009960-57.2021.8.13.0696 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=23&procCodigo=1&procCodigoOrigem=0&procNumero=312768&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Nelson Missias de Morais</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            28/02/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CRIMINAL. CRIMES CONTRA A DIGINIDADE SEXUAL. ESTUPRO QUALIFICADO (VÍTIMA MENOR DE 18 ANOS) E IMPORTUNAÇÃO SEXUAL. RECURSO DA DEFESA. ABSOLVIÇÃO. IMPOSSIBILIDADE. MATERIALIDADE E AUTORIA COMPROVADAS. RELATOS SEGUROS DAS VÍTIMAS CORROBORADOS PELA PROVA ORAL COLHIDA DURANTE A INSTRUÇÃO. CONDENAÇÕES MANTIDAS. CRIME DE VIOLAÇÃO DE DOMICÍLIO. ABSORÇÃO PELOS DELITOS SEXUAIS. CRIME-MEIO. APLICAÇÃO DO PRINCÍPIO DA CONSUNÇÃO. ABSOLVIÇÃO NECESSÁRIA. RECONHECIMENTO DA TENTATIVA. IMPOSSIBILIDADE. DELITOS CONSUMADOS. RECURSO DO MINISTÉRIO PÚBLICO. PRÁTICA DO CRIME EM OCASIÃO DE CALAMIDADE PÚBLICA (PANDEMIA DO COVID-19). IMPOSSIBILIDADE DE APLICAÇÃO OBJETIVA DA CIRCUNSTÂNCIA AGRAVANTE PREVISTA NO ART. 61, INC. I, LETRA ''J'', DO CPB. AFASTAMENTO MANTIDO. CONDENAÇÃO DO APELANTE POR <font color="#FF0000"><b>DANO</b></font> <font color="#FF0000"><b>MORAL</b></font> A SER FIXADO EM FAVOR DA VÍTIMA. IMPOSSIBILIDADE. AUSÊNCIA DE INSTRUÇÃO ESPECÍFICA ACERCA DO VALOR MÍNIMO REPARATÓRIO. - Os relatos seguros das vítimas, corroborados pelas testemunhas ouvidas em juízo comprovam a ocorrência dos delitos de estupro qualificado (art. 213, §1º do CP) e importunação sexual (art. 215-A do CP), inexistindo margem à aplicação do princípio in dubio pro reo. - A conduta de ingressar clandestinamente em residência alheia, praticada com a finalidade de cometer os delitos de estupro e importunação sexual, consiste em crime-meio, devendo ser absorvido pelos crimes contra a dignidade sexual, aplicando-se o princípio da consunção. - A prática dos verbos nucleares integrantes dos tipos penais do art. 213 e 215-A do CP afastam a reconhecimento da tentativa, tendo o acusado percorrido todo o iter criminis e consumado os respectivos delitos. - Embora o crime tenha ocorrido durante vigência de calamidade pública decorrente da pandemia pela COVID-19, a agravante prevista no artigo 61, II, "j", do CPB, não pode ser aplicada objetivamente, sem qualquer demonstração de como o réu tenha aproveitado, consciente e voluntariamente, do estado excepcional vivido pela sociedade. - Para a fixação da quantia mínima para a reparação dos <font color="#FF0000"><b>danos</b></font> <font color="#FF0000"><b>morais</b></font> deve o juiz sentenciante observar se há requerimento neste sentido na denúncia e a indicação do montante pretendido, além de instrução específica a respeito do tema, sem os quais impede à parte o constitucional exercício da ampla defesa e do contraditório.
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=2&totalLinhas=4927&paginaNumero=2&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                2 - Processo: Apelação Criminal <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.24.397190-0/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0015545-92.2023.8.13.0317 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=24&procCodigo=1&procCodigoOrigem=0&procNumero=397190&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Beatriz Pinheiro Caires</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            27/02/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CRIMINAL - TRÁFICO DE DROGAS, PORTE ILEGAL DE ARMA DE FOGO DE USO PERMITIDO E MUNIÇÕES DE USO RESTRITO - RECURSO DO MINISTÉRIO PÚBLICO - PEDIDO DE CONDENAÇÃO POR ASSOCIAÇÃO PARA O TRÁFICO - ANÁLISE FÁTICO-PROBATÓRIA - DELITO NÃO DEMONSTRADO - ABSOLVIÇÃO MANTIDA - <font color="#FF0000"><b>DANOS</b></font> <font color="#FF0000"><b>MORAIS</b></font> COLETIVOS - CONDENAÇÃO INVIÁVEL - RECURSOS DA DEFESA - COMPROVAÇÃO DO VÍNCULO COM O MATERIAL ILÍCITO - PALAVRA DOS POLICIAIS CORROBORADA PELA PROVA DOCUMENTAL - DESCLASSIFICAÇÃO - MUNIÇÕES DE USO PERMITIDO - REESTRUTURAÇÃO DA PENA.<br />- Diante de dúvidas intransponíveis da existência de vínculo duradouro e estável entre os réus para a prática de tráfico de drogas, a solução absolutória quanto ao delito do artigo 35 da Lei n. 11.343/2006 é providência de rigor, em homenagem ao princípio 'in dubio pro reo'.<br />- Comprovadas a materialidade e a autoria delitivas, e inexistindo causas de exclusão da ilicitude ou da culpabilidade, mister seja mantida a condenação dos apelantes pela prática do delito de tráfico ilícito de entorpecentes. <br />- A frágil esquiva dos acusados não deve prevalecer sobre a palavra segura de agentes públicos, quanto mais se as declarações dos servidores encontram respaldo em outras evidências dos autos, inclusive filmagens do momento da abordagem, quando um dos agentes foi visto ocultando a arma de fogo.<br />- É possível a utilização da natureza da droga apreendida (cocaína) para se exasperar a pena-base, quando se tratar de substância entorpecente altamente nociva à saúde humana.<br />- É idônea a negativa de aplicação da minorante do artigo 33, § 4º, da Lei de Drogas, quando as circunstâncias da abordagem evidenciam a habitualidade delitiva, inclusive a apreensão de armas de fogo e munições ou a reincidência em atividades criminosas. Precedentes do STJ.<br />- Munições de calibre nove milímetros são de uso permitido, de modo que a imputação deve ser desclassificada do crime do art. 16, caput, para o art. 14, ambos da Lei n.10.826/2003.
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=3&totalLinhas=4927&paginaNumero=3&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                3 - Processo: Apelação Criminal <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.24.433532-9/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0028756-80.2019.8.13.0433 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=24&procCodigo=1&procCodigoOrigem=0&procNumero=433532&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Luziene Barbosa Lima</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            28/02/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CRIMINAL - AMEAÇA - ÂMBITO DAS RELAÇÕES DOMÉSTICAS - RECURSO DEFENSIVO - ABSOLVIÇÃO - IMPOSSIBILIDADE - AUTORIA E FATOS COMPROVADOS -  AUSÊNCIA DE DOLO NA CONDUTA - NÃO CONFIGURADO - AFASTAMENTO DA REPARAÇÃO DE <font color="#FF0000"><b>DANOS</b></font> EM FAVOR DA VÍTIMA - POSSIBILIDADE - AUSÊNCIA DE PEDIDO EXPRESSO NA DENÚNCIA - OFENSA AO PRINCÍPIO DO CONTRADITÓRIO E DA AMPLA DEFESA - RECURSO PARCIALMENTE PROVIDO. 1- O bem jurídico tutelado no crime de ameaça é a tranquilidade psíquica da vítima, e se consuma no exato momento em que o agente expõe a intenção de causar mal injusto e grave a esta, mediante o uso de palavras, escritos, gestos ou qualquer outro meio simbólico, e a vítima, de fato, se sente atemorizada. 2- Recorrente embriagou-se voluntariamente e, portanto, deve ser responsabilizada pelos atos praticados no estado de embriaguez, o qual não exclui a imputabilidade penal, nos termos do artigo 28, inciso II, do Código Penal. 3-A condenação ao pagamento de indenização por <font color="#FF0000"><b>danos</b></font> causados à vítima exige pedido expresso na exordial acusatória, sob pena de violação às garantias do contraditório e da ampla defesa. No caso em questão, a peça acusatória não contém qualquer solicitação relativa à reparação de <font color="#FF0000"><b>danos</b></font>, motivo pelo qual a indenização por <font color="#FF0000"><b>danos</b></font> <font color="#FF0000"><b>morais</b></font> imposta na sentença deve ser afastada.
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=4&totalLinhas=4927&paginaNumero=4&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                4 - Processo: Apelação Criminal <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.24.429318-9/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0030246-25.2023.8.13.0134 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=24&procCodigo=1&procCodigoOrigem=0&procNumero=429318&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Dirceu Walace Baroni</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            28/02/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CRIMINAL. FURTO QUALIFICADO. DOSIMETRIA. PENA-BASE. REDUÇÃO DESCABIDA. TENTATIVA. FRAÇÃO REDUTORA CORRETA. REGIME PRISIONAL. MANUTENÇÃO DO FECHADO. GRATUIDADE DA JUSTIÇA. MATÉRIA AFETA AO JUÍZO DA EXECUÇÃO. INDENIZAÇÃO. <font color="#FF0000"><b>DANOS</b></font> MATERIAIS. DECOTE. NECESSIDADE. 1. Constatado que a pena-base foi estabelecida em patamar justo e proporcional, inviável o ajuste pela instância revisora. 2. Transcorrido a maior parte do iter criminis, correta a redução pela tentativa em fração próxima da mínima. 3. O agente reincidente e portador de maus antecedentes deverá iniciar o cumprimento de pena em regime fechado. 4. O pedido de concessão da gratuidade da justiça deverá ser feito junto ao Juízo da Execução Penal, que possui melhores condições de avaliar a capacidade financeira do condenado. 5. A fixação de valor indenizatório mínimo por <font color="#FF0000"><b>danos</b></font> <font color="#FF0000"><b>morais</b></font> e materiais, nos termos do art. 387, inciso IV, do Código de Processo Penal, exige a existência de pedido expresso da acusação ou da parte ofendida, com a indicação do valor pretendido, a fim de assegurar o contraditório do réu quanto à questão. v.v. Deve ser mantida a condenação fixada a título de reparação mínima dos <font color="#FF0000"><b>danos</b></font> causados pela infração, visto que houve pedido expresso do Ministério Público, nos termos do artigo 387, inciso IV, do Código de Processo Penal e o  valor fixado é condizente com os prejuízos suportados pelo ofendido, conforme declarado judicialmente, sem impugnação por parte da Defesa.
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=5&totalLinhas=4927&paginaNumero=5&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                5 - Processo: Apelação Cível <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0713.17.003805-1/002
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0038051-48.2017.8.13.0713 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=17&procCodigo=1&procCodigoOrigem=713&procNumero=3805&procSequencial=2&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Pedro Aleixo</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            28/02/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CÍVEL - AÇÃO INDENIZATÓRIA - OBRA PARA IMPLANTAÇÃO DE TUBULAÇÃO DE ESGOTO NAS PROXIMIDADES DO COMÉRCIO DO AUTOR - GRANDES RACHADURAS E TRINCAS - INTERRUPÇÃO DAS ATIVIDADES - PERDA DO PONTO COMERCIAL - <font color="#FF0000"><b>DANOS</b></font> CONFIGURADOS - INDENIZAÇÃO DEVIDA. <br />- Comprovados os <font color="#FF0000"><b>danos</b></font> ao imóvel do autor, ocasionados por obras realizadas nas proximidades, caracteriza-se a responsabilidade civil da autarquia municipal, em virtude da realização inadequada de atividades que resultaram em prejuízos diretos ao patrimônio dos cidadãos.<br />- A indenização por <font color="#FF0000"><b>danos</b></font> <font color="#FF0000"><b>morais</b></font> deve refletir a dor, angústia e desassossego enfrentados pelos autores em decorrência dos <font color="#FF0000"><b>danos</b></font> estruturais e da insegurança gerada pela situação.
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=6&totalLinhas=4927&paginaNumero=6&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                6 - Processo: Apelação Criminal <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.24.461565-4/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0040109-16.2020.8.13.0035 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=24&procCodigo=1&procCodigoOrigem=0&procNumero=461565&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Luziene Barbosa Lima</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            28/02/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CRIMINAL - AMEAÇA - ABSOLVIÇÃO - NÃO CABIMENTO - PROVA DOS FATOS E DA AUTORIA - REDUÇÃO DA PENA-BASE - IMPOSSIBILIDADE - DECOTE DA INDENIZAÇÃO À VÍTIMA - INVIABILIDADE. RECURSO NÃO PROVIDO.<br />1. Impositiva a condenação do apelado pelo crime de ameaça diante das provas seguras da materialidade e autoria produzidas nos autos, destacando-se as declarações da vítima coerentes em todas as oportunidades em que foi ouvida.<br />2. Inexistindo desproporcionalidade ou ilegalidade na fixação da pena-base, impossível a sua reforma por este órgão colegiado, considerando a discricionariedade motivada do julgador e a inexistência de critério objetivo vinculante para valoração das circunstâncias judiciais do art. 59 do Código Penal.<br />3. Mantem-se a indenização mínima por <font color="#FF0000"><b>danos</b></font> <font color="#FF0000"><b>morais</b></font> fixadas pelo magistrado de origem quando há pedido expresso na inicial acusatória e concedida na condenação penal, tratando-se de <font color="#FF0000"><b>dano</b></font> <font color="#FF0000"><b>moral</b></font> "in re ipsa", conforme Tema Repetitivo nº 983 do Superior Tribunal de Justiça.
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=7&totalLinhas=4927&paginaNumero=7&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                7 - Processo: Apelação Criminal <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.24.459328-1/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0059821-88.2022.8.13.0433 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=24&procCodigo=1&procCodigoOrigem=0&procNumero=459328&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Luziene Barbosa Lima</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            28/02/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CRIMINAL - DESCUMPRIMENTO DE MEDIDAS PROTETIVAS DE URGÊNCIA - FATOS E AUTORIA COMPROVADAS - PALAVRA DA VÍTIMA CORROBORADA PELOS DEMAIS "STANDARDS" PROBATÓRIOS - DECOTE DA INDENIZAÇÃO À VÍTIMA - INVIABILIDADE. RECURSO NÃO PROVIDO.<br />1. Em crimes praticados no âmbito da violência doméstica, a palavra da vítima assume especial relevo no contexto probatório, especialmente quando corroborada pelos demais "standards" probatórios, conforme ocorre no caso em comento. Comprovados os fatos e a autoria dos delitos, necessária a manutenção da condenação.<br />2. Mantem-se a indenização mínima por <font color="#FF0000"><b>danos</b></font> <font color="#FF0000"><b>morais</b></font> fixadas pelo magistrado de origem quando há pedido expresso na inicial acusatória e concedida na condenação penal, tratando-se de <font color="#FF0000"><b>dano</b></font> <font color="#FF0000"><b>moral</b></font> "in re ipsa", conforme Tema Repetitivo nº 983 do Superior Tribunal de Justiça.
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=8&totalLinhas=4927&paginaNumero=8&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                8 - Processo: Apelação Cível <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.24.403175-3/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0076642-54.2017.8.13.0301 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=24&procCodigo=1&procCodigoOrigem=0&procNumero=403175&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Tiago Gomes de Carvalho Pinto</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            28/03/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CÍVEL - JUÍZO DE INADMISSIBILIDADE PARCIAL DO RECURSO - SUSCITAÇÃO DE OFÍCIO - NÃO CONHECIMENTO PARCIAL POR AUSÊNCIA DE DIALETICIDADE - AÇÃO DE RESCISÃO CONTRATUAL - COMPRA E VENDA DE IMÓVEL COM ALIENAÇÃO FIDUCIÁRIA - PRELIMINARES - INÉPCIA DA INICIAL - EXPEDIÇÃO DE OFÍCIO AO CARTÓRIO DE REGISTRO DE IMÓVEIS PARA CANCELAMENTO DA AVERBAÇÃO DE ALIENAÇÃO FIDUCIÁRIA - REJEIÇÃO - MÉRITO - CÓDIGO DE DEFESA DO CONSUMIDOR - APLICABILIDADE - CONTRATO CELEBRADO COM EMPRESA NÃO INTEGRANTE DO SISTEMA DE FINANCIAMENTO IMOBILIÁRIO (SFI) - CAPITALIZAÇÃO DE JUROS - TEMA IRDR 56 -  ATRASO NA ENTREGA DO IMÓVEL - CULPA EXCLUSIVA DA CONSTRUTORA - RESCISÃO DO CONTRATO - RESTITUIÇÃO INTEGRAL DAS PARCELAS PAGAS PELO COMPRADOR - SÚMULA 543 DO STJ - DEVOLUÇÃO DA COMISSÃO DE CORRETAGEM - POSSIBILIDADE -  CLÁSULA PENAL - INVERSÃO - TEMA 971 DO STJ - JUROS DE MORA SOBRE O VALOR A SER RESTITUÍDO - TERMO INICIAL - DATA DA CITAÇÃO -  <font color="#FF0000"><b>DANO</b></font> <font color="#FF0000"><b>MORAL</b></font> - VERIFICAÇÃO - VALOR - COMPENSAÇÃO E DESESTÍMULO - PROPORCIONALIDADE E RAZOABILIDADE.<br />- Há ofensa ao princípio da dialeticidade quando as razões recursais são dissociadas daquilo constante na decisão impugnada, incapazes, portanto, de infirmar os fundamentos adotados no pronunciamento.<br />- Em se tratando de ação pela qual a parte autora pretende a rescisão do contrato de compra e venda, não há que se falar em inépcia da petição inicial pela necessidade de apontar o valor da dívida que entende ser incontroverso, com base no art. 50 da Lei 10.931/04.<br />- O cancelamento da averbação de alienação fiduciária no registro de imóveis prescinde de decisão judicial autorizativa, cabendo à parte providenciar o cancelamento do gravame administrativamente junto à serventia extrajudicial. <br />- Se a parte autora e a parte ré enquadram-se, respectivamente, nos conceitos de consumidor e fornecedor de produto, constantes dos artigos 2º e 3º do CDC, tem-se que se aplica ao caso o regramento da legislação consumerista.<br />- Consoante tese fixada no IRDR nº 1.0301.16.015958-0/002 (Tema nº 56), "nos contratos de financiamento firmados por construtoras e/ou incorporadoras de imóveis - fora do Sistema Financeiro Imobiliário - admite-se a cobrança de juros capitalizados com periodicidade anual, nos termos do que estabelece o artigo 5.º, inciso III, §2.º, da Lei n.º 9.514/97, c/c artigo 4.º, do Decreto n.º 22.626/33, e artigo 591 do Código Civil, e desde que esteja expressamente ajustada entre os contratantes."<br />- A prolongada demora na entrega do imóvel suscita o inadimplemento do contrato de compra e venda por culpa exclusiva da construtora, não configurando fortuito externo eventuais embaraços em procedimentos administrativos, junto a órgãos públicos ou concessionárias de serviços públicos, para a execução e fiscalização das obras. <br />- Rescindido o contrato por culpa exclusiva da construtora, é cabível a restituição da integralidade dos valores pagos pelo comprador, com o consequente retorno das partes ao "status quo ante" (Súmula 543, STJ).<br />- Na hipótese de resolução do contrato de compra e venda do imóvel por culpa exclusiva da construtora, é possível a devolução o valor pago a título de comissão de corretagem (STJ, AgInt no AREsp n. 2.250.645/RJ). <br />- No julgamento do Tema Repetitivo 971, o STJ fixou a seguinte tese: "no contrato de adesão firmado entre o comprador e a construtora/incorporadora, havendo previsão de cláusula penal apenas para o inadimplemento do adquirente, deverá ela ser considerada para a fixação da indenização pelo inadimplemento do vendedor" (REsp n. 1.614.721/DF). <br />- O STJ possui entendimento pacífico no sentido de que, "em caso de rescisão de contrato de compra e venda de imóvel por culpa da promitente-vendedora, os juros de mora sobre o valor a ser restituído incidem a partir da citação" (AgInt no AREsp 1.761.193/DF).<br />- O atraso na entrega de imóvel em período de onze meses configura circunstância que extrapola o plano dos meros dissabores inerentes
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=9&totalLinhas=4927&paginaNumero=9&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                9 - Processo: Apelação Cível <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.24.471260-0/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0208119-46.2016.8.13.0105 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=24&procCodigo=1&procCodigoOrigem=0&procNumero=471260&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Pedro Aleixo</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            28/02/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CÍVEL - AÇÃO ANULATÓRIA DE ATO ADMINISTRATIVO - CONCURSO PÚBLICO - PROFESSOR DE EDUCAÇÃO BÁSICA - EXAME MÉDICO PRÉ-ADMISSIONAL - DISFONIA - LAUDO PERICIAL JUDICIAL QUE REFUTA CONCLUSÃO ADMINISTRATIVA  - <font color="#FF0000"><b>DANOS</b></font> <font color="#FF0000"><b>MORAIS</b></font> - NÃO CONFIGURADOS. <br />- A "disfonia" é uma condição temporária, passível de recuperação mediante tratamento médico, não sendo cabível a desclassificação permanente da candidata em razão de uma disfunção temporária das cordas vocais. Prova disso é que o laudo pericial realizado nestes autos demonstrou que a autora, atualmente, encontra-se apta para o exercício da profissão.<br />- Incontroverso que a candidata já exercia o cargo de Professora na rede pública de ensino anteriormente, tendo sido contratada como temporária, oportunidade em que a própria Administração Pública reconheceu a sua aptidão para o exercício da profissão, no mesmo período em que foi considerada inapta pelo exame pré-admissional do certame.<br />- A responsabilidade civil do Estado, conforme o art. 37, § 6º da CF, é objetiva, prescindindo da demonstração de dolo ou culpa, mas em casos de omissão, é necessária a comprovação de culpa e nexo causal.
+                        </div>                        
+                                         
+
+                    
+                        
+                        <br>
+
+                        <!-- o atributo height foi setado in-line em funcao de outros sistemas usarem o mesmo CSS -->
+                        <div class="caixa_processo" style="height:35px;">
+                            <a href="pesquisaPalavrasEspelhoAcordao.do?&numeroRegistro=10&totalLinhas=4927&paginaNumero=10&linhasPorPagina=1&palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&" title="Abrir Espelho do Ac&oacute;rd&atilde;o" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
+                                10 - Processo: Apelação Cível <br />
+                                <div style="position: relative; float: left; padding-left: 10px;">
+                                    1.0000.24.453151-3/001
+                                </div>
+                                <div style="position:relative; float: right; padding-right: 10px">
+                                    0257460-61.2015.8.13.0433 (1)
+                                </div>
+                                <!-- REMOVER O POSITION RELATIVE PARA NAO COMPROMETER O LAYOUT -->
+                                <div style="clear: both;"></div>
+                            </a>                                
+                                
+                        </div>
+
+                        <div style="position: relative; text-align: right;">
+                            <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="abrirJanelaCentralizada('ementaSemFormatacao.do?procAno=24&procCodigo=1&procCodigoOrigem=0&procNumero=453151&procSequencial=1&procSeqAcordao=0', 'ementaSemFormatacao', '800', '500', 'yes', 'no');" />
+                        </div>
+
+                        <table cellspacing="0" cellpadding="0"><tr><td nowrap class="corpo"><strong>Relator(a):</strong> Des.(a) Octávio de Almeida Neves</td></tr></table>
+
+                        <div class="corpo"><strong>Data de Julgamento:</strong>
+                            27/02/2025
+                        </div>
+
+                        <div class="corpo"><strong>Data da publica&ccedil;&atilde;o da s&uacute;mula:</strong>
+                            07/03/2025
+                            
+                        </div>
+
+                        <div style="text-align: justify;" class="corpo"><strong>Ementa:</strong>
+                            
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CÍVEL - AÇÃO DE RESCISÃO DE CONTRATO C/C INDENIZAÇÃO POR <font color="#FF0000"><b>DANOS</b></font> MATERIAIS, <font color="#FF0000"><b>MORAIS</b></font> E ESTÉTICOS - HOSPITAL - CURATIVOS - CIRÚRGIA PLÁSTICA - ART. 14, § 3º, CDC -  INDENIZAÇÕES - QUANTIFICAÇÃO. Na cirurgia plástica com fins estéticos a responsabilidade do médico permanece subjetiva, mas há a presunção de culpa do profissional, a quem competirá, então, elidi-la, por meio da comprovação da atuação desprovida de negligência, imprudência e imperícia. A nova redação do art. 406, do CC, dada pela Lei 14.905/24, deve ser aplicada aos encargos incidentes após o momento em que passou a produzir efeitos.
+                        </div>                        
+                                         
+
+                    
+
+                    
+                        
+                    
+
+                    <!-- PAGINADOR -->
+                    <br><br>
+                    
+                    <table width="98%" border="0" cellspacing="0" cellpadding="0">
+<tr align="right">
+<td>
+p?gina 1 de 493</td>
+</tr><tr align="right">
+<td>
+<table border="0" cellspacing="1" cellpadding="4">
+ <tr>
+<td width="35" align="center" bgcolor="#DEDEDE">&lt;&lt;</td>
+<td width="35" align="center" bgcolor="#DEDEDE">&lt;</td>
+<td width="35" align="center" class="tabact:active"><b>1</b></td>
+<td width="35" align="center" bgcolor="#DEDEDE"><a href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=2" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">2</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE"><a href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=3" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">3</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE"><a href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=4" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">4</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE"><a href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=5" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">5</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE"><a href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=6" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">6</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE"><a href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=7" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">7</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE"><a href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=8" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">8</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE"><a href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=9" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">9</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE" class="footerlink"><a class="logtext" href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=2" alt="pr?xima" title="pr?xima p?gina" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">&gt;</a></td>
+<td width="35" align="center" bgcolor="#DEDEDE" class="footerlink"><a class="logtext" href="pesquisaPalavrasEspelhoAcordao.do?palavras=dano moral&pesquisarPor=ementa&orderByData=2&dataJulgamentoInicial=04/02/2025&dataJulgamentoFinal=27/02/2025&referenciaLegislativa=Clique na lupa para pesquisar as referÃªncias cadastradas...&pesquisaPalavras=Pesquisar&&linhasPorPagina=10&linhasPorPagina=10&paginaNumero=493" alt="?ltima" title="?ltima p?gina" onclick="if (typeof validaPesquisa == 'function') {return validaPesquisa();}">&gt;&gt;</a></td>
+</tr>
+</table>
+<script type="text/javascript" language="JavaScript">
+// Select the pageNumber field
+function select() {
+  var pager = document.forms['pager'];
+  pager.pageNumber.focus();
+  pager.pageNumber.select();
+}
+
+// Function to adjust the page number (starts with 0)
+// a fun??o recebe o par?metro verificaSubmit para, caso seja chamada do onSubmit do form
+// retornar false e n?o submeter a p?gina;
+// se for chamada do link do bot?o n?o retorna false e executa a fun??o;
+function adjustPage(total, verificaSubmit) {
+  var pager = document.forms['pager'];
+  var page = parseInt(pager.pageNumber.value);
+  if (!pager.pageNumber.value) {
+    alert ("? preciso informar o n?mero da p?gina");
+    select();
+    if (verificaSubmit == 'noLink') return false;
+  } else if (!page) {
+    alert ("O formato do n?mero da p?gina est? incorreto");
+    select();
+    if (verificaSubmit == 'noLink') return false;
+  } else if (page < 1 || page > total) {
+    alert ("O n?mero da p?gina est? fora dos limites");
+    select();
+    if (verificaSubmit == 'noLink') return false;
+  } else {
+    pager.paginaNumero.value = page;
+    if (typeof validaPesquisa == 'function')
+    {
+    		if (validaPesquisa())
+    		{
+    			pager.submit();
+    		}
+    }
+    else
+    {
+    		pager.submit();
+    }
+  }
+}
+</script>
+  <table border="0" cellspacing="0" cellpadding="3" width="100%" bgcolor="#e7e7e7" summary="">
+  <form name="pager" OnSubmit=" return adjustPage(493,'noLink'); " action="pesquisaPalavrasEspelhoAcordao.do" method="post" >
+    <tr align="right">
+       <td width="100%">ir para a p?gina:</td>
+       <td align="right"><input type="text" name="pageNumber" size="5"></td>
+       <td align="left"><a href="javascript: void(0);" onclick="adjustPage(493,'linkSubmit')">ir</a></td>
+    </tr>
+    <input type="hidden" name="paginaNumero">
+    <input type="hidden" name="palavras" value = "dano moral">
+    <input type="hidden" name="pesquisarPor" value = "ementa">
+    <input type="hidden" name="orderByData" value = "2">
+    <input type="hidden" name="dataJulgamentoInicial" value = "04/02/2025">
+    <input type="hidden" name="dataJulgamentoFinal" value = "27/02/2025">
+    <input type="hidden" name="referenciaLegislativa" value = "Clique na lupa para pesquisar as referÃªncias cadastradas...">
+    <input type="hidden" name="pesquisaPalavras" value = "Pesquisar">
+    <input type="hidden" name="">
+    <input type="hidden" name="linhasPorPagina" value = "10">
+  </form>
+  </table></td>
+</tr>
+</table>
+
+                    
+                    <!-- FIM  PAGINADOR -->
+
+                
+                <br><br>
+                <div align="right"><input type="button" value="Nova pesquisa" name="novaPesquisa" onclick="document.location.href='formEspelhoAcordao.do'" class="botao_vinho"/></div>
+            </div>
+        </td></tr>
+</table>
+
+
+
+                        
+
+                    </td>
+                </tr>
+
+            </table>
+            <br /><br />
+            </div>
+            </div>
+                        
+            
+
+             
+
+
+
+
+
+        
+        
+
+    </body>    
+        
+        
+</html>
+

@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<!-- Head -->
+<head>
+    <title>Consulta Judicial Unificada | JMU</title>
+
+    <!-- Required meta tags -->
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+    <!-- Indexing -->
+    <meta name="title" content="Consulta Judicial Unificada | JMU">
+    <meta name="description" content="A Justiça Militar da União é uma justiça especializada que julga os crimes militares previstos no Código Penal Militar (CPM), tendo como principais jurisdicionados os militares das Forças Armadas e, em certos casos, até civis.">
+    <meta name="keywords" content="stm, jmu, justiça militar da união, superior tribunal militar, justiça militar, consulta processual, jurisprudência, jmu consulta processual, stm consulta processual, jmu jurisprudência, stm jurisprudência, ministros jmu">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="language" content="Portuguese">
+    <meta name="author" content="Justiça Militar da União">
+
+    <!-- Icon -->
+    <link rel="shortcut icon" href="images/jmu.ico" type="image/x-icon" />
+
+    <!-- CSS -->
+    <link href="/css/bootstrap-3.3.7.css" rel="stylesheet" type="text/css" media="screen">
+    <link href="/css/bootstrap-theme-3.3.7.css" rel="stylesheet" type="text/css" media="screen">
+    <link href="/css/bootstrap-chosen.css" rel="stylesheet" type="text/css" media="screen">
+    <link href="/css/bootstrap-datepicker.standalone.css" rel="stylesheet" type="text/css" media="screen">
+
+    <link href="/css/open-iconic-bootstrap.css" rel="stylesheet" type="text/css" media="screen">
+    <link href="/css/fonte.css" rel='stylesheet' type='text/css' media="screen">
+    <link href="/css/introjs.css" rel='stylesheet' type='text/css' media="screen">
+    
+        <link href="/css/style.css?v=20210903" rel="stylesheet" type="text/css" media="screen">
+    <link href="/css/print.css?v=20210903" rel="stylesheet" type="text/css" media="print">
+
+    <!-- HTML5 shim and Respond.js IE8 support of HTML5 elements and media queries -->
+    <!--[if lt IE 9]>
+    <script src="https://oss.maxcdn.com/libs/html5shiv/3.7.0/html5shiv.js"></script>
+    <script src="https://oss.maxcdn.com/libs/respond.js/1.4.2/respond.min.js"></script>
+    <![endif]-->
+
+    <!-- Scripts Javascript -->
+    <!-- jQuery -->
+<script src="/js/jquery-3.2.1.min.js"></script>
+
+<!-- jQuery Select -->
+<script src="/js/chosen.jquery.min.js"></script>
+
+<!-- jQuery Mask -->
+<script src="/js/jquery.mask.min.js"></script>
+
+<!-- Bootstrap Collapse -->
+<script src="/js/collapse-3.3.7.js"></script>
+
+<!-- Bootstrap Core JavaScript -->
+<script src="/js/bootstrap-3.3.7.js"></script>
+
+<!-- Bootstrap Datepicker -->
+<script src="/js/bootstrap-datepicker.js"></script>
+<script src="/js/bootstrap-datepicker.pt-BR.js"></script>
+
+<!-- Intro.js -->
+<script src="/js/intro.js"></script>
+
+<!-- Scripts -->
+<script src="/js/init.js?v=20210903"></script>
+<script src="/js/cpfcnpj.js?v=20210903"></script>
+<script src="/js/util.js?v=20210903"></script>
+<script src="/js/funcoes.js?v=20210903"></script>
+<script src="/js/controller.js?v=20210903"></script>
+
+<!-- <script src="js/google_analytics.js"></script>  -->
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-WP8V5XK0S4"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+
+        function gtag() {
+            dataLayer.push(arguments);
+        }
+        gtag('js', new Date());
+        gtag('config', 'G-WP8V5XK0S4');
+    </script>
+</head>
+<body>
+
+<!-- Header -->
+<header class="container-fluid">
+    <div class="row">
+        <p>
+            <a id="header-url" href="https://jurisprudencia.stm.jus.br"><img src="images/jmu-sistemas.png" alt=""><span id="header-title"></span> </a>
+            <span class="pull-right header-menu hidden-xs">
+                            <a href="https://tesjmu.stm.jus.br/portalthes/" target="_blank"><span class="oi oi-sun" aria-hidden="true"></span> Tesauro</a>
+                <a href="javascript:void(0);" onclick="tracker.functions.faleConosco(this);"><span class="oi oi-thumb-up" aria-hidden="true"></span> Pesquisa de Satisfação</a>
+            </span>
+        </p> 
+    </div>
+</header>
+<script>
+    localStorage.setItem('URL_PROCESSOS', 'https://processos.stm.jus.br');
+    localStorage.setItem('URL_JURISPRUDENCIA', 'https://jurisprudencia.stm.jus.br');
+</script>
+<div class="topo">
+    <div class="gridbox">
+        <!-- Busca Textual -->
+<div class="container search-space">
+    <form name="form-search" action="consulta.php" method="GET" onsubmit="return processSearch()">
+        <div class="row">
+            <div class="form-group col-lg-8 col-md-10 passo-1">
+                <!-- Opção de Busca -->
+                <div style="height: 38px;" class="passo-2">
+                    <ul class="tabs-nav">
+                        <li class="tab-active"><a href="#tab-1" rel="nofollow" data-value="feitos" data-label="Processos" aria-label="Consulta Processual">Processos</a>
+                        </li>
+                        <li class="tab-active"><a href="#tab-2" rel="nofollow" data-value="jurisprudencia" data-label="Jurisprudência" aria-label="Consulta de Jurisprudência">Jurisprudência</a>
+                        </li>
+                        <li class="tab-active"><a href="#tab-3" rel="nofollow" data-value="irdr" data-label="IRDR" aria-label="IRDR">IRDR</a>
+                        </li>
+                        <li class="tab-active"><a href="#tab-4" rel="nofollow" data-value="revista" data-label="revista" aria-label="revista">Revista</a>
+                        </li>
+                    </ul>
+                </div>
+                <!-- Escolha -->
+                <div class="tabs-stage passo-3 passo-4 passo-5">
+                    <div id="tab-1" style="display: block;" class="tabs-option">
+                        <div class="input-group">
+                            <!-- Filtro -->
+                            <div class="input-group-btn">
+    <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown"
+            aria-haspopup="true" aria-expanded="false">
+        <span class="hidden-xs"></span><span id="search_filter_label__feitos">Número do Processo</span>
+        <span class="caret"></span>
+    </button>
+
+    <ul class="dropdown-menu filter-menu" role="menu" aria-label="Consultar por:">
+                                                                
+            
+            <li><a href="#" data-id="numero" data-name="Número do Processo" role="menuitem">Número do Processo</a></li>
+                    
+            
+            <li><a href="#" data-id="nome_parte" data-name="Nome da Parte" role="menuitem">Nome da Parte</a></li>
+                    
+            
+            <li><a href="#" data-id="cpf_parte" data-name="CPF/CNPJ da Parte" role="menuitem">CPF/CNPJ da Parte</a></li>
+                    
+            
+            <li><a href="#" data-id="nome_representante" data-name="Nome do Advogado" role="menuitem">Nome do Advogado</a></li>
+                    
+            
+            <li><a href="#" data-id="oab_representante" data-name="OAB do Advogado" role="menuitem">OAB do Advogado</a></li>
+                    
+                            <li class="divider"></li>
+            
+            <li><a href="#" data-id="tudo" data-name="Todos os Campos" role="menuitem">Todos os Campos</a></li>
+            </ul>
+
+    <input type="hidden" id="search_filter_active__feitos" data-id="numero" data-name="Número do Processo"/>
+</div>                            <!-- Entrada -->
+                            <div class="search-group">
+    <input name="search_input" type="search" class="form-control" id="search_input__feitos" placeholder=""
+           autocomplete="off" value="" aria-labelledby="search_filter_label__feitos"/>
+
+    <!-- Conectores -->
+    <div id="connector__feitos" class="collapse out con-group">
+	<span>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('E');">E</button>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('OU');">OU</button>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('NÃO');">NÃO</button>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('*');">*</button>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('?');">?</button>
+</span>	<span class="connector_right"><a id="link_tips_feitos" class="link" href="#">Como Usar os Operadores?</a></span>
+</div></div>                            <!-- Submit -->
+                            <div class="input-group-btn">
+                                <button class="btn btn-danger" type="submit" aria-label="Consultar Processos"><span class="glyphicon glyphicon-search "></span></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="tab-2" style="display: none;" class="tabs-option">
+                        <div class="input-group">
+                            <!-- Filtro -->
+                            <div class="input-group-btn">
+    <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown"
+            aria-haspopup="true" aria-expanded="false">
+        <span class="hidden-xs"></span><span id="search_filter_label__jurisprudencia">Número do Processo</span>
+        <span class="caret"></span>
+    </button>
+
+    <ul class="dropdown-menu filter-menu" role="menu" aria-label="Consultar por:">
+                    
+            
+            <li><a href="#" data-id="ementa" data-name="Ementa" role="menuitem">Ementa</a></li>
+                    
+            
+            <li><a href="#" data-id="inteiro_teor" data-name="Inteiro Teor" role="menuitem">Inteiro Teor</a></li>
+                                                                
+            
+            <li><a href="#" data-id="numero" data-name="Número do Processo" role="menuitem">Número do Processo</a></li>
+                    
+            
+            <li><a href="#" data-id="referencia_legislativa" data-name="Referência Legislativa" role="menuitem">Referência Legislativa</a></li>
+                    
+                            <li class="divider"></li>
+            
+            <li><a href="#" data-id="tudo" data-name="Todos os Campos" role="menuitem">Todos os Campos</a></li>
+            </ul>
+
+    <input type="hidden" id="search_filter_active__jurisprudencia" data-id="numero" data-name="Número do Processo"/>
+</div>                            <!-- Entrada -->
+                            <div class="search-group">
+    <input name="search_input" type="search" class="form-control" id="search_input__jurisprudencia" placeholder=""
+           autocomplete="off" value="" aria-labelledby="search_filter_label__jurisprudencia"/>
+
+    <!-- Conectores -->
+    <div id="connector__jurisprudencia" class="collapse out con-group">
+	<span>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('E');">E</button>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('OU');">OU</button>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('NÃO');">NÃO</button>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('*');">*</button>
+	<button type="button" class="btn btn-default btn-xs custom-tooltip" onclick="javascript:seleciona_operador('?');">?</button>
+</span>    <span class="connector_right"><a id="link_tips_jurisprudencia" class="link" href="#">Como Usar os Operadores?</a></span>
+</div></div>                            <!-- Submit -->
+                            <div class="input-group-btn">
+                                <button class="btn btn-danger" type="submit" aria-label="Consultar Jurisprudência"><span class="glyphicon glyphicon-search "></span></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="tab-3" style="display: none;" class="tabs-option">
+                        
+                    </div>
+                    <div id="tab-4" style="display: none;" class="tabs-option">
+                        A revista foi aberta em uma nova janela
+                    </div>
+                </div>
+
+                
+            </div>
+        </div>
+        <input type="hidden" name="search_filter_option" id="search_filter_option" value="jurisprudencia" />
+        <input type="hidden" name="q" value="7000481-16.2021.7.00.0000" />
+        <input type="hidden" name="q_or" value="7000481-16.2021.7.00.0000" />
+        <input type="hidden" name="search_filter" value="numero" />
+    </form>
+</div>
+<br/>
+
+<script>
+    // Scripts de inicialização
+    start_scripts();
+</script>
+
+<!--Dicas -->
+<!-- Dicas de Busca -->
+<div class="container collapse" id="tips">
+	<br/>
+	<button type="button" class="close" id="button_close_tips"><span aria-hidden="true">×</span><span class="sr-only">Close</span></button>
+	<div class="row space-h3">
+		<h3>Dicas de Uso dos Operadores</h3>
+	</div>
+	<hr>
+	<div class="row">
+		<div class="col-md-12">
+			<p>Ao solicitar a pesquisa por 'Todos os Campos', é possível que o usuário utilize operadores: palavras e símbolos que permitem ampliar ou restringir o alcance da pesquisa. Os seguintes operadores podem ser utilizados:</p>
+		</div>
+	</div>
+
+	<!-- Carousel -->
+	<div id="quote-carousel" class="carousel slide" data-ride="carousel"  data-interval="false">
+		<!-- Indicators -->
+		<ol class="carousel-indicators">
+			<li data-target="#quote-carousel" data-slide-to="0" class="active"></li>
+			<li data-target="#quote-carousel" data-slide-to="1"></li>
+			<li data-target="#quote-carousel" data-slide-to="2"></li>
+			<li data-target="#quote-carousel" data-slide-to="3"></li>
+		</ol>
+
+		<!-- Wrapper for slides -->
+		<div class="carousel-inner">
+			<div class="item active">
+				<div class="row">
+					<div class="col-md-6">
+						<div class="well">
+							<h4 class="text-center"><b>E</b></h4>
+							<p>Todas as palavras ligadas pelo operador "e" devem estar necessariamente contidas no documento. O "e" é o operador padrão da ferramenta de pesquisa. Portanto, quando a expressão de busca é composta por mais de uma palavra, pressupõe-se que todas elas devam aparecer no documento.</p>
+							<hr>
+							<p><b>Exemplo:<br/></b> <span>militar furto caserna</span> é o mesmo que <span>militar e furto e caserna</span></p>
+							<p><b>Retorno do Exemplo:<br/></b>Todos os documentos que contenham as palavras <span>militar</span>, <span>furto</span> e <span>caserna</span></p>
+						</div>
+					</div>
+					<div class="col-md-6">
+						<div class="well">
+							<h4 class="text-center"><b>OU</b></h4>
+							<p>O operador "ou" é empregado para pesquisar palavras alternativas. Ao utilizá-lo, o usuário indica que basta que uma das palavras esteja presente no documento.</p>
+							<hr>
+							<p><b>Exemplo:<br/></b> <span>furto ou recurso</span></p>
+							<p><b>Retorno do Exemplo:<br/></b>Todos os documentos que contenham a palavra <span>furto</span> ou que possuam a palavra <span>recurso</span></p>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="item">
+				<div class="row">
+					<div class="col-md-6">
+						<div class="well">
+							<h4 class="text-center"><b>NÃO</b></h4>
+							<p>O operador "não" tem a função de descartar documentos que contenham determinadas palavras. Para tanto, deve-se posicionar o operador imediatamente antes da palavra que se pretende excluir.</p>
+							<hr>
+							<p><b>Exemplo:<br/></b> <span>furto não infração</span></p>
+							<p><b>Retorno do Exemplo:<br/></b>Todos os documentos que contenham a palavra <span>furto</span> e não contenham a palavra <span>infração</span></p>
+						</div>
+					</div>
+					<div class="col-md-6">
+						<div class="well">
+							<h4 class="text-center"><b>" "</b></h4>
+							<p>Utilizado para agrupar dois ou mais termos a serem pesquisados ou para transformar um operador em palavra a ser pesquisada.</p>
+							<hr>
+							<p><b>Exemplo 1:<br/></b> <span>"direito constitucional"</span></p>
+							<p><b>Retorno do Exemplo 1:<br/></b>Todos os documentos que contenham o termo <span>direito constitucional</span></p>
+							<p><b>Exemplo 2:<br/></b> <span>acordo "não" previsto</span></p>
+							<p><b>Retorno do Exemplo 2:<br/></b>Todos os documentos que contenham as palavras <span>acordo</span>, <span>não</span> e <span>previsto</span></p>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="item">
+				<div class="row">
+					<div class="col-md-6">
+						<div class="well">
+							<h4 class="text-center"><b>" "~n</b></h4>
+							<p>Os operadores til e aspas duplas, quando combinados, permitem ao usuário especificar a distância máxima admitida entre as palavras buscadas. Para tanto, é preciso colocar as palavras (duas ou mais) entre aspas duplas, acrescentar o til logo após e, por fim, indicar imediatamente o número máximo de palavras interpostas.</p>
+							<hr>
+							<p><b>Exemplo:<br/></b> <span>"detenção civil"~2</span></p>
+							<p><b>Retorno do Exemplo:<br/></b>Todos os documentos que contenham a palavra <span>detenção</span> e a palavra <span>civil</span> com a quantidade máxima de 2 termos entre <span>detenção</span> e <span>civil</span>. <a href="#" class="link" data-original-title="No texto DETENÇÃO PARA O CIVIL a distância é 2, no texto DETENÇÃO DO CIVIL, a distância é 1 e no texto DETENÇÃO CIVIL a distância é 1. Todos os documentos com esses textos serão retornados. Já no texto DETENÇÃO JUNTO COM O CIVIL, a distância é 3 e os documentos com esse texto não serão retornados." data-toggle="tooltip" data-placement="top">Mais detalhes...</a></p>
+						</div>
+					</div>
+					<div class="col-md-6">
+						<div class="well">
+							<h4 class="text-center"><b>( )</b></h4>
+							<p>Os parênteses servem para especificar a ordem de execução das operações caso o usuário utilize vários operadores distintos, de forma simultânea, em uma mesma expressão de busca.</p>
+							<hr>
+							<p><b>Exemplo:<br/></b> <span>detenção ou (codigo NÃO penal)</span></p>
+							<p><b>Retorno do Exemplo:<br/></b>Todos os documentos que contenham a palavra <span>detenção</span>ou que contenham a palavra <span>código</span> e, ao mesmo tempo, não contenham a palavra <span>penal</span></p>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="item">
+				<div class="row">
+					<div class="col-md-6">
+						<div class="well">
+							<h4 class="text-center"><b>*</b></h4>
+							<p>Substitui caracteres desconhecidos ou que não se deseja determinar. Pode ser utilizado no início, meio ou no fim da palavra.</p>
+							<hr>
+							<p><b>Exemplo 1:<br/></b> <span>de*cao</span> (deserção, descrição, designação...)</p>
+							<p><b>Exemplo 2:<br/></b> <span>constitui*</span> (constitui, constituir, constituído, constituição...)</p>
+						</div>
+					</div>
+					<div class="col-md-6">
+						<div class="well">
+							<h4 class="text-center"><b>?</b></h4>
+							<p>Substitui um único caractere que deverá estar na palavra. Pode ser utilizado no início, meio e/ou no fim da palavra. Cada interrogação corresponde a um caractere.</p>
+							<hr>
+							<p><b>Exemplo 1:<br/></b> <span>constituíd?</span> (constituído, constituída...)</p>
+							<p><b>Exemplo 2:<br/></b> <span>em?argos</span> (embargos...)</p>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Left and right controls -->
+		<a class="left carousel-control" href="#quote-carousel" data-slide="prev">
+			<span class="glyphicon glyphicon-chevron-left"></span>
+			<span class="sr-only">Previous</span>
+		</a>
+		<a class="right carousel-control" href="#quote-carousel" data-slide="next">
+			<span class="glyphicon glyphicon-chevron-right"></span>
+			<span class="sr-only">Next</span>
+		</a>
+    </div>
+</div>
+<div class="container" style="background-color: #fff; margin-bottom: -2px; color: #444; background-color: #fff; border-radius: 6px 6px 0 0;">
+    <!-- Escolher Filtros -->
+        <nav class="container" style="padding-top: 1rem;">
+        <div class="container-fluid">
+        <!-- Menu para dispositivos móveis -->
+        <div class="navbar-header" role="menu" >
+            <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#myNavbar">
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+            </button>
+        </div>
+
+        <div class="collapse navbar-collapse" id="myNavbar">
+        <ul class="nav navbar-nav navbar-left">
+            <li>
+                <span class="dropdown-filter"><strong>Filtrar por:</strong></span>
+            </li>
+        </ul>
+                                    <ul class="nav navbar-nav navbar-left">
+                    <li class="dropdown ">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">Classe <span
+                                    class="caret"></span></a>
+                        <ul class="dropdown-menu" role="menu">
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_classe=APELAÇÃO CRIMINAL" role="menuitem">
+                                        APELAÇÃO CRIMINAL (01) 
+                                    </a>
+                                </li>
+                                                    </ul>
+                    </li>
+                </ul>
+                                                <ul class="nav navbar-nav navbar-left">
+                    <li class="dropdown ">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">Assunto <span
+                                    class="caret"></span></a>
+                        <ul class="dropdown-menu" role="menu">
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=ATOS PROCESSUAIS" role="menuitem">
+                                        ATOS PROCESSUAIS (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=CRIMES CONTRA A ADMINISTRAÇÃO MILITAR" role="menuitem">
+                                        CRIMES CONTRA A ADMINISTRAÇÃO MILITAR (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=CRIMES CONTRA O DEVER FUNCIONAL" role="menuitem">
+                                        CRIMES CONTRA O DEVER FUNCIONAL (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=DENÚNCIA/QUEIXA" role="menuitem">
+                                        DENÚNCIA/QUEIXA (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=DEPOIMENTO" role="menuitem">
+                                        DEPOIMENTO (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=DESCLASSIFICAÇÃO" role="menuitem">
+                                        DESCLASSIFICAÇÃO (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=DIREITO PENAL MILITAR" role="menuitem">
+                                        DIREITO PENAL MILITAR (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=DIREITO PROCESSUAL CIVIL E DO TRABALHO" role="menuitem">
+                                        DIREITO PROCESSUAL CIVIL E DO TRABALHO (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=DIREITO PROCESSUAL PENAL" role="menuitem">
+                                        DIREITO PROCESSUAL PENAL (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=EXECUÇÃO PENAL" role="menuitem">
+                                        EXECUÇÃO PENAL (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=FALSIDADE" role="menuitem">
+                                        FALSIDADE (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=FALSIFICAÇÃO DE DOCUMENTO" role="menuitem">
+                                        FALSIFICAÇÃO DE DOCUMENTO (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=NULIDADE" role="menuitem">
+                                        NULIDADE (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=PENAS DO CÓDIGO PENAL MILITAR" role="menuitem">
+                                        PENAS DO CÓDIGO PENAL MILITAR (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=PROCESSO E PROCEDIMENTO" role="menuitem">
+                                        PROCESSO E PROCEDIMENTO (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=PROVAS" role="menuitem">
+                                        PROVAS (01) 
+                                    </a>
+                                </li>
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_assunto_pesquisa=VIOLAÇÃO DO DEVER FUNCIONAL COM O FIM DE LUCRO" role="menuitem">
+                                        VIOLAÇÃO DO DEVER FUNCIONAL COM O FIM DE LUCRO (01) 
+                                    </a>
+                                </li>
+                                                    </ul>
+                    </li>
+                </ul>
+                                                <ul class="nav navbar-nav navbar-left">
+                    <li class="dropdown ">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">Relator <span
+                                    class="caret"></span></a>
+                        <ul class="dropdown-menu" role="menu">
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_ministro_relator=ARTUR VIDIGAL DE OLIVEIRA" role="menuitem">
+                                        ARTUR VIDIGAL DE OLIVEIRA (01) 
+                                    </a>
+                                </li>
+                                                    </ul>
+                    </li>
+                </ul>
+                                                <ul class="nav navbar-nav navbar-left">
+                    <li class="dropdown ">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">Relator do Acórdão <span
+                                    class="caret"></span></a>
+                        <ul class="dropdown-menu" role="menu">
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_ministro_relator_acordao=CARLOS VUYK DE AQUINO" role="menuitem">
+                                        CARLOS VUYK DE AQUINO (01) 
+                                    </a>
+                                </li>
+                                                    </ul>
+                    </li>
+                </ul>
+                                                <ul class="nav navbar-nav navbar-left">
+                    <li class="dropdown ">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">Revisor <span
+                                    class="caret"></span></a>
+                        <ul class="dropdown-menu" role="menu">
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_ministro_revisor=CARLOS VUYK DE AQUINO" role="menuitem">
+                                        CARLOS VUYK DE AQUINO (01) 
+                                    </a>
+                                </li>
+                                                    </ul>
+                    </li>
+                </ul>
+                                                <ul class="nav navbar-nav navbar-left">
+                    <li class="dropdown ">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">Autuação <span
+                                    class="caret"></span></a>
+                        <ul class="dropdown-menu" role="menu">
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_data_autuacao=d(2021/07)" role="menuitem">
+                                        Julho/2021 (01) 
+                                    </a>
+                                </li>
+                                                    </ul>
+                    </li>
+                </ul>
+                                                <ul class="nav navbar-nav navbar-left">
+                    <li class="dropdown ">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">Publicação <span
+                                    class="caret"></span></a>
+                        <ul class="dropdown-menu" role="menu">
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_data_publicacao=d(2022/09)" role="menuitem">
+                                        Setembro/2022 (01) 
+                                    </a>
+                                </li>
+                                                    </ul>
+                    </li>
+                </ul>
+                                                <ul class="nav navbar-nav navbar-left">
+                    <li class="dropdown ">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown">Julgamento <span
+                                    class="caret"></span></a>
+                        <ul class="dropdown-menu" role="menu">
+                                                            <li  >
+                                    <a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;fq_data_decisao=d(2022/09)" role="menuitem">
+                                        Setembro/2022 (01) 
+                                    </a>
+                                </li>
+                                                    </ul>
+                    </li>
+                </ul>
+                            </div>
+        </div>
+    </nav>
+
+    <!-- Filtros Ativos e Paginação -->
+                    <div class="container-fluid">
+    <div class="row message">
+        <!-- Quantidade de documentos -->
+        <div class="col-xs-4"><b>1</b> - <b>1</b> de <b>1</b></u> <span class="hidden-xs">documentos</span></div>
+                <div class="col-xs-4 text-center"></div>
+                <!-- Documentos por página e ordenação -->
+        <div class="col-xs-4 text-right">
+                            <select id="docs-page"><option value="25" >25 por página</option><option value="50" >50 por página</option><option value="100"  selected>100 por página</option></select>
+                <select id="order-page"><option value='1'  selected>julgamento mais recente</option><option value='2' >julgamento mais antigo</option></select>
+                    </div>
+    </div>
+</div>
+
+<div class="container-fluid">
+    <div class="row pagination-block">
+        <!-- Paginas -->
+        <div class="col-xs-12 text-center">
+                <div class="text-center">
+        <ul class="pagination">
+                            
+                            <li><a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;start=0&amp;rows=100"  class="active">1  <span class="sr-only">(current)</span></a></li>
+
+                            
+                    </ul>
+    </div>
+        </div>
+    </div>
+</div>    
+</div>    </div>
+</div>
+
+<!-- Resultado da pesquisa - Jurisprudência -->
+<div class="container container-fluid">
+        <div class="panel panel-default">
+        <div class="panel-heading">
+            <div class="btn-group">
+                                <button class="btn btn-default" title="Exibir Inteiro Teor"
+                        onclick="tracker.functions.openInteiroTeor('https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php?acao=visualizar_acordao&uuid=461bfbdd638da56927b019fbbba458fa3c73c03571685745fcd101bb4fd578aa')">
+                    Inteiro Teor
+                </button>
+                                                <button class="btn btn-default" data-toggle="modal" data-target="#modal_data"
+                        title="Exibir Referência Legislativa" data-processo="7000481-16.2021.7.00.0000"
+                        data-uuid="f15d55ef5333942e8bc95effebca45e6" data-type="referencia_legislativa" data-title="Referência Legislativa"
+                        onclick="tracker.functions.carregarModal(this, 'jurisprudencia')">
+                    Referência Legislativa
+                </button>
+                                                <button class="btn btn-default" data-toggle="modal" data-target="#modal_data" title="Exibir Notas"
+                        data-processo="7000481-16.2021.7.00.0000" data-uuid="f15d55ef5333942e8bc95effebca45e6"
+                        data-type="notas" data-title="Notas"
+                        onclick="tracker.functions.carregarModal(this, 'jurisprudencia')">
+                    Notas
+                </button>
+                                                <button class="btn btn-default" data-toggle="modal" data-target="#modal_data" title="Exibir Indexação"
+                        data-processo="7000481-16.2021.7.00.0000" data-uuid="f15d55ef5333942e8bc95effebca45e6"
+                        data-type="thesaurus" data-title="Indexação"
+                        onclick="tracker.functions.carregarModal(this, 'jurisprudencia')">
+                    Indexação
+                </button>
+                            </div>
+                        <span class="label-processo hidden-xs">
+		  		<a href="https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php?acao=processo_seleciona_publica&amp;acao_origem=busca_jurisprudencia&amp;num_processo=70004811620217000000"
+                   title="Abrir o processo eletrônico '7000481-16.2021.7.00.0000'" target="_blank">
+		  		7000481-16.2021.7.00.0000
+		  		</a>
+	  		</span>
+                    </div>
+
+        <div class="panel-body">
+            <dl class="dl-horizontal">
+                <span data-id="id" class="hidden">f15d55ef5333942e8bc95effebca45e6</span>
+                <span data-id="numero_processo" class="hidden">7000481-16.2021.7.00.0000</span>
+                <span data-id="classe" class="hidden">APELAÇÃO CRIMINAL</span>
+
+                                <div class="row-descrition text-center title">APELAÇÃO CRIMINAL N.º 7000481-16.2021.7.00.0000</div>
+                
+                                <dt>Relator(a):</dt>
+                <dd data-id="ministro_relator">ARTUR VIDIGAL DE OLIVEIRA</dd>
+                
+                                <dt>Relator(a) do Acórdão:</dt>
+                <dd data-id="ministro_relator_acordao">CARLOS VUYK DE AQUINO</dd>
+                
+                                <dt>Revisor(a):</dt>
+                <dd>CARLOS VUYK DE AQUINO</dd>
+                
+                                <dt>Assuntos:</dt>
+                                <dd style="text-align: justify;"> 1) DIREITO PENAL MILITAR,CRIMES CONTRA A ADMINISTRAÇÃO MILITAR,CRIMES CONTRA O DEVER FUNCIONAL,VIOLAÇÃO DO DEVER FUNCIONAL COM O FIM DE LUCRO.  2) DIREITO PENAL MILITAR,CRIMES CONTRA A ADMINISTRAÇÃO MILITAR,FALSIDADE,FALSIFICAÇÃO DE DOCUMENTO.  3) DIREITO PROCESSUAL CIVIL E DO TRABALHO,PROCESSO E PROCEDIMENTO,PROVAS,DEPOIMENTO.  4) DIREITO PROCESSUAL CIVIL E DO TRABALHO,ATOS PROCESSUAIS,NULIDADE.  5) DIREITO PROCESSUAL PENAL,DENÚNCIA/QUEIXA,DESCLASSIFICAÇÃO.  6) DIREITO PROCESSUAL PENAL,EXECUÇÃO PENAL,PENAS DO CÓDIGO PENAL MILITAR. </dd>
+                
+                <div class="row">
+                                        <div class="col-sm-4">
+                        <dt>Data de Autuação:</dt>
+                        <dd data-id="data_autuacao">07/07/2021</dd>
+                    </div>
+                    
+                                        <div class="col-sm-4">
+                        <dt>Data de Julgamento:</dt>
+                        <dd data-id="data_julgamento">01/09/2022</dd>
+                    </div>
+                    
+                                        <div class="col-sm-4">
+                        <dt>Data de Publicação:</dt>
+                        <dd data-id="data_publicacao">27/09/2022</dd>
+                    </div>
+                                    </div>
+            </dl>
+
+                        <blockquote data-id="ementa">EMENTA: APELAÇÃO. DEFESA CONSTITUÍDA. FALSIFICAÇÃO DE DOCUMENTO E VIOLAÇÃO DO DEVER FUNCIONAL COM O FIM DE LUCRO. ARTS. 311 E 320 DO CÓDIGO PENAL MILITAR. CONDENAÇÃO EM PRIMEIRA INSTÂNCIA. PRELIMINAR DE NULIDADE PELA EXISTÊNCIA DE INDÍCIOS DE PROVA ILÍCITA PRODUZIDA NA FASE INQUISITORIAL. REJEIÇÃO. UNANIMIDADE. PRELIMINAR DE NULIDADE DA SENTENÇA POR INVERSÃO DO ÔNUS DA PROVA. REJEIÇÃO. UNANIMIDADE. MÉRITO. FALSIFICAÇÃO DE DOCUMENTO. ART. 311 DO CÓDIGO PENAL MILITAR. INSUFICIÊNCIA DE PROVAS. DÚVIDAS QUANTO À AUTORIA E MATERIALIDADE DELITIVAS. PRINCÍPIO DO IN DUBIO PRO REO. NÃO ACOLHIMENTO. DESCLASSIFICAÇÃO PARA O DELITO DE FALSIDADE IDEOLÓGICA. ART. 312 DO CÓDIGO PENAL MILITAR. IMPOSSIBILIDADE. VIOLAÇÃO DO DEVER FUNCIONAL COM O FIM DE LUCRO. ART. 320 DO CÓDIGO PENAL MILITAR. ATIPICIDADE DA CONDUTA. NÃO ACOLHIMENTO. PRINCÍPIO DA CONSUNÇÃO. BENS JURÍDICOS DIVERSOS. NÃO INCIDÊNCIA. SUBSTITUIÇÃO DA PENA PRIVATIVA DE LIBERDADE PELAS RESTRITIVAS DE DIREITO. PEDIDO PREJUDICADO. CONVERSÃO DA PENA EM PRISÃO. INCOMPATIBILIDADE. PENA SUPERIOR A 2 (DOIS) ANOS. ART. 59 DO CÓDIGO PENAL MILITAR. NEGADO PROVIMENTO AO RECURSO. UNANIMIDADE. PENA ACESSÓRIA DE EXCLUSÃO DAS FORÇAS ARMADAS. ART. 102 DO CÓDIGO PENAL MILITAR. APLICABILIDADE. REFORMATIO IN PEJUS. NÃO OCORRÊNCIA. MAIORIA. 
+O Comandante da Unidade é a Autoridade competente para o exercício da Polícia Judiciária Militar, nos termos do art. 7º do Código de Processo Penal Militar. 
+Portanto, o fato de a referida Autoridade ter sido ouvida na fase inquisitorial como testemunha, frise-se, não de acusação como insinua a Defesa, em absoluto configura a hipótese de impedimento, cujo escopo está delineado no art. 37 do referido Códex processual e que diz respeito, exclusivamente, ao Julgador, por motivos óbvios, na forma das alíneas a e b do referido dispositivo. 
+Vale dizer que o impedimento caberia se e somente se o Comandante da Unidade fosse testemunha em Juízo e convocado para exercer a função de Juiz Militar no Conselho de Justiça. 
+A propósito de a Encarregada das diligências complementares ter sido ouvida como testemunha na fase inquisitorial, esse fato, por si só, em absoluto contamina as diligências por ela procedidas e, ainda que assim fosse considerado, de igual modo, não teriam o condão de macular a ação penal militar, conforme a reiterada jurisprudência dos Pretórios. 
+Preliminar de nulidade rejeitada. Decisão por unanimidade. 
+Segundo a doutrina recorrente, o ônus da prova é sempre da acusação; eventualmente, se o réu alegar um fato relevante, como um álibi, cabe a ele demonstrar. Mas isto não significa, em hipótese alguma, inversão do ônus da prova. 
+A Sentença de primeiro grau fundamentou a condenação nas provas produzidas no processo, de sorte que, para se contrapor a essas evidências, caberia sim à Parte Ré a demonstração de que tais elementos não seriam aptos à imposição de um Decreto condenatório. 
+Preliminar de nulidade rejeitada. Decisão por unanimidade. 
+Mérito 
+1. Falsificação de documento  na figura típica descrita no art. 311 do Código Penal Militar, falsificar significa criar, fabricar um documento que se passe por verdadeiro, ou então alterar, ou seja, modificar um documento verdadeiro, transformando relevantemente, assim, a informação nele constante. Esse delito tem por objeto jurídico a Administração Militar. Trata-se de crime formal que independe de demonstração de lesividade, sendo admitida a falsificação parcial, na qual se altera um documento verdadeiro, introduzindo-lhe partes não autênticas. 
+A autoria e a materialidade do delito foram suficientemente comprovadas pelos Laudos de Perícia Grafotécnica, elaborados por peritos oficiais da Polícia Federal, a partir dos documentos de referência fornecidos pela Marinha do Brasil, os quais atestaram a falsificação da assinatura em 21 (vinte e um) Títulos de Inscrição de Embarcação Miúda. 
+A despeito de a Defesa ter sustentado em seu arrazoado que a prova pericial produzida na fase inquisitorial seria ineficaz, sob o argumento segundo o qual não foi ratificada no âmbito processual, em sendo elaborados os Laudos Periciais por peritos devidamente habilitados da Polícia Federal, ainda que produzidas na fase pré-processual, se consubstanciadas na conformidade do art. 315 do Código de Processo Penal Militar dispensam a renovação em juízo, constituindo meio de prova suficiente para fundamentar eventual decreto condenatório. 
+A melhor adequação típica para a conduta narrada e comprovada nos autos não é outra que não a do falso material, na medida em que, para a configuração do delito de falsidade ideológica, seria necessária a alteração de verdade juridicamente relevante e não somente a assinatura aposta no documento emitido pela Marinha do Brasil, não cabendo, portanto, a pretendida desclassificação para o delito do art. 312 do Código Penal Militar. 
+2. Violação do dever funcional com o fim de lucro  na figura típica descrita no art. 320 do Código Penal Militar, violar significa transgredir, sendo que o objeto da transgressão é o dever funcional (obrigação inerente ao cargo ou função pública). O objetivo do agente é a obtenção de qualquer espécie de vantagem, para si ou para outrem. O cenário da execução do delito é o negócio da administração militar. 
+Os autos demonstram que o Acusado ofertou serviços de despachante e facilidades a civis proprietários de embarcações, bem como recebeu valores indevidos para agilizar os procedimentos de cadastramento e de transferências desses meios de transporte no âmbito da Capitania Fluvial do Araguaia-Tocantins. 
+O delito em testilha, consoante a reiterada jurisprudência desta Corte Castrense, é de natureza formal, de sorte que, para haver consumação, basta a violação com o fim de obter especulativamente vantagem pessoal, ou seja, não há necessidade de que o agente obtenha o ganho desejado, de modo que a simples atitude de agilizar o andamento dos processos administrativos com vistas à sua indicação para possíveis clientes no âmbito do CFAT é suficiente para a sua consumação. 
+Consoante a doutrina recorrente, o critério da consunção pode ser adotado em 2 (duas) situações, quais sejam, quando um crime é meio necessário ou normal fase de preparação ou de execução de outro crime e nos casos de antefato e pós-fato impuníveis. 
+Vale dizer que, na prática de 2 (dois) crimes, para que um deles seja absorvido pelo outro, condenando-se o agente somente pela pena cominada ao delito principal, faz-se necessária a existência de conexão entre ambos, ou seja, que um deles tenha sido praticado apenas como meio ou preparatório para a prática de outro, o que não se evidencia no caso em exame, bastando, para tanto, verificar que as falsificações documentais foram efetuadas pelo Réu em momentos absolutamente distintos e completamente dissociados dos da violação de seu dever funcional, não integrando, portanto, o mesmo iter criminis. 
+Afinal, embora os crimes cometidos pelo Réu tutelem a Administração Militar, o delito de falsificação de documento encontra-se topograficamente inserido no Capítulo V (Da Falsidade), enquanto o crime de violação do dever funcional pertence ao Capítulo VI (Dos Crimes contra o Dever Funcional). Além disso, há diversidade de momentos consumativos e de sujeitos passivos, conforme demonstrado nos autos, circunstâncias que confluem pela inaplicabilidade do Princípio da Consunção. 
+Considerando que o pedido de desclassificação da conduta perpetrada pelo Réu para o delito de falso ideal não foi acolhido, em tese, restaria prejudicado o pleito subjacente de conversão da pena em restritiva de direitos. Nada obstante, ainda que verificado não ter havido pedido expresso em relação ao delito de falso material, melhor sorte não assiste à Defesa constituída, pois, a toda evidência, segundo a reiterada jurisprudência desta Corte Castrense, não estando prevista na legislação substantiva a obrigação de prestar serviços comunitários, incabível é a sua aplicação. 
+O Conselho Julgador de primeiro grau aplicou a previsão legal contida no art. 59 do Código Penal Militar e converteu a pena aplicada em prisão. 
+Todavia, o texto legal do referido Diploma é claro ao descrever que (...) A pena de reclusão ou de detenção até 2 (dois) anos, aplicada a militar, é convertida em pena de prisão e cumprida, quando não cabível a suspensão condicional (...). 
+Portanto, considerando a condenação operada em primeiro grau, de 5 (cinco) anos, 3 (três) meses e 10 (dez) dias de reclusão, não cabe a citada conversão. 
+Negado provimento ao Apelo defensivo. Decisão por unanimidade. 
+A incidência da previsão legal de exclusão das forças armadas contida no art. 102 do Estatuto Repressivo Castrense, além de não configurar a reformatio in pejus, porquanto não se verificou mudança para pior do quantum da reprimenda principal, em sua essência, constitui pena acessória e, sendo assim, tem aplicação imediata, bastando para tanto que se identifique a condenação da praça a pena privativa de liberdade superior a 2 (dois) anos. 
+Afinal, consoante a jurisprudência da Excelsa Corte, a exclusão do serviço ativo da praça condenada a pena superior a 2 (dois) anos é pena acessória e não efeito da condenação, tornando desnecessária a justificação específica quando a decisão condenatória encontrar-se devidamente fundamentada. 
+Pena acessória de exclusão das forças armadas aplicada ao Apelante. Decisão por maioria.												</blockquote>
+            <div style="text-align: right;">
+                <span class="glyphicon glyphicon-copy copy" data-toggle="tooltip" title="Ementa sem Formatação"></span>
+            </div>
+            
+            
+        </div>
+        <hr/>
+    </div>
+    </div>
+
+    <div class="text-center">
+        <ul class="pagination">
+                            
+                            <li><a href="?q_or=7000481-16.2021.7.00.0000&amp;search_filter_option=jurisprudencia&amp;search_filter=numero&amp;search_input=7000481-16.2021.7.00.0000&amp;q=7000481-16.2021.7.00.0000&amp;start=0&amp;rows=100&amp;&amp;start=0&amp;rows=100"  class="active">1  <span class="sr-only">(current)</span></a></li>
+
+                            
+                    </ul>
+    </div>
+
+<!-- Modal -->
+<div class="modal fade" id="modal_data" tabindex="-1" role="dialog" aria-labelledby="modal_label" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+        <h4 class="modal-title" id="modal_label"><strong>Titulo</strong></h4>
+      </div>
+      <div class="modal-body" id="modal_content">
+        ...
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="container-fluid">
+    <div class="row footer">
+        <legend></legend>
+        <p><img src="images/jmu-sistemas-rodape.png" alt="JMU"> Consulta Judicial Unificada<span class="pull-right"> <a href="https://www.stm.jus.br/" class="link">stm.jus.br</a></span></p>
+    </div>
+</div>
+
+</body>
+
+</html>
