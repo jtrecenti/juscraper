@@ -1693,12 +1693,11 @@ resultados foram listados, e 5.023 foram recusados; `N` é o total real.
   (9.102). As turmas recursais têm outro limite: o portal repete documentos,
   e a coleta pode não trazer todos (ver
   [Página que se repete](condutas-dos-sistemas.md#pagina-que-se-repete)).
-- **50 resultados por página**, o máximo do portal. O padrão era 10 até a
-  0.7.0 e subiu para mandar cinco vezes menos pedidos: em 25/12/2026, a página
-  de 50 acórdãos levou 9,5 segundos, e a de 10, 9,2. Nas turmas recursais, o
-  padrão continua 10, que recupera mais documentos. Para ver só uma amostra,
-  use `tamanho_pagina=10` com `paginas=1`. A pasta de `retomada` começada com
-  o padrão antigo pede `tamanho_pagina=10` para continuar.
+- **50 resultados por página**, o máximo do portal, menos nas turmas
+  recursais, em que são 10 (ver
+  [Menos pedidos aos portais](pedidos-aos-portais.md)). O padrão era 10 até a
+  0.7.0: a pasta de `retomada` começada com ele pede `tamanho_pagina=10` para
+  continuar.
 
 **TJPE.** O `cjsg` do TJPE (a API +Jurisprudência, desde dezembro de 2026)
 entrega no máximo 10.000 decisões por busca, e a contagem para aí. Com
