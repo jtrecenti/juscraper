@@ -32,7 +32,13 @@ from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, con
 from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.janelas import juntar_janelas
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
-from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
+from juscraper.utils.pagination import (
+    Chamada,
+    Retomada,
+    baixar_com_retomada,
+    baixar_em_sequencia,
+    baixar_paginas_pedidas,
+)
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.parcial import levantar_coleta_parcial
 from juscraper.utils.vinculos import coletar_nos_graus, tabela_de_vinculos
@@ -291,6 +297,14 @@ def _baixar_paginas_pedidas(
     return subiu or LINHA
 
 
+def _baixar_em_sequencia(
+    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """A segunda busca levanta ``exc``, com a primeira baixada."""
+    buscas = {"a": lambda _parte: [_pagina(1)], "b": levantar(exc)}
+    return sobe_ou(exc, lambda: baixar_em_sequencia(buscas, _parse, tribunal="TJXX", retomada=None)) or LINHA
+
+
 def _levantar_coleta_parcial(
     exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
 ) -> str:
@@ -504,6 +518,7 @@ PONTOS: dict[str, Ponto] = {
     "utils/pagination/parcial.py:levantar_coleta_parcial": Ponto(
         esperado_na_leitura_do_parcial, _levantar_coleta_parcial
     ),
+    "utils/pagination/sequencia.py:baixar_em_sequencia": Ponto(esperado_na_pagina, _baixar_em_sequencia),
     "utils/pagination/laco.py:_pedir_com_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
     "utils/pagination/laco.py:_executar_na_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),

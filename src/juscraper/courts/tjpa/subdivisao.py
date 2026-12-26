@@ -54,7 +54,7 @@ from juscraper.utils.divisao import (
 from juscraper.utils.facetas import Faceta, PortalDaBusca, conferir_pedaco, escolher_faceta
 
 from .parse import RESPOSTA
-from .schemas import ORIGENS, InputCJSGTJPA
+from .schemas import InputCJSGTJPA
 
 #: Pede a página (1-based) da busca com os filtros dados, sem a pausa (``pedir`` da coleta a aplica).
 PedirPagina = Callable[[InputCJSGTJPA, int], dict]
@@ -91,8 +91,8 @@ CRITERIOS = (
     _Criterio("orgao_julgador_colegiado", "orgaosJulgadores", 250),
     _Criterio("classe", "classes", 10, _nome_da_classe),
 )
-#: Os filtros que a subdivisão acrescenta à busca.
-_CAMPOS = ("origem", *(criterio.campo for criterio in CRITERIOS))
+#: Os filtros que a subdivisão acrescenta à busca. A origem vai pelos dois que a escolhem na chamada.
+_CAMPOS = ("segundo_grau", "turmas_recursais", *(criterio.campo for criterio in CRITERIOS))
 
 
 @dataclass(frozen=True)
@@ -164,11 +164,10 @@ def pedacos_do_dia(
             pedaço nenhum, e a coleta as põe no aviso do fim.
     """
     base = _do_dia(inp, dia)
-    origens = base.origem or [ORIGENS[0]]
-    if len(origens) == 1:
+    if len(base.instancias) == 1:
         raizes = [Pedaco(base, pagina=primeira)]
     else:
-        raizes = [Pedaco(base.model_copy(update={"origem": [origem]})) for origem in origens]
+        raizes = [Pedaco(base.model_copy(update={fora: False})) for fora in ("turmas_recursais", "segundo_grau")]
     subdivisao = _Subdivisao(inp, pedir, teto)
     return [item for raiz in raizes for item in subdivisao.dividir(raiz)]
 
@@ -348,10 +347,7 @@ def _valor_contado(valor: object) -> bool:
 
 def _nome(inp: InputCJSGTJPA, filtros: InputCJSGTJPA) -> str:
     """Os filtros que a subdivisão acrescentou a ``inp``, como ``relator=X, classe=Y``; sem eles, o dia inteiro."""
-    partes = [
-        f"{campo}={valor[0] if isinstance(valor, list) else valor}"
-        for campo, valor in _acrescentados(inp, filtros).items()
-    ]
+    partes = [f"{campo}={valor}" for campo, valor in _acrescentados(inp, filtros).items()]
     return ", ".join(partes) or "o dia inteiro"
 
 

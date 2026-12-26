@@ -17,7 +17,7 @@ import requests
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError
-from juscraper.courts.tjrj import download
+from juscraper.courts.tjrj import client, download
 from juscraper.utils.pagination.pasta import BANCO
 from tests._conferencia import resposta_do_portal
 
@@ -68,10 +68,13 @@ def _intercaladas(n: int) -> list[int]:
 
 def _buscar(portal: PortalFalso, paginas: list | range | None = None, **kwargs) -> pd.DataFrame:
     with (
-        mock.patch.object(download, "_init_session", return_value="0"),
+        mock.patch.object(client, "abrir_formulario", return_value=""),
+        mock.patch.object(client, "iniciar_busca", return_value="0"),
         mock.patch("juscraper.courts.tjrj.client.TJRJScraper._request_with_retry", side_effect=portal),
     ):
-        return jus.scraper("tjrj", sleep_time=0).cjsg("dano moral", paginas=paginas, **kwargs)
+        return jus.scraper("tjrj", sleep_time=0).cjsg(
+            "dano moral", paginas=paginas, turmas_recursais=False, **kwargs
+        )
 
 
 # 16 processos em 32 decisões: o total dá 2 páginas, e a busca tem 4. A janela da página 3 (21 a 32) já traz as 12

@@ -242,7 +242,7 @@ números de processo a consultar, que têm regra própria:
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, a sigla
+TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
@@ -652,6 +652,46 @@ A pasta de `retomada` começada na 0.7.0 guarda a busca numa instância só.
 Repetir a chamada sem dizer a instância levanta `PastaRecusadaError`, para não
 juntar duas buscas diferentes na mesma pasta: passe `turmas_recursais=False`
 para continuar a coleta ou use outra pasta para a busca nova.
+
+### TJPA, TJRJ e TJTO: turmas recursais no `cjsg`, sentenças no `cjpg` (depois da 0.7.0)
+
+O `cjsg` dos três também passa a trazer as decisões das turmas recursais, com
+os mesmos `segundo_grau` e `turmas_recursais` e a mesma coluna `instancia` do
+eSAJ (ver acima).
+
+| Quero | TJPA, antes | TJRJ, antes | TJTO, antes | Agora |
+| --- | --- | --- | --- | --- |
+| Só o 2º grau (o padrão antigo) | sem `origem` | `origem="1"` | `cjsg` | `turmas_recursais=False` |
+| Só as turmas recursais | `origem` com o nome das turmas | `origem="4"` | `cjpg(tipo_documento="acordaos")` | `segundo_grau=False` |
+| As duas | `origem` com os dois nomes | duas buscas e `pd.concat` | duas buscas e `pd.concat` | o padrão |
+
+- **TJPA.** `origem` continua a fazer a mesma busca, com `DeprecationWarning`,
+  e sai na 0.9.0.
+- **TJRJ.** Cada instância é uma busca do portal: `paginas=1` traz a primeira
+  página de cada uma. `origem` continua, para os Tribunais de Alçada (`"2"` e
+  `"3"`) e o Conselho da Magistratura (`"5"`), e não combina com os dois
+  parâmetros.
+- **TJTO.** Os acórdãos das duas instâncias vêm numa busca só; as monocráticas
+  e as sentenças, em uma busca para cada.
+
+O `cjpg` do TJTO trazia, sem `tipo_documento`, acórdãos de turma recursal, que
+o portal guarda junto do 1º grau. O padrão agora são as sentenças:
+
+```python
+# Antes: acórdãos de turma recursal
+tjto.cjpg("dano moral")
+# Depois: os mesmos acórdãos
+tjto.cjsg("dano moral", segundo_grau=False)
+
+# Antes: as sentenças
+tjto.cjpg("dano moral", tipo_documento="sentencas")
+# Depois: as sentenças, sem as poucas de turma recursal
+tjto.cjpg("dano moral")
+```
+
+A pasta de `retomada` do TJRJ começada na 0.7.0 continua com
+`turmas_recursais=False`. As do TJPA e do TJTO não continuam, porque o tamanho
+da página também mudou.
 
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 

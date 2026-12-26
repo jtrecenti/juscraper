@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Hashable, Sequence
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import replace
 from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
@@ -180,8 +180,8 @@ def build_cjsg_payload(
     hidden: dict,
     inp: InputCJSGTJRJ,
     *,
-    ano_inicio: str = "",
-    ano_fim: str = "",
+    origem: str,
+    ano: str = "",
     competencia: str = "1",
 ) -> dict:
     """Monta o corpo do ``POST`` ASPX do TJRJ.
@@ -190,13 +190,13 @@ def build_cjsg_payload(
 
     Args:
         hidden: Os campos ocultos de :func:`extract_viewstate_fields`.
-        inp: Busca validada; dela saem o termo, a origem, os tipos de
-            decisão e os códigos de magistrado e órgão.
-        ano_inicio: Valor de ``cmbAnoInicio``. Fica fora de ``inp`` porque o
-            form vai primeiro com o ano padrão e só depois recebe o ano
-            conferido contra o combo da origem (ver :func:`_init_session`).
-        ano_fim: Valor de ``cmbAnoFim``, como ``ano_inicio``.
-        competencia: Valor de ``cmbCompetencia``, como ``ano_inicio``.
+        inp: Busca validada; dela saem o termo, os tipos de decisão e os
+            códigos de magistrado e órgão.
+        origem: Valor de ``cmbOrigem``, uma das ``inp.origens``.
+        ano: Valor de ``cmbAnoInicio`` e de ``cmbAnoFim``. Fica fora de ``inp``
+            porque o form vai primeiro com o ano padrão e só depois recebe os
+            anos conferidos contra os combos da origem (ver :func:`iniciar_busca`).
+        competencia: Valor de ``cmbCompetencia``, como ``ano``.
     """
     data = {
         "__EVENTTARGET": f"{_FIELD_PREFIX}btnPesquisar",
@@ -210,9 +210,9 @@ def build_cjsg_payload(
         f"{_FIELD_PREFIX}hfCodMags": inp.magistrado_codigo or "",
         f"{_FIELD_PREFIX}hfCodOrgs": inp.orgao_codigo or "",
         f"{_FIELD_PREFIX}txtTextoPesq": inp.pesquisa,
-        f"{_FIELD_PREFIX}cmbOrigem": inp.origem,
-        f"{_FIELD_PREFIX}cmbAnoInicio": ano_inicio,
-        f"{_FIELD_PREFIX}cmbAnoFim": ano_fim,
+        f"{_FIELD_PREFIX}cmbOrigem": origem,
+        f"{_FIELD_PREFIX}cmbAnoInicio": ano,
+        f"{_FIELD_PREFIX}cmbAnoFim": ano,
         f"{_FIELD_PREFIX}cmbCompetencia": competencia,
         f"{_FIELD_PREFIX}cmbRamo": "",
         f"{_FIELD_PREFIX}cmbMagistrado": "",
@@ -254,8 +254,13 @@ def _valor_do_form(html: str, campo: str, nome: str, valor: str | None, origem: 
     return valor
 
 
-def _init_session(request_fn: RequestFn, inp: InputCJSGTJRJ) -> str:
-    """Submete o form de busca e devolve o ``PageSeq`` que o servidor deu a ela.
+def abrir_formulario(request_fn: RequestFn) -> str:
+    """O HTML do formulário de busca, que serve às buscas de todas as origens da pesquisa."""
+    return exigir_pagina(request_fn("GET", FORM_URL, perfil="formulario").text, _FORMULARIO, url=FORM_URL)
+
+
+def iniciar_busca(request_fn: RequestFn, inp: InputCJSGTJRJ, origem: str, html: str) -> str:
+    """Submete o form de busca (``html``) na ``origem`` e devolve o ``PageSeq`` que o servidor deu a ela.
 
     O servidor numera as buscas de uma mesma sessão ASP.NET (0, 1, 2...) e
     guarda os parâmetros de cada uma em separado; o XHR de resultados escolhe
@@ -267,16 +272,14 @@ def _init_session(request_fn: RequestFn, inp: InputCJSGTJRJ) -> str:
     vira o ano mais antigo da origem. Valor que o combo da origem não oferece
     levanta ``ValueError``.
     """
-    origem = inp.origem
     ano_inicio = str(inp.ano_inicio) if inp.ano_inicio is not None else None
     ano_fim = str(inp.ano_fim) if inp.ano_fim is not None else None
-    resp = request_fn("GET", FORM_URL, perfil="formulario")
-    html = exigir_pagina(resp.text, _FORMULARIO, url=FORM_URL)
     # Anos e competencia aqui sao os padroes do form inicial e so alimentam o
     # postback de origem; os da busca saem do form da origem, mais abaixo. O
     # backend exige anos nao-vazios (refs #278).
-    default_year = extract_default_year(html)
-    data = build_cjsg_payload(extract_viewstate_fields(html), inp, ano_inicio=default_year, ano_fim=default_year)
+    data = build_cjsg_payload(
+        extract_viewstate_fields(html), inp, origem=origem, ano=extract_default_year(html)
+    )
     if _selected_option(html, "cmbOrigem") != origem:
         # Trocar a origem no mesmo POST da busca dispara o evento de troca de
         # cmbOrigem no servidor, que recarrega os combos de ano no padrao (ano
@@ -430,14 +433,17 @@ def _avisar_se_faltou(busca: _PaginasDaBusca, retomada: Retomada | None) -> None
 def cjsg_download(
     inp: InputCJSGTJRJ,
     *,
+    iniciar: Callable[[], str],
     request_fn: RequestFn,
     sleep_time: float,
     retomada: Retomada | None = None,
 ) -> list:
-    """Faz a busca e devolve o objeto ``d`` do JSON de cada página.
+    """Faz a busca numa origem do portal e devolve o objeto ``d`` do JSON de cada página.
 
     Args:
-        inp: Busca validada (:func:`build_cjsg_payload`, :func:`_init_session`).
+        inp: Busca validada.
+        iniciar: Registra a busca na origem dela (:func:`iniciar_busca`) e dá o ``PageSeq``; só é chamada se há
+            página a pedir.
         request_fn: Função HTTP com retry e ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
@@ -447,7 +453,7 @@ def cjsg_download(
         return []
     # A sessão abre na página 1 (``numPagina`` 0), que traz o total; ela vai
     # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
-    busca = _PaginasDaBusca(request_fn, _init_session(request_fn, inp), sleep_time, retomada)
+    busca = _PaginasDaBusca(request_fn, iniciar(), sleep_time, retomada)
     inteira = inp.paginas_normalizadas is None
     resultados = baixar_paginas_pedidas(
         inp.paginas_normalizadas,

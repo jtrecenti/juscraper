@@ -1,6 +1,10 @@
 """Baixa a pesquisa de jurisprudência do TJTO, de 1º e de 2º grau."""
+from __future__ import annotations
+
 import re
-from typing import Any
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import requests
 
@@ -20,15 +24,45 @@ from juscraper.utils.pagination import (
     mensagem_de_coleta_parcial,
 )
 
+from ...schemas.cjsg import Instancia
 from ...utils.pagination.laco import OpcoesDoLaco
-from .parse import TYPE_MINUTA_MAP, cjsg_parse_manager, ids_dos_documentos
+from .parse import (
+    COMPETENCIA_DAS_TURMAS,
+    TYPE_MINUTA_MAP,
+    cjpg_parse_manager,
+    cjsg_parse_manager,
+    ids_dos_documentos,
+)
 from .schemas import InputCJPGTJTO, InputCJSGTJTO
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 EMENTA_URL = "https://jurisprudencia.tjto.jus.br/ementa.php"
 # Medido em 25/12/2026: a página de 100 veio em 3,8 s, com 1,9 MB. O WAF desafia
 # depois de 6 ou 7 pedidos, e a tela usa 20 por página.
 RESULTS_PER_PAGE = 100
+
+
+@dataclass(frozen=True)
+class Escopo:
+    """De quem são as decisões da busca: os campos do formulário que as escolhem e quem lê as páginas delas."""
+
+    campos: Mapping[str, str]
+    ler: Callable[[list], pd.DataFrame] = cjsg_parse_manager
+
+
+PRIMEIRO_GRAU = Escopo({"tip_criterio_inst": "1"}, cjpg_parse_manager)
+#: O portal guarda as turmas recursais no 1º grau; o filtro lateral da competência as separa. Em 26/12/2026,
+#: "dano moral" nelas tinha 6.959 acórdãos, 1.649 monocráticas e 31 sentenças.
+ESCOPO_DA_INSTANCIA: Mapping[Instancia, Escopo] = {
+    "segundo_grau": Escopo({"tip_criterio_inst": "2"}),
+    "turma_recursal": Escopo({"tip_criterio_inst": "", f"fq_competencia[{COMPETENCIA_DAS_TURMAS}]": "on"}),
+}
+#: Sem filtro de instância. Nos acórdãos, que o 1º grau não tem, são o 2º grau e as turmas, na mesma busca: "despejo"
+#: deu 806, os 792 do tribunal e os 14 das turmas (26/12/2026).
+TODAS_AS_INSTANCIAS = Escopo({"tip_criterio_inst": ""})
 
 
 # Vale para o ``cjsg`` e o ``cjpg``, que usam a mesma busca.
@@ -85,7 +119,14 @@ def _type_minuta(inp: InputCJSGTJTO | InputCJPGTJTO) -> str:
     return TYPE_MINUTA_MAP.get(inp.tipo_documento, "1")
 
 
-def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, instancia: str) -> dict:
+def escopos_do_cjsg(inp: InputCJSGTJTO) -> dict[str, Escopo]:
+    """As buscas das instâncias pedidas: uma por instância, ou uma só nos acórdãos, que o 1º grau não tem."""
+    if len(inp.instancias) > 1 and inp.tipo_documento == "acordaos":
+        return {"todas": TODAS_AS_INSTANCIAS}
+    return {instancia: ESCOPO_DA_INSTANCIA[instancia] for instancia in inp.instancias}
+
+
+def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, escopo: Escopo) -> dict:
     """Monta o corpo do formulário da busca, comum ao ``cjsg`` e ao ``cjpg``.
 
     O portal só aplica ``dat_jul_ini``/``dat_jul_fim`` com
@@ -95,8 +136,8 @@ def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, in
     Args:
         inp: Entrada validada, com as datas já em ``DD/MM/AAAA``.
         start: Offset 0-based do Solr.
-        instancia: ``tip_criterio_inst``: ``'2'`` no ``cjsg``, ``'1'`` no
-            ``cjpg``; vazio não filtra. Vem do método, e não do usuário.
+        escopo: Os campos da instância: :data:`PRIMEIRO_GRAU` no ``cjpg`` e um dos
+            :func:`escopos_do_cjsg` no ``cjsg``.
     """
     dat_jul_ini = inp.data_julgamento_inicio or ""
     dat_jul_fim = inp.data_julgamento_fim or ""
@@ -106,7 +147,7 @@ def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, in
         "rows": str(RESULTS_PER_PAGE),
         "type_minuta_selected": _type_minuta(inp),
         "q": inp.pesquisa,
-        "tip_criterio_inst": instancia,
+        **escopo.campos,
         "tip_criterio_data": inp.ordenacao,
         "numero_processo": inp.numero_processo or "",
         "tempo_julgados": tempo_julgados,
@@ -136,7 +177,7 @@ def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
 def cjsg_download_manager(
     inp: InputCJSGTJTO | InputCJPGTJTO,
     *,
-    instancia: str,
+    escopo: Escopo,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
@@ -145,7 +186,8 @@ def cjsg_download_manager(
 
     Args:
         inp: Entrada validada da busca, com as páginas pedidas.
-        instancia: ``tip_criterio_inst``, como em :func:`build_cjsg_payload`.
+        escopo: A instância, como em :func:`build_cjsg_payload`, e a leitura das páginas para a pasta e para o
+            ``.resultado`` do erro.
         request_fn: Função HTTP com retentativa e ``raise_for_status``.
         sleep_time: Pausa, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
@@ -158,7 +200,7 @@ def cjsg_download_manager(
     type_minuta = _type_minuta(inp)
 
     def _get_page(pagina: int) -> str:
-        payload = build_cjsg_payload(inp, start=(pagina - 1) * RESULTS_PER_PAGE, instancia=instancia)
+        payload = build_cjsg_payload(inp, start=(pagina - 1) * RESULTS_PER_PAGE, escopo=escopo)
         resp = request_fn("POST", BASE_URL, data=payload, perfil="cjsg")
         return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina, url=BASE_URL)
 
@@ -179,7 +221,7 @@ def cjsg_download_manager(
         OpcoesDoLaco(
             tribunal="TJTO",
             sleep_time=sleep_time,
-            ler_parcial=cjsg_parse_manager,
+            ler_parcial=escopo.ler,
             mensagem_parcial=_mensagem_parcial,
             itens_da_pagina=_documentos,
             itens="documentos",

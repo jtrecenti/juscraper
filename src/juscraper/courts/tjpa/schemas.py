@@ -1,8 +1,9 @@
 """Schemas do ``cjsg`` do TJPA."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, Self
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
@@ -20,6 +21,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import Instancia, InstanciasMixin
 from .exceptions import FiltroDeDataIncompletoWarning
 
 # Valores aceitos em ``sort_by``.
@@ -29,7 +31,11 @@ SortBy = Literal["datajulgamento", "datapublicacao", "relevancia"]
 #: 18/12/2026). O portal ignora maiúsculas, mas não acentos: sem acento, devolve 0 resultados sem erro.
 MONOCRATICA = "decisão monocrática"
 TIPOS = ("acórdão", MONOCRATICA)
-ORIGENS = ("tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais")
+ORIGEM_DA_INSTANCIA: Mapping[Instancia, str] = {
+    "segundo_grau": "tribunal de justiça do estado do pará",
+    "turma_recursal": "turmas recursais dos juizados especiais",
+}
+ORIGENS = tuple(ORIGEM_DA_INSTANCIA.values())
 
 
 def _catalogo(campo: str, valores: tuple[str, ...]) -> Opcoes[str]:
@@ -59,7 +65,9 @@ _COMO_BUSCAR_MONOCRATICAS = (
 )
 
 
-class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
+class InputCJSGTJPA(
+    SearchBase, InstanciasMixin, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin
+):
     """Filtros de :meth:`TJPAScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
@@ -86,7 +94,9 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     # Valores de ``ORIGENS`` e ``TIPOS``; ver ``CATALOGOS``.
     origem: NomeOuLista = Field(
         default=None,
-        description=f"``{ORIGENS[0]}`` (sem valor, só ela) ou ``{ORIGENS[1]}``, {PELO_NOME_DA_OPCAO}.",
+        exclude=True,
+        description=f"Deprecado, sai na 0.9.0: ``{ORIGENS[0]}`` é ``turmas_recursais=False``, e ``{ORIGENS[1]}``, "
+        "``segundo_grau=False``.",
     )
     tipo: NomeOuLista = Field(
         default=None,
@@ -103,6 +113,19 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     @classmethod
     def _valores_do_portal(cls, valor: list[str] | None, info: ValidationInfo) -> list[str] | None:
         return None if valor is None else CATALOGOS[str(info.field_name)].valores(valor)
+
+    @model_validator(mode="after")
+    def _ler_origem(self) -> Self:
+        if self.origem is not None:
+            fora = [origem for origem in ORIGENS if origem not in self.origem]
+            desligar = {ORIGENS[0]: "segundo_grau", ORIGENS[1]: "turmas_recursais"}
+            self.ler_nome_antigo("origem", self.origem, desligar[fora[0]] if len(fora) == 1 else None)
+        return self
+
+    @property
+    def origens(self) -> list[str]:
+        """Os valores de ``origem`` das instâncias ligadas, como o portal os recebe."""
+        return [ORIGEM_DA_INSTANCIA[instancia] for instancia in self.instancias]
 
     @model_validator(mode="after")
     def _avisa_dos_filtros_de_data(self) -> InputCJSGTJPA:
@@ -157,6 +180,8 @@ class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     tipo: str | None = None
     area: str | None = None
     origem: str | None = None
+    # Pela ``origem`` da linha.
+    instancia: Instancia | None = None
     classe: str | None = None
     id_classe: str | int | None = None
     assunto: str | None = None

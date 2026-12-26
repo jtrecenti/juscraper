@@ -111,7 +111,7 @@ def test_corpo_inteiro_da_busca_na_origem_do_formulario(mocker, variante, filtro
     _add_busca_sem_matcher()
     add_xhr(0, "xhr_single_page.json")
 
-    jus.scraper("tjrj").cjsg("dano moral", paginas=1, **filtros)
+    jus.scraper("tjrj").cjsg("dano moral", paginas=1, **filtros, turmas_recursais=False)
 
     assert [chamada.request.method for chamada in responses.calls] == ["GET", "POST", "GET", "POST"]
     assert corpo_form_enviado(responses.calls[1].request) == _corpo(form_html(), **campos)
@@ -168,6 +168,7 @@ def test_filtros_de_magistrado_orgao_e_tipo_no_corpo(mocker):
     jus.scraper("tjrj").cjsg(
         "dano moral", paginas=1, ano_inicio=2023, ano_fim=2024, competencia=2,
         magistrado_codigo="13772;16602", orgao_codigo="12290", tipo_acordao=False,
+        turmas_recursais=False,
     )
 
     esperado = _corpo(
@@ -219,13 +220,14 @@ def test_retomada_grava_a_pasta_e_reabre_sem_rede(mocker, tmp_path):
     add_xhr(1, "xhr_page_02.json")
     scraper = jus.scraper("tjrj")
 
-    inteiro = scraper.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path)
+    inteiro = scraper.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path, turmas_recursais=False)
     responses.reset()
 
     assert len(inteiro) == 20
     paginas = [xhr_payload(arquivo)["d"] for arquivo in ("xhr_page_01.json", "xhr_page_02.json")]
     assert inteiro.to_dict("records") == cjsg_parse(paginas).to_dict("records")
-    pd.testing.assert_frame_equal(scraper.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path), inteiro)
+    de_novo = scraper.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path, turmas_recursais=False)
+    pd.testing.assert_frame_equal(de_novo, inteiro)
     pd.testing.assert_frame_equal(scraper.cjsg_parse(str(tmp_path)), inteiro)
     assert not responses.calls
 
@@ -274,7 +276,7 @@ def test_formulario_sem_as_opcoes_de_um_combo_levanta_antes_da_busca(mocker, var
     add_form_get(variante(form_html()))
 
     with pytest.raises(PaginaInesperadaError) as erro:
-        jus.scraper("tjrj").cjsg("dano moral", paginas=1)
+        jus.scraper("tjrj").cjsg("dano moral", paginas=1, turmas_recursais=False)
 
     assert str(erro.value) == _FORMULARIO_INESPERADO
     assert erro.value.url == FORM_URL
@@ -302,7 +304,7 @@ def test_formulario_inicial_sem_viewstate_levanta_com_a_url(mocker):
     add_form_get("<html><body>Sistema indisponível</body></html>")
 
     with pytest.raises(PaginaInesperadaError) as erro:
-        jus.scraper("tjrj").cjsg("dano moral", paginas=1)
+        jus.scraper("tjrj").cjsg("dano moral", paginas=1, turmas_recursais=False)
 
     assert erro.value.url == FORM_URL
 
@@ -315,7 +317,7 @@ def test_xhr_com_html_no_lugar_do_json_levanta_com_a_url(mocker):
     responses.add(responses.POST, RESULT_URL, body=form_html(), status=200, content_type="text/html; charset=utf-8")
 
     with pytest.raises(PaginaInesperadaError) as erro:
-        jus.scraper("tjrj").cjsg("dano moral", paginas=1)
+        jus.scraper("tjrj").cjsg("dano moral", paginas=1, turmas_recursais=False)
 
     assert erro.value.url == RESULT_URL
     assert erro.value.pagina == 1

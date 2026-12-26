@@ -6,6 +6,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..common.avisos import avisar
 from .mixins import OutputRelatoriaMixin, PaginasMixin
 
 Instancia = Literal["segundo_grau", "turma_recursal"]
@@ -142,3 +143,36 @@ class InstanciasMixin(BaseModel):
             ("segundo_grau", self.segundo_grau), ("turma_recursal", self.turmas_recursais),
         )
         return tuple(instancia for instancia, ligada in ligadas if ligada)
+
+    def recusar_junto_das_instancias(self, nome: str, motivo: str) -> None:
+        """Recusa o parâmetro ``nome`` na chamada que também passa ``segundo_grau`` ou ``turmas_recursais``.
+
+        Raises:
+            ValueError: Um dos dois veio na chamada.
+        """
+        if novos := {"segundo_grau", "turmas_recursais"} & self.model_fields_set:
+            raise ValueError(
+                f"{nome} {motivo} segundo_grau e turmas_recursais e não combina com {' e '.join(sorted(novos))}: tire "
+                f"{nome} da chamada."
+            )
+
+    def ler_nome_antigo(self, nome: str, valor: object, desligar: str | None) -> None:
+        """Aplica o parâmetro deprecado ``nome``, que escolhia a instância, e avisa do nome novo.
+
+        Args:
+            nome: O parâmetro antigo.
+            valor: O que veio nele.
+            desligar: O parâmetro novo que, em ``False``, faz a mesma busca; ``None`` se ela é a do padrão.
+
+        Raises:
+            ValueError: Um dos nomes novos veio junto.
+        """
+        self.recusar_junto_das_instancias(nome, "é o nome antigo de")
+        if desligar is not None:
+            setattr(self, desligar, False)
+        troca = "tire-o da chamada" if desligar is None else f"use {desligar}=False"
+        avisar(
+            f"{nome}={valor!r} está deprecado e sai na 0.9.0: {troca}, que faz a mesma busca. Sem nenhum dos dois, o "
+            "cjsg traz as decisões do tribunal e as das turmas recursais.",
+            DeprecationWarning,
+        )

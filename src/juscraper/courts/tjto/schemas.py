@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ...schemas import (
     DataJulgamentoMixin,
@@ -14,17 +14,15 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import Instancia, InstanciasMixin
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
 class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJTO, que só diferem na instância."""
+    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJTO, que diferem na instância e no tipo de documento."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
-    tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = Field(
-        default="acordaos", description="``decisoes`` são as monocráticas."
-    )
     ordenacao: Literal["ASC", "DESC", "RELEV"] = Field(
         default="DESC", description="``DESC`` mais recentes, ``ASC`` mais antigos, ``RELEV`` mais relevantes."
     )
@@ -32,8 +30,14 @@ class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     soementa: bool = Field(default=False, description="Busca só no texto da ementa.")
 
 
-class InputCJSGTJTO(_InputFiltrosTJTO):
+class InputCJSGTJTO(_InputFiltrosTJTO, InstanciasMixin):
     """Filtros de :meth:`TJTOScraper.cjsg`."""
+
+    tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = Field(
+        default="acordaos",
+        description="``decisoes`` são as monocráticas; ``sentencas``, as poucas que o portal guarda nas turmas "
+        "recursais.",
+    )
 
 
 class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
@@ -52,9 +56,26 @@ class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
 class OutputCJSGTJTO(_OutputCJSGTJTOBase):
     """Colunas de :meth:`TJTOScraper.cjsg`."""
 
+    instancia: Instancia | None = None
+
 
 class InputCJPGTJTO(_InputFiltrosTJTO):
-    """Filtros de :meth:`TJTOScraper.cjpg`, os mesmos do ``cjsg``."""
+    """Filtros de :meth:`TJTOScraper.cjpg`."""
+
+    tipo_documento: Literal["sentencas", "decisoes"] = Field(
+        default="sentencas", description="``decisoes`` são as decisões do juiz fora da sentença, como as liminares."
+    )
+
+    @field_validator("tipo_documento", mode="before")
+    @classmethod
+    def _acordao_e_do_cjsg(cls, valor: object) -> object:
+        # Os acórdãos que o portal põe no 1º grau são todos das turmas recursais: 14 de 14 em "despejo" (26/12/2026).
+        if valor == "acordaos":
+            raise ValueError(
+                "o 1º grau não tem acórdãos; os das turmas recursais, que o portal guarda junto dele, saem em "
+                "cjsg(segundo_grau=False)."
+            )
+        return valor
 
 
 class OutputCJPGTJTO(OutputCJPGBase, _OutputCJSGTJTOBase):
