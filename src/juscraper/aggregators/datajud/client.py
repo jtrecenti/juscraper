@@ -210,7 +210,9 @@ class DatajudScraper(HTTPScraper):
         """Conta processos no DataJud, por tribunal, sem baixar nenhum.
 
         Útil para medir uma coleta antes de fazê-la. Pede a contagem exata
-        (``size=0`` e ``track_total_hits``).
+        (``size=0`` e ``track_total_hits``). O que se conta são registros, um
+        por grau em que o processo tramitou: o que teve recurso conta mais de
+        uma vez.
 
         Args:
             **kwargs: [Filtros](../filtros.md#InputContarProcessosDataJud) de
