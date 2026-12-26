@@ -71,8 +71,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         itens_da_pagina: Lê ``(n_itens, chaves)`` de uma página; ``None`` não confere nem tira itens.
         ler: Lê páginas na tabela que vai para a pasta.
         baixadas: Onde ficam as páginas da coleta sem ``retomada``.
-        retomada: A pasta da coleta retomável.
-        parte: A parte da pasta em que as páginas ficam.
+        retomada: A parte da pasta da coleta retomável em que as páginas ficam.
         gravadas: As páginas que a pasta já tem.
         repasse: As passadas extras e a leitura da lista mutável; ``None`` deixa os itens como vieram.
         chaves: As chaves já vistas, comuns às listas da mesma coleta.
@@ -89,7 +88,6 @@ class PassadasPelasPaginas(Generic[_Pagina]):
     ler: Callable[[list[_Pagina]], pd.DataFrame]
     baixadas: list[_Pagina]
     retomada: Retomada | None = None
-    parte: str | None = None
     gravadas: Mapping[int, PaginaGravada] = field(default_factory=dict)
     repasse: Repasse | None = None
     chaves: ChavesDaDivisao = field(default_factory=ChavesDaDivisao)
@@ -179,8 +177,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
                 self.feitas.add(pagina)
             return
         numero = passada * (self.conferencia.n_pags or 0) + pagina
-        extras = ExtrasDaUnidade(janela=self.parte, cursor=cursor)
-        self.retomada.gravar(numero, self.ler([conteudo]), lidos, extras)
+        self.retomada.gravar(numero, self.ler([conteudo]), lidos, ExtrasDaUnidade(cursor=cursor))
 
     def conferir(self, pagina: int, conteudo: _Pagina) -> ItensDaPagina | None:
         """Os itens da página, com as chaves como a pasta as guarda, já conferidos."""

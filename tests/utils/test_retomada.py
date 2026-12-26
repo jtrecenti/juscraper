@@ -36,7 +36,7 @@ from juscraper.utils.pagination import (
 from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.pasta import BANCO, FORMATO, travar_pasta
-from juscraper.utils.pagination.retomada import ExtrasDaUnidade, abrir_retomada
+from juscraper.utils.pagination.retomada import abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import gravar_meta_da_retomada, meta_da_retomada
 from tests.utils._retomada import POR_PAGINA, _contagem, _Entrada, _pagina, _parse, _Portal
@@ -742,15 +742,15 @@ def test_total_e_filhas_da_janela_valem_pelo_ultimo_registro(tmp_path):
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        retomada.registrar_totais(None, 40, janela="j/b")
-        retomada.registrar_filhas(["a", "b"], janela="j")
-        retomada.registrar_totais(None, 70, janela="j/b")
-        retomada.registrar_filhas(["a", "b", "c"], janela="j")
+        retomada.parte("j").parte("b").registrar_totais(None, 40)
+        retomada.parte("j").registrar_filhas(["a", "b"])
+        retomada.parte("j").parte("b").registrar_totais(None, 70)
+        retomada.parte("j").registrar_filhas(["a", "b", "c"])
 
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        assert retomada.total("j/b") == 70
-        assert retomada.filhas("j") == ["a", "b", "c"]
+        assert retomada.parte("j").parte("b").total() == 70
+        assert retomada.parte("j").filhas() == ["a", "b", "c"]
 
 
 def test_data_ausente_de_uma_pagina_volta_nat_ao_juntar(tmp_path):
@@ -897,12 +897,12 @@ def test_limpar_subpartes_nao_alcanca_parte_de_nome_parecido(tmp_path):
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
         for parte in ("a_b", "100%", *vizinhas):
-            retomada.registrar_totais(None, 1, janela=f"{parte}/c")
-            retomada.gravar(1, _tabela(parte), (1, [parte]), extras=ExtrasDaUnidade(janela=f"{parte}/c"))
-        assert retomada.descartar("a_b", incluir_subpartes=True) == 1
-        assert retomada.descartar("100%", incluir_subpartes=True) == 1
-        assert [parte for parte in vizinhas if retomada.gravadas(f"{parte}/c")] == list(vizinhas)
-        assert [retomada.total(f"{parte}/c") for parte in vizinhas] == [1, 1, 1, 1]
+            retomada.parte(parte).parte("c").registrar_totais(None, 1)
+            retomada.parte(parte).parte("c").gravar(1, _tabela(parte), (1, [parte]))
+        assert retomada.parte("a_b").descartar(incluir_subpartes=True) == 1
+        assert retomada.parte("100%").descartar(incluir_subpartes=True) == 1
+        assert [parte for parte in vizinhas if retomada.parte(parte).parte("c").gravadas()] == list(vizinhas)
+        assert [retomada.parte(parte).parte("c").total() for parte in vizinhas] == [1, 1, 1, 1]
 
 
 def test_atualizar_total_esquece_na_pasta_os_totais_das_subpartes(tmp_path):
@@ -910,21 +910,21 @@ def test_atualizar_total_esquece_na_pasta_os_totais_das_subpartes(tmp_path):
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        retomada.registrar_totais(None, 3, janela="j")
-        retomada.registrar_totais(None, 2, janela="j/a")
-        retomada.registrar_totais(None, 0, janela="j/b")
-        retomada.gravar(1, _tabela("a"), (2, ["a"]), extras=ExtrasDaUnidade(janela="j/a"))
-        retomada.gravar(1, _tabela("j"), (1, ["j"]), extras=ExtrasDaUnidade(janela="j"))
-        assert retomada.atualizar_total(3, janela="j", limpar_subpartes=True) == (3, 0)
-        assert retomada.total("j/a") == 2
-        assert retomada.atualizar_total(5, janela="j", limpar_subpartes=True) == (3, 2)
+        retomada.parte("j").registrar_totais(None, 3)
+        retomada.parte("j").parte("a").registrar_totais(None, 2)
+        retomada.parte("j").parte("b").registrar_totais(None, 0)
+        retomada.parte("j").parte("a").gravar(1, _tabela("a"), (2, ["a"]))
+        retomada.parte("j").gravar(1, _tabela("j"), (1, ["j"]))
+        assert retomada.parte("j").atualizar_total(3, limpar_subpartes=True) == (3, 0)
+        assert retomada.parte("j").parte("a").total() == 2
+        assert retomada.parte("j").atualizar_total(5, limpar_subpartes=True) == (3, 2)
 
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        assert retomada.total("j") == 5
-        assert retomada.total("j/a") is None
-        assert retomada.total("j/b") is None
-        assert retomada.gravadas("j") == {}
-        assert retomada.gravadas("j/a") == {}
-        assert retomada.atualizar_total(1, janela="k") == (None, 0)
-        assert retomada.total("k") == 1
+        assert retomada.parte("j").total() == 5
+        assert retomada.parte("j").parte("a").total() is None
+        assert retomada.parte("j").parte("b").total() is None
+        assert retomada.parte("j").gravadas() == {}
+        assert retomada.parte("j").parte("a").gravadas() == {}
+        assert retomada.parte("k").atualizar_total(1) == (None, 0)
+        assert retomada.parte("k").total() == 1

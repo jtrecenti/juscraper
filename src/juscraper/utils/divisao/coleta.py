@@ -217,12 +217,11 @@ class _Coleta(Generic[_Pagina]):
 
     def visitar(self, janela: IntervaloDeDatas, primeira: _Pagina | None) -> list[IntervaloDeDatas]:
         """Reaproveita uma janela completa ou partida. Só a nova ou incompleta precisa de contagem."""
-        busca = self.busca
-        chave = _chave(janela)
-        anterior = None if self.retomada is None else self.retomada.total(chave)
-        if self.retomada is not None and anterior is not None:
+        busca, parte = self.busca, self._na_pasta(janela)
+        anterior = None if parte is None else parte.total()
+        if parte is not None and anterior is not None:
             filhas = self._janelas_filhas(janela, anterior)
-            if filhas or self._pular(anterior) or self._restaurar_listas(self.retomada, janela, anterior):
+            if filhas or self._pular(anterior) or self._restaurar_listas(parte, janela, anterior):
                 self._registrar_janela(janela, anterior, filhas, nova=False)
                 return filhas
 
@@ -263,7 +262,7 @@ class _Coleta(Generic[_Pagina]):
             self.dias_cortados.append((self._dia(janela), total, ""))
         if nova:
             onde = f"da janela de {busca.rotulo} de {janela[0]} a {janela[1]}"
-            self._atualizar_total(_chave(janela), onde, total, limpar_subpartes=True)
+            self._atualizar_total(self._na_pasta(janela), onde, total, limpar_subpartes=True)
 
     def _janelas_filhas(self, janela: IntervaloDeDatas, total: int) -> list[IntervaloDeDatas]:
         """As janelas que substituem ``janela`` se ela passa do alcance, a mais antiga primeiro; vazio se é baixada.
@@ -293,7 +292,7 @@ class _Coleta(Generic[_Pagina]):
         return [(inicio, fim)] if None in janela else []
 
     def _ja_em_paginas(self, janela: IntervaloDeDatas) -> bool:
-        return self.retomada is not None and bool(self.retomada.gravadas(_chave(janela)))
+        return (parte := self._na_pasta(janela)) is not None and bool(parte.gravadas())
 
     @contextlib.contextmanager
     def avisando_dias_cortados(self) -> Generator[None, None, None]:
@@ -333,22 +332,31 @@ class _Coleta(Generic[_Pagina]):
                 "de data como esperado, e a coleta foi interrompida."
             )
 
-    def _atualizar_total(self, chave: str, onde: str, total: int, *, limpar_subpartes: bool = False) -> None:
+    def _na_pasta(self, janela: IntervaloDeDatas, nome: str | None = None) -> Retomada | None:
+        """A parte da pasta em que ficam as páginas da lista ``nome`` da janela, ou da janela que é a própria lista."""
         if self.retomada is None:
+            return None
+        parte = self.retomada.parte(chave_da_janela(_iso(janela[0]), _iso(janela[1])))
+        return parte.parte(nome) if nome else parte
+
+    def _atualizar_total(
+        self, parte: Retomada | None, onde: str, total: int, *, limpar_subpartes: bool = False
+    ) -> None:
+        if parte is None:
             return
-        anterior, n_paginas = self.retomada.atualizar_total(total, janela=chave, limpar_subpartes=limpar_subpartes)
+        anterior, n_paginas = parte.atualizar_total(total, limpar_subpartes=limpar_subpartes)
         if n_paginas:
             avisar(
                 f"{self.busca.tribunal}: o total {onde} mudou de {anterior} para {total} desde a sessão anterior. "
-                f"As {n_paginas} página(s) dela gravadas em {self.retomada.pasta} saem do resultado, e ela é baixada "
+                f"As {n_paginas} página(s) dela gravadas em {parte.pasta} saem do resultado, e ela é baixada "
                 "de novo; as janelas completas foram mantidas. Para a busca de agora inteira, use outra pasta."
             )
 
-    def _completa(self, parte: str) -> tuple[int, set[Hashable]] | None:
+    def _completa(self, parte: Retomada | None) -> tuple[int, set[Hashable]] | None:
         """Total e chaves da lista se todas as páginas ao alcance já estão na pasta."""
-        if self.retomada is None or (total := self.retomada.total(parte)) is None:
+        if parte is None or (total := parte.total()) is None:
             return None
-        gravadas = self.retomada.gravadas(parte)
+        gravadas = parte.gravadas()
         n_pags = self.busca.paginas_ao_alcance(total)
         if any(pagina not in gravadas for pagina in range(1, n_pags + 1)):
             return None
@@ -356,23 +364,22 @@ class _Coleta(Generic[_Pagina]):
             return None
         return total, {chave for gravada in gravadas.values() for chave in gravada.chaves}
 
-    def _restaurar_listas(self, retomada: Retomada, janela: IntervaloDeDatas, total: int) -> bool:
+    def _restaurar_listas(self, parte: Retomada, janela: IntervaloDeDatas, total: int) -> bool:
         """Só incorpora os totais e as chaves se a janela inteira puder ser pulada.
 
         A janela sem listas registradas é a própria lista (``[None]``).
         """
-        chave = _chave(janela)
-        nomes = retomada.filhas(chave)
+        nomes = parte.filhas()
         if nomes is None:
             nomes = [None]
         completas = []
         for nome in nomes:
-            if (completa := self._completa(_parte(janela, nome))) is None:
+            if (completa := self._completa(self._na_pasta(janela, nome))) is None:
                 return False
             completas.append(completa)
         self._somar(total)
         # A janela que é a própria lista não lê a anotação: a de uma sessão em que ela tinha listas ficou na pasta.
-        anotacao = Anotacao() if nomes == [None] else Anotacao.ler(retomada, chave)
+        anotacao = Anotacao() if nomes == [None] else Anotacao.ler(parte)
         self._fora(janela, anotacao.fora)
         for nome, completa in zip(nomes, completas, strict=True):
             self._incorporar(janela, completa, anotacao.rotulos.get(nome, repr(nome)) if nome else "")
@@ -407,23 +414,23 @@ class _Coleta(Generic[_Pagina]):
 
         Com ``mesmo_total``, a anotação da sessão anterior volta ao gancho no dia subdividido.
         """
-        busca, chave = self.busca, _chave(janela)
+        busca, parte = self.busca, self._na_pasta(janela)
         listas = None
         if busca.listas_da_janela is not None:
             dia = self._dia(janela) if busca.passa_do_alcance(total) else None
-            anotada = Anotacao.ler(self.retomada, chave).subdivisao if dia and mesmo_total else None
+            anotada = Anotacao.ler(parte).subdivisao if dia and mesmo_total else None
             listas = busca.listas_da_janela(primeira, JanelaDaColeta(dia, self._pedir, anotada))
-            if listas is None and self.retomada is not None:
-                self.retomada.registrar_filhas([None], janela=chave)
+            if listas is None and parte is not None:
+                parte.registrar_filhas([None])
         if listas is None:
             self._visitar_lista(janela, Lista(buscar, busca.tribunal), (primeira, total))
             return
         self._fora(janela, listas.fora)
-        indice = list(listas_do_indice(busca, listas.listas, self.retomada, chave))
-        if self.retomada is not None:
-            Anotacao.gravar(self.retomada, chave, indice, listas)
+        indice = list(listas_do_indice(busca, listas.listas, parte))
+        if parte is not None:
+            Anotacao.gravar(parte, indice, listas)
         for lista in indice:
-            if (completa := self._completa(_parte(janela, lista.chave))) is not None:
+            if (completa := self._completa(self._na_pasta(janela, lista.chave))) is not None:
                 self._incorporar(janela, completa, lista.nome)
             else:
                 self._visitar_lista(janela, lista)
@@ -451,7 +458,7 @@ class _Coleta(Generic[_Pagina]):
         nome = "de uma lista" if self.retomada is None else f"da lista {lista.chave}"
         onde = f"{nome} da janela de {janela[0]} a {janela[1]}"
         total = self.busca.exigir_total(self.busca.contar_resultados(primeira), onde)
-        self._atualizar_total(_parte(janela, lista.chave), onde, total)
+        self._atualizar_total(self._na_pasta(janela, lista.chave), onde, total)
         return primeira, total
 
     def _levantar_sem_divisao(self, exc: Exception, lista: Lista[_Pagina], n_da_lista: int, total: int) -> None:
@@ -467,8 +474,8 @@ class _Coleta(Generic[_Pagina]):
 
     def _baixar_lista(self, janela: IntervaloDeDatas, lista: Lista[_Pagina], primeira: _Pagina, total: int) -> None:
         """Baixa as páginas da lista ao alcance do portal que a pasta ainda não tem, e as passadas extras dela."""
-        busca, retomada, parte = self.busca, self.retomada, _parte(janela, lista.chave)
-        gravadas = {} if retomada is None else retomada.gravadas(parte)
+        busca, parte = self.busca, self._na_pasta(janela, lista.chave)
+        gravadas = {} if parte is None else parte.gravadas()
         n_pags = busca.paginas_ao_alcance(total)
         inicio, fim = janela
         passadas = PassadasPelasPaginas(
@@ -479,8 +486,7 @@ class _Coleta(Generic[_Pagina]):
             itens_da_pagina=busca.itens_da_pagina,
             ler=busca.parse,
             baixadas=self.baixadas,
-            retomada=retomada,
-            parte=parte,
+            retomada=parte,
             gravadas=gravadas,
             repasse=Repasse(busca.repassadas if self._repassa(total) else 0, busca.itens, busca.aviso_do_repasse),
             chaves=self.chaves,
@@ -488,7 +494,7 @@ class _Coleta(Generic[_Pagina]):
             datas="" if inicio is None or fim is None else f" ({inicio} a {fim})",
         )
         # Em memória a página vazia faz parte do resultado. Na pasta basta registrar o total zero.
-        ultima = max(1, n_pags) if retomada is None else n_pags
+        ultima = max(1, n_pags) if parte is None else n_pags
         passadas.baixar([pagina for pagina in range(1, ultima + 1) if pagina not in gravadas], {1: primeira})
 
     def _repassa(self, total: int) -> bool:
@@ -541,13 +547,3 @@ def _data(valor: str | None) -> date | None:
 
 def _iso(valor: date | None) -> str | None:
     return valor.isoformat() if valor else None
-
-
-def _chave(janela: IntervaloDeDatas) -> str:
-    """A janela como chave do índice e nome de pasta na retomada."""
-    return chave_da_janela(_iso(janela[0]), _iso(janela[1]))
-
-
-def _parte(janela: IntervaloDeDatas, nome: str | None) -> str:
-    """A parte da pasta em que ficam as páginas da lista ``nome`` da janela, ou da janela que é a própria lista."""
-    return f"{_chave(janela)}/{nome}" if nome else _chave(janela)
