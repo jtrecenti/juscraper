@@ -323,7 +323,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7eff8a1b0a40>
+  - **func** = <function \_sem_item_vazio at 0x7fcafa6a8a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -331,7 +331,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7eff8a1b0a40>
+  - **func** = <function \_sem_item_vazio at 0x7fcafa6a8a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -339,7 +339,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7eff8a1b0a40>
+  - **func** = <function \_sem_item_vazio at 0x7fcafa6a8a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo_acordaos *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -358,7 +358,7 @@ Decisões por página. O padrão poupa pedidos ao portal; para uma amostra peque
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7eff8a1b0b80>
+  - **func** = <function \_reject_bool at 0x7fcafa6a8b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

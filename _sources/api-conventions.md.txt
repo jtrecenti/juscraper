@@ -661,7 +661,22 @@ tjsp.cjsg("dano moral", turmas_recursais=False)
 ```
 
 `jus.cjsg` não recebe os dois parâmetros: nele, filtre a tabela pela coluna
-`instancia`, ou chame o `cjsg` de cada tribunal.
+`instancia`, ou chame o `cjsg` de cada tribunal. Todos os tribunais estaduais
+com `cjsg` e o TRF3 têm a coluna; o STM e o TSE, que não têm turma recursal,
+não. Tire as decisões das turmas, em vez de escolher as do 2º grau:
+
+```python
+df = jus.cjsg(["tjsp", "tjpb"], "dano moral", paginas=1)
+df[df["instancia"] != "turma_recursal"]
+```
+
+Assim ficam as linhas em que a coluna sai vazia, porque a decisão não é de
+nenhuma das duas instâncias ou porque o portal não diz de quem ela é. São todas
+as do TJPB; as dos Tribunais de Alçada, já extintos, no TJPR, no TJRJ e no TJRS;
+as de 1º grau que a busca do TJGO, do TJRN, do TJRO e do TJSC pode trazer; as do
+TJPI sem o órgão, como as súmulas; e as páginas que uma pasta de `retomada`
+guardou antes de a coluna existir. A pasta que já estava completa sai sem a
+coluna: para tê-la, colete numa pasta nova.
 
 `baixar_sg` e `origem` continuam a fazer a mesma busca de antes, com
 `DeprecationWarning`, e saem na 0.9.0.
@@ -782,6 +797,12 @@ trf3.cjsg("medicamento", base="monocraticas", segundo_grau=False)
   `base="turmas_recursais_pje"` para buscá-las.
 - **TJMT.** A coluna `instancia` traz `"segundo_grau"` e `"turma_recursal"` no
   lugar de `"Segunda"` e `"Recursal"`.
+- **TJDFT, TJPE, TJPI, TJPR, TJRO, TJRR e TJRS.** A busca já trazia as turmas e
+  não muda; a tabela ganha a coluna `instancia`. Não há parâmetro para escolher
+  a instância: filtre pela coluna.
+- **TJPB.** A busca também já trazia as turmas, mas o portal não diz de quem é
+  cada decisão, e a coluna sai vazia. Para uma turma ou câmara só, use
+  `id_orgao_julgador`.
 
 ### TJPI `cjsg`: de `data_julgamento_*` para `data_publicacao_*` (depois da 0.7.0)
 

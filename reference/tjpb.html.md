@@ -89,7 +89,10 @@ sozinho passa do teto vem até o teto.
     portal corta a `ementa` em 500 caracteres, com “…” no fim.
     Nas monocráticas (`decisoes=True`) e em parte dos acórdãos,
     `ementa` e `data_julgamento` são as do acórdão do
-    processo, e não as do documento da linha.
+    processo, e não as do documento da linha. `instancia`, que
+    nos outros tribunais diz se a decisão é do tribunal ou de uma
+    turma recursal, sai sempre vazia: a busca traz as duas e não
+    diz qual é qual.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)

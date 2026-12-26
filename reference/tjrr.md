@@ -91,7 +91,9 @@ sumiu da pasta ou que falhou é baixada de novo.
     `diretorio`, saem também `caminho_inteiro_teor`, o PDF
     da monocrática (`None` nos acórdãos, no segredo de justiça
     e na falha), e `motivo_falha`; a falha não interrompe a
-    busca e sai num `UserWarning` ao fim.
+    busca e sai num `UserWarning` ao fim. `instancia`, do nome
+    do órgão, diz de quem é a decisão: `"segundo_grau"` ou
+    `"turma_recursal"`.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -184,7 +186,7 @@ Filtros de `TJRRScraper.cjsg()`; com `diretorio`, a pasta dos PDFs das decisões
 Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7eff8a1b0a40>
+  - **func** = <function \_sem_item_vazio at 0x7fcafa6a8a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: NomeOuLista* *= None*
@@ -192,7 +194,7 @@ Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as lis
 Nome como no formulário (`"Primeira Turma Cível"`) ou código (`"PRIMEIRA_TURMA_CIVEL"`).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7eff8a1b0a40>
+  - **func** = <function \_sem_item_vazio at 0x7fcafa6a8a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

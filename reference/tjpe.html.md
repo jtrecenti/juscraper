@@ -309,7 +309,9 @@ Com `auto_chunk=False`, a coleta para no teto, com aviso.
     `ementa` é `None` quando a API não a tem. As datas saem em `date`, e a
     hora, quando a API a grava junto da data (em parte das
     decisões), em `data_hora_julgamento` e
-    `data_hora_publicacao` (`datetime`).
+    `data_hora_publicacao` (`datetime`). `instancia`, do nome
+    do órgão, diz de quem é a decisão: `"segundo_grau"` ou
+    `"turma_recursal"`.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -343,7 +345,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7eff89e38900>
+  - **item** = <function \_sem_celula_vazia at 0x7fcafa330900>
   - **digitos** = (20,)
   - **na_lista** = False
 

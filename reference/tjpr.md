@@ -159,7 +159,10 @@ muitas páginas, use `retomada`, que não guarda as páginas na memória.
     [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos) e `url_documento` abre a decisão no
     portal. `inteiro_teor`, só com `incluir_inteiro_teor=True`,
     é `None` nas decisões em segredo de justiça e em parte das de
-    1998, que o portal publica sem o texto.
+    1998, que o portal publica sem o texto. `instancia`, do nome do
+    órgão, diz de quem é a decisão: `"segundo_grau"` ou
+    `"turma_recursal"`; sai vazia nas linhas da Corte IDH e nas do
+    Tribunal de Alçada, extinto (`"Nona Câmara Cível (extinto TA)"`).
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)

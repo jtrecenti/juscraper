@@ -1357,7 +1357,20 @@ para 1.299 acórdãos.</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> não recebe os dois parâmetros: nele, filtre a tabela pela coluna
-<code class="docutils literal notranslate"><span class="pre">instancia</span></code>, ou chame o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de cada tribunal.</p>
+<code class="docutils literal notranslate"><span class="pre">instancia</span></code>, ou chame o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de cada tribunal. Todos os tribunais estaduais
+com <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e o TRF3 têm a coluna; o STM e o TSE, que não têm turma recursal,
+não. Tire as decisões das turmas, em vez de escolher as do 2º grau:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjpb"</span><span class="p">],</span> <span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"instancia"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"turma_recursal"</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>Assim ficam as linhas em que a coluna sai vazia, porque a decisão não é de
+nenhuma das duas instâncias ou porque o portal não diz de quem ela é. São todas
+as do TJPB; as dos Tribunais de Alçada, já extintos, no TJPR, no TJRJ e no TJRS;
+as de 1º grau que a busca do TJGO, do TJRN, do TJRO e do TJSC pode trazer; as do
+TJPI sem o órgão, como as súmulas; e as páginas que uma pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
+guardou antes de a coluna existir. A pasta que já estava completa sai sem a
+coluna: para tê-la, colete numa pasta nova.</p>
 <p><code class="docutils literal notranslate"><span class="pre">baixar_sg</span></code> e <code class="docutils literal notranslate"><span class="pre">origem</span></code> continuam a fazer a mesma busca de antes, com
 <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>, e saem na 0.9.0.</p>
 <p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> começada na 0.7.0 guarda a busca numa instância só.
@@ -1532,6 +1545,12 @@ só no tribunal sem o aviso, ou <code class="docutils literal notranslate"><span
 <code class="docutils literal notranslate"><span class="pre">base=&quot;turmas_recursais_pje&quot;</span></code> para buscá-las.</p></li>
 <li><p><strong>TJMT.</strong> A coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> traz <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> no
 lugar de <code class="docutils literal notranslate"><span class="pre">&quot;Segunda&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;Recursal&quot;</span></code>.</p></li>
+<li><p><strong>TJDFT, TJPE, TJPI, TJPR, TJRO, TJRR e TJRS.</strong> A busca já trazia as turmas e
+não muda; a tabela ganha a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code>. Não há parâmetro para escolher
+a instância: filtre pela coluna.</p></li>
+<li><p><strong>TJPB.</strong> A busca também já trazia as turmas, mas o portal não diz de quem é
+cada decisão, e a coluna sai vazia. Para uma turma ou câmara só, use
+<code class="docutils literal notranslate"><span class="pre">id_orgao_julgador</span></code>.</p></li>
 </ul>
 </section>
 <section id="tjpi-cjsg-de-data-julgamento-para-data-publicacao-depois-da-0-7-0">

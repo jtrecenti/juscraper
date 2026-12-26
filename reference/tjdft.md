@@ -85,7 +85,10 @@ ter os dois tipos num período, use só `data_publicacao_*`.
     marca com `possuiInteiroTeor=False`.
     No acórdão, `ementa` é a ementa, e `decisao`, só a linha do
     resultado (“NEGAR PROVIMENTO. UNÂNIME.”); na monocrática, `ementa`
-    repete o texto inteiro, numa linha só.
+    repete o texto inteiro, numa linha só. `instancia`, do nome do
+    órgão, diz de quem é a decisão: `"segundo_grau"` ou
+    `"turma_recursal"`. O `turmaRecursal` da API falta nas
+    monocráticas e vem falso nas Turmas Recursais Reunidas.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -196,7 +199,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7eff8a1b0b80>
+  - **func** = <function \_reject_bool at 0x7fcafa6a8b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

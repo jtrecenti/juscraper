@@ -575,7 +575,10 @@ como a API a manda, até a assinatura; fica vazio no acórdão que a API
 marca com <code class="docutils literal notranslate"><span class="pre">possuiInteiroTeor=False</span></code>.
 No acórdão, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> é a ementa, e <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, só a linha do
 resultado (“NEGAR PROVIMENTO. UNÂNIME.”); na monocrática, <code class="docutils literal notranslate"><span class="pre">ementa</span></code>
-repete o texto inteiro, numa linha só.</p>
+repete o texto inteiro, numa linha só. <code class="docutils literal notranslate"><span class="pre">instancia</span></code>, do nome do
+órgão, diz de quem é a decisão: <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>. O <code class="docutils literal notranslate"><span class="pre">turmaRecursal</span></code> da API falta nas
+monocráticas e vem falso nas Turmas Recursais Reunidas.</p>
 </dd>
 </dl>
 </p>
@@ -730,7 +733,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 40</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7ff46bbcccc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f15fd3b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

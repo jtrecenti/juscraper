@@ -535,7 +535,12 @@
 </div>
 <p>Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz uma delas fica com ela vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>, ou <code class="docutils literal notranslate"><span class="pre">NaT</span></code> nas datas). Depois delas vêm as colunas próprias de cada tribunal, vazias nas linhas dos outros: nada do que o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do tribunal devolve se perde.</p>
 <p>Mesmo nome não quer dizer mesmo valor. A classe sai “Apelação Cível” num tribunal, “APELAÇÃO CÍVEL” em outro e “AC - Apelação Cível” num terceiro, e a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> de alguns portais traz a decisão inteira (o do TJBA, nas Turmas Recursais, por exemplo). Confira os valores antes de comparar tribunais.</p>
-<p>No TJRS, a sigla cobre três origens, que a coluna <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>, a mesma do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRS, separa: “Tribunal de Justiça do RS”, “Turmas Recursais” e “Tribunal de Alçada do RS”, o tribunal extinto em 1998. Numa busca por “dano” sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span> <span class="pre">==</span> <span class="pre">&quot;Tribunal</span> <span class="pre">de</span> <span class="pre">Justiça</span> <span class="pre">do</span> <span class="pre">RS&quot;</span></code>.</p>
+<p>Quase toda busca mistura as decisões do tribunal com as das turmas recursais dos juizados. A coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem é cada uma, com os mesmos valores em todo tribunal estadual e no TRF3: <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>. Para tirar as das turmas:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"instancia"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"turma_recursal"</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal não diz de quem ela é, e o filtro acima mantém essas linhas; <code class="docutils literal notranslate"><span class="pre">df[&quot;instancia&quot;]</span> <span class="pre">==</span> <span class="pre">&quot;segundo_grau&quot;</span></code> as perde. O caso maior é o TJPB, em que ela sai vazia em toda linha (ver <a class="reference internal" href="api-conventions.html"><span class="std std-doc">Convenções da API</span></a>). O STM e o TSE não têm turma recursal nem a coluna.</p>
+<p>No TJRS, a sigla cobre três origens, que a coluna <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>, a mesma do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRS, separa: “Tribunal de Justiça do RS” (<code class="docutils literal notranslate"><span class="pre">instancia</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code>), “Turmas Recursais” (<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>) e “Tribunal de Alçada do RS”, o tribunal extinto em 1998, com <code class="docutils literal notranslate"><span class="pre">instancia</span></code> vazia. Numa busca por “dano” sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre <code class="docutils literal notranslate"><span class="pre">instancia</span> <span class="pre">==</span> <span class="pre">&quot;segundo_grau&quot;</span></code>.</p>
 </section>
 <section id="os-parametros">
 <h2>Os parâmetros<a class="headerlink" href="#os-parametros" title="Link para este cabeçalho">¶</a></h2>
@@ -631,7 +636,7 @@
 <td><p>Sem regra documentada</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJDFT</p></td>
-<td><p>Acórdãos e monocráticas; com <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, só acórdãos</p></td>
+<td><p>Acórdãos e monocráticas, também das turmas recursais; com <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, só acórdãos</p></td>
 <td><p>40</p></td>
 <td><p>Na ementa, com sinônimos</p></td>
 </tr>
@@ -661,22 +666,22 @@
 <td><p>Palavras soltas: qualquer uma delas; <code class="docutils literal notranslate"><span class="pre">E</span></code> exige todas</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJPB</p></td>
-<td><p>Só acórdãos, das turmas recursais, do Pleno e das câmaras; <code class="docutils literal notranslate"><span class="pre">ementa</span></code> cortada em 500 caracteres</p></td>
+<td><p>Só acórdãos, das turmas recursais, do Pleno e das câmaras, sem dizer de quem é cada um; <code class="docutils literal notranslate"><span class="pre">ementa</span></code> cortada em 500 caracteres</p></td>
 <td><p>10</p></td>
 <td><p>Na ementa</p></td>
 </tr>
 <tr class="row-even"><td><p>TJPE</p></td>
-<td><p>Só acórdãos</p></td>
+<td><p>Só acórdãos, do 2º grau e das turmas recursais</p></td>
 <td><p>100</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">OU</span></code>, <code class="docutils literal notranslate"><span class="pre">NAO</span></code>, <code class="docutils literal notranslate"><span class="pre">PROX</span></code>, aspas e <code class="docutils literal notranslate"><span class="pre">*</span></code>, até 100 caracteres</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJPI</p></td>
-<td><p>Acórdãos, decisões terminativas, súmulas e teses</p></td>
+<td><p>Acórdãos, decisões terminativas, súmulas e teses, também das turmas recursais</p></td>
 <td><p>25</p></td>
 <td><p>Sem regra documentada</p></td>
 </tr>
 <tr class="row-even"><td><p>TJPR</p></td>
-<td><p>Acórdãos e monocráticas, sem os precedentes da Corte IDH; com termo de busca, ficam de fora as monocráticas sem ementa (<code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>, no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJPR, as traz)</p></td>
+<td><p>Acórdãos e monocráticas, também das turmas recursais, sem os precedentes da Corte IDH; com termo de busca, ficam de fora as monocráticas sem ementa (<code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>, no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJPR, as traz)</p></td>
 <td><p>até 50</p></td>
 <td><p>Na ementa</p></td>
 </tr>
@@ -691,17 +696,17 @@
 <td><p>Na ementa; ignora “e” e “ou” minúsculos</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJRO</p></td>
-<td><p>Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, com <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vazia</p></td>
+<td><p>Ementas e acórdãos de 2º grau e das turmas recursais, cada um numa linha: o acórdão inteiro sai em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, com <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vazia</p></td>
 <td><p>100</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">termo_exato</span></code> põe aspas</p></td>
 </tr>
 <tr class="row-even"><td><p>TJRR</p></td>
-<td><p>Acórdãos e monocráticas</p></td>
+<td><p>Acórdãos e monocráticas, também da Turma Recursal</p></td>
 <td><p>até 20</p></td>
 <td><p>Na ementa</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJRS</p></td>
-<td><p>Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code></p></td>
+<td><p>Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em <code class="docutils literal notranslate"><span class="pre">instancia</span></code> e em <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code></p></td>
 <td><p>10</p></td>
 <td><p>Na ementa; aspas sem fechar dão erro do portal</p></td>
 </tr>

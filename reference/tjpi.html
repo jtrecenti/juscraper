@@ -557,7 +557,9 @@ e o voto vem por <a class="reference internal" href="#juscraper.courts.tjpi.clie
 demais tipos, <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> é o texto que o portal dá para copiar
 (nas decisões terminativas, a decisão inteira), com a citação no fim.
 <code class="docutils literal notranslate"><span class="pre">relator</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> vêm dessa citação, como a
-<code class="docutils literal notranslate"><span class="pre">classe</span></code>; nas súmulas, saem vazios.
+<code class="docutils literal notranslate"><span class="pre">classe</span></code>; nas súmulas, saem vazios. <code class="docutils literal notranslate"><span class="pre">instancia</span></code>, do nome do
+órgão, diz de quem é a decisão (<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>) e sai vazia sem ele.
 Fora dos acórdãos, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> é a da própria decisão, com ou sem o
 rótulo “Ementa”, e sai <code class="docutils literal notranslate"><span class="pre">None</span></code> quando não há uma, como nas súmulas,
 ou quando o texto foge das formas que o parser reconhece.

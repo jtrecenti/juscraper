@@ -22,11 +22,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(50, 11)
+(50, 12)
 ```
 
 ```myst-ansi
-Baixando páginas TJPI: 100%|██████████| 2/2 [00:02<00:00,  1.36s/it]
+Baixando páginas TJPI: 100%|██████████| 2/2 [00:02<00:00,  1.32s/it]
 ```
 
 ## Colunas disponíveis
@@ -40,7 +40,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(25, 11)
+(25, 12)
 ```
 
 ## Ver uma ementa
@@ -67,7 +67,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(25, 11)
+(25, 12)
 ```
 
 ## Inteiro teor

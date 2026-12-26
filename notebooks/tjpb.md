@@ -21,7 +21,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(10, 5)
+(10, 6)
 ```
 
 ## Colunas disponíveis
@@ -35,7 +35,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 5)
+(10, 6)
 ```
 
 ## Ver uma ementa
@@ -65,9 +65,9 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(20, 5)
+(20, 6)
 ```
 
 ```myst-ansi
-Baixando páginas TJPB: 100%|██████████| 2/2 [00:01<00:00,  1.70it/s]
+Baixando páginas TJPB: 100%|██████████| 2/2 [00:01<00:00,  1.66it/s]
 ```

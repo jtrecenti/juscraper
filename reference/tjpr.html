@@ -671,7 +671,10 @@ monocrática, e na que tem a ementa pendente. <code class="docutils literal notr
 <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos" title="juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a> e <code class="docutils literal notranslate"><span class="pre">url_documento</span></code> abre a decisão no
 portal. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, só com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=True</span></code>,
 é <code class="docutils literal notranslate"><span class="pre">None</span></code> nas decisões em segredo de justiça e em parte das de
-1998, que o portal publica sem o texto.</p>
+1998, que o portal publica sem o texto. <code class="docutils literal notranslate"><span class="pre">instancia</span></code>, do nome do
+órgão, diz de quem é a decisão: <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>; sai vazia nas linhas da Corte IDH e nas do
+Tribunal de Alçada, extinto (<code class="docutils literal notranslate"><span class="pre">&quot;Nona</span> <span class="pre">Câmara</span> <span class="pre">Cível</span> <span class="pre">(extinto</span> <span class="pre">TA)&quot;</span></code>).</p>
 </dd>
 </dl>
 </p>

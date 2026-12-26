@@ -22,7 +22,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(100, 16)
+(100, 17)
 ```
 
 ## Colunas disponíveis
@@ -43,7 +43,7 @@ print(com_ementa['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-{'ELETRONICO': 13}
+{'ELETRONICO': 15}
 Tribunal de Justiça de Pernambuco
 Poder Judiciário
 4ª Câmara de Direito Público - 1º Gabinete
@@ -72,7 +72,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(100, 16)
+(100, 17)
 ```
 
 ## Baixar e ler em etapas separadas

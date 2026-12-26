@@ -88,7 +88,9 @@ Pesquisa jurisprudência do TJRS.
     `0` nas de 2010 em diante. `nome_tribunal` diz de onde vem
     a decisão: `"Tribunal de Justiça do RS"`, `"Turmas
     Recursais"` ou `"Tribunal de Alçada do RS"`; a busca traz as
-    três.
+    três. `instancia` é `"segundo_grau"` na primeira,
+    `"turma_recursal"` na segunda e vazia na terceira, o tribunal
+    extinto em 1998.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 

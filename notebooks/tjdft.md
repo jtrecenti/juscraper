@@ -18,11 +18,11 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(80, 26)
+(80, 27)
 ```
 
 ```myst-ansi
-Baixando páginas TJDFT: 100%|██████████| 2/2 [00:01<00:00,  1.19it/s]
+Baixando páginas TJDFT: 100%|██████████| 2/2 [00:01<00:00,  1.06it/s]
 ```
 
 ```ipython3
@@ -30,7 +30,7 @@ print(dados_cjsg['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-Poder Judiciário da União TRIBUNAL DE JUSTIÇA DO DISTRITO FEDERAL E DOS TERRITÓRIOS Plantão Judicial do Conselho da Magistratura Número do processo: 0761681-50.2026.8.07.0000 Classe judicial: HABEAS CORPUS CRIMINAL (307) PACIENTE: WEVERTON LUCAS PEREIRA DE OLIVEIRA AUTORIDADE: JUIZ DE DIREITO DO NÚC
+Poder Judiciário da União TRIBUNAL DE JUSTIÇA DO DISTRITO FEDERAL E DOS TERRITÓRIOS Gabinete do Desembargador Leonardo Roscoe Bessa Número do processo: 0710719-66.2026.8.07.0018 Classe judicial: APELAÇÃO CÍVEL (198) APELANTE: AGUIHUDSON EDUARDO DOS REIS CARNEIRO APELADO: CENTRO BRASILEIRO DE PESQUIS
 ```
 
 ```ipython3
@@ -40,11 +40,14 @@ print(acordaos['inteiro_teor'].iloc[0][-400:])
 ```
 
 ```myst-ansi
-1ª Edição, vol. IV, p. 341 a 345. Campinas/SP: Ed. BookSeller, 1997.
-[6] ROSA, Inocêncio Borges da, in Processo Penal Brasileiro, vol. IV, p. 180-182, Porto Alegre/RS: Ed. Livraria do Globo, 1942.
-O Senhor Desembargador FRANCISCO ANTONIO ALVES DE OLIVEIRA - 1º Vogal Com o(a) relator(a)O Senhor Desembargador JESUINO RISSATO - 2º Vogal Com o(a) relator(a)
+elator
+RELATÓRIO
+Relatório dispensado, na forma da Lei n. 9.099/95.
+VOTOS
+O Senhor Juiz EVANDRO NEIVA DE AMORIM - RelatorA ementa servirá de acórdão, conforme inteligência dos arts. 2º e 46 da Lei n. 9.099/95.
+O Senhor Juiz EDMAR RAMIRO CORREIA - 1º Vogal Com o(a) relator(a)O Senhor Juiz FLÁVIO FERNANDO ALMEIDA DA FONSECA - 2º Vogal Com o(a) relator(a)
 DECISÃO
-CONHECER E DENEGAR A ORDEM. UNÂNIME.
+CONHECIDO. PROVIDO EM PARTE. UNÂNIME.
 ```
 
 ```ipython3
