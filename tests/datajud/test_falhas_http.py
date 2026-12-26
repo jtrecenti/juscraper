@@ -401,11 +401,12 @@ def test_timeout_chega_ao_erro_parcial_como_causa():
 def test_timeout_de_conexao_nao_leva_a_dica_de_timeout():
     # ``ConnectTimeout`` herda de ``Timeout`` e de ``ConnectionError``: é falha
     # de conexão, e reduzir o recorte ou aumentar o timeout de leitura não ajuda.
-    responses.add(responses.POST, URL_TJAC, body=requests.ConnectTimeout("sem rota"))
+    # A página também não diminui: a conexão que não abre não depende dela.
     responses.add(responses.POST, URL_TJAC, body=requests.ConnectTimeout("sem rota"))
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=100)
+        _scraper().listar_processos(tribunal="TJAC", tamanho_pagina=1000)
+    assert {corpo_json_enviado(chamada.request)["size"] for chamada in responses.calls} == {1000}
 
     assert isinstance(causa_original(exc_info.value), requests.ConnectTimeout)
     assert str(exc_info.value).endswith("Causa: ConnectTimeout('sem rota').")
