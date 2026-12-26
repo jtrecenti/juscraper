@@ -158,7 +158,8 @@ class Opcoes(Generic[_V]):
         Raises:
             ValueError: Como em :meth:`valores`, e também quando ``nome``
                 casa com mais de uma opção e não é exatamente o nome de uma
-                delas.
+                delas. As que só diferem por espaço sobrando não são
+                ambíguas: vale a sem ele (:meth:`com_outro_espaco` diz as demais).
         """
         if not (candidatas := self._candidatas(nome)):
             raise self._desconhecidos([nome])
@@ -184,6 +185,10 @@ class Opcoes(Generic[_V]):
         """
         candidatas = self._candidatas(nome)
         return [op.valor for op in candidatas if op.nome == nome] or [op.valor for op in candidatas]
+
+    def com_outro_espaco(self, nome: str) -> list[str]:
+        """Os nomes da lista que só diferem de ``nome`` por espaço sobrando (o ``"X "`` ao lado do ``"X"`` do STM)."""
+        return [op.nome for op in self.opcoes if op.nome != nome and op.nome.split() == nome.split()]
 
     def aviso_de_busca_vazia(self, nome: str) -> str:
         """O aviso da busca que deu zero com ``nome`` fora de uma lista que não é ``completa``."""
@@ -237,6 +242,8 @@ class Opcoes(Generic[_V]):
         if all(op.valor == candidatas[0].valor for op in candidatas):
             return candidatas[0].valor
         exatas = [op for op in candidatas if op.nome == nome]
+        if not exatas and len({tuple(op.nome.split()) for op in candidatas}) == 1:
+            exatas = [op for op in candidatas if op.nome == " ".join(op.nome.split())]
         if exatas and all(op.valor == exatas[0].valor for op in exatas):
             return exatas[0].valor
         raise self._ambiguo(nome, candidatas)
@@ -282,11 +289,16 @@ class CatalogosLidos:
         """A lista de ``filtro`` no ``conjunto`` que o portal manda numa resposta só.
 
         Na primeira vez, ``ler()`` devolve as listas de todos os filtros, e todas ficam guardadas: a busca seguinte
-        com outro filtro do conjunto não a pede de novo.
+        com outro filtro do conjunto não a pede de novo. A que vier vazia não fica guardada, e só interessa a quem a
+        pediu: a de outro filtro não derruba a busca.
         """
         if (conjunto, filtro) not in self._lidas:
-            for nome, opcoes in ler().items():
-                self._guardar((conjunto, nome), opcoes)
+            listas = ler()
+            for nome, opcoes in listas.items():
+                if opcoes.opcoes:
+                    self._guardar((conjunto, nome), opcoes)
+            if not listas[filtro].opcoes:
+                return listas[filtro]
         return self._lidas[conjunto, filtro]
 
     def _guardar(self, chave: str | tuple[str, str], opcoes: Opcoes) -> None:

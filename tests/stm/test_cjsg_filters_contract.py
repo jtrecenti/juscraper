@@ -12,6 +12,8 @@ from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.stm._cjsg import add_page
 
 
+# O portal guarda este relator_acordao também com espaço no fim.
+@pytest.mark.filterwarnings("ignore:STM. o portal guarda relator_acordao:UserWarning")
 @responses.activate
 def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
     mocker.patch("time.sleep")

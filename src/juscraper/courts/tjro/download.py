@@ -2,6 +2,7 @@
 import functools
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 
 import requests
 
@@ -13,7 +14,8 @@ from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
-from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, opcoes_do_portal
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada
 
@@ -158,8 +160,8 @@ def _ler_catalogo(request_fn: RequestFn) -> dict[str, Opcoes[str]]:
     return {**pelo_nome, _IDS_DO_ORGAO: _opcoes(_IDS_DO_ORGAO, "ids_orgaos_julgadores")}
 
 
-def _e_id(valor: int | str | None) -> bool:
-    return valor is not None and str(valor).strip().isdigit()
+def _e_id(filtro: str, valor: int | str | None) -> bool:
+    return filtro in CAMPOS_PELO_ID and valor is not None and str(valor).strip().isdigit()
 
 
 def _conferir_filtros(inp: InputCJSGTJRO, request_fn: RequestFn, catalogos: CatalogosLidos) -> NomesConferidos:
@@ -169,14 +171,17 @@ def _conferir_filtros(inp: InputCJSGTJRO, request_fn: RequestFn, catalogos: Cata
         ValueError: O nome ou o ID fora de uma lista completa, ou o nome que casa com mais de uma opção.
     """
     def _ler(filtro: str) -> Opcoes[str]:
-        return catalogos.ler_do_conjunto("agregacoes", filtro, lambda: _ler_catalogo(request_fn))
+        return ler_lista(catalogos, "agregacoes", filtro, lambda: _ler_catalogo(request_fn))
 
-    if _e_id(inp.orgao_julgador):
+    if _e_id("orgao_julgador", inp.orgao_julgador):
         _ler(_IDS_DO_ORGAO).valor(str(inp.orgao_julgador))
-    valores = {filtro: getattr(inp, filtro) for filtro in CAMPOS_PELO_NOME}
-    return conferir_nomes(
-        {filtro: None if valor is None or _e_id(valor) else str(valor) for filtro, valor in valores.items()}, _ler
-    )
+    informados = {filtro: valor for filtro in CAMPOS_PELO_NOME if (valor := getattr(inp, filtro)) is not None}
+    conferidos = conferir_nomes({f: str(valor) for f, valor in informados.items() if not _e_id(f, valor)}, _ler)
+    if not (classes := conferidos.nomes.get("classe")):
+        return conferidos
+    # A classe digitada vai junto das da lista, que não tem todas, e no índice todas estão em maiúsculas.
+    em_maiusculas = list(dict.fromkeys(nome.upper() for nome in classes))
+    return replace(conferidos, nomes={**conferidos.nomes, "classe": em_maiusculas})
 
 
 def _campos_de_nome(inp: InputCJSGTJRO, nomes: Mapping[str, list[str]]) -> dict[str, str | list[str]]:
@@ -188,11 +193,9 @@ def _campos_de_nome(inp: InputCJSGTJRO, nomes: Mapping[str, list[str]]) -> dict[
     campos: dict[str, str | list[str]] = {}
     for filtro, (campo, _) in CAMPOS_PELO_NOME.items():
         valor = getattr(inp, filtro)
-        texto = "" if valor is None else str(valor).strip()
-        if texto.isdigit() and filtro in CAMPOS_PELO_ID:
-            campos[CAMPOS_PELO_ID[filtro]] = texto
-        elif texto:
-            conferidos = nomes.get(filtro, [texto])
+        if _e_id(filtro, valor):
+            campos[CAMPOS_PELO_ID[filtro]] = str(valor).strip()
+        elif conferidos := nomes.get(filtro):
             campos[campo] = conferidos[0] if len(conferidos) == 1 else conferidos
     return campos
 
@@ -208,7 +211,7 @@ def build_cjsg_payload(
     Args:
         inp: Entrada validada, com as datas já em ``AAAA-MM-DD``.
         offset: Posição do primeiro resultado (``from`` do Elasticsearch).
-        nomes: Os nomes de cada filtro como o portal os escreve; o que falta vai como em ``inp``.
+        nomes: Os nomes de cada filtro como o portal os escreve; sem eles, os de ``inp``.
     """
     pesquisa = inp.pesquisa
     # A busca exata é o termo entre aspas. O campo ``termoExato`` que o juscraper mandava zerava qualquer busca
@@ -222,7 +225,10 @@ def build_cjsg_payload(
         # O índice guarda o número só com os dígitos: com a máscara, 0 resultados
         # sem erro (17/12/2026).
         fields["nr_processo"] = clean_cnj(inp.numero_processo)
-    fields |= _campos_de_nome(inp, nomes or {})
+    if nomes is None:
+        digitados = inp.model_dump(include=set(CAMPOS_PELO_NOME))
+        nomes = {filtro: [str(valor).strip()] for filtro, valor in digitados.items() if str(valor or "").strip()}
+    fields |= _campos_de_nome(inp, nomes)
     if inp.data_julgamento_inicio:
         fields["dtjulgamento_inicio"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:
@@ -280,6 +286,8 @@ def cjsg_download_manager(
             ``hits.total``, ou página dentro do total sem ``hits.hits``, vazia
             ou repetida.
     """
+    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
+
     @functools.cache
     def _conferido() -> NomesConferidos:
         # A lista é lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.

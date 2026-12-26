@@ -23,7 +23,8 @@ from typing import Any
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, opcoes_do_portal
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import (
     Contagem,
     RespostaJson,
@@ -168,6 +169,7 @@ def cjsg_download(
     Returns:
         As respostas JSON, uma por página.
     """
+    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
     url = f"{BASE_URL}/search"
     core = inp.core if isinstance(inp, InputCJSGTJES) else CJPG_CORE
 
@@ -179,7 +181,7 @@ def cjsg_download(
         def _opcoes_de(filtro: str) -> Opcoes[str]:
             if filtro == SEM_LISTA.get(core):
                 return Opcoes([], rotulo="TJES", filtro=filtro, onde="na lista do formulário", completa=False)
-            return lidas.ler_do_conjunto(core, filtro, lambda: _ler_catalogo(request_fn, core))
+            return ler_lista(lidas, core, filtro, lambda: _ler_catalogo(request_fn, core))
 
         return conferir_nomes(
             {f: getattr(inp, f) for f in CAMPOS_POR_CORE[core] if f != "jurisdicao_da_instancia"}, _opcoes_de

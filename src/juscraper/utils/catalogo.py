@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from juscraper.common.avisos import avisar
-from juscraper.common.opcoes import Opcao, Opcoes
+from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError
 
 _DICA = "O portal compara o valor exato e responde zero, sem erro, para valor que não está nela."
@@ -34,19 +34,27 @@ class NomesConferidos:
 def opcoes_do_portal(
     nomes: Iterable[str], *, rotulo: str, filtro: str, onde: str, completa: bool = True
 ) -> Opcoes[str]:
-    """As opções de ``filtro``, com o nome como o portal o escreve no papel do valor.
+    """As opções de ``filtro``, com o nome como o portal o escreve no papel do valor."""
+    opcoes = [Opcao(nome, nome) for nome in dict.fromkeys(nomes) if nome.strip()]
+    return Opcoes(opcoes, rotulo=rotulo, filtro=filtro, onde=onde, completa=completa, dica=_DICA)
+
+
+def ler_lista(
+    catalogos: CatalogosLidos, conjunto: str, filtro: str, ler: Callable[[], Mapping[str, Opcoes[str]]]
+) -> Opcoes[str]:
+    """A lista de ``filtro``, da instância do raspador ou, na primeira vez, de ``ler()``, que traz as do ``conjunto``.
 
     Raises:
         PaginaInesperadaError: A lista veio sem nome nenhum: a resposta é outra, e não a das opções.
     """
-    opcoes = [Opcao(nome, nome) for nome in dict.fromkeys(nomes) if nome.strip()]
-    if not opcoes:
+    opcoes = catalogos.ler_do_conjunto(conjunto, filtro, ler)
+    if not opcoes.opcoes:
         raise PaginaInesperadaError(
-            f"{rotulo}: a lista de opções de {filtro} ({onde}) veio vazia.",
-            tribunal=rotulo.split(maxsplit=1)[0],
+            f"{opcoes.rotulo}: a lista de opções de {filtro} ({opcoes.onde}) veio vazia.",
+            tribunal=opcoes.rotulo.split(maxsplit=1)[0],
             etapa=f"lista de {filtro}",
         )
-    return Opcoes(opcoes, rotulo=rotulo, filtro=filtro, onde=onde, completa=completa, dica=_DICA)
+    return opcoes
 
 
 def conferir_nomes(valores: Mapping[str, str | None], opcoes_de: Callable[[str], Opcoes[str]]) -> NomesConferidos:

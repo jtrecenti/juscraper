@@ -13,15 +13,19 @@ from typing import Any
 import pytest
 import requests
 import responses
+from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.common.identidade import identidade_da_busca
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.stm.download import BASE_URL as URL_DO_STM
 from juscraper.courts.tjes.download import BASE_URL as URL_DO_TJES
 from juscraper.courts.tjpi.download import BASE_URL as URL_DO_TJPI
+from juscraper.courts.tjpi.download import TERMO_DO_CATALOGO
 from juscraper.courts.tjrn.download import BASE_URL as URL_DO_TJRN
 from juscraper.courts.tjro.download import BASE_URL as URL_DO_TJRO
+from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from juscraper.utils.catalogo import conferir_nomes, opcoes_do_portal
 from tests._helpers import corpo_json_enviado, load_sample, params_enviados
 from tests._listas_de_opcoes import buscas_feitas, registrar_listas
@@ -187,7 +191,9 @@ def test_busca_com_resultado_nao_avisa_do_nome_fora_da_lista():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        jus.scraper("tjrn").cjsg_download("dano moral", paginas=1, classe="Agravo Interno em Apelação Cível")
+        jus.scraper("tjrn", sleep_time=0).cjsg_download(
+            "dano moral", paginas=1, classe="Agravo Interno em Apelação Cível"
+        )
 
     assert corpo_json_enviado(buscas_feitas()[0])["jurisprudencia"]["id_classe_judicial"] == [
         "Agravo Interno em Apelação Cível"
@@ -296,3 +302,114 @@ def test_lista_incompleta_com_grafias_repetidas_manda_todas():
 
 def test_grafias_de_lista_sem_o_nome():
     assert Opcoes([Opcao("A", 1)], rotulo="X", filtro="f", onde="na lista").grafias("B") == []
+
+
+@responses.activate
+def test_relator_do_tjro_em_duas_grafias_levanta_em_vez_de_trazer_uma():
+    """A lista tem ``ALVARO`` e ``ÁLVARO KALIX FERRO``: em minúsculas, o nome não passa por grafia exata de uma."""
+    _TJRO.registrar()
+
+    with pytest.raises(ValueError, match=r"casa com mais de uma opção.*ALVARO KALIX FERRO.*ÁLVARO KALIX FERRO"):
+        _TJRO.fazer(relator="álvaro kalix ferro")
+    _TJRO.fazer(relator="ÁLVARO KALIX FERRO")
+
+    [pedido] = buscas_feitas()
+    assert corpo_json_enviado(pedido)["fields"]["ds_nome.raw"] == "ÁLVARO KALIX FERRO"
+
+
+def test_pasta_antiga_do_tjro_continua_a_mesma_busca():
+    """A identidade da ``retomada`` guarda ``classe`` e ``relator`` em maiúsculas, como nas pastas já gravadas."""
+    inp = InputCJSGTJRO(pesquisa="x", classe="apelação  cível", relator="álvaro kalix ferro")
+
+    busca = identidade_da_busca(inp, tribunal="TJRO", metodo="cjsg")["busca"]
+    assert (busca["classe"], busca["relator"]) == ("APELAÇÃO CÍVEL", "ÁLVARO KALIX FERRO")
+
+
+@responses.activate
+def test_nome_do_tjro_com_minuscula_na_lista_vai_como_esta_nela():
+    _TJRO.registrar()
+
+    _TJRO.fazer(relator="pje - usuario de remessa")
+
+    [pedido] = buscas_feitas()
+    assert corpo_json_enviado(pedido)["fields"]["ds_nome.raw"] == "PJe - Usuário de Remessa"
+
+
+@pytest.mark.parametrize("filtro", ["relator", "classe"])
+@responses.activate
+def test_so_digitos_em_filtro_sem_id_do_tjro_tambem_e_conferido(filtro):
+    _TJRO.registrar()
+
+    if filtro == "relator":
+        with pytest.raises(ValueError, match="relator '123' não está"):
+            _TJRO.fazer(relator="123")
+    else:
+        with pytest.warns(UserWarning, match="classe '123' não está"):
+            _TJRO.fazer(classe="123")
+
+
+def test_instancia_do_tjro_com_espaco_levanta():
+    with pytest.raises(ValueError, match="instancia é 1 ou 2"):
+        InputCJSGTJRO(pesquisa="x", instancia=[" 2 "])
+
+
+@pytest.mark.parametrize("digitado", ["CELSO LUIZ NAZARETH", "celso luiz nazareth"])
+@responses.activate
+def test_nome_do_stm_guardado_tambem_com_espaco_vai_sem_ele_e_avisa(digitado):
+    _STM.registrar()
+
+    with pytest.warns(UserWarning, match=r"também como \['CELSO LUIZ NAZARETH '\]"):
+        _STM.fazer(relator_acordao=digitado)
+
+    [pedido] = buscas_feitas()
+    assert params_enviados(pedido)["fq_ministro_relator_acordao"] == "CELSO LUIZ NAZARETH"
+
+
+@pytest.mark.filterwarnings("ignore:STM. o portal guarda:UserWarning")
+@responses.activate
+def test_nome_do_stm_com_o_espaco_da_lista_traz_os_documentos_dele():
+    _STM.registrar()
+
+    _STM.fazer(relator_acordao="CELSO LUIZ NAZARETH ")
+
+    [pedido] = buscas_feitas()
+    assert params_enviados(pedido)["fq_ministro_relator_acordao"] == "CELSO LUIZ NAZARETH "
+
+
+@pytest.mark.parametrize(
+    ("busca", "filtro", "campo"),
+    [(_STM, "classe", "fq_classe"), (_STM_PROCESSOS, "classe", "fq_classe"), (_TJPI, "classe", "classe")],
+    ids=["stm-cjsg", "stm-listar_processos", "tjpi-cjsg"],
+)
+@responses.activate
+def test_filtro_so_com_espacos_e_busca_sem_filtro(busca, filtro, campo):
+    busca.registrar()
+
+    busca.fazer(**{"pesquisa": "0000002-80.2014.7.10.0010", filtro: "   "})
+
+    [chamada] = responses.calls
+    assert campo not in params_enviados(chamada.request)
+
+
+@responses.activate
+def test_lista_vazia_de_outro_filtro_nao_derruba_a_busca():
+    pagina = load_sample("tjpi", "cjsg/opcoes.html").replace('name="orgao"', 'name="outro"')
+    responses.add(responses.GET, URL_DO_TJPI, body=pagina, match=[query_param_matcher({"q": TERMO_DO_CATALOGO})])
+    _TJPI.registrar()
+
+    _TJPI.fazer(classe="apelacao civel")
+
+    [pedido] = buscas_feitas()
+    assert params_enviados(pedido)["classe"] == "APELAÇÃO CÍVEL"
+
+
+@pytest.mark.parametrize(("busca", "filtros"), _UM_POR_TRIBUNAL, ids=_IDS)
+@responses.activate
+def test_a_lista_e_a_busca_respeitam_a_pausa(busca, filtros, pausas):
+    """Entre o pedido da lista e o da busca passa o ``sleep_time``, como entre duas páginas."""
+    busca.registrar()
+
+    busca.fazer(jus.scraper(busca.tribunal, sleep_time=7), **filtros)
+
+    assert len(responses.calls) == 2
+    assert pausas == [7]

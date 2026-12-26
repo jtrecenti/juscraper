@@ -34,7 +34,7 @@ def test_paginas_none_baixa_todas_conferindo_o_total(mocker):
 
     assert [params_enviados(pedido)["start"] for pedido in buscas_feitas()] == ["0", "200"]
     assert {params_enviados(pedido)["rows"] for pedido in buscas_feitas()} == {"200"}
-    assert pausas == [2]
+    assert pausas == [2, 2]  # entre o menu dos filtros e a página 1, e entre as duas páginas
     assert list(df.columns) == COLUNAS
     assert len(df) == 214
     assert not df.duplicated(["processo", "classe", "orgao"]).any()

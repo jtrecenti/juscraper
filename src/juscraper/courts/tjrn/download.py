@@ -6,7 +6,8 @@ from collections.abc import Mapping
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, opcoes_do_portal
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco
@@ -114,13 +115,15 @@ def cjsg_download_manager(
         PaginaInesperadaError: Primeira página sem ``hits.total``, ou página
             dentro do total sem ``hits.hits``, vazia ou repetida.
     """
+    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
+
     @functools.cache
     def _conferido() -> NomesConferidos:
         # Lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
         lidas = catalogos or CatalogosLidos()
         return conferir_nomes(
             {filtro: getattr(inp, filtro) for filtro in CATALOGOS_URL},
-            lambda filtro: lidas.ler(filtro, lambda: _ler_catalogo(request_fn, filtro)),
+            lambda filtro: ler_lista(lidas, filtro, filtro, lambda: {filtro: _ler_catalogo(request_fn, filtro)}),
         )
 
     def _get_page(pagina_1based: int) -> dict:

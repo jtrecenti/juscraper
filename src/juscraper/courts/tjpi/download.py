@@ -7,7 +7,7 @@ from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.catalogo import conferir_nomes, opcoes_do_portal
+from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
@@ -213,7 +213,8 @@ def cjsg_download_manager(
         PaginaInesperadaError: Página dentro do total sem a contagem, sem
             jurisprudência ou repetindo as de outra.
     """
-    intervalo = IntervaloEntrePedidos()  # o do laço, que separa também a página 1 pedida só para o total
+    intervalo = IntervaloEntrePedidos()  # o do laço, que separa também a lista e a página 1 pedida só para o total
+    request_fn = intervalo.em_cada(sleep_time, request_fn)
 
     @functools.cache
     def _conferido() -> InputCJSGTJPI:
@@ -221,14 +222,14 @@ def cjsg_download_manager(
         lidas = catalogos or CatalogosLidos()
         nomes = conferir_nomes(
             {filtro: getattr(inp, filtro) for filtro in FILTROS_PELO_NOME},
-            lambda filtro: lidas.ler_do_conjunto("formulário", filtro, lambda: _ler_catalogo(request_fn)),
+            lambda filtro: ler_lista(lidas, "formulário", filtro, lambda: _ler_catalogo(request_fn)),
         ).nomes
-        return inp.model_copy(update={filtro: nome for filtro, [nome] in nomes.items()})
+        # O filtro em branco fica fora de ``nomes``, e da busca.
+        return inp.model_copy(update={f: nomes[f][0] if f in nomes else None for f in FILTROS_PELO_NOME})
 
     def _get_page(pagina_1based: int) -> str:
         params = build_cjsg_params(_conferido(), page=pagina_1based)
-        with intervalo.pedido(sleep_time):
-            resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
+        resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
         resp.encoding = "utf-8"
         return resp.text
 

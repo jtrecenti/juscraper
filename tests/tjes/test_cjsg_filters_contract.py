@@ -34,7 +34,7 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
         ordenacao="dt_juntada desc",
     )
 
-    df = jus.scraper("tjes").cjsg(
+    df = jus.scraper("tjes", sleep_time=0).cjsg(
         "dano moral",
         paginas=1,
         core="pje2g_mono",
@@ -75,7 +75,7 @@ def test_cjpg_all_supported_filters_land_in_query_params(mocker):
         ordenacao="dt_juntada desc",
     )
 
-    df = jus.scraper("tjes").cjpg(
+    df = jus.scraper("tjes", sleep_time=0).cjpg(
         "obrigacao de fazer",
         paginas=1,
         tamanho_pagina=5,
@@ -99,7 +99,7 @@ def test_cjsg_ordenacao_do_core_legado_vai_como_sort(mocker):
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/no_results.json", core="legado", ordenacao="numero_processo_legado asc")
 
-    df = jus.scraper("tjes").cjsg(
+    df = jus.scraper("tjes", sleep_time=0).cjsg(
         "dano moral", paginas=1, core="legado", ordenacao="numero_processo_legado asc",
         tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
@@ -125,7 +125,9 @@ def test_cjsg_filtro_vai_no_campo_do_core(core, filtro, campo, valor):
     corpo = load_sample("tjes", "cjsg/no_results.json")
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
 
-    jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **{filtro: valor}, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    jus.scraper("tjes", sleep_time=0).cjsg(
+        "dano moral", paginas=1, core=core, **{filtro: valor}, tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )
 
     assert params_enviados(buscas_feitas()[0]) == {
         "core": core,
@@ -147,7 +149,7 @@ def test_orgao_com_espaco_no_indice_vai_na_q_com_e_sem_espaco(orgao):
     corpo = load_sample("tjes", "cjsg/no_results.json")
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
 
-    jus.scraper("tjes").cjsg(
+    jus.scraper("tjes", sleep_time=0).cjsg(
         "dano moral", paginas=1, core="legado", orgao_julgador=orgao, tamanho_pagina=TAMANHO_DOS_SAMPLES
     )
 
@@ -185,7 +187,7 @@ def test_composicao_da_q(kwargs, q):
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
     kwargs = {"pesquisa": "dano moral", "core": "legado", **kwargs}
 
-    jus.scraper("tjes").cjsg(paginas=1, **kwargs)
+    jus.scraper("tjes", sleep_time=0).cjsg(paginas=1, **kwargs)
 
     params = params_enviados(buscas_feitas()[0])
     assert params["q"] == q
@@ -206,7 +208,7 @@ def test_composicao_da_q(kwargs, q):
 def test_cjsg_filtro_sem_campo_no_core_legado_falha_antes_da_rede(core, filtro, valor):
     """O core legado não tem o campo, e o Solr trataria o valor como busca no texto."""
     with pytest.raises(ValidationError, match=f"{filtro} nao existe"):
-        jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **{filtro: valor})
+        jus.scraper("tjes", sleep_time=0).cjsg("dano moral", paginas=1, core=core, **{filtro: valor})
     assert len(responses.calls) == 0
 
 
@@ -214,7 +216,7 @@ def test_cjsg_filtro_sem_campo_no_core_legado_falha_antes_da_rede(core, filtro, 
 def test_cjsg_ordenacao_de_outro_core_falha_antes_da_rede():
     """``dt_juntada`` nao existe no core ``legado``: a API responderia HTTP 500."""
     with pytest.raises(ValidationError, match="nao existe no core 'legado'"):
-        jus.scraper("tjes").cjsg("dano moral", paginas=1, core="legado", ordenacao="dt_juntada desc")
+        jus.scraper("tjes", sleep_time=0).cjsg("dano moral", paginas=1, core="legado", ordenacao="dt_juntada desc")
     assert len(responses.calls) == 0
 
 
@@ -239,7 +241,7 @@ def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(mocker):
     )
 
     with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
-        df = jus.scraper("tjes").cjpg(
+        df = jus.scraper("tjes", sleep_time=0).cjpg(
             "dano moral", paginas=1,
             data_julgamento_inicio="2024-01-01",
             tamanho_pagina=TAMANHO_DOS_SAMPLES,
@@ -262,7 +264,7 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
     )
 
     with pytest.warns(UserWarning, match=r"1990-01-01"):
-        df = jus.scraper("tjes").cjpg(
+        df = jus.scraper("tjes", sleep_time=0).cjpg(
             "dano moral", paginas=1,
             data_julgamento_fim="2024-12-31",
             tamanho_pagina=TAMANHO_DOS_SAMPLES,
@@ -294,7 +296,7 @@ def test_busca_exata_poe_o_termo_entre_aspas(metodo):
         content_type="application/json",
     )
 
-    scraper = jus.scraper("tjes")
+    scraper = jus.scraper("tjes", sleep_time=0)
     getattr(scraper, metodo)(" dano moral ", paginas=1, busca_exata=True)
     getattr(scraper, metodo)('dano "moral" ', paginas=1, busca_exata=True)
 

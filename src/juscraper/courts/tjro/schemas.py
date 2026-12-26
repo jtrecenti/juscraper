@@ -4,7 +4,7 @@ from __future__ import annotations
 import unicodedata
 from typing import Annotated, ClassVar
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_serializer, field_validator
 
 from ...common.cnj import clean_cnj
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
@@ -81,7 +81,7 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     @classmethod
     def _instancia_que_existe(cls, valor: list | None) -> list | None:
         # Confere sem converter: o ``"2"`` da pasta de uma ``retomada`` antiga continua sendo a mesma busca.
-        if fora := [item for item in valor or [] if str(item).strip() not in {"1", "2"}]:
+        if fora := [item for item in valor or [] if str(item) not in {"1", "2"}]:
             raise ValueError(f"instancia é 1 ou 2, e veio {', '.join(map(repr, fora))}.")
         return valor
 
@@ -98,10 +98,16 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     @classmethod
     def _texto_como_o_indice(cls, valor: str | None) -> str | None:
         # ``classe`` e ``relator`` vao nos campos exatos (``*.raw``), que nao perdoam
-        # minuscula, espaco sobrando nem acento decomposto (NFD); em branco, sem filtro.
+        # espaco sobrando nem acento decomposto (NFD); em branco, sem filtro.
         if valor is None:
             return None
-        return " ".join(unicodedata.normalize("NFC", valor).split()).upper() or None
+        return " ".join(unicodedata.normalize("NFC", valor).split()) or None
+
+    @field_serializer("classe", "relator")
+    def _em_maiusculas(self, valor: str | None) -> str | None:
+        # A identidade da ``retomada`` guarda o nome em maiusculas, como sempre. O campo fica como foi digitado:
+        # em maiusculas, passaria por grafia exata da lista e esconderia a outra (``JOSE`` e ``JOSÉ``).
+        return valor.upper() if valor else valor
 
 
 class OutputCJSGTJRO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

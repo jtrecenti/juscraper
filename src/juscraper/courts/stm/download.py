@@ -13,7 +13,8 @@ from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.html import css_select, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import conferir_nomes, opcoes_do_portal
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
@@ -183,7 +184,7 @@ def build_cjsg_params(
         params |= {"search_filter": "busca_avancada", "q": consulta, "q_or": ""}
     params |= {"start": str((pagina - 1) * RESULTS_PER_PAGE), "rows": str(RESULTS_PER_PAGE)}
     for nome, valor in filtros.items():
-        if valor:
+        if valor and valor.strip():
             params[FILTROS_DO_CJSG[nome]] = valor_do_filtro(valor)
     return params
 
@@ -261,7 +262,9 @@ def conferir_filtros(
 ) -> dict[str, str]:
     """Os ``filtros`` informados, com o valor como o menu "Filtrar por" da aba o escreve.
 
-    O menu custa um pedido, só quando algum filtro vem, e uma vez por aba em cada raspador.
+    O menu custa um pedido, só quando algum filtro vem, e uma vez por aba em cada raspador. O portal aceita um valor
+    só, e guarda o nome de alguns relatores do acórdão também com espaço nas pontas (26/12/2026: 1 ou 2 documentos
+    em cada um, contra 14 a 117 no nome sem ele): vai o nome sem o espaço, com um aviso do que ficou de fora.
 
     Args:
         filtros: O valor de cada filtro de ``aba.campos``; ``None`` ou vazio fica de fora.
@@ -273,10 +276,17 @@ def conferir_filtros(
         ValueError: Valor que não está no menu, com os mais parecidos, ou que casa com mais de uma opção.
     """
     lidas = catalogos or CatalogosLidos()
-    nomes = conferir_nomes(
-        {filtro: filtros.get(filtro) for filtro in aba.campos},
-        lambda filtro: lidas.ler_do_conjunto(aba.perfil, filtro, lambda: _ler_catalogo(request_fn, aba)),
-    ).nomes
+
+    def _ler(filtro: str) -> Opcoes[str]:
+        return ler_lista(lidas, aba.perfil, filtro, lambda: _ler_catalogo(request_fn, aba))
+
+    nomes = conferir_nomes({filtro: filtros.get(filtro) for filtro in aba.campos}, _ler).nomes
+    for filtro, [nome] in nomes.items():
+        if outros := _ler(filtro).com_outro_espaco(nome):
+            avisar(
+                f"STM: o portal guarda {filtro} {nome!r} também como {outros}, com outro espaço, e aceita um nome por "
+                "busca: os documentos desses nomes ficaram de fora. Para trazê-los, repita a busca com cada um."
+            )
     return {filtro: nome for filtro, [nome] in nomes.items()}
 
 
@@ -371,6 +381,7 @@ def cjsg_download_manager(
     """
     # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     catalogos: CatalogosLidos | None = busca.pop("catalogos", None)
+    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
     aba = Aba("cjsg", build_cjsg_params("*"), FILTROS_DO_CJSG)
     conferido = functools.cache(lambda: busca | conferir_filtros(busca, aba, request_fn, catalogos))
     return baixar_paginas_pedidas(
