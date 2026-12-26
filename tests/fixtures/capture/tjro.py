@@ -21,6 +21,9 @@ os do PJe vêm sem ela.
 ``inteiro_teor_completo.json``: a ementa, o acórdão e o voto de um processo,
 sem cortar ``ds_modelo_documento``.
 
+``python -m tests.fixtures.capture.tjro opcoes`` grava só ``opcoes.json``, as
+listas de opções do formulário, num pedido só.
+
 ``python -m tests.fixtures.capture.tjro sentencas`` grava só ``sentencas.json``:
 a página 1 de "dano" com ``tipo=["SENTENÇA"]``, de 1º grau.
 
@@ -41,7 +44,13 @@ import juscraper as jus
 from juscraper.core.anti_bot import BROWSER_HEADERS
 from juscraper.core.corpo_json import corpo_json
 from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
-from juscraper.courts.tjro.download import BASE_URL, build_cjsg_payload, conferir_bloqueio
+from juscraper.courts.tjro.download import (
+    AGREGACOES_URL,
+    BASE_URL,
+    build_cjsg_payload,
+    conferir_bloqueio,
+    corpo_das_agregacoes,
+)
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 
 from ._util import build_session, dump, resposta_recusada, samples_dir_for, sessao_de_captura, truncar_campos
@@ -151,6 +160,14 @@ def capture_inteiro_teor() -> None:
     logger.info("[tjro] wrote inteiro_teor_completo.json")
 
 
+def capture_opcoes() -> None:
+    """Grava ``opcoes.json``, as contagens por nome com que a página monta as listas do formulário."""
+    resposta = jus.scraper("tjro").session.post(AGREGACOES_URL, json=corpo_das_agregacoes(), timeout=60)
+    resposta.raise_for_status()
+    dump(samples_dir_for("tjro", "cjsg") / "opcoes.json", resposta.content)
+    logger.info("[tjro] wrote opcoes.json")
+
+
 def capture_bloqueio() -> None:
     """Grava ``bloqueio_robotizacao.html``, a página "STIC - Página Bloqueada" do WAF do TJRO.
 
@@ -217,6 +234,8 @@ if __name__ == "__main__":
         capture_publicacao()
     elif sys.argv[1:] == ["inteiro_teor"]:
         capture_inteiro_teor()
+    elif sys.argv[1:] == ["opcoes"]:
+        capture_opcoes()
     elif sys.argv[1:] == ["sentencas"]:
         capture_sentencas()
     elif sys.argv[1:] == ["desafio"]:

@@ -16,11 +16,15 @@ outro campo; no campo dos cores novos, o valor vira busca no texto, sem erro. O 
 tem classe, assunto nem jurisdição, e a Turma Recursal, assunto e jurisdição. A ordenação de
 outro core dá HTTP 500 ou não ordena.
 """
-from functools import partial
+from collections.abc import Mapping
+from functools import cache, partial
 from typing import Any
 
+from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import (
     Contagem,
     RespostaJson,
@@ -30,17 +34,43 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .parse import cjsg_parse
+from .parse import CJPG_CORE, cjsg_parse
 from .schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
-
+#: Quantos nomes, os de mais decisões, ``/facets`` traz de cada campo. Medido em 26/12/2026: a lista menor é completa
+#: (as contagens das classes e dos órgãos somam as 254.696 decisões do ``pje2g``), e a deste tamanho foi cortada.
+TETO_DE_NOMES = 100
+#: O filtro cuja lista ``/facets`` não traz, por core (26/12/2026).
+SEM_LISTA = {"turma_recursal_legado": "classe"}
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
 _RESPOSTA = RespostaJson(("total",), ("docs",), "id")
 
 
-def _clausula_do_filtro(campo: str, valor: str) -> str:
+def _ler_catalogo(request_fn: RequestFn, core: str) -> dict[str, Opcoes[str]]:
+    """As listas de opções dos filtros do ``core``, que o portal manda numa resposta só (``/facets``).
+
+    O nome vai sem o espaço das pontas, que :func:`_clausula_do_filtro` cobre.
+    """
+    dados = exigir_json(request_fn("GET", f"{BASE_URL}/facets", params={"core": core}, perfil="cjsg"), dict)
+    listas = {}
+    for filtro, campo in CAMPOS_POR_CORE[core].items():
+        if filtro in ("jurisdicao_da_instancia", SEM_LISTA.get(core)):
+            continue
+        # A primeira opção é a "Todos", de valor vazio.
+        nomes = [str(opcao["value"]) for opcao in dados.get(campo) or [] if opcao["value"]]
+        listas[filtro] = opcoes_do_portal(
+            [nome.strip() for nome in nomes],
+            rotulo="TJES",
+            filtro=filtro,
+            onde=f"na lista do formulário para o core {core!r}",
+            completa=len(nomes) < TETO_DE_NOMES,
+        )
+    return listas
+
+
+def _clausula_do_filtro(campo: str, nomes: list[str]) -> str:
     """Monta ``campo:("V" OR "V " OR " V" OR " V ")^=0``, o filtro escrito na ``q``.
 
     O índice guarda parte dos nomes com espaço no começo ou no fim
@@ -57,15 +87,24 @@ def _clausula_do_filtro(campo: str, valor: str) -> str:
     com espaço (6 dos 12 órgãos do ``legado``; classes e assuntos dos cores PJe)
     vem das facetas, cortadas em 100 nomes: pode haver mais.
     """
-    nome = valor.replace("\\", "\\\\").replace('"', '\\"')
-    formas = " OR ".join(f'"{forma}"' for forma in (nome, f"{nome} ", f" {nome}", f" {nome} "))
+    escapados = [nome.replace("\\", "\\\\").replace('"', '\\"') for nome in nomes]
+    formas = " OR ".join(f'"{forma}"' for nome in escapados for forma in (nome, f"{nome} ", f" {nome}", f" {nome} "))
     return f"{campo}:({formas})^=0"
 
 
-def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> str:
+def _periodo(inp: InputCJSGTJES | InputCJPGTJES) -> dict[str, str | None]:
+    """O único intervalo de datas do TJES, sobre o ``dt_juntada``, no nome de cada método (``FILTRO_DE_DATA``)."""
+    return {
+        parametro: getattr(inp, f"{inp.FILTRO_DE_DATA}_{lado}")
+        for parametro, lado in (("dataIni", "inicio"), ("dataFim", "fim"))
+    }
+
+
+def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str, nomes: Mapping[str, list[str]]) -> str:
     """Monta a ``q``: o termo, com os filtros do core juntados por AND.
 
-    Só os filtros do core: o schema recusa o que ele não tem.
+    Só os filtros do core: o schema recusa o que ele não tem. ``nomes`` são os
+    de cada filtro como o portal os escreve; o que falta nele vai como em ``inp``.
     """
     pesquisa = inp.pesquisa.strip()
     # A "Busca Exata" do portal põe o termo entre aspas; o ``exact_match=true``
@@ -75,7 +114,7 @@ def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> str:
     if inp.busca_exata and pesquisa and '"' not in pesquisa:
         pesquisa = f'"{pesquisa}"'
     clausulas = [
-        _clausula_do_filtro(campo, valor)
+        _clausula_do_filtro(campo, nomes.get(filtro, [valor]))
         for filtro, campo in CAMPOS_POR_CORE[core].items()
         if (valor := getattr(inp, filtro))
     ]
@@ -85,27 +124,25 @@ def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> str:
     # "dano moral AND x" como "moral E x": em 20/12/2026, "dano moral" no pje2g
     # com as datas de 2024 deu 6.634, e "(dano moral)", 11.415. O termo vai entre
     # parênteses sempre que algo se junta a ele.
-    if clausulas or inp.data_julgamento_inicio or inp.data_julgamento_fim:
+    if clausulas or any(_periodo(inp).values()):
         pesquisa = f"({pesquisa})"
     return " AND ".join([pesquisa, *clausulas])
 
 
-def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) -> dict[str, Any]:
+def _build_params(
+    inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str, nomes: Mapping[str, list[str]]
+) -> dict[str, Any]:
     """A query string da busca, na ordem da URL, com a ``pagina`` 1-based e o ``core`` consultado.
 
-    As datas de julgamento já vêm no formato do backend.
+    As datas já vêm no formato do backend.
     """
     params = {
         "core": core,
-        "q": _q(inp, core),
+        "q": _q(inp, core, nomes),
         "page": pagina,
         "per_page": inp.tamanho_pagina,
     }
-    # O TJES só tem um intervalo de datas: dataIni/dataFim, sobre o dt_juntada.
-    if inp.data_julgamento_inicio:
-        params["dataIni"] = inp.data_julgamento_inicio
-    if inp.data_julgamento_fim:
-        params["dataFim"] = inp.data_julgamento_fim
+    params |= {nome: data for nome, data in _periodo(inp).items() if data}
     if inp.ordenacao:
         params["sort"] = inp.ordenacao
     return params
@@ -114,29 +151,49 @@ def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) ->
 def cjsg_download(
     inp: InputCJSGTJES | InputCJPGTJES,
     *,
-    core: str,
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list:
     """Baixa as respostas JSON da pesquisa, do ``cjsg`` ou do ``cjpg``.
 
     Args:
         inp: Filtros validados da busca.
-        core: Core do Solr: ``inp.core`` no cjsg,
-            :data:`~juscraper.courts.tjes.parse.CJPG_CORE` no cjpg.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
+        catalogos: As listas de opções já lidas pela instância do raspador; com ``None``, são lidas nesta busca.
+
+    Raises:
+        ValueError: Nome fora da lista de opções do portal, quando ela é completa, antes da busca.
 
     Returns:
         As respostas JSON, uma por página.
     """
+    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
     url = f"{BASE_URL}/search"
+    core = inp.core if isinstance(inp, InputCJSGTJES) else CJPG_CORE
+
+    @cache
+    def _conferido() -> NomesConferidos:
+        # A lista é lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+        lidas = catalogos or CatalogosLidos()
+
+        def _opcoes_de(filtro: str) -> Opcoes[str]:
+            if filtro == SEM_LISTA.get(core):
+                return Opcoes([], rotulo="TJES", filtro=filtro, onde="na lista do formulário", completa=False)
+            return ler_lista(lidas, core, filtro, lambda: _ler_catalogo(request_fn, core))
+
+        return conferir_nomes(
+            {f: getattr(inp, f) for f in CAMPOS_POR_CORE[core] if f != "jurisdicao_da_instancia"},
+            _opcoes_de,
+            varios=True,
+        )
 
     def _get_page(pagina: int) -> dict:
-        params = _build_params(inp, pagina, core)
+        params = _build_params(inp, pagina, core, _conferido().nomes)
         # O perfil cjsg exige JSON: o backend Solr do TJES devolve esporadicamente 200 com
         # corpo vazio; _request_with_retry retenta e, persistindo, levanta
         # InvalidJSONResponseError com contexto em vez de JSONDecodeError opaco (#275).
@@ -144,12 +201,14 @@ def cjsg_download(
         return exigir_json(resp, dict)
 
     def _contagem(first: dict) -> Contagem:
-        return _RESPOSTA.contagem(
+        lida = _RESPOSTA.contagem(
             first,
             resultados_por_pagina=inp.tamanho_pagina,
             totais_links=paginas_declaradas_json(first, "total_pages"),
             tribunal="TJES",
         )
+        _conferido().avisar_se_vazia(lida.n_resultados)
+        return lida
 
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,

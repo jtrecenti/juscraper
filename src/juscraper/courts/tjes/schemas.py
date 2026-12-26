@@ -7,7 +7,9 @@ from typing import ClassVar, Literal, Self, get_args
 
 from pydantic import Field, field_validator, model_validator
 
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
+    DataConvertida,
     DataJulgamentoMixin,
     OutputCJPGBase,
     OutputCJSGBase,
@@ -113,16 +115,32 @@ def _por_core(valores: dict[str, tuple[str, ...]]) -> str:
     return "; ".join(f"{_lista(itens)} no {' e no '.join(cores)}" for itens, cores in cores_por_valores.items())
 
 
-class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES; a data de julgamento vale para ``dt_juntada``."""
+_LISTA_CORTADA = (
+    "A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como "
+    "veio, com aviso se a busca não trouxer nada."
+)
+
+
+class _InputFiltrosTJES(SearchBase, RetomadaMixin):
+    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES; a data de cada um (``FILTRO_DE_DATA``) é a da juntada."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     busca_exata: bool = Field(default=False, description='Põe o termo entre aspas, como a "Busca Exata" do portal.')
-    relator: str | None = Field(default=None, description="Nome exato, em maiúsculas, como na coluna ``relator``.")
-    orgao_julgador: str | None = None
-    classe: str | None = None
-    assunto: str | None = None
+    relator: str | None = Field(
+        default=None, description=f"Nome, como na coluna ``relator``, {PELO_NOME_DA_OPCAO}. {_LISTA_CORTADA}"
+    )
+    orgao_julgador: str | None = Field(
+        default=None, description=f"Nome, como na coluna ``orgao_julgador``, {PELO_NOME_DA_OPCAO}. {_LISTA_CORTADA}"
+    )
+    classe: str | None = Field(
+        default=None,
+        description=f"Nome, como na coluna ``classe``, {PELO_NOME_DA_OPCAO}. {_LISTA_CORTADA} "
+        "No core ``turma_recursal_legado`` do ``cjsg``, o portal não publica a lista: a classe vai como foi escrita.",
+    )
+    assunto: str | None = Field(
+        default=None, description=f"Nome de um assunto, {PELO_NOME_DA_OPCAO}. {_LISTA_CORTADA}"
+    )
     tamanho_pagina: TamanhoPagina = TAMANHO_PAGINA_PADRAO
 
     @field_validator(
@@ -135,7 +153,7 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
         return valor.strip() or None if isinstance(valor, str) else valor
 
 
-class InputCJSGTJES(_InputFiltrosTJES, InstanciasMixin):
+class InputCJSGTJES(_InputFiltrosTJES, DataJulgamentoMixin, InstanciasMixin):
     """Filtros de :meth:`TJESScraper.cjsg`; ``segundo_grau`` e ``turmas_recursais`` são dos cores do PJe."""
 
     core: CoreCJSG = Field(
@@ -241,10 +259,16 @@ class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
 
 
 class InputCJPGTJES(_InputFiltrosTJES):
-    """Filtros de :meth:`TJESScraper.cjpg`."""
+    """Filtros de :meth:`TJESScraper.cjpg`; a data é a da juntada, a única que o portal filtra."""
 
+    FILTRO_DE_DATA: ClassVar[str] = "data_juntada"
+
+    data_juntada_inicio: DataConvertida = None
+    data_juntada_fim: DataConvertida = None
     # So no 1o grau: o core ``pje1g`` tem a comarca, e os de 2o grau, a ``jurisdicao``.
-    comarca: str | None = Field(default=None, description="Com acento, como na coluna ``comarca``: ``Vitória``.")
+    comarca: str | None = Field(
+        default=None, description=f"Como na coluna ``comarca`` (``Vitória``), {PELO_NOME_DA_OPCAO}."
+    )
     # Opcoes do core ``pje1g`` (ver ORDENACOES_POR_CORE).
     ordenacao: OrdenacaoCJPG | None = Field(default=None, description="Sem valor, por relevância.")
 

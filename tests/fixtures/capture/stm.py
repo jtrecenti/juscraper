@@ -17,11 +17,20 @@ parar a captura.
 import logging
 import sys
 import time
+from html import escape
 from typing import Any
+
+from lxml import html as lxml_html
 
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, build_modal_params, conferir_bloqueio
+from juscraper.courts.stm.download import (
+    BASE_URL,
+    build_cjsg_params,
+    build_modal_params,
+    conferir_bloqueio,
+    params_do_catalogo,
+)
 from juscraper.courts.stm.listar_processos_download import build_processos_params
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
@@ -91,6 +100,12 @@ CENARIOS_PROCESSOS: list[tuple[str, str, int, dict[str, Any]]] = [
     ("processos/controles_c1.html", "0000053-73.2010.7.01.0401", 1, {}),
 ]
 
+# Os menus "Filtrar por" de cada aba, sem o resto da página (:func:`so_os_menus`).
+CENARIOS_OPCOES: list[tuple[str, dict[str, str]]] = [
+    ("opcoes.html", params_do_catalogo(build_cjsg_params("*"))),
+    ("processos/opcoes.html", params_do_catalogo(build_processos_params(""))),
+]
+
 # Movimentações de processos físicos: arquivo em ``movimentacoes/`` e o ``id_processo``.
 CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
     # 47 movimentações, duas com o link do documento e sem complemento.
@@ -150,6 +165,17 @@ CENARIOS_INTEIRO_TEOR: list[tuple[str, str]] = [
 ]
 
 
+def so_os_menus(raw: bytes) -> bytes:
+    """A página só com os links dos menus "Filtrar por", e deles só o ``href``, como veio: inteira, passa de 1 MB."""
+    doc = lxml_html.document_fromstring(raw, parser=lxml_html.HTMLParser(encoding="utf-8"))
+    links = [link.get("href") or "" for link in doc.cssselect("ul.dropdown-menu a[href]")]
+    itens = "\n".join(f'<li><a href="{escape(link)}"></a></li>' for link in links if "&fq_" in link)
+    return (
+        '<!DOCTYPE html>\n<html><head><meta charset="utf-8"></head><body><ul class="dropdown-menu">\n'
+        f"{itens}\n</ul></body></html>\n"
+    ).encode()
+
+
 def _capturar_inteiro_teor(session: Any, pedidos: set[str]) -> None:
     """Grava as respostas do visualizador do eproc em ``inteiro_teor/``, sem o WAF do portal."""
     for arquivo, uuid in CENARIOS_INTEIRO_TEOR:
@@ -173,6 +199,7 @@ def main() -> None:
         (arquivo, BASE_URL, build_processos_params(pesquisa, pagina, **filtros))
         for arquivo, pesquisa, pagina, filtros in CENARIOS_PROCESSOS
     ]
+    todos += [(arquivo, BASE_URL, params) for arquivo, params in CENARIOS_OPCOES]
     todos += [
         (arquivo, MODAL_DO_ACORDAO_URL, build_modal_params("jurisprudencia", i, tipo)) for arquivo, i, tipo in MODAIS
     ]
@@ -206,7 +233,8 @@ def main() -> None:
         if url == MODAL_URL:
             ler_movimentacoes(resposta.text, id_processo=params["uuid"])
         # Os de modais, de processos e de movimentações vão para pastas irmãs de ``samples/cjsg/``.
-        dump(dest.parent / arquivo if "/" in arquivo else dest / arquivo, resposta.content)
+        corpo = so_os_menus(resposta.content) if arquivo.endswith("opcoes.html") else resposta.content
+        dump(dest.parent / arquivo if "/" in arquivo else dest / arquivo, corpo)
 
 
 if __name__ == "__main__":

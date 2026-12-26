@@ -243,14 +243,16 @@ números de processo a consultar, que têm regra própria:
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores`, os `orgaos` e a
 `classe` do TJBA, a classe, o órgão, o relator e o `tipo_processo` do TJRS, a classe do TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
-da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
+da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud, o relator, a classe e o órgão do
+TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
 - O filtro que aceita vários nomes aceita também um nome solto:
   `relator="Fulano"` vale `relator=["Fulano"]`.
 - No filtro que aceita vários nomes, as opções que só diferem por acento,
-  maiúsculas ou espaços vão juntas. No que aceita um só (a `classe` do
+  maiúsculas ou espaços vão juntas. No TJES, no TJRN e no TJRO, o nome escrito
+  exatamente como uma delas leva só ela. No que aceita um só (a `classe` do
   TJRR, o `relator` do TJPE, a `classe` do TJPA), elas levantam
   `ValueError`, salvo quando o nome vem escrito exatamente como uma delas
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
@@ -264,8 +266,22 @@ da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos segu
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
   erro com essas opções.
+- Algumas listas de opções não têm todos os nomes que o portal conhece: as do
+  TJRN não trazem a maior parte dos nomes do SAJ, o sistema antigo; no TJES,
+  a lista de cada filtro para nos 100 nomes com mais decisões, e o core
+  `turma_recursal_legado` não tem a das classes; no TJRO, a de classes para nas 300
+  com mais documentos. Nelas, o nome desconhecido não levanta erro: vai ao portal como foi
+  escrito, e um `UserWarning` com os nomes mais parecidos sai se a busca não
+  trouxer nada. O nome que está na lista com outra grafia vai nas duas: no TJRN,
+  `classe="Apelação Cível"` traz as decisões do SAJ, que grava a classe
+  assim, e as do PJe, que grava `APELAÇÃO CÍVEL`. `"apelacao civel"` também traz as
+  duas. Escrito como na lista (`"APELAÇÃO CÍVEL"`), vai só ele.
+- No STM, o portal aceita um nome por busca e guarda alguns relatores do acórdão também
+  com espaço sobrando. Vai o nome sem ele, e um `UserWarning` diz quais ficaram de fora:
+  para trazê-los, repita a busca com cada um, com o espaço.
 - A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
-  listas do formulário do TJPE, o catálogo de filtros do TJPA) é lida na
+  listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
+  TJPA, o menu "Filtrar por" do STM) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
@@ -324,6 +340,24 @@ Onde o portal filtra um só intervalo de datas e um seletor diz a que data
 ele se aplica (TJRR, TRF3), passar `data_julgamento_*` e `data_publicacao_*`
 juntos levanta `ValidationError`.
 
+(filtros-sem-conferencia-do-nome)=
+### Filtros sem conferência do nome
+
+Nos filtros abaixo, o juscraper não tem lista em que conferir o nome, e ele vai
+ao portal como foi escrito. O nome que não existe volta como zero resultados,
+sem erro. Antes de tomar o zero por resposta, faça a busca sem o
+filtro e copie o nome da coluna correspondente.
+
+| Fonte | Filtros | Por que não há conferência |
+|-------|---------|----------------------------|
+| TJMT | `relator`, `orgao_julgador`, `classe` | não medido: o portal e a API estavam em manutenção em 26/12/2026 (HTTP 503) |
+| TJPA | `assunto` | o catálogo do portal só traz os 250 primeiros em ordem alfabética |
+| TRF3 | `relator`, `classe` | o portal procura as palavras do nome, e um nome parcial também vale |
+| Falcão | `tribunais`, `relator`, `orgao_julgador`, `classe`, `fase_processual`, `prioridade` | não medido |
+| DataJud | `orgao_julgador` | a API procura a expressão no nome do órgão |
+| ComunicaCNJ | `sigla_tribunal` | não medido |
+| PDPJ | os filtros de texto que não são id, número nem nome de pessoa | não medido |
+
 ### Filtros de data
 
 | Parâmetro | Descrição |
@@ -334,6 +368,8 @@ juntos levanta `ValidationError`.
 | `data_publicacao_fim` | Data final do filtro de publicação |
 | `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS) |
 | `data_disponibilizacao_fim` | Data final do filtro de disponibilização |
+| `data_juntada_inicio` | Data inicial do filtro de juntada (`cjpg` do TJES e Falcão) |
+| `data_juntada_fim` | Data final do filtro de juntada |
 
 O `listar_processos` do DataJud filtra pela data de ajuizamento: use
 `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
@@ -355,6 +391,8 @@ incluem as duas pontas e cobrem dias inteiros:
 - No `cjpg` do eSAJ (TJSP e TJMS), o filtro é `data_disponibilizacao_*`: a data
   em que a sentença foi disponibilizada, que pode vir dias depois da data em
   que ela foi dada. No eproc do TJSP, é `data_julgamento_*`.
+- No `cjpg` do TJES, o filtro é `data_juntada_*`: a data em que o documento foi
+  juntado ao processo.
 - No PDPJ, `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são data e
   hora (`yyyy-MM-dd'T'HH:mm:ss.SSS`) enviadas como foram escritas. Para
   cobrir um dia inteiro, escreva a hora final por extenso.
@@ -727,8 +765,8 @@ No eproc do TJSP, o filtro é mesmo o da data do julgamento: com
 as duas datas, uma para cada fonte; `data_julgamento_*` sozinho ainda vale para
 as duas, com o aviso.
 
-`jus.cjpg` não muda: `data_julgamento_*` é nele o período da busca, que cada
-portal aplica à data que filtra (ver
+Em `jus.cjpg`, o período é `data_inicio` e `data_fim`, que cada portal aplica
+à data que filtra (ver
 [Buscar em vários tribunais](varios-tribunais.md)).
 
 A pasta de `retomada` começada com o nome antigo continua com o novo.
@@ -816,6 +854,28 @@ trf3.cjsg("medicamento", base="monocraticas", segundo_grau=False)
 - **TJPB.** A busca também já trazia as turmas, mas o portal não diz de quem é
   cada decisão, e a coluna sai vazia. Para uma turma ou câmara só, use
   `id_orgao_julgador`.
+
+### TJES `cjpg`: de `data_julgamento_*` para `data_juntada_*` (depois da 0.7.0)
+
+O portal do TJES só filtra as sentenças pela data em que foram juntadas ao
+processo, a da coluna `dt_juntada`, e o juscraper oferecia esse filtro com o
+nome de data de julgamento. A busca é a mesma; só o nome mudou:
+
+| Antes | Agora |
+| --- | --- |
+| `data_julgamento_inicio` | `data_juntada_inicio` |
+| `data_julgamento_fim` | `data_juntada_fim` |
+
+```python
+# Antes
+tjes.cjpg("dano moral", data_julgamento_inicio="01/03/2024", data_julgamento_fim="31/03/2024")
+
+# Depois: a mesma busca
+tjes.cjpg("dano moral", data_juntada_inicio="01/03/2024", data_juntada_fim="31/03/2024")
+```
+
+O nome antigo continua valendo, com `DeprecationWarning`, e sai na 0.9.0. A
+pasta de `retomada` começada com ele continua com o novo. O `cjsg` não muda.
 
 ### TJPI `cjsg`: de `data_julgamento_*` para `data_publicacao_*` (depois da 0.7.0)
 

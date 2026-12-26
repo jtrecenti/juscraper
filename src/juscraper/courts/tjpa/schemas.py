@@ -9,7 +9,7 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from ...common.avisos import avisar
 from ...common.datas import ler_data_usuario
-from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
+from ...common.opcoes import PELO_NOME_DA_OPCAO, SEM_CONFERENCIA, Opcao, Opcoes
 from ...schemas import (
     AutoChunkMixin,
     DataJulgamentoMixin,
@@ -88,8 +88,9 @@ class InputCJSGTJPA(
     assunto: str | None = Field(
         default=None,
         description="Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas não contam. Vai "
-        "como foi escrito: o catálogo do portal traz só os 250 primeiros assuntos em ordem alfabética, e o portal "
-        "filtra também pelos que ficam fora dele (``indenização por dano moral``).",
+        f"como foi escrito, {SEM_CONFERENCIA}: o catálogo do portal traz só os 250 "
+        "primeiros assuntos em ordem alfabética, e o portal filtra "
+        "também pelos que ficam fora dele (``indenização por dano moral``).",
     )
     # Valores de ``ORIGENS`` e ``TIPOS``; ver ``CATALOGOS``.
     origem: NomeOuLista = Field(

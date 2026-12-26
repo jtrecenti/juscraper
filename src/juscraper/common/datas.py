@@ -17,16 +17,12 @@ from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import TypeVar, cast
 from zoneinfo import ZoneInfo
 
+# As datas que os métodos de busca filtram, sem o sufixo do limite.
+DATAS_DE_BUSCA: tuple[str, ...] = ("data_julgamento", "data_publicacao", "data_disponibilizacao", "data_juntada")
+
 # As datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
 # as tira de lá com ``pop_datas_canonicas`` depois de lê-las.
-DATE_CANONICAL: tuple[str, ...] = (
-    "data_julgamento_inicio",
-    "data_julgamento_fim",
-    "data_publicacao_inicio",
-    "data_publicacao_fim",
-    "data_disponibilizacao_inicio",
-    "data_disponibilizacao_fim",
-)
+DATE_CANONICAL: tuple[str, ...] = tuple(f"{data}_{lado}" for data in DATAS_DE_BUSCA for lado in ("inicio", "fim"))
 
 # Date input formats accepted by ``coerce_brazilian_date``, tried in order: separator
 # (``/`` vs ``-``) times component order (DMY vs YMD).

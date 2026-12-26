@@ -18,21 +18,23 @@ from juscraper.courts.stm.download import BASE_URL
 from juscraper.courts.stm.listar_processos_download import build_processos_params
 from juscraper.courts.stm.listar_processos_parse import COLUNAS, processos_parse_manager
 from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo, trocar
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.stm._processos_contract import AER_FISICO, _add, add_aer
 
 
 @responses.activate
 def test_paginas_none_baixa_todas_conferindo_o_total(mocker):
     """O contador "1 - 200 de 214" dá duas páginas, de 200 processos, com ``start`` 0 e 200."""
+    registrar_listas("stm")
     pausas = relogio_do_intervalo(mocker)
     add_aer(1)
     add_aer(2)
 
     df = jus.scraper("stm", sleep_time=2).listar_processos(**AER_FISICO)
 
-    assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "200"]
-    assert {params_enviados(call.request)["rows"] for call in responses.calls} == {"200"}
-    assert pausas == [2]
+    assert [params_enviados(pedido)["start"] for pedido in buscas_feitas()] == ["0", "200"]
+    assert {params_enviados(pedido)["rows"] for pedido in buscas_feitas()} == {"200"}
+    assert pausas == [2, 2]  # entre o menu dos filtros e a página 1, e entre as duas páginas
     assert list(df.columns) == COLUNAS
     assert len(df) == 214
     assert not df.duplicated(["processo", "classe", "orgao"]).any()
@@ -65,6 +67,7 @@ def test_parametros_da_busca_sem_numero_e_com_numero():
 @responses.activate
 def test_filtros_vao_nos_parametros_da_coluna_filtrar_por(mocker):
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     filtros: dict[str, Any] = {
         "meio": "ELETRÔNICO",
         "cjm": "4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG",
@@ -78,7 +81,7 @@ def test_filtros_vao_nos_parametros_da_coluna_filtrar_por(mocker):
 
     jus.scraper("stm").listar_processos(**filtros)
 
-    enviados = params_enviados(responses.calls[0].request)
+    enviados = params_enviados(buscas_feitas()[0])
     assert {chave: enviados[chave] for chave in enviados if chave.startswith("fq_")} == {
         "fq_meio": "ELETRÔNICO",
         "fq_cjm": "4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG",
@@ -94,17 +97,19 @@ def test_filtros_vao_nos_parametros_da_coluna_filtrar_por(mocker):
 def test_aspas_do_valor_vao_escapadas(mocker):
     """As aspas do valor, como a faceta as mostra, vão escapadas; cruas, a busca voltava vazia."""
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     assunto = '"LAVAGEM" OU OCULTAÇÃO DE BENS'
     _add("single_page.html", assunto=assunto)
 
     jus.scraper("stm").listar_processos(assunto=assunto)
 
-    assert params_enviados(responses.calls[0].request)["fq_assunto_pesquisa"] == '\\"LAVAGEM\\" OU OCULTAÇÃO DE BENS'
+    assert params_enviados(buscas_feitas()[0])["fq_assunto_pesquisa"] == '\\"LAVAGEM\\" OU OCULTAÇÃO DE BENS'
 
 
 @responses.activate
 def test_eletronicos_trazem_assuntos_representantes_e_o_link_do_eproc(mocker):
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     orgao = "CARTÓRIO DO JUÍZO DAS GARANTIAS NA AUDITORIA DA 4ª CJM"
     _add("single_page.html", orgao=orgao)
 
@@ -238,6 +243,7 @@ def test_processo_sem_rotulo_novo_tem_outros_campos_vazio():
 def test_pagina_2_que_repete_a_1_levanta(mocker):
     """O portal que devolve a mesma página para outro ``start`` não vira 214 linhas com repetidas."""
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     add_aer(1)
     pagina_1 = load_sample("stm", "processos/results_normal_page_01.html")
     add_aer(2, body=pagina_1)
@@ -276,10 +282,12 @@ def test_kwarg_desconhecido_e_meio_invalido_levantam_antes_do_pedido():
 def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
     """A falha na página 2 guarda a 1; a retomada pede a 1 (total) e a 2, e o resultado é o da coleta inteira."""
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     add_aer(1)
     add_aer(2)
     sem_retomada = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO)
     responses.reset()
+    registrar_listas("stm")
 
     add_aer(1)
     responses.add(responses.GET, BASE_URL, status=404, match=[
@@ -290,12 +298,13 @@ def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
         jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO, retomada=pasta)
     assert len(erro.value.resultado) == 200
     responses.reset()
+    registrar_listas("stm")
 
     add_aer(1)
     add_aer(2)
     df = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO, retomada=pasta)
 
-    assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "200"]
+    assert [params_enviados(pedido)["start"] for pedido in buscas_feitas()] == ["0", "200"]
     assert len(df) == 214
     pd.testing.assert_frame_equal(
         df.drop(columns=["data_autuacao", "data_hora_autuacao"]),
@@ -340,6 +349,7 @@ def test_mojibake_das_partes_e_desfeito(mocker):
 def test_retomada_devolve_os_assuntos_como_lista(mocker, tmp_path):
     """Na pasta de ``retomada`` a lista de assuntos vai como JSON e volta lista, igual à da coleta sem pasta."""
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     orgao = "CARTÓRIO DO JUÍZO DAS GARANTIAS NA AUDITORIA DA 4ª CJM"
     _add("single_page.html", orgao=orgao)
     sem_retomada = jus.scraper("stm", sleep_time=0).listar_processos(orgao=orgao)

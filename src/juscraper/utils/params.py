@@ -17,6 +17,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..common.avisos import avisar
 from ..common.datas import (
+    DATAS_DE_BUSCA,
     DATE_CANONICAL,
     FORMATO_DATA_BR,
     OPEN_ENDED_DATE_FLOOR_DATE,
@@ -84,9 +85,8 @@ def normalize_pesquisa(pesquisa: str | None = None) -> str:
 def normalize_datas(**kwargs: Any) -> dict[str, Any]:
     """Separa as datas canônicas de ``kwargs``.
 
-    Nomes canônicos: ``data_julgamento_inicio``, ``data_julgamento_fim``,
-    ``data_publicacao_inicio``, ``data_publicacao_fim``,
-    ``data_disponibilizacao_inicio`` e ``data_disponibilizacao_fim``. Outro
+    Nomes canônicos: ``data_julgamento_*``, ``data_publicacao_*``,
+    ``data_disponibilizacao_*`` e ``data_juntada_*``, com ``inicio`` e ``fim``. Outro
     nome de data fica em ``kwargs`` e o schema o recusa com ``TypeError``.
 
     Returns:
@@ -135,7 +135,7 @@ class OpcoesDeDatasAbertas:
 
     Attributes:
         formato: Formato ``strftime`` do backend (``"%d/%m/%Y"`` no eSAJ, ``"%Y-%m-%d"`` nos backends ISO).
-        rotulo: ``"data_julgamento"``, ``"data_publicacao"`` ou ``"data_disponibilizacao"``.
+        rotulo: Uma das datas de :data:`~juscraper.common.datas.DATAS_DE_BUSCA`, como ``"data_julgamento"``.
         fim_da_retomada: O ``_fim`` que a primeira sessão da pasta de ``retomada`` preencheu, usado no lugar de
             hoje: a retomada em outro dia repete a mesma busca.
         piso: A data mais antiga que o portal aceita, do ``PISO_DA_DATA`` do schema (TJRR: 01/01/2006), no
@@ -248,20 +248,21 @@ def raise_on_extra_kwargs(
             the function returns ``None`` and the caller is expected to
             ``raise`` the original exception.
     """
-    extras = [err for err in exc.errors() if err["type"] == "extra_forbidden"]
-    if extras and len(extras) == len(exc.errors()):
-        valid_fields = list(schema_cls.model_fields) if schema_cls is not None else []
-        parts = []
-        for err in extras:
-            name = str(err["loc"][-1])
-            close = difflib.get_close_matches(name, valid_fields, n=1, cutoff=0.7)
-            if close:
-                parts.append(f"'{name}' (você quis dizer '{close[0]}'?)")
-            elif name == "diretorio" and "retomada" in valid_fields:
-                parts.append(f"'{name}' (para gravar a coleta numa pasta, use 'retomada')")
-            else:
-                parts.append(repr(name))
-        raise TypeError(mensagem_de_kwargs_inesperados(method, parts)) from exc
+    erros = exc.errors()
+    if any(err["type"] != "extra_forbidden" for err in erros):
+        return
+    valid_fields = list(schema_cls.model_fields) if schema_cls is not None else []
+    parts = []
+    for err in erros:
+        name = str(err["loc"][-1])
+        close = difflib.get_close_matches(name, valid_fields, n=1, cutoff=0.7)
+        if close:
+            parts.append(f"'{name}' (você quis dizer '{close[0]}'?)")
+        elif name == "diretorio" and "retomada" in valid_fields:
+            parts.append(f"'{name}' (para gravar a coleta numa pasta, use 'retomada')")
+        else:
+            parts.append(repr(name))
+    raise TypeError(mensagem_de_kwargs_inesperados(method, parts)) from exc
 
 
 def _juntar_datas(kwargs: dict, **nominais: Any) -> dict[str, Any]:
@@ -429,7 +430,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     schema_field_names = set(schema_cls.model_fields.keys())
     fins_da_retomada = fins_da_retomada_ou_da_pasta(fins_da_retomada, kwargs)
     fins_abertos: dict[str, str] = {}
-    for rotulo in ("data_julgamento", "data_publicacao", "data_disponibilizacao"):
+    for rotulo in DATAS_DE_BUSCA:
         if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):
             continue
         converter_intervalo_usuario(datas, rotulo, date_format)

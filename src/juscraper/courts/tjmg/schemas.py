@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import AfterValidator, Field, model_validator
 
 from ...common.avisos import avisar
 from ...common.identidade import ImpressaoNaIdentidade
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
@@ -23,7 +24,6 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
     TabelaDeEntrada,
-    UmaDataSoMixin,
 )
 from ...schemas.cjsg import Instancia, exigir_algum_criterio, informado
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
@@ -76,7 +76,7 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
         "exata.",
     )
     comarca: UmNome = Field(
-        default=None, description="Só nas turmas recursais: nome como no formulário, como ``Uberlândia``."
+        default=None, description=f"Só nas turmas recursais: nome, {PELO_NOME_DA_OPCAO}, como ``Uberlândia``."
     )
     pesquisar_por: Literal["ementa", "acordao"] = Field(
         default="ementa", description="``acordao`` busca no inteiro teor."
@@ -93,21 +93,21 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     )
     orgao_julgador: NomeOuLista = Field(
         default=None,
-        description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um. "
+        description=f"Nome, {PELO_NOME_DA_OPCAO}, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um. "
         "Nas turmas recursais, um só, da ``comarca`` informada; as outras bases não o têm.",
     )
     relator: NomeOuLista = Field(
         default=None,
-        description="Nome como no formulário ou na coluna ``relator``, com ou sem ``Des.(a)``, como "
+        description=f"Nome, {PELO_NOME_DA_OPCAO}, ou como na coluna ``relator``, com ou sem ``Des.(a)``, como "
         "``Newton Teixeira Carvalho``; sem ``(JD Convocado)``, traz também a opção com ele. "
         "Fora dos acórdãos, um só, e o nome com mais de uma opção é recusado.",
     )
     classe: NomeOuLista = Field(
-        default=None, description="Nome como no formulário e na coluna ``tipo_ato``, como ``Apelação Cível``."
+        default=None, description=f"Nome, {PELO_NOME_DA_OPCAO}, como na coluna ``tipo_ato`` (``Apelação Cível``)."
     )
     assunto: NomeOuLista = Field(
         default=None,
-        description="Caminho como no formulário, como ``CIVIL > Responsabilidade Civil > Indenização por Dano "
+        description=f"Caminho, {PELO_NOME_DA_OPCAO}, como ``CIVIL > Responsabilidade Civil > Indenização por Dano "
         "Moral``, ou só o último nível, se ele não se repete.",
     )
 
@@ -185,8 +185,10 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     instancia: Instancia | None = None
 
 
-class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):
-    """Filtros de :meth:`TJMGScraper.cjpg`; as duas datas filtram a publicação, a única que o portal filtra."""
+class InputCJPGTJMG(SearchBase, DataPublicacaoMixin, RetomadaMixin):
+    """Filtros de :meth:`TJMGScraper.cjpg`; a data é a da publicação, a única que o portal filtra."""
+
+    FILTRO_DE_DATA: ClassVar[str] = "data_publicacao"
 
     modo_busca: ModoBusca = Field(
         default="todas", description="``todas`` as palavras, ``qualquer`` uma delas ou a ``frase`` exata."
@@ -196,11 +198,14 @@ class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):
         description="Sentenças por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra "
         "pequena, use ``10`` com ``paginas=1``.",
     )
-    comarca: UmNome = Field(default=None, description="Nome como no formulário, como ``Uberlândia``.")
+    comarca: UmNome = Field(default=None, description=f"Nome, {PELO_NOME_DA_OPCAO}, como ``Uberlândia``.")
     orgao_julgador: UmNome = Field(
-        default=None, description="Nome da vara como no formulário, depois de escolhida a ``comarca``, que ele exige."
+        default=None,
+        description=f"Nome da vara, {PELO_NOME_DA_OPCAO}, depois de escolhida a ``comarca``, que o formulário exige.",
     )
-    relator: UmNome = Field(default=None, description="Nome do juiz como no formulário ou na coluna ``relator``.")
+    relator: UmNome = Field(
+        default=None, description=f"Nome do juiz, {PELO_NOME_DA_OPCAO}, ou como na coluna ``relator``."
+    )
 
     @model_validator(mode="after")
     def _criterios(self) -> InputCJPGTJMG:

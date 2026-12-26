@@ -190,21 +190,30 @@ class TestCJSGTJRN(CJSGComum):
     # que o servidor ignorava: a busca trazia os mesmos 1.185 resultados com e sem o filtro.
 
     def test_filtro_relator_traz_so_o_relator(self, scraper: TJRNScraper):
-        df = scraper.cjsg("dano moral", relator="PAULO LUCIANO MAIA MARQUES", **MARCO_2025)
+        df = scraper.cjsg("dano moral", relator="Paulo Luciano Maia Marques", **MARCO_2025)
         assert len(df) > 0
         assert set(df["relator"]) == {"PAULO LUCIANO MAIA MARQUES"}
 
     def test_filtro_orgao_julgador_traz_so_o_orgao(self, scraper: TJRNScraper):
-        df = scraper.cjsg("dano moral", orgao_julgador="Gabinete 2 da 3ª Turma Recursal", **MARCO_2025)
+        df = scraper.cjsg("dano moral", orgao_julgador="GABINETE 2 DA 3ª TURMA RECURSAL", **MARCO_2025)
         assert len(df) > 0
         assert set(df["orgao_julgador"]) == {"Gabinete 2 da 3ª Turma Recursal"}
 
     def test_filtro_colegiado_traz_so_o_colegiado(self, scraper: TJRNScraper):
-        df = scraper.cjsg("dano moral", colegiado="Primeira Câmara Cível", **MARCO_2025)
+        df = scraper.cjsg("dano moral", colegiado="primeira camara civel", **MARCO_2025)
         assert len(df) > 0
         assert set(df["colegiado"]) == {"Primeira Câmara Cível"}
 
     def test_filtro_classe_traz_so_a_classe(self, scraper: TJRNScraper):
-        df = scraper.cjsg("dano moral", classe="APELAÇÃO CÍVEL", **MARCO_2025)
+        df = scraper.cjsg("dano moral", classe="apelacao civel", **MARCO_2025)
         assert len(df) > 0
         assert set(df["classe"]) == {"APELAÇÃO CÍVEL"}
+
+    def test_filtro_classe_junta_as_grafias_do_pje_e_do_saj(self, scraper: TJRNScraper):
+        """A do SAJ, que não está na lista do formulário, vai com a do PJe: 7.733 e 5.682 em 26/12/2026."""
+        periodo: dict[str, Any] = {
+            "data_julgamento_inicio": "2015-01-01", "data_julgamento_fim": "2020-12-31", "paginas": 1
+        }
+        juntas = scraper.cjsg_download("dano moral", buscar_em="inteiro_teor", classe="Apelação Cível", **periodo)
+        do_pje = scraper.cjsg_download("dano moral", buscar_em="inteiro_teor", classe="APELAÇÃO CÍVEL", **periodo)
+        assert total_da_pagina_1(_RESPOSTA, juntas) > total_da_pagina_1(_RESPOSTA, do_pje) > 0

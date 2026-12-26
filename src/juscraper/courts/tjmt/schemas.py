@@ -6,6 +6,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
+from ...common.opcoes import SEM_CONFERENCIA
 from ...common.texto import sem_acento
 from ...schemas import (
     AutoChunkMixin,
@@ -59,19 +60,19 @@ class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     tipo_consulta: TipoConsulta = "Acordao"
     relator: str | None = Field(
         default=None,
-        description="Nome exato; acento, caixa e espaços repetidos não importam. "
+        description=f"Nome exato, {SEM_CONFERENCIA}; acento, caixa e espaços repetidos não importam. "
         "Sem vírgula, que a API lê como separador.",
     )
     orgao_julgador: str | None = Field(
         default=None,
         description="Nome exato, como na coluna ``orgao_julgador`` (``PRIMEIRA CÂMARA DE DIREITO PRIVADO``), "
-        "normalizado como ``relator``. Sem vírgula.",
+        f"{SEM_CONFERENCIA}; normalizado como ``relator``. Sem vírgula.",
     )
     tipo_processo: TipoProcesso | None = Field(default=None, description="``Civel`` e ``Cível`` são o mesmo.")
     classe: Annotated[str | list[str] | None, SemItemVazio] = Field(
         default=None,
         description="Nome exato, como na coluna ``classe`` (``Apelação`` e ``Apelação Cível`` são "
-        "classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e "
+        f"classes distintas), {SEM_CONFERENCIA}: o que não existe devolve zero resultados. A lista soma as classes e "
         "ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.",
     )
     thesaurus: bool = Field(default=False, description="Amplia a busca com sinônimos.")

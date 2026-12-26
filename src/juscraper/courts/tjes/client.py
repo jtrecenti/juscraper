@@ -7,18 +7,17 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import Retomada
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.utils.params import apply_input_pipeline_search, trocar_datas_renomeadas
 
 from . import parse
 from .download import cjsg_download
-from .parse import CJPG_CORE, conferir_copias
+from .parse import conferir_copias
 from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
 
 
-class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
+class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[InputCJSGTJES]):
     """Raspador do Tribunal de Justiça do Espírito Santo."""
 
     cpopg = sem_cpopg
@@ -34,8 +33,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
-        return self._com_pedidos(cjsg_download, inp, core=inp.core)(retomada)
+    _cjsg_download = staticmethod(cjsg_download)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa das cópias da mesma decisão.
@@ -77,8 +75,14 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         diz quantas são. A tabela do ``ColetaParcialError`` as traz, sem o
         aviso. Os cores legados não têm ``id_bin`` e saem como vêm.
 
+        ``relator``, ``orgao_julgador``, ``classe`` e ``assunto`` são conferidos
+        nas listas do formulário, lidas num pedido só por ``core``, na primeira
+        busca que usa um deles.
+
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
+            ValueError: Nome fora da lista do formulário, quando ela é completa,
+                antes da busca.
             ValidationError: Filtro inválido, ``core`` fora dos de 2º grau,
                 ``ordenacao`` de outro core ou filtro que o core não tem, que o
                 Solr trataria como busca no texto.
@@ -126,6 +130,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
                 que :meth:`cjpg_parse` lê.
         """
+        trocar_datas_renomeadas(kwargs, "TJES", "cjpg", "O portal só filtra as sentenças pela data da juntada.")
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
             "TJESScraper.cjpg_download()",
@@ -136,7 +141,10 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             tamanho_pagina=tamanho_pagina,
         )
         return baixar_com_retomada(
-            inp, tribunal="TJES", metodo="cjpg", baixar=self._com_pedidos(cjsg_download, inp, core=CJPG_CORE)
+            inp,
+            tribunal="TJES",
+            metodo="cjpg",
+            baixar=self._com_pedidos(cjsg_download, inp, catalogos=self._catalogos),
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
@@ -171,9 +179,11 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             tamanho_pagina: Resultados por página.
             **kwargs: [Filtros](../filtros.md#InputCJPGTJES) de :class:`InputCJPGTJES`.
 
-        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``, com
-        o dia em UTC; ``dt_juntada`` e ``data_hora_juntada`` saem no horário de
-        Brasília, como em :meth:`cjsg`.
+        O portal só filtra pela data da juntada, a da coluna ``dt_juntada``:
+        ``data_juntada_*``, com o dia em UTC; ``dt_juntada`` e
+        ``data_hora_juntada`` saem no horário de Brasília, como em :meth:`cjsg`.
+        ``data_julgamento_*``, o nome antigo do mesmo filtro, faz a mesma busca,
+        com ``DeprecationWarning``, e sai na 0.9.0.
 
         O portal guarda em dobro muitas sentenças, com o mesmo processo,
         ``id_bin`` e texto e outro ``id``, e o total dele conta as duas: em
@@ -187,6 +197,9 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``,
                 ``core`` e ``jurisdicao``.
+            ValueError: Nome fora da lista do formulário, quando ela é completa,
+                antes da busca, ou ``data_julgamento_*``, o nome antigo, junto de
+                ``data_juntada_*``.
             ValidationError: Filtro inválido.
             PaginaInesperadaError: Primeira página sem ``total``, ou página
                 dentro do total sem ``docs``, vazia ou com os de outra.
@@ -199,7 +212,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjes = jus.scraper("tjes")
-            >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
+            >>> df = tjes.cjpg("dano moral", paginas=1, data_juntada_inicio="2024-01-01")
         """
         brutos = self.cjpg_download(pesquisa, paginas, tamanho_pagina, **kwargs)
         return self._ler_cjpg(brutos, tirar_copias=paginas is None)

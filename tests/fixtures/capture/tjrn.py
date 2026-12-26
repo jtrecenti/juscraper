@@ -4,6 +4,9 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjrn
 
+``python -m tests.fixtures.capture.tjrn opcoes`` grava só ``opcoes_<filtro>.json``,
+as listas de opções do formulário, só com o nome de cada opção.
+
 Saves raw JSON responses (Elasticsearch) under
 ``tests/tjrn/samples/cjsg/``. Truncates long ``inteiro_teor`` blobs
 on each hit, except in the ``inteiro_teor_completo_*`` and ``relator_saj_*``
@@ -11,10 +14,11 @@ samples, which :func:`capturar_textos_inteiros` records with one decision each.
 """
 import json
 import logging
+import sys
 
 import requests
 
-from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjrn.download import BASE_URL, CATALOGOS_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import Decisoes, InputCJSGTJRN
 
 from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
@@ -76,6 +80,24 @@ def main() -> None:
     )
     capturar_dia_sem_data(session, dest)
     capturar_textos_inteiros(session, dest)
+    capturar_opcoes(session, dest)
+
+
+def so_os_nomes(raw: bytes) -> bytes:
+    """A lista de opções sem os outros campos de cada item, que o raspador não lê."""
+    dados = json.loads(raw)
+    for hit in dados["hits"]["hits"]:
+        hit["_source"] = {"nome": hit["_source"].get("nome")}
+    return json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def capturar_opcoes(session: requests.Session, dest) -> None:
+    """Grava ``opcoes_<filtro>.json``, a lista que o formulário oferece para cada filtro pelo nome."""
+    for filtro, url in CATALOGOS_URL.items():
+        response = session.get(url, timeout=30)
+        response.raise_for_status()
+        dump(dest / f"opcoes_{filtro}.json", so_os_nomes(response.content))
+        logger.info("[tjrn] wrote opcoes_%s.json", filtro)
 
 
 # Uma decisão de cada tipo, pelo número do processo e pelo ``id_documento_teor``.
@@ -139,4 +161,7 @@ def capturar_dia_sem_data(session: requests.Session, dest) -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if sys.argv[1:] == ["opcoes"]:
+        capturar_opcoes(sessao_de_captura(), samples_dir_for("tjrn", "cjsg"))
+    else:
+        main()

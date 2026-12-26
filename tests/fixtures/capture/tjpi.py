@@ -12,6 +12,9 @@ a GET with query-string parameters.
 lists only acórdãos::
 
     python -m tests.fixtures.capture.tjpi --documentos
+
+``--opcoes`` grava só ``opcoes.html``, a busca vazia de onde o raspador lê as
+listas de opções do formulário.
 """
 import logging
 import sys
@@ -21,7 +24,7 @@ from typing import Any
 import requests
 
 from juscraper.courts.tjpi.acordao import url_do_documento
-from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
+from juscraper.courts.tjpi.download import BASE_URL, TERMO_DO_CATALOGO, build_cjsg_params
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 
 from ._util import dump, samples_dir_for, sessao_de_captura
@@ -73,6 +76,7 @@ def main() -> None:
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.html")
     # A página além do total responde com o aviso de busca vazia ("Sem resultados para:").
     _capture(session, dest, "dano moral", 10**6, "alem_do_total.html")
+    _capture(session, dest, TERMO_DO_CATALOGO, 1, "opcoes.html")
     capturar_documentos(session, dest)
 
 
@@ -80,5 +84,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if "--documentos" in sys.argv[1:]:
         capturar_documentos(sessao_de_captura(), samples_dir_for("tjpi", "cjsg"))
+    elif "--opcoes" in sys.argv[1:]:
+        _capture(sessao_de_captura(), samples_dir_for("tjpi", "cjsg"), TERMO_DO_CATALOGO, 1, "opcoes.html")
     else:
         main()
