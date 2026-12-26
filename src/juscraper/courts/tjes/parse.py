@@ -266,8 +266,8 @@ def conferir_copias(tabela: pd.DataFrame, metodo: str, *, tirar: bool) -> pd.Dat
     destino = (
         "e saíram da tabela, que traz uma linha de cada decisão"
         if tirar
-        else "e continuam na tabela: as linhas de mesmo processo e mesmo id_bin são uma decisão só. A coleta completa "
-        "(paginas=None) já as tira"
+        else "e continuam na tabela: as linhas de mesmo processo e mesmo id_bin são uma decisão só. "
+        f"O {metodo} com paginas=None já as tira"
     )
     avisar(
         f"TJES {metodo}: {int(copia.sum())} de {len(tabela)} linha(s) são cópias de outra: o portal guarda a decisão "
