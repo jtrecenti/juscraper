@@ -113,7 +113,13 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         período até 21/03/2021 e o que começa em 28/10/2022 em buscas
         separadas. Fora dele, as páginas também trazem um pouco menos
         decisões que o tamanho pedido, e a tabela fica menor que o total do
-        portal, sem aviso.
+        portal: na coleta completa (``paginas=None``), um
+        :class:`~juscraper.courts.tjgo.exceptions.DecisoesNaoListadasWarning`
+        diz as linhas trazidas e o total.
+
+        O portal só entrega os 10.000 primeiros resultados de uma busca (200
+        páginas de 50). A coleta completa para neles, com ``UserWarning``:
+        divida a busca por ``data_publicacao_*`` para trazer os demais.
 
         Args:
             pesquisa: Termo de busca livre; aspas duplas buscam a frase exata.
@@ -122,6 +128,7 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*``.
+            ValueError: Página além dos 10.000 primeiros resultados; nada é pedido.
             ValidationError: Filtro inválido, inclusive código que os seletores
                 do formulário não oferecem para ``id_instancia``, ``id_area`` e
                 ``id_serventia_subtipo``, ou combinação deles que o formulário não monta.
