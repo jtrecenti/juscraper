@@ -12,7 +12,7 @@ import pandas as pd
 
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_pdf
+from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_LIMITE_DE_REQUISICOES,
@@ -199,7 +199,7 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
             **kwargs: [Filtros](../filtros.md#InputCJSGTSE) de :class:`InputCJSGTSE`.
 
         A API só entrega os primeiros 10.000 resultados de uma busca: com
-        ``tamanho_pagina=100``, as 100 primeiras páginas. Para ir além,
+        ``tamanho_pagina=250``, o padrão, as 40 primeiras páginas. Para ir além,
         divida a busca por data.
 
         A API desempata de um jeito diferente a cada pedido as decisões da
@@ -388,7 +388,7 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
                 resposta = self._request_with_retry("GET", inteiro_teor_url(codigo), perfil="inteiro_teor")
             return pdf_da_resposta(resposta, codigo)
 
-        return baixar_pdf(destino, pedir)
+        return baixar_arquivo(destino, pedir)
 
     def baixar_inteiros_teores(
         self,

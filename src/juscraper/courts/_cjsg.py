@@ -1,7 +1,7 @@
 """Busca de jurisprudência dos tribunais com download por páginas e retomada."""
 
 from collections.abc import Callable, Mapping
-from typing import Any, Generic, NoReturn, TypeVar
+from typing import Any, ClassVar, Generic, NoReturn, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -10,7 +10,7 @@ from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import HTTPScraper
 from juscraper.schemas import SearchBase
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import Retomada
+from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 _Entrada = TypeVar("_Entrada", bound=SearchBase)
@@ -84,9 +84,12 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
 
     Declare o schema em ``INPUT_CJSG`` e a função de download em ``_cjsg_download``
     com ``staticmethod``. Se o portal exige outra assinatura, implemente ``_baixar_cjsg``.
+    O tamanho fixo da página, que o schema não tem, vai em ``_opcoes_da_pasta``: se ele
+    mudar, a pasta de ``retomada`` antiga é recusada.
     """
 
     INPUT_CJSG: type[_Entrada]
+    _opcoes_da_pasta: ClassVar[OpcoesDaPasta | None] = None
     _cjsg_download: Callable[..., list]
 
     def cjsg_download(
@@ -126,7 +129,11 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             conferir_pesquisa=True,
         )
         return baixar_com_retomada(
-            inp, tribunal=self.tribunal_name, metodo="cjsg", baixar=lambda retomada: self._baixar_cjsg(inp, retomada)
+            inp,
+            tribunal=self.tribunal_name,
+            metodo="cjsg",
+            baixar=lambda retomada: self._baixar_cjsg(inp, retomada),
+            opcoes=self._opcoes_da_pasta,
         )
 
     def _com_pedidos(

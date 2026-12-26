@@ -37,10 +37,10 @@ logger = logging.getLogger("juscraper.stm")
 
 ACAO_SESSOES = "consulta_publica/sessao_julgamento/listar_datatables"
 ACAO_PAUTA = "consulta_publica/sessao_julgamento/listar_itens_datatables"
-#: Sessões ou processos pautados por pedido. O eproc aceita mais (1000 numa
-#: página só, em 06/12/2026), mas 100 é o que a tela usa; a maior pauta da
+#: Sessões ou processos pautados por pedido. A tela usa 100, e o eproc aceita
+#: 1000. As 308 sessões de 25/12/2026 vieram num pedido só; a maior pauta da
 #: coleta de 05/12/2026 tinha 38 processos.
-RESULTADOS_POR_PAGINA = 100
+RESULTADOS_POR_PAGINA = 1000
 
 _XHR = {"X-Requested-With": "XMLHttpRequest"}
 _RESPOSTA = RespostaJson(("recordsTotal",), ("data",), "IdSessaoJulgamento")

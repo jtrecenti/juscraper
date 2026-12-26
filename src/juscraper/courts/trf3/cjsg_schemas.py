@@ -19,7 +19,7 @@ from ...schemas import (
     UmaDataSoMixin,
 )
 from ...schemas.cjsg import exigir_algum_criterio, informado
-from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 
 BaseCJSGTRF3 = Literal[
@@ -164,7 +164,8 @@ class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
             "``LEI PELÉ FED LEI 9615 1998``). Só na base ``acordaos``."
         ),
     )
-    tamanho_pagina: Literal[10, 30, 50] = 10
+    # O maior do formulário, para mandar menos pedidos (25/12/2026: 1,1 s, com 2,7 MB).
+    tamanho_pagina: Literal[10, 30, 50] = 50
 
     @model_validator(mode="after")
     def _combinacoes_do_formulario(self) -> InputCJSGTRF3:
@@ -207,9 +208,9 @@ class OutputCJSGTRF3(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     base: str | None = None
 
 
-class InputBaixarAcordaosTRF3(BaixarDoCjsgBase):
+class InputBaixarAcordaosTRF3(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TRF3Scraper.baixar_acordaos`."""
 
 
-class OutputBaixarAcordaosTRF3(AcordaoBaixadoMixin, OutputCJSGTRF3):
+class OutputBaixarAcordaosTRF3(OutputBaixarAcordaosBase, OutputCJSGTRF3):
     """Colunas de :meth:`TRF3Scraper.baixar_acordaos`: as do :class:`OutputCJSGTRF3`, o arquivo e o motivo."""

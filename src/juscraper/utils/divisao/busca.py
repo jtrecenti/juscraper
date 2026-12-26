@@ -186,15 +186,20 @@ class BuscaComTeto(Generic[_Pagina]):
             :attr:`JanelaDaColeta.anotada`.
         repassadas: Quantas vezes, no máximo, as páginas de uma janela são
             pedidas de novo quando o portal, sem ordem estável, entrega menos
-            decisões distintas que o total que informa (cada decisão repetida
-            toma o lugar de outra, que fica de fora; TJBA). Duas passadas
-            seguidas sem decisão nova encerram o repasse: o portal não serve o resto. ``0`` desliga.
-        aviso_do_repasse: A classe do ``UserWarning`` de quando o repasse termina com menos itens
-            distintos que o total (a do tribunal, para o filtro dos testes ao vivo). Com
+            decisões distintas que o total que informa (a decisão repetida em
+            outra página toma o lugar de uma que fica de fora; TJBA). A cópia
+            na mesma página conta para o total. Duas passadas seguidas sem
+            decisão nova encerram o repasse. ``0`` desliga.
+        aviso_do_repasse: A classe do ``UserWarning`` de quando o repasse termina sem explicar
+            o total (a do tribunal, para o filtro dos testes ao vivo). Com
             ele, a coleta sem ``paginas`` retira da janela as decisões
             repetidas (``chave`` igual) e cada passada guarda só as que ainda
             faltam. Não vale para a janela acima do alcance, cujo total real o
             portal não entrega.
+        por_dia: Se a janela que cabe no alcance também é dividida, um dia por
+            janela, quando tem ao menos um resultado por dia: o portal filtra
+            por uma data que o resultado não traz, e a janela de um dia a diz
+            (TJPB). A janela com menos resultados que dias fica inteira.
         recusas: As exceções com que o portal recusa a busca, que no laço
             comum sobem como vieram da página 1 de uma lista, sem virar
             ``ColetaParcialError`` com as listas anteriores: como na página 1
@@ -222,6 +227,7 @@ class BuscaComTeto(Generic[_Pagina]):
     recusas: tuple[type[Exception], ...] = ()
     repassadas: int = 0
     aviso_do_repasse: type[Warning] = UserWarning
+    por_dia: bool = False
 
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""
@@ -253,6 +259,12 @@ class BuscaComTeto(Generic[_Pagina]):
     def passa_do_alcance(self, total: int) -> bool:
         """Se a janela de ``total`` resultados pode ter mais do que o portal entrega, e precisa ser dividida."""
         return total > self.alcance or self.contagem_parou(total)
+
+    def divide_em_dias(self, total: int, inicio: date | None, fim: date | None) -> bool:
+        """Se a janela de ``total`` resultados, que cabe no alcance, vira uma janela por dia (:attr:`por_dia`)."""
+        if not self.por_dia or inicio is None or fim is None or self.passa_do_alcance(total):
+            return False
+        return inicio < fim and total > (fim - inicio).days
 
     def contagem_parou(self, total: int) -> bool:
         """Se a contagem ``total`` parou onde o portal deixa de contar, e o total real é desconhecido."""

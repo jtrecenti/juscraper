@@ -18,9 +18,9 @@ import numpy as np
 import pandas as pd
 import requests
 
-from ...core.download import arquivo_no_destino, gravar_arquivo
+from ...core.download import baixar_com_extensao
 from ...core.http import RequestPolicy
-from ...utils.lote import baixar_em_lote
+from ...utils.lote import baixar_em_lote, recusar_monocratica
 from ...utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import apply_input_pipeline_search
 from .._pje_api.base import PJeAPIScraper
@@ -33,7 +33,6 @@ from .acordao import (
     extensao_do_documento,
     numero_da_linha,
     publicacao_da_linha,
-    recusar_monocratica,
     url_do_documento,
 )
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager, nota_sem_tls
@@ -263,25 +262,25 @@ class TRF3Scraper(PJeAPIScraper):
         numero, publicacao = numero_da_linha(processo), publicacao_da_linha(data_publicacao)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
         nome = f"{numero}_{publicacao.isoformat()}"
-        if (gravado := arquivo_no_destino(pasta, nome, (".html", ".pdf"))) is not None:
-            return str(gravado)
-        with build_cjsg_session() as session, nota_sem_tls(session, LISTA_URL):
 
-            def pedir(url: str, **params: str) -> requests.Response:
-                with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                    return self._request_with_retry(
-                        "GET",
-                        url,
-                        params=params,
-                        session=session,
-                        perfil=PERFIL_ACORDAO,
-                        on_response=partial(guarda_anti_bot, tribunal="TRF3"),
-                    )
+        def pedir(session: requests.Session, url: str, **params: str) -> requests.Response:
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                return self._request_with_retry(
+                    "GET",
+                    url,
+                    params=params,
+                    session=session,
+                    perfil=PERFIL_ACORDAO,
+                    on_response=partial(guarda_anti_bot, tribunal="TRF3"),
+                )
 
-            url = url_do_documento(pedir(LISTA_URL, processo=numero), numero, publicacao)
-            documento = pedir(url)
-        destino = pasta / f"{nome}{extensao_do_documento(documento, url, numero)}"
-        return str(gravar_arquivo(documento.content, destino))
+        def pedir_documento() -> tuple[bytes, str]:
+            with build_cjsg_session() as session, nota_sem_tls(session, LISTA_URL):
+                url = url_do_documento(pedir(session, LISTA_URL, processo=numero), numero, publicacao)
+                documento = pedir(session, url)
+            return documento.content, extensao_do_documento(documento, url, numero)
+
+        return baixar_com_extensao(pasta, nome, (".html", ".pdf"), pedir_documento)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -331,8 +330,11 @@ class TRF3Scraper(PJeAPIScraper):
 
         return baixar_em_lote(
             inp.cjsg,
+            # O processo da monocrática pode ter acórdão publicado no mesmo dia, e ele não é a decisão da linha.
             recusar_monocratica(
-                lambda linha: self.baixar_acordao(linha.processo, linha.data_publicacao, inp.diretorio)
+                lambda linha: self.baixar_acordao(linha.processo, linha.data_publicacao, inp.diretorio),
+                "TRF3",
+                lambda base: base.startswith("monocraticas"),
             ),
             LOTE_ACORDAOS,
             Chamada("TRF3", "TRF3Scraper.baixar_acordaos"),

@@ -20,17 +20,15 @@ from zlib import crc32
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.common.texto import html_para_texto
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote
-
-from .download import BASE_URL
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
 
 logger = logging.getLogger("juscraper.tjpb")
 
+BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do inteiro teor, declarado em ``TJPBScraper.perfis_http``."""
 
@@ -60,13 +58,11 @@ def id_da_linha(valor: object) -> str:
     Raises:
         EntradaInvalidaError: Célula vazia ou fora da forma do portal.
     """
-    texto = texto_da_celula(valor)
-    if texto is None or not _ID.fullmatch(texto):
-        raise EntradaInvalidaError(
-            f"TJPB: id_documento {valor!r} fora da forma do portal (20 letras, dígitos, '-' ou '_'). "
-            "Use a coluna id_documento do cjsg."
-        )
-    return texto
+    erro = EntradaInvalidaError(
+        f"TJPB: id_documento {valor!r} fora da forma do portal (20 letras, dígitos, '-' ou '_'). "
+        "Use a coluna id_documento do cjsg."
+    )
+    return codigo_da_celula(valor, _ID.fullmatch, erro)
 
 
 def url_do_documento(id_documento: str) -> str:
@@ -84,6 +80,29 @@ def nome_do_arquivo(id_documento: str) -> str:
     return f"{id_documento}-{crc32(id_documento.encode()):08x}.html"
 
 
+def campo_do_registro(resposta: requests.Response, id_documento: str, campo: str) -> str | None:
+    """O ``campo`` do registro do documento, como o portal o manda.
+
+    Raises:
+        DocumentoIndisponivelError: Id que o portal não conhece.
+        PaginaInesperadaError: Resposta sem o registro do ``id_documento`` ou sem o ``campo`` nele.
+    """
+    dados = exigir_json(resposta, dict)
+    if dados.get("_id") == id_documento:
+        if dados.get("found") is False:
+            raise DocumentoIndisponivelError(id_documento)
+        registro = dados.get("_source")
+        if isinstance(registro, dict) and campo in registro:
+            valor: str | None = registro[campo]
+            return valor
+    raise PaginaInesperadaError(
+        f"TJPB: a resposta ao id_documento {id_documento} não traz o registro dele com o campo {campo}.",
+        tribunal="TJPB",
+        etapa="registro do documento",
+        url=resposta.url,
+    )
+
+
 def html_do_documento(resposta: requests.Response, id_documento: str) -> str:
     """O HTML da decisão, como o portal o manda, depois da declaração de UTF-8.
 
@@ -91,22 +110,10 @@ def html_do_documento(resposta: requests.Response, id_documento: str) -> str:
         DocumentoIndisponivelError: Id que o portal não conhece, ou registro sem texto.
         PaginaInesperadaError: Resposta sem o registro do ``id_documento``.
     """
-    dados = exigir_json(resposta, dict)
-    if dados.get("_id") == id_documento:
-        if dados.get("found") is False:
-            raise DocumentoIndisponivelError(id_documento)
-        registro = dados.get("_source")
-        if isinstance(registro, dict) and "inteiro_teor" in registro:
-            html = registro["inteiro_teor"] or ""
-            if not _IMAGEM.search(html) and not html_para_texto(html):
-                raise DocumentoIndisponivelError(id_documento)
-            return f"{_CABECALHO}{html}"
-    raise PaginaInesperadaError(
-        f"TJPB: a resposta ao id_documento {id_documento} não traz o registro dele com o campo inteiro_teor.",
-        tribunal="TJPB",
-        etapa="baixar_acordao",
-        url=resposta.url,
-    )
+    html = campo_do_registro(resposta, id_documento, "inteiro_teor") or ""
+    if not _IMAGEM.search(html) and not html_para_texto(html):
+        raise DocumentoIndisponivelError(id_documento)
+    return f"{_CABECALHO}{html}"
 
 
 LOTE_ACORDAOS = DownloadEmLote(colunas=("id_documento",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

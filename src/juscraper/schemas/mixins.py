@@ -18,8 +18,7 @@ Atual:
   ``int`` (``cjsg`` da família eSAJ e ``cjpg`` do TJSP). Refs #92.
 - :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomável (métodos
   cujo download passa pelo laço de páginas comum ou pela divisão por data).
-- :class:`DiretorioMixin` — pasta ``diretorio`` dos downloads em lote (eSAJ,
-  STM, TSE).
+- :class:`DiretorioMixin` — pasta ``diretorio`` dos downloads em lote.
 - :class:`DownloadPecasMixin` — ``download_pecas`` e ``diretorio`` dos métodos
   compostos que baixam peças (``cpopg``/``cposg`` do PJe, TRF5, TJPE e o
   ``cpopg`` do TJSP), com a regra entre os dois.

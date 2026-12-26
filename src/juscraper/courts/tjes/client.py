@@ -12,9 +12,9 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
-from .download import DEFAULT_PER_PAGE, cjsg_download
+from .download import cjsg_download
 from .parse import CJPG_CORE, cjpg_parse, cjsg_parse
-from .schemas import InputCJPGTJES, InputCJSGTJES
+from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
 
 
 class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
@@ -30,7 +30,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
     BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=30, expect_json=True),
+        "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
     def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
@@ -98,7 +98,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        tamanho_pagina: int = DEFAULT_PER_PAGE,
+        tamanho_pagina: int = TAMANHO_PAGINA_PADRAO,
         **kwargs: Any,
     ) -> list | str:
         """Baixa as respostas JSON de :meth:`cjpg`, sem montar a tabela.
@@ -136,7 +136,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        tamanho_pagina: int = DEFAULT_PER_PAGE,
+        tamanho_pagina: int = TAMANHO_PAGINA_PADRAO,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca sentenças de 1º grau do TJES, no core ``pje1g``.

@@ -3,13 +3,14 @@
 import responses
 from responses.matchers import json_params_matcher
 
-from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload
+from juscraper.courts.tjro import download
+from juscraper.courts.tjro.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from tests._helpers import load_sample
 
 
 def _add_page(pesquisa: str, pagina_1based: int, sample_path: str) -> None:
-    offset = (pagina_1based - 1) * RESULTS_PER_PAGE
+    offset = (pagina_1based - 1) * download.RESULTS_PER_PAGE
     responses.add(
         responses.POST,
         BASE_URL,

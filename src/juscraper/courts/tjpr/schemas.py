@@ -11,7 +11,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
 def exigir_bool_incluir_corte_idh(valor: object) -> None:
@@ -61,9 +61,9 @@ class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):
     caso: str | None = None
 
 
-class InputBaixarAcordaosTJPR(BaixarDoCjsgBase):
+class InputBaixarAcordaosTJPR(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJPRScraper.baixar_acordaos`."""
 
 
-class OutputBaixarAcordaosTJPR(AcordaoBaixadoMixin, OutputCJSGTJPR):
+class OutputBaixarAcordaosTJPR(OutputBaixarAcordaosBase, OutputCJSGTJPR):
     """Colunas de :meth:`TJPRScraper.baixar_acordaos`: as do :class:`OutputCJSGTJPR`, o arquivo e o motivo."""

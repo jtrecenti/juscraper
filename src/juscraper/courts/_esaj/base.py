@@ -107,8 +107,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             uma busca de várias páginas que não vem com esse número de linhas
             levanta ``PaginaInesperadaError`` (:func:`~juscraper.courts._esaj.parse.paginas_da_busca`).
         FONTES_FORA_DO_ESAJ: Valores da coluna ``fonte`` da linha que não
-            veio do eSAJ (``"eproc"`` no TJSP), que os downloads em lote
-            recusam sem pedido (:meth:`_baixar_lote`).
+            veio do eSAJ (``"eproc"`` no TJSP), que o ``baixar_sentencas`` e o
+            ``baixar_acordaos_por_processo`` recusam sem pedido
+            (:meth:`_baixar_lote`). O ``baixar_acordaos`` do TJSP a leva à rota
+            do eproc.
 
     A sessão vem de :class:`HTTPScraper`, que chama :meth:`_configure_session`
     (o TJCE o sobrepõe para o TLS).

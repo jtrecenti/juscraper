@@ -37,7 +37,7 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
-from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
 TipoDecisao = Literal["acordao", "monocratica"]
@@ -254,11 +254,11 @@ class OutputCJPGEsaj(OutputCJPGBase):
     cd_documento: str | None = None
 
 
-class InputBaixarAcordaosEsaj(BaixarDoCjsgBase):
+class InputBaixarAcordaosEsaj(InputBaixarDoCjsgBase):
     """Filtros de :meth:`EsajAcordaoCjsgScraper.baixar_acordaos` e :meth:`baixar_acordaos_por_processo`."""
 
 
-class OutputBaixarAcordaosEsaj(AcordaoBaixadoMixin, OutputCJSGEsaj):
+class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
     """Colunas de :meth:`EsajAcordaoCjsgScraper.baixar_acordaos` e :meth:`baixar_acordaos_por_processo`."""
 
 

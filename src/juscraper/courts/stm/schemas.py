@@ -13,7 +13,7 @@ from ...common.celula import celula_vazia
 from ...common.datas import FORMATO_DATA_BR, converter_intervalo_usuario
 from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import EntradaEstrita, OutputCJSGBase, SaidaAberta, SearchBase
-from ...schemas.lote import BaixarDoCjsgBase, IdsDoLote, Recusa
+from ...schemas.lote import IdsDoLote, InputBaixarDoCjsgBase, Recusa
 from ...schemas.mixins import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
@@ -58,7 +58,7 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
     """Tipos dos modais que o painel do acórdão oferece, na ordem do portal; ver ``baixar_modais``."""
 
 
-class InputBaixarInteirosTeoresSTM(BaixarDoCjsgBase):
+class InputBaixarInteirosTeoresSTM(InputBaixarDoCjsgBase):
     """Filtros de :meth:`STMScraper.baixar_inteiros_teores`."""
 
 

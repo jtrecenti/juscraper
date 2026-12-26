@@ -1,6 +1,7 @@
 """Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJPB."""
 from __future__ import annotations
 
+from datetime import date
 from typing import ClassVar, Literal
 
 from pydantic import Field
@@ -12,7 +13,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPBScraper``.
 IdOrigem = Literal["8", "2", "8,2"]
@@ -44,12 +45,13 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 class OutputCJSGTJPB(OutputCJSGBase):
     """Colunas de :meth:`TJPBScraper.cjsg`, tudo o que a busca do portal entrega."""
 
+    data_documento: date | None = None
     id_documento: str | None = None
 
 
-class InputBaixarAcordaosTJPB(BaixarDoCjsgBase):
+class InputBaixarAcordaosTJPB(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJPBScraper.baixar_acordaos`."""
 
 
-class OutputBaixarAcordaosTJPB(AcordaoBaixadoMixin, OutputCJSGTJPB):
+class OutputBaixarAcordaosTJPB(OutputBaixarAcordaosBase, OutputCJSGTJPB):
     """Colunas de :meth:`TJPBScraper.baixar_acordaos`: as do :class:`OutputCJSGTJPB`, o HTML e o motivo."""

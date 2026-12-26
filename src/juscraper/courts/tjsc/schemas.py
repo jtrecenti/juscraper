@@ -18,7 +18,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
 #: (``selOrigem``) do portal, que o servidor não exige junto (24/12/2026).
@@ -81,9 +81,9 @@ class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     tipo_documento: str | None = None
 
 
-class InputBaixarAcordaosTJSC(BaixarDoCjsgBase):
+class InputBaixarAcordaosTJSC(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJSCScraper.baixar_acordaos`."""
 
 
-class OutputBaixarAcordaosTJSC(AcordaoBaixadoMixin, OutputCJSGTJSC):
+class OutputBaixarAcordaosTJSC(OutputBaixarAcordaosBase, OutputCJSGTJSC):
     """Colunas de :meth:`TJSCScraper.baixar_acordaos`: as do :class:`OutputCJSGTJSC`, o HTML e o motivo."""

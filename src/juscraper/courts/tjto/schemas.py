@@ -15,7 +15,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
 class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
@@ -68,9 +68,9 @@ class InputCjsgEmentaTJTO(EntradaEstrita):
     uuid: str
 
 
-class InputBaixarAcordaosTJTO(BaixarDoCjsgBase):
+class InputBaixarAcordaosTJTO(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJTOScraper.baixar_acordaos`."""
 
 
-class OutputBaixarAcordaosTJTO(AcordaoBaixadoMixin, OutputCJSGTJTO):
+class OutputBaixarAcordaosTJTO(OutputBaixarAcordaosBase, OutputCJSGTJTO):
     """Colunas de :meth:`TJTOScraper.baixar_acordaos`: as do :class:`OutputCJSGTJTO`, o HTML e o motivo."""

@@ -22,7 +22,7 @@ from juscraper.courts.tjmg.download import _build_params
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import chamadas_para, load_sample_bytes, trocar, urls_enviadas
 from tests.tjmg._helpers import (
-    FORM_URL,
+    IMAGEM_URL,
     NUMEROS_401,
     PARTES_URL,
     RESULTADO_URL,
@@ -124,6 +124,7 @@ def _busca_esperada(numero: str, total: str, pagina: str) -> dict[str, list[str]
 def test_cjsg_busca_enviada_por_inteiro_nas_duas_paginas(mocker):
     """A página 1 vai com ``totalLinhas=1``; a 2, com o total da 1 (1.905) e a lista do relator também."""
     mocker.patch("time.sleep")
+    add_form()
     add_sessao()
     add_busca("results_normal_page_01.html", {"numeroRegistro": "1"})
     add_busca("results_normal_page_02.html", {"numeroRegistro": "11"})
@@ -200,15 +201,14 @@ _CORPO_DWR_CJSG = (
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_corpo_dwr_por_inteiro(cookie, jsessionid):
-    """O DWR 2 do ``www5`` leva o ``JSESSIONID`` do formulário; sem o cookie, ``httpSessionId`` vai vazio."""
+    """O DWR 2 do ``www5`` leva o ``JSESSIONID`` que veio com a imagem; sem o cookie, ``httpSessionId`` vai vazio."""
     responses.add(
         responses.GET,
-        FORM_URL,
-        body=load_sample_bytes("tjmg", "cjsg/form_acordao.html"),
-        content_type="text/html; charset=ISO-8859-1",
+        IMAGEM_URL,
+        body=load_sample_bytes("tjmg", "cjsg/captcha.png"),
+        content_type="image/png",
         headers={"Set-Cookie": cookie} if cookie else None,
     )
-    add_captcha()
     add_dwr()
     add_busca("no_results.html")
 
@@ -225,7 +225,6 @@ def test_cjsg_corpo_dwr_por_inteiro(cookie, jsessionid):
 def test_cjsg_captcha_recusado_tenta_tres_vezes():
     """Com o DWR recusando o código (a resposta real com ``false``), são 3 imagens e 3 validações, e a busca não sai."""
     dwr = load_sample_bytes("tjmg", "cjsg/dwr_validate.txt")
-    add_form()
     add_captcha()
     add_dwr(body=trocar(dwr, b"'0','0',true", b"'0','0',false"))
 

@@ -14,7 +14,7 @@ from ...schemas import (
     TamanhoPagina,
 )
 from ...schemas.cjsg import exigir_algum_criterio
-from ...schemas.lote import AcordaoBaixadoMixin, BaixarDoCjsgBase
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.types import _id_como_texto
 
 # Os códigos dos seletores vão ao POST como texto; o inteiro também é aceito.
@@ -119,9 +119,9 @@ class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin):
     texto: str | None = None
 
 
-class InputBaixarAcordaosTJGO(BaixarDoCjsgBase):
+class InputBaixarAcordaosTJGO(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJGOScraper.baixar_acordaos`."""
 
 
-class OutputBaixarAcordaosTJGO(AcordaoBaixadoMixin, OutputCJSGTJGO):
+class OutputBaixarAcordaosTJGO(OutputBaixarAcordaosBase, OutputCJSGTJGO):
     """Colunas de :meth:`TJGOScraper.baixar_acordaos`: as do :class:`OutputCJSGTJGO`, o PDF e o motivo."""

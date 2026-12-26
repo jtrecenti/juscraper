@@ -9,7 +9,7 @@ from juscraper.common.cnj import CNJ_FORMATADO, format_cnj
 from juscraper.common.texto import html_para_texto, texto_em_linhas
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
-from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
+from juscraper.core.tabelas import coerce_iso_date_columns
 
 
 class TJRSBuscaError(_RecriaSemInit, HTTPSemanticError):
@@ -189,5 +189,4 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     # O portal manda só os 20 dígitos; ``processo`` sai no formato CNJ, como nos outros tribunais.
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
     coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
-    normalizar_colunas_texto(df, ["ementa", "ementa_text", "ementa_referencia"])
     return df

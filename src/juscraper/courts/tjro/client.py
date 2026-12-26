@@ -9,8 +9,9 @@ import requests
 
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
-from .download import CJSG_HEADERS, SITE_URL, cjsg_download_manager
+from .download import CJSG_HEADERS, RESULTS_PER_PAGE, SITE_URL, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO
 
@@ -27,6 +28,7 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
     INPUT_CJSG = InputCJSGTJRO
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
     BASE_URL = SITE_URL  # a página do JURIS; a busca vai a ``download.BASE_URL``, no backend
 
@@ -35,7 +37,7 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
         session.headers.update(CJSG_HEADERS)
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        "cjsg": RequestPolicy(timeout=30, expect_json=True),
+        "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
     def cjsg(
@@ -48,7 +50,7 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based, de 10 decisões; ``None`` baixa todas. O
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. O
                 portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRO) de :class:`InputCJSGTJRO`.
 
@@ -58,7 +60,7 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
         relevância vale dentro de cada janela, e a soma pode diferir do total
         inicial, porque o portal segue indexando. O dia que sozinho passa do
         teto vem até o teto, também com aviso. Com ``auto_chunk=False``, ``None``
-        baixa as 1.000 primeiras páginas, com aviso.
+        baixa as 100 primeiras páginas, com aviso.
 
         Raises:
             BotChallengeBlockedError: O firewall serve a "Página Bloqueada" no

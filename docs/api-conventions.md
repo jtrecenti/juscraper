@@ -142,7 +142,8 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 | Tribunal e método | O que o portal exige |
 |---|---|
 | `cjpg` do TJSP e do TJMS | um de `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` ou uma data de julgamento |
-| `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam) |
+| `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam); com `base` diferente de `"acordaos"`, `pesquisa` |
+| `cjpg` do TJMG | `pesquisa` |
 | `cjsg` do TJPE | `pesquisa`, `relator`, `classe`, `assunto` ou uma data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam: sem um critério, a busca devolve o acervo inteiro) |
 | `cjsg` do TJPI | `pesquisa` (os filtros não bastam) |
 | `cjsg` do TJRJ | `pesquisa` |
@@ -255,6 +256,10 @@ categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
+- No `cjpg` do TJMG e no `cjsg` dele com `base` diferente de `"acordaos"`, o
+  portal aceita um código só por filtro, e um mesmo juiz pode ter mais de um.
+  Esse nome levanta `ValueError` com as opções, e o código entre parênteses
+  escolhe uma: `"FULANO (123)"`.
 - O nome que não está entre as opções levanta `ValueError` (ou
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
@@ -382,6 +387,16 @@ uma busca: 10.000 no TJBA, no TJMT, no TJPA, no TJPB, no TJPE e no TJRO; 200
 no Falcão, para quem não fez login. Neles, uma página pedida além desse teto
 levanta `ValueError` antes de qualquer pedido.
 
+- O TJRJ entrega as 20.000 primeiras decisões, em 1.999 páginas. O total
+  dele conta processos, e não decisões, e por isso não diz quantas páginas a
+  busca tem: com `paginas=None`, a coleta segue até ter todos os processos ou
+  até a página que se mostra a última, e um `range` maior que a busca para
+  nela. Além da última, o portal responde com HTTP 500: a página avulsa, como
+  `paginas=[50]` numa busca de 7, custa as três tentativas desse pedido e mais
+  um, que confirma que o portal está no ar, e a coleta para com um
+  `UserWarning`. A página além do teto só levanta `ValueError` quando o total
+  mostra que ela existe, depois do pedido da página 1. O processo que o
+  portal repete em mais de uma página sai uma vez na tabela.
 - Com `paginas=None`, o download para no teto com um `UserWarning` (um
   aviso do Python). A exceção é onde `auto_chunk` divide a busca por data
   (TJBA, TJMT, TJPA, TJPB, TJPE, TJRO, ComunicaCNJ e Falcão; ver
@@ -424,7 +439,9 @@ mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha))
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `tamanho_pagina` | `int` | Resultados por página (padrão `10`; **o TJES usa `20`** por causa do servidor Elasticsearch) |
+| `tamanho_pagina` | `int` | Resultados por página. O padrão é o maior que o portal serve com folga (ver [Menos pedidos aos portais](pedidos-aos-portais.md)) |
+
+No ComunicaCNJ e no PDPJ, o parâmetro se chama `itens_por_pagina`.
 
 `tamanho_pagina` é o nome canônico em todos os tribunais que deixam escolher
 o tamanho da página. O nome histórico que cada tribunal aceitava até a 0.5.0
@@ -1278,6 +1295,68 @@ if "inteiroTeor" in df and "inteiro_teor" in df:  # páginas de antes e de depoi
     df["inteiro_teor"] = df["inteiro_teor"].fillna(df.pop("inteiroTeor"))
 ```
 
+### TJPI `cjsg`: `inteiro_teor` vazio nos acórdãos (depois da 0.7.0)
+
+Nos acórdãos, a busca do TJPI só dá a ementa, com uma citação no fim (classe,
+número, relator, órgão e data). O texto saía em `inteiro_teor`, como se fosse
+a decisão, e `ementa` trazia só o começo dele. Agora, nas linhas de acórdão:
+
+- `ementa` traz a ementa inteira;
+- `inteiro_teor` fica vazio (`None`);
+- a classe, o relator e o órgão da citação saem em `classe` e nas colunas
+  novas `relator` e `orgao_julgador`, também nas decisões terminativas.
+
+O acórdão com o relatório e o voto vem por `baixar_acordaos`. Nas decisões
+terminativas, nas súmulas e nas teses, `inteiro_teor` não muda; `ementa` muda,
+como diz a seção seguinte.
+Não há ciclo de deprecação: a coluna não tem como avisar quem a lê, e manter a
+ementa nas duas duplicaria o dado.
+
+```python
+tjpi = jus.scraper("tjpi")
+df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
+
+# Antes: a ementa inteira, com a citação
+df["inteiro_teor"]
+
+# Depois: a ementa inteira
+df["ementa"]
+
+# O acórdão com o relatório e o voto, em HTML
+df = tjpi.baixar_acordaos(df, diretorio="tjpi")
+
+# Para voltar a ter o texto de todos os tipos numa coluna só
+df["texto"] = df["inteiro_teor"].fillna(df["ementa"])
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com a `ementa` cortada, com o texto em `inteiro_teor` e
+sem as colunas novas: colete numa pasta nova.
+
+### TJPI `cjsg`: `ementa` vazia nas decisões sem ementa (depois da 0.7.0)
+
+Nas decisões terminativas, nas súmulas e nas teses, `ementa` trazia o `resumo`
+(o trecho que a página mostra) quando o texto não tinha o rótulo "Ementa:", e a
+ementa de um precedente quando o rótulo era o de um julgado citado. Agora traz
+só a ementa da própria decisão, inteira, e sai `None` quando não há uma, ou
+quando o texto foge das formas que o parser reconhece (2 de 164 decisões de uma
+conferência de 25/12/2026). O acórdão sem ementa no texto também sai `None`.
+`resumo` e `inteiro_teor` não mudam. Não há ciclo de deprecação: a coluna não
+tem como avisar quem a lê.
+
+```python
+df = jus.scraper("tjpi").cjsg("dano moral", paginas=1)
+
+# Só as decisões com ementa
+df[df["ementa"].notna()]
+
+# Para voltar a ter o trecho da página onde não há ementa
+df["ementa"] = df["ementa"].fillna(df["resumo"])
+```
+
+A pasta de `retomada` começada antes da mudança guarda as páginas já lidas, com
+a `ementa` antiga: colete numa pasta nova.
+
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
 
 Em dezembro de 2026, o TJPE passou a sua busca de jurisprudência para o
@@ -1541,10 +1620,11 @@ baixada. A data usada muda por portal:
 - data de julgamento no TJPA e no TJRO;
 - data de disponibilização no ComunicaCNJ;
 - data de juntada (`data_juntada`) no Falcão;
-- no TJPB, a data que o servidor filtra em `data_julgamento_*`, uma data
-  interna de liberação, e não o `dt_ementa` de cada linha. Assim, uma janela
-  pode devolver linhas cuja `data_julgamento` cai fora dela. O `cjsg` ainda
-  aplica o seu filtro local em `data_julgamento` quando você passa datas.
+- no TJPB, a data que o servidor filtra em `data_julgamento_*`: a da coluna
+  `data_julgamento` na busca com termo e a do documento, que a busca não traz,
+  na busca sem termo, que é dividida em dias mesmo abaixo do teto, para trazer
+  essa data em `data_documento` (veja
+  [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.md)).
 
 A divisão segue a contagem que o portal informa, e por isso não é preciso
 adivinhar o tamanho das janelas.
@@ -1562,8 +1642,9 @@ adivinhar o tamanho das janelas.
 A primeira página de cada janela faz a contagem e, quando a janela cabe no
 teto, é também a primeira página de resultados. Assim, uma janela dividida
 custa um pedido que só conta. Uma busca que cabe no teto é enviada
-exatamente como antes. Uma pasta de `retomada` registra a regra de corte
-com que começou: uma pasta dividida antes do corte proporcional (dezembro
+exatamente como antes, salvo a do TJPB com data e sem termo, feita um dia por
+vez ou com um pedido a mais por decisão, o que custar menos. Uma pasta de
+`retomada` registra a regra de corte com que começou: uma pasta dividida antes do corte proporcional (dezembro
 de 2026) continua partindo ao meio, e por isso retoma com as mesmas janelas
 e não pede de novo o que já tem.
 
@@ -1605,6 +1686,13 @@ resultados foram listados, e 5.023 foram recusados; `N` é o total real.
   `ValueError`, e a mensagem dá o total.
 - Cada pedido ao TJMG leva de alguns segundos a mais de um minuto. Por isso,
   dividir a busca de um termo amplo é uma coleta longa.
+- O teto é só da busca de acórdãos. Nas outras (`base` diferente de
+  `"acordaos"` e o `cjpg`), não há divisão, e `auto_chunk=False` é recusado
+  no `cjsg`. Em 25/12/2026, o portal listou a última página de "dano moral" nas
+  sentenças de 2016 (71.112), nas monocráticas (11.736) e na Vice-Presidência
+  (9.102). As turmas recursais têm outro limite: o portal repete documentos,
+  e a coleta pode não trazer todos (ver
+  [Página que se repete](condutas-dos-sistemas.md#pagina-que-se-repete)).
 
 **TJPE.** O `cjsg` do TJPE (a API +Jurisprudência, desde dezembro de 2026)
 entrega no máximo 10.000 decisões por busca, e a contagem para aí. Com
@@ -1685,9 +1773,10 @@ O que esperar de uma busca dividida:
 - **Total que cresce.** O portal continua indexando durante uma coleta
   longa; por isso, o número de linhas pode passar do total que a primeira
   página informou.
-- **Tempo e memória.** A coleta é lenta e fica toda na memória: um pedido
-  por segundo, 10 resultados por página no TJRO (10.000 resultados levam
-  cerca de 17 minutos; "dano moral", com mais de 120.000, leva horas). No
+- **Tempo e memória.** A coleta é lenta e fica toda na memória: no TJRO,
+  com 100 decisões por página, 10.000 resultados são 100 pedidos, de uns 4 a
+  12 segundos cada (25/12/2026), com 1 segundo de pausa entre eles; "dano
+  moral", com mais de 120.000, leva horas. No
   TJBA e no TJMT, `tamanho_pagina` reduz o número de pedidos. Estreite a
   busca por data quando não precisar de tudo: uma decisão do TJBA ocupa
   cerca de 35 KB de memória com o texto completo (medido em 1.299
@@ -1752,7 +1841,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   páginas compartilhado ou pela divisão por data: o `cjsg` e o
   `listar_processos` do STM; o `cjsg` do TJBA, TJDFT, TJES, TJMG, TJMT,
   TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO e
-  TRF3; o `cjpg` do TJES e do TJTO; o `listar_sessoes` do STM; o
+  TRF3; o `cjpg` do TJES, do TJMG e do TJTO; o `listar_sessoes` do STM; o
   `listar_comunicacoes` do ComunicaCNJ; e o `listar_decisoes` e o
   `listar_decisoes_download` do Falcão.
   - Funciona também na família eSAJ (`cjsg` do TJSP, TJAC, TJAL, TJAM, TJCE
@@ -1903,12 +1992,14 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   `retomada`, um item por vez em vez de uma página:
   - o `cpopg` do TJSP, TJPE, TRF1, TRF3, TRF5, TRF6, JusBR e PDPJ;
   - o `cposg` do TJSP, TJMG, TRF1 e TRF3;
+  - o `vinculos` do TJMG e do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS);
   - `documentos`, `movimentos`, `partes` e `existe` do PDPJ;
   - no eSAJ, `baixar_acordaos` (TJSP, TJMS, TJCE),
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
-  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR, do TJRJ, do
-    TJSC, do TJTO e do TRF3;
+  - `baixar_sentencas` do TJMG;
+  - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
+    do TJRJ, do TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -1941,8 +2032,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPR,
-    do TJRJ, do TJSC, do TJTO e do TRF3,
+    e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
+    do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2145,6 +2236,35 @@ login), `baixar_acordao` levanta `DocumentoNaoPdfError`, de
 linha recebe `nao_pdf`. Um código vazio ou que não tem só dígitos levanta
 `EntradaInvalidaError` (`entrada_invalida`) antes de qualquer pedido.
 
+### Acórdãos do eproc (TJSP)
+
+O acórdão do eproc não está no eSAJ. Em `baixar_acordaos`, a coluna `fonte`,
+que o `cjsg` do TJSP preenche, escolhe a rota de cada linha: a de
+`fonte="eproc"` é baixada pelo `id_jurisprudencia`, e as demais, pelo
+`cd_acordao`. A mesma chamada serve à tabela de `fonte="ambos"`:
+
+```python
+df = tjsp.cjsg("usucapião", fonte="ambos",
+               data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026")
+df = tjsp.baixar_acordaos(df)
+```
+
+- **O que volta.** Uma página HTML (ISO-8859-1), e não um PDF, gravada como
+  veio em `<diretorio>/acordaos/<id_jurisprudencia>.html`, com o relatório, os
+  votos, a ementa, o acórdão e, quando há, o extrato da ata.
+  `juscraper.common.texto.html_para_texto` tira o texto dela.
+- **Um documento só.** `baixar_acordao_eproc(id_jurisprudencia)`.
+- **Pausa.** 3 s ou mais entre dois pedidos ao eproc, mesmo com `sleep_time`
+  menor. O bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
+  o outro, passe só as linhas dele.
+- **Tabela lida de CSV.** Use `dtype={"id_jurisprudencia": str}`: o id tem 30
+  dígitos, e como número perde os últimos (`entrada_invalida`).
+- **Erros.** O id que o portal não conhece recebe `resposta_inesperada`
+  (`PaginaInesperadaError` em `baixar_acordao_eproc`).
+
+`baixar_acordaos_por_processo` e `baixar_sentencas` continuam só do eSAJ: neles,
+a linha do eproc sai com `entrada_invalida`, sem pedido.
+
 ### Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)
 
 `baixar_acordao_por_processo(processo, data_julgamento)` segue as
@@ -2313,6 +2433,14 @@ O TJMS tem o mesmo `cjpg`, com os mesmos filtros e colunas, e os mesmos
 `listar_varas` e `grau="1"` em `listar_classes` e `listar_assuntos` existem
 nos dois tribunais, que compartilham o formulário do `cjpg`.
 
+**Sentenças do TJMG.** O portal não mostra o texto na busca: o `inteiro_teor`
+do `cjpg` sai vazio, e o arquivo vem à parte, em PDF ou em HTML, conforme o
+sistema de origem. `baixar_sentenca(id_sentenca)` e `baixar_sentencas(df)`
+usam a coluna `id_sentenca` do `cjpg`, com as mesmas `caminho_sentenca` e
+`motivo_falha`. O arquivo vai para `<diretorio>/sentencas/<id_sentenca>.pdf`
+(ou `.html`), num pedido só e sem captcha. Parte das sentenças antigas não abre
+nem no navegador e sai com `nao_pdf`.
+
 ## Funções de normalização
 
 O módulo `juscraper.utils.params` traz funções de normalização usadas por
@@ -2349,8 +2477,8 @@ lido). Isso vale para:
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
-  tribunais do eSAJ, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPR,
-  no TJRJ, no TJSC, no TJTO e no TRF3;
+  tribunais do eSAJ, `baixar_sentencas` no TJMG, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
+  no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:
@@ -2417,8 +2545,8 @@ erro, qualquer que seja o método:
 | `json_invalido` | A resposta não é o JSON esperado. |
 | `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam. |
 | `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. |
-| `nao_pdf` | O endereço do PDF respondeu com outra coisa; nada foi gravado. |
-| `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). |
+| `nao_pdf` | O endereço do arquivo respondeu com outra coisa; nada foi gravado. |
+| `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). No `baixar_acordaos` do TJMG, a linha das monocráticas e da Vice-Presidência, cujo texto já veio na busca. |
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |
@@ -2609,7 +2737,8 @@ aviso.
 - **Só acórdãos, ou só monocráticas.** `tipo_decisoes_monocraticas=False`
   traz só o que o portal rotula de acórdão, e `tipo_acordaos=False`, só o que
   ele rotula de monocrática. Os dois em `False` levantam `ValidationError`,
-  porque o portal ignoraria os dois.
+  porque o portal ignoraria os dois. O mesmo vale para as instâncias:
+  `segundo_grau=False` com `turmas_recursais=False` levanta `ValidationError`.
   - **O rótulo erra no SAJ.** As decisões das Câmaras vindas do SAJ,
     publicadas de 2012 a junho de 2022, têm o rótulo de monocrática, e as
     210 examinadas eram acórdãos. Sem as monocráticas, elas também saem, e a
@@ -2639,14 +2768,44 @@ aviso.
   - Uma coleta completa (`paginas=None`) tira as linhas repetidas (`hash`,
     `processo`, `data_publicacao` e `orgao_julgador_id` identificam uma
     decisão) e pede de novo as páginas de cada janela, até quatro passadas
-    a mais, até as decisões distintas somarem o total da janela. Duas
-    passadas seguidas sem nada novo param o processo, e um `UserWarning` diz
-    quantas decisões o portal nunca entregou (em 14/03/2024, ele informa
-    1.020 e entrega 1.016).
+    a mais, até as decisões distintas e as cópias da mesma página somarem o
+    total da janela. Duas passadas seguidas sem nada novo param o processo, e
+    um `DecisoesNaoServidasWarning` diz quantos resultados do total ficaram
+    sem explicação: cópias separadas em páginas diferentes ou decisões que
+    ficaram de fora.
   - Com `paginas=` explícito, as linhas ficam como foram entregues, e um
-    `DecisoesRepetidasWarning` (uma subclasse de `UserWarning` em
-    `juscraper.courts.tjba.exceptions`) dá o número de linhas repetidas.
-  - Mais em `docs/condutas-dos-sistemas.md`.
+    `DecisoesRepetidasWarning` conta à parte as repetidas na mesma página, que
+    são cópias, e as repetidas em outra página, que podem ter tomado o lugar
+    de outra decisão. Os dois avisos são subclasses de `UserWarning`, em
+    `juscraper.courts.tjba.exceptions`.
+- **250 decisões por página.** O padrão era 10 até a 0.7.0 e subiu para mandar
+  25 vezes menos pedidos ao portal. A página pesa mais: em "dano moral", a
+  busca de texto mais pesado, 250 decisões são 11 MB e levaram 23 segundos
+  (25/12/2026); 1.000 são 44 MB e passam de 60 segundos. Para ver só uma
+  amostra, use `tamanho_pagina=10` com `paginas=1`. A pasta de `retomada`
+  começada com o padrão antigo pede `tamanho_pagina=10` para continuar.
+- **O total do portal conta decisões em dobro.** De 2015 a 2023, o portal
+  guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
+  14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
+  sai sem as cópias, e não pelo total do portal.
+  - **Nesses anos, aumente `tamanho_pagina` ao coletar um período curto.** O
+    dia com mais de 250 decisões, o padrão, se parte em páginas, e as cópias
+    que caem em páginas diferentes parecem troca de ordem: a coleta sai certa,
+    mas pede cada página três vezes e termina com o aviso. Com o dia inteiro
+    numa página, as cópias são reconhecidas:
+
+    ```python
+    df = tjba.cjsg(
+        "", data_publicacao_inicio="14/03/2018", data_publicacao_fim="14/03/2018", tamanho_pagina=2000
+    )
+    ```
+
+  - Limite conhecido: na tabela lida de uma pasta de `retomada`, o aviso não
+    separa as cópias, porque a pasta não guarda a página de cada linha.
+  - Limite conhecido: duas decisões do mesmo processo, dia e órgão podem ter o
+    mesmo `hash` e textos diferentes (um caso achado, no SAJ, em 15/03/2016).
+    A coleta completa fica com a primeira, sem aviso; com `paginas=`, vêm as duas.
+  - Mais em [Condutas dos sistemas](condutas-dos-sistemas.md).
 
 ### STF `listar_decisoes`
 

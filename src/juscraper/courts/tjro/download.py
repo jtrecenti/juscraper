@@ -17,10 +17,12 @@ from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO
 
 BASE_URL = "https://juris-back.tjro.jus.br/search/varios_parametros/"
-RESULTS_PER_PAGE = 10
+# Medido em 25/12/2026, em "recurso" (332.802 decisões): a página de 100 veio em
+# 11,6 s, com 4,5 MB. O portal bloqueia o IP que manda muitos pedidos seguidos.
+RESULTS_PER_PAGE = 100
 # O backend Elasticsearch entrega só os 10.000 primeiros resultados de uma
 # busca. Medido em 16/11/2026: ``from`` + ``size`` acima de 10.000 responde
-# HTTP 500 (com 10 por página, ``from=9990`` responde e ``from=10000`` falha),
+# HTTP 500 (com ``size=10``, ``from=9990`` responde e ``from=10000`` falha),
 # embora ``hits.total`` informe o total inteiro (123.574 em "dano moral").
 MAX_RESULTS = 10_000
 # Início das janelas quando a busca dividida por data não informa

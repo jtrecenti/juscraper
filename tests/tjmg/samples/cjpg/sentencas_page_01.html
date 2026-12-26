@@ -1,0 +1,836 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+
+ 
+ 
+ 
+ 
+ 
+
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+    <head>
+        <meta http-equiv="X-UA-Compatible" content="IE=EmulateIE7; IE=9" >
+        <meta http-equiv="Pragma" content="no-cache"/>
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+        <meta http-equiv="Expires" content="0" />    
+        <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
+        <link href="css/sistema_antigo.css" rel="stylesheet" type="text/css" />
+        <title>TJMG - Pesquisa por Jurisprud&ecirc;ncia</title>
+        <script language="JavaScript" src="/js/tjmg_ui.js"></script>
+        <script language="JavaScript" src="/js/tjmg.js"></script>
+        <script language="JavaScript" src="js/valida_dv_nu.js"></script>
+        <script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
+                
+        <link title="geral" rel="stylesheet" type="text/css" href="/portaltjmg/css/screen.css" media="screen" />        
+        <link title="alternativo" rel="stylesheet" type="text/css" href="/portaltjmg/css/alternativo.css" media="screen" />   
+        
+    </head>
+    
+        <style type="text/css" media="screen">
+            a:link.linkListaEspelhoAcordaos {color: #990000;}
+            a:visited.linkListaEspelhoAcordaos {color: #2F2F0F;}
+
+            .cabecalho
+            {
+                width: 99%;                   
+                border: solid #CCCCCC 1px;
+                background-color:#DFDFDF;                
+                color: #880000;
+                height: 18px;                    
+                font-family: Verdana, Arial, Helvetica, sans-serif;
+                font-size: 9pt;
+                font-weight: bold;
+                font-style: normal;                
+            }
+
+            .caixa_processo
+            {
+                    width: 99%;                   
+                    margin-top: 20px;
+                    -webkit-border-radius: 5px;
+                    -moz-border-radius: 5px;
+                    border-radius: 5px;
+                    border: solid #CCCCCC 1px;
+                    background-color:#DFDFDF;
+                    text-indent: 5px;
+                    padding: 5px;
+            }
+
+            .corpo 
+            {
+                color: #333333;
+            }           
+            
+        </style>        
+    
+    <style type="text/css" media="print">        
+        td.leftRight
+        {
+            margin: 0;                
+        }
+
+        span#tabelaEspelho
+        {
+            width: 100%;    
+            margin-right: 0;
+        }
+
+        body
+        {
+            margin: 0;
+        }
+
+        img#logoTJ
+        {
+            visibility: visible;
+        }
+
+        img#imgBotao1
+        {
+            visibility: visible;
+        }
+
+        table#tabelaInformacoesAcordaos
+        {
+            margin-left: 0;
+        }
+
+        td.rightTop
+        {
+            visibility: hidden;
+        }
+
+        img#AWMEL3_4
+        {
+            visibility: hidden;
+        }
+
+        div#menutop
+        {
+            visibility: hidden;
+        }
+
+        img
+        {
+            visibility: hidden;
+        }
+
+        div.tabbar
+        {
+            visibility: hidden;
+        }
+
+        div#caminho
+        {
+            visibility: hidden;
+        }            
+
+        div#botaoImprimirInteiroTeor
+        {
+            visibility: hidden;
+        } 
+
+        div#panel2
+        {
+            visibility: hidden;
+        }   
+
+        div#botoesEspelho
+        {
+            visibility: hidden;
+        }        
+
+        div#cabecalhoMenu
+        {
+            visibility: hidden;
+            display: none;
+        }
+
+        td#curvaBotton
+        {
+            visibility: hidden;
+        }
+
+        div.menuPortal
+        {
+            visibility: hidden;                    
+        }        
+    </style>
+        
+    <script>
+    if (navigator.userAgent.toLowerCase().indexOf("msie 7") != -1)
+    {
+        //Comentado, pois alguns navegadores IE 8 estão emulando o IE 7
+        //alert("ATENÇÃO: A versão do seu navegador é Internet Explorer 7.\nA Consulta à Jurisprudência está homologada para Internet Explorer 8 ou versão superior. Favor atualizar a versão do seu navegador.");
+    }
+    </script>
+        
+        <body onload="if (document.getElementById('panel2').style.display == 'none' && (document.getElementById('siglaLegislativa').value != '' || document.getElementById('observacoes').value != '')) mostrarOcultarPanel(2);" onkeydown="if (capturaCtrlP(event)) { return false;}" onkeyup="if (capturaCtrlP(event)) {imprimirEspelho(); return false;}">        
+        	
+            <div id="cabecalhoMenu"><style type="text/css">
+    header .wrapper-header
+    {
+        background: #7e1819;
+        color: white;
+        padding: 0px 0 0px 0;
+    }
+</style>
+
+<header role="banner">             
+    <div class="wrapper-header">
+        <a target="_blank" title="Link para Portal TJMG" 
+        aria-label="Logo do Tribunal de Justiça do Estado de Minas Gerais" class="brand-logo logo-tjmg" 
+        href="http://www.tjmg.jus.br">
+        <img src="imagens/logo_tjmg.png"/>
+        </a>
+    </div>
+</header>  </div>
+            
+            <br />
+            
+            <div id="sistema">
+                <div class="containerSis" style="width: 1200px">
+    
+                
+                <table align="center" width="90%" border="0" cellspacing="0" cellpadding="0">                       
+                      
+                <tr>
+                    <td colspan="4" align="left" valign="top" class="leftRight" bgcolor="#FFFFFF">
+
+                        
+                        <h1>
+                            Sentenças
+                        </h1>
+
+                        <div class="textoUmaColuna" >
+                            <div class="tabbar" align="left">
+  <a href="formEspelhoAcordao.do">Ac&oacute;rd&atilde;os</a>
+  <a href="decisao.do">Decis&otilde;es Monocr&aacute;ticas</a>
+  <a href="decisaoVice.do">Decis&otilde;es da 1&ordf; e 3&ordf; Vice-Presid&ecirc;ncia</a>   
+  <a href="sumulas.do">S&uacute;mulas</a>
+  <a href="decisaoTurmaRecursal.do">Decis&otilde;es de Turma Recursal</a>
+    <a href="decisaoTurmaRecursalPJe.do">Decis&otilde;es de Turma Recursal - PJe</a>
+  <a href="sentenca.do" class="tabact">Senten&ccedil;as</a>
+  <a href="ajuda.do">Ajuda</a>
+</div>
+
+<div class="tabbar" align="left">
+  <a href="" class="tabact">Lista de Resultados</a>
+</div>
+
+                        </div>
+                        <br />
+                        <div align="left"><div class="textoUmaColuna">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- Mensagem de erro geral do Struts (Validate por Ex) -->
+
+
+<!-- Mensagem geral do Struts  -->
+
+
+</div></div>
+
+                        
+
+
+
+
+
+ 
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script language="JavaScript" src='/jurisprudencia/js/ea_util.js'></script>
+<script type='text/javascript' src='dwr/engine.js'></script>
+<script type='text/javascript' src='dwr/util.js'></script>        
+<script type='text/javascript' src='dwr/interface/ValidacaoCaptchaAction.js'></script>
+
+<br>
+
+
+<div id="tabelaSentenca" class="textoUmaColuna">
+    <table width="90%" border="0" >
+        <tr>
+            <td height="2" >        
+                <form method="GET" action="sentenca.do">
+
+                    <input type="hidden" name="numeroProcesso" value="" />
+                    <input type="hidden" name="complemento" value="" />
+                    <input type="hidden" name="acordaoEmenta" value="" />
+                    <input type="hidden" name="palavrasConsulta" value="dano moral" />
+                    <input type="hidden" name="tipoFiltro" value="and" />
+                    <input type="hidden" name="relator" value="" />
+                    <input type="hidden" name="codigoCompostoRelator" value="" />
+                    <input type="hidden" name="dataInicial" value="01/03/2023" />
+                    <input type="hidden" name="dataFinal" value="30/06/2023" />
+                    <input type="hidden" name="numeroUnico" value="" />
+                    <input type="hidden" name="codigoComarca" value="" />
+                    <input type="hidden" name="codigoOrgaoJulgador" value="" />
+                    
+                    
+
+                    <input type="hidden" name="resultPagina" value="10" />
+                    <input type="hidden" name="pg" value="0" />
+                    <input type="hidden" name="pesquisar" value="Pesquisar" />
+
+                    
+                    <input type="button" class="botao_vinho" value="Voltar" onClick="this.form.pesquisar.value = ''; this.form.submit()" />
+                    
+                    
+                    <input type="button" class="botao_vinho" value="Próximo >" 
+                           onclick="paginarSentenca(this.form, '1');"/>
+                    
+                </form>
+            </td>
+            <td align="right">
+                <form method="get" action="sentenca.do">
+                    <input type="submit" class="botao_vinho" value="Nova Consulta" />
+                </form>
+            </td>
+        </tr>
+    </table>
+
+    
+
+    
+    <br/>
+    <hr />
+    <div >Listando documentos de <b>1</b> até <b>10</b> do total de <b>17</b>. </div>
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0141&listaProcessos=00152285020178130141&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0141170015228
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0015228-50.2017.8.13.0141
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> AFONSO CARLOS PEREIRA DA SILVA
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        31/03/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','330900240','dab3d0f5b29bb56a4cb36609551e5b30')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0024&listaProcessos=00045258620188130024&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0024180004525
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0004525-86.2018.8.13.0024
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> RENATO LUIZ FARACO
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/06/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','359605689','b7799156baffe6cc3a7dfa51f530c55e')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0024&listaProcessos=04405203720148130024&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0024140440520
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0440520-37.2014.8.13.0024
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> RENATO LUIZ FARACO
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/06/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','359608593','28b7dce8c43be667ea19140eddca8d2e')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0441&listaProcessos=00139055620128130441&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0441120013905
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0013905-56.2012.8.13.0441
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> FLAVIO UMBERTO MOURA SCHMIDT
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/05/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','348950855','746769d305581f4ede3cc507d4033976')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0441&listaProcessos=00148799320128130441&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0441120014879
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0014879-93.2012.8.13.0441
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> FLAVIO UMBERTO MOURA SCHMIDT
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/05/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','348951885','746769d305581f4ede3cc507d4033976')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0441&listaProcessos=00160724620128130441&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0441120016072
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0016072-46.2012.8.13.0441
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> FLAVIO UMBERTO MOURA SCHMIDT
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/05/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','348952732','746769d305581f4ede3cc507d4033976')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0441&listaProcessos=00162968120128130441&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0441120016296
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0016296-81.2012.8.13.0441
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> FLAVIO UMBERTO MOURA SCHMIDT
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/05/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','348952011','746769d305581f4ede3cc507d4033976')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0441&listaProcessos=00163045820128130441&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0441120016304
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0016304-58.2012.8.13.0441
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> FLAVIO UMBERTO MOURA SCHMIDT
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/05/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','348950203','746769d305581f4ede3cc507d4033976')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0441&listaProcessos=00163123520128130441&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0441120016312
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0016312-35.2012.8.13.0441
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> FLAVIO UMBERTO MOURA SCHMIDT
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/05/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','348951078','746769d305581f4ede3cc507d4033976')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+    
+    <!-- Numeração Única: ao exibir número de processos no resultado -->
+    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
+    <!-- Se for anterior colocar as duas numerações -->
+
+    
+    <div class="caixa_processo" style="height:35px;">
+        
+        
+            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp?tipoPesquisa=1&comrCodigo=0441&listaProcessos=00181025420128130441&nomePessoa=Nome+da+Pessoa&tipoPessoa=X&naturezaProcesso=0&situacaoParte=X&codigoOAB=&tipoOAB=N&ufOAB=MG&tipoConsulta=1&natureza=0&ativoBaixado=X&numero=1&select=1" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();" >
+
+                
+                <div style="position: relative; float: left; padding-left: 10px;">
+                    0441120018102
+                </div>
+                
+                <div style="position:relative; float: right; padding-right: 10px">
+                    0018102-54.2012.8.13.0441
+                </div>
+                
+            </a>
+         
+    </div>
+    
+    <div class="corpo">
+        <b>Ju&iacute;z:</b> FLAVIO UMBERTO MOURA SCHMIDT
+    </div>
+
+    <div class="corpo">
+        <b>Data da publica&ccedil;&atilde;o:</b>
+        30/05/2023
+    </div>
+    
+    <span style="position: relative; float: right; margin-top: -20px;">
+
+     
+        
+                    <img src="imagens/html.gif" title="Sentença" onclick="downloadArquivo('1','348952799','746769d305581f4ede3cc507d4033976')" style="cursor: pointer;"/>&nbsp;                
+                        
+    </span>
+
+    
+
+</div>
+
+
+
+<br/>
+<div class="corpo">Listando documentos de <b>1</b> até <b>10</b> do total de <b>17</b>. </div>
+<hr>
+<br>
+
+
+</div>
+
+<table width="90%" border="0" >
+    <tr>
+        <td height="2" >
+            <form method="GET" action="sentenca.do">
+                <input type="hidden" name="numeroProcesso" value="" />
+                <input type="hidden" name="complemento" value="" />
+                <input type="hidden" name="acordaoEmenta" value="" />
+                <input type="hidden" name="palavrasConsulta" value="dano moral" />
+                <input type="hidden" name="tipoFiltro" value="and" />
+                <input type="hidden" name="relator" value="" />
+                <input type="hidden" name="codigoCompostoRelator" value="" />
+                <input type="hidden" name="dataInicial" value="01/03/2023" />
+                <input type="hidden" name="dataFinal" value="30/06/2023" />
+                <input type="hidden" name="codigoComarca" value="" />
+                <input type="hidden" name="codigoOrgaoJulgador" value="" />
+                
+                
+                <!--
+                        <input type="hidden" name="numeroCNJ" value="null" />
+                        <input type="hidden" name="dvCNJ" value="null" />
+                        <input type="hidden" name="anoCNJ" value="null" />
+                        <input type="hidden" name="origemCNJ" value="null" />
+                -->      	
+                <input type="hidden" name="resultPagina" value="10" />
+                <input type="hidden" name="pg" value="0" />
+                
+                
+                <input type="hidden" name="pesquisar" value="Pesquisar" />
+                
+                
+                
+                
+                <input type="button" class="botao_vinho" value="Voltar" onClick="this.form.pesquisar.value = ''; this.form.submit()" />
+                
+                
+                <input type="button" class="botao_vinho" value="Próximo >"
+                       onclick="paginarSentenca(this.form, '1');"/>
+                
+            </form>
+        </td>
+        <td align="right">
+            <form method="get" action="sentenca.do">
+                <input type="submit" class="botao_vinho" value="Nova Consulta" />
+            </form>
+        </td>
+    </tr>
+</table>
+
+
+
+                        
+
+                    </td>
+                </tr>
+
+            </table>
+            <br /><br />
+            </div>
+            </div>
+                        
+            
+
+             
+
+
+
+
+
+        
+        
+
+    </body>    
+        
+        
+</html>
+

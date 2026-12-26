@@ -8,14 +8,14 @@ import numpy as np
 import pandas as pd
 import requests
 
-from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy
 from juscraper.core.waf import USER_AGENT
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import Retomada
+from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from .acordao import (
@@ -25,7 +25,7 @@ from .acordao import (
     conteudo_do_documento,
     uuid_da_linha,
 )
-from .download import _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
+from .download import RESULTS_PER_PAGE, _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJTO, InputCJPGTJTO, InputCJSGTJTO
 
@@ -42,6 +42,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
     INPUT_CJSG = InputCJSGTJTO
     INPUT_CJPG = InputCJPGTJTO
     _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
@@ -103,9 +104,9 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based; ``None`` baixa todas. A menor página
-                pedida sai primeiro, e o total dela descarta as páginas além do
-                fim da busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. A
+                menor página pedida sai primeiro, e o total dela descarta as
+                páginas além do fim da busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJTO) de :class:`InputCJSGTJTO`.
 
         Raises:
@@ -176,6 +177,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
             tribunal="TJTO",
             metodo="cjpg",
             baixar=lambda retomada: self._buscar(inp, "1", retomada),
+            opcoes=self._opcoes_da_pasta,
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
@@ -332,12 +334,14 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         """
         codigo = uuid_da_linha(uuid)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
-        if not arquivo_ja_baixado(destino):
+
+        def pedir() -> bytes:
             # O intervalo que a busca e o ementa.php também marcam: o WAF conta os pedidos juntos.
             with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, PAUSA_ENTRE_DOCUMENTOS)):
                 resposta = self._request_with_retry("GET", DOCUMENTO_URL, params={"uuid": codigo}, perfil="acordao")
-            gravar_arquivo(conteudo_do_documento(resposta, codigo), destino)
-        return str(destino)
+            return conteudo_do_documento(resposta, codigo)
+
+        return baixar_arquivo(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

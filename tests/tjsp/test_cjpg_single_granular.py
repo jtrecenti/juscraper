@@ -23,6 +23,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.tabelas import limpar_textos
 from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_single
 from tests._helpers import linhas_com_none
 
@@ -92,7 +93,7 @@ def test_capturas_reais_tem_saida_fixada(captura):
     quer fixar.
     """
     esperado = json.loads(_ESPERADO.read_text(encoding="utf-8"))[captura]
-    obtido = _resumir(cjpg_parse_single(_SAMPLES / captura))
+    obtido = _resumir(limpar_textos(cjpg_parse_single(_SAMPLES / captura)))
 
     assert obtido["colunas"] == esperado["colunas"]
     assert len(obtido["linhas"]) == len(esperado["linhas"])

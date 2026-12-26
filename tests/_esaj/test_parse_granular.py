@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.common.texto import normalizar_texto
+from juscraper.core.base import _tabela_normalizada
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj import parse as esaj_parse
@@ -27,9 +28,14 @@ from juscraper.courts._esaj.parse import (
     cjsg_n_itens,
     cjsg_n_results,
     cjsg_parse_manager,
-    cjsg_parse_single_page,
 )
 from tests._helpers import caminho_do_sample, com_nota, falhar_leitura_em, ler_html, load_sample, trocar
+
+
+def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
+    """A página lida pelo parser e limpa como na fachada do raspador ("Texto na saída" do CONTRIBUTING)."""
+    return _tabela_normalizada(esaj_parse.cjsg_parse_single_page(path))
+
 
 ESAJ_COLUMNS = (
     "processo",
@@ -758,7 +764,11 @@ class TestLabeledValue:
         linha = css_first(parse_html(html), "tr")
         assert linha is not None
 
-        assert _extract_labeled_value(linha, "Comarca:") == ("comarca", "Rio Branco")
+        lido = _extract_labeled_value(linha, "Comarca:")
+
+        assert lido is not None
+        assert lido[0] == "comarca"
+        assert normalizar_texto(lido[1]) == "Rio Branco"
 
 
 class TestNormalizeKey:

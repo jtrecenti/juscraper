@@ -1,9 +1,11 @@
 """Integration tests for the TJPB scraper."""
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from juscraper.courts.tjpb.acordao import campo_do_registro, url_do_documento
 from juscraper.courts.tjpb.client import TJPBScraper
 from juscraper.courts.tjpb.download import _RESPOSTA
 from tests._cjsg_integracao import TERMO, CJSGComum
@@ -56,6 +58,27 @@ class TestCJSGTJPB(CJSGComum):
         """``decisoes=True`` traz só as decisões monocráticas (140 de 744 em "dano moral", 17/12/2026)."""
         com = scraper.cjsg_download(TERMO, paginas=1, decisoes=True)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+
+    def test_data_que_o_filtro_usa(self, scraper: TJPBScraper) -> None:
+        """Com termo, o portal filtra por ``dt_ementa``; sem termo, por outra data (``dt_teor``), em 25/12/2026."""
+        janela = {"data_julgamento_inicio": "2025-08-01", "data_julgamento_fim": "2025-08-31"}
+
+        def na_janela(termo: str) -> pd.Series:
+            datas = scraper.cjsg_parse(scraper.cjsg_download(termo, paginas=1, decisoes=True, **janela))
+            assert len(datas) == 10
+            return pd.to_datetime(datas["data_julgamento"]).between("2025-08-01", "2025-08-31")
+
+        assert na_janela(TERMO).all()
+        assert not na_janela("").all()
+
+    def test_busca_sem_termo_traz_a_data_do_documento(self, scraper: TJPBScraper) -> None:
+        """Dois dias com 20 monocráticas (9 e 11 em 25/12/2026), uma janela por dia; o registro confirma a data."""
+        df = scraper.cjsg("", decisoes=True, data_julgamento_inicio="2025-08-16", data_julgamento_fim="2025-08-17")
+        assert set(df["data_documento"]) == {date(2025, 8, 16), date(2025, 8, 17)}
+        linha = df.iloc[0]
+        url = url_do_documento(linha["id_documento"])
+        resposta = scraper._request_with_retry("GET", url)  # noqa: SLF001 - o método público só dá o HTML
+        assert campo_do_registro(resposta, linha["id_documento"], "dt_teor") == f"{linha['data_documento']:%d/%m/%Y}"
 
     def test_baixar_acordaos(self, scraper: TJPBScraper, tmp_path: Path) -> None:
         """O inteiro teor de um acórdão da busca e o de uma monocrática, da busca com ``decisoes``."""

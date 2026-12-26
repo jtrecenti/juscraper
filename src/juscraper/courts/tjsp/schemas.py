@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 from ...common.cnj import clean_cnj
 from ...schemas import SaidaAberta
 from ...schemas.cjsg import exigir_algum_criterio
-from ...schemas.lote import AcordaoBaixadoMixin
+from ...schemas.lote import OutputBaixarAcordaosBase
 from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
     InputCJPGEsaj,
@@ -160,7 +160,7 @@ class OutputCJSGTJSP(OutputCJSGEsajBase, OutputCJSGEprocTJSP):
     fonte: Literal["esaj", "eproc"] = "esaj"
 
 
-class OutputBaixarAcordaosTJSP(AcordaoBaixadoMixin, OutputCJSGTJSP):
+class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
     """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`."""
 
 

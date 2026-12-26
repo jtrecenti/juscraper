@@ -27,6 +27,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from tests._contrato_paginas_explicitas import (
+    ARGUMENTOS,
     BUSCAS,
     MODULOS_COM_TETO,
     PORTAIS,
@@ -56,7 +57,7 @@ def test_repetida_e_alem_do_total_sem_pedido(tribunal, mocker, caplog):
     registrar()
 
     with caplog.at_level(logging.WARNING, logger=f"juscraper.{tribunal}"):
-        brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[3, 2, 3, alem])
+        brutos = jus.scraper(tribunal).cjsg_download("dano moral", **ARGUMENTOS[tribunal], paginas=[3, 2, 3, alem])
 
     assert _paginas_pedidas(tribunal) == [2, 3]
     assert len(brutos) == 2
@@ -71,7 +72,7 @@ def test_so_paginas_alem_do_total_pede_so_a_menor(tribunal, mocker):
     registrar, _, alem = PORTAIS[tribunal]
     registrar()
 
-    brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[alem, alem + 1])
+    brutos = jus.scraper(tribunal).cjsg_download("dano moral", **ARGUMENTOS[tribunal], paginas=[alem, alem + 1])
 
     assert _paginas_pedidas(tribunal) == [alem]
     assert brutos == []
@@ -87,7 +88,7 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
     corpos = {2: pagina_2, 4: corpo_da_pagina(outra, 4), 5: corpo_da_pagina(outra, 5)}
     registrar_busca(tribunal, corpo_de=corpos.__getitem__)
 
-    brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[5, 2, 4])
+    brutos = jus.scraper(tribunal).cjsg_download("dano moral", **ARGUMENTOS[tribunal], paginas=[5, 2, 4])
 
     esperado = [corpos[5], pagina_2, corpos[4]]
     assert _paginas_pedidas(tribunal) == [2, 5, 4]
@@ -131,12 +132,12 @@ def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribun
     scraper = jus.scraper(tribunal)
 
     with pytest.raises(ColetaParcialError, match=rf"^{tribunal.upper()}: a página 3 falhou") as erro:
-        getattr(scraper, metodo)("dano moral", paginas=[2, 3, 4])
+        getattr(scraper, metodo)("dano moral", **ARGUMENTOS[tribunal], paginas=[2, 3, 4])
 
     assert erro.value.__cause__ is not None
     assert erro.value.falhas == [(None, None, erro.value.__cause__)]
     assert "faltam as páginas [3, 4]" in str(erro.value)
-    so_a_2 = scraper.cjsg("dano moral", paginas=[2])
+    so_a_2 = scraper.cjsg("dano moral", **ARGUMENTOS[tribunal], paginas=[2])
     assert not so_a_2.empty
     pd.testing.assert_frame_equal(erro.value.resultado, so_a_2)
 
@@ -154,12 +155,13 @@ def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum
     scraper = jus.scraper(tribunal)
 
     with pytest.raises(ColetaParcialError, match=rf"^{tribunal.upper()}: a página 3 falhou") as erro:
-        scraper.cjsg_download("dano moral")
+        scraper.cjsg_download("dano moral", **ARGUMENTOS[tribunal])
 
     assert erro.value.falhas == [(None, None, erro.value.__cause__)]
     assert "faltam as páginas range(3, " in str(erro.value)
     assert "que podem ser pedidas de novo com paginas=." in str(erro.value)
-    pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1, 2]))
+    as_duas = scraper.cjsg("dano moral", **ARGUMENTOS[tribunal], paginas=[1, 2])
+    pd.testing.assert_frame_equal(erro.value.resultado, as_duas)
 
 
 # O total de 3 páginas, abaixo do teto, sem baixar as dezenas de páginas do sample.
@@ -195,11 +197,11 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribuna
     mocker.patch("time.sleep")
     _registrar_tres_paginas(tribunal)
     scraper = jus.scraper(tribunal)
-    scraper.cjsg_download("dano moral", auto_chunk=False, retomada=tmp_path / "sem")
+    scraper.cjsg_download("dano moral", **ARGUMENTOS[tribunal], auto_chunk=False, retomada=tmp_path / "sem")
     sem_auto_chunk = _paginas_pedidas(tribunal)
     responses.calls.reset()
 
-    scraper.cjsg_download("dano moral", retomada=tmp_path / "com")
+    scraper.cjsg_download("dano moral", **ARGUMENTOS[tribunal], retomada=tmp_path / "com")
 
     assert _paginas_pedidas(tribunal) == sem_auto_chunk
     unidades, divisao = pasta_da_retomada(tmp_path / "com")
@@ -220,7 +222,7 @@ def test_tjes_cjpg_segue_o_mesmo_contrato(mocker, caplog):
     )
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjes"):
-        brutos = jus.scraper("tjes").cjpg_download("dano moral", paginas=[3, 2, 3, 10**6])
+        brutos = jus.scraper("tjes").cjpg_download("dano moral", paginas=[3, 2, 3, 10**6], **ARGUMENTOS["tjes"])
 
     assert _paginas_pedidas("tjes") == [2, 3]
     assert len(brutos) == 2
@@ -233,7 +235,7 @@ def test_tjes_cjpg_segue_o_mesmo_contrato(mocker, caplog):
 def test_pagina_alem_do_teto_levanta_sem_pedido(tribunal, paginas):
     """TJBA, TJPB e TJRO respondem com erro além dos 10.000 resultados; a página não chega a ser pedida."""
     with pytest.raises(ValueError, match=r"só entrega as 1000 primeiras páginas"):
-        jus.scraper(tribunal).cjsg_download("dano moral", paginas=paginas)
+        jus.scraper(tribunal).cjsg_download("dano moral", **ARGUMENTOS[tribunal], paginas=paginas)
 
     assert len(responses.calls) == 0
 
@@ -251,7 +253,9 @@ def test_todas_as_paginas_param_no_teto_com_aviso(tribunal, mocker):
     registrar_busca(tribunal)
 
     with pytest.warns(UserWarning, match=r"só entrega as 3 primeiras"):
-        brutos = jus.scraper(tribunal).cjsg_download("dano moral", **SEM_DIVISAO_POR_DATA.get(tribunal, {}))
+        brutos = jus.scraper(tribunal).cjsg_download(
+            "dano moral", **ARGUMENTOS[tribunal], **SEM_DIVISAO_POR_DATA.get(tribunal, {})
+        )
 
     assert _paginas_pedidas(tribunal) == [1, 2, 3]
     assert len(brutos) == 3
@@ -263,7 +267,7 @@ def test_ultima_pagina_do_teto_e_pedida(tribunal, mocker):
     mocker.patch("time.sleep")
     registrar_busca(tribunal)
 
-    brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[1000])
+    brutos = jus.scraper(tribunal).cjsg_download("dano moral", **ARGUMENTOS[tribunal], paginas=[1000])
 
     assert _paginas_pedidas(tribunal) == [1000]
     assert len(brutos) == 1

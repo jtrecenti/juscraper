@@ -83,3 +83,23 @@ def exigir_algum_criterio(rotulo: str, exigencia: str, **criterios: object) -> N
     nomes = ", ".join(criterios)
     alvo = nomes if len(criterios) == 1 else f"ao menos um de: {nomes}"
     raise ValueError(f"{rotulo}: informe {alvo}. {exigencia}")
+
+
+def exigir_alguma_ligada(devolveria: str, **opcoes: bool) -> None:
+    """Recusa, antes da requisição, a busca com todas as ``opcoes`` em ``False``, que o portal ignora juntas.
+
+    Para as caixas que se somam (acórdãos e monocráticas, 2º grau e turmas recursais) no portal que, com todas
+    desmarcadas, responde como se todas estivessem marcadas. Chamada no ``model_validator`` do schema.
+
+    Args:
+        devolveria: O que o portal traria, para a mensagem.
+        **opcoes: As opções do grupo, pelo nome do parâmetro público, com o valor recebido.
+
+    Raises:
+        ValueError: Nenhuma das ``opcoes`` está ligada.
+    """
+    if not any(opcoes.values()):
+        raise ValueError(
+            f"{' e '.join(opcoes)} não podem ser False ao mesmo tempo: o portal ignoraria as opções e devolveria "
+            f"{devolveria}."
+        )

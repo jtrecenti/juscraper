@@ -51,7 +51,8 @@ TIPOS_DECISAO_DO_PORTAL = ("Acórdão", "Resolução", "Decisão sem resolução
 
 # O maior tamanho de página que o formulário oferece. A API aceitou 5.000 em
 # 22/12/2026, mas cada decisão traz ementa e decisão inteiras (uns 20 KB), e a
-# página de 5.000 levou 60 s e 69 MB.
+# página de 5.000 levou 60 s e 69 MB. A de 250, o padrão, veio em 2,5 s, com
+# 2,5 MB (25/12/2026), e gasta menos tokens do captcha.
 MAX_TAMANHO_PAGINA = 250
 
 
@@ -93,7 +94,7 @@ class InputCJSGTSE(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retomad
         "caixa \"Incluir inteiro teor\" do portal; ``None`` usa o padrão.",
     )
     tamanho_pagina: NoneUsaOPadrao[TamanhoPagina] = Field(
-        default=100,
+        default=MAX_TAMANHO_PAGINA,
         le=MAX_TAMANHO_PAGINA,
         description="Cada página pede um token do captcha; ``None`` usa o padrão.",
     )

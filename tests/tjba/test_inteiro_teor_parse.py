@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from juscraper.common.texto import html_para_texto
+from juscraper.core.tabelas import limpar_textos
 from juscraper.courts.tjba.parse import cjsg_parse
 from tests._helpers import load_sample
 from tests.tjba._acordao_contract import HASH_PJE, HASH_PROJUDI, documento
@@ -46,7 +47,7 @@ def test_saj_troca_os_controles_c1_pelos_caracteres_do_windows_1252():
 
 
 def test_ementa_do_saj_sai_com_o_travessao_no_lugar_do_controle_c1():
-    ementa = cjsg_parse([_busca("saj")])["ementa"].iloc[0]
+    ementa = limpar_textos(cjsg_parse([_busca("saj")]))["ementa"].iloc[0]
 
     assert "I – Descabe o acolhimento" in ementa
     assert "\x96" not in ementa

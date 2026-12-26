@@ -17,11 +17,10 @@ import re
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 
 logger = logging.getLogger("juscraper.tjrj")
 
@@ -53,13 +52,11 @@ class DocumentoInexistenteError(InteiroTeorIndisponivelError):
 
 def arq_ged_da_linha(valor: object) -> str:
     """O ``arq_ged`` da busca, conferido; levanta :class:`ArqGedInvalidoError` fora da forma ou vazio."""
-    texto = texto_da_celula(valor)
-    if texto is None or not _ARQ_GED.fullmatch(texto):
-        raise ArqGedInvalidoError(
-            f"TJRJ: arq_ged {valor!r} fora da forma do portal (48 dígitos hexadecimais). A coluna vem vazia quando "
-            "o processo está em segredo de justiça ou o portal não tem o documento."
-        )
-    return texto
+    erro = ArqGedInvalidoError(
+        f"TJRJ: arq_ged {valor!r} fora da forma do portal (48 dígitos hexadecimais). A coluna vem vazia quando "
+        "o processo está em segredo de justiça ou o portal não tem o documento."
+    )
+    return codigo_da_celula(valor, _ARQ_GED.fullmatch, erro)
 
 
 def conteudo_do_pdf(resposta: requests.Response, arq_ged: str) -> bytes:

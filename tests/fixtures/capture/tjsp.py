@@ -46,6 +46,7 @@ from juscraper.courts._esaj.processo import busca_sem_informacoes, paginas_movim
 # Chrome: o eSAJ responde diferente a UAs que não são de navegador, e os matchers de payload
 # dos contratos dependem disso.
 from juscraper.courts.tjsp.client import HEADERS_DE_CHROME as TJSP_CHROME_HEADERS
+from juscraper.courts.tjsp.eproc.acordao import URL_DO_DOCUMENTO as EPROC_URL_DO_DOCUMENTO
 from juscraper.courts.tjsp.eproc.busca import (
     INTERVALO_MINIMO_DO_EPROC,
     ORIGEM_COLEGIO_RECURSAL,
@@ -1027,6 +1028,30 @@ def capture_eproc_texto_completo() -> None:
         logger.info("[tjsp] %s salvo", destino.name)
 
 
+# O inteiro teor em HTML de um acórdão de cada origem, pelo ``id_jurisprudencia``, e a página de erro, que é a
+# resposta ao id que o portal não conhece. Escolhidos à mão em 25/12/2026: o do 2º grau é entre empresas. O portal
+# oculta os nomes das pessoas físicas, mas não o endereço nem o número de outros processos delas: ao trocar um, leia
+# o sample inteiro antes de commitar.
+EPROC_DOCUMENTOS = {
+    "acordao": "611797019274600030661166890086",
+    "colegio_recursal": "611796411063894319447375287437",
+    "erro": "1" * 30,
+}
+
+
+def capture_eproc_documentos() -> None:
+    """Grava ``eproc_documento_<nome>.html``: os inteiros teores de :data:`EPROC_DOCUMENTOS`, sem corte."""
+    sessao = build_session(headers={"User-Agent": USER_AGENT_DO_JUSCRAPER})
+    for nome, id_jurisprudencia in EPROC_DOCUMENTOS.items():
+        time.sleep(INTERVALO_MINIMO_DO_EPROC)
+        resposta = sessao.get(f"{EPROC_URL_DO_DOCUMENTO}{id_jurisprudencia}", timeout=180)
+        resposta.raise_for_status()
+        # O extrator lê "NEOENERGIA ELEKTRO", uma empresa, como nome de pessoa.
+        with lote_pseudonimizado(ignorar=("ELEKTRO",)):
+            dump(samples_dir_for("tjsp", "cjsg") / f"eproc_documento_{nome}.html", resposta.content)
+        logger.info("[tjsp] eproc_documento_%s.html salvo", nome)
+
+
 # ---------- orchestrator -------------------------------------------------
 
 def main() -> None:
@@ -1040,6 +1065,7 @@ def main() -> None:
             "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
             "cpopg_partes_criminais", "cpopg_secoes", "cpopg_movimentacao_1899",
             "cposg_html", "cposg_vinculos", "acordao", "documentos", "arvores", "eproc", "eproc_texto_completo",
+            "eproc_documentos",
         ],
         help="Flows to skip",
     )
@@ -1061,6 +1087,7 @@ def main() -> None:
         ("arvores", capture_arvores),
         ("eproc", capture_eproc),
         ("eproc_texto_completo", capture_eproc_texto_completo),
+        ("eproc_documentos", capture_eproc_documentos),
     ]
     for name, fn in flows:
         if name in args.skip:

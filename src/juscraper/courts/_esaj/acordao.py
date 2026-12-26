@@ -49,7 +49,7 @@ import pandas as pd
 import requests
 
 from ...common.caminhos import safe_path_component
-from ...common.celula import celula_vazia, texto_da_celula
+from ...common.celula import celula_vazia
 from ...common.cnj import clean_cnj, format_cnj
 from ...common.datas import ler_data_br, ler_data_usuario
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
@@ -63,7 +63,7 @@ from ...core.failures import (
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.html import HtmlElement, css_first, element_text
-from ...utils.lote import DownloadEmLote
+from ...utils.lote import DownloadEmLote, codigo_da_celula
 from .base import EsajSearchScraper
 from .escolha_da_decisao import TIPOS_DECISAO, DecisaoDaLinha, por_que_nao_e_o_acordao
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
@@ -245,10 +245,8 @@ def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem:
     Raises:
         EntradaInvalidaError: Valor vazio, ``bool`` ou fora de ``formato``.
     """
-    texto = texto_da_celula(valor)
-    if texto is None or not formato.fullmatch(texto):
-        raise EntradaInvalidaError(f"{campo} inválido: {valor!r}. Use o valor da coluna {campo} do {origem}.")
-    return texto
+    erro = EntradaInvalidaError(f"{campo} inválido: {valor!r}. Use o valor da coluna {campo} do {origem}.")
+    return codigo_da_celula(valor, formato.fullmatch, erro)
 
 
 def _como_data(valor: object, campo: str) -> date:
