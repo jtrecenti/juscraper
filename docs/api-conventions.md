@@ -242,8 +242,8 @@ números de processo a consultar, que têm regra própria:
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, as
-categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
+TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, a sigla
+da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -2488,6 +2488,11 @@ res = tjsp.cpopg(cnjs)
 falhas = res["basicos"].query("motivo_falha.notna()")
 ```
 
+No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
+`nao_encontrado` é o processo que a consulta pública não devolve: o que não
+existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
+grau. O portal não diz qual dos casos é.
+
 No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha), e `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
@@ -2766,8 +2771,8 @@ aviso.
     14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões;
     `relevancia` perdeu 1 em duas de três.
   - Uma coleta completa (`paginas=None`) tira as linhas repetidas (`hash`,
-    `processo`, `data_publicacao` e `orgao_julgador_id` identificam uma
-    decisão) e pede de novo as páginas de cada janela, até quatro passadas
+    `processo`, `data_publicacao`, `orgao_julgador_id` e o texto identificam
+    uma decisão) e pede de novo as páginas de cada janela, até quatro passadas
     a mais, até as decisões distintas e as cópias da mesma página somarem o
     total da janela. Duas passadas seguidas sem nada novo param o processo, e
     um `DecisoesNaoServidasWarning` diz quantos resultados do total ficaram
@@ -2782,8 +2787,11 @@ aviso.
   25 vezes menos pedidos ao portal. A página pesa mais: em "dano moral", a
   busca de texto mais pesado, 250 decisões são 11 MB e levaram 23 segundos
   (25/12/2026); 1.000 são 44 MB e passam de 60 segundos. Para ver só uma
-  amostra, use `tamanho_pagina=10` com `paginas=1`. A pasta de `retomada`
-  começada com o padrão antigo pede `tamanho_pagina=10` para continuar.
+  amostra, use `tamanho_pagina=10` com `paginas=1`.
+- **A pasta de `retomada` começada na 0.7.0 não continua.** O modo de
+  reconhecer a decisão repetida mudou, e a pasta é recusada com
+  `PastaRecusadaError`. Recomece numa pasta nova; o que a antiga guarda ainda
+  se lê com `tjba.cjsg_parse("pasta")`.
 - **O total do portal conta decisões em dobro.** De 2015 a 2023, o portal
   guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
   14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
@@ -2802,9 +2810,10 @@ aviso.
 
   - Limite conhecido: na tabela lida de uma pasta de `retomada`, o aviso não
     separa as cópias, porque a pasta não guarda a página de cada linha.
-  - Limite conhecido: duas decisões do mesmo processo, dia e órgão podem ter o
-    mesmo `hash` e textos diferentes (um caso achado, no SAJ, em 15/03/2016).
-    A coleta completa fica com a primeira, sem aviso; com `paginas=`, vêm as duas.
+  - Duas decisões do mesmo processo, dia e órgão podem ter o mesmo `hash` e
+    textos diferentes (um caso achado, no SAJ, em 15/03/2016). A coleta
+    completa traz as duas. Para tirar as repetidas por conta própria, compare
+    também `ementa` e `inteiro_teor`.
   - Mais em [Condutas dos sistemas](condutas-dos-sistemas.md).
 
 ### STF `listar_decisoes`

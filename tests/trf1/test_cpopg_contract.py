@@ -90,7 +90,7 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
 
 @responses.activate
 def test_cpopg_lote_com_processo_ausente() -> None:
-    """CNJ que a busca não acha vira linha só com ``id_cnj``, sem motivo, e o lote segue."""
+    """CNJ que a busca não acha vira linha só com ``id_cnj`` e ``nao_encontrado``, e o lote segue."""
     _registrar("normal")
     responses.add(
         responses.GET,
@@ -99,10 +99,11 @@ def test_cpopg_lote_com_processo_ausente() -> None:
         match=[matchers.query_param_matcher({"page": "0", "numeroProcesso": "0000000-00.2099.4.01.0000"})],
     )
 
-    df = jus.scraper("trf1", sleep_time=0).cpopg([CNJ_SEM_RESULTADO, CNJ_NORMAL])
+    with pytest.warns(UserWarning, match=rf"^TRF1Scraper\.cpopg: .*{CNJ_SEM_RESULTADO}: nao_encontrado"):
+        df = jus.scraper("trf1", sleep_time=0).cpopg([CNJ_SEM_RESULTADO, CNJ_NORMAL])
 
     assert list(df["id_cnj"]) == [CNJ_SEM_RESULTADO, CNJ_NORMAL]
-    assert list(df["motivo_falha"]) == [None, None]
+    assert list(df["motivo_falha"]) == ["nao_encontrado", None]
     assert pd.isna(df.iloc[0]["processo"])
     assert df.iloc[1]["processo"] == "1008828-35.2021.4.01.3502"
     assert len(df.iloc[1]["movimentacoes"]) == 106
@@ -113,7 +114,8 @@ def test_cpopg_lote_sem_processo_lido_mantem_colunas_do_detalhe() -> None:
     """Sem nenhum CNJ lido, o DataFrame ainda traz as colunas do detalhe, vazias (#442)."""
     responses.add(responses.GET, busca_url(API_URL_1G), json=_carregar("sem_resultado_busca.json"))
 
-    df = jus.scraper("trf1", sleep_time=0).cpopg(CNJ_SEM_RESULTADO)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        df = jus.scraper("trf1", sleep_time=0).cpopg(CNJ_SEM_RESULTADO)
 
     assert list(df.columns) == ["id_cnj", *COLUNAS_DETALHE, "motivo_falha"]
     assert df.iloc[0][list(COLUNAS_DETALHE)].isna().all()

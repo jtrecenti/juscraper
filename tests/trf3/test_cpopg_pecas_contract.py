@@ -179,7 +179,9 @@ def test_cpopg_download_pecas_pula_peca_com_erro(tmp_path) -> None:
 def test_cpopg_download_pecas_processo_ausente(tmp_path) -> None:
     """CNJ sem resultado ganha ``pecas`` vazia."""
     registrar_busca(BASE_URL_1G, "cpopg", "sem_resultado", "0000000-00.2099.4.03.0000")
-    df = jus.scraper("trf3", sleep_time=0).cpopg("00000000020994030000", download_pecas=True, diretorio=str(tmp_path))
+    trf3 = jus.scraper("trf3", sleep_time=0)
+    with pytest.warns(UserWarning, match="00000000020994030000: nao_encontrado"):
+        df = trf3.cpopg("00000000020994030000", download_pecas=True, diretorio=str(tmp_path))
 
     assert df.iloc[0]["pecas"] == []
     assert df.iloc[0]["pecas_falhas"] == []

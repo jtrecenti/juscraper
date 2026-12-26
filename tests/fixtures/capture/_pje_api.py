@@ -83,7 +83,7 @@ def capturar_endpoint(
             cenário sem resultado.
     """
     dest.mkdir(parents=True, exist_ok=True)
-    for antigo in dest.glob("*.json"):
+    for antigo in dest.glob("*.json*"):
         antigo.unlink()
     tag = f"[{app.tribunal.lower()}] {dest.name}"
     brutos: dict[str, Any] = {}

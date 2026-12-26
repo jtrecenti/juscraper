@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from juscraper.courts.tse.download import extrair_pdf
+from tests._samples import ler_sample, samples_em
 from tests._tooling import exigir_sem_sobra
 from tests.fixtures.capture._pseudonimizar import (
     FAMILIAS,
@@ -48,7 +49,7 @@ from tests.fixtures.capture._pseudonimizar import (
 )
 
 TESTS = Path(__file__).parent
-SAMPLES = sorted(caminho for caminho in TESTS.glob("*/samples/**/*") if caminho.is_file())
+SAMPLES = samples_em(TESTS, "*/samples/**/*")
 COBERTOS = [caminho for caminho in SAMPLES if familias_de(caminho)]
 PDFS = [caminho for caminho in SAMPLES if pdf_de_processo(caminho)]
 SOLTOS = [caminho for caminho in SAMPLES if not familias_de(caminho) and not pdf_de_processo(caminho)]
@@ -108,17 +109,18 @@ def test_cada_padrao_sem_pessoas_guarda_algum_sample() -> None:
 
 @pytest.mark.parametrize("caminho", COBERTOS, ids=_id)
 def test_sample_das_familias_esta_pseudonimizado(caminho: Path) -> None:
-    conteudo = caminho.read_bytes()
+    conteudo = ler_sample(caminho)
     # Passar de novo pelo helper não muda nada (o lote reprova o nome real que o extrator acha).
     assert pseudonimizar_lote({caminho: conteudo})[caminho] == conteudo, (
         f"rode: python -m tests.fixtures.capture._pseudonimizar {_id(caminho)}"
+        " (se ele estiver com gzip, abra antes: python -m tests._samples --abrir)"
     )
 
 
 def test_nenhum_sample_traz_cpf_completo() -> None:
     com_cpf = set()
     for caminho in SAMPLES:
-        conteudo = caminho.read_bytes()
+        conteudo = ler_sample(caminho)
         if _TEM_CPF_COMPLETO.search(conteudo) is None:
             continue
         cpfs = {cpf for cpf in CPF_COMPLETO.findall(conteudo) if set(cpf) - set(b"09.-")}
@@ -129,7 +131,7 @@ def test_nenhum_sample_traz_cpf_completo() -> None:
 
 @pytest.mark.parametrize("caminho", PDFS, ids=_id)
 def test_pdf_de_processo_e_o_ficticio(caminho: Path) -> None:
-    conteudo = caminho.read_bytes()
+    conteudo = ler_sample(caminho)
     assert MARCA_DO_PDF_FICTICIO in conteudo
     # O inteiro teor do TSE vem dentro de um envelope multipart.
     assert extrair_pdf(conteudo) is not None
@@ -169,7 +171,7 @@ PROTEGIDOS = ("Parte Ficticia 1", "Advogado Ficticio 1", '"nome": "[REDIGIDO]"',
 def _sample_com_ficticio(familia) -> tuple[Path, bytes, str]:
     for caminho in COBERTOS:
         if familia.cobre(caminho):
-            conteudo = caminho.read_bytes()
+            conteudo = ler_sample(caminho)
             for ficticio in PROTEGIDOS:
                 if ficticio.encode() in conteudo:
                     return caminho, conteudo, ficticio
@@ -190,7 +192,7 @@ def test_nome_real_de_volta_reprova(familia) -> None:
 def test_nome_real_escondido_em_base64_reprova() -> None:
     """A guarda lê o HTML em Base64 das strings do JSON: o nome real que volta a ele também reprova."""
     caminho = TESTS / "tjrs" / "samples" / "cjsg" / "inteiro_teor_completo_acordao_eproc.json"
-    separado = separar_base64(caminho, ler(caminho.read_bytes())[0])
+    separado = separar_base64(caminho, ler(ler_sample(caminho))[0])
     assert any(PROTEGIDOS[1] in embutido.texto for embutido in separado.embutidos)
     mutado = separado.juntar(
         embutido.recodificado(embutido.texto.replace(PROTEGIDOS[1], NOME_REAL)) for embutido in separado.embutidos

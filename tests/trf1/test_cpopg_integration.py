@@ -42,11 +42,12 @@ def test_cpopg_traz_processo_com_todas_as_movimentacoes() -> None:
 def test_cpopg_processo_ausente_vira_linha_so_com_id_cnj() -> None:
     """CNJ que a consulta pública não acha sai com ``id_cnj`` e ``motivo_falha`` ``None``."""
     missing_cnj = "00000000019994010000"
-    df = jus.scraper("trf1", sleep_time=0.5).cpopg(missing_cnj)
+    with pytest.warns(UserWarning, match=f"{missing_cnj}: nao_encontrado"):
+        df = jus.scraper("trf1", sleep_time=0.5).cpopg(missing_cnj)
     row = df.iloc[0]
     assert row["id_cnj"] == missing_cnj
     assert pd.isna(row["processo"])
-    assert row["motivo_falha"] is None
+    assert row["motivo_falha"] == "nao_encontrado"
 
 
 @pytest.mark.integration

@@ -23,6 +23,7 @@ from juscraper.common.celula import rotulo_da_celula
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
+    MOTIVO_NAO_ENCONTRADO,
     MOTIVOS_DEFINITIVOS,
     MOTIVOS_QUE_ENCERRAM,
     capturar_falha_do_item,
@@ -51,11 +52,12 @@ def consultar_processo(
 ) -> tuple[_Bruto | None, str | None]:
     """``(bruto, motivo)`` da busca de um CNJ, com a falha no motivo em vez de exceção.
 
-    O motivo é o de :func:`~juscraper.core.failures.motivo_do_item`. ``bruto``
-    ``None`` sem motivo é processo que a fonte não devolveu.
+    O motivo é o de :func:`~juscraper.core.failures.motivo_do_item`. O
+    processo que a fonte não devolveu (``buscar`` deu ``None``) sai ``nao_encontrado``.
     """
     with capturar_falha_do_item() as falha:
-        return buscar(cnj), None
+        bruto = buscar(cnj)
+        return bruto, MOTIVO_NAO_ENCONTRADO if bruto is None else None
     logger.warning("%s: erro ao consultar %s: %s", tribunal, cnj, falha.exc)
     return None, falha.motivo
 
