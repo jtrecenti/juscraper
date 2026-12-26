@@ -237,6 +237,14 @@ O eSAJ aceita até 1 ano entre `data_julgamento_inicio` e
 maior é dividido em janelas; com `count_only=True`, o total é a soma
 das janelas, com as decisões repetidas.
 
+A busca sem resultados é repetida depois de 10 s, porque o portal às
+vezes responde zero a uma busca que tem decisões. O zero falso medido
+demora cerca de 30 s: enquanto a resposta vem demorada, a busca é
+repetida outras vezes, com pausas que somam até 190 s, em cada ano da
+busca dividida. Um
+`BuscaVaziaRepetidaWarning`
+avisa no começo, e `tentativas_no_zero` muda o número de consultas.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo livre buscado na decisão. Vazio, a busca vai só
     pelos filtros (ex.: as decisões de uma vara num intervalo de
@@ -927,7 +935,7 @@ Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_gr
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc89cd94e00>
+  - **func** = <function \_ja_convertida at 0x7ff4c9794e00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -935,7 +943,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc89cd94e00>
+  - **func** = <function \_ja_convertida at 0x7ff4c9794e00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -963,7 +971,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc89cd94e00>
+  - **func** = <function \_ja_convertida at 0x7ff4c9794e00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -971,7 +979,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc89cd94e00>
+  - **func** = <function \_ja_convertida at 0x7ff4c9794e00>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -1004,7 +1012,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fc89cdf0900>
+  - **item** = <function \_sem_celula_vazia at 0x7ff4c97f0900>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -1042,6 +1050,13 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 * **Tipo de retorno:**
   None
 
+#### primeira_busca_vazia()
+
+`True` só na primeira vez em cada chamada pública, com uma janela ou várias.
+
+* **Tipo de retorno:**
+  [bool](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
 #### *field* classe *: IdFiltro* *= None*
@@ -1049,7 +1064,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fc89cd94900>
+  - **func** = <function \_coerce_id_filtro at 0x7ff4c9794900>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -1057,7 +1072,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fc89cd94900>
+  - **func** = <function \_coerce_id_filtro at 0x7ff4c9794900>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -1065,7 +1080,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fc89cd94900>
+  - **func** = <function \_coerce_id_filtro at 0x7ff4c9794900>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -1073,7 +1088,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fc89cd94900>
+  - **func** = <function \_coerce_id_filtro at 0x7ff4c9794900>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -1088,9 +1103,9 @@ O portal embaralha as decisões entre as páginas, e uma passada pode perder alg
   - **ge** = 1
   - **le** = 10
 
-#### *field* tentativas_no_zero *: Annotated[int, Field(ge=1, le=10, exclude=True, description=f'Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes ({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g} s, depois {PAUSA_DO_ZERO:g}, {2 \* PAUSA_DO_ZERO:g}, {3 \* PAUSA_DO_ZERO:g} s); se o último zero demora {ZERO_DEMORADO:g} s ou mais (o tempo estourado do portal), emite \`\`UserWarning\`\`. \`\`1\`\` desliga a confirmação do zero.')]* *= 5*
+#### *field* tentativas_no_zero *: Annotated[int, Field(ge=1, le=10, exclude=True, description=f'Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda confirma o zero; as seguintes só saem enquanto ele demora {ZERO_DEMORADO:g} s ou mais, com pausas crescentes ({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g} s, depois {PAUSA_DO_ZERO:g}, {2 \* PAUSA_DO_ZERO:g}, {3 \* PAUSA_DO_ZERO:g} s), depois de um aviso (\`\`BuscaVaziaRepetidaWarning\`\`); se o último zero ainda é demorado (o tempo estourado do portal), emite \`\`UserWarning\`\`. \`\`1\`\` desliga a confirmação do zero.')]* *= 5*
 
-Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
+Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda confirma o zero; as seguintes só saem enquanto ele demora 25 s ou mais, com pausas crescentes (10 s, depois 30, 60, 90 s), depois de um aviso (`BuscaVaziaRepetidaWarning`); se o último zero ainda é demorado (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
 
 * **Constraints:**
   - **ge** = 1

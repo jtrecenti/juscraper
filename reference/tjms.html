@@ -748,6 +748,13 @@ diz quantas.</p>
 <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>. Com <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code> (o default), o intervalo
 maior é dividido em janelas; com <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>, o total é a soma
 das janelas, com as decisões repetidas.</p>
+<p>A busca sem resultados é repetida depois de 10 s, porque o portal às
+vezes responde zero a uma busca que tem decisões. O zero falso medido
+demora cerca de 30 s: enquanto a resposta vem demorada, a busca é
+repetida outras vezes, com pausas que somam até 190 s, em cada ano da
+busca dividida. Um
+<code class="xref py py-class docutils literal notranslate"><span class="pre">BuscaVaziaRepetidaWarning</span></code>
+avisa no começo, e <code class="docutils literal notranslate"><span class="pre">tentativas_no_zero</span></code> muda o número de consultas.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1623,7 +1630,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f48056b8fe0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f55a3c8cfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1637,7 +1644,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f48056b8fe0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f55a3c8cfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1681,7 +1688,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f48056b8fe0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f55a3c8cfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1695,7 +1702,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f48056b8fe0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f55a3c8cfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1743,7 +1750,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f48056bbf60&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f55a3c8ff60&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1800,6 +1807,17 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj.primeira_busca_vazia">
+<span class="sig-name descname"><span class="pre">primeira_busca_vazia</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.primeira_busca_vazia" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">True</span></code> só na primeira vez em cada chamada pública, com uma janela ou várias.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)">bool</a></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj.pesquisa">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.pesquisa" title="Link para esta definição">¶</a></dt>
@@ -1812,7 +1830,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f48056b8a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f55a3c8ca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1826,7 +1844,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f48056b8a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f55a3c8ca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1840,7 +1858,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f48056b8a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f55a3c8ca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1854,7 +1872,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f48056b8a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f55a3c8ca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1883,8 +1901,8 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj.tentativas_no_zero">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tentativas_no_zero</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated[int,</span> <span class="pre">Field(ge=1,</span> <span class="pre">le=10,</span> <span class="pre">exclude=True,</span> <span class="pre">description=f'Consultas</span> <span class="pre">à</span> <span class="pre">busca</span> <span class="pre">que</span> <span class="pre">volta</span> <span class="pre">sem</span> <span class="pre">resultados,</span> <span class="pre">contando</span> <span class="pre">a</span> <span class="pre">primeira,</span> <span class="pre">com</span> <span class="pre">pausas</span> <span class="pre">crescentes</span> <span class="pre">({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g}</span> <span class="pre">s,</span> <span class="pre">depois</span> <span class="pre">{PAUSA_DO_ZERO:g},</span> <span class="pre">{2</span> <span class="pre">*</span> <span class="pre">PAUSA_DO_ZERO:g},</span> <span class="pre">{3</span> <span class="pre">*</span> <span class="pre">PAUSA_DO_ZERO:g}</span> <span class="pre">s);</span> <span class="pre">se</span> <span class="pre">o</span> <span class="pre">último</span> <span class="pre">zero</span> <span class="pre">demora</span> <span class="pre">{ZERO_DEMORADO:g}</span> <span class="pre">s</span> <span class="pre">ou</span> <span class="pre">mais</span> <span class="pre">(o</span> <span class="pre">tempo</span> <span class="pre">estourado</span> <span class="pre">do</span> <span class="pre">portal),</span> <span class="pre">emite</span> <span class="pre">``UserWarning``.</span> <span class="pre">``1``</span> <span class="pre">desliga</span> <span class="pre">a</span> <span class="pre">confirmação</span> <span class="pre">do</span> <span class="pre">zero.')]</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.tentativas_no_zero" title="Link para esta definição">¶</a></dt>
-<dd><p>Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. <code class="docutils literal notranslate"><span class="pre">1</span></code> desliga a confirmação do zero.</p>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tentativas_no_zero</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated[int,</span> <span class="pre">Field(ge=1,</span> <span class="pre">le=10,</span> <span class="pre">exclude=True,</span> <span class="pre">description=f'Máximo</span> <span class="pre">de</span> <span class="pre">consultas</span> <span class="pre">à</span> <span class="pre">busca</span> <span class="pre">que</span> <span class="pre">volta</span> <span class="pre">sem</span> <span class="pre">resultados,</span> <span class="pre">contando</span> <span class="pre">a</span> <span class="pre">primeira.</span> <span class="pre">A</span> <span class="pre">segunda</span> <span class="pre">confirma</span> <span class="pre">o</span> <span class="pre">zero;</span> <span class="pre">as</span> <span class="pre">seguintes</span> <span class="pre">só</span> <span class="pre">saem</span> <span class="pre">enquanto</span> <span class="pre">ele</span> <span class="pre">demora</span> <span class="pre">{ZERO_DEMORADO:g}</span> <span class="pre">s</span> <span class="pre">ou</span> <span class="pre">mais,</span> <span class="pre">com</span> <span class="pre">pausas</span> <span class="pre">crescentes</span> <span class="pre">({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g}</span> <span class="pre">s,</span> <span class="pre">depois</span> <span class="pre">{PAUSA_DO_ZERO:g},</span> <span class="pre">{2</span> <span class="pre">*</span> <span class="pre">PAUSA_DO_ZERO:g},</span> <span class="pre">{3</span> <span class="pre">*</span> <span class="pre">PAUSA_DO_ZERO:g}</span> <span class="pre">s),</span> <span class="pre">depois</span> <span class="pre">de</span> <span class="pre">um</span> <span class="pre">aviso</span> <span class="pre">(``BuscaVaziaRepetidaWarning``);</span> <span class="pre">se</span> <span class="pre">o</span> <span class="pre">último</span> <span class="pre">zero</span> <span class="pre">ainda</span> <span class="pre">é</span> <span class="pre">demorado</span> <span class="pre">(o</span> <span class="pre">tempo</span> <span class="pre">estourado</span> <span class="pre">do</span> <span class="pre">portal),</span> <span class="pre">emite</span> <span class="pre">``UserWarning``.</span> <span class="pre">``1``</span> <span class="pre">desliga</span> <span class="pre">a</span> <span class="pre">confirmação</span> <span class="pre">do</span> <span class="pre">zero.')]</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.tentativas_no_zero" title="Link para esta definição">¶</a></dt>
+<dd><p>Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda confirma o zero; as seguintes só saem enquanto ele demora 25 s ou mais, com pausas crescentes (10 s, depois 30, 60, 90 s), depois de um aviso (<code class="docutils literal notranslate"><span class="pre">BuscaVaziaRepetidaWarning</span></code>); se o último zero ainda é demorado (o tempo estourado do portal), emite <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. <code class="docutils literal notranslate"><span class="pre">1</span></code> desliga a confirmação do zero.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -2050,6 +2068,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.primeira_busca_vazia"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.primeira_busca_vazia()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.pesquisa</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.classe"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.classe</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.assunto"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.assunto</span></code></a></li>

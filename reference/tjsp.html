@@ -796,6 +796,13 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <code class="docutils literal notranslate"><span class="pre">EsajCjpgScraper.cjpg</span></code>. O eSAJ aceita até 1 ano entre
 <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>; com
 <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code> (o default), o intervalo maior é dividido em janelas.</p>
+<p>No eSAJ, a busca sem resultados é repetida depois de 10 s, porque o
+portal às vezes responde zero a uma busca que tem decisões. O zero falso
+medido demora cerca de 30 s: enquanto a resposta vem demorada, a busca é
+repetida outras vezes, com pausas que somam até 190 s, em cada ano da
+busca dividida. Um
+<code class="xref py py-class docutils literal notranslate"><span class="pre">BuscaVaziaRepetidaWarning</span></code>
+avisa no começo, e <code class="docutils literal notranslate"><span class="pre">tentativas_no_zero</span></code> muda o número de consultas.</p>
 <p>Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
 no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026. <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code>
@@ -2182,7 +2189,7 @@ vez; o citado nas duas, uma em cada. As falhas saem também num
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f48056bbf60&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f55a3c8ff60&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

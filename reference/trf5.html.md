@@ -238,7 +238,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fc89cdf0900>
+  - **item** = <function \_sem_celula_vazia at 0x7ff4c97f0900>
   - **digitos** = (20,)
   - **na_lista** = False
 

@@ -306,7 +306,7 @@ Filtros de `InputCJPGEsaj`, passados por `**kwargs`.
 * `vara` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 * `id_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem máscara: as decisões de um processo.
 * `max_passadas` (`int`, padrão `3`, de 1 a 10). O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem `paginas`, `retomada` nem `count_only`), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até `max_passadas` vezes contando a primeira, ou até uma passada não trazer nada novo. `1` desliga.
-* `tentativas_no_zero` (`int`, padrão `5`, de 1 a 10). Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
+* `tentativas_no_zero` (`int`, padrão `5`, de 1 a 10). Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda confirma o zero; as seguintes só saem enquanto ele demora 25 s ou mais, com pausas crescentes (10 s, depois 30, 60, 90 s), depois de um aviso (`BuscaVaziaRepetidaWarning`); se o último zero ainda é demorado (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
 
 <a id="inputcjsgtjmt"></a>
 
@@ -535,7 +535,7 @@ Filtros de `InputCJPGTJSP`, passados por `**kwargs`.
 * `tipo_decisao` (`Literal["sentenca", "monocratica"] | None`, padrão `None`). No eproc, `"sentenca"` ou `"monocratica"` (as demais decisões do juiz); `None`, as duas. Só com `fonte="eproc"`.
 * `vara` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 * `max_passadas` (`int`, padrão `3`, de 1 a 10). O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem `paginas`, `retomada` nem `count_only`), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até `max_passadas` vezes contando a primeira, ou até uma passada não trazer nada novo. `1` desliga.
-* `tentativas_no_zero` (`int`, padrão `5`, de 1 a 10). Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
+* `tentativas_no_zero` (`int`, padrão `5`, de 1 a 10). Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda confirma o zero; as seguintes só saem enquanto ele demora 25 s ou mais, com pausas crescentes (10 s, depois 30, 60, 90 s), depois de um aviso (`BuscaVaziaRepetidaWarning`); se o último zero ainda é demorado (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
 
 <a id="inputcjsgtjsp"></a>
 

@@ -286,6 +286,14 @@ Com `fonte="esaj"` (o default), busca no eSAJ, como
 `data_julgamento_inicio` e `data_julgamento_fim`; com
 `auto_chunk` (o default), o intervalo maior é dividido em janelas.
 
+No eSAJ, a busca sem resultados é repetida depois de 10 s, porque o
+portal às vezes responde zero a uma busca que tem decisões. O zero falso
+medido demora cerca de 30 s: enquanto a resposta vem demorada, a busca é
+repetida outras vezes, com pausas que somam até 190 s, em cada ano da
+busca dividida. Um
+`BuscaVaziaRepetidaWarning`
+avisa no começo, e `tentativas_no_zero` muda o número de consultas.
+
 Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
 no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026. `fonte="eproc"`
@@ -1392,7 +1400,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fc89cdf0900>
+  - **item** = <function \_sem_celula_vazia at 0x7ff4c97f0900>
   - **digitos** = (20,)
   - **na_lista** = False
 
