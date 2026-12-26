@@ -407,7 +407,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 qualquer pedido.
         """
         chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
-        return self._baixar_por_fonte(self._busca_cjsg(), chamada, self._cjsg_download)
+        return self._baixar_por_fonte(self._busca_cjsg(), chamada, super().cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -622,7 +622,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 qualquer pedido.
         """
         chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
-        return self._baixar_por_fonte(self._busca_cjpg(), chamada, self._cjpg_download)
+        return self._baixar_por_fonte(self._busca_cjpg(), chamada, super().cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.

@@ -215,6 +215,13 @@ def tabela(linhas: list[dict], colunas: Iterable[str]) -> pd.DataFrame:
     return pd.DataFrame(linhas) if linhas else pd.DataFrame(columns=list(colunas))
 
 
+def colunas_na_ordem(df: pd.DataFrame, primeiras: Iterable[str], ultimas: Iterable[str] = ()) -> pd.DataFrame:
+    """``df`` com as ``primeiras`` na frente e as ``ultimas`` no fim, as que ele tem; as demais ficam como vieram."""
+    fim = [coluna for coluna in ultimas if coluna in df.columns]
+    inicio = [coluna for coluna in primeiras if coluna in df.columns and coluna not in fim]
+    return df[[*inicio, *(coluna for coluna in df.columns if coluna not in {*inicio, *fim}), *fim]]
+
+
 def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.DataFrame:
     """Junta as tabelas com linhas (a vazia mudaria tipo e ordem das colunas); sem nenhuma, devolve ``vazia``."""
     cheias = [tabela for tabela in tabelas if not tabela.empty]

@@ -430,6 +430,9 @@ filterwarnings = [
     "ignore:TJES cj.*em dobro:UserWarning",
     # Busca do TJPA com filtro de data deixa de fora decisões sem a data no índice; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpa.exceptions.FiltroDeDataIncompletoWarning",
+    # O cjsg completo do TJGO avisa das decisões que o portal conta e não lista; os testes do aviso o capturam. Pelo
+    # texto, pelo motivo do TJBA.
+    "ignore:TJGO. a busca trouxe .*conta decisões que não lista:UserWarning",
     # Busca do TJRS no inteiro teor não acha as decisões do eproc, de 2019 em diante; o teste do aviso o captura.
     "ignore::juscraper.courts.tjrs.exceptions.SemInteiroTeorDoEprocWarning",
 ]

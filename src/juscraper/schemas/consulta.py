@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
+from pydantic import GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
 
@@ -19,7 +19,7 @@ from ..common.celula import celula_vazia
 from ..common.cnj import numero_de_processo_valido
 from ..common.identidade import ImpressaoNaIdentidade
 from .lote import IdsDoLote, Recusa
-from .mixins import RetomadaMixin
+from .mixins import EntradaEstrita, RetomadaMixin, SaidaAberta
 
 
 @dataclass(frozen=True)
@@ -108,23 +108,16 @@ O TJMG, que aceita também o número interno de 17 dígitos, declara o seu.
 """
 
 
-class CnjInputBase(BaseModel):
+class CnjInputBase(EntradaEstrita):
     """Filtro ``id_cnj``, o mínimo das consultas por número CNJ (``cpopg``/``cposg``)."""
 
     id_cnj: IdCnjDoLote
 
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
 
-
-class OutputCnjConsultaBase(BaseModel):
+class OutputCnjConsultaBase(SaidaAberta):
     """Colunas comuns às consultas por número CNJ (``cpopg`` e ``cposg``)."""
 
     id_cnj: str | None  # None na linha entrada_invalida da célula vazia
-
-    model_config = ConfigDict(extra="allow")
 
 
 class InputVinculos(RetomadaMixin):
@@ -140,13 +133,8 @@ class InputVinculos(RetomadaMixin):
         ImpressaoNaIdentidade(),
     ]
 
-    model_config = ConfigDict(
-        extra="forbid",
-        arbitrary_types_allowed=True,
-    )
 
-
-class OutputVinculos(BaseModel):
+class OutputVinculos(SaidaAberta):
     """Colunas de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos` e do ``vinculos`` dos demais."""
 
     # A mesma tabela em todo tribunal: uma linha por processo ligado ao pedido ou, sem nenhum, uma por fonte.
@@ -164,5 +152,3 @@ class OutputVinculos(BaseModel):
     relacao: str | None = None
     data: date | None = None
     motivo_falha: str | None = None
-
-    model_config = ConfigDict(extra="allow")

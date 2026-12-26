@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
@@ -18,11 +18,12 @@ from .parse import CJPG_CORE, conferir_copias
 from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
 
 
-class TJESScraper(CjsgScraper[InputCJSGTJES]):
+class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
     """Raspador do Tribunal de Justiça do Espírito Santo."""
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJES"
     INPUT_CJSG = InputCJSGTJES
     INPUT_CJPG = InputCJPGTJES
     _cjsg_parse = staticmethod(parse.cjsg_parse)
@@ -33,26 +34,8 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
-        """Cria o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
-            politica: Ajustes por campo dos perfis HTTP do raspador (ver
-                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
-                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
-        """
-        super().__init__("TJES", sleep_time=sleep_time, politica=politica)
-
     def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
-        return cjsg_download(
-            inp,
-            core=inp.core,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            retomada=retomada,
-        )
+        return self._com_pedidos(cjsg_download, inp, core=inp.core)(retomada)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa das cópias da mesma decisão.
@@ -129,41 +112,6 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
 
     # --- cjpg (1º grau) ---
 
-    def _cjpg_download_internal(
-        self,
-        pesquisa: str | None,
-        paginas: int | np.integer | list | range | None,
-        kwargs: dict,
-        *,
-        tamanho_pagina: int,
-    ) -> list[dict] | str:
-        """Corpo de :meth:`cjpg_download` e :meth:`cjpg`: o download do ``cjsg`` no core ``pje1g``.
-
-        Com ``retomada``, devolve a pasta, gravada como do ``cjpg``.
-        """
-        inp = apply_input_pipeline_search(
-            self.INPUT_CJPG,
-            "TJESScraper.cjpg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-            tamanho_pagina=tamanho_pagina,
-        )
-
-        return baixar_com_retomada(
-            inp,
-            tribunal="TJES",
-            metodo="cjpg",
-            baixar=lambda retomada: cjsg_download(
-                inp,
-                core=CJPG_CORE,
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            ),
-        )
-
     def cjpg_download(
         self,
         pesquisa: str | None = None,
@@ -177,10 +125,18 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
                 que :meth:`cjpg_parse` lê.
         """
-        resultados: list | str = self._cjpg_download_internal(
-            pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina
+        inp = apply_input_pipeline_search(
+            self.INPUT_CJPG,
+            "TJESScraper.cjpg_download()",
+            pesquisa=pesquisa,
+            paginas=paginas,
+            kwargs=kwargs,
+            conferir_pesquisa=True,
+            tamanho_pagina=tamanho_pagina,
         )
-        return resultados
+        return baixar_com_retomada(
+            inp, tribunal="TJES", metodo="cjpg", baixar=self._com_pedidos(cjsg_download, inp, core=CJPG_CORE)
+        )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as respostas de :meth:`cjpg_download` e avisa das cópias da mesma sentença, que ficam na tabela.
@@ -244,5 +200,5 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             >>> tjes = jus.scraper("tjes")
             >>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
         """
-        brutos = self._cjpg_download_internal(pesquisa, paginas, kwargs, tamanho_pagina=tamanho_pagina)
+        brutos = self.cjpg_download(pesquisa, paginas, tamanho_pagina, **kwargs)
         return self._ler_cjpg(brutos, tirar_copias=paginas is None)

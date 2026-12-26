@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
@@ -32,6 +32,7 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
+    SaidaAberta,
     SearchBase,
     TabelaDeEntrada,
 )
@@ -285,8 +286,6 @@ class OutputCJPGEsaj(OutputCJPGBase):
     nm_alias: str | None = None
     cd_documento: str | None = None
 
-    model_config = ConfigDict(extra="allow")
-
 
 class InputBaixarAcordaosEsaj(InputBaixarDoCjsgBase):
     """Filtros de :meth:`EsajAcordaoCjsgScraper.baixar_acordaos` e :meth:`baixar_acordaos_por_processo`."""
@@ -300,8 +299,6 @@ class InputBaixarSentencasEsaj(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`EsajSentencaScraper.baixar_sentencas` (TJSP e TJMS)."""
 
     cjpg: TabelaDeEntrada
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
 
 class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
@@ -356,9 +353,7 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
         return self
 
 
-class OutputCPOPGEsaj(BaseModel):
+class OutputCPOPGEsaj(SaidaAberta):
     """Colunas de :meth:`EsajCpopgScraper.cpopg`: o número, em ``basicos``; as demais estão no ``Returns`` dele."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
-
-    model_config = ConfigDict(extra="allow")

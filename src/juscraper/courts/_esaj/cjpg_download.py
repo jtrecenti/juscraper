@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
 import requests
 
@@ -18,7 +18,6 @@ from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import falha_propaga, falha_vira_linha
 from ...core.html import HtmlElement, parse_html
-from ...core.http import RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.sessao import CompressaoNaoSuportadaError
 from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
@@ -31,7 +30,7 @@ from .cjpg_passadas import (
     gravar_pagina,
     pedir_refazendo_a_busca,
 )
-from .download import pasta_da_chamada
+from .download import RaspadorDaBusca, pasta_da_chamada
 from .pessoas import MAGISTRADOS_CJPG
 from .schemas import PAUSA_ANTES_DE_CONFIRMAR_ZERO, PAUSA_DO_ZERO, ZERO_DEMORADO
 from .tentativas import TENTATIVAS as _TENTATIVAS
@@ -41,19 +40,6 @@ from .tentativas import falha_de_transporte_passageira
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
     from .schemas import InputCJPGEsaj
-
-
-class _RaspadorCjpg(RaspadorHTTP, Protocol):
-    """Contrato estrutural do raspador do cjpg do eSAJ (:class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`)."""
-
-    BASE_URL: str
-    session: requests.Session
-    tribunal_name: str
-    sleep_time: float
-
-    @property
-    def download_path(self) -> str:
-        """Pasta padrão dos arquivos baixados."""
 
 
 __all__ = ["cjpg_download", "fetch_cjpg_first_page"]
@@ -138,7 +124,7 @@ def _pedir_pagina(
     ) from ultimo_erro
 
 
-def fetch_cjpg_first_page(scraper: _RaspadorCjpg, inp: InputCJPGEsaj) -> requests.Response:
+def fetch_cjpg_first_page(scraper: RaspadorDaBusca, inp: InputCJPGEsaj) -> requests.Response:
     """Faz a consulta inicial do CJPG e devolve a :class:`requests.Response` crua.
 
     Serve a :func:`cjpg_download`, que grava a resposta e segue pelas páginas,
@@ -251,7 +237,7 @@ def _query_da_busca(inp: InputCJPGEsaj) -> dict[str, str | None]:
 
 
 def cjpg_download(
-    scraper: _RaspadorCjpg,
+    scraper: RaspadorDaBusca,
     inp: InputCJPGEsaj,
     diretorio: str | Path | None = None,
     retomada: Retomada | None = None,
@@ -296,8 +282,7 @@ def cjpg_download(
     paginas = inp.paginas_normalizadas
     r0 = fetch_cjpg_first_page(scraper, inp)
     # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
-    intervalo = IntervaloEntrePedidos()
-    intervalo.marcar_pedido()  # a página 1, que acabou de chegar
+    intervalo = IntervaloEntrePedidos.depois_de(r0)
     sigla = scraper.tribunal_name
     # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
     # as chaves saem antes da contagem, que pode tirar as linhas da árvore.

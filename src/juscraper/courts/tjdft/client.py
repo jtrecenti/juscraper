@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import cjsg_download
@@ -15,11 +15,12 @@ from .parse import cjsg_tabela
 from .schemas import InputCJSGTJDFT
 
 
-class TJDFTScraper(CjsgScraper[InputCJSGTJDFT]):
+class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
     """Raspador do Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT)."""
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJDFT"
     INPUT_CJSG = InputCJSGTJDFT
     _cjsg_parse = staticmethod(cjsg_tabela)
 
@@ -29,24 +30,8 @@ class TJDFTScraper(CjsgScraper[InputCJSGTJDFT]):
         "cjsg": RequestPolicy(timeout=10, expect_json=True),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
-        """Configura o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página do ``cjsg``
-                depois da primeira.
-            politica: Ajustes do perfil HTTP ``cjsg``.
-        """
-        super().__init__("TJDFT", sleep_time=sleep_time, politica=politica)
-
     def _baixar_cjsg(self, inp: InputCJSGTJDFT, retomada: Retomada | None) -> list:
-        return cjsg_download(
-            inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            base_url=self.BASE_URL,
-            retomada=retomada,
-        )
+        return self._com_pedidos(cjsg_download, inp, base_url=self.BASE_URL)(retomada)
 
     def cjsg(
         self,

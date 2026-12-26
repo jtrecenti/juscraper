@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from time import monotonic  # importado: o teste troca este relógio sem trocar o do processo
+from typing import Self, TypeVar
+
+_Pagina = TypeVar("_Pagina")
 
 
 class IntervaloEntrePedidos:
@@ -61,6 +64,19 @@ class IntervaloEntrePedidos:
                 yield
             finally:
                 self._ultimo = monotonic()
+
+    def pedir(self, intervalo: float, buscar: Callable[[int], _Pagina], pagina: int) -> _Pagina:
+        """A ``pagina`` de ``buscar``, num :meth:`pedido`."""
+        with self.pedido(intervalo):
+            return buscar(pagina)
+
+    @classmethod
+    def depois_de(cls, primeira: object) -> Self:
+        """O intervalo de uma coleta; a ``primeira`` página, se quem chamou já a baixou, conta como o último pedido."""
+        novo = cls()
+        if primeira is not None:
+            novo.marcar_pedido()
+        return novo
 
     def marcar_pedido(self) -> None:
         """Conta como o anterior um pedido feito fora do objeto, que acabou agora.

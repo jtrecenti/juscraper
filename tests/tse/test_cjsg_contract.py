@@ -131,6 +131,14 @@ def test_data_publicacao_e_a_primeira_publicacao_com_data():
         assert linha["data_publicacao"] == primeira
 
 
+@pytest.mark.parametrize("lista", [None, "texto", [], [None, "x", {}, {"nomeAssunto": "", "dataPublicacao": None}]])
+def test_assunto_e_data_vazios_sem_objeto_preenchido_na_lista(lista):
+    linha, = cjsg_parse([{"assuntos": lista, "publicacoes": lista}])
+
+    assert linha["assunto"] is None
+    assert linha["data_publicacao"] is None
+
+
 def test_campos_saem_sem_o_destaque_do_termo_buscado():
     """A API marca o termo buscado em qualquer campo da busca, também nos aninhados."""
     destaque = "<span class='highlighted'>{}</span>"

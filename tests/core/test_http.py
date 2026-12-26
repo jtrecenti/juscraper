@@ -101,6 +101,20 @@ def test_request_with_retry_exhausted(probe):
     assert exc.value.attempts == 3
 
 
+@responses.activate
+def test_status_acima_de_599_nao_se_repete(probe, mocker):
+    """O ``raise_for_status`` não levanta nele, que também não está entre os que se repetem."""
+    sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
+    responses.add(responses.GET, URL, status=999)
+
+    with pytest.raises(RetryExhaustedError) as exc:
+        requisitar_pelo_raspador(probe)("GET", URL)
+
+    assert (exc.value.status_code, exc.value.attempts) == (999, 1)
+    assert len(responses.calls) == 1
+    sleep_spy.assert_not_called()
+
+
 def test_request_with_retry_invalid_session_raises_typeerror(probe):
     with pytest.raises(TypeError, match=r"session deve ser requests\.Session, recebido str"):
         requisitar_pelo_raspador(probe)("GET", URL, session="oops")

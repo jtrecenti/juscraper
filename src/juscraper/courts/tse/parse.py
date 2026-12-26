@@ -110,24 +110,37 @@ def _relator(relatores: object) -> str | None:
     return "; ".join(relatam or nomes[:1]) or None
 
 
-def _assunto(assuntos: object) -> str | None:
-    """Os ``nomeAssunto`` da lista ``assuntos``, juntos por ``"; "``."""
-    if not isinstance(assuntos, list):
-        return None
-    nomes = [a["nomeAssunto"] for a in assuntos if isinstance(a, dict) and a.get("nomeAssunto")]
-    return "; ".join(nomes) or None
-
-
-def _data_publicacao(publicacoes: object) -> str | None:
-    """A data da primeira publicação que traz uma (``dd/mm/aaaa``)."""
-    if not isinstance(publicacoes, list):
-        return None
-    return next((p["dataPublicacao"] for p in publicacoes if isinstance(p, dict) and p.get("dataPublicacao")), None)
+def _preenchidos(itens: object, chave: str) -> list[str]:
+    """O valor de ``chave`` em cada objeto da lista que o traz preenchido; vazia quando ``itens`` não é lista."""
+    if not isinstance(itens, list):
+        return []
+    return [item[chave] for item in itens if isinstance(item, dict) and item.get(chave)]
 
 
 def _inteiro_teor(linha: dict[str, Any]) -> str | None:
     """O texto de ``decisao``, nos tipos em que ele é a decisão inteira."""
     return linha.get("decisao") if linha.get("tipo_decisao") in _TIPOS_COM_TEXTO_INTEIRO else None
+
+
+def _linha(bruto: dict) -> dict:
+    """A linha de uma decisão da API, com as colunas canônicas primeiro."""
+    item: dict[str, Any] = {chave: _sem_destaque(valor) for chave, valor in bruto.items()}
+    # A publicação que vale é a primeira com data (``dd/mm/aaaa``).
+    datas = _preenchidos(item.get("publicacoes"), "dataPublicacao")
+    linha: dict = {
+        "processo": item.get("numeroUnicoFormatado") or item.get("numeroProcesso"),
+        "relator": _relator(item.get("relatores")),
+        "data_publicacao": datas[0] if datas else None,
+        "assunto": "; ".join(_preenchidos(item.get("assuntos"), "nomeAssunto")) or None,
+    }
+    for chave, valor in item.items():
+        if chave == "assuntos":
+            continue
+        linha[_RENOMEAR.get(chave, chave)] = (
+            html_para_texto(campo_de_texto(item, chave, linha["processo"])) if chave in _HTML else valor
+        )
+    linha["inteiro_teor"] = _inteiro_teor(linha)
+    return {**{coluna: linha.get(coluna) for coluna in _COLUNAS_CANONICAS}, **linha}
 
 
 def cjsg_parse(registros: list[dict]) -> list[dict]:
@@ -141,24 +154,7 @@ def cjsg_parse(registros: list[dict]) -> list[dict]:
     Ementa e decisão chegam em HTML e saem em texto, e a marcação com que a
     API destaca o termo buscado sai de todos os campos.
     """
-    linhas = []
-    for bruto in registros:
-        item: dict[str, Any] = {chave: _sem_destaque(valor) for chave, valor in bruto.items()}
-        linha: dict = {
-            "processo": item.get("numeroUnicoFormatado") or item.get("numeroProcesso"),
-            "relator": _relator(item.get("relatores")),
-            "data_publicacao": _data_publicacao(item.get("publicacoes")),
-            "assunto": _assunto(item.get("assuntos")),
-        }
-        for chave, valor in item.items():
-            if chave == "assuntos":
-                continue
-            linha[_RENOMEAR.get(chave, chave)] = (
-                html_para_texto(campo_de_texto(item, chave, linha["processo"])) if chave in _HTML else valor
-            )
-        linha["inteiro_teor"] = _inteiro_teor(linha)
-        linhas.append({**{coluna: linha.get(coluna) for coluna in _COLUNAS_CANONICAS}, **linha})
-    return linhas
+    return [_linha(bruto) for bruto in registros]
 
 
 def cjsg_tabela(registros: list[dict]) -> pd.DataFrame:
