@@ -27,6 +27,7 @@ from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaIne
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
 from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
+from ...schemas.cjsg import Instancia
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -284,6 +285,17 @@ def _normalize_key(label: str) -> str:
     return _TYPO_FIXES.get(key, key)
 
 
+def _instancia(cd_foro: str | None) -> Instancia | None:
+    """De quem é a decisão, pelo ``cdforo`` do link dela: ``0`` é o tribunal, e outro código, o foro da turma recursal.
+
+    Em 26/12/2026, com uma origem por vez no TJSP, TJAC, TJAL e TJMS, as 160 linhas da ``T`` tinham ``0``, e as 130 da
+    ``R``, ``9000`` ou ``9061``; no TJSP, também as de 2010 (``T``) e as de 2012 (``R``: ``9001`` e ``9006``).
+    """
+    if not cd_foro:
+        return None
+    return "segundo_grau" if cd_foro == "0" else "turma_recursal"
+
+
 def _extract_process_metadata(details_table: HtmlElement, data: dict) -> None:
     process_link = css_first(details_table, "a.esajLinkLogin.downloadEmenta")
     if process_link is None:
@@ -380,7 +392,7 @@ def _parse_result_row(result_row: HtmlElement) -> dict | None:
 # nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
 _COLUNAS_CJSG = [
     "processo", "cd_acordao", "cd_foro", "classe_assunto", "classe", "assunto", "relator", "comarca",
-    "orgao_julgador", "data_julgamento", "data_publicacao", "tipo_decisao", "ementa",
+    "orgao_julgador", "data_julgamento", "data_publicacao", "instancia", "tipo_decisao", "ementa",
 ]
 
 
@@ -436,7 +448,8 @@ def _parse_html(content: bytes) -> pd.DataFrame:
     for result_row in css_select(doc, SELETOR_LINHAS_CJSG):
         process = _parse_result_row(result_row)
         if process is not None:
-            processos.append({**process, "tipo_decisao": tipo_decisao})
+            instancia = _instancia(process.get("cd_foro"))
+            processos.append({**process, "instancia": instancia, "tipo_decisao": tipo_decisao})
 
     return _to_dataframe(processos)
 

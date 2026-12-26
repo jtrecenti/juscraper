@@ -117,16 +117,44 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
 }
 
 
+_SO_SEGUNDO_GRAU = {"segundo_grau": True, "turmas_recursais": False}
+_SO_TURMAS_RECURSAIS = {"segundo_grau": False, "turmas_recursais": True}
+
+#: ``(tribunal, método)`` -> parâmetro trocado por outros -> os novos que repetem a busca de cada valor gravado.
+#: A pasta gravada com o nome antigo continua a mesma busca com os nomes novos, e recusa a que os muda.
+#: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
+CAMPOS_TROCADOS: Mapping[tuple[str, str], Mapping[str, Mapping[Any, Mapping[str, Any]]]] = {
+    # Até a 0.7.0, o cjsg do eSAJ buscava no 2º grau ou no Colégio Recursal, e o padrão era só o 2º grau.
+    **{
+        ("TJSP", metodo): {"baixar_sg": {True: _SO_SEGUNDO_GRAU, False: _SO_TURMAS_RECURSAIS}}
+        for metodo in ("cjsg", "cjsg_eproc")
+    },
+    **{
+        (tribunal, "cjsg"): {"origem": {"T": _SO_SEGUNDO_GRAU, "R": _SO_TURMAS_RECURSAIS}}
+        for tribunal in ("TJAC", "TJAL", "TJAM", "TJCE", "TJMS")
+    },
+}
+
+
+def _trocar_campos(busca: dict[str, Any], trocas: Mapping[str, Mapping[Any, Mapping[str, Any]]]) -> dict[str, Any]:
+    trocada = dict(busca)
+    for campo, valores in trocas.items():
+        if campo in trocada and trocada[campo] in valores:
+            trocada.update(valores[trocada.pop(campo)])
+    return trocada
+
+
 def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
     """A identidade ``gravada`` na pasta com os parâmetros de hoje.
 
-    Saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes, e entram os
-    :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
+    Os :data:`CAMPOS_TROCADOS` passam aos nomes novos, saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes,
+    e entram os :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
     """
     busca = gravada.get("busca")
     if not isinstance(busca, dict):
         return gravada
     chave = (gravada.get("tribunal", ""), gravada.get("metodo", ""))
+    busca = _trocar_campos(busca, CAMPOS_TROCADOS.get(chave, {}))
     retirados = CAMPOS_RETIRADOS.get(chave, {})
     mantidos = {campo: valor for campo, valor in busca.items() if campo not in retirados or valor != retirados[campo]}
     return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}
@@ -138,10 +166,12 @@ def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str |
         return None
     campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
     busca_gravada, busca_atual = gravada.get("busca", {}), atual.get("busca", {})
-    campos += sorted(
-        chave for chave in busca_gravada.keys() | busca_atual.keys()
+    # O valor da opção liga/desliga vai junto: é o que falta passar para continuar a pasta de antes de o padrão mudar.
+    campos += [
+        f"{chave} (na pasta, {busca_gravada[chave]})" if isinstance(busca_gravada.get(chave), bool) else chave
+        for chave in sorted(busca_gravada.keys() | busca_atual.keys())
         if busca_gravada.get(chave) != busca_atual.get(chave)
-    )
+    ]
     return "parâmetros que diferem: " + ", ".join(campos) if campos else "formato diferente"
 
 

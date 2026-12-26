@@ -312,7 +312,12 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
-        """Pesquisa jurisprudência de segundo grau do tribunal (CJSG).
+        """Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+
+        Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
+        recursais dos juizados), na mesma busca, e a coluna ``instancia`` diz
+        de quem é cada uma. ``turmas_recursais=False`` traz só as do tribunal,
+        e ``segundo_grau=False``, só as das turmas.
 
         Baixa e lê como :meth:`cjsg_download` e :meth:`cjsg_parse` e remove o
         diretório temporário antes de retornar. Se a leitura falha, ou o
@@ -599,7 +604,6 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         """Convert the validated pydantic input into the eSAJ form body.
 
         Default builder assumes :class:`InputCJSGEsajPuro`. TJSP overrides
-        because its body drops ``conversationId``/``dtPublicacao*`` and
-        swaps ``origem`` for ``baixar_sg``.
+        because its body drops ``conversationId``/``dtPublicacao*``.
         """
         return build_cjsg_form_body(cast(InputCJSGEsajPuro, inp))

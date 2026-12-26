@@ -188,12 +188,14 @@ _ORGAO_RECURSAL = r"(?i)turma (?:recursal|de uniformiza)"
 """O ``orgao_julgador`` do colégio recursal: as turmas recursais e a de uniformização dos juizados."""
 
 
-def conferir_colegio_recursal(recursal: pd.Series, segundo_grau: pd.Series) -> None:
-    """O ``orgao_julgador`` da busca no colégio recursal é todo dele, e o da busca no 2º grau, nenhum."""
+def conferir_colegio_recursal(recursal: pd.DataFrame, segundo_grau: pd.DataFrame) -> None:
+    """A busca no colégio recursal só traz órgão dele, e a do 2º grau, nenhum; a ``instancia`` diz o mesmo."""
     assert not recursal.empty
-    assert recursal.str.contains(_ORGAO_RECURSAL).all()
-    assert segundo_grau.notna().any()
-    assert not segundo_grau.str.contains(_ORGAO_RECURSAL).any()
+    assert recursal["orgao_julgador"].str.contains(_ORGAO_RECURSAL).all()
+    assert set(recursal["instancia"]) == {"turma_recursal"}
+    assert segundo_grau["orgao_julgador"].notna().any()
+    assert not segundo_grau["orgao_julgador"].str.contains(_ORGAO_RECURSAL).any()
+    assert set(segundo_grau["instancia"]) == {"segundo_grau"}
 
 
 def sem_zero_falso(resultado: pd.DataFrame, busca: str) -> pd.DataFrame:
@@ -387,17 +389,19 @@ class CJSGComumEsaj(CJSGPastaEsaj, FiltrosDePessoaEsaj, FiltrosDoCjsgEsaj):
             assert set(scraper.cjsg("", numero_recurso=pedido, paginas=1)["processo"]) == {numero}
         assert scraper.cjsg("", numero_recurso="0000000-00.1999.8.00.0000", paginas=1).empty
 
-    def test_filtro_origem(self, scraper: EsajSearchScraper) -> None:
-        """``origem="R"`` traz só o colégio recursal, e ``"T"``, nenhum órgão dele.
+    def test_filtro_instancia(self, scraper: EsajSearchScraper) -> None:
+        """Uma instância por vez não traz a outra, e o padrão conta a soma das duas.
 
         A janela é o 1º trimestre de 2020: no TJAM e no TJCE, o colégio recursal
         quase não tem acórdão no eSAJ em 2025 (1 e 32 de "recurso", em 22/12/2026).
         """
         janela = {"data_julgamento_inicio": "01/01/2020", "data_julgamento_fim": "31/03/2020"}
         conferir_colegio_recursal(
-            scraper.cjsg("dano moral", origem="R", paginas=1, **janela)["orgao_julgador"],
-            scraper.cjsg("dano moral", origem="T", paginas=1, **janela)["orgao_julgador"],
+            scraper.cjsg("dano moral", segundo_grau=False, paginas=1, **janela),
+            scraper.cjsg("dano moral", turmas_recursais=False, paginas=1, **janela),
         )
+        contar = partial(scraper.cjsg, "dano moral", count_only=True, **janela)
+        assert contar() == contar(segundo_grau=False) + contar(turmas_recursais=False)
 
     def test_lista_de_comarcas(self, scraper: EsajSearchScraper) -> None:
         """Os ids de :attr:`comarcas`, que :meth:`test_filtro_comarca` confere, saem de ``listar_comarcas()``."""

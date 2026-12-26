@@ -16,6 +16,14 @@ if TYPE_CHECKING:
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
 
+def origens_selecionadas(inp: InputCJSGEsajBase) -> list[str]:
+    """As caixas de "Origem" marcadas: ``T`` (2º grau) e ``R`` (Colégio Recursal), que o portal soma.
+
+    Vão repetidas em ``dados.origensSelecionadas``, como o navegador as manda.
+    """
+    return [valor for valor, ligada in (("T", inp.segundo_grau), ("R", inp.turmas_recursais)) if ligada]
+
+
 def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
     """Campos do POST de ``cjsg/resultadoCompleta.do`` iguais no eSAJ-puro e no TJSP.
 
@@ -58,7 +66,7 @@ def build_cjsg_form_body(inp: InputCJSGEsajPuro) -> dict[str, Any]:
         **campos_comuns_cjsg(inp),
         "dados.dtPublicacaoInicio": inp.data_publicacao_inicio or "",
         "dados.dtPublicacaoFim": inp.data_publicacao_fim or "",
-        "dados.origensSelecionadas": inp.origem,
+        "dados.origensSelecionadas": origens_selecionadas(inp),
         "tipoDecisaoSelecionados": tipo_param,
         "dados.ordenacao": "dtPublicacao",
     }

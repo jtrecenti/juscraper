@@ -19,6 +19,7 @@ from urllib.parse import parse_qs
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
@@ -39,7 +40,7 @@ from juscraper.courts.tjsp.eproc.busca import (
 )
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEprocInesperadaError, ler_pagina
 from juscraper.utils.pagination.pasta import BANCO
-from tests._helpers import corpo_enviado, load_sample_bytes
+from tests._helpers import corpo_enviado, gravar_meta_da_retomada, load_sample_bytes, meta_da_retomada
 from tests.tjsp._eproc import enviado as _corpo_enviado
 from tests.tjsp._eproc import responder as _responder
 
@@ -47,16 +48,16 @@ CJSG_DO_ESAJ = "https://esaj.tjsp.jus.br/cjsg"
 DIA = date(2026, 12, 1)
 DATAS_DO_DIA: dict[str, Any] = {"data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "01/12/2026"}
 COLEGIO: dict[str, Any] = {
-    "pesquisa": "plano de saúde", "baixar_sg": False,
+    "pesquisa": "plano de saúde", "segundo_grau": False,
     "data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "05/12/2026",
 }
 DIVISAO: dict[str, Any] = {
-    "pesquisa": "dano moral", "baixar_sg": False,
+    "pesquisa": "dano moral", "segundo_grau": False,
     "data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "02/12/2026",
 }
 COLUNAS_CJSG = {
     "id_jurisprudencia", "processo", "classe", "tipo_documento", "orgao_julgador", "relator",
-    "relator_para_acordao", "data_julgamento", "data_publicacao", "ementa", "decisao", "fonte",
+    "relator_para_acordao", "data_julgamento", "data_publicacao", "ementa", "decisao", "fonte", "instancia",
 }
 COLUNAS_CJPG = {
     "id_jurisprudencia", "processo", "classe", "tipo_documento", "orgao_julgador", "relator",
@@ -150,13 +151,14 @@ def test_total_que_nao_bate_com_o_titulo_levanta():
 
 @responses.activate
 def test_cjsg_no_colegio_recursal(tjsp):
-    busca = BuscaNoEproc(ORIGEM_COLEGIO_RECURSAL, "plano de saúde", tipo_documento=TIPO_ACORDAO)
+    busca = BuscaNoEproc((ORIGEM_COLEGIO_RECURSAL,), "plano de saúde", tipo_documento=TIPO_ACORDAO)
     _responder("cjsg/eproc_colegio_recursal.html", corpo=corpo_da_busca(busca, Periodo(DIA, date(2026, 12, 5))))
     df = tjsp.cjsg(fonte="eproc", **COLEGIO)
     assert len(responses.calls) == 1
     assert len(df) == df["id_jurisprudencia"].nunique() == 38
     assert set(df.columns) >= COLUNAS_CJSG
     assert set(df["fonte"]) == {"eproc"}
+    assert set(df["instancia"]) == {"turma_recursal"}
     # As datas saem em ``date``, como as do eSAJ (#1272).
     assert {type(d) for d in df["data_julgamento"]} == {date}
     assert {type(d) for d in df["data_publicacao"]} == {date}
@@ -164,27 +166,41 @@ def test_cjsg_no_colegio_recursal(tjsp):
 
 @responses.activate
 def test_cjsg_no_segundo_grau_com_monocraticas(tjsp):
-    busca = BuscaNoEproc(ORIGEM_SEGUNDO_GRAU, "usucapião", tipo_documento="2")
+    busca = BuscaNoEproc((ORIGEM_SEGUNDO_GRAU,), "usucapião", tipo_documento="2")
     _responder("cjsg/eproc_segundo_grau.html", corpo=corpo_da_busca(busca, Periodo(DIA, DIA)))
-    df = tjsp.cjsg("usucapião", fonte="eproc", tipo_decisao="monocratica", **DATAS_DO_DIA)
+    df = tjsp.cjsg("usucapião", fonte="eproc", tipo_decisao="monocratica", turmas_recursais=False, **DATAS_DO_DIA)
     assert len(df) == 34
+    assert set(df["instancia"]) == {"segundo_grau"}
+
+
+@responses.activate
+def test_cjsg_no_padrao_pede_as_duas_origens_e_diz_de_qual_e_cada_linha(tjsp):
+    busca = BuscaNoEproc((ORIGEM_SEGUNDO_GRAU, ORIGEM_COLEGIO_RECURSAL), "overbooking", tipo_documento=TIPO_ACORDAO)
+    _responder("cjsg/eproc_duas_instancias.html", corpo=corpo_da_busca(busca, Periodo(DIA, date(2026, 12, 5))))
+    df = tjsp.cjsg(
+        "overbooking", fonte="eproc", data_julgamento_inicio="01/12/2026", data_julgamento_fim="05/12/2026",
+    )
+    assert _corpo_enviado(0)["selOrigem[]"] == [ORIGEM_SEGUNDO_GRAU, ORIGEM_COLEGIO_RECURSAL]
+    assert set(df["instancia"]) == {"segundo_grau", "turma_recursal"}
+    da_turma = df["orgao_julgador"].str.contains("Turma Recursal")
+    assert (df["instancia"] == "turma_recursal").tolist() == da_turma.tolist()
 
 
 @responses.activate
 def test_cjpg_usa_os_nomes_do_esaj(tjsp):
-    busca = BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "usucapião")
+    busca = BuscaNoEproc((ORIGEM_PRIMEIRO_GRAU,), "usucapião")
     _responder("cjpg/eproc_resultados.html", corpo=corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjpg("usucapião", fonte="eproc", **DATAS_DO_DIA)
     assert len(df) == 49
     assert set(df.columns) >= COLUNAS_CJPG
-    assert not {"vara", "ementa", "relator_para_acordao"} & set(df.columns)
+    assert not {"vara", "ementa", "relator_para_acordao", "instancia"} & set(df.columns)
     assert df["orgao_julgador"].iloc[0] == "2ª Vara da Comarca de Itapecerica da Serra"
     assert {type(d) for d in df["data_julgamento"]} == {date}
 
 
 @responses.activate
 def test_cjpg_pelo_numero_do_processo(tjsp):
-    busca = BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, processo="6100002-17.2026.8.26.0404")
+    busca = BuscaNoEproc((ORIGEM_PRIMEIRO_GRAU,), processo="6100002-17.2026.8.26.0404")
     _responder("cjpg/eproc_numero_sem_link.html", corpo=corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjpg(fonte="eproc", id_processo=" 6100002-17.2026.8.26.0404 ", **DATAS_DO_DIA)
     assert df["processo"].tolist() == ["6100002-17.2026.8.26.0404"]
@@ -243,7 +259,9 @@ def _no_dia(mocker, dia: datetime) -> None:
 @responses.activate
 def test_retomada_sem_fim_em_outro_dia_repete_a_mesma_busca(tjsp, mocker, tmp_path):
     pasta = str(tmp_path / "coleta")
-    busca: dict[str, Any] = {"pesquisa": "plano de saúde", "baixar_sg": False, "data_julgamento_inicio": "01/12/2026"}
+    busca: dict[str, Any] = {
+        "pesquisa": "plano de saúde", "segundo_grau": False, "data_julgamento_inicio": "01/12/2026",
+    }
     _no_dia(mocker, datetime(2026, 12, 5, 12, tzinfo=UTC))
     _responder("cjsg/eproc_colegio_recursal.html")
     with pytest.warns(UserWarning, match="05/12/2026"):
@@ -263,6 +281,46 @@ def test_pasta_de_retomada_so_do_esaj_e_recusada(tjsp, tmp_path):
     (pasta / BANCO).touch()
     with pytest.raises(PastaRecusadaError, match="fonte='esaj'"):
         tjsp.cjsg(fonte="eproc", retomada=str(pasta), **COLEGIO)
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_pasta_da_0_7_0_continua_o_colegio_e_recusa_o_padrao_novo(tjsp, tmp_path):
+    """A 0.7.0 gravava ``baixar_sg``, com uma instância por busca."""
+    pasta = tmp_path / "coleta"
+    _responder("cjsg/eproc_colegio_recursal.html")
+    antes = tjsp.cjsg(fonte="eproc", retomada=str(pasta), **COLEGIO)
+    identidade = meta_da_retomada(pasta / "eproc", "identidade")
+    busca = {k: v for k, v in identidade["busca"].items() if k not in ("segundo_grau", "turmas_recursais")}
+    gravar_meta_da_retomada(pasta / "eproc", "identidade", {**identidade, "busca": {**busca, "baixar_sg": False}})
+
+    with pytest.raises(PastaRecusadaError, match=r"parâmetros que diferem: segundo_grau \(na pasta, False\)"):
+        tjsp.cjsg(fonte="eproc", retomada=str(pasta), **{**COLEGIO, "segundo_grau": True})
+    depois = tjsp.cjsg(fonte="eproc", retomada=str(pasta), **COLEGIO)
+
+    assert len(responses.calls) == 1
+    assert len(depois) == len(antes) == 38
+
+
+@responses.activate
+@pytest.mark.parametrize("fonte", ["eproc", "ambos"])
+def test_baixar_sg_nas_duas_fontes_avisa_uma_vez_e_faz_a_mesma_busca(tjsp, mocker, fonte):
+    esaj = mocker.patch.object(EsajSearchScraper, "_executar_busca", return_value=5)
+    _responder("cjsg/eproc_colegio_recursal.html")
+    antiga = {**{k: v for k, v in COLEGIO.items() if k != "segundo_grau"}, "baixar_sg": False}
+    with pytest.warns(DeprecationWarning, match=r"use segundo_grau=False") as avisos:
+        total = tjsp.cjsg(fonte=fonte, count_only=True, **antiga)
+    assert total == (38 if fonte == "eproc" else 43)
+    assert _corpo_enviado(0)["selOrigem[]"] == [ORIGEM_COLEGIO_RECURSAL]
+    assert esaj.call_count == (fonte == "ambos")
+    assert [a.filename for a in avisos if a.category is DeprecationWarning] == [__file__]
+
+
+@responses.activate
+@pytest.mark.parametrize("fonte", ["eproc", "ambos"])
+def test_as_duas_instancias_desligadas_sao_recusadas_antes_do_pedido(tjsp, fonte):
+    with pytest.raises(ValidationError, match="não podem ser False ao mesmo tempo"):
+        tjsp.cjsg(fonte=fonte, **{**COLEGIO, "turmas_recursais": False})
     assert len(responses.calls) == 0
 
 
@@ -434,7 +492,9 @@ def _responder_ao_esaj(get: str | None, *, status: int = 200) -> None:
 def test_ambos_com_retomada_em_outro_dia_cobre_o_mesmo_intervalo_nas_duas_fontes(tjsp, mocker, tmp_path):
     """O fim aberto é um só: o da subpasta ``esaj``, também na parte do eproc que a primeira sessão não alcançou."""
     pasta = tmp_path / "coleta"
-    busca: dict[str, Any] = {"pesquisa": "plano de saúde", "baixar_sg": False, "data_julgamento_inicio": "01/11/2026"}
+    busca: dict[str, Any] = {
+        "pesquisa": "plano de saúde", "segundo_grau": False, "data_julgamento_inicio": "01/11/2026",
+    }
     _no_dia(mocker, datetime(2026, 12, 1, 12, tzinfo=UTC))
     _responder_ao_esaj(None, status=404)
     with pytest.warns(UserWarning, match="01/12/2026"), pytest.raises(Exception):  # noqa: B017, PT011 - a falha do eSAJ sobe como veio

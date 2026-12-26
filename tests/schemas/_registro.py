@@ -74,7 +74,8 @@ _COM_BAIXAR_SENTENCAS = ("tjms", "tjsp")
 #
 # eSAJ-puros (TJAC/TJAL/TJAM/TJCE/TJMS) compartilham ``InputCJSGEsajPuro`` em
 # ``juscraper.courts._esaj.schemas`` porque a assinatura publica e identica.
-# TJSP tem schema proprio porque a API diverge (``baixar_sg`` vs ``origem``).
+# TJSP tem schema proprio porque a API diverge (``fonte``, os filtros do eproc e, no nome antigo da
+# instância, ``baixar_sg`` em vez de ``origem``).
 EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # Familia eSAJ-puros
     ("tjac", "cjsg"): ("juscraper.courts._esaj.schemas", "InputCJSGEsajPuro"),

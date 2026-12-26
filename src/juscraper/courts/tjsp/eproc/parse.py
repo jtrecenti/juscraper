@@ -20,6 +20,7 @@ import pandas as pd
 from ....core.exceptions import PaginaInesperadaError
 from ....core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ....core.tabelas import coerce_br_date_columns, sem_repetidos, tabela
+from ....schemas.cjsg import Instancia
 from ....utils.pagination import PaginaEsperada, exigir_pagina
 
 Endpoint = Literal["cjpg", "cjsg"]
@@ -58,7 +59,7 @@ _ROTULOS = {
 _ROTULOS_SEM_COLUNA = frozenset({"PROCESSO", "UF"})
 
 COLUNAS = [
-    "id_jurisprudencia", "processo", "classe", "tipo_documento", "orgao_julgador", "relator",
+    "id_jurisprudencia", "processo", "classe", "tipo_documento", "orgao_julgador", "instancia", "relator",
     "relator_para_acordao", "data_julgamento", "data_publicacao", "ementa", "decisao",
 ]
 """As colunas que a página pode trazer, na ordem da tabela; a busca vazia sai com elas."""
@@ -124,7 +125,13 @@ def _valor_do_rotulo(rotulo: HtmlElement) -> HtmlElement | None:
     return escolhidos[0] if escolhidos else None
 
 
-def _processo_e_classe(valor: HtmlElement, pagina: int | None) -> tuple[str, str | None]:
+# O sufixo do número diz o eproc em que o processo corre: o do 2º grau ou o do 1º, onde ficam as turmas do Colégio
+# Recursal. O nome do órgão não basta: a "7ª Turma do Núcleo 4.0" é do 2º grau. Em 26/12/2026, as 100 decisões de
+# cada origem do ``cjsg`` tinham o sufixo dela, e as 100 da busca com as duas, um ou outro.
+_INSTANCIA_DO_SUFIXO: dict[str, Instancia] = {"TJSP": "segundo_grau", "SP": "turma_recursal"}
+
+
+def _processo(valor: HtmlElement, pagina: int | None) -> dict[str, str | None]:
     # O número vem como link para a consulta processual ou, em parte das decisões, como texto solto.
     numero = _texto(css_first(valor, "a.numero-processo")) or _texto(css_first(valor, "div.col-md-auto"))
     if numero is None:
@@ -134,7 +141,12 @@ def _processo_e_classe(valor: HtmlElement, pagina: int | None) -> tuple[str, str
         )
     # "4000033-53.2026.8.26.0375/TJSP" (2º grau) ou ".../SP" (1º grau); a classe vem "ApCiv - Apelação".
     classe = _texto(css_first(valor, "span"))
-    return numero.split("/", 1)[0], classe.split(" - ", 1)[-1].strip() if classe else None
+    processo, _, sufixo = numero.partition("/")
+    return {
+        "processo": processo,
+        "instancia": _INSTANCIA_DO_SUFIXO.get(sufixo.strip()),
+        "classe": classe.split(" - ", 1)[-1].strip() if classe else None,
+    }
 
 
 def _linha(card: HtmlElement, pagina: int | None) -> dict[str, str | None]:
@@ -151,7 +163,7 @@ def _linha(card: HtmlElement, pagina: int | None) -> dict[str, str | None]:
         nome = _texto(rotulo) or ""
         valor = _valor_do_rotulo(rotulo)
         if nome == "PROCESSO" and valor is not None:
-            linha["processo"], linha["classe"] = _processo_e_classe(valor, pagina)
+            linha.update(_processo(valor, pagina))
         elif (coluna := _ROTULOS.get(nome)) is not None:
             linha[coluna] = _texto_longo(valor) if coluna in ("decisao", "ementa") else _texto(valor)
         elif nome not in _ROTULOS_SEM_COLUNA:
@@ -223,7 +235,7 @@ def ler_pagina(conteudo: str | bytes, *, pagina: int | None = None, url: str | N
     return PaginaDoEproc(total=total, linhas=linhas, facetas=_facetas(doc))
 
 
-_SEM_USO_NO_CJPG = ["ementa", "relator_para_acordao"]
+_SEM_USO_NO_CJPG = ["ementa", "relator_para_acordao", "instancia"]
 # No 1º grau, "DECISÃO" traz a sentença inteira, do cabeçalho à assinatura (100 sentenças conferidas ao vivo
 # em 24/12/2026, #1373): sai em ``inteiro_teor``, como no eSAJ e nos demais ``cjpg``.
 _TEXTO_NO_CJPG = {"decisao": "inteiro_teor"}
@@ -243,7 +255,8 @@ def tabela_do_eproc(endpoint: Endpoint, linhas: pd.DataFrame) -> pd.DataFrame:
     """As linhas lidas do eproc com as colunas do endpoint, sem a decisão repetida e com ``fonte``.
 
     ``data_julgamento`` e ``data_publicacao`` saem em ``date`` (``NaT`` a que falta). No ``cjpg``,
-    a ementa e o relator para o acórdão, que o 1º grau não tem, saem, e a decisão vai para ``inteiro_teor``.
+    a ementa, o relator para o acórdão e a instância, que o 1º grau não tem, saem, e a decisão vai para
+    ``inteiro_teor``.
     """
     linhas = coerce_br_date_columns(sem_repetidos(linhas, "id_jurisprudencia"), ["data_julgamento", "data_publicacao"])
     if endpoint == "cjpg":

@@ -99,7 +99,7 @@ def coletar(monkeypatch):
         portal: PortalFalso, inicio: date = DIA, fim: date = DIA, filtro: FiltroDeFacetas | None = None,
     ) -> list[dict]:
         monkeypatch.setattr(modulo, "ler_pagina", portal.ler)
-        coleta = ColetaNoEproc(portal.pedir, BuscaNoEproc("3", filtro=filtro or FiltroDeFacetas()), inicio, fim)
+        coleta = ColetaNoEproc(portal.pedir, BuscaNoEproc(("3",), filtro=filtro or FiltroDeFacetas()), inicio, fim)
         return coleta.coletar(None, ler_tabela)
 
     return rodar

@@ -454,6 +454,26 @@ def urlencoded_body_subset_matcher(expected: Mapping[str, str | list[str]]):
     return matcher
 
 
+def corpo_form_exato_matcher(esperado: Mapping[str, str | list[str]]):
+    """Matcher do ``responses`` para o corpo urlencoded inteiro, com o campo repetido como lista.
+
+    O ``urlencoded_params_matcher`` guarda só o último valor do campo repetido,
+    como o ``dados.origensSelecionadas`` do eSAJ com as duas origens.
+    """
+    pares = sorted(
+        (nome, valor) for nome, valores in esperado.items()
+        for valor in ([valores] if isinstance(valores, str) else valores)
+    )
+
+    def matcher(request: PreparedRequest) -> tuple[bool, str]:
+        enviados = sorted(parse_qsl(corpo_enviado(request), keep_blank_values=True))
+        faltam = [par for par in pares if par not in enviados]
+        sobram = [par for par in enviados if par not in pares]
+        return enviados == pares, f"corpo diferente: faltam {faltam}, sobram {sobram}"
+
+    return matcher
+
+
 def corpo_form_parcial_matcher(esperado: Mapping[str, str]):
     """Matcher do ``responses`` que confere só alguns campos de um corpo de formulário.
 

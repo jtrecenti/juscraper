@@ -26,6 +26,7 @@ from ._util import (
     SEM_CASCHECKED,
     build_session,
     capture_cjpg_sem_campo,
+    capture_cjsg_duas_instancias,
     capture_cjsg_samples,
     capture_getarquivo_nao_pdf,
     dump,
@@ -160,6 +161,9 @@ def main() -> None:
         # Sem acento: "usucapiao predio rural" dá 0 monocráticas no TJMS e
         # "usucapião rural", 340; "usucapiao" dá 6 (16/11/2026).
         monocratica_query="usucapiao",
+    )
+    capture_cjsg_duas_instancias(
+        "tjms", ESAJ_BASE, "telefonia", data_julgamento_inicio="10/03/2025", data_julgamento_fim="14/03/2025",
     )
     capture_cjpg()
     capture_cjpg_single_page()

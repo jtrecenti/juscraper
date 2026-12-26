@@ -178,10 +178,11 @@ class EprocTJSPMixin(EsajSearchScraper):
         if isinstance(inp, InputCJPGEprocTJSP):
             tipos = {None: None, "sentenca": TIPO_SENTENCA, "monocratica": TIPO_MONOCRATICA}
             return BuscaNoEproc(
-                ORIGEM_PRIMEIRO_GRAU, inp.pesquisa, (inp.id_processo or "").strip(), tipos[inp.tipo_decisao]
+                (ORIGEM_PRIMEIRO_GRAU,), inp.pesquisa, (inp.id_processo or "").strip(), tipos[inp.tipo_decisao]
             )
+        caixas = ((ORIGEM_SEGUNDO_GRAU, inp.segundo_grau), (ORIGEM_COLEGIO_RECURSAL, inp.turmas_recursais))
         return BuscaNoEproc(
-            ORIGEM_SEGUNDO_GRAU if inp.baixar_sg else ORIGEM_COLEGIO_RECURSAL,
+            tuple(origem for origem, ligada in caixas if ligada),
             inp.pesquisa,
             (inp.numero_recurso or "").strip(),
             TIPO_ACORDAO if inp.tipo_decisao == "acordao" else TIPO_MONOCRATICA,
@@ -255,8 +256,8 @@ class EprocTJSPMixin(EsajSearchScraper):
         Args:
             pesquisa: Termo livre, como no :meth:`cjpg` e no :meth:`cjsg`.
             grau: ``"1"``, as decisões do :meth:`cjpg`; ``"2"``, as do
-                :meth:`cjsg` (com ``baixar_sg=False``, as do Colégio
-                Recursal).
+                :meth:`cjsg`, do tribunal e do Colégio Recursal (só as de um,
+                com ``turmas_recursais=False`` ou ``segundo_grau=False``).
             **kwargs: Os filtros do eproc de :meth:`cjpg` ou de :meth:`cjsg`,
                 como ``data_julgamento_inicio`` e ``tipo_decisao``. Com um
                 filtro pelo nome, as listas dos outros campos contam só as

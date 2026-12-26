@@ -44,28 +44,42 @@ _INSTANCIAS: dict[str, tuple[date, str]] = {
 }
 
 
+def _instancias_do_cjsg(filtros: Mapping[str, Any]) -> tuple[str, ...]:
+    """As chaves de :data:`_INSTANCIAS` que a busca do ``cjsg`` cobre; vazia com o valor que o schema recusa."""
+    # Lido como o schema lê: ``"false"`` é ``False``.
+    try:
+        if (antigo := filtros.get("baixar_sg")) is not None:
+            segundo_grau = _BOOL.validate_python(antigo)
+            turmas_recursais = not segundo_grau
+        else:
+            segundo_grau, turmas_recursais = (
+                _BOOL.validate_python(filtros.get(nome, True)) for nome in ("segundo_grau", "turmas_recursais")
+            )
+    except ValidationError:
+        return ()
+    ligadas = (("colegio_recursal", turmas_recursais), ("segundo_grau", segundo_grau))
+    return tuple(instancia for instancia, ligada in ligadas if ligada)
+
+
 def aviso_fora_do_esaj(endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, Any]) -> str | None:
     """O aviso de que parte das decisões pedidas está só no eproc, ou ``None`` quando a busca termina antes dele.
 
     Args:
         endpoint: ``"cjpg"`` ou ``"cjsg"``.
-        filtros: Os filtros da chamada, ainda sem validação. ``baixar_sg`` escolhe
-            a instância do ``cjsg``; sem ``data_julgamento_fim``, a busca vai até
-            hoje. O fim ou o ``baixar_sg`` ilegível fica para o schema recusar, sem aviso.
+        filtros: Os filtros da chamada, ainda sem validação. ``segundo_grau`` e
+            ``turmas_recursais`` (ou ``baixar_sg``, o nome antigo) escolhem as
+            instâncias do ``cjsg``; com as duas, vale o primeiro início. Sem
+            ``data_julgamento_fim``, a busca vai até hoje. O fim ou a instância
+            ilegível fica para o schema recusar, sem aviso.
 
     Returns:
         A mensagem do ``UserWarning``, ou ``None``.
     """
-    if endpoint == "cjpg":
-        instancia = "cjpg"
-    else:
-        # Lido como o schema lê (``"false"`` é ``False``); o valor que ele recusa fica sem aviso.
-        try:
-            segundo_grau = _BOOL.validate_python(filtros.get("baixar_sg", True))
-        except ValidationError:
-            return None
-        instancia = "segundo_grau" if segundo_grau else "colegio_recursal"
-    inicio_do_eproc, no_eproc = _INSTANCIAS[instancia]
+    instancias = ("cjpg",) if endpoint == "cjpg" else _instancias_do_cjsg(filtros)
+    if not instancias:
+        return None
+    inicio_do_eproc = min(_INSTANCIAS[instancia][0] for instancia in instancias)
+    no_eproc = "; ".join(_INSTANCIAS[instancia][1] for instancia in instancias)
     # Sem fim, a busca vai até hoje, que já passou de todo início do eproc.
     fim_pedido = filtros.get("data_julgamento_fim")
     if fim_pedido is not None and ((fim := ler_data_usuario(fim_pedido)) is None or fim < inicio_do_eproc):

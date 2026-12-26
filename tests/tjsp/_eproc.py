@@ -4,18 +4,20 @@ from __future__ import annotations
 from urllib.parse import parse_qs
 
 import responses
-from responses.matchers import urlencoded_params_matcher
 
 from juscraper.courts.tjsp.eproc.busca import URL
-from tests._helpers import corpo_enviado, load_sample_bytes
+from tests._helpers import corpo_enviado, corpo_form_exato_matcher, load_sample_bytes
 
 
 def responder(*caminhos: str, corpo: list[tuple[str, str]] | None = None) -> None:
     """Uma resposta do ``POST`` da busca por sample, na ordem; com ``corpo``, só ao pedido com esse formulário."""
+    campos: dict[str, str | list[str]] = {}
+    for nome, valor in corpo or []:
+        campos[nome] = [*campos.get(nome, []), valor]
     for caminho in caminhos:
         responses.add(
             responses.POST, URL, body=load_sample_bytes("tjsp", caminho), content_type="text/html; charset=iso-8859-1",
-            match=[urlencoded_params_matcher(dict(corpo), allow_blank=True)] if corpo is not None else [],
+            match=[corpo_form_exato_matcher(campos)] if corpo is not None else [],
         )
 
 

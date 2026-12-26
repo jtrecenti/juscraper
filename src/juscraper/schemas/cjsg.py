@@ -1,11 +1,17 @@
 """Bases dos schemas das buscas (``cjsg``, ``cjpg`` e as listagens com ``pesquisa``) e a conferência dos critérios."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
+from typing import Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ..common.avisos import avisar
 from .mixins import OutputRelatoriaMixin, PaginasMixin
+
+Instancia = Literal["segundo_grau", "turma_recursal"]
+"""De quem é a decisão do ``cjsg`` (a coluna ``instancia``): do tribunal ou de uma turma recursal dos juizados."""
 
 
 class SearchBase(PaginasMixin):
@@ -90,21 +96,70 @@ def exigir_algum_criterio(rotulo: str, exigencia: str, **criterios: object) -> N
     raise ValueError(f"{rotulo}: informe {alvo}. {exigencia}")
 
 
-def exigir_alguma_ligada(devolveria: str, **opcoes: bool) -> None:
-    """Recusa, antes da requisição, a busca com todas as ``opcoes`` em ``False``, que o portal ignora juntas.
+def exigir_alguma_ligada(devolveria: str | None, **opcoes: bool) -> None:
+    """Recusa, antes da requisição, a busca com todas as ``opcoes`` em ``False``.
 
-    Para as caixas que se somam (acórdãos e monocráticas, 2º grau e turmas recursais) no portal que, com todas
-    desmarcadas, responde como se todas estivessem marcadas. Chamada no ``model_validator`` do schema.
+    Para as caixas que se somam (acórdãos e monocráticas, 2º grau e turmas recursais). Chamada no
+    ``model_validator`` do schema.
 
     Args:
-        devolveria: O que o portal traria, para a mensagem.
+        devolveria: O que traria o portal que, com todas desmarcadas, responde como se todas estivessem marcadas,
+            para a mensagem; ``None`` quando a recusa é só porque nada sobraria para buscar.
         **opcoes: As opções do grupo, pelo nome do parâmetro público, com o valor recebido.
 
     Raises:
         ValueError: Nenhuma das ``opcoes`` está ligada.
     """
     if not any(opcoes.values()):
-        raise ValueError(
-            f"{' e '.join(opcoes)} não podem ser False ao mesmo tempo: o portal ignoraria as opções e devolveria "
-            f"{devolveria}."
+        motivo = (
+            "nenhuma decisão ficaria na busca" if devolveria is None
+            else f"o portal ignoraria as opções e devolveria {devolveria}"
+        )
+        raise ValueError(f"{' e '.join(opcoes)} não podem ser False ao mesmo tempo: {motivo}.")
+
+
+class InstanciasMixin(BaseModel):
+    """Filtros ``segundo_grau`` e ``turmas_recursais``, que escolhem de quem são as decisões do ``cjsg``."""
+
+    # O schema que tinha outro nome para a escolha declara o campo antigo, com ``default=None`` e ``exclude=True``
+    # (fora da identidade da pasta de ``retomada``), e diz em ``NOME_ANTIGO`` o par de cada valor dele.
+
+    NOME_ANTIGO: ClassVar[tuple[str, Mapping[Any, tuple[bool, bool]]] | None] = None
+    """O parâmetro deprecado e, por valor dele, ``(segundo_grau, turmas_recursais)``."""
+
+    segundo_grau: bool = Field(
+        default=True,
+        description="``False`` deixa de fora as decisões do tribunal. Com ``turmas_recursais=False``, levanta "
+        "``ValidationError``.",
+    )
+    turmas_recursais: bool = Field(
+        default=True,
+        description="``False`` deixa de fora as turmas recursais dos juizados. Com ``segundo_grau=False``, levanta "
+        "``ValidationError``.",
+    )
+
+    @model_validator(mode="after")
+    def _alguma_instancia(self) -> Self:
+        self._ler_nome_antigo()
+        exigir_alguma_ligada(None, segundo_grau=self.segundo_grau, turmas_recursais=self.turmas_recursais)
+        return self
+
+    def _ler_nome_antigo(self) -> None:
+        if self.NOME_ANTIGO is None:
+            return
+        nome, pares = self.NOME_ANTIGO
+        valor = getattr(self, nome)
+        if valor is None:
+            return
+        if novos := {"segundo_grau", "turmas_recursais"} & self.model_fields_set:
+            raise ValueError(
+                f"{nome} é o nome antigo de segundo_grau e turmas_recursais e não combina com "
+                f"{' e '.join(sorted(novos))}: tire {nome} da chamada."
+            )
+        self.segundo_grau, self.turmas_recursais = pares[valor]
+        desligada = "turmas_recursais" if self.segundo_grau else "segundo_grau"
+        avisar(
+            f"{nome}={valor!r} está deprecado e sai na 0.9.0: use {desligada}=False, que faz a mesma busca. Sem "
+            "nenhum dos dois, o cjsg traz as decisões do tribunal e as das turmas recursais.",
+            DeprecationWarning,
         )

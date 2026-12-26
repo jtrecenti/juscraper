@@ -71,6 +71,7 @@ from ._util import (
     build_session,
     capture_acordao_samples,
     capture_cjpg_sem_campo,
+    capture_cjsg_duas_instancias,
     capture_cjsg_samples,
     capture_getarquivo_nao_pdf,
     dump,
@@ -122,18 +123,22 @@ def capture_cjsg() -> None:
         monocratica_query="usucapiao extraordinario predio rural familia",
     )
     # Ementa curta com a palavra "resultados" na 1a página (observado em
-    # 14/11/2026 com "direito" e baixar_sg=False): a contagem não pode tomar
+    # 14/11/2026 com "direito" e só o Colégio Recursal): a contagem não pode tomar
     # a célula da ementa pela paginação.
     _, resps = fetch_cjsg_pages(
         build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, "direito",
-        body_builder=lambda pesquisa, **kw: make_tjsp_cjsg_body(pesquisa, baixar_sg=False, **kw),
+        body_builder=lambda pesquisa, **kw: make_tjsp_cjsg_body(pesquisa, origens=("R",), **kw),
     )
     if "BONIFICAÇÃO POR RESULTADOS" not in resps[0].text:
         # Sem a ementa, o sample deixaria de exercitar a regressão.
         logger.info("[tjsp] cjsg ementa_com_resultados: a 1a página mudou; sample mantido")
     else:
         dump(samples_dir_for("tjsp", "cjsg") / "ementa_com_resultados.html", resps[0].content)
-        logger.info("[tjsp] cjsg ementa_com_resultados ('direito', baixar_sg=False) → saved")
+        logger.info("[tjsp] cjsg ementa_com_resultados ('direito', segundo_grau=False) → saved")
+    capture_cjsg_duas_instancias(
+        "tjsp", ESAJ_BASE, "overbooking", headers=TJSP_CHROME_HEADERS, body_builder=make_tjsp_cjsg_body,
+        data_inicio="10/03/2025", data_fim="14/03/2025",
+    )
     capture_cjsg_sem_ementa()
     capture_cjsg_numero_recurso()
 
@@ -973,30 +978,37 @@ def capture_eproc() -> None:
     pedir = _pedir_ao_eproc(build_session(headers={"User-Agent": USER_AGENT_DO_JUSCRAPER}), respostas)
     dia = date(2026, 12, 1)
     cenarios = {
-        ("cjpg", "eproc_resultados.html"): (BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "usucapião"), dia, dia),
+        ("cjpg", "eproc_resultados.html"): (BuscaNoEproc((ORIGEM_PRIMEIRO_GRAU,), "usucapião"), dia, dia),
         # Processo do Juizado da Fazenda Pública: o número vem em texto, sem o link da consulta.
         ("cjpg", "eproc_numero_sem_link.html"): (
-            BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, processo="6100002-17.2026.8.26.0404"), None, None
+            BuscaNoEproc((ORIGEM_PRIMEIRO_GRAU,), processo="6100002-17.2026.8.26.0404"), None, None
         ),
-        ("cjpg", "eproc_sem_resultados.html"): (BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "xyzzyqwertyuiop"), dia, dia),
+        ("cjpg", "eproc_sem_resultados.html"): (BuscaNoEproc((ORIGEM_PRIMEIRO_GRAU,), "xyzzyqwertyuiop"), dia, dia),
         ("cjsg", "eproc_segundo_grau.html"): (
-            BuscaNoEproc(ORIGEM_SEGUNDO_GRAU, "usucapião", tipo_documento=TIPO_ACORDAO), dia, dia
+            BuscaNoEproc((ORIGEM_SEGUNDO_GRAU,), "usucapião", tipo_documento=TIPO_ACORDAO), dia, dia
         ),
         ("cjsg", "eproc_colegio_recursal.html"): (
-            BuscaNoEproc(ORIGEM_COLEGIO_RECURSAL, "plano de saúde", tipo_documento=TIPO_ACORDAO),
+            BuscaNoEproc((ORIGEM_COLEGIO_RECURSAL,), "plano de saúde", tipo_documento=TIPO_ACORDAO),
+            dia,
+            date(2026, 12, 5),
+        ),
+        ("cjsg", "eproc_duas_instancias.html"): (
+            BuscaNoEproc((ORIGEM_SEGUNDO_GRAU, ORIGEM_COLEGIO_RECURSAL), "overbooking", tipo_documento=TIPO_ACORDAO),
             dia,
             date(2026, 12, 5),
         ),
     }
     for (endpoint, nome), (busca, inicio, fim) in cenarios.items():
         bruto = pedir(corpo_da_busca(busca, Periodo(inicio, fim)))
-        dump(samples_dir_for("tjsp", endpoint) / nome, _encurtar_eproc(bruto))
+        # O extrator lê "ATRASO", do assunto "Atraso de vôo", como nome de pessoa.
+        with lote_pseudonimizado(ignorar=("ATRASO",)):
+            dump(samples_dir_for("tjsp", endpoint) / nome, _encurtar_eproc(bruto))
         logger.info("[tjsp] eproc %s %s salvo", endpoint, nome)
 
     respostas.clear()
     ColetaNoEproc(
         pedir,
-        BuscaNoEproc(ORIGEM_COLEGIO_RECURSAL, "dano moral", tipo_documento=TIPO_ACORDAO),
+        BuscaNoEproc((ORIGEM_COLEGIO_RECURSAL,), "dano moral", tipo_documento=TIPO_ACORDAO),
         date(2026, 12, 1),
         date(2026, 12, 2),
     ).coletar(None, ler_tabela_do_eproc)
@@ -1019,7 +1031,7 @@ def capture_eproc_texto_completo() -> None:
     pedir = _pedir_ao_eproc(build_session(headers={"User-Agent": USER_AGENT_DO_JUSCRAPER}), [])
     for nome, (processo, tipo) in EPROC_TEXTOS_INTEIROS.items():
         time.sleep(INTERVALO_MINIMO_DO_EPROC)
-        busca = BuscaNoEproc(ORIGEM_SEGUNDO_GRAU, processo=processo, tipo_documento=tipo)
+        busca = BuscaNoEproc((ORIGEM_SEGUNDO_GRAU,), processo=processo, tipo_documento=tipo)
         bruto = pedir(corpo_da_busca(busca, Periodo(None, None)))
         if len(ler_pagina_do_eproc(bruto).linhas) != 1:
             raise RuntimeError(f"eproc: o processo {processo} já não traz uma decisão só; escolha outro")

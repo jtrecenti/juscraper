@@ -28,7 +28,7 @@ from bs4 import BeautifulSoup, Comment
 import juscraper as jus
 from juscraper.core.download import MARCA_DO_CAS, tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
-from juscraper.core.html import css_first, parse_html
+from juscraper.core.html import css_first, css_select, parse_html
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 
@@ -153,7 +153,7 @@ def make_esaj_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
     pesquisa: str,
     *,
     tipo_decisao: str = "acordao",
-    origem: str = "T",
+    origens: tuple[str, ...] = ("T", "R"),
     ementa: str = "",
     numero_recurso: str = "",
     classe: str = "",
@@ -197,7 +197,7 @@ def make_esaj_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
         "dados.dtRegistroFim": "",
         "dados.dtPublicacaoInicio": data_publicacao_inicio,
         "dados.dtPublicacaoFim": data_publicacao_fim,
-        "dados.origensSelecionadas": origem,
+        "dados.origensSelecionadas": list(origens),
         "tipoDecisaoSelecionados": tipo_param,
         "dados.ordenacao": "dtPublicacao",
     }
@@ -207,7 +207,7 @@ def make_tjsp_cjsg_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
     pesquisa: str,
     *,
     tipo_decisao: str = "acordao",
-    baixar_sg: bool = True,
+    origens: tuple[str, ...] = ("T", "R"),
     ementa: str = "",
     numero_recurso: str = "",
     classe: str = "",
@@ -224,11 +224,9 @@ def make_tjsp_cjsg_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
     Mirrors ``src/juscraper/courts/tjsp/client.py::TJSPScraper._build_cjsg_body`` so
     contract matchers can assert payload equality. Differences from the
     eSAJ-puros body: no ``conversationId``/``dtPublicacao*``; the
-    ``*TreeSelection`` fields carry filter values rather than empty strings;
-    ``origem`` is ``'T'`` when ``baixar_sg`` is ``True``, else ``'R'``.
+    ``*TreeSelection`` fields carry filter values rather than empty strings.
     """
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    origem = "T" if baixar_sg else "R"
     return {
         "dados.buscaInteiroTeor": pesquisa,
         "dados.pesquisarComSinonimos": "S",
@@ -248,7 +246,7 @@ def make_tjsp_cjsg_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
         "dados.dtRegistroInicio": "",
         "dados.dtRegistroFim": "",
         "dados.ordenacao": "dtPublicacao",
-        "dados.origensSelecionadas": origem,
+        "dados.origensSelecionadas": list(origens),
         "tipoDecisaoSelecionados": tipo_param,
     }
 
@@ -522,6 +520,38 @@ def capture_cjsg_samples(  # noqa: PLR0913 - consultas e ajustes de cada tribuna
         capture_cjsg_monocratica_sample(session, tribunal, base_url, monocratica_query, body_builder=body_builder)
 
     logger.info("[%s] ALL samples written to %s", tribunal, dest)
+
+
+def capture_cjsg_duas_instancias(
+    tribunal: str,
+    base_url: str,
+    pesquisa: str,
+    *,
+    headers: Mapping[str, str] | None = None,
+    body_builder=None,
+    **filtros: Any,
+) -> bool:
+    """Grava ``cjsg/duas_instancias.html``: uma busca com decisões do tribunal e das turmas recursais numa página só.
+
+    O ``cdforo`` do link de cada decisão diz de quem ela é: ``0``, do tribunal.
+    A busca que não cabe numa página ou não traz as duas não é gravada.
+    """
+    _, resps = fetch_cjsg_pages(
+        build_session(headers=headers), base_url, pesquisa,
+        body_builder=lambda termo, **kw: (body_builder or make_esaj_body)(termo, **filtros, **kw),
+    )
+    doc = parse_html(resps[0].text)
+    foros = {link.get("cdforo") for link in css_select(doc, "tr.fundocinza1 a.downloadEmenta[cdacordao]")}
+    total, linhas = _total_declarado(doc), len(css_select(doc, "tr.fundocinza1"))
+    if "0" not in foros or len(foros) == 1 or total != linhas:
+        logger.warning(
+            "[%s] cjsg duas_instancias (%r): %s resultados, %s linhas, foros %s; nada gravado",
+            tribunal, pesquisa, total, linhas, sorted(map(str, foros)),
+        )
+        return False
+    dump(samples_dir_for(tribunal, "cjsg") / "duas_instancias.html", resps[0].content)
+    logger.info("[%s] cjsg duas_instancias (%r, %s resultados) → saved", tribunal, pesquisa, total)
+    return True
 
 
 def capture_cjsg_monocratica_sample(

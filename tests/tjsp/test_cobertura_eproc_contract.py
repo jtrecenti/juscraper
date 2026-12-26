@@ -2,7 +2,8 @@
 
 O aviso sai uma vez por busca quando o intervalo de julgamento chega ao primeiro
 dia de eproc da instância: 31/03/2025 no ``cjpg`` e no Colégio Recursal,
-21/07/2025 no segundo grau. A busca que termina antes não avisa.
+21/07/2025 no segundo grau; com as duas instâncias, o padrão do ``cjsg``, vale o
+primeiro. A busca que termina antes não avisa.
 """
 import warnings
 from datetime import date, timedelta
@@ -36,10 +37,11 @@ def _avisos(chamada):
     ("metodo", "filtros", "inicio_do_eproc"),
     [
         ("cjpg", {}, date(2025, 3, 31)),
-        ("cjsg", {}, date(2025, 7, 21)),
-        ("cjsg", {"baixar_sg": False}, date(2025, 3, 31)),
-        # Lido como o schema lê: ``"false"`` busca no Colégio Recursal.
-        ("cjsg", {"baixar_sg": "false"}, date(2025, 3, 31)),
+        ("cjsg", {}, date(2025, 3, 31)),
+        ("cjsg", {"segundo_grau": False}, date(2025, 3, 31)),
+        ("cjsg", {"turmas_recursais": False}, date(2025, 7, 21)),
+        # Lido como o schema lê: ``"false"`` deixa as turmas de fora.
+        ("cjsg", {"turmas_recursais": "false"}, date(2025, 7, 21)),
     ],
 )
 def test_avisa_uma_vez_a_busca_que_chega_ao_primeiro_dia_de_eproc(tjsp, metodo, filtros, inicio_do_eproc):
