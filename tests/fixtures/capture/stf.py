@@ -6,6 +6,7 @@ Da raiz do repositório::
     python -m tests.fixtures.capture.stf pecas    # só as peças (pede o extra ``navegador``)
     python -m tests.fixtures.capture.stf textos   # só as decisões com o texto sem corte
     python -m tests.fixtures.capture.stf classes  # só as siglas das classes
+    python -m tests.fixtures.capture.stf contagem # só a contagem por tipo
 
 Desde novembro de 2026 o portal responde sem o desafio do AWS WAF; o extra
 ``waf`` (Playwright) so e usado se o desafio voltar.
@@ -35,9 +36,9 @@ import time
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.stf._coleta import bounds_payload
 from juscraper.courts.stf.client import STFScraper, _levantar_limite_da_api
-from juscraper.courts.stf.download import _CAMPO_CLASSE, BASE_URL
+from juscraper.courts.stf.download import _CAMPO_CLASSE, BASE_URL, build_contagem_payload
 from juscraper.courts.stf.pecas import BUSCA_POR_NUMERO_URL, HOST_DOS_AUTOS, VISUALIZADOR_URL
-from tests.stf._collection_helpers import payload_esperado
+from tests.stf._collection_helpers import filtros, payload_esperado
 
 from ._util import dump, samples_dir_for
 
@@ -109,7 +110,7 @@ def _capture_textos(stf: STFScraper) -> None:
     _capture(stf, "listar_decisoes", "inteiro_teor_completo_acordaos.json", cortar=False,
              pesquisa="id:(sjur525122 OR sjur169061)", base="acordaos", tamanho_pagina=2, incluir_inteiro_teor=True)
     _capture(stf, "listar_decisoes", "inteiro_teor_completo_monocratica.json", cortar=False,
-             pesquisa="id:despacho1788313", tamanho_pagina=1)
+             pesquisa="id:despacho1788313", base="decisoes", tamanho_pagina=1)
 
 
 def _capture_classes(stf: STFScraper) -> None:
@@ -119,36 +120,42 @@ def _capture_classes(stf: STFScraper) -> None:
     _capture(stf, "collection", "classes.json", payload)
 
 
+def _capture_contagem(stf: STFScraper) -> None:
+    """Quantos documentos há de cada tipo, a única faceta que ``contar_decisoes`` pede."""
+    _capture(stf, "contar_decisoes", "results_normal.json", build_contagem_payload(filtros("pejotização")))
+
+
 def main() -> None:
     """Captura os samples do STF."""
     stf = STFScraper()
-    if sys.argv[1:] == ["classes"]:
-        _capture_classes(stf)
-        return
-    if sys.argv[1:] == ["textos"]:
-        _capture_textos(stf)
+    partes = {
+        "pecas": _capture_pecas, "textos": _capture_textos, "classes": _capture_classes, "contagem": _capture_contagem,
+    }
+    if sys.argv[1:]:
+        partes[sys.argv[1]](stf)
         return
     _capture_pecas(stf)
-    if sys.argv[1:] == ["pecas"]:
-        return
     _capture(stf, "listar_decisoes", "results_normal_page_01.json",
-             pesquisa="pejotização", classe="Rcl", pagina=1, tamanho_pagina=5)
+             pesquisa="pejotização", base="decisoes", classe="Rcl", pagina=1, tamanho_pagina=5)
     _capture(stf, "listar_decisoes", "results_normal_page_02.json",
-             pesquisa="pejotização", classe="Rcl", pagina=2, tamanho_pagina=5)
+             pesquisa="pejotização", base="decisoes", classe="Rcl", pagina=2, tamanho_pagina=5)
     _capture(stf, "listar_decisoes", "single_page.json",
-             pesquisa="pejotização", pagina=1, tamanho_pagina=250,
+             pesquisa="pejotização", base="decisoes", pagina=1, tamanho_pagina=250,
              data_julgamento_inicio="01012020", data_julgamento_fim="31122020")
     _capture(stf, "listar_decisoes", "no_results.json",
-             pesquisa="juscraper_probe_zero_hits_xyzqwe", pagina=1, tamanho_pagina=250)
-    _capture(stf, "contar_decisoes", "results_normal.json",
-             pesquisa="pejotização", classe="Rcl", tamanho_pagina=0)
+             pesquisa="juscraper_probe_zero_hits_xyzqwe", base="decisoes", pagina=1, tamanho_pagina=250)
+    _capture_contagem(stf)
+    _capture(stf, "listar_facetas", "results_normal.json",
+             pesquisa="pejotização", base="decisoes", classe="Rcl", tamanho_pagina=0)
     _capture(stf, "listar_decisoes", "acordaos.json",
              pesquisa="Rcl 53688", base="acordaos", tamanho_pagina=2)
     _capture_textos(stf)
-    _capture(stf, "contar_decisoes", "acordaos_filtered.json",
+    _capture(stf, "listar_facetas", "acordaos_filtered.json",
              pesquisa="pejotização", base="acordaos", classe="Rcl", tamanho_pagina=0)
     _capture(stf, "collection", "limites.json",
-             bounds_payload(payload_esperado("pejotização", classe="Rcl", tamanho_pagina=0), "julgamento_data"))
+             bounds_payload(
+                 payload_esperado("pejotização", base="decisoes", classe="Rcl", tamanho_pagina=0), "julgamento_data"
+             ))
     _capture_classes(stf)
     _capture_recusa(stf, "recusa_limite_por_consulta.json", pesquisa="pejotização", pagina=1, tamanho_pagina=251)
 

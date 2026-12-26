@@ -12,7 +12,7 @@ from typing import Any
 from ...common.cnj import CNJ_FORMATADO_RE, cnj_formatado
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...utils.vinculos import VinculosLidos
+from .derivados import PaginaDeDerivados
 from .parse import _norm_ws, pares_do_detalhe
 
 LIMITE_DA_BUSCA = 30
@@ -36,29 +36,29 @@ def principal_do_detalhe(detail_html: str, id_cnj: str) -> list[dict[str, Any]]:
     ]
 
 
-def derivados_da_busca(search_html: str, id_cnj: str, tribunal: str) -> VinculosLidos:
+def derivados_da_busca(search_html: str, tribunal: str) -> PaginaDeDerivados:
     """Os processos que a busca por "Processo referência" lista, já conferida como a página da busca.
 
-    Saem ``incompletos`` quando a contagem da página chega a :data:`LIMITE_DA_BUSCA` ou passa das linhas: no TRF5,
-    em 25/12/2026, uma busca contava 18 processos e mostrava um.
+    O ``total`` sai ``None`` quando a contagem da página chega a :data:`LIMITE_DA_BUSCA`, que esconde a real.
 
     Raises:
-        PaginaInesperadaError: Linha sem o número do processo, ou linhas sem a contagem.
+        PaginaInesperadaError: Linha sem o número ou o código do processo, ou linhas sem a contagem.
     """
     tabela = css_first(parse_html(search_html), "table[id='fPP:processosTable']")
     linhas = [] if tabela is None else css_select(tabela, "tr.rich-table-row")
     contagem = None if tabela is None else _CONTAGEM_RE.search(element_text(tabela, " "))
     derivados = [_derivado(linha) for linha in linhas]
-    if (linhas and contagem is None) or not all(derivado["processo_vinculado"] for derivado in derivados):
+    if (linhas and contagem is None) or not all(
+        derivado["processo_vinculado"] and derivado["id_vinculado"] for derivado in derivados
+    ):
         raise PaginaInesperadaError(
-            f"{tribunal}: a busca por processo referência traz linha sem número ou não traz a contagem dos processos.",
+            f"{tribunal}: a busca por processo referência traz linha sem número ou código, ou não traz a contagem.",
             tribunal=tribunal,
             etapa="busca",
         )
     total = int(contagem.group(1)) if contagem else 0
-    return VinculosLidos(
-        [derivado for derivado in derivados if derivado["processo_vinculado"] != id_cnj],
-        incompletos=total >= LIMITE_DA_BUSCA or total != len(linhas),
+    return PaginaDeDerivados(
+        {derivado["id_vinculado"]: derivado for derivado in derivados}, None if total >= LIMITE_DA_BUSCA else total
     )
 
 

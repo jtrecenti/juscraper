@@ -108,7 +108,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
 do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
-`listar_decisoes`/`contar_decisoes` do STF.
+`listar_decisoes`/`contar_decisoes`/`listar_facetas` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
   dele oferece.
@@ -1169,6 +1169,29 @@ tjsc.cjsg("dano moral", buscar_em="inteiro_teor")
 stf.listar_decisoes("pejotização", buscar_em="inteiro_teor", paginas=1)
 ```
 
+### STF: acórdãos por padrão, e a contagem separada por tipo (depois da 0.7.0)
+
+`listar_decisoes` sem `base` traz os acórdãos, e não mais as monocráticas.
+`contar_decisoes` devolve um dicionário com a contagem de cada tipo e não
+recebe mais `base`. A tabela com o total e as facetas, que era o retorno dele,
+vem de `listar_facetas`.
+
+```python
+# Antes
+stf.listar_decisoes("pejotização", paginas=1)       # monocráticas
+facetas = stf.contar_decisoes("pejotização")        # tabela, só das monocráticas
+
+# Depois
+stf.listar_decisoes("pejotização", base="decisoes", paginas=1)
+facetas = stf.listar_facetas("pejotização", base="decisoes")
+stf.contar_decisoes("pejotização")
+# {'acordaos': 441, 'decisoes': 3491, 'sumulas': 0, 'informativos': 0}
+```
+
+A pasta de `retomada` começada sem `base` até a 0.7.0 guarda monocráticas. A
+mesma chamada agora pede acórdãos e é recusada com `PastaRecusadaError`, em vez
+de juntar as duas bases. Para continuá-la, passe `base="decisoes"`.
+
 ### Filtros por nome em `cjsg` e `cjsg_download`
 
 No TJBA, TJDFT, TJES, TJMG, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ,
@@ -1693,8 +1716,7 @@ resultados foram listados, e 5.023 foram recusados; `N` é o total real.
   (9.102). As turmas recursais têm outro limite: o portal repete documentos,
   e a coleta pode não trazer todos (ver
   [Página que se repete](condutas-dos-sistemas.md#pagina-que-se-repete)).
-- **50 resultados por página**, o máximo do portal, menos nas turmas
-  recursais, em que são 10 (ver
+- **50 resultados por página**, o máximo do portal (ver
   [Menos pedidos aos portais](pedidos-aos-portais.md)). O padrão era 10 até a
   0.7.0: a pasta de `retomada` começada com ele pede `tamanho_pagina=10` para
   continuar.
@@ -2823,8 +2845,9 @@ aviso.
 
 ### STF `listar_decisoes`
 
-- **O texto dos acórdãos vem por padrão.** Com `base="acordaos"`, a coluna
-  `inteiro_teor` traz o texto inteiro. `incluir_inteiro_teor=False` o deixa de
+- **O padrão são os acórdãos.** As monocráticas vêm com `base="decisoes"`.
+  `contar_decisoes` conta as duas bases num pedido só.
+- **O texto dos acórdãos vem por padrão.** A coluna `inteiro_teor` traz o texto inteiro. `incluir_inteiro_teor=False` o deixa de
   fora, com os mesmos pedidos e respostas cerca de seis vezes menores. Quase
   todos os julgados até 2011 vêm sem ele, com `None`. O das monocráticas já vem
   em `decisao_texto`, e com `base="decisoes"` o parâmetro não muda nada (ver a

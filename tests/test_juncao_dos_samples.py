@@ -94,7 +94,7 @@ def test_todo_raspador_com_o_metodo_tem_leitura_de_samples_e_schema(metodo):
 
 @pytest.mark.parametrize("metodo", METODOS)
 def test_samples_de_todos_os_tribunais_se_juntam(mocker, metodo):
-    """Uma leitura dos samples para as três conferências: sem cache, o mutmut liga o parser a este teste."""
+    """Uma leitura dos samples para as três conferências: na mutação, que lê sem cache, cada leitura a mais custa."""
     siglas = _siglas(metodo)
     tabelas = {sigla: _tabela_dos_samples(sigla, metodo) for sigla in siglas}
     for sigla, tabela in tabelas.items():

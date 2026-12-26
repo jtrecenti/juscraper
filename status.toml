@@ -67,7 +67,7 @@ endpoints = ["existe", "cpopg", "documentos", "movimentos", "partes", "pesquisa"
 sigla = "stf"
 nome = "STF"
 tipo = "tribunal"
-endpoints = ["listar_decisoes", "contar_decisoes", "listar_pecas", "baixar_peca", "baixar_pecas"]
+endpoints = ["listar_decisoes", "contar_decisoes", "listar_facetas", "listar_pecas", "baixar_peca", "baixar_pecas"]
 
 [fontes.observacoes.listar_decisoes]
 estado = "funcionando"
@@ -75,15 +75,15 @@ verificado_em = 2026-10-03
 versao = "0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L362"]
 motivo = "Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').listar_decisoes(pesquisa='pejotização', classe='Rcl', paginas=1, tamanho_pagina=5). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
+cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').listar_decisoes(pesquisa='pejotização', classe='Rcl', paginas=1, tamanho_pagina=5). O padrão era base='decisoes'. Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
 
-[fontes.observacoes.contar_decisoes]
+[fontes.observacoes.listar_facetas]
 estado = "funcionando"
 verificado_em = 2026-10-03
 versao = "0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L469"]
 motivo = "Retornou 52 linhas de total e facetas; o total foi positivo."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').contar_decisoes(pesquisa='pejotização', classe='Rcl'). Somente os parâmetros informados, sem validar outros processos ou filtros"
+cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').contar_decisoes(pesquisa='pejotização', classe='Rcl'). O método se chamava contar_decisoes e via só as monocráticas, hoje base='decisoes'. Somente os parâmetros informados, sem validar outros processos ou filtros"
 
 [[fontes]]
 sigla = "stm"

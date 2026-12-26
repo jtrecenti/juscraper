@@ -121,10 +121,10 @@ async def test_acquisition_and_renewal_with_running_loop(mocker, existing_token)
             responses.POST, BASE_URL,
             body=load_sample("stf", "listar_decisoes/no_results.json"), content_type="application/json",
         )
-        df = stf.contar_decisoes("juscraper_probe_zero_hits_xyzqwe")
+        n = stf.contar_decisoes("juscraper_probe_zero_hits_xyzqwe")
         assert mocked.calls[-1].request.headers["Cookie"] == "aws-waf-token=token-novo"
         assert len(mocked.calls) == 2
-    assert df.iloc[0]["n"] == 0
+    assert n["acordaos"] == 0
     assert asyncio.get_running_loop() is loop
     assert browser.fechado
 

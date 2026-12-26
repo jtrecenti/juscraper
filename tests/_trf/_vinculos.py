@@ -1,6 +1,8 @@
 """O portal do ``vinculos`` do PJe em HTML (TRF5 e TJPE), para o contrato e para a pasta completa da retomada."""
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import responses
 
 from tests._helpers import corpo_form_enviado, load_sample_bytes
@@ -27,18 +29,26 @@ def campos_da_busca(request) -> tuple[str, str]:
     return campos[_CAMPO_DO_NUMERO], referencia
 
 
+def periodo_da_busca(request) -> tuple[str | None, str | None]:
+    """``(de, até)`` da "Data de Autuação" que a busca enviou."""
+    campos = corpo_form_enviado(request)
+    de, ate = (campos.get(f"fPP:dataAutuacaoDecoration:dataAutuacao{lado}InputDate") for lado in ("Inicio", "Fim"))
+    return de or None, ate or None
+
+
 def registrar_portal(
     sigla: str,
     *,
     detalhe: str = "detail_normal",
-    derivados: bytes | None = None,
+    derivados: bytes | Callable[[str | None, str | None], bytes] | None = None,
     ausentes: frozenset[str] = frozenset(),
     com_derivados: frozenset[str] | None = None,
 ) -> None:
     """Formulário, detalhe e as duas buscas: a do número acha todos menos ``ausentes``.
 
     A busca por processo referência responde com ``derivados`` (``search_derivados.html``) aos números de
-    ``com_derivados`` (só o principal do sample) e vem vazia para os demais.
+    ``com_derivados`` (só o principal do sample) e vem vazia para os demais. ``derivados`` pode ser a função do
+    período da busca, ``(de, até)``, que dá a página.
     """
     lista, url_do_detalhe = URLS[sigla]
     com_derivados = frozenset({PRINCIPAL[sigla]}) if com_derivados is None else com_derivados
@@ -47,7 +57,8 @@ def registrar_portal(
         numero, referencia = campos_da_busca(request)
         assert bool(numero) != bool(referencia), "a busca é por um dos dois campos"
         if referencia:
-            corpo = derivados or pagina(sigla, "search_derivados") if referencia in com_derivados else None
+            corpo = derivados(*periodo_da_busca(request)) if callable(derivados) else derivados
+            corpo = (corpo or pagina(sigla, "search_derivados")) if referencia in com_derivados else None
         else:
             corpo = None if numero in ausentes else pagina(sigla, "search_one_result")
         return 200, {}, corpo or pagina(sigla, "search_no_results")

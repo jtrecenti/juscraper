@@ -45,13 +45,12 @@ CLASSES = Opcoes(
 
 
 class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
-    """Filtros comuns a :meth:`STFScraper.listar_decisoes` e :meth:`STFScraper.contar_decisoes`."""
+    """Filtros comuns às buscas do STF. É o que :meth:`STFScraper.contar_decisoes`, que conta as duas bases, aceita."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d%m%Y"  # as datas vão à API em ``ddMMyyyy``
 
     # Sem termo, a busca vai com ``"*"``, que traz tudo o que os filtros selecionam.
     pesquisa: NoneUsaOPadrao[str] = "*"
-    base: Literal["decisoes", "acordaos"] = Field(default="decisoes", description="``decisoes`` são as monocráticas.")
     classe: NomeOuLista = Field(
         default=None, description=f"Siglas das classes, como ``Rcl``, {PELO_NOME_DA_OPCAO}."
     )
@@ -70,7 +69,13 @@ class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
         return None if valor is None else CLASSES.valores(valor)
 
 
-class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
+class _InputBaseSTF(_InputFiltrosSTF):
+    """Filtros de :meth:`STFScraper.listar_decisoes` e :meth:`STFScraper.listar_facetas`, que veem uma base por vez."""
+
+    base: Literal["acordaos", "decisoes"] = Field(default="acordaos", description="``decisoes`` são as monocráticas.")
+
+
+class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputBaseSTF):
     """Filtros de :meth:`STFScraper.listar_decisoes`."""
 
     tamanho_pagina: TamanhoPagina = Field(
@@ -92,7 +97,11 @@ class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
 
 
 class InputContarDecisoesSTF(_InputFiltrosSTF):
-    """Filtros de :meth:`STFScraper.contar_decisoes`: os da listagem, sem paginação nem ``retomada``."""
+    """Filtros de :meth:`STFScraper.contar_decisoes`: os da listagem, sem ``base``, paginação nem ``retomada``."""
+
+
+class InputListarFacetasSTF(_InputBaseSTF):
+    """Filtros de :meth:`STFScraper.listar_facetas`: os da listagem, sem paginação nem ``retomada``."""
 
 
 class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
@@ -105,8 +114,8 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
     inteiro_teor_url: str | None = None
 
 
-class OutputContarDecisoesSTF(BaseModel):
-    """Colunas de :meth:`STFScraper.contar_decisoes`."""
+class OutputListarFacetasSTF(BaseModel):
+    """Colunas de :meth:`STFScraper.listar_facetas`."""
 
     faceta: str
     valor: str | None = None
