@@ -11,6 +11,8 @@ sem elas como a do eSAJ.
 from __future__ import annotations
 
 import contextlib
+import logging
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
@@ -22,7 +24,7 @@ from juscraper.common.sob_demanda import pd
 from ....common.avisos import avisar
 from ....common.datas import ler_data_usuario
 from ....core.download import baixar_arquivo
-from ....core.exceptions import ColetaParcialError, PastaRecusadaError
+from ....core.exceptions import BotChallengeBlockedError, ColetaParcialError, PastaRecusadaError
 from ....utils.divisao.coleta import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
@@ -43,6 +45,7 @@ from ..duas_consultas import somar_a_segunda, subpasta
 from ..exceptions import DecisoesNoEprocWarning
 from .acordao import URL_DO_DOCUMENTO, conteudo_do_documento, id_da_linha
 from .busca import (
+    ESPERA_DEPOIS_DA_RECUSA,
     INTERVALO_MINIMO_DO_EPROC,
     ORIGEM_COLEGIO_RECURSAL,
     ORIGEM_PRIMEIRO_GRAU,
@@ -70,6 +73,8 @@ if TYPE_CHECKING:
 
     from ....utils.pagination import Retomada
     from ..schemas import InputCJPGTJSP, InputCJSGTJSP
+
+logger = logging.getLogger("juscraper.tjsp.eproc")
 
 
 class ChamadaPublica(NamedTuple):
@@ -112,9 +117,24 @@ class EprocTJSPMixin(EsajSearchScraper):
     """O eproc do TJSP: a busca, para o ``fonte`` do ``cjpg`` e do ``cjsg``, e o inteiro teor do acórdão."""
 
     def _resposta_do_eproc(self, metodo: str, url: str, **kwargs: Any) -> requests.Response:
-        """Um pedido a ``sleep_time`` do anterior, ou ao mínimo do eproc, que bloqueia quem corre."""
-        with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, INTERVALO_MINIMO_DO_EPROC)):
-            return self._request_with_retry(metodo, url, perfil="eproc", on_response=conferir_bloqueio, **kwargs)
+        """Um pedido a ``sleep_time`` do anterior, ou ao mínimo do eproc; o que o firewall recusa se repete uma vez.
+
+        O firewall ora recusa um pedido isolado, ora bloqueia o IP por horas. A repetição, depois de
+        :data:`~.busca.ESPERA_DEPOIS_DA_RECUSA`, separa os dois; a segunda recusa seguida levanta.
+        """
+        def pedir() -> requests.Response:
+            with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, INTERVALO_MINIMO_DO_EPROC)):
+                return self._request_with_retry(metodo, url, perfil="eproc", on_response=conferir_bloqueio, **kwargs)
+
+        try:
+            return pedir()
+        except BotChallengeBlockedError:
+            logger.warning(
+                "%s eproc: o firewall do portal recusou o pedido (HTTP 403). O juscraper espera %.0f minutos e repete "
+                "uma vez; se for recusado de novo, a coleta para.", TRIBUNAL, ESPERA_DEPOIS_DA_RECUSA / 60,
+            )
+        time.sleep(ESPERA_DEPOIS_DA_RECUSA)
+        return pedir()
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca."""
@@ -145,7 +165,7 @@ class EprocTJSPMixin(EsajSearchScraper):
                 dígitos; antes do pedido. Subclasse de ``ValueError``.
             PaginaInesperadaError: O portal respondeu com outra página, como a
                 de erro, que ele dá ao id que não conhece; nada é gravado.
-            BotChallengeBlockedError: O portal bloqueou o IP.
+            BotChallengeBlockedError: O portal recusou o pedido duas vezes, com 5 minutos entre elas.
 
         Returns:
             Caminho do HTML gravado.
@@ -275,7 +295,7 @@ class EprocTJSPMixin(EsajSearchScraper):
             ValueError: Quando ``grau`` não é ``"1"`` nem ``"2"``, quando
                 falta o termo, o número e a data, ou quando um filtro pelo
                 nome não existe na busca.
-            BotChallengeBlockedError: Quando o portal bloqueia o IP.
+            BotChallengeBlockedError: Quando o portal recusa o pedido duas vezes, com 5 minutos entre elas.
 
         Examples: Exemplo
             >>> import juscraper as jus

@@ -92,7 +92,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
-    # O 403 dele é o bloqueio do IP, que não passa ao repetir.
+    # O 403 dele é a recusa do firewall, que não passa em segundos: ``_resposta_do_eproc`` a repete minutos depois.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
         "eproc": RequestPolicy(
@@ -257,8 +257,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
                 quando ``paginas`` passa da página 1, ou quando um filtro
                 ``*_eproc`` não existe na busca.
-            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
-                muitos pedidos seguidos.
+            BotChallengeBlockedError: Quando o eproc recusa o pedido duas
+                vezes, com 5 minutos entre elas: o IP está bloqueado.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
             PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
                 ``retomada`` é a pasta de uma coleta só do eSAJ.
@@ -553,8 +553,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
                 quando ``paginas`` passa da página 1, ou quando um filtro
                 ``*_eproc`` não existe na busca.
-            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
-                muitos pedidos seguidos.
+            BotChallengeBlockedError: Quando o eproc recusa o pedido duas
+                vezes, com 5 minutos entre elas: o IP está bloqueado.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
