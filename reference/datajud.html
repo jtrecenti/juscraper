@@ -573,6 +573,13 @@ deixa os tribunais seguintes sem pedido. Interrupção manual e
 <dt class="sig sig-object py" id="juscraper.aggregators.datajud.client.DatajudScraper.listar_processos">
 <span class="sig-name descname"><span class="pre">listar_processos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos" title="Link para esta definição">¶</a></dt>
 <dd><p>Lista processos do DataJud via API pública do CNJ.</p>
+<p>Os processos vêm na ordem do identificador interno do DataJud, que começa
+pelo tribunal, pela classe e pelo grau. As primeiras páginas trazem, em
+geral, processos de uma classe só, e <code class="docutils literal notranslate"><span class="pre">paginas=1</span></code> não serve de amostra. Sem
+<code class="docutils literal notranslate"><span class="pre">paginas</span></code>, a coleta baixa todos os processos da busca, e o tribunal inteiro
+se não houver filtro; acima de 100 pedidos por tribunal, sai um
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> com o total e o número de pedidos. <a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos" title="juscraper.aggregators.datajud.client.DatajudScraper.contar_processos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">contar_processos()</span></code></a>
+dá o total antes.</p>
 <p>O índice sai de <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> ou dos dígitos de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, que
 pode cruzar tribunais. As datas vão a <code class="docutils literal notranslate"><span class="pre">dataAjuizamento</span></code> nas duas formas
 que os tribunais gravam (ISO e <code class="docutils literal notranslate"><span class="pre">AAAAMMDDhhmmss</span></code>).</p>
@@ -664,7 +671,7 @@ e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</s
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.mostrar_movs">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">mostrar_movs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.mostrar_movs" title="Link para esta definição">¶</a></dt>
-<dd><p>Inclui <code class="docutils literal notranslate"><span class="pre">movimentos</span></code> e <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> em cada processo; sem eles, a paginação é mais leve.</p>
+<dd><p>Inclui <code class="docutils literal notranslate"><span class="pre">movimentos</span></code> e <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> em cada processo; sem eles, a paginação é mais leve. <code class="docutils literal notranslate"><span class="pre">tipos_movimentacao</span></code> e <code class="docutils literal notranslate"><span class="pre">movimentos_codigo</span></code> escolhem os processos, mas não mostram as movimentações: para ver a que casou com o filtro, e a data dela, use <code class="docutils literal notranslate"><span class="pre">mostrar_movs=True</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -677,7 +684,7 @@ e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</s
 <li><p><strong>ge</strong> = 10</p></li>
 <li><p><strong>le</strong> = 10000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f78afec0900&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fee104d8900&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

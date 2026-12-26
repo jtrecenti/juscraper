@@ -93,6 +93,14 @@ Conta processos no DataJud, por tribunal, sem baixar nenhum.
 
 Lista processos do DataJud via API pública do CNJ.
 
+Os processos vêm na ordem do identificador interno do DataJud, que começa
+pelo tribunal, pela classe e pelo grau. As primeiras páginas trazem, em
+geral, processos de uma classe só, e `paginas=1` não serve de amostra. Sem
+`paginas`, a coleta baixa todos os processos da busca, e o tribunal inteiro
+se não houver filtro; acima de 100 pedidos por tribunal, sai um
+`UserWarning` com o total e o número de pedidos. [`contar_processos()`](#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos)
+dá o total antes.
+
 O índice sai de `tribunal` ou dos dígitos de `numero_processo`, que
 pode cruzar tribunais. As datas vão a `dataAjuizamento` nas duas formas
 que os tribunais gravam (ISO e `AAAAMMDDhhmmss`).
@@ -172,7 +180,7 @@ Filtros de `DatajudScraper.listar_processos()`.
 
 #### *field* mostrar_movs *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-Inclui `movimentos` e `movimentacoes` em cada processo; sem eles, a paginação é mais leve.
+Inclui `movimentos` e `movimentacoes` em cada processo; sem eles, a paginação é mais leve. `tipos_movimentacao` e `movimentos_codigo` escolhem os processos, mas não mostram as movimentações: para ver a que casou com o filtro, e a data dela, use `mostrar_movs=True`.
 
 #### *field* tamanho_pagina *: TamanhoPagina* *= 5000*
 
@@ -182,7 +190,7 @@ Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repe
   - **ge** = 10
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f7d0698c720>
+  - **func** = <function \_reject_bool at 0x7f626d58c720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

@@ -691,7 +691,7 @@ Filtros de `InputListarProcessosDataJud`, passados por `**kwargs`.
 * `movimentos_codigo` (`list[int | str] | None`, padrão `None`). Códigos TPU de movimentos.
 * `orgao_julgador` (`str | None`, padrão `None`). Nome do órgão julgador, como `"Vara Civel de Brasilia"`, buscado como expressão: as palavras na ordem dada, sem distinguir maiúsculas.
 * `query` (`dict[str, Any] | None`, padrão `None`). Query Elasticsearch que vai literalmente na chave `query` do payload, no formato de https://datajud-wiki.cnj.jus.br/api-publica/: dá o que a requisição direta a `/<alias>/_search` dá (`must_not`, `should` com `minimum_should_match`, `range` em qualquer campo, `wildcard`, `nested`…). Não combina com os demais filtros e exige `tribunal`; a paginação (`size`, `sort`, `_source`, `search_after`) continua com a biblioteca.
-* `mostrar_movs` (`bool`, padrão `False`). Inclui `movimentos` e `movimentacoes` em cada processo; sem eles, a paginação é mais leve.
+* `mostrar_movs` (`bool`, padrão `False`). Inclui `movimentos` e `movimentacoes` em cada processo; sem eles, a paginação é mais leve. `tipos_movimentacao` e `movimentos_codigo` escolhem os processos, mas não mostram as movimentações: para ver a que casou com o filtro, e a data dela, use `mostrar_movs=True`.
 * `tamanho_pagina` (`int`, padrão `5000`, de 10 a 10.000). Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repete o pedido com `size // 4`, com `UserWarning`, e passa a buscar cada página em pedaços desse tamanho; `paginas` continua contando páginas de `tamanho_pagina`. Valores perto do teto da API são instáveis.
 
 <a id="inputlistardecisoesfalcao"></a>

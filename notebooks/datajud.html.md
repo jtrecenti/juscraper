@@ -47,7 +47,7 @@ Paginando api_publica_tjsp: 1 página [00:48, 48.52s/ página]
 Paginando api_publica_tjrj: 1 página [00:33, 33.10s/ página]
 ```
 
-Uma busca por filtro pode abranger o índice inteiro de um tribunal. Sem `paginas`, `listar_processos` baixa todos os resultados, em páginas de 5.000 processos (`tamanho_pagina`). O assunto 12503, por exemplo, tinha mais de 21.000 processos no TJMG em novembro de 2026. Os exemplos abaixo pedem poucas páginas pequenas, e assim cada célula faz só algumas buscas leves. Para ver o volume antes de um download completo, use `contar_processos` com os mesmos filtros.
+Uma busca por filtro pode abranger o índice inteiro de um tribunal. Sem `paginas`, `listar_processos` baixa todos os resultados, em páginas de 5.000 processos (`tamanho_pagina`). O assunto 12503, por exemplo, tinha mais de 21.000 processos no TJMG em novembro de 2026. Os exemplos abaixo pedem poucas páginas pequenas, e assim cada célula faz só algumas buscas leves. Para ver o volume antes de um download completo, use `contar_processos` com os mesmos filtros. Os processos vêm na ordem do identificador interno do DataJud, que começa pelo tribunal, pela classe e pelo grau: as primeiras páginas não servem de amostra da busca.
 
 ```ipython3
 listagem = datajud.listar_processos(
