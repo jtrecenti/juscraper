@@ -82,7 +82,8 @@ def com_chave(dados: pd.DataFrame) -> pd.DataFrame:
 def nao_encontrado_na_linha_so_com_numero(processos: pd.DataFrame) -> pd.DataFrame:
     """``nao_encontrado`` na linha sem ``processo`` e sem motivo: a consulta respondeu sem o processo.
 
-    É o processo que não existe e o que o portal não mostra (sigilo), como no eSAJ.
+    Serve às pastas de ``retomada`` do PJe e do TRF6 gravadas até a versão 0.7.0: hoje, o motivo vem da
+    consulta (:func:`~juscraper.utils.consulta_em_lote.consultar_processo`).
     """
     processos = processos.copy()
     if COLUNA_MOTIVO_FALHA not in processos:
@@ -198,10 +199,9 @@ def padronizar_pje(saida: pd.DataFrame) -> Tabelas:
 
     As listas viram ``partes`` (:func:`partes_do_pje`), ``movimentacoes`` (o ``descricao`` do PJe é o
     ``movimento``) e ``documentos``; com ``download_pecas``, também ``pecas`` (o ``arquivo`` de cada peça
-    gravada) e ``pecas_falhas``. A linha só com o número, do processo que a consulta não mostra (ausente
-    ou em sigilo), sai ``nao_encontrado``.
+    gravada) e ``pecas_falhas``.
     """
-    processos = nao_encontrado_na_linha_so_com_numero(com_chave(saida))
+    processos = com_chave(saida)
     pecas = {}
     if "pecas" in processos:
         arquivos = pd.Series(

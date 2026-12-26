@@ -22,7 +22,6 @@ from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumento
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
-    MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_PARCIAL,
     avisar_falhas,
     avisar_falhas_de_processos,
@@ -41,7 +40,7 @@ from ...utils.consulta_em_lote import (
     linhas_de_processos,
     seguidos,
 )
-from ...utils.consulta_padrao import Padronizar
+from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero
 from ...utils.pagination import (
     OpcoesDaPasta,
     PastaDeRetomada,
@@ -194,6 +193,8 @@ class TRF6Scraper(BaseScraper):
         if inp.retomada is None:
             return tabela(self._baixar(cnjs, metodo=metodo), cnjs)
         pasta = self._baixar_na_pasta(inp, cnjs, metodo)
+        if metodo == "cpopg":
+            return self.cpopg_parse(pasta)
         return tabela_da_retomada(pasta, lambda _: tabela([], []), tribunal="TRF6", metodo=metodo)
 
     def _captcha_errando_sempre(self, consultas: list[_Consulta]) -> bool:
@@ -233,8 +234,8 @@ class TRF6Scraper(BaseScraper):
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ, com
                 todos os eventos, ou ``None`` (processo ausente, sob sigilo ou
-                consulta que falhou); com ``retomada``, a pasta, que
-                :meth:`cpopg_parse` lê.
+                consulta que falhou, com o motivo num ``UserWarning``); com
+                ``retomada``, a pasta, que :meth:`cpopg_parse` lê.
         """
         inp, cnjs = self._validar(id_cnj, "cpopg_download", **kwargs)
         if inp.retomada is not None:
@@ -271,6 +272,8 @@ class TRF6Scraper(BaseScraper):
         """
         if isinstance(htmls, (str, os.PathLike)):
             df = tabela_da_retomada(htmls, lambda _: _tabela([], []), tribunal="TRF6", metodo="cpopg")
+            # O processo ausente que a versão 0.7.0 gravou não tem motivo.
+            df = nao_encontrado_na_linha_so_com_numero(df)
             antiga = anotacao_da_pasta(htmls) != _PASTA_COM_TODOS_OS_EVENTOS
             return _com_motivo_nos_cortados(df) if antiga else df
         if id_cnj_list is None:
@@ -313,8 +316,8 @@ class TRF6Scraper(BaseScraper):
                 ``orgao_julgador``, ``assuntos``, ``polo_ativo``,
                 ``polo_passivo``, ``mpf``, ``perito``, ``movimentacoes`` (com
                 ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
-                ``motivo_falha``. ``motivo_falha`` é ``None`` quando a
-                consulta respondeu, mesmo para processo ausente ou sob sigilo
+                ``motivo_falha``. ``motivo_falha`` é ``None`` no
+                processo lido; ``nao_encontrado`` no ausente ou sob sigilo
                 (linha só com ``id_cnj``); ``captcha_esgotado`` quando o
                 captcha foi recusado em ``max_captcha_attempts`` tentativas.
                 As falhas saem num ``UserWarning`` ao fim. O bloqueio
@@ -455,7 +458,7 @@ def _tabela_de_vinculos(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataF
             # Sem relacionados, a página omite a seção, sem dizer que não há.
             linhas += linhas_do_processo(consulta, lida["relacionados"], sem_vinculo=False)
         else:
-            linhas.append(linha_sem_informacao(consulta, lida[COLUNA_MOTIVO_FALHA] or MOTIVO_NAO_ENCONTRADO))
+            linhas.append(linha_sem_informacao(consulta, lida[COLUNA_MOTIVO_FALHA]))
     return tabela_de_vinculos(linhas)
 
 

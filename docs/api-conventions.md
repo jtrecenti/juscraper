@@ -2488,6 +2488,11 @@ res = tjsp.cpopg(cnjs)
 falhas = res["basicos"].query("motivo_falha.notna()")
 ```
 
+No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
+`nao_encontrado` é o processo que a consulta pública não devolve: o que não
+existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
+grau. O portal não diz qual dos casos é.
+
 No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha), e `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
