@@ -227,7 +227,7 @@ Filtros de `InputCJSGTJGO`, passados por `**kwargs`.
 * `id_area` (`int | str`, padrão `'0'`). `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 * `id_serventia_subtipo` (`int | str`, padrão `'0'`). Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 * `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
-* `tamanho_pagina` (`int`, padrão `10`, mínimo 1). Itens por página (`qtdeItensPagina`).
+* `tamanho_pagina` (`int`, padrão `50`, mínimo 1). Itens por página (`qtdeItensPagina`), até 50, o máximo do formulário.
 
 <a id="inputcjpgtjmg"></a>
 

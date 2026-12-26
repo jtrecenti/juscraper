@@ -37,7 +37,7 @@ df[["processo", "orgao_julgador", "relator", "data_julgamento"]].head()
 Baixando páginas TJGO: 100%|██████████| 2/2 [00:00<00:00,  2.16it/s]
 ```
 
-As páginas do Projudi trazem, às vezes, menos decisões que o tamanho pedido (10 por padrão, `tamanho_pagina` até 50): o total de páginas é o da divisão, mas uma página pode vir com 6 ou 8.
+As páginas do Projudi trazem, às vezes, menos decisões que o tamanho pedido (50 por padrão, `tamanho_pagina`): o total de páginas é o da divisão, mas uma página pode vir com 6 ou 8.
 
 A coluna `texto` traz o conteúdo do documento, em geral a ementa; `id_arquivo` é o código do arquivo do inteiro teor no Projudi.
 
