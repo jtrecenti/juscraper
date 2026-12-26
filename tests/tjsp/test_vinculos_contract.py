@@ -360,19 +360,30 @@ def test_pagina_que_o_parser_recusa_sai_ao_lado_da_lida(tmp_path, mocker):
 _VAZIA = pd.DataFrame(columns=["id_cnj", "fonte"])
 
 
-@pytest.mark.parametrize("falha", [
-    ColetaParcialError("parou", resultado=_VAZIA, falhas=[]), RuntimeError("erro inesperado"),
-], ids=["parcial", "inesperada"])
 @responses.activate
-def test_coleta_que_para_no_segundo_grau_devolve_tambem_o_primeiro(falha, tmp_path, mocker):
+def test_coleta_que_para_no_segundo_grau_devolve_tambem_o_primeiro(tmp_path, mocker):
     registrar_busca("tjsp", CNJ)
     raspador = jus.scraper("tjsp", download_path=str(tmp_path))
-    mocker.patch.object(raspador, "_vinculos_do_cposg", side_effect=falha)
+    mocker.patch.object(
+        raspador, "_vinculos_do_cposg", side_effect=ColetaParcialError("parou", resultado=_VAZIA, falhas=[]),
+    )
 
     with pytest.raises(ColetaParcialError) as erro:
         raspador.vinculos(CNJ, retomada=tmp_path / "pasta")
 
     assert erro.value.resultado["fonte"].tolist() == ["cpopg", "cpopg"]
+
+
+@responses.activate
+def test_erro_inesperado_na_consulta_do_primeiro_grau_devolve_o_segundo(tmp_path, mocker):
+    registrar_busca_do_cposg(CNJ, load_sample("tjsp", "cposg/search_listagem.html"))
+    raspador = jus.scraper("tjsp", download_path=str(tmp_path))
+    mocker.patch.object(raspador, "_vinculos_do_cpopg", side_effect=RuntimeError("erro inesperado"))
+
+    with pytest.raises(ColetaParcialError, match=r"cpopg parou.*erro inesperado") as erro:
+        raspador.vinculos(CNJ)
+
+    assert erro.value.resultado["fonte"].tolist() == ["cposg"]
 
 
 @responses.activate

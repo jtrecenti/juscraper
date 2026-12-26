@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import NamedTuple, Protocol, TypeVar
 from urllib.parse import urlparse
 
@@ -218,13 +219,21 @@ def build_search_payload(
     field_ids: FormFieldIds,
     classe_fields: dict[str, str],
     processo_referencia: str = "",
+    autuacao: tuple[date | None, date | None] = (None, None),
 ) -> dict[str, str]:
     """Corpo do ``POST`` da busca por CNJ ou, com ``numero_processo`` vazio, por ``processo_referencia``.
 
+    ``autuacao`` é o período da "Data de Autuação", com ``None`` no lado sem limite, e
+    entra por cima das datas vazias de ``classe_fields``.
     Os outros filtros vão vazios, como o JS do PJe os envia: o backend só os
     aceita vazios com os campos de controle (rádio/seleção) presentes.
     ``classe_fields`` vem de :meth:`TRFConsultaScraper._classe_payload_fields`.
     """
+    datas = {
+        f"fPP:dataAutuacaoDecoration:dataAutuacao{lado}InputDate": f"{dia:%d/%m/%Y}"
+        for lado, dia in zip(("Inicio", "Fim"), autuacao, strict=True)
+        if dia is not None
+    }
     return {
         "AJAXREQUEST": "_viewRoot",
         "fPP:numProcesso-inputNumeroProcessoDecoration:numProcesso-inputNumeroProcesso": (
@@ -235,6 +244,7 @@ def build_search_payload(
         "fPP:dnp:nomeParte": "",
         f"fPP:{field_ids.nome_advogado}:nomeAdv": "",
         **classe_fields,
+        **datas,
         "tipoMascaraDocumento": "on",
         "fPP:dpDec:documentoParte": "",
         "fPP:Decoration:numeroOAB": "",
