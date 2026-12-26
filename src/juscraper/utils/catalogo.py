@@ -60,12 +60,13 @@ def ler_lista(
 
 def _conferir_filtro(digitados: list[str], opcoes: Opcoes[str], *, varios: bool) -> tuple[list[str], list[str]]:
     """O que os nomes de um filtro mandam ao portal e, na lista incompleta, os que não estão nela."""
+    if opcoes.completa and not varios:
+        return [opcoes.valor(nome) for nome in digitados], []
     da_lista = {nome: opcoes.grafias(nome) if varios else [] for nome in digitados}
     fora = [nome for nome, grafias in da_lista.items() if not grafias]
     if opcoes.completa:
-        # Com ``varios``, levanta com todos os que faltam numa mensagem só.
-        restantes = opcoes.valores(fora) if varios else [opcoes.valor(nome) for nome in fora]
-        return list(dict.fromkeys(chain(*da_lista.values(), restantes))), []
+        opcoes.valores(fora)  # Levanta com todos os que faltam numa mensagem só.
+        return list(dict.fromkeys(chain(*da_lista.values()))), []
     return list(dict.fromkeys(chain(*((nome, *grafias) for nome, grafias in da_lista.items())))), fora
 
 

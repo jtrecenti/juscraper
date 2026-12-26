@@ -111,6 +111,18 @@ _LISTA_OU_CSV = "Um valor, uma lista ou valores separados por vírgula."
 _NOMES = f"O nome como no site, {PELO_NOME_DA_OPCAO}. {_LISTA_OU_CSV}"
 
 
+def em_csv(valor: str | list[str]) -> str:
+    """Serializa um filtro (str ou list[str]) para o CSV que o backend espera."""
+    if isinstance(valor, (list, tuple)):
+        return ",".join(str(v) for v in valor)
+    return str(valor)
+
+
+def valores_do_filtro(valor: str | list[str] | None) -> list[str]:
+    """Os valores de um filtro (texto, CSV ou lista), sem o espaço em volta, que o backend também tira."""
+    return [] if valor is None else [parte.strip() for parte in em_csv(valor).split(",")]
+
+
 class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     """Filtros de :meth:`FalcaoScraper.listar_decisoes`."""
 
@@ -188,10 +200,7 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     def _sem_valor_vazio_no_csv(cls, valor: str | list[str] | None, info: ValidationInfo) -> str | list[str] | None:
         # O backend parte o filtro na vírgula: ``"TRT1,,TRT2"``, ``",TRT1"`` e o item
         # ``"TRT1,"`` da lista mandariam um valor vazio, que filtra por outra coisa.
-        if valor is None:
-            return None
-        csv = valor if isinstance(valor, str) else ",".join(valor)
-        if any(not parte.strip() for parte in csv.split(",")):
+        if not all(valores_do_filtro(valor)):
             raise ValueError(
                 f"{info.field_name} não aceita valor vazio entre vírgulas (recebeu {valor!r}); "
                 "o backend parte o filtro na vírgula. Para buscar sem o filtro, passe None."
@@ -204,7 +213,7 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         """Leva a sigla ou o nome à sigla do site; o que já está nela não muda, nem na pasta de ``retomada``."""
         if valor is None or info.field_name is None:
             return valor
-        digitados = [parte.strip() for parte in (valor if isinstance(valor, str) else ",".join(valor)).split(",")]
+        digitados = valores_do_filtro(valor)
         siglas = _CONJUNTOS[info.field_name].valores(digitados)
         if set(digitados) == set(siglas):
             return valor

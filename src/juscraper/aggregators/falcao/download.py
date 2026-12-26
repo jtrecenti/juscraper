@@ -22,7 +22,7 @@ from ...core.corpo_json import corpo_json_objeto
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from ...utils.catalogo import opcoes_do_portal
-from .schemas import DATA_INICIO_PISO
+from .schemas import DATA_INICIO_PISO, em_csv
 
 if TYPE_CHECKING:
     from .schemas import InputListarDecisoesFalcao
@@ -209,11 +209,6 @@ def ler_listas(dados: Mapping[str, Any], colecao: str) -> dict[str, Opcoes[str]]
     return {filtro: _opcoes(filtro) for filtro in LISTAS}
 
 
-def valores_do_filtro(valor: str | list[str] | None) -> list[str]:
-    """Os valores de um filtro (texto, CSV ou lista), sem o espaço em volta, que o backend também tira."""
-    return [] if valor is None else [parte.strip() for parte in _as_csv(valor).split(",")]
-
-
 def _csv_ordenado(valor: str) -> str:
     """Os valores do CSV em ordem: a mesma lista em outra ordem é a mesma busca."""
     return ",".join(sorted(valor.split(",")))
@@ -225,7 +220,7 @@ def filtros_ordenados(inp: InputListarDecisoesFalcao) -> dict[str, str | None]:
     A mesma lista em outra ordem é a mesma busca; a requisição segue a ordem passada.
     """
     return {
-        nome: None if valor is None else _csv_ordenado(_as_csv(valor))
+        nome: None if valor is None else _csv_ordenado(em_csv(valor))
         for nome in _FILTROS_CSV
         for valor in [getattr(inp, nome)]
     }
@@ -247,13 +242,6 @@ def apagar_paginas(diretorio: Path, colecao: str) -> None:
         arquivo.unlink()
 
 
-def _as_csv(valor: str | list[str]) -> str:
-    """Serializa um filtro (str ou list[str]) para o CSV que o backend espera."""
-    if isinstance(valor, (list, tuple)):
-        return ",".join(str(v) for v in valor)
-    return str(valor)
-
-
 def build_pesquisa_params(
     inp: InputListarDecisoesFalcao, *, session_id: str, pagina: int, nomes: Mapping[str, list[str]] | None = None
 ) -> dict[str, Any]:
@@ -273,7 +261,7 @@ def build_pesquisa_params(
     for nome, chave in _FILTROS_CSV.items():
         valor = (nomes or {}).get(nome, getattr(inp, nome))
         if valor is not None:
-            params[chave] = _as_csv(valor)
+            params[chave] = em_csv(valor)
 
     # ``temEmenta`` é a faceta ``possui_ementa``, de valores ``S``/``N``; com
     # ``true``, o backend devolvia 0 documentos. A busca só nas ementas manda

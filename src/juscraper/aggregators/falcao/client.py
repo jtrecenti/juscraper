@@ -5,14 +5,13 @@ A busca pública (``/no-auth/pesquisa``) cobre o TST e os 24 TRTs em cinco cole�
 from __future__ import annotations
 
 import contextlib
-import functools
 import json
 import logging
 import math
 import shutil
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
@@ -64,11 +63,10 @@ from .download import (
     janela_da_busca,
     ler_listas,
     params_das_listas,
-    valores_do_filtro,
     verificar_resposta,
 )
 from .parse import RESPOSTA, data_juntada, parse_documentos, tabela_de_documentos
-from .schemas import COLECOES, DATA_INICIO_PISO_DATE, InputListarDecisoesFalcao
+from .schemas import COLECOES, DATA_INICIO_PISO_DATE, InputListarDecisoesFalcao, valores_do_filtro
 
 logger = logging.getLogger(__name__)
 
@@ -380,7 +378,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         # Como no TJBA e nos demais portais com teto: a página além dele é erro, antes de qualquer requisição.
         teto = self._total_paginas(_ALCANCE, inp.tamanho_pagina)
         recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
-        nomes = functools.cache(partial(self._conferir_nomes, inp))
+        nomes = cache(partial(self._conferir_nomes, inp))
         # O nome recusado não deixa uma pasta vazia; a de ``retomada`` que já existe pode estar completa e não
         # pedir nada.
         if inp.retomada is None or not e_pasta_de_retomada(inp.retomada):
