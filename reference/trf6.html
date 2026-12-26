@@ -519,8 +519,9 @@ o mesmo motivo, sem consulta. <code class="docutils literal notranslate"><span c
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou</dt><dd><p><code class="docutils literal notranslate"><span class="pre">None</span></code> (processo ausente, sob sigilo ou consulta que falhou);
-com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta, que <a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse" title="juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg_parse()</span></code></a> lê.</p>
+<dt>Lista na ordem da entrada, com o HTML do detalhe de cada CNJ, com</dt><dd><p>todos os eventos, ou <code class="docutils literal notranslate"><span class="pre">None</span></code> (processo ausente, sob sigilo ou
+consulta que falhou); com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta, que
+<a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse" title="juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg_parse()</span></code></a> lê.</p>
 </dd>
 </dl>
 </p>
@@ -536,7 +537,9 @@ com <code class="docutils literal notranslate"><span class="pre">retomada</span>
 <span class="sig-name descname"><span class="pre">cpopg_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">htmls</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_cnj_list</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse" title="Link para esta definição">¶</a></dt>
 <dd><p>Transforma a saída de <a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg_download" title="juscraper.courts.trf6.client.TRF6Scraper.cpopg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg_download()</span></code></a> num DataFrame, uma linha por CNJ.</p>
 <p>O HTML que não é o detalhe do processo (o formulário, o captcha
-recusado, o desafio do F5) vira linha só com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p>
+recusado, o desafio do F5) vira linha só com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, com
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. O que só tem os 10 últimos eventos, baixado por uma
+versão anterior, é lido, também com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -567,6 +570,8 @@ recusado, o desafio do F5) vira linha só com <code class="docutils literal notr
 <dt class="sig sig-object py" id="juscraper.courts.trf6.client.TRF6Scraper.cpopg">
 <span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg" title="Link para esta definição">¶</a></dt>
 <dd><p>Consulta processos de 1º grau no eproc do TRF6.</p>
+<p><code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> traz todos os eventos, e não só os 10 últimos, que
+são os que a página do processo mostra ao abrir.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -695,7 +700,7 @@ no formato CNJ. As falhas saem também num <code class="docutils literal notrans
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f839502e200&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f8b776262a0&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

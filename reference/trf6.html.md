@@ -41,9 +41,10 @@ Baixa o HTML do detalhe de cada `id_cnj`.
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ único ou lista, com ou sem máscara.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Como em [`cpopg()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg).
 * **Retorna:**
-  Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou
-  : `None` (processo ausente, sob sigilo ou consulta que falhou);
-    com `retomada`, a pasta, que [`cpopg_parse()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse) lê.
+  Lista na ordem da entrada, com o HTML do detalhe de cada CNJ, com
+  : todos os eventos, ou `None` (processo ausente, sob sigilo ou
+    consulta que falhou); com `retomada`, a pasta, que
+    [`cpopg_parse()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse) lê.
 * **Tipo de retorno:**
   [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | None] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -52,7 +53,9 @@ Baixa o HTML do detalhe de cada `id_cnj`.
 Transforma a saída de [`cpopg_download()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg_download) num DataFrame, uma linha por CNJ.
 
 O HTML que não é o detalhe do processo (o formulário, o captcha
-recusado, o desafio do F5) vira linha só com `id_cnj`, com `UserWarning`.
+recusado, o desafio do F5) vira linha só com `id_cnj`, com
+`UserWarning`. O que só tem os 10 últimos eventos, baixado por uma
+versão anterior, é lido, também com `UserWarning`.
 
 * **Parâmetros:**
   * **htmls** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None* *]*  *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cpopg_download()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg_download) ou a pasta de `retomada`.
@@ -69,6 +72,9 @@ recusado, o desafio do F5) vira linha só com `id_cnj`, com `UserWarning`.
 #### cpopg(id_cnj, \*\*kwargs)
 
 Consulta processos de 1º grau no eproc do TRF6.
+
+`movimentacoes` traz todos os eventos, e não só os 10 últimos, que
+são os que a página do processo mostra ao abrir.
 
 * **Parâmetros:**
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ único ou lista, com ou sem máscara.
@@ -172,7 +178,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa08193c400>
+  - **item** = <function \_sem_celula_vazia at 0x7fc8bc53c4a0>
   - **digitos** = (20,)
   - **na_lista** = False
 

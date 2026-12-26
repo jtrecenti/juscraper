@@ -33,7 +33,7 @@ df[["id_cnj", "processo", "classe", "data_autuacao"]]
 
 ```myst-ansi
 TRF6 cpopg:   0%|          | 0/1 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-TRF6 cpopg: 100%|██████████| 1/1 [00:20<00:00, 20.23s/it]
+TRF6 cpopg: 100%|██████████| 1/1 [00:07<00:00,  7.83s/it]
 ```
 
 ## Colunas disponíveis
@@ -54,7 +54,7 @@ for m in movs[:5]:
 ```
 
 ```myst-ansi
-10 events recorded
+141 events recorded
   141 | 2026-12-15 11:18:11 | Processo Suspenso ou Sobrestado por decisão judicial - Aguar
   140 | 2026-12-15 06:37:50 | Requisição de pagamento de pequeno valor enviada ao Tribunal
   139 | 2026-12-15 06:37:49 | Requisição de pagamento de pequeno valor enviada ao Tribunal
@@ -97,7 +97,7 @@ df_batch[["id_cnj", "processo", "classe"]]
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 2/2 [00:03<00:00,  1.83s/it]
+TRF6 cpopg: 100%|██████████| 2/2 [00:05<00:00,  2.58s/it]
 ```
 
 ## Processos que o portal público não devolve
@@ -118,7 +118,7 @@ classe: None
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  2.79it/s]
+TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  3.29it/s]
 ```
 
 ## Download separado da leitura
@@ -137,9 +137,9 @@ df_again[["id_cnj", "processo", "data_autuacao"]]
 ```
 
 ```myst-ansi
-got 1 HTML(s), 38801 chars
+got 1 HTML(s), 75325 chars
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.40s/it]
+TRF6 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.86s/it]
 ```
