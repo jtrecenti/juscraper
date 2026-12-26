@@ -561,4 +561,5 @@ def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metod
     avisar_falhas(
         falhas, metodo, "consulta(s) de processo",
         "As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.",
+        sinal_nao_encontrado="o processo não está na consulta pública ou está sob sigilo",
     )

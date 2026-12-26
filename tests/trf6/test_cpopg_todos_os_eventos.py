@@ -90,6 +90,7 @@ def _gravar_pasta_antiga(pasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with monkeypatch.context() as antes:
         antes.setattr(download, "faltam_eventos", lambda _html: False)
         antes.setattr(client, "_marcar_eventos_cortados", lambda _retomada: None)
+        antes.setattr(client, "_com_motivo_nos_cortados", lambda df: df)
         jus.scraper("trf6").cpopg([CNJ, OUTRO], retomada=pasta)
 
 
