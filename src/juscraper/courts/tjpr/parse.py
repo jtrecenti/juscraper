@@ -1,12 +1,13 @@
 """Lê o HTML da pesquisa de jurisprudência do TJPR."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from typing import NamedTuple
 from urllib.parse import quote, urljoin
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.html import HtmlElement, css_first, element_text, ler_json_anexado, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns

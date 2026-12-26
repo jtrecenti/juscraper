@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import element_text, parse_html

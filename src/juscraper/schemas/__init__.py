@@ -31,6 +31,7 @@ from .types import (
     NoneUsaOPadrao,
     PaginasNormalizadas,
     SemItemVazio,
+    TabelaDeEntrada,
     TamanhoPagina,
 )
 
@@ -63,6 +64,7 @@ __all__ = [
     "RetomadaMixin",
     "SearchBase",
     "SemItemVazio",
+    "TabelaDeEntrada",
     "TamanhoPagina",
     "UmaDataSoMixin",
 ]

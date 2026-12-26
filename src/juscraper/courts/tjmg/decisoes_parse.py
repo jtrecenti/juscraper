@@ -9,9 +9,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-import pandas as pd
-
 from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import clean_html, html_para_texto
 from juscraper.core.html import HtmlElement, css_first, inner_html, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns, sem_repetidos

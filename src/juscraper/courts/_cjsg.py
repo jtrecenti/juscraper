@@ -1,11 +1,11 @@
 """Busca de jurisprudência dos tribunais com download por páginas e retomada."""
 
+from __future__ import annotations
+
 from collections.abc import Callable
 from typing import Any, ClassVar, Generic, NoReturn, TypeVar
 
-import numpy as np
-import pandas as pd
-
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import HTTPScraper
 from juscraper.schemas import SearchBase
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada

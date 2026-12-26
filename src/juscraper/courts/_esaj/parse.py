@@ -18,8 +18,9 @@ from datetime import date
 from pathlib import Path
 from typing import NoReturn, TypeVar
 
-import pandas as pd
 from tqdm import tqdm
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.texto import normalizar_texto, para_ascii

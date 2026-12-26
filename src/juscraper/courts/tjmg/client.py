@@ -5,12 +5,11 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 from pydantic import ValidationError
 
 from juscraper.common.cnj import cnj_da_entrada
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo, baixar_com_extensao
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA

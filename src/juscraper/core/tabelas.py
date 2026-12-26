@@ -12,7 +12,7 @@ import re
 from collections.abc import Callable, Iterable
 from datetime import date, datetime
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ..common.datas import e_data_ausente, ler_data_br, ler_data_e_hora_br, ler_data_e_hora_iso, ler_data_iso
 from ..common.texto import normalizar_texto

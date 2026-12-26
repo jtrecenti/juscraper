@@ -48,9 +48,8 @@ from __future__ import annotations
 
 from datetime import date
 from numbers import Integral
-from typing import Annotated, Literal, TypeVar
+from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias, TypeVar
 
-import numpy as np
 from pydantic import (
     BeforeValidator,
     Field,
@@ -61,7 +60,9 @@ from pydantic import (
     WrapValidator,
 )
 from pydantic.json_schema import JsonSchemaValue
-from pydantic_core import PydanticUseDefault, core_schema
+from pydantic_core import PydanticKnownError, PydanticUseDefault, core_schema
+
+from juscraper.common.sob_demanda import pd, tipos_carregados
 
 from ..common.celula import celula_vazia
 from ..common.datas import _FORMATOS_ACEITOS
@@ -157,7 +158,7 @@ def _reject_bool(value: object) -> object:
     ``numpy.bool_`` nao herda de ``bool``, mas o pydantic o coage para ``int``
     do mesmo jeito; por isso entra na checagem.
     """
-    if isinstance(value, (bool, np.bool_)):
+    if isinstance(value, (bool, *tipos_carregados("numpy", "bool_"))):
         # O pydantic só converte ValueError em ValidationError.
         raise ValueError("esperado um inteiro, não bool.")  # noqa: TRY004 - ver acima
     return value
@@ -258,3 +259,30 @@ O validador não converte nada: a conversão é do raspador, que conhece o forma
 do backend (``coerce_brazilian_date`` no pipeline de entrada, ou um
 ``model_validator`` do schema). Ele só declara o tipo de entrada.
 """
+
+
+class _ConfereTabela:
+    """Validador do ``DataFrame``, com a recusa do ``isinstance`` do pydantic, sem o pandas na montagem do schema."""
+
+    @property
+    def json_schema_input_type(self) -> type[pd.DataFrame]:
+        """O tipo de entrada do campo, lido pela página de filtros e pelo teste das assinaturas."""
+        return pd.DataFrame
+
+    @staticmethod
+    def _validar(valor: object) -> object:
+        if not isinstance(valor, pd.DataFrame):
+            raise PydanticKnownError("is_instance_of", {"class": "DataFrame"})
+        return valor
+
+    def __get_pydantic_core_schema__(
+        self, _source_type: object, _handler: GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        return core_schema.no_info_plain_validator_function(self._validar)
+
+
+# Campo que recebe um ``DataFrame``; com ``pd.DataFrame`` na anotação, o pydantic carregaria o pandas com o schema.
+if TYPE_CHECKING:
+    TabelaDeEntrada: TypeAlias = pd.DataFrame
+else:
+    TabelaDeEntrada = Annotated[Any, _ConfereTabela()]

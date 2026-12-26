@@ -1,9 +1,11 @@
 """Funções de análise dos resultados de pesquisa de jurisprudência do TJMT."""
+
+from __future__ import annotations
+
 from datetime import date
 from typing import cast
 
-import pandas as pd
-
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
 

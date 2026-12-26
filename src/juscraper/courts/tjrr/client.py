@@ -1,12 +1,13 @@
 """Raspador do Tribunal de Justiça de Roraima (TJRR)."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 from requests.cookies import remove_cookie_by_name
 
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination.retomada import Retomada

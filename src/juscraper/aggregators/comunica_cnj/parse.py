@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import format_cnj
 from ...core.corpo_json import RespostaComJson, corpo_json

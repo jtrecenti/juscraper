@@ -15,10 +15,10 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
-import numpy as np
-import pandas as pd
 import requests
 from pydantic import ValidationError
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.datas import converter_intervalo_usuario
 from ...core.base import PastaDeDownloadMixin, mensagem_de_kwargs_inesperados

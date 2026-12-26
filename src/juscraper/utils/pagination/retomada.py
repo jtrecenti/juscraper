@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.identidade import identidade_da_busca
 from ...core.download import ErroDeGravacaoError

@@ -5,9 +5,9 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from typing import Annotated, Any, ClassVar, Literal
 
-import numpy as np
-import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.celula import celula_vazia
 from ...common.datas import FORMATO_DATA_BR, converter_intervalo_usuario

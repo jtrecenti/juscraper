@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ....common.avisos import avisar
 from ....core.exceptions import PaginaInesperadaError

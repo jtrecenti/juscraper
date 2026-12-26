@@ -5,7 +5,7 @@ from collections.abc import Hashable
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...utils.consulta_padrao import CHAVE, Tabelas, advogado, advogados_da_coluna, com_chave, padronizada
 from .falhas_processo import cnj_da_pasta

@@ -6,10 +6,9 @@ from datetime import date
 from html import unescape
 from urllib.parse import parse_qs, urlsplit
 
-import pandas as pd
-
 from juscraper.common.cnj import CNJ_FORMATADO_RE
 from juscraper.common.datas import ler_data_br
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import clean_html, html_para_texto
 from juscraper.core.exceptions import BuscaRecusadaError, HTTPSemanticError
 from juscraper.core.tabelas import coerce_br_date_columns
