@@ -3,13 +3,16 @@
 Um ``cpopg`` é o ``GET`` do formulário (com o captcha embutido em base64), a
 leitura do captcha e o ``POST`` da busca. O ``POST`` segue o 302 até o detalhe
 quando o CNJ tem processo; sem processo, volta o formulário; com o captcha
-errado, o formulário com o aviso em ``txaInfraValidacao``. As páginas vêm em latin-1.
+errado, o formulário com o aviso em ``txaInfraValidacao``. O detalhe só traz os
+10 últimos eventos; o link do fim dele abre a mesma página com todos, na mesma
+sessão e sem captcha. As páginas vêm em latin-1.
 """
 from __future__ import annotations
 
 import base64
 import logging
 import re
+from urllib.parse import urljoin
 
 import numpy as np
 import requests
@@ -18,7 +21,7 @@ from ...core.anti_bot import conferir_desafio_f5
 from ...core.captcha import decifrar_captcha
 from ...core.exceptions import CaptchaEsgotadoError
 from ...core.http import USER_AGENT_DO_JUSCRAPER
-from ...utils.pagination import PaginaEsperada
+from ...utils.pagination import PaginaEsperada, exigir_pagina
 
 logger = logging.getLogger("juscraper.trf6.download")
 
@@ -52,6 +55,9 @@ _DICA_DO_DESAFIO = (
 
 # O captcha recusado vem num textarea oculto que o JS mostraria como alerta.
 _CAPTCHA_ERROR_RE = re.compile(r"captcha\)\s*incorreto", re.IGNORECASE)
+
+# "Clique aqui para listar todos os eventos", no fim do detalhe de mais de 10 eventos.
+_LINK_DOS_EVENTOS_RE = re.compile(r'href="([^"]*\beventos=true\b[^"]*)"')
 
 
 def _texto(resp: requests.Response) -> str:
@@ -154,6 +160,31 @@ DETALHE = PaginaEsperada(
 """O detalhe do processo, como :func:`is_detail_page` o reconhece; o ``cpopg_parse`` o confere."""
 
 
+def link_dos_eventos(detalhe_html: str) -> str | None:
+    """A URL da página com todos os eventos; ``None`` quando o detalhe já traz todos."""
+    m = _LINK_DOS_EVENTOS_RE.search(detalhe_html)
+    return urljoin(BASE_URL, m.group(1).replace("&amp;", "&")) if m else None
+
+
+_TODOS_OS_EVENTOS = PaginaEsperada(
+    "TRF6",
+    "cpopg, lista completa de eventos",
+    lambda html: is_detail_page(html) and link_dos_eventos(html) is None,
+    "o detalhe do processo com todos os eventos",
+    "o portal devolveu outra página, ou o detalhe ainda com o link para listar todos os eventos",
+)
+
+
+def fetch_todos_os_eventos(session: requests.Session, url: str, timeout: float | tuple[float, float] = 30.0) -> str:
+    """``GET`` do :func:`link_dos_eventos`: o detalhe inteiro, com todos os eventos, numa página só.
+
+    Raises:
+        PaginaInesperadaError: A resposta não é o detalhe, ou ainda traz o link.
+        DesafioF5Error: O portal serviu o desafio do F5 no lugar da resposta.
+    """
+    return exigir_pagina(_texto(session.get(url, timeout=timeout)), _TODOS_OS_EVENTOS)
+
+
 def is_search_form(response_html: str) -> bool:
     """``True`` quando a resposta é o formulário de novo (CNJ sem processo).
 
@@ -172,7 +203,7 @@ def fetch_detail(
     """Consulta um CNJ resolvendo o captcha; cada tentativa pede um captcha novo, preso ao ``PHPSESSID``.
 
     Returns:
-        O HTML do detalhe (latin-1), ou ``None`` quando o CNJ não tem processo.
+        O HTML do detalhe (latin-1), com os 10 últimos eventos, ou ``None`` quando o CNJ não tem processo.
 
     Raises:
         CaptchaEsgotadoError: O captcha foi recusado nas ``max_captcha_attempts`` tentativas.

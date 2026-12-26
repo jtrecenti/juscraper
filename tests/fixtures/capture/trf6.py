@@ -7,7 +7,8 @@ Rodar da raiz do repositório::
 Grava em ``tests/trf6/samples/cpopg/`` ``form_initial.html``,
 ``detail_normal.html``, ``search_no_results.html``,
 ``search_bad_captcha.html`` e, para o ``vinculos``,
-``detail_sem_relacionados.html``. O ``detail_cumprimento_sentenca.html`` e o
+``detail_sem_relacionados.html``, com a página de todos os eventos do mesmo
+processo em ``detail_todos_os_eventos.html``. O ``detail_cumprimento_sentenca.html`` e o
 ``form_desafio_f5.html`` não saem daqui.
 
 Formulário, detalhe e busca sem resultado saem do ``cpopg_download`` de
@@ -62,26 +63,30 @@ PAUSA = 2
 FORMULARIO = "GET processo_consulta_publica"
 BUSCA = "POST processo_consulta_publica"
 DETALHE = "GET processo_seleciona_publica"
+EVENTOS = f"{DETALHE} eventos=true"
 
 
 def _acoes(respostas: list[requests.Response]) -> list[str]:
-    """``MÉTODO acao`` de cada resposta."""
-    return [f"{r.request.method} {parse_qs(urlparse(r.url).query).get('acao', [''])[0]}" for r in respostas]
+    """``MÉTODO acao`` de cada resposta, com ``eventos=true`` na página de todos os eventos."""
+    acoes = []
+    for resposta in respostas:
+        query = parse_qs(urlparse(resposta.url).query)
+        eventos = " eventos=true" if "eventos" in query else ""
+        acoes.append(f"{resposta.request.method} {query.get('acao', [''])[0]}{eventos}")
+    return acoes
 
 
-def _tentativa_aceita(cnj: str, respostas: list[requests.Response], ultima: str) -> tuple[bytes, bytes]:
-    """Formulário e resposta da busca na última tentativa, a do captcha aceito.
+def _tentativa_aceita(cnj: str, respostas: list[requests.Response], *fim: str) -> list[bytes]:
+    """Formulário e as respostas de ``fim`` na última tentativa, a do captcha aceito.
 
-    As tentativas anteriores, de captcha recusado, são pares de formulário e
-    busca; a última termina em ``ultima``.
+    As tentativas anteriores, de captcha recusado, são pares de formulário e busca.
     """
     obtidas = _acoes(respostas)
-    recusadas = len(obtidas) // 2 - 1
-    if obtidas != [FORMULARIO, BUSCA] * recusadas + [FORMULARIO, ultima]:
-        raise RuntimeError(f"[trf6] {cnj}: esperava formulários e buscas terminando em {ultima!r}, veio {obtidas}")
+    recusadas = (len(obtidas) - 1 - len(fim)) // 2
+    if obtidas != [FORMULARIO, BUSCA] * recusadas + [FORMULARIO, *fim]:
+        raise RuntimeError(f"[trf6] {cnj}: esperava formulários e buscas terminando em {fim}, veio {obtidas}")
     logger.info("[trf6] %s: captcha aceito na tentativa %d", cnj, recusadas + 1)
-    formulario, busca = respostas[-2:]
-    return formulario.content, busca.content
+    return [resposta.content for resposta in respostas[-1 - len(fim) :]]
 
 
 def capturar_consulta(scraper: TRF6Scraper) -> dict[str, bytes]:
@@ -95,7 +100,7 @@ def capturar_consulta(scraper: TRF6Scraper) -> dict[str, bytes]:
     html, respostas = respostas_do_cpopg(scraper, FOUND_CNJ)
     if html is None:
         raise RuntimeError(f"[trf6] {FOUND_CNJ}: a busca não trouxe o detalhe (processo arquivado ou em sigilo?)")
-    formulario, detalhe = _tentativa_aceita(FOUND_CNJ, respostas, DETALHE)
+    formulario, detalhe, _ = _tentativa_aceita(FOUND_CNJ, respostas, DETALHE, EVENTOS)
     if "tableRelacionado" not in html:
         raise RuntimeError(f"[trf6] {FOUND_CNJ}: o detalhe não traz mais relacionados; escolha outro processo")
     time.sleep(PAUSA)
@@ -124,13 +129,13 @@ def capturar_captcha_errado(scraper: TRF6Scraper) -> bytes:
     return respostas[-1].content
 
 
-def capturar_sem_relacionados(scraper: TRF6Scraper) -> bytes:
-    """O detalhe que não traz a seção "Processos relacionados"."""
+def capturar_sem_relacionados(scraper: TRF6Scraper) -> dict[str, bytes]:
+    """O detalhe que não traz a seção "Processos relacionados", e a página com todos os eventos dele."""
     html, respostas = respostas_do_cpopg(scraper, SEM_RELACIONADOS)
     if html is None or "tableRelacionado" in html:
         raise RuntimeError(f"[trf6] {SEM_RELACIONADOS}: o processo sumiu ou ganhou relacionados; escolha outro")
-    _, detalhe = _tentativa_aceita(SEM_RELACIONADOS, respostas, DETALHE)
-    return detalhe
+    _, detalhe, eventos = _tentativa_aceita(SEM_RELACIONADOS, respostas, DETALHE, EVENTOS)
+    return {"detail_sem_relacionados.html": detalhe, "detail_todos_os_eventos.html": eventos}
 
 
 def main() -> None:
@@ -142,7 +147,7 @@ def main() -> None:
     time.sleep(PAUSA)
     arquivos["search_bad_captcha.html"] = capturar_captcha_errado(scraper)
     time.sleep(PAUSA)
-    arquivos["detail_sem_relacionados.html"] = capturar_sem_relacionados(scraper)
+    arquivos |= capturar_sem_relacionados(scraper)
 
     dest = samples_dir_for("trf6", "cpopg")
     for nome, conteudo in arquivos.items():

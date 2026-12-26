@@ -37,14 +37,16 @@ def test_padrao_tres_captchas_por_cnj_e_tres_cnjs_seguidos() -> None:
 
 @responses.activate
 @pytest.mark.parametrize(("kwargs", "pausa"), [({}, 1.0), ({"sleep_time": 0.25}, 0.25)])
-def test_pausa_sleep_time_entre_cnjs(mocker: Any, kwargs: dict[str, float], pausa: float) -> None:
+def test_pausa_sleep_time_entre_cnjs_e_antes_da_lista_de_eventos(
+    mocker: Any, kwargs: dict[str, float], pausa: float
+) -> None:
     pausas = relogio_do_intervalo(mocker)
     for _ in range(3):
         _consulta("detail_normal.html")
 
     jus.scraper("trf6", **kwargs).cpopg(["10052295520234063801"] * 3)
 
-    assert pausas == [pausa, pausa]
+    assert pausas == [pausa] * 5  # 2 entre os 3 CNJs e uma antes da lista de cada um
 
 
 @responses.activate
