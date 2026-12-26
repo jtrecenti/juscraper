@@ -52,6 +52,7 @@ from juscraper.core.tls import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.schemas import UmaDataSoMixin
 from juscraper.utils.pagination.pasta import BANCO
+from tests._samples import arquivo_do_sample, ler_sample, ler_sample_texto, samples_em
 from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent
@@ -128,9 +129,19 @@ def classe_da_sigla(sigla: str) -> type:
     return _classe(sigla)
 
 
-def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
-    """Caminho de ``tests/<tribunal>/samples/<relative_path>``, sem conferir se existe."""
+def _caminho_logico(tribunal: str, relative_path: str) -> Path:
     return _SAMPLES_ROOT / tribunal / "samples" / relative_path
+
+
+def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
+    """Um arquivo legível com ``tests/<tribunal>/samples/<relative_path>``, para o parser que lê do disco.
+
+    O sample grande, gravado com gzip, vem aberto numa pasta temporária (:func:`tests._samples.arquivo_do_sample`).
+
+    Raises:
+        FileNotFoundError: O sample não existe.
+    """
+    return arquivo_do_sample(_caminho_logico(tribunal, relative_path))
 
 
 def ler_html(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
@@ -156,10 +167,7 @@ def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -
     Raises:
         FileNotFoundError: If the sample file does not exist.
     """
-    path = caminho_do_sample(tribunal, relative_path)
-    if not path.exists():
-        raise FileNotFoundError(f"Sample not found: {path}")
-    return path.read_text(encoding=encoding)
+    return ler_sample_texto(_caminho_logico(tribunal, relative_path), encoding)
 
 
 def leituras_do_corpo(mocker: Any, corpo: bytes, encoding: str) -> list[str | bytes]:
@@ -188,10 +196,7 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     Use when the parser needs to handle encoding itself (eSAJ HTML
     is served as latin-1, for example).
     """
-    path = caminho_do_sample(tribunal, relative_path)
-    if not path.exists():
-        raise FileNotFoundError(f"Sample not found: {path}")
-    return path.read_bytes()
+    return ler_sample(_caminho_logico(tribunal, relative_path))
 
 
 def linhas_com_none(tabela: pd.DataFrame) -> list[dict[Hashable, Any]]:
@@ -652,8 +657,8 @@ def registrar_rota_acordao(
     raiz = f"{base_url}{cposg}"
     # O cposg e a pasta digital declaram UTF-8; sem o charset, o requests leria latin-1.
     html = "text/html;charset=UTF-8"
-    for arquivo in sorted(pasta.iterdir()):
-        nome, corpo = arquivo.stem, arquivo.read_bytes()
+    for arquivo in samples_em(pasta):
+        nome, corpo = arquivo.stem, ler_sample(arquivo)
         if nome == "search":
             responses.add(responses.GET, f"{raiz}search.do", body=corpo, content_type=html)
         elif nome.startswith("show_"):
@@ -665,7 +670,7 @@ def registrar_rota_acordao(
             cd, indice = nome.removeprefix("movimentacoes_").rsplit("_", 1)
             params = {"cdProcesso": cd}
             if indice != "0":
-                anterior = (pasta / f"movimentacoes_{cd}_{int(indice) - 1}.html").read_text(encoding="utf-8")
+                anterior = ler_sample_texto(pasta / f"movimentacoes_{cd}_{int(indice) - 1}.html")
                 params["cursor"] = parse_cursor(anterior) or ""
             responses.add(
                 responses.GET, f"{raiz}carregarMovimentacoesAjax.do", body=corpo, content_type=html,
@@ -683,7 +688,7 @@ def registrar_rota_acordao(
             texto = corpo.decode("utf-8").strip()
             if texto.startswith("http"):
                 responses.add(
-                    responses.GET, texto, body=(pasta / f"pasta_{cd}_{documento}.html").read_bytes(),
+                    responses.GET, texto, body=ler_sample(pasta / f"pasta_{cd}_{documento}.html"),
                     content_type=html,
                 )
     responses.add(responses.GET, f"{base_url}pastadigital/getPDF.do", body=PDF_FALSO)
@@ -704,7 +709,7 @@ def registrar_rotas_acordao_por_numero(tribunal: str, base_url: str, cposg: str,
     for cnj, cenario in cenarios.items():
         responses.add(
             responses.GET, busca,
-            body=(_SAMPLES_ROOT / tribunal / "samples" / "acordao" / cenario / "search.html").read_bytes(),
+            body=load_sample_bytes(tribunal, f"acordao/{cenario}/search.html"),
             content_type="text/html;charset=UTF-8",
             match=[matchers.query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
         )

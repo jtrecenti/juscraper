@@ -10,6 +10,7 @@ from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, baixar_recurs
 from juscraper.courts._pje_api.parse import parse_processo
 from juscraper.courts.trf3.client import APLICACAO_1G
 from tests._helpers import relogio_do_intervalo
+from tests._samples import ler_sample, samples_em
 from tests.trf3._api import SAMPLES, bruto_do_cenario, id_processo_do_cenario, paginas_do_cenario
 
 _COLUNA_DO_RECURSO = {
@@ -73,9 +74,9 @@ def test_token_valido_aceita_os_tokens_dos_samples() -> None:
     """Todo ``idProcesso`` e ``id`` de documento capturado passa na validação."""
     tokens = [
         item[chave]
-        for arquivo in SAMPLES.glob("*/*.json")
+        for arquivo in samples_em(SAMPLES, "*/*.json")
         for chave in ("idProcesso", "id")
-        for item in (json.loads(arquivo.read_text(encoding="utf-8")).get("result") or [])
+        for item in (json.loads(ler_sample(arquivo)).get("result") or [])
         if isinstance(item, dict) and chave in item and ("_busca" in arquivo.name or "_documentos_" in arquivo.name)
     ]
     assert len(tokens) > 20

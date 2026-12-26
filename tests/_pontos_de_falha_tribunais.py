@@ -181,7 +181,7 @@ def _leitura_do_diretorio(exc: BaseException, request: pytest.FixtureRequest, _m
         return pd.DataFrame({"x": [1]})
 
     try:
-        ler_diretorio(tmp_path, ler, ["x"], endpoint="cjsg")
+        ler_diretorio(tmp_path, ler, lambda lidas: lidas[0], endpoint="cjsg")
     except BaseException as erro:
         if erro is exc:
             return SOBE
@@ -199,7 +199,7 @@ def _leitura_do_diretorio(exc: BaseException, request: pytest.FixtureRequest, _m
 def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O 1º recurso paginado levanta ``exc``; os demais vêm vazios."""
     monkeypatch.setattr(pje_download, "buscar_processo", lambda *_args: {})
-    monkeypatch.setattr(pje_download, "_escolher_processo", lambda *_args: {"idProcesso": "abc123"})
+    monkeypatch.setattr(pje_download, "_processos_do_numero", lambda *_args: [{"idProcesso": "abc123"}])
     monkeypatch.setattr(pje_download, "_get_json", lambda *_args, **_kwargs: {})
     primeiro = pje_download.RECURSOS_PAGINADOS[0]
 

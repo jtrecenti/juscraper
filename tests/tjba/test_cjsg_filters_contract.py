@@ -315,8 +315,8 @@ def test_sem_as_monocraticas_avisa_dos_acordaos_do_saj(filtros, avisa):
     assert all("tipo_acordaos=False" in mensagem for mensagem in mensagens)
 
 
-#: A busca que a versão sem ``tipo_decisoes_monocraticas`` gravava: cópia fixa, porque a pasta daquela versão não muda.
-_BUSCA_SEM_O_FILTRO: dict[str, object] = {
+#: A busca que a 0.7.0 gravava: cópia fixa, porque a pasta daquela versão não muda.
+_BUSCA_DA_0_7_0: dict[str, object] = {
     "data_publicacao_inicio": None, "data_publicacao_fim": None, "pesquisa": "dano moral", "numero_recurso": None,
     "orgaos": None, "relatores": None, "classe": None, "segundo_grau": True, "turmas_recursais": True,
     "tipo_acordaos": True, "ordenado_por": "dataPublicacao", "tamanho_pagina": 10, "auto_chunk": True,
@@ -325,26 +325,23 @@ _BUSCA_SEM_O_FILTRO: dict[str, object] = {
 
 
 @responses.activate
-def test_pasta_comecada_sem_o_filtro_continua_no_padrao_e_recusa_a_busca_sem_monocraticas(tmp_path):
+def test_pasta_da_0_7_0_e_recusada_antes_do_pedido_e_ainda_se_le(tmp_path):
+    """As chaves daquela versão não têm o texto: nenhuma casaria com as de hoje, e as repetidas ficariam."""
     _add_busca()
     tjba = jus.scraper("tjba")
-    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10)
-    gravar_meta_da_retomada(
-        tmp_path, "identidade", {"tribunal": "TJBA", "metodo": "cjsg", "busca": _BUSCA_SEM_O_FILTRO}
-    )
+    gravada = tjba.cjsg("dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10)
+    gravar_meta_da_retomada(tmp_path, "identidade", {"tribunal": "TJBA", "metodo": "cjsg", "busca": _BUSCA_DA_0_7_0})
 
-    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10)
+    with pytest.raises(PastaRecusadaError, match="parâmetros que diferem: chave_da_decisao"):
+        tjba.cjsg("dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10)
 
     assert len(responses.calls) == 1
-    with pytest.raises(PastaRecusadaError, match="parâmetros que diferem: tipo_decisoes_monocraticas"):
-        tjba.cjsg(
-            "dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10, tipo_decisoes_monocraticas=False
-        )
+    pd.testing.assert_frame_equal(tjba.cjsg_parse(tmp_path), gravada)
 
 
 @responses.activate
-def test_pasta_comecada_com_a_pagina_de_10_diz_o_parametro_que_mudou(tmp_path):
-    """O padrão era 10 até a 0.7.0: a pasta daquela época só continua com ``tamanho_pagina=10``."""
+def test_pasta_comecada_com_outro_tamanho_de_pagina_diz_o_parametro_que_mudou(tmp_path):
+    """A página 2 de 10 não é a página 2 de 250: a pasta só continua com o ``tamanho_pagina`` com que começou."""
     _add_busca()
     tjba = jus.scraper("tjba")
     tjba.cjsg("dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10)

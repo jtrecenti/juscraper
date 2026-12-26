@@ -166,13 +166,47 @@ def _pagina_com_duas_decisoes_sem_hash() -> dict[str, Any]:
     return pagina
 
 
-def test_chave_da_decisao_sem_hash_distingue_o_texto_e_a_com_hash_segue_a_mesma():
-    """Sem ``hash``, o texto entra na chave; com ``hash``, a chave são só os quatro campos de sempre."""
-    primeira, segunda = _pagina_com_duas_decisoes_sem_hash()["data"]["filter"]["decisoes"][:2]
-    assert _chave_da_decisao(primeira) != _chave_da_decisao(segunda)
-    com_hash = {**primeira, "hash": "abc"}
-    assert _chave_da_decisao(com_hash) == ("abc", primeira["numeroProcesso"], primeira["dataPublicacao"], "9")
-    assert _chave_da_decisao({**segunda, "hash": "abc"}) == _chave_da_decisao(com_hash)
+@pytest.mark.parametrize("codigo", [None, "abc"])
+@pytest.mark.parametrize("campo", ["ementa", "conteudo"])
+def test_chave_da_decisao_distingue_o_texto_com_e_sem_hash(codigo, campo):
+    """O texto entra na chave pela impressão dele: a pasta de ``retomada`` não o guarda duas vezes."""
+    decisao = {**_pagina_com_duas_decisoes_sem_hash()["data"]["filter"]["decisoes"][0], "hash": codigo}
+    chave = _chave_da_decisao(decisao)
+
+    assert _chave_da_decisao({**decisao, campo: "Outro texto"}) != chave
+    assert _chave_da_decisao(dict(decisao)) == chave
+    assert decisao[campo] not in chave
+
+
+def _pagina_com_dois_textos_do_mesmo_hash() -> dict[str, Any]:
+    """O caso do SAJ em 15/03/2016: dois textos em dobro, com ``hash``, processo, dia e órgão iguais."""
+    pagina = _pagina_com_duas_decisoes_sem_hash()
+    filtro = pagina["data"]["filter"]
+    primeira, segunda = ({**d, "hash": "abc", "source": "SAJ"} for d in filtro["decisoes"][:2])
+    filtro.update(decisoes=[primeira, segunda, dict(primeira), dict(segunda)], itemCount=4)
+    return pagina
+
+
+@responses.activate
+def test_cjsg_completo_traz_os_dois_textos_do_mesmo_hash(mocker, recwarn):
+    pedidos = _servir(mocker, _pagina_com_dois_textos_do_mesmo_hash())
+
+    df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+
+    assert pedidos == [0]
+    assert df["ementa"].tolist() == ["Ementa primeira", "Ementa segunda"]
+    assert not [a for a in recwarn if issubclass(a.category, (DecisoesNaoServidasWarning, DecisoesRepetidasWarning))]
+
+
+@responses.activate
+def test_cjsg_com_paginas_conta_so_as_copias_dos_dois_textos_do_mesmo_hash(mocker):
+    _servir(mocker, _pagina_com_dois_textos_do_mesmo_hash())
+
+    with pytest.warns(DecisoesRepetidasWarning, match="2 na mesma página que a outra"):
+        df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES, paginas=1)
+
+    assert len(df) == 4
+    assert len(df.drop_duplicates(COLUNAS_DA_DECISAO)) == 2
 
 
 @responses.activate

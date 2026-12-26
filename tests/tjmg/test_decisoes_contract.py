@@ -18,7 +18,7 @@ from juscraper.courts.tjmg.decisoes_parse import decisoes_parse, sentencas_parse
 from juscraper.courts.tjmg.schemas import InputCJPGTJMG, InputCJSGTJMG
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
 from tests.tjmg._decisoes_contract import ID_PJE, ID_SENTENCA, add_pagina
-from tests.tjmg._helpers import BASE, add_captcha, add_dwr, add_sessao
+from tests.tjmg._helpers import BASE, TAMANHO_DOS_SAMPLES, add_captcha, add_dwr, add_sessao
 
 pytestmark = pytest.mark.usefixtures("txtcaptcha_falso", "pausas")
 
@@ -146,7 +146,7 @@ def test_monocraticas_manda_os_filtros_e_abre_uma_sessao_so():
     assert "palavrasConsulta=conflito+de+compet%EAncia" in str(responses.calls[-1].request.url)
     assert {chave: valor for chave, valor in enviados.items() if chave != "palavrasConsulta"} == {
         "tipoFiltro": "phrase", "dataInicial": "01/06/2023", "dataFinal": "30/06/2023",
-        "resultPagina": "10", "pesquisar": "Pesquisar", "pg": "0",
+        "resultPagina": "50", "pesquisar": "Pesquisar", "pg": "0",
     }
     assert len(responses.calls) == 3  # captcha, validação e a página
 
@@ -245,7 +245,7 @@ def test_captcha_que_expira_no_meio_e_validado_de_novo():
     add_pagina("sentencas", 2, "", status=401)
     add_pagina("sentencas", 2, "cjpg/sentencas_page_02.html")
 
-    assert len(_tjmg().cjpg("dano moral")) == 17
+    assert len(_tjmg().cjpg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)) == 17
     assert sum("isCaptchaValid" in str(c.request.url) for c in responses.calls) == 2
 
 
@@ -276,7 +276,7 @@ def test_falha_de_rede_na_segunda_pagina_guarda_a_primeira():
         responses.add(responses.GET, f"{BASE}/sentenca.do", body=requests.ConnectionError("reset"))
 
     with pytest.raises(ColetaParcialError) as erro:
-        _tjmg().cjpg("dano moral")
+        _tjmg().cjpg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(erro.value.resultado) == 10
 
@@ -399,6 +399,21 @@ def test_pagina_no_lugar_da_imagem_do_captcha_levanta():
 def test_filtro_que_a_base_nao_tem_e_recusado(filtros, mensagem):
     with pytest.raises(ValidationError, match=mensagem):
         InputCJSGTJMG.model_validate({"pesquisa": "dano moral", **filtros})
+
+
+@pytest.mark.parametrize(
+    ("base", "tamanho"),
+    [("acordaos", 50), ("monocraticas", 50), ("vice_presidencia", 50), ("turmas_recursais", 10),
+     ("turmas_recursais_pje", 10)],
+)
+def test_tamanho_da_pagina_padrao_de_cada_base(base, tamanho):
+    """O máximo do portal, menos nas turmas recursais, em que a página de 10 recupera mais documentos."""
+    assert InputCJSGTJMG(pesquisa="x", base=base).tamanho_pagina == tamanho
+    assert InputCJSGTJMG(pesquisa="x", base=base, tamanho_pagina=20).tamanho_pagina == 20
+
+
+def test_tamanho_da_pagina_padrao_do_cjpg():
+    assert InputCJPGTJMG(pesquisa="x").tamanho_pagina == 50
 
 
 @pytest.mark.parametrize("order_by", [2, "2"])

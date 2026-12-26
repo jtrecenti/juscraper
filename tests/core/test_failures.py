@@ -565,7 +565,7 @@ def _buscar(erro: BaseException | None, html: str | None = None):
     ("buscar", "esperado"),
     [
         (_buscar(None, "<html>"), ("<html>", None)),
-        (_buscar(None), (None, None)),
+        (_buscar(None), (None, "nao_encontrado")),
         (
             _buscar(BotChallengeBlockedError("TRF6", "https://example.test", bot_manager="Akamai")),
             (None, "bloqueio_anti_bot"),
