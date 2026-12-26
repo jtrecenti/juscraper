@@ -8,12 +8,10 @@ import pytest
 import responses
 
 from juscraper.courts.tjam.client import TJAMScraper
-from tests._helpers import registrar_rota_acordao
-from tests._samples import ler_sample, samples_em
+from tests._helpers import load_sample_bytes, registrar_rota_acordao
 from tests.fixtures.capture import _util
-from tests.fixtures.capture._util import REPO_ROOT, apagar_ao_gravar, capture_acordao_samples, dump, gravacao_conjunta
+from tests.fixtures.capture._util import apagar_ao_gravar, capture_acordao_samples, dump, gravacao_conjunta
 
-TESTS = REPO_ROOT / "tests"
 CENARIO = "modal_incidentes"
 CNJ = "0627605-27.2013.8.04.0001"
 JULGAMENTO = "26/05/2025"
@@ -38,9 +36,8 @@ def test_grava_as_paginas_do_processo_como_vieram(
     capture_acordao_samples("tjam", [(CENARIO, CNJ, JULGAMENTO)])
 
     gravados = {caminho.name: conteudo for (caminho, conteudo), _ in escrever.call_args_list}
-    originais = {sample.name: sample for sample in samples_em(TESTS / "tjam" / "samples" / "acordao" / CENARIO)}
     for nome in ("show_P00008GJO0000.html", "pasta_P00008GJO0000_74.html"):
-        assert gravados[nome] == ler_sample(originais[nome])
+        assert gravados[nome] == load_sample_bytes("tjam", f"acordao/{CENARIO}/{nome}")
 
 
 def _gravar_e_falhar(pasta: Path) -> None:
