@@ -1688,8 +1688,7 @@ resultados foram listados, e 5.023 foram recusados; `N` é o total real.
   (9.102). As turmas recursais têm outro limite: o portal repete documentos,
   e a coleta pode não trazer todos (ver
   [Página que se repete](condutas-dos-sistemas.md#pagina-que-se-repete)).
-- **50 resultados por página**, o máximo do portal, menos nas turmas
-  recursais, em que são 10 (ver
+- **50 resultados por página**, o máximo do portal (ver
   [Menos pedidos aos portais](pedidos-aos-portais.md)). O padrão era 10 até a
   0.7.0: a pasta de `retomada` começada com ele pede `tamanho_pagina=10` para
   continuar.

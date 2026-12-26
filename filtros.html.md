@@ -259,7 +259,7 @@ Filtros de `InputCJSGTJMG`, passados por `**kwargs`.
 * `comarca` (`str | None`, padrão `None`). Só nas turmas recursais: nome como no formulário, como `Uberlândia`.
 * `pesquisar_por` (`Literal["ementa", "acordao"]`, padrão `'ementa'`). `acordao` busca no inteiro teor.
 * `order_by` (`Literal[0, 1, 2, "0", "1", "2"]`, padrão `2`). `2` data de julgamento, `1` data de publicação, `0` precisão.
-* `tamanho_pagina` (`Literal[10, 20, 50]`, padrão `50`). Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra pequena, use `10` com `paginas=1`. Nas turmas recursais, o padrão é `10`, que recupera mais documentos.
+* `tamanho_pagina` (`Literal[10, 20, 50]`, padrão `50`). Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra pequena, use `10` com `paginas=1`.
 * `orgao_julgador` (`str | list[str] | None`, padrão `None`). Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um. Nas turmas recursais, um só, da `comarca` informada; as outras bases não o têm.
 * `relator` (`str | list[str] | None`, padrão `None`). Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele. Fora dos acórdãos, um só, e o nome com mais de uma opção é recusado.
 * `classe` (`str | list[str] | None`, padrão `None`). Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.

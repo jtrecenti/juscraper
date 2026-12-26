@@ -44,17 +44,16 @@ Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados 
 
 Nestes tribunais, tentamos e não deu, ou não compensa:
 
-| Tribunal                     |   Página | O que acontece com uma maior                                                             |
-|------------------------------|----------|------------------------------------------------------------------------------------------|
-| TJMG, só as turmas recursais |       10 | o portal repete documentos entre as páginas, e a de 50 recupera menos deles (25/12/2026) |
-| TJPB e TJRN                  |       10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026)                                 |
-| TJPI                         |       25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026)                                 |
-| TJRR                         |       10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026)                        |
-| TJSC                         |       10 | o portal manda sempre 10 (30/11/2026)                                                    |
-| TJPR                         |       50 | o portal manda sempre 50                                                                 |
-| TJPE                         |      100 | com 500, o portal responde com erro (HTTP 500)                                           |
-| TJPA                         |      100 | com 500, a página leva 48 segundos (22/12/2026)                                          |
-| TJRS                         |       10 | 10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026)                      |
+| Tribunal    |   Página | O que acontece com uma maior                                        |
+|-------------|----------|---------------------------------------------------------------------|
+| TJPB e TJRN |       10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026)            |
+| TJPI        |       25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026)            |
+| TJRR        |       10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026)   |
+| TJSC        |       10 | o portal manda sempre 10 (30/11/2026)                               |
+| TJPR        |       50 | o portal manda sempre 50                                            |
+| TJPE        |      100 | com 500, o portal responde com erro (HTTP 500)                      |
+| TJPA        |      100 | com 500, a página leva 48 segundos (22/12/2026)                     |
+| TJRS        |       10 | 10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026) |
 
 ## Pedidos que parecem sobrar, mas ficam
 
