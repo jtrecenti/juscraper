@@ -272,7 +272,10 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
                 :meth:`baixar_acordaos` e ``url_documento`` abre a decisão no
                 portal. ``inteiro_teor``, só com ``incluir_inteiro_teor=True``,
                 é ``None`` nas decisões em segredo de justiça e em parte das de
-                1998, que o portal publica sem o texto.
+                1998, que o portal publica sem o texto. ``instancia``, do nome do
+                órgão, diz de quem é a decisão: ``"segundo_grau"`` ou
+                ``"turma_recursal"``; sai vazia nas linhas da Corte IDH e nas do
+                Tribunal de Alçada, extinto (``"Nona Câmara Cível (extinto TA)"``).
 
         Examples: Exemplo
             >>> import juscraper as jus

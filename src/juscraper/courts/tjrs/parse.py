@@ -12,6 +12,7 @@ from juscraper.common.texto import html_para_texto, texto_em_linhas
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
 from juscraper.core.tabelas import coerce_iso_date_columns
+from juscraper.schemas.cjsg import Instancia
 
 
 class TJRSBuscaError(_RecriaSemInit, HTTPSemanticError):
@@ -115,7 +116,7 @@ def _processo_e_numero_do_themis(numero: object, documento: object) -> tuple[obj
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     'processo', 'numero_themis', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
-    'classe', 'assunto', 'nome_tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
+    'classe', 'assunto', 'nome_tribunal', 'instancia', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
     'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
     'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
     'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg', 'cod_redator',
@@ -126,6 +127,12 @@ _COLUNAS = [
 #: Coluna -> campo do Solr, nas que saem com outro nome. As demais têm o nome do campo, menos as que o parse monta.
 _CAMPO_DO_SOLR = {
     'relator': 'nome_relator', 'classe': 'nome_classe_cnj', 'assunto': 'nome_assunto_cnj', 'ementa': 'ementa_completa',
+}
+
+
+#: ``nome_tribunal`` -> ``instancia``. O outro valor, "Tribunal de Alçada do RS", extinto em 1998, fica de fora.
+_INSTANCIA_DO_TRIBUNAL: dict[object, Instancia] = {
+    'Tribunal de Justiça do RS': 'segundo_grau', 'Turmas Recursais': 'turma_recursal',
 }
 
 
@@ -157,6 +164,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 **{coluna: clean_value(doc.get(_CAMPO_DO_SOLR.get(coluna, coluna))) for coluna in _COLUNAS},
                 'processo': processo,
                 'numero_themis': numero_themis,
+                'instancia': _INSTANCIA_DO_TRIBUNAL.get(clean_value(doc.get('nome_tribunal'))),
                 'url': url,
                 'inteiro_teor': _inteiro_teor(documento),
             })

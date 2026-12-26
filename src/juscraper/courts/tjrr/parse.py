@@ -12,6 +12,7 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, ler_json_anexado, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns, colunas_na_ordem
+from juscraper.schemas.cjsg import instancia_do_orgao
 
 # A página de resultados tem duas tabelas: ``dataTablePesquisa`` (acórdãos) e
 # ``dataTablePesquisa2`` (decisões monocráticas). Nas páginas 2+ o download
@@ -119,6 +120,7 @@ def _parse_result_div(div: HtmlElement) -> dict:
 
     if result:
         linha = linha_da_tabela(div)
+        result["instancia"] = instancia_do_orgao(result.get("orgao_julgador"))
         result["inteiro_teor"] = _inteiro_teor(div)
         result["tipo_decisao"] = None if linha is None else _TIPO_POR_TABELA[linha[0]]
     return result
@@ -144,7 +146,7 @@ def _acordao_sem_texto(div: HtmlElement, registro: dict) -> bool:
 # Colunas principais, na ordem do DataFrame, e as da busca sem resultado. Com
 # resultados, as colunas saem dos rótulos que cada decisão traz.
 _COLUNAS = [
-    "processo", "classe", "relator", "orgao_julgador", "data_julgamento",
+    "processo", "classe", "relator", "orgao_julgador", "instancia", "data_julgamento",
     "data_publicacao", "ementa", "inteiro_teor", "tipo_decisao",
 ]
 

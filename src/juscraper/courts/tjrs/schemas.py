@@ -17,6 +17,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import Instancia
 
 #: Coluna do ``cjsg`` com o código que cada filtro espera.
 _COLUNA_DO_CODIGO = {
@@ -103,6 +104,7 @@ class OutputCJSGTJRS(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     assunto: str | None = None
     nome_tribunal: str | None = None
+    instancia: Instancia | None = None
     tipo_processo: str | None = None
     url: str | None = None
     inteiro_teor: str | None = None

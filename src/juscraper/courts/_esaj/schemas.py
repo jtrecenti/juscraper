@@ -38,6 +38,7 @@ from ...schemas import (
 )
 from ...schemas.cjsg import Instancia, InstanciasMixin, OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
+from ...schemas.types import REGRA_DA_DATA, DataConvertida
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
 TipoDecisao = Literal["acordao", "monocratica"]
@@ -167,12 +168,26 @@ class OutputCJSGEsaj(OutputCJSGEsajBase):
     """Colunas de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
 
 
+DataDoCjpg = Annotated[
+    DataConvertida,
+    Field(
+        description="Data da disponibilização da sentença (a coluna ``data_disponibilizacao``), que pode vir dias "
+        f"depois da data em que ela foi dada. {REGRA_DA_DATA}"
+    ),
+]
+"""O filtro de data do ``cjpg`` do eSAJ: o campo "Data" da busca, que é o da disponibilização (#1469)."""
+
+
 class InputCJPGEsaj(
-    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
+    SearchBase, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
 ):
     """Filtros de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS)."""
 
+    FILTRO_DE_DATA: ClassVar[str] = "data_disponibilizacao"
+
     pesquisa: str = ""  # o eSAJ busca só pelos filtros, sem termo
+    data_disponibilizacao_inicio: DataDoCjpg = None
+    data_disponibilizacao_fim: DataDoCjpg = None
     classe: IdFiltro = Field(
         default=None, description='A coluna ``id`` de ``listar_classes(grau="1")``; com lista, as de qualquer uma.'
     )
@@ -265,8 +280,8 @@ class InputCJPGEsaj(
             relator=self.relator,
             # O download manda só os dígitos (``clean_cnj``): sem eles, o campo vai vazio.
             id_processo=clean_cnj(self.id_processo) if self.id_processo else None,
-            data_julgamento_inicio=self.data_julgamento_inicio,
-            data_julgamento_fim=self.data_julgamento_fim,
+            data_disponibilizacao_inicio=self.data_disponibilizacao_inicio,
+            data_disponibilizacao_fim=self.data_disponibilizacao_fim,
         )
 
 

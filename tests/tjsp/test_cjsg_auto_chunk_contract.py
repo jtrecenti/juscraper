@@ -20,14 +20,16 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjsp.client import TJSPScraper
-from tests._helpers import assert_unknown_kwarg_raises
+from tests._helpers import assert_unknown_kwarg_raises, datas_da_fonte
 from tests.tjsp._cjsg_auto_chunk_contract import CHAVE, _patch_pipeline
 
 pytestmark = pytest.mark.parametrize("metodo", list(CHAVE))
 
 
 def _consultar(tmp_path, metodo, **kwargs):
-    return getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo)("dano moral", **kwargs)
+    return getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo)(
+        "dano moral", **datas_da_fonte(metodo, "esaj", kwargs)
+    )
 
 
 def test_auto_chunk_false_long_window_raises(tmp_path, metodo):
@@ -46,7 +48,9 @@ def test_auto_chunk_default_short_window_is_noop(tmp_path, mocker, metodo):
     assert download.call_count == 1
     assert publico.call_count == 0
     inp = download.call_args.args[0]
-    assert (inp.data_julgamento_inicio, inp.data_julgamento_fim) == ("01/01/2024", "31/12/2024")
+    periodo = {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": "31/12/2024"}
+    esperado = datas_da_fonte(metodo, "esaj", periodo)
+    assert {campo: getattr(inp, campo) for campo in esperado} == esperado
     assert inp.auto_chunk is True  # sai de kwargs antes do schema: a identidade da retomada não muda com ele
     assert list(df[CHAVE[metodo]]) == ["x"]
 
@@ -101,8 +105,8 @@ def test_data_publicacao_long_window_raises_typeerror_immediately(tmp_path, mock
         "data_publicacao_inicio",
         "dano moral",
         valor="01/03/2023",
-        data_julgamento_inicio="01/01/2022",
-        data_julgamento_fim="31/12/2024",  # > 366 dias -> chunked
+        # > 366 dias -> chunked
+        **datas_da_fonte(metodo, "esaj", {"data_julgamento_inicio": "01/01/2022", "data_julgamento_fim": "31/12/2024"}),
     )
 
     download.assert_not_called()

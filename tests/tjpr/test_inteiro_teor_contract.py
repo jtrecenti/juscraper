@@ -118,7 +118,7 @@ def test_cjsg_com_inteiro_teor_faz_um_pedido_por_pagina(pausas):
     )
 
     assert list(df.columns) == [
-        "processo", "orgao_julgador", "relator", "data_julgamento", "ementa", "inteiro_teor",
+        "processo", "orgao_julgador", "instancia", "relator", "data_julgamento", "ementa", "inteiro_teor",
         "id_documento", "tipo_decisao", "url_documento", "fonte", "caso",
     ]
     tj = df[df["fonte"] == "TJPR"]

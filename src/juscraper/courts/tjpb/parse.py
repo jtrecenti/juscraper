@@ -24,10 +24,16 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "ementa": hit.get("ementa"),
                 "data_julgamento": hit.get("dt_ementa"),
                 "data_documento": hit.get(DATA_DO_DOCUMENTO),
+                # Vazia sempre: a busca não traz o órgão, e a origem que o portal grava quase não marca as turmas
+                # recursais (``id_origem``, no schema). Lê-la da ementa seria adivinhar.
+                "instancia": None,
                 "id_documento": hit.get("_id"),
             }
             for hit in hits
         )
 
-    df = pd.DataFrame(registros, columns=["processo", "ementa", "data_julgamento", "data_documento", "id_documento"])
+    df = pd.DataFrame(
+        registros,
+        columns=["processo", "ementa", "data_julgamento", "data_documento", "instancia", "id_documento"],
+    )
     return coerce_br_date_columns(df, ["data_julgamento", "data_documento"])

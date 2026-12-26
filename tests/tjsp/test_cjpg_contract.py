@@ -142,7 +142,7 @@ def test_cjpg_download_recusa_o_intervalo_antes_do_pedido(tmp_path, inicio, fim,
     """O limite de 1 ano do eSAJ (#91), o formato e a ordem das datas são conferidos sem pedido ao portal."""
     with pytest.raises(ValueError, match=mensagem):
         jus.scraper("tjsp", download_path=str(tmp_path)).cjpg_download(
-            "direito", data_julgamento_inicio=inicio, data_julgamento_fim=fim
+            "direito", data_disponibilizacao_inicio=inicio, data_disponibilizacao_fim=fim
         )
     assert len(responses.calls) == 0
 
@@ -226,8 +226,8 @@ def test_cjpg_count_only_sums_across_chunks(tmp_path, mocker):
 
     n = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
         "dano moral",
-        data_julgamento_inicio="02/01/2020",
-        data_julgamento_fim="01/01/2022",
+        data_disponibilizacao_inicio="02/01/2020",
+        data_disponibilizacao_fim="01/01/2022",
         count_only=True,
     )
 

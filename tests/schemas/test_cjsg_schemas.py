@@ -127,8 +127,8 @@ class TestInputCJPGEsaj:
             "assunto": ["Direito do Consumidor"],
             "vara": ["1ª Vara Cível"],
             "id_processo": "1000123-45.2023.8.26.0100",
-            "data_julgamento_inicio": "01/01/2024",
-            "data_julgamento_fim": "31/12/2024",
+            "data_disponibilizacao_inicio": "01/01/2024",
+            "data_disponibilizacao_fim": "31/12/2024",
         })
         # IdFiltro colapsa lista para CSV; refs #232.
         assert model.classe == "Ação Civil Pública"
@@ -162,8 +162,8 @@ class TestInputCJPGEsaj:
             {"assunto": "10433"},
             {"vara": "1"},
             {"id_processo": "1000123-45.2023.8.26.0100"},
-            {"data_julgamento_inicio": "01/11/2025"},
-            {"data_julgamento_fim": "31/10/2025"},
+            {"data_disponibilizacao_inicio": "01/11/2025"},
+            {"data_disponibilizacao_fim": "31/10/2025"},
         ],
         ids=lambda campo: next(iter(campo)),
     )

@@ -37,7 +37,8 @@ def test_pagina_de_captcha_e_recusada_em_todo_caminho(caminho, tmp_path, mocker)
     PortalFalso("tjsp", [PAGINA_2_DE_CAPTCHA])
 
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0)
-    busca = {"classe": 8657, "data_julgamento_inicio": "04/09/2023", "data_julgamento_fim": "04/09/2023", **caminho}
+    dia = {"data_disponibilizacao_inicio": "04/09/2023", "data_disponibilizacao_fim": "04/09/2023"}
+    busca = {"classe": 8657, **dia, **caminho}
 
     with pytest.raises(ColetaParcialError) as excecao:
         tjsp.cjpg(**busca)

@@ -23,7 +23,7 @@ from tests._helpers import load_sample, urls_enviadas
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 
 COLUNAS_TJ = [
-    "processo", "orgao_julgador", "relator", "data_julgamento", "ementa",
+    "processo", "orgao_julgador", "instancia", "relator", "data_julgamento", "ementa",
     "id_documento", "tipo_decisao", "url_documento",
 ]
 COLUNAS_COM_CORTE_IDH = [*COLUNAS_TJ, "fonte", "caso"]
@@ -69,7 +69,7 @@ def test_cjsg_incluir_corte_idh_mantem_as_linhas_marcadas(mocker):
     assert tj["caso"].isna().all()
 
     corte_idh = df[df["fonte"] == "Corte IDH"]
-    assert corte_idh[["processo", "orgao_julgador", "relator"]].isna().all().all()
+    assert corte_idh[["processo", "orgao_julgador", "instancia", "relator"]].isna().all().all()
     assert (corte_idh["caso"].str.len() > 0).all()
     assert corte_idh["data_julgamento"].notna().all()
     assert not corte_idh["ementa"].str.contains("Leia mais").any()
@@ -106,7 +106,7 @@ def test_cjsg_parse_incluir_corte_idh_extrai_os_campos_da_linha():
     linha = df.iloc[4]
     assert linha["caso"] == "Comunidades Quilombolas de Alcântara vs. Brasil"
     assert linha["data_julgamento"] == date(2024, 11, 20)
-    assert linha[["processo", "orgao_julgador", "relator"]].isna().all()
+    assert linha[["processo", "orgao_julgador", "instancia", "relator"]].isna().all()
     assert linha["ementa"].startswith("O caso Comunidades Quilombolas de Alcântara vs. Brasil trata")
     # Truncada como a do TJ: termina nas reticências do portal, sem o link.
     assert linha["ementa"].endswith("Embora o Brasil...")
