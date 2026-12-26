@@ -62,9 +62,10 @@ def _minify(raw: bytes, *, facetas: bool = False) -> bytes:
 
 def _capture(  # noqa: PLR0913 - os filtros da busca vão em **filtros
     scraper: TJPAScraper, dest, pesquisa: str, pagina_1based: int, filename: str, *, facetas: bool = False,
-    tamanho: int = RESULTS_PER_PAGE, **filtros: Any,
+    tamanho: int = RESULTS_PER_PAGE, turmas_recursais: bool = False, **filtros: Any,
 ) -> None:
-    payload = build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa, **filtros), pagina_0based=pagina_1based - 1)
+    inp = InputCJSGTJPA(pesquisa=pesquisa, turmas_recursais=turmas_recursais, **filtros)
+    payload = build_cjsg_payload(inp, pagina_0based=pagina_1based - 1)
     payload["size"] = tamanho
     response = post_cjsg(requisitar_pelo_raspador(scraper), payload)
     response.encoding = "utf-8"
@@ -130,7 +131,7 @@ def capturar_dia_1970(scraper: TJPAScraper, dest) -> None:
     dia: dict[str, Any] = {
         "data_julgamento_inicio": "1970-01-01",
         "data_julgamento_fim": "1970-01-01",
-        "origem": ["tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"],
+        "turmas_recursais": True,
         "facetas": True,
     }
     _capture(scraper, dest, "", 1, "dia_1970_julgamento_texto.json", sort_by="relevancia", tamanho=_RESERVA, **dia)

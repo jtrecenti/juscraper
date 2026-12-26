@@ -66,6 +66,7 @@ from .retomada import (
     baixar_com_retomada,
     recusar_diretorio_com_retomada,
 )
+from .sequencia import baixar_em_sequencia
 
 __all__ = [
     "SEM_CHAMADA",
@@ -84,6 +85,7 @@ __all__ = [
     "SelecaoBruta",
     "anotacao_da_pasta",
     "baixar_com_retomada",
+    "baixar_em_sequencia",
     "baixar_paginas_pedidas",
     "coleta_completa",
     "coleta_completa_ate_o_fim",

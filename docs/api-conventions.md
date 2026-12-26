@@ -107,7 +107,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
-do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
+do TJSC, do TJPR, do TJRN, do TJRS, do TJDFT e do TSE, e o
 `listar_decisoes`/`contar_decisoes`/`listar_facetas` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
@@ -242,7 +242,7 @@ números de processo a consultar, que têm regra própria:
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, a sigla
+TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
@@ -658,6 +658,46 @@ Repetir a chamada sem dizer a instância levanta `PastaRecusadaError`, para não
 juntar duas buscas diferentes na mesma pasta: passe `turmas_recursais=False`
 para continuar a coleta ou use outra pasta para a busca nova.
 
+### TJPA, TJRJ e TJTO: turmas recursais no `cjsg`, sentenças no `cjpg` (depois da 0.7.0)
+
+O `cjsg` dos três também passa a trazer as decisões das turmas recursais, com
+os mesmos `segundo_grau` e `turmas_recursais` e a mesma coluna `instancia` do
+eSAJ (ver acima).
+
+| Quero | TJPA, antes | TJRJ, antes | TJTO, antes | Agora |
+| --- | --- | --- | --- | --- |
+| Só o 2º grau (o padrão antigo) | sem `origem` | `origem="1"` | `cjsg` | `turmas_recursais=False` |
+| Só as turmas recursais | `origem` com o nome das turmas | `origem="4"` | `cjpg(tipo_documento="acordaos")` | `segundo_grau=False` |
+| As duas | `origem` com os dois nomes | duas buscas e `pd.concat` | duas buscas e `pd.concat` | o padrão |
+
+- **TJPA.** `origem` continua a fazer a mesma busca, com `DeprecationWarning`,
+  e sai na 0.9.0.
+- **TJRJ.** Cada instância é uma busca do portal: `paginas=1` traz a primeira
+  página de cada uma. `origem` continua, para os Tribunais de Alçada (`"2"` e
+  `"3"`) e o Conselho da Magistratura (`"5"`), e não combina com os dois
+  parâmetros.
+- **TJTO.** Os acórdãos das duas instâncias vêm numa busca só; as
+  monocráticas, em uma busca para cada. As sentenças são só das turmas.
+
+O `cjpg` do TJTO trazia, sem `tipo_documento`, acórdãos de turma recursal, que
+o portal guarda junto do 1º grau. O padrão agora são as sentenças:
+
+```python
+# Antes: acórdãos de turma recursal
+tjto.cjpg("dano moral")
+# Depois: os mesmos acórdãos
+tjto.cjsg("dano moral", segundo_grau=False)
+
+# Antes: as sentenças
+tjto.cjpg("dano moral", tipo_documento="sentencas")
+# Depois: as sentenças, sem as poucas de turma recursal
+tjto.cjpg("dano moral")
+```
+
+A pasta de `retomada` do TJRJ começada na 0.7.0 continua com
+`turmas_recursais=False`. As do TJPA e do TJTO não continuam, porque o tamanho
+da página também mudou.
+
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
 `TJMTScraper.cjsg_parse(brutos, tipo_consulta=...)` nunca mudou a tabela: a
@@ -731,7 +771,7 @@ mudam: o valor sai como a fonte o escreve ("Apelação Cível" num tribunal,
 
 | Onde | Antes | Depois |
 | --- | --- | --- |
-| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto` | `classe_assunto`, e também `classe` e `assunto` quando o texto tem uma barra só |
+| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto` | `classe_assunto`, e também `classe` e `assunto`, separados pela lista de classes do portal |
 | `cjpg`, `cjpg_parse` e `baixar_sentencas` do TJSP e do TJMS | `vara` | `orgao_julgador` |
 | `cpopg` e `cpopg_parse` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela `basicos`) | `vara` | `orgao_julgador` |
 | TJGO `cjsg` | `serventia` | `orgao_julgador` |
@@ -741,9 +781,12 @@ mudam: o valor sai como a fonte o escreve ("Apelação Cível" num tribunal,
 
 O eSAJ escreve a classe e o assunto num texto só, `Apelação Cível / Condomínio`.
 Separar na primeira barra erraria: a classe pode ter barra ("Apelação / Remessa
-Necessária"), e o assunto também ("Esbulho / Turbação / Ameaça"). Com duas
-barras ou mais, `classe` e `assunto` ficam vazios, e o texto segue em
-`classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
+Necessária"), e o assunto também ("Esbulho / Turbação / Ameaça"). Por isso a
+classe termina onde termina um nome da lista de classes do formulário de busca,
+que vem com o juscraper e não custa pedido (#1466). Se a lista não resolve (a
+classe não está nela e há duas barras ou mais, ou há duas leituras possíveis),
+`classe` e `assunto` ficam vazios, um `UserWarning` diz em quantas linhas, e o
+texto segue em `classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
 qual é o principal. Os filtros não mudam (`vara` no `cjpg`, `orgao_julgador` no
 DataJud).
 
@@ -2151,6 +2194,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `delegacia`) são gravadas à parte para cada processo, e `cpopg_parse` na
     pasta devolve todas elas. `ColetaParcialError.resultado` guarda só
     `basicos`, porque ele é sempre um DataFrame.
+  - A pasta gravada antes das colunas `id_cnj` e `cd_processo` do `cpopg` as
+    ganha na leitura. A do `cposg` não guarda de onde tirar o código, e
+    `cd_processo` sai vazio nos processos já gravados: para tê-lo, colete
+    numa pasta nova. O `.resultado` da `ColetaParcialError` traz as linhas
+    como foram gravadas, sem completar as colunas.
   - O `diretorio` do `cpopg_download` e do `cposg_download` é a pasta dos
     HTMLs, que a `retomada` substitui: com ela, ele levanta `ValueError`
     antes de qualquer pedido, salvo no `cpopg_download` com
@@ -2899,8 +2947,13 @@ aviso.
 
 ### TJPR `cjsg`
 
-- **`ementa` é `None` em dois casos.** As decisões monocráticas não têm
-  ementa no portal. As decisões cuja ementa o portal ainda não liberou
+- **O termo é procurado na ementa.** Ficam de fora as monocráticas sem ementa
+  e os acórdãos que só trazem o termo no voto. `buscar_em="inteiro_teor"`
+  procura no texto e na ementa (a opção "AMBAS" do portal; a opção "INTEIRO
+  TEOR" dele deixa de fora as decisões com o termo só na ementa).
+- **`ementa` é `None` em dois casos.** Parte das decisões, em geral
+  monocráticas, não tem ementa no portal, que na busca no inteiro teor mostra
+  o texto no lugar dela; o texto vem com `incluir_inteiro_teor=True`. As decisões cuja ementa o portal ainda não liberou
   mostram o aviso "Conteúdo pendente de análise e liberação para consulta
   pública." no lugar do texto. Isso é comum, e não só em decisões recentes
   (79 das 100 primeiras linhas de `cjsg('"apostas online"')` em 30/11/2026;
@@ -2912,7 +2965,7 @@ aviso.
   Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
   ficam de fora por padrão; `incluir_corte_idh=True` os mantém, com a coluna
   `fonte`.
-- **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
+- **O texto da decisão é opcional.** A lista do portal mostra a ementa.
   `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
   `inteiro_teor`, também nas monocráticas, sem pedido a mais: vem na mesma
   página das ementas completas (cerca de 1 MB). É a transcrição que o portal

@@ -89,7 +89,7 @@ Quando você já sabe o número do processo (por exemplo, da coluna `processo` d
 A consulta processual de 1º grau do TJSP. O `cpopg` faz a mesma consulta para cada número da lista.
 :::
 
-**O que volta:** como um processo tem várias partes e várias movimentações, a resposta vem em mais de uma tabela. No TJSP, por exemplo, são `basicos` (uma linha por processo), `partes`, `movimentacoes`, `audiencias` e outras, que se ligam pela coluna do processo. O número que não foi achado aparece em `basicos` com o motivo na coluna `motivo_falha`, para nada sumir em silêncio.
+**O que volta:** como um processo tem várias partes e várias movimentações, a resposta vem em mais de uma tabela. No TJSP, por exemplo, são `basicos` (uma linha por processo encontrado), `partes`, `movimentacoes`, `audiencias` e outras, que se ligam por duas colunas, `id_cnj` (o número pedido) e `cd_processo` (o código do processo no portal). A busca de um número pode encontrar mais de um processo, como o principal e um incidente: todos trazem o mesmo `id_cnj`, e é o código que os separa. O número que não foi achado aparece em `basicos` com o motivo na coluna `motivo_falha`, para nada sumir em silêncio.
 
 ```python
 processos = tjsp.cpopg(["1000149-71.2024.8.26.0346"])

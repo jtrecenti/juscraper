@@ -34,6 +34,7 @@ from ...utils.lote import DownloadEmLote, baixar_em_lote
 from ...utils.pagination import Chamada
 from ...utils.pagination.retomada import Retomada
 from ...utils.params import apply_input_pipeline_search
+from .classes import avisar_classe_sem_separar, com_classe_e_assunto
 from .download import (
     HEADERS_DO_ESAJ,
     download_cjsg_pages,
@@ -258,6 +259,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             resultado = busca.parse(path) if com_retomada else ler_e_apagar_pasta(busca.parse, path)
         if busca.coluna_data and intervalo:
             _avisar_datas_fora_do_intervalo(resultado, busca.coluna_data, *intervalo, self.tribunal_name)
+        avisar_classe_sem_separar(resultado, self.tribunal_name)
         return resultado
 
     def _busca_cjsg(self) -> BuscaDoEsaj:
@@ -378,7 +380,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
                 ``data_julgamento`` e ``data_publicacao`` vêm em ``date``, como
                 nos demais tribunais, e saem vazias (``NaT``) quando falta a
                 data ou o eSAJ grava 30/12/1899, a data que ele põe no lugar
-                da que falta.
+                da que falta. ``classe`` e ``assunto`` separam o
+                ``classe_assunto`` pela lista de classes do portal; onde ela
+                não diz onde a classe termina, os dois ficam vazios, e um
+                ``UserWarning`` diz em quantas linhas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -476,14 +481,16 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             ValueError: Quando nenhum arquivo de um diretório pode ser lido.
             FileNotFoundError: Quando ``path`` não existe.
         """
-        return self._cjsg_parse(path)
+        tabela = self._cjsg_parse(path)
+        avisar_classe_sem_separar(tabela, self.tribunal_name)
+        return tabela
 
     def _cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """O :meth:`cjsg_parse` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
         tabela = ler_pasta_do_esaj(
             path, cjsg_ler_paginas, cjsg_parse_manager, tribunal=self.tribunal_name, metodo="cjsg",
         )
-        return com_instancia(tabela)
+        return com_classe_e_assunto(com_instancia(tabela))
 
     # --- arvores de selecao (classes/assuntos/orgaos/varas) -------------
 

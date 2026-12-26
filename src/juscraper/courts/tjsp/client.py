@@ -26,6 +26,7 @@ from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
+from .._esaj.classes import avisar_classe_sem_separar
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
 from .._esaj.falhas_processo import (
@@ -278,8 +279,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
                 total de resultados quando ``count_only=True``. Nas linhas do
                 eSAJ, ``classe`` e ``assunto`` separam o ``classe_assunto``
-                quando ele tem uma barra só, e ficam vazios com duas ou mais
-                (a classe e o assunto também podem ter barra). Nas linhas do
+                pela lista de classes do portal (a classe e o assunto também
+                podem ter barra); onde ela não diz onde a classe termina, os
+                dois ficam vazios, e um ``UserWarning`` diz em quantas linhas.
+                Nas linhas do
                 eproc, ``processo`` é o CNJ sem o sufixo ``/TJSP``,
                 ``classe``, o nome da classe sem a sigla, e
                 ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.
@@ -422,7 +425,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjsg", path, self._cjsg_parse)
+        tabela = self._ler_por_fonte("cjsg", path, self._cjsg_parse)
+        avisar_classe_sem_separar(tabela, self.tribunal_name)
+        return tabela
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Corpo do POST de ``cjsg/resultadoCompleta.do`` no TJSP.
@@ -505,6 +510,14 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``EsajCjpgScraper.cjpg``. O eSAJ aceita até 1 ano entre
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas.
+
+        No eSAJ, a busca sem resultados é repetida depois de 10 s, porque o
+        portal às vezes responde zero a uma busca que tem decisões. O zero falso
+        medido demora cerca de 30 s: enquanto a resposta vem demorada, a busca é
+        repetida outras vezes, com pausas que somam até 190 s, em cada ano da
+        busca dividida. Um
+        :class:`~juscraper.courts._esaj.exceptions.BuscaVaziaRepetidaWarning`
+        avisa no começo, e ``tentativas_no_zero`` muda o número de consultas.
 
         Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
         no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
@@ -669,10 +682,16 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 processo gravado; ``.resultado`` traz a tabela da pasta.
 
         Returns:
-            Uma linha por processo pedido, e só por ele, com o número em
-                ``processo`` (``None`` na célula vazia) e o pedido em ``id_cnj``
-                (o mesmo, salvo no incidente cujo cabeçalho não traz o
-                número), os dados do processo
+            Uma linha por processo que a busca de cada número lista: a
+                apelação e cada incidente dela (embargos de declaração,
+                agravo interno) saem em linhas próprias, com o mesmo
+                ``id_cnj``, o número pedido. ``cd_processo``, o código do
+                processo no eSAJ, distingue as linhas; antes de um ``merge``
+                pelo número, escolha a linha de cada um, pela ``classe``, por
+                exemplo. Todo número pedido aparece, e só ele. ``processo`` é
+                o número da página (``None`` na célula vazia), igual ao
+                pedido salvo no incidente cujo cabeçalho não o traz e no
+                recurso de número próprio. Vêm ainda os dados do processo
                 (``data`` em ``date`` nas listas ``movimentacoes`` e
                 ``decisoes``) e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
@@ -782,9 +801,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
-            Uma linha por processo, com ``processo``, ``id_cnj`` (o número da
-                pasta do arquivo, ``None`` no arquivo fora dela), os dados do
-                processo e ``motivo_falha``.
+            Uma linha por arquivo, com ``processo``, ``id_cnj`` (o número da
+                pasta do arquivo, ``None`` no arquivo fora dela),
+                ``cd_processo`` (o código do nome do arquivo, ``None`` no
+                arquivo com outro nome e na pasta de ``retomada`` gravada
+                antes desta coluna), os dados do processo e
+                ``motivo_falha``.
 
         Raises:
             FileNotFoundError: Quando ``path`` não existe.
@@ -797,7 +819,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             lambda pasta: cposg_parse_manager(str(pasta)),
             tribunal=self.TRIBUNAL_NAME,
             metodo="cposg",
-        )
+        ).reindex(columns=tabela_vazia().columns)  # a pasta gravada antes de uma coluna existir a traz vazia
 
     # --- vinculos -------------------------------------------------------
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
@@ -16,7 +17,13 @@ from juscraper.core.http import RequestPolicy
 from juscraper.core.waf import USER_AGENT
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.pagination import (
+    Chamada,
+    PastaDeRetomada,
+    baixar_com_retomada,
+    baixar_em_sequencia,
+    tabela_da_retomada,
+)
 from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
@@ -27,8 +34,16 @@ from .acordao import (
     conteudo_do_documento,
     uuid_da_linha,
 )
-from .download import RESULTS_PER_PAGE, _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
-from .parse import cjsg_parse_manager
+from .download import (
+    PRIMEIRO_GRAU,
+    RESULTS_PER_PAGE,
+    Escopo,
+    _fetch_ementa,
+    cjsg_download_manager,
+    eh_bloqueio_waf,
+    escopos_do_cjsg,
+)
+from .parse import cjpg_parse_manager, cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJTO, InputCJPGTJTO, InputCJSGTJTO
 
 
@@ -83,16 +98,22 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         kwargs.setdefault("on_response", self._levantar_bloqueio_waf)
         return super()._request_with_retry(method, url, **kwargs)
 
-    # --- cjsg (2o grau) ---
+    # --- cjsg (2o grau e turmas recursais) ---
 
     def _baixar_cjsg(self, inp: InputCJSGTJTO, retomada: Retomada | None) -> list:
-        return self._buscar(inp, "2", retomada)
+        return baixar_em_sequencia(
+            escopos_do_cjsg(inp),
+            functools.partial(self._buscar, inp),
+            cjsg_parse_manager,
+            tribunal=self.tribunal_name,
+            retomada=retomada,
+        )
 
-    def _buscar(self, inp: InputCJSGTJTO | InputCJPGTJTO, instancia: str, retomada: Retomada | None) -> list:
+    def _buscar(self, inp: InputCJSGTJTO | InputCJPGTJTO, escopo: Escopo, retomada: Retomada | None) -> list:
         # A busca inteira conta como um pedido no intervalo do raspador, que espaça
         # também o inteiro teor e o ementa.php: o WAF conta os pedidos juntos.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._com_pedidos(cjsg_download_manager, inp, instancia=instancia)(retomada)
+            return self._com_pedidos(cjsg_download_manager, inp, escopo=escopo)(retomada)
 
     def cjsg(
         self,
@@ -100,13 +121,21 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência de 2º grau no TJTO.
+        """Busca jurisprudência do 2º grau e das turmas recursais no TJTO.
+
+        Os acórdãos das duas instâncias vêm na mesma busca, na ordem pedida.
+        As monocráticas (``tipo_documento="decisoes"``) custam uma busca por
+        instância, porque o portal guarda as turmas recursais junto do 1º
+        grau: vêm primeiro as do tribunal, e depois as das turmas. As
+        sentenças são só das turmas, porque o tribunal não as tem.
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. A
-                menor página pedida sai primeiro, e o total dela descarta as
-                páginas além do fim da busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. Nas
+                monocráticas, valem para cada busca: ``paginas=1`` traz a
+                primeira de cada instância. A menor página pedida sai
+                primeiro, e o total dela descarta as páginas além do fim da
+                busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJTO) de :class:`InputCJSGTJTO`.
 
         Raises:
@@ -127,7 +156,9 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
                 ``ementa``, igual à de :meth:`cjsg_ementa`, sem o rodapé de
                 citação; com ``"decisoes"`` (monocráticas) ou ``"sentencas"``,
                 a decisão inteira, até a assinatura, em ``inteiro_teor``, com um
-                parágrafo por linha. A outra coluna fica ``None``.
+                parágrafo por linha. A outra coluna fica ``None``. ``instancia``
+                diz de quem é a decisão: ``"segundo_grau"`` ou
+                ``"turma_recursal"``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -143,7 +174,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
+        tipo_documento: Literal["sentencas", "decisoes"] = "sentencas",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,
         data_julgamento_inicio: str | date | None = None,
@@ -176,7 +207,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
             inp,
             tribunal="TJTO",
             metodo="cjpg",
-            baixar=lambda retomada: self._buscar(inp, "1", retomada),
+            baixar=lambda retomada: self._buscar(inp, PRIMEIRO_GRAU, retomada),
             opcoes=self._opcoes_da_pasta,
         )
 
@@ -189,13 +220,13 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         Returns:
             O DataFrame de :meth:`cjpg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJTO", metodo="cjpg")
+        return tabela_da_retomada(resultados_brutos, cjpg_parse_manager, tribunal="TJTO", metodo="cjpg")
 
     def cjpg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos",
+        tipo_documento: Literal["sentencas", "decisoes"] = "sentencas",
         ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
         numero_processo: str | None = None,
         data_julgamento_inicio: str | date | None = None,
@@ -204,12 +235,18 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         soementa: bool = False,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de :meth:`cjsg`.
+        """Busca sentenças e decisões de 1º grau no TJTO, com as condutas de :meth:`cjsg`.
+
+        O portal guarda as turmas recursais junto do 1º grau e não tem filtro
+        que as tire: as poucas sentenças e decisões delas que vêm nas páginas
+        não entram na tabela, que pode ter menos linhas que o total do portal.
+        Elas saem em :meth:`cjsg`, com ``segundo_grau=False``.
 
         Args:
             pesquisa: Termo de busca livre.
             paginas: Páginas 1-based; ``None`` baixa todas.
-            tipo_documento: Acórdãos, decisões monocráticas ou sentenças.
+            tipo_documento: ``"sentencas"``, ou ``"decisoes"``, as do juiz fora
+                da sentença, como as liminares.
             ordenacao: ``"DESC"`` (mais recentes), ``"ASC"`` (mais antigos) ou
                 ``"RELEV"`` (mais relevantes).
             numero_processo: Número CNJ do processo.
@@ -221,7 +258,8 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
 
         Raises:
             TypeError: Filtro desconhecido.
-            ValidationError: Filtro inválido.
+            ValidationError: Filtro inválido, como ``tipo_documento="acordaos"``,
+                que o 1º grau não tem.
             BotChallengeBlockedError: O AWS WAF desafia ou pede CAPTCHA antes de
                 qualquer página.
             ColetaParcialError: Página que falha depois de outra baixada;
@@ -230,15 +268,14 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
                 uma página dentro do total vem vazia ou repetida.
 
         Returns:
-            Uma linha por decisão, com as colunas de :meth:`cjsg`; ``relator``
-                traz o juiz. Com ``tipo_documento="sentencas"`` ou
-                ``"decisoes"``, a decisão inteira vem em ``inteiro_teor``; com
-                ``"acordaos"`` (os das turmas recursais), a ementa, em ``ementa``.
+            Uma linha por decisão, com as colunas de :meth:`cjsg`, menos
+                ``instancia``; ``relator`` traz o juiz, e ``inteiro_teor``, a
+                decisão inteira. ``ementa`` vem vazia.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjto = jus.scraper("tjto")
-            >>> df = tjto.cjpg("dano moral", paginas=1, tipo_documento="sentencas")
+            >>> df = tjto.cjpg("dano moral", paginas=1)
         """
         brutos = self.cjpg_download(
             pesquisa=pesquisa,

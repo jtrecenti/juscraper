@@ -85,18 +85,13 @@ class TestCJSGTJPA(CJSGComum):
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_pix
         assert set(scraper.cjsg_parse(com)["tipo"]) == {"Decisão Monocrática"}
 
-    def test_filtro_origem(self, scraper: TJPAScraper, total_pix: int):
-        """O padrão é só o Tribunal de Justiça; somar as turmas recursais faz o total subir.
-
-        As turmas recursais têm poucos acórdãos com "pix" (a auditoria achou 1), e a página 1 pode vir só do
-        Tribunal de Justiça: a página confere que cada origem é uma das pedidas.
-        """
-        origens = ["tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"]
-        com = scraper.cjsg_download("pix", paginas=1, origem=origens)
-        assert total_da_pagina_1(_RESPOSTA, com) > total_pix
-        origens_da_pagina = scraper.cjsg_parse(com)["origem"]
-        assert len(origens_da_pagina) > 0
-        assert set(origens_da_pagina.str.lower()) <= set(origens)
+    def test_instancias(self, scraper: TJPAScraper, total_pix: int):
+        """O padrão soma o Tribunal de Justiça e as turmas recursais, e cada um sai sozinho com o outro desligado."""
+        tribunal = scraper.cjsg_download("pix", paginas=1, turmas_recursais=False)
+        turmas = scraper.cjsg_download("pix", paginas=1, segundo_grau=False)
+        assert total_da_pagina_1(_RESPOSTA, tribunal) + total_da_pagina_1(_RESPOSTA, turmas) == total_pix
+        assert set(scraper.cjsg_parse(tribunal)["instancia"]) == {"segundo_grau"}
+        assert set(scraper.cjsg_parse(turmas)["instancia"]) == {"turma_recursal"}
 
 
 def _total(payload: dict) -> int:

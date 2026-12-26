@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from juscraper.courts.tjto.download import _get_total_results, cjsg_download_manager
+from juscraper.courts.tjto.download import TODAS_AS_INSTANCIAS, _get_total_results, cjsg_download_manager
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
 from tests._helpers import load_sample
 
@@ -78,5 +78,6 @@ def test_download_sem_contagem_levanta_em_vez_de_parar_na_pagina_1():
 
     with pytest.raises(ValueError, match="TJTO: a página lida não traz a contagem"):
         cjsg_download_manager(
-            InputCJSGTJTO(pesquisa="x", tipo_documento="decisoes"), instancia="2", request_fn=request_fn, sleep_time=0
+            InputCJSGTJTO(pesquisa="x", tipo_documento="decisoes"), escopo=TODAS_AS_INSTANCIAS,
+            request_fn=request_fn, sleep_time=0,
         )

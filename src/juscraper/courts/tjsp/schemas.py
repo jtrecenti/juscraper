@@ -219,6 +219,8 @@ class InputCPOSGTJSP(ConsultaPorCnjEsaj):
 
 
 class OutputCPOSGTJSP(SaidaAberta):
-    """Colunas de :meth:`TJSPScraper.cposg`: o número do processo; as demais estão no ``Returns`` dele."""
+    """Colunas de :meth:`TJSPScraper.cposg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
 
+    id_cnj: str | None = None
+    cd_processo: str | None = None
     processo: str | None  # None na linha entrada_invalida da célula vazia
