@@ -30,7 +30,7 @@ Na lista explícita, o filtro que algum tribunal não tem, ou a chamada que o sc
 ```python
 df = jus.cjsg("todos", "dano moral", data_julgamento_inicio="01/01/2025", paginas=1)
 # UserWarning: jus.cjsg('todos'): ficam de fora os tribunais sem o filtro:
-# data_julgamento_inicio (TJBA, TJMT, TJRJ, TJGO).
+# data_julgamento_inicio (TJBA, TJMT, TJPI, TJRJ, TJGO).
 ```
 
 Com `"todos"`, o `cjsg` do TJGO e o do TSE abrem o Chrome da máquina, como na lista explícita, mas só no fim da busca (ver [Tribunais que abrem o Chrome](#tribunais-que-abrem-o-chrome)). Sem o Chrome (ou o Chromium, ou o Edge) instalado ou sem tela, os dois falham, e a falha sai no `ColetaParcialError` do fim, com os outros coletados. Uma busca sem `paginas` em todos os tribunais baixa todas as páginas de cada um e pode levar horas: comece com `paginas=1` e use `retomada=`.
@@ -81,7 +81,7 @@ df = pd.concat([tjsp.assign(tribunal="TJSP"), tjpe.assign(tribunal="TJPE")], ign
 
 Antes de ir a qualquer portal, `jus.cjsg` confere a chamada em todos os tribunais da lista e, se algum a recusa, levanta `ValueError` sem ter feito pedido nenhum:
 
-- o filtro que algum tribunal não tem. Não têm data de julgamento o TJBA, o TJGO, o TJMT e o TJRJ; não têm data de publicação o TJES, o TJPB, o TJPE, o TJPI, o TJRJ, o TJRN, o TJRO, o TJSP e o TJTO. A mensagem diz quais tribunais da lista não têm o filtro, e nenhum filtro é ignorado em silêncio;
+- o filtro que algum tribunal não tem. Não têm data de julgamento o TJBA, o TJGO, o TJMT, o TJPI e o TJRJ; não têm data de publicação o TJES, o TJPB, o TJPE, o TJRJ, o TJRN, o TJRO, o TJSP e o TJTO. A mensagem diz quais tribunais da lista não têm o filtro, e nenhum filtro é ignorado em silêncio;
 - o termo de busca que o portal exige (o TJPI, o TJRJ e o TSE, por exemplo, recusam a busca sem termo);
 - o formato e a ordem das datas;
 - as demais regras do schema de cada tribunal.
@@ -135,7 +135,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJPE | Só acórdãos | 100 | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres |
 | TJPI | Acórdãos, decisões terminativas, súmulas e teses | 25 | Sem regra documentada |
 | TJPR | Acórdãos e monocráticas, sem os precedentes da Corte IDH; com termo de busca, ficam de fora as monocráticas sem ementa (`buscar_em="inteiro_teor"`, no `cjsg` do TJPR, as traz) | até 50 | Na ementa |
-| TJRJ | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada, **só do ano corrente** (`ano_inicio`, `ano_fim`) | 10 | Sem regra documentada |
+| TJRJ | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), de todas as competências (`competencia`) e de todos os anos (`ano_inicio`, `ano_fim`); `paginas` vale para cada instância e competência | 10 | Sem regra documentada |
 | TJRN | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos | 10 | Na ementa; ignora "e" e "ou" minúsculos |
 | TJRO | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 100 | `termo_exato` põe aspas |
 | TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
@@ -146,7 +146,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TSE | Só o TSE, sem os TREs: acórdãos e resoluções | 250 | `AND`, `OR`, `NOT` e aspas, na ementa |
 | STM | Sem filtro de tipo | 200 | `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata |
 
-Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, outro ano no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.md), e junte a tabela com `pd.concat`.
+Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, só alguns anos no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.md), e junte a tabela com `pd.concat`.
 
 ### Tribunais que abrem o Chrome
 

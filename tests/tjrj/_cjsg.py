@@ -1,9 +1,13 @@
 """Rotas do ``cjsg`` do TJRJ registradas no ``responses`` por mais de um arquivo de teste."""
+import contextlib
 import json
+from collections.abc import Generator
+from unittest import mock
 
 import responses
 from responses.matchers import json_params_matcher
 
+from juscraper.courts.tjrj import client, download
 from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL, build_cjsg_payload, extract_viewstate_fields
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
@@ -15,6 +19,25 @@ RESULTS_PAGE_URL = "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
 
 def form_html() -> str:
     return load_sample("tjrj", "cjsg/post_initial.html")
+
+
+@contextlib.contextmanager
+def sem_formulario() -> Generator[mock.MagicMock, None, None]:
+    """O formulário do sample, sem rede, e cada busca registrada com o ``PageSeq`` "<competência>:<início>-<fim>"."""
+    with (
+        mock.patch.object(client, "abrir_formulario", return_value=form_html()),
+        mock.patch.object(
+            download, "_formulario_da_origem",
+            side_effect=lambda _pedir, _inp, origem, _html: download._Formulario(  # noqa: SLF001 - fora do laço
+                origem, form_html(), {}
+            ),
+        ) as abrir,
+        mock.patch.object(
+            download, "_registrar_busca",
+            side_effect=lambda _pedir, _formulario, competencia, anos: f"{competencia}:{anos[0]}-{anos[1]}",
+        ),
+    ):
+        yield abrir
 
 
 def xhr_payload(filename: str) -> dict:

@@ -199,11 +199,12 @@ PORTAIS: dict[str, Portal] = {
             "data_julgamento",
             "data_publicacao",
             "cod_documento",
+            "competencia",
         },
         (20, 2),
         unica="usucapiao extraordinario predio rural familia",
         inicio=_inicio_tjrj,
-        argumentos={"ano_inicio": 2024, "ano_fim": 2024, "turmas_recursais": False},
+        argumentos={"competencia": 1, "turmas_recursais": False, "ano_inicio": 2024, "ano_fim": 2024},
     ),
     "tjrn": Portal(
         _pagina_tjrn,

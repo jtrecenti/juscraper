@@ -58,7 +58,7 @@ def test_padrao_busca_as_duas_origens_com_um_formulario_so(mocker):
     pausas = relogio_do_intervalo(mocker)
     _portal()
 
-    df = jus.scraper("tjrj").cjsg("dano moral", paginas=1)
+    df = jus.scraper("tjrj").cjsg("dano moral", competencia=1, paginas=1)
 
     assert df["instancia"].tolist() == ["segundo_grau"] * 2 + ["turma_recursal"] * 10
     assert _origens_buscadas() == ["1", "4"]
@@ -80,7 +80,7 @@ def test_uma_instancia_custa_uma_busca(mocker, filtros, origens):
     mocker.patch("time.sleep")
     _portal()
 
-    jus.scraper("tjrj").cjsg("dano moral", paginas=1, **filtros)
+    jus.scraper("tjrj").cjsg("dano moral", competencia=1, paginas=1, **filtros)
 
     assert _origens_buscadas() == origens
 
@@ -105,7 +105,7 @@ def test_competencia_fazendaria_busca_so_a_turma_recursal_com_aviso(mocker):
     _portal()
 
     with pytest.warns(UserWarning, match="só existe na Turma Recursal"):
-        df = jus.scraper("tjrj").cjsg("dano moral", paginas=1, competencia=3)
+        df = jus.scraper("tjrj").cjsg("dano moral", competencia=3, paginas=1)
 
     assert _origens_buscadas() == ["4"]
     assert set(df["instancia"]) == {"turma_recursal"}
@@ -117,7 +117,7 @@ def test_falha_na_turma_recursal_guarda_a_segunda_instancia(mocker):
     _portal(turma=None)
 
     with pytest.raises(ColetaParcialError, match="parou na busca turma_recursal") as erro:
-        jus.scraper("tjrj").cjsg("dano moral", paginas=1)
+        jus.scraper("tjrj").cjsg("dano moral", competencia=1, paginas=1)
 
     assert erro.value.resultado["instancia"].tolist() == ["segundo_grau"] * 2
 
@@ -127,16 +127,18 @@ def test_retomada_continua_na_instancia_que_faltou(mocker, tmp_path):
     mocker.patch("time.sleep")
     _portal(turma=None)
     with pytest.raises(ColetaParcialError):
-        jus.scraper("tjrj").cjsg("dano moral", paginas=1, retomada=tmp_path)
+        jus.scraper("tjrj").cjsg("dano moral", competencia=1, paginas=1, retomada=tmp_path)
     responses.reset()
     _portal()
 
-    df = jus.scraper("tjrj").cjsg("dano moral", paginas=1, retomada=tmp_path)
+    df = jus.scraper("tjrj").cjsg("dano moral", competencia=1, paginas=1, retomada=tmp_path)
 
     assert _origens_buscadas() == ["4"]
     assert df["instancia"].tolist() == ["segundo_grau"] * 2 + ["turma_recursal"] * 10
     responses.reset()
-    pd.testing.assert_frame_equal(jus.scraper("tjrj").cjsg("dano moral", paginas=1, retomada=tmp_path), df)
+    pd.testing.assert_frame_equal(jus.scraper("tjrj").cjsg(
+        "dano moral", competencia=1, paginas=1, retomada=tmp_path), df
+    )
 
 
 @pytest.mark.parametrize(("origem", "filtros"), [("1", {"turmas_recursais": False}), ("4", {"segundo_grau": False})])
@@ -145,14 +147,14 @@ def test_pasta_da_0_7_0_continua_com_a_mesma_origem_e_recusa_as_duas(mocker, tmp
     mocker.patch("time.sleep")
     _portal()
     tjrj = jus.scraper("tjrj")
-    antes = tjrj.cjsg("dano moral", paginas=1, retomada=tmp_path, **filtros)
+    antes = tjrj.cjsg("dano moral", competencia=1, paginas=1, retomada=tmp_path, **filtros)
     gravar_instancia_como_a_0_7_0(tmp_path, nome="origem", valor=origem)
     responses.reset()
 
     with pytest.raises(PastaRecusadaError, match="False na pasta, True agora"):
-        tjrj.cjsg("dano moral", paginas=1, retomada=tmp_path)
+        tjrj.cjsg("dano moral", competencia=1, paginas=1, retomada=tmp_path)
     for mesma_busca in (filtros, {"origem": origem}):
-        depois = tjrj.cjsg("dano moral", paginas=1, retomada=tmp_path, **mesma_busca)
+        depois = tjrj.cjsg("dano moral", competencia=1, paginas=1, retomada=tmp_path, **mesma_busca)
         pd.testing.assert_frame_equal(depois, antes)
 
 
@@ -161,12 +163,12 @@ def test_pasta_da_0_7_0_do_tribunal_de_alcada_continua(mocker, tmp_path):
     mocker.patch("time.sleep")
     _portal()
     tjrj = jus.scraper("tjrj")
-    antes = tjrj.cjsg("dano moral", paginas=1, retomada=tmp_path, origem="2")
+    antes = tjrj.cjsg("dano moral", competencia=1, paginas=1, retomada=tmp_path, origem="2")
     identidade = meta_da_retomada(tmp_path, "identidade")
     assert identidade["busca"].pop("origem") == "2"
     gravar_meta_da_retomada(tmp_path, "identidade", identidade)
     gravar_instancia_como_a_0_7_0(tmp_path, nome="origem", valor="2")
     responses.reset()
 
-    depois = tjrj.cjsg("dano moral", paginas=1, retomada=tmp_path, origem="2")
+    depois = tjrj.cjsg("dano moral", competencia=1, paginas=1, retomada=tmp_path, origem="2")
     pd.testing.assert_frame_equal(depois, antes)
