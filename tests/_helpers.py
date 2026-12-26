@@ -1240,11 +1240,15 @@ _PUBLICACAO_DATES = {
     "data_publicacao_inicio": DATA_ALVO_BR,
     "data_publicacao_fim": DATA_PUB_FIM_BR,
 }
-_DATE_FILTER_SETS = ({**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DATES, _PUBLICACAO_DATES)
+# A única data que o TJES filtra; os demais recusam o nome antes de qualquer pedido.
+_JUNTADA_DATES = {"data_juntada_inicio": DATA_ALVO_BR, "data_juntada_fim": DATA_ALVO_FIM_BR}
+_DATE_FILTER_SETS = (
+    {**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DATES, _PUBLICACAO_DATES, _JUNTADA_DATES,
+)
 
 
 def _so_o_nome_antigo(scraper, filtros: dict[str, str]) -> bool:
-    """Se algum dos ``filtros`` é, no ``cjsg`` de ``scraper``, só o nome antigo de outro (TJPI)."""
+    """Se algum dos ``filtros`` é, no ``cjsg`` padrão de ``scraper``, só o nome antigo de outro (TJPI, TJES)."""
     sigla = _sigla(scraper)
     if sigla is None:
         return False
@@ -1269,7 +1273,7 @@ def _conjuntos_de_datas(scraper) -> tuple[dict[str, str], ...]:
 
 
 def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], list[pd.DataFrame]]:
-    """Tenta as duas datas, só julgamento e só publicação, até a primeira página trazer linhas.
+    """Tenta as duas datas, só julgamento, só publicação e só juntada, até a primeira página trazer linhas.
 
     Se todas as buscas aceitas vierem vazias, devolve a última. O tribunal que
     recusa um conjunto pelo nome (``TypeError``) passa ao seguinte; o que tem
@@ -1336,6 +1340,11 @@ _FILTROS_FIM_DA_JANELA = (
         _ALVO_END,
     ),
     (
+        "dt_juntada",
+        {"data_juntada_inicio": DATA_ALVO_FIM_BR, "data_juntada_fim": DATA_ALVO_FIM_BR},
+        _ALVO_END,
+    ),
+    (
         "publica",
         {"data_publicacao_inicio": DATA_PUB_FIM_BR, "data_publicacao_fim": DATA_PUB_FIM_BR},
         _PUB_END,
@@ -1353,10 +1362,10 @@ def run_fim_da_janela(scraper, paginas: range = range(1, 4)) -> dict[str, int]:
     inclui o dia seguinte, as linhas dele viram parte grande do resultado, e
     três páginas bastam para que apareçam.
 
-    Os dois filtros rodam, cada um por conta própria, e cada um confere só a
+    Os filtros rodam cada um por conta própria, e cada um confere só a
     coluna do seu tipo: o de julgamento, a coluna com "julgamento" no nome; o
-    de publicação, a coluna com "publica". Filtro que o schema recusa com
-    ``TypeError`` fica de fora; se os dois forem recusados, o ``TypeError``
+    de publicação, a coluna com "publica"; o de juntada, ``dt_juntada``. Filtro que o schema recusa com
+    ``TypeError`` fica de fora; se todos forem recusados, o ``TypeError``
     sobe, como em :func:`run_filtro_data_unica`. Linha sem data legível não
     conta, porque o teste de janela larga já a acusa. Nos tribunais de
     :data:`_FILTRO_NO_DIA_EM_UTC`, o dia é o que a API filtra

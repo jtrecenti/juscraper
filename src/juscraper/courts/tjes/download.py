@@ -35,7 +35,7 @@ from juscraper.utils.pagination import (
 
 from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import CJPG_CORE, cjsg_parse
-from .schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES
+from .schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES, filtro_de_data
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 #: Quantos nomes, os de mais decisões, ``/facets`` traz de cada campo. Medido em 26/12/2026: a lista menor é completa
@@ -92,12 +92,11 @@ def _clausula_do_filtro(campo: str, nomes: list[str]) -> str:
     return f"{campo}:({formas})^=0"
 
 
-def _periodo(inp: InputCJSGTJES | InputCJPGTJES) -> dict[str, str | None]:
-    """O único intervalo de datas do TJES, sobre o ``dt_juntada``, no nome de cada método (``FILTRO_DE_DATA``)."""
-    return {
-        parametro: getattr(inp, f"{inp.FILTRO_DE_DATA}_{lado}")
-        for parametro, lado in (("dataIni", "inicio"), ("dataFim", "fim"))
-    }
+def _periodo(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> dict[str, str]:
+    """Os parâmetros do único intervalo de datas do TJES, com as pontas informadas da data do ``core``."""
+    pontas = (("dataIni", "inicio"), ("dataFim", "fim"))
+    data = filtro_de_data(core)
+    return {parametro: valor for parametro, lado in pontas if (valor := getattr(inp, f"{data}_{lado}"))}
 
 
 def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str, nomes: Mapping[str, list[str]]) -> str:
@@ -124,7 +123,7 @@ def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str, nomes: Mapping[str, list[s
     # "dano moral AND x" como "moral E x": em 20/12/2026, "dano moral" no pje2g
     # com as datas de 2024 deu 6.634, e "(dano moral)", 11.415. O termo vai entre
     # parênteses sempre que algo se junta a ele.
-    if clausulas or any(_periodo(inp).values()):
+    if clausulas or _periodo(inp, core):
         pesquisa = f"({pesquisa})"
     return " AND ".join([pesquisa, *clausulas])
 
@@ -142,13 +141,13 @@ def _build_params(
         "page": pagina,
         "per_page": inp.tamanho_pagina,
     }
-    params |= {nome: data for nome, data in _periodo(inp).items() if data}
+    params |= _periodo(inp, core)
     if inp.ordenacao:
         params["sort"] = inp.ordenacao
     return params
 
 
-def cjsg_download(
+def cjsg_download_manager(
     inp: InputCJSGTJES | InputCJPGTJES,
     *,
     request_fn: RequestFn,

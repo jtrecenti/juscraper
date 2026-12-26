@@ -24,6 +24,8 @@ from juscraper.courts.tjes.download import _RESPOSTA
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
+MARCO_DE_2014 = {"data_julgamento_inicio": "2014-03-01", "data_julgamento_fim": "2014-03-31"}
+
 
 @pytest.fixture(scope="module")
 def scraper_cjpg() -> TJESScraper:
@@ -90,8 +92,8 @@ class TestCJSGTJES(CJSGComum):
         """Date filter works."""
         df = scraper.cjsg(
             "direito",
-            data_julgamento_inicio="2024-01-01",
-            data_julgamento_fim="2024-06-30",
+            data_juntada_inicio="2024-01-01",
+            data_juntada_fim="2024-06-30",
             paginas=1,
         )
         assert isinstance(df, pd.DataFrame)
@@ -138,8 +140,8 @@ class TestCJSGTJES(CJSGComum):
         df = scraper.cjsg(
             "dano moral",
             busca_exata=True,
-            data_julgamento_inicio="2024-03-01",
-            data_julgamento_fim="2024-03-31",
+            data_juntada_inicio="2024-03-01",
+            data_juntada_fim="2024-03-31",
             paginas=1,
         )
         assert len(df) > 0
@@ -180,7 +182,7 @@ class TestCJSGTJES(CJSGComum):
         moral" virava "moral E datas", e os dois totais saíam iguais (6.634 no
         ``pje2g`` em 20/12/2026, contra 11.415 com os parênteses).
         """
-        datas = {"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-06-30"}
+        datas = {"data_juntada_inicio": "2024-01-01", "data_juntada_fim": "2024-06-30"}
         dano_moral = scraper.cjsg_download("dano moral", paginas=1, tamanho_pagina=1, **datas)
         moral = scraper.cjsg_download("moral", paginas=1, tamanho_pagina=1, **datas)
         assert total_da_pagina_1(_RESPOSTA, dano_moral) > total_da_pagina_1(_RESPOSTA, moral)
@@ -191,24 +193,27 @@ class TestCJSGTJES(CJSGComum):
         com_filtro = scraper.cjsg_download("dano moral", core="turma_recursal_legado", classe=classe, paginas=1)
         _conferir_filtro(total_sem_filtro("turma_recursal_legado"), com_filtro, scraper.cjsg_parse, "classe", classe)
 
-    def test_processo_da_turma_recursal_no_formato_cnj(self, scraper: TJESScraper):
+    def test_processo_e_data_da_turma_recursal_legado(self, scraper: TJESScraper):
         """O core manda o CNJ sem os zeros à esquerda; ``processo`` sai formatado.
 
         O que não sai formatado é o número que não é CNJ do TJES, só com dígitos
-        (número antigo dos Juizados ou dígito verificador errado na fonte).
+        (número antigo dos Juizados ou dígito verificador errado na fonte). O período é o do julgamento.
         """
-        processos = scraper.cjsg("dano moral", core="turma_recursal_legado", paginas=1)["processo"]
+        df = scraper.cjsg("dano moral", core="turma_recursal_legado", paginas=1, **MARCO_DE_2014)
+        assert {(dia.year, dia.month) for dia in df["data_julgamento"]} == {(2014, 3)}
+        processos = df["processo"]
         formatados = processos.str.fullmatch(CNJ_FORMATADO)
         assert formatados.any(), processos.tolist()
         assert processos[~formatados].str.fullmatch(r"\d+").all(), processos[~formatados].tolist()
 
-    def test_processo_do_legado_no_formato_cnj(self, scraper: TJESScraper):
+    def test_processo_e_data_do_legado(self, scraper: TJESScraper):
         """O core junta o número antigo ao CNJ com " | "; ``processo`` sai só com o CNJ.
 
-        Em 21/12/2026, todo número do core trazia um CNJ, e a página 1 de "dano
-        moral" trazia números com e sem o antigo.
+        Em 26/12/2026, todo número de março de 2014 trazia um CNJ, e a página 1
+        de "dano moral" trazia números com e sem o antigo. O período é o do julgamento.
         """
-        df = scraper.cjsg("dano moral", core="legado", paginas=1)
+        df = scraper.cjsg("dano moral", core="legado", paginas=1, **MARCO_DE_2014)
+        assert {(dia.year, dia.month) for dia in df["data_julgamento"]} == {(2014, 3)}
         assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
         assert df["numero_antigo"].notna().any(), df["numero_antigo"].tolist()
 
