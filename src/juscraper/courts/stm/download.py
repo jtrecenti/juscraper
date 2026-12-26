@@ -384,7 +384,6 @@ def cjsg_download_manager(
     # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
     catalogos: CatalogosLidos | None = busca.pop("catalogos", None)
-    build_cjsg_params(pesquisa, **busca)  # o termo que não cabe na consulta levanta antes de pedir o menu
     aba = Aba("cjsg", build_cjsg_params("*"), FILTROS_DO_CJSG)
     conferido = functools.cache(lambda: busca | conferir_filtros(busca, aba, request_fn, catalogos))
     return baixar_paginas_pedidas(

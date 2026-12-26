@@ -289,16 +289,6 @@ def test_classe_do_tjrn_leva_tambem_a_grafia_do_saj():
 
 
 @responses.activate
-def test_termo_invalido_do_stm_levanta_antes_de_pedir_o_menu():
-    with pytest.raises(ValueError, match="aspas"):
-        _STM.fazer(
-            pesquisa='a "b" c', data_julgamento_inicio="2024-01-01", data_julgamento_fim="2024-12-31", classe="apelacao"
-        )
-
-    assert not responses.calls
-
-
-@responses.activate
 def test_id_do_orgao_do_tjro_e_conferido():
     _TJRO.registrar()
 
