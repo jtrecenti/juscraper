@@ -19,15 +19,16 @@ de um item falha, com o motivo na coluna `motivo_falha` (vocabulário em
 `juscraper.core.failures`) e um `UserWarning` agregado ao fim.
 
 Nos métodos por processo, o processo ausente do data lake sai com o motivo
-`nao_encontrado`. A API diz isso de duas formas: 404 no endpoint do
-processo, ou 500 no endpoint com 404 na [`pesquisa()`](#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa) por
+`nao_encontrado`, e no [`existe()`](#juscraper.aggregators.pdpj.client.PdpjScraper.existe), com `existe=False`. A API diz
+isso de duas formas: 404 no endpoint do processo (no [`existe()`](#juscraper.aggregators.pdpj.client.PdpjScraper.existe), só o
+404 com “Processo informado não existe”), ou 500 no endpoint com 404 na [`pesquisa()`](#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa) por
 `numeroProcesso`. No primeiro 500 de um processo, o raspador faz essa
 pesquisa, numa tentativa só: com 404, para de retentar; com qualquer outra
 resposta, segue as tentativas do perfil. Assim o processo ausente custa
 duas requisições, e não as seis tentativas do perfil. O 401
 e a falha do SSO ao renovar o token (`ErroSsoPdpj`) interrompem a
-coleta. Métodos sem linha por item ([`existe()`](#juscraper.aggregators.pdpj.client.PdpjScraper.existe) com
-`str`, [`contar()`](#juscraper.aggregators.pdpj.client.PdpjScraper.contar) e [`pesquisa()`](#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa)) levantam o erro (na [`pesquisa()`](#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa),
+coleta. Métodos sem linha por item ([`existe()`](#juscraper.aggregators.pdpj.client.PdpjScraper.existe) com `str`, fora o
+processo ausente, [`contar()`](#juscraper.aggregators.pdpj.client.PdpjScraper.contar) e [`pesquisa()`](#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa)) levantam o erro (na [`pesquisa()`](#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa),
 depois de página pedida já lida, no `__cause__` de um `ColetaParcialError`).
 
 As requisições usam os perfis `"listagem"` e `"documento"` de
@@ -131,6 +132,10 @@ primeiro uso. O conteúdo do JWT não é logado.
 
 Checa presenca de processo(s) no Data Lake.
 
+O processo ausente dá `False`: a API responde 404 com “Processo
+informado não existe no ambiente consultado.”, ou 500 com 404 na
+[`pesquisa()`](#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa) pelo número (ver a classe). Qualquer outro 404 é falha.
+
 * **Parâmetros:**
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ único (`str`) ou coleção deles.
     O número solto inválido levanta `ValidationError`; o item
@@ -142,11 +147,10 @@ Checa presenca de processo(s) no Data Lake.
   `bool` quando `id_cnj` e `str`; `pd.DataFrame` com
   : colunas `processo`, `existe` e `motivo_falha` quando e
     `list`. Na lista, o processo cuja consulta falhou sai com
-    `existe=None` e o motivo, `nao_encontrado` no processo ausente
-    (ver a classe).
+    `existe=None` e o motivo.
 * **Levanta:**
   * **ValidationError** – Quando `id_cnj` é um número solto inválido; nada é pedido.
-  * [**requests.HTTPError**](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError) – No 401, e com `str` em qualquer erro HTTP.
+  * [**requests.HTTPError**](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError) – No 401, e com `str` em qualquer erro HTTP que não diga que o processo não existe.
   * **ErroSsoPdpj** – Quando o SSO do PJe recusa ou não consegue renovar o
         token; na lista, com as falhas anteriores numa nota do erro. Com `retomada`, o SSO fora do ar
         (`SsoPdpjIndisponivelError`) depois de um processo gravado sai
@@ -190,7 +194,8 @@ Recupera os detalhes de processo(s) via API `/processos/{n}`.
     grava, sem fuso), `detalhes` (dict com a resposta completa) e
     `motivo_falha`. A API que
     responde lista vazia gera uma linha com
-    `status_consulta="Nao encontrado"`; a consulta que falha gera
+    `status_consulta="Nao encontrado"` e o motivo
+    `nao_encontrado`; a consulta que falha gera
     uma linha com `status_consulta` igual a
     `juscraper.core.failures.STATUS_CONSULTA_FALHA` e o motivo.
     O processo ausente do data lake (ver a classe) sai nessa linha,
@@ -493,7 +498,9 @@ qualquer linha devolvida.
 * **Avisos:**
   * **\`\`UserWarning\`\`** – Quando pelo menos um download de documento falhou.
   * **Um aviso por chamada, com a contagem e alguns exemplos,**
-  * **emitido só quando a coleta termina.**
+  * **emitido só quando a coleta termina. Outro, antes do primeiro**
+  * **pedido, quando a tabela do :meth:\`cpopg\` tem linhas sem \`\`detalhes\`\`**
+  * **(o processo não encontrado ou que falhou), que são puladas.**
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -592,7 +599,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f90e0010900>
+  - **item** = <function \_sem_celula_vazia at 0x7f1c42340a40>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -636,7 +643,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f90e0384b80>
+  - **func** = <function \_reject_bool at 0x7f1c426b8cc0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

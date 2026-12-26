@@ -280,7 +280,7 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com `segundo_grau` nem `turmas_recursais`. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f90e0384a40>
+  - **func** = <function \_sem_item_vazio at 0x7f1c426b8b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *property* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*

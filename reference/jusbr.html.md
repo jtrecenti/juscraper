@@ -91,7 +91,8 @@ Uma consulta que falha não interrompe o lote: a linha sai com
 `motivo_falha` (`http_<status>`, `retry_esgotado_<status>`,
 `timeout`, `conexao` ou `json_invalido`). O CNJ que a listagem
 responde com 404 sai “Nao encontrado na lista inicial”, com
-`motivo_falha` `None`; o 404 nos detalhes é falha (`http_404`).
+`motivo_falha` `nao_encontrado`; o 404 nos detalhes é falha
+(`http_404`). O item da listagem sem número sai `resposta_inesperada`.
 O número inválido da coleção (sem 20 dígitos, com letras, a célula
 vazia) sai `entrada_invalida`, sem pedido.
 
@@ -136,8 +137,8 @@ que marca o processo ausente com `nao_encontrado`.
         (`SsoPdpjIndisponivelError`) depois de um processo gravado sai
         como `ColetaParcialError`, com a pasta em `.resultado`.
 * **Avisos:**
-  * **\`\`UserWarning\`\`** – Quando pelo menos uma consulta falhou; um aviso por
-  * **chamada, com a contagem e alguns exemplos.**
+  * **\`\`UserWarning\`\`** – Quando pelo menos uma consulta falhou ou não achou o
+  * **processo; um aviso por chamada, com a contagem e alguns exemplos.**
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -213,7 +214,10 @@ requisição e fora do aviso: o metadado já diz por que não há texto.
         como `ColetaParcialError`, com a pasta em `.resultado`.
 * **Avisos:**
   * **\`\`UserWarning\`\`** – Quando pelo menos um download falhou; um aviso por
-  * **chamada, emitido quando a coleta termina.**
+  * **chamada, emitido quando a coleta termina. Outro, antes do primeiro**
+  * **pedido, quando \`\`base_df\`\` tem linhas sem \`\`numeroProcesso\`\` ou sem**
+  * **\`\`detalhes\`\`** (o processo não encontrado ou que falhou no [`cpopg()`](#juscraper.aggregators.jusbr.client.JusbrScraper.cpopg))
+  * **que são puladas.**
 * **Retorna:**
   Uma linha por documento, com `processo`, o `numeroProcesso`
   : da linha de `base_df` no formato CNJ, que a liga ao processo, `grau`, metadados

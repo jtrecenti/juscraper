@@ -576,7 +576,8 @@ do devtools do navegador logado no PJe.</p></li>
 <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> (<code class="docutils literal notranslate"><span class="pre">http_&lt;status&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">retry_esgotado_&lt;status&gt;</span></code>,
 <code class="docutils literal notranslate"><span class="pre">timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">conexao</span></code> ou <code class="docutils literal notranslate"><span class="pre">json_invalido</span></code>). O CNJ que a listagem
 responde com 404 sai “Nao encontrado na lista inicial”, com
-<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">None</span></code>; o 404 nos detalhes é falha (<code class="docutils literal notranslate"><span class="pre">http_404</span></code>).
+<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>; o 404 nos detalhes é falha
+(<code class="docutils literal notranslate"><span class="pre">http_404</span></code>). O item da listagem sem número sai <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code>.
 O número inválido da coleção (sem 20 dígitos, com letras, a célula
 vazia) sai <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, sem pedido.</p>
 <p>O 403 na listagem sai <code class="docutils literal notranslate"><span class="pre">http_403</span></code>, e o motivo não diz a causa. Em
@@ -631,8 +632,8 @@ que toda linha traz.</p>
 </dd>
 <dt class="field-even">Avisos<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><strong>``UserWarning``</strong> – Quando pelo menos uma consulta falhou; um aviso por</p></li>
-<li><p><strong>chamada, com a contagem e alguns exemplos.</strong></p></li>
+<li><p><strong>``UserWarning``</strong> – Quando pelo menos uma consulta falhou ou não achou o</p></li>
+<li><p><strong>processo; um aviso por chamada, com a contagem e alguns exemplos.</strong></p></li>
 </ul>
 </dd>
 <dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
@@ -713,7 +714,10 @@ pasta da 0.7.0, que só tem os documentos da tramitação atual.</p></li>
 <dt class="field-odd">Avisos<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>``UserWarning``</strong> – Quando pelo menos um download falhou; um aviso por</p></li>
-<li><p><strong>chamada, emitido quando a coleta termina.</strong></p></li>
+<li><p><strong>chamada, emitido quando a coleta termina. Outro, antes do primeiro</strong></p></li>
+<li><p><strong>pedido, quando ``base_df`` tem linhas sem ``numeroProcesso`` ou sem</strong></p></li>
+<li><p><strong>``detalhes``</strong> (o processo não encontrado ou que falhou no <a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.cpopg" title="juscraper.aggregators.jusbr.client.JusbrScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>)</p></li>
+<li><p><strong>que são puladas.</strong></p></li>
 </ul>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>

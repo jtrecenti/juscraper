@@ -3647,6 +3647,10 @@ no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;</p></li>
 <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> é o processo que a consulta pública não devolve: o que não
 existe, o que está sob sigilo e, no <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, o que não tem recurso naquele
 grau. O portal não diz qual dos casos é.</p>
+<p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do JusBR, é o que a listagem responde com 404. No PDPJ, é o que a
+API diz não existir, menos no <code class="docutils literal notranslate"><span class="pre">existe</span></code>, em que a ausência é a resposta: a
+linha sai com <code class="docutils literal notranslate"><span class="pre">existe</span></code> <code class="docutils literal notranslate"><span class="pre">False</span></code> e sem motivo. O <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> dos dois
+avisa quantas linhas da tabela do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> pulou por não terem o que baixar.</p>
 <p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP, <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha), e <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> devolvem as falhas como <code class="docutils literal notranslate"><span class="pre">{cnj:</span> <span class="pre">motivo_falha}</span></code> e as gravam em
