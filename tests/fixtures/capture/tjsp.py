@@ -999,9 +999,7 @@ def capture_eproc() -> None:
     }
     for (endpoint, nome), (busca, inicio, fim) in cenarios.items():
         bruto = pedir(corpo_da_busca(busca, Periodo(inicio, fim)))
-        # O extrator lê "ATRASO", do assunto "Atraso de vôo", como nome de pessoa.
-        with lote_pseudonimizado(ignorar=("ATRASO",)):
-            dump(samples_dir_for("tjsp", endpoint) / nome, _encurtar_eproc(bruto))
+        dump(samples_dir_for("tjsp", endpoint) / nome, _encurtar_eproc(bruto))
         logger.info("[tjsp] eproc %s %s salvo", endpoint, nome)
 
     respostas.clear()
