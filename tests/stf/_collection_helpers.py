@@ -19,8 +19,10 @@ def filtros(pesquisa=None, **kwargs):
     """Os filtros de ``build_payload`` como o client os entrega, com as datas já em ``ddMMyyyy``.
 
     ``model_construct`` não valida: ``pesquisa=None`` é a busca por tudo, e os
-    demais campos ficam com o default do schema.
+    demais campos ficam com o default do schema. A ``classe`` solta vira lista, como no schema.
     """
+    if isinstance(classe := kwargs.get("classe"), str):
+        kwargs["classe"] = [classe]
     return InputContarDecisoesSTF.model_construct(pesquisa=pesquisa, **kwargs)
 
 
@@ -193,7 +195,7 @@ def add_sample(sample, *, integral=False, **kwargs):
     response = json.loads(load_sample("stf", f"listar_decisoes/{sample}"))
     if kwargs.get("classe"):
         value = kwargs["classe"]
-        kwargs["classe"] = sorted(set([value] if isinstance(value, str) else value))
+        kwargs["classe"] = sorted([value] if isinstance(value, str) else value)
     expected = payload_esperado(**kwargs)
     expected["aggs"] = {}
     expected["track_total_hits"] = True

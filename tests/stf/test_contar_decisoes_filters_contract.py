@@ -39,7 +39,9 @@ def stf():
 def test_todos_os_filtros_chegam_ao_corpo_e_busca_vazia_da_total_zero(stf):
     _add_no_results(PESQUISA, **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD})
 
-    df = stf.contar_decisoes(PESQUISA, **{**TODOS_OS_FILTROS, "data_publicacao_inicio": "2024-02-01"})
+    df = stf.contar_decisoes(
+        PESQUISA, **{**TODOS_OS_FILTROS, "classe": ["RCL", "are"], "data_publicacao_inicio": "2024-02-01"}
+    )
 
     assert len(responses.calls) == 1
     assert df.iloc[0].to_dict() == {"faceta": "total", "valor": None, "n": 0}

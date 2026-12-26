@@ -44,8 +44,8 @@ def _registrar_cjpg() -> None:
 
 
 _ENDPOINTS = {
-    "cjsg": (_registrar_cjsg, esaj_parse, "cjsg_parse_single_page"),
-    "cjpg": (_registrar_cjpg, esaj_cjpg_parse, "cjpg_parse_single"),
+    "cjsg": (_registrar_cjsg, esaj_parse, "cjsg_linhas_do_arquivo"),
+    "cjpg": (_registrar_cjpg, esaj_cjpg_parse, "cjpg_linhas_do_arquivo"),
 }
 
 
@@ -150,7 +150,7 @@ def test_auto_chunk_cita_a_pasta_da_janela_que_falhou(tmp_path, mocker, monkeypa
         return str(pasta)
 
     mocker.patch.object(TJMSScraper, "_cjsg_baixar", side_effect=baixar)  # cada janela
-    falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
+    falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_linhas_do_arquivo", *ruins)
 
     with pytest.raises(ColetaParcialError, match=r"auto_chunk: 1 de 3 janela\(s\)") as excecao:
         jus.scraper("tjms", download_path=str(tmp_path)).cjsg(
@@ -274,7 +274,7 @@ def test_leitura_da_pasta_ignora_o_temporario(tmp_path):
         lidos.append(arquivo.name)
         return pd.DataFrame()
 
-    esaj_parse.ler_diretorio(tmp_path, ler, [], endpoint="cjsg")
+    esaj_parse.ler_diretorio(tmp_path, ler, lambda lidas: lidas[0], endpoint="cjsg")
 
     assert lidos == ["cjsg_00001.html", "cjsg_00003.htm"]
 

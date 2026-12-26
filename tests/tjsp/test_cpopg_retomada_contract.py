@@ -338,14 +338,14 @@ def test_erro_do_parse_que_propaga_sobe_e_deixa_os_arquivos(tjsp, tmp_path, mock
 
 
 def _quebrar_o_parse_no_cnj(mocker, erro: Exception) -> None:
-    ler = cpopg_parse.cpopg_parse_single
+    ler = cpopg_parse.linhas_do_html
 
-    def quebrar_no_cnj(path: str) -> dict[str, pd.DataFrame]:
-        if clean_cnj(CNJ) in path:
+    def quebrar_no_cnj(arquivo: Path) -> dict[str, list[dict]]:
+        if clean_cnj(CNJ) in str(arquivo):
             raise erro
-        return ler(path)
+        return ler(arquivo)
 
-    mocker.patch.object(cpopg_parse, "cpopg_parse_single", quebrar_no_cnj)
+    mocker.patch.object(cpopg_parse, "linhas_do_html", quebrar_no_cnj)
 
 
 @responses.activate
