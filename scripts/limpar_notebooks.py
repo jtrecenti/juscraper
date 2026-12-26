@@ -68,6 +68,15 @@ def limpar_saidas(saidas: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [saida for saida in juntas if not _eh_stream(saida) or "".join(saida["text"]).strip()]
 
 
+def _usa_widgets(notebook: dict[str, Any]) -> bool:
+    """Diz se alguma saída do notebook referencia um widget interativo."""
+    return any(
+        "application/vnd.jupyter.widget-view+json" in saida.get("data", {})
+        for celula in notebook.get("cells", [])
+        for saida in celula.get("outputs", [])
+    )
+
+
 def limpar_notebook(notebook: dict[str, Any]) -> dict[str, Any]:
     """Devolve uma cópia do notebook sem o ruído da execução."""
     limpo = copy.deepcopy(notebook)
@@ -75,6 +84,8 @@ def limpar_notebook(notebook: dict[str, Any]) -> dict[str, Any]:
         celula.get("metadata", {}).pop("execution", None)
         if "outputs" in celula:
             celula["outputs"] = limpar_saidas(celula["outputs"])
+    if not _usa_widgets(limpo):
+        limpo.get("metadata", {}).pop("widgets", None)
     return limpo
 
 
