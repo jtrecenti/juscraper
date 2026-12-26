@@ -65,7 +65,7 @@ def test_busca_recusada_e_dividida_por_data_e_vem_inteira(portal):
     assert _ids([acordao.html for acordao in _acordaos()]) == _ids(
         [bloco for html in brutos for bloco in html.split(INICIO_DO_ACORDAO)[1:]]
     )
-    assert len(avisos) == 1
+    assert len([a for a in avisos if "dividida" in str(a.message)]) == 1
     # A busca original vai sem data, uma vez só; a divisão vai do piso até hoje, em DD/MM/AAAA.
     assert portal.pedidos[0]["dataJulgamentoInicial"] == ""
     assert sum(pedido["dataJulgamentoInicial"] == "" for pedido in portal.pedidos) == 1

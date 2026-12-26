@@ -422,6 +422,8 @@ filterwarnings = [
     # cobertura de 98% para 91%, #1116). tests/test_filtros_de_aviso_sem_import_pesado.py reprova a classe cujo import
     # puxa um raspador.
     "ignore:TJBA. .*repetida:UserWarning",
+    # O cjsg do TJMG sem base= avisa que as turmas recursais ficam em outras buscas; o teste do aviso o captura.
+    "ignore:TJMG cjsg. a busca traz só os acórdãos do tribunal:UserWarning",
     # O cjsg do TJBA avisa das decisões que o portal informa e não serve (1.020 informadas e 1.016 servidas em
     # 14/03/2024); o teste do aviso o captura. Também pelo texto, pelo mesmo motivo.
     "ignore:TJBA. .*passada.*pelas páginas trouxeram:UserWarning",

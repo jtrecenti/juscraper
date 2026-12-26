@@ -27,7 +27,9 @@ from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES, formularios, paginas_pedida
 
 pytestmark = pytest.mark.usefixtures("pausas", "tokens")
 
-CJSG_FIELDS = {"processo", "id_arquivo", "orgao_julgador", "relator", "data_julgamento", "texto", "ementa"}
+CJSG_FIELDS = {
+    "processo", "id_arquivo", "orgao_julgador", "instancia", "relator", "data_julgamento", "texto", "ementa",
+}
 PAGINA_1 = "results_normal_page_01.html"
 PAGINA_2 = "results_normal_page_02.html"
 COM_PONTO = "processo_com_ponto.html"

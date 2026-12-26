@@ -15,6 +15,8 @@ from juscraper.common.sob_demanda import pd
 from ...common.cnj import format_cnj
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.tabelas import coerce_br_date_columns
+from ...schemas.cjsg import Instancia
+from .cjsg_schemas import BASE_DA_INSTANCIA
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
 
@@ -33,6 +35,10 @@ _TITULO_BASE = {
     "base monocráticas": "monocraticas",
 }
 
+_INSTANCIA_DA_BASE: dict[str | None, Instancia] = {
+    base: instancia for bases in BASE_DA_INSTANCIA.values() for instancia, base in bases.items()
+}
+
 #: Seletor de um documento na lista; o download o usa para reconhecer a lista.
 SELETOR_DOCUMENTO = "li.acordao-retorno"
 
@@ -40,7 +46,7 @@ SELETOR_DOCUMENTO = "li.acordao-retorno"
 COLUNAS_PRINCIPAIS = [
     "processo", "classe", "orgao_julgador", "relator", "relator_acordao",
     "data_julgamento", "data_publicacao", "meio_publicacao", "ementa", "decisao",
-    "base", "url_inteiro_teor", "inteiro_teor",
+    "base", "instancia", "url_inteiro_teor", "inteiro_teor",
 ]
 
 
@@ -150,6 +156,7 @@ def _parse_item(item: HtmlElement, base: str | None) -> dict:
         "inteiro_teor": inteiro_teor,
         "url_inteiro_teor": integra.get("data-link") if integra is not None else None,
         "base": base,
+        "instancia": _INSTANCIA_DA_BASE.get(base),
     }
 
 

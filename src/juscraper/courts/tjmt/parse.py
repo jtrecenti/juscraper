@@ -8,6 +8,7 @@ from typing import cast
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
+from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
 
 #: Como a API grava a data que falta: 01/01/0001, o mínimo de data do .NET (``"0001-01-01T00:00:00"``).
 #: Em 29/11/2026, 2.620 decisões monocráticas sem termo vinham assim em ``dataPublicacao``; em
@@ -65,6 +66,21 @@ def _inteiro_teor(item: dict, ementa: str | None) -> str | None:
     return texto or None
 
 
+def _instancia(da_api: object, orgao: object) -> Instancia | None:
+    """De quem é a decisão. A API marca "Recursal" só parte das turmas; as do PJe vêm "Segunda", como as câmaras."""
+    return "turma_recursal" if da_api == "Recursal" else instancia_do_orgao(orgao)
+
+
+def com_instancia(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela com os valores de hoje também nas páginas que a pasta da 0.7.0 guardou com os da API."""
+    antigas = tabela["instancia"].isin(["Segunda", "Recursal"])
+    if not antigas.any():
+        return tabela
+    pares = zip(antigas, tabela["instancia"], tabela["orgao_julgador"], strict=True)
+    valores = [_instancia(valor, orgao) if antiga else valor for antiga, valor, orgao in pares]
+    return tabela.assign(instancia=pd.Series(valores, index=tabela.index, dtype=object))
+
+
 def _mapear_resultado(item: dict) -> dict:
     conteudo = campo_de_texto(item, "conteudo", item.get("numeroUnicoFormatado"))
     ementa = html_para_texto(conteudo or "", preservar_quebras=True)
@@ -88,7 +104,7 @@ def _mapear_resultado(item: dict) -> dict:
         # O mesmo texto: :func:`cjsg_tabela` lê o dia de ``data_*`` e a data com a hora daqui.
         "data_hora_julgamento": item.get("dataJulgamento"),
         "data_hora_publicacao": item.get("dataPublicacao"),
-        "instancia": item.get("instancia"),
+        "instancia": _instancia(item.get("instancia"), item.get("nomeCamara")),
         "origem": item.get("origem"),
         "julgamento": item.get("descricaoJulgamento"),
         "uuid": item.get("id"),

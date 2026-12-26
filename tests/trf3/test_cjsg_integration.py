@@ -21,7 +21,8 @@ from tests._helpers import assert_no_mojibake, requer_tls_navegador
 
 pytestmark = [pytest.mark.integration, pytest.mark.anti_bot, requer_tls_navegador]
 
-SEMESTRE = {"data_julgamento_inicio": "2026-01-01", "data_julgamento_fim": "2026-06-30"}
+_DATAS: dict[str, Any] = {"data_julgamento_inicio": "2026-01-01", "data_julgamento_fim": "2026-06-30"}
+SEMESTRE: dict[str, Any] = {**_DATAS, "turmas_recursais": False}
 
 
 def test_cjsg_acordaos_duas_paginas() -> None:
@@ -35,11 +36,14 @@ def test_cjsg_acordaos_duas_paginas() -> None:
     assert_no_mojibake(" ".join(df["ementa"]), contexto="ementas TRF3 cjsg (integração)")
 
 
-@pytest.mark.parametrize("base", ["turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"])
-def test_cjsg_outras_bases(base: str) -> None:
-    df = jus.scraper("trf3", sleep_time=1.0).cjsg("medicamento", base=base, paginas=1, **SEMESTRE)
-    assert len(df) == 50
-    assert (df["base"] == base).all()
+@pytest.mark.parametrize("base", ["acordaos", "monocraticas"])
+def test_cjsg_das_duas_instancias(base: str) -> None:
+    """A primeira página do TRF3 e, depois dela, a das Turmas Recursais: as quatro bases do portal, nos dois casos."""
+    df = jus.scraper("trf3", sleep_time=1.0).cjsg(
+        "medicamento", paginas=1, base=base, segundo_grau=True, turmas_recursais=True, **_DATAS
+    )
+    assert df["instancia"].tolist() == ["segundo_grau"] * 50 + ["turma_recursal"] * 50
+    assert df["base"].nunique() == 2
     assert df["ementa"].notna().all()
     assert df["relator"].notna().any()
 
@@ -74,17 +78,18 @@ def test_cjsg_filtros_so_de_acordaos_restringem() -> None:
     """
     trf3 = jus.scraper("trf3", sleep_time=1.0)
 
-    df = trf3.cjsg(numero_classe="1708075", paginas=1)
+    df = trf3.cjsg(numero_classe="1708075", paginas=1, turmas_recursais=False)
     assert df["classe"].str.endswith(" - 1708075").any()
 
     # The case is the only criterion: had the server ignored it, the search would be refused.
-    total = cjsg_n_results(trf3.cjsg_download(sistema_interamericano=1, paginas=1)[0])
+    total = cjsg_n_results(trf3.cjsg_download(sistema_interamericano=1, paginas=1, turmas_recursais=False)[0])
     assert total is not None
     assert 0 < total < 1000
     # By name, the case resolves to the same option ID through the tab's dropdown.
-    assert cjsg_n_results(trf3.cjsg_download(sistema_interamericano="fazenda brasil verde", paginas=1)[0]) == total
+    pelo_nome = trf3.cjsg_download(sistema_interamericano="fazenda brasil verde", paginas=1, turmas_recursais=False)
+    assert cjsg_n_results(pelo_nome[0]) == total
 
-    df = trf3.cjsg(legislacao="LEI PELÉ FED LEI 9615 1998", paginas=1)
+    df = trf3.cjsg(legislacao="LEI PELÉ FED LEI 9615 1998", paginas=1, turmas_recursais=False)
     assert len(df) > 0
     assert (df["ementa"].fillna("") + df["inteiro_teor"].fillna("")).str.contains("9615").any()
 
@@ -96,6 +101,7 @@ def test_cjsg_filtros_so_de_acordaos_restringem() -> None:
 
 MARCO_2025: dict[str, Any] = {
     "data_julgamento_inicio": "2025-03-01", "data_julgamento_fim": "2025-03-31", "paginas": 1, "tamanho_pagina": 50,
+    "turmas_recursais": False,
 }
 
 
@@ -143,15 +149,16 @@ def test_cjsg_filtro_indexacao(trf3: TRF3Scraper) -> None:
     sugere que o campo casa a indexação inteira, e não uma palavra dela: o teste prova que o campo chega ao portal
     e restringe a busca, não o que ele casa.
     """
-    sem = trf3.cjsg_download("medicamento", paginas=1)
-    com = trf3.cjsg_download("medicamento", indexacao="SAÚDE", paginas=1)
+    sem = trf3.cjsg_download("medicamento", paginas=1, turmas_recursais=False)
+    com = trf3.cjsg_download("medicamento", indexacao="SAÚDE", paginas=1, turmas_recursais=False)
     assert 0 < total_da_pagina_1(cjsg_n_results, com) < total_da_pagina_1(cjsg_n_results, sem)
 
 
 @pytest.mark.parametrize(("ano", "extensao"), [(1995, ".pdf"), (2006, ".pdf"), (2012, ".html"), (2026, ".html")])
 def test_baixar_acordaos_de_cada_acervo(trf3: TRF3Scraper, tmp_path: Path, ano: int, extensao: str) -> None:
     """Um ano de cada acervo (Ita, Sita, Gedpro e PJe): as duas primeiras linhas da busca, com o documento."""
-    df = trf3.cjsg(paginas=1, data_julgamento_inicio=f"{ano}-05-02", data_julgamento_fim=f"{ano}-05-31").head(2)
+    datas = {"data_julgamento_inicio": f"{ano}-05-02", "data_julgamento_fim": f"{ano}-05-31"}
+    df = trf3.cjsg(paginas=1, turmas_recursais=False, **datas).head(2)
     caminho = trf3.baixar_acordao(df["processo"].iloc[0], df["data_publicacao"].iloc[0], diretorio=tmp_path)
     baixados = trf3.baixar_acordaos(df, diretorio=tmp_path)
     assert baixados["caminho_acordao"].iloc[0] == caminho

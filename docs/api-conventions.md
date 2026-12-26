@@ -695,6 +695,44 @@ A pasta de `retomada` do TJRJ começada na 0.7.0 continua com
 `turmas_recursais=False`. As do TJPA e do TJTO não continuam, porque o tamanho
 da página também mudou.
 
+### TRF3, TJGO, TJES, TJMG e TJMT: as turmas recursais nos demais tribunais (depois da 0.7.0)
+
+O `cjsg` do TRF3 também passa a trazer as decisões das turmas recursais, com
+os mesmos `segundo_grau` e `turmas_recursais` e a mesma coluna `instancia` do
+eSAJ (ver acima). O TJGO, o TJES e o TJSC já as traziam: neles, a busca sem
+parâmetros não muda, e os dois nomes novos escolhem uma instância só.
+
+| Quero | TRF3, antes | TJGO, antes | TJES, antes | Agora |
+| --- | --- | --- | --- | --- |
+| Só o 2º grau | `cjsg`, o padrão | `id_instancia=15` | `jurisdicao="Tribunal de Justiça"` | `turmas_recursais=False` |
+| Só as turmas recursais | `base="turmas_recursais"` | `id_instancia=151` | `jurisdicao="Turma Recursal"` | `segundo_grau=False` |
+| As duas | duas buscas e `pd.concat` | `cjsg`, o padrão | `cjsg`, o padrão | o padrão |
+
+```python
+# Antes: só o TRF3
+trf3.cjsg("medicamento")
+# Depois: a mesma busca
+trf3.cjsg("medicamento", turmas_recursais=False)
+
+# Antes: as monocráticas das Turmas Recursais
+trf3.cjsg("medicamento", base="monocraticas_turmas_recursais")
+# Depois
+trf3.cjsg("medicamento", base="monocraticas", segundo_grau=False)
+```
+
+- **TRF3.** Cada instância é uma busca do portal: `paginas=1` traz a primeira
+  página de cada uma, e as duas custam o dobro dos pedidos. A pasta de
+  `retomada` começada na 0.7.0 continua com `turmas_recursais=False` e
+  `tamanho_pagina=10`, o tamanho de página de antes.
+- **Nomes antigos.** `id_instancia`, `jurisdicao` e as duas `base` das turmas
+  continuam a fazer a mesma busca, com `DeprecationWarning`, e saem na 0.9.0.
+- **TJMG.** As turmas ficam em buscas do portal com outros filtros, e a busca
+  sem `base` avisa que elas ficam de fora. Passe `base="acordaos"` para buscar
+  só no tribunal sem o aviso, ou `base="turmas_recursais"` e
+  `base="turmas_recursais_pje"` para buscá-las.
+- **TJMT.** A coluna `instancia` traz `"segundo_grau"` e `"turma_recursal"` no
+  lugar de `"Segunda"` e `"Recursal"`.
+
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
 `TJMTScraper.cjsg_parse(brutos, tipo_consulta=...)` nunca mudou a tabela: a
@@ -1536,7 +1574,7 @@ seguinte, porque filtra (ver [TJBA `cjsg`](#tjba-cjsg)).
 | TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
 | TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
 | TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
-| TJES `cjpg` | `jurisdicao` | retirar: o core `pje1g` não tem o campo; no `cjsg`, continua nos cores `pje2g` e `pje2g_mono` |
+| TJES `cjpg` | `jurisdicao` | retirar: o core `pje1g` não tem o campo; no `cjsg`, é o nome antigo de `segundo_grau` e `turmas_recursais` |
 
 No `cjsg` do TJES, os cores `legado` e `turma_recursal_legado` recusam com
 `ValidationError` os filtros que não têm, e que viravam busca no texto:

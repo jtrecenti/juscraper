@@ -22,7 +22,7 @@ def test_cjsg_all_filters_land_in_form_body():
     df = jus.scraper("tjgo").cjsg(
         "dano moral",
         paginas=1,
-        id_instancia=15,
+        turmas_recursais=False,
         id_area=2,
         id_serventia_subtipo=20,
         numero_processo="0000000-00.0000.0.00.0000",
@@ -109,14 +109,14 @@ def test_cjsg_download_data_julgamento_raises_typeerror():
 @pytest.mark.parametrize(
     ("filtros", "mensagem"),
     [
-        ({"id_instancia": 151, "id_area": 1}, r"id_area=1 não existe com id_instancia=151"),
+        ({"segundo_grau": False, "id_area": 1}, r"id_area=1 não existe com segundo_grau=False"),
         (
-            {"id_instancia": 15, "id_serventia_subtipo": 6},
-            r"id_serventia_subtipo='6' .* id_instancia=15 e id_area=0",
+            {"turmas_recursais": False, "id_serventia_subtipo": 6},
+            r"id_serventia_subtipo='6' .* segundo_grau e id_area=0",
         ),
         (
-            {"id_instancia": 15, "id_area": 1, "id_serventia_subtipo": 20},
-            r"id_serventia_subtipo='20' .* id_instancia=15 e id_area=1",
+            {"turmas_recursais": False, "id_area": 1, "id_serventia_subtipo": 20},
+            r"id_serventia_subtipo='20' .* segundo_grau e id_area=1",
         ),
     ],
     ids=["area_nas_turmas_recursais", "orgao_de_outra_instancia", "orgao_de_outra_area"],

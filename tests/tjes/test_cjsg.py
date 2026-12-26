@@ -117,10 +117,10 @@ class TestCJSGTJES(CJSGComum):
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["classe"].str.upper()) == {"RECURSO INOMINADO CÍVEL"}
 
-    def test_filtro_jurisdicao(self, scraper: TJESScraper, brutos: list):
-        com = scraper.cjsg_download(TERMO, paginas=1, jurisdicao="Turma Recursal")
+    def test_so_as_turmas_recursais(self, scraper: TJESScraper, brutos: list):
+        com = scraper.cjsg_download(TERMO, paginas=1, segundo_grau=False, turmas_recursais=True)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
-        assert set(scraper.cjsg_parse(com)["jurisdicao"]) == {"Turma Recursal"}
+        assert set(scraper.cjsg_parse(com)["instancia"]) == {"turma_recursal"}
 
     def test_filtro_assunto(self, scraper: TJESScraper, brutos: list):
         """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
