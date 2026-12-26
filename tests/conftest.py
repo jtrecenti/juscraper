@@ -23,7 +23,6 @@ import threading
 import time
 import warnings
 import weakref
-from collections import defaultdict
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -34,7 +33,6 @@ from requests.adapters import BaseAdapter
 from urllib3.response import HTTPResponse
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import ChromeDoCaptcha
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
@@ -150,6 +148,8 @@ _ESCOPOS_BLOQUEADOS = pytest.StashKey[set[str]]()
 
 def _escopo_anti_bot(item: pytest.Item) -> str | None:
     """Identificador do nó mais externo (módulo, classe ou função) que aplica ``anti_bot`` a ``item``."""
+    if item.get_closest_marker("anti_bot") is None:
+        return None
     nos = [no for no, _ in item.iter_markers_with_node("anti_bot")]
     return nos[-1].nodeid if nos else None
 
@@ -224,11 +224,10 @@ def pytest_runtest_makereport(item, call):
     bloqueio, o teste passa de forma limpa. Ver issue #292.
     """
     report = yield
-    escopo = _escopo_anti_bot(item)
     if (
-        report.when in ("setup", "call")
-        and call.excinfo is not None
-        and escopo is not None
+        call.excinfo is not None
+        and report.when in ("setup", "call")
+        and (escopo := _escopo_anti_bot(item)) is not None
         and _so_bloqueio(call.excinfo.value)
     ):
         item.config.stash.setdefault(_ESCOPOS_BLOQUEADOS, set()).add(escopo)
@@ -322,6 +321,27 @@ def _tmp_da_sessao(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
             _RAIZ_POR_SESSAO.pop(pasta, None)
 
 
+@contextlib.contextmanager
+def _ambiente(**variaveis: str | None) -> Iterator[None]:
+    """Põe as variáveis de ambiente (``None`` tira a variável) e devolve as de antes na saída.
+
+    Roda em todo teste: poupa um ``MonkeyPatch`` por fixture, que pesa em milhares de testes rápidos.
+    """
+    def aplicar(valores: dict[str, str | None]) -> None:
+        for nome, valor in valores.items():
+            if valor is None:
+                os.environ.pop(nome, None)
+            else:
+                os.environ[nome] = valor
+
+    anteriores = {nome: os.environ.get(nome) for nome in variaveis}
+    aplicar(variaveis)
+    try:
+        yield
+    finally:
+        aplicar(anteriores)
+
+
 @pytest.fixture(autouse=True)
 def raiz_temporaria(_tmp_da_sessao: Path) -> Iterator[Path]:
     """Faz do TMP do teste e dos subprocessos dele uma pasta vazia (o eSAJ e o Falcão gravam ali as páginas).
@@ -330,12 +350,15 @@ def raiz_temporaria(_tmp_da_sessao: Path) -> Iterator[Path]:
     pasta pelo nome. Reusa a mesma pasta vazia enquanto nenhum teste grava
     nela e só cria outra com ``tempfile.mkdtemp`` quando o teste a suja,
     evitando dezenas de milhares de ``mkdir`` e a limpeza delas no ``basetemp``.
-    O ``MonkeyPatch`` avulso, e não o fixture ``monkeypatch``, pelo mesmo motivo.
     """
     raiz = _RAIZ_POR_SESSAO[_tmp_da_sessao]
-    with pytest.MonkeyPatch.context() as tmp:
-        _apontar_tmp(tmp, raiz)
-        yield raiz
+    pasta, pasta_anterior = str(raiz), tempfile.tempdir
+    with _ambiente(TMPDIR=pasta, TEMP=pasta, TMP=pasta):
+        tempfile.tempdir = pasta
+        try:
+            yield raiz
+        finally:
+            tempfile.tempdir = pasta_anterior
     with os.scandir(raiz) as entradas:
         if next(entradas, None) is not None:
             _RAIZ_POR_SESSAO[_tmp_da_sessao] = Path(tempfile.mkdtemp(dir=_tmp_da_sessao))
@@ -442,12 +465,13 @@ class _Guardas:
     sessão ``pytester`` aberta dentro de um teste põe o seu por cima.
     """
 
-    __slots__ = ("espera", "rede", "tls_permitido")
+    __slots__ = ("chromes", "espera", "rede", "tls_permitido")
 
     def __init__(self) -> None:
         self.tls_permitido = False
         self.espera: _EstadoEspera | None = None
         self.rede: list[str] | None = None
+        self.chromes: weakref.WeakSet[ChromeDoCaptcha] = weakref.WeakSet()  # sem prender o Chrome
 
 
 _GUARDAS = _Guardas()
@@ -482,11 +506,13 @@ def _instalar_guarda_de_rede(mp: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(scope="session", autouse=True)
 def _guardas_da_sessao() -> Iterator[None]:
-    """Instala uma vez por worker os wrappers de TLS, ``time.sleep`` e ``socket`` que leem ``_GUARDAS``."""
+    """Instala uma vez por worker os wrappers de TLS, ``time.sleep``, ``socket`` e ``ChromeDoCaptcha``."""
     from juscraper.core.tls import TLSNavegadorAdapter  # noqa: PLC0415 - após o início do pytest-cov
+    from juscraper.courts.stf import _tls as stf_tls  # noqa: PLC0415 - após o início do pytest-cov
 
     dormir_real = time.sleep
     montar_real = requests.Session.mount
+    criar_chrome = ChromeDoCaptcha.__init__
 
     def montar_controlado(sessao: requests.Session, prefixo: str, adapter: BaseAdapter) -> None:
         if isinstance(adapter, TLSNavegadorAdapter) and not _GUARDAS.tls_permitido:
@@ -506,24 +532,18 @@ def _guardas_da_sessao() -> Iterator[None]:
                 estado.dormido += max(segundos, 0)
         dormir_real(segundos)
 
+    def anotar_chrome(self: ChromeDoCaptcha, *args: Any, **kwargs: Any) -> None:
+        criar_chrome(self, *args, **kwargs)
+        _GUARDAS.chromes.add(self)
+
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(requests.Session, "mount", montar_controlado)
         mp.setattr(time, "sleep", dormir_controlado)
+        mp.setattr(ChromeDoCaptcha, "__init__", anotar_chrome)
+        # Reaproveita o contexto TLS do STF na sessão (evita reler o bundle certifi do disco ~500 vezes).
+        mp.setattr(stf_tls, "_contexto_ssl", functools.cache(stf_tls._contexto_ssl))  # noqa: SLF001 - cache do teste
         _instalar_guarda_de_rede(mp)
         yield
-
-
-def _anotar_chromes_dos_tokens(mp: pytest.MonkeyPatch) -> weakref.WeakSet[ChromeDoCaptcha]:
-    """Anota cada :class:`ChromeDoCaptcha` criado enquanto ``mp`` vale, sem prendê-lo."""
-    chromes: weakref.WeakSet[ChromeDoCaptcha] = weakref.WeakSet()
-    criar = ChromeDoCaptcha.__init__
-
-    def anotar(self: ChromeDoCaptcha, *args: Any, **kwargs: Any) -> None:
-        criar(self, *args, **kwargs)
-        chromes.add(self)
-
-    mp.setattr(ChromeDoCaptcha, "__init__", anotar)
-    return chromes
 
 
 @pytest.fixture(autouse=True)
@@ -532,25 +552,26 @@ def _isolamento_do_teste(request, _tmp_da_sessao: Path, _sem_rede_externa):
 
     O worker que o teste deixou vivo é esperado com as guardas ainda postas (por isso pede
     ``_sem_rede_externa``, que sai depois): ele pode estar no meio de um pedido ou de uma pausa.
+    Também limpa o intervalo entre tokens (eSAJ, TJGO), que é do processo.
     """
     espera = None if request.node.get_closest_marker("integration") is not None else _EstadoEspera()
     espera_anterior, _GUARDAS.espera = _GUARDAS.espera, espera
+    chromes_anterior, _GUARDAS.chromes = _GUARDAS.chromes, weakref.WeakSet()
+    ChromeDoCaptcha._intervalos_entre_tokens.clear()  # noqa: SLF001 - estado do processo, sem acesso público
     threads_antes = set(threading.enumerate())
-    with pytest.MonkeyPatch.context() as mp:
-        mp.delenv("PDPJ_JWT", raising=False)
-        mp.delenv("JUSBR_JWT", raising=False)
-        # Caminho único sem mkdir: ``cache.py`` cria os pais ao gravar e trata OSError ao ler.
-        mp.setenv("XDG_CONFIG_HOME", str(_tmp_da_sessao / "xdg" / str(next(_CONTADOR_XDG))))
-        chromes = _anotar_chromes_dos_tokens(mp)
+    # Caminho único sem mkdir: ``cache.py`` cria os pais ao gravar e trata OSError ao ler.
+    config = str(_tmp_da_sessao / "xdg" / str(next(_CONTADOR_XDG)))
+    with _ambiente(PDPJ_JWT=None, JUSBR_JWT=None, XDG_CONFIG_HOME=config):
         try:
             yield
             # O raspador guarda o Chrome dos tokens até ``close()``, e o que o teste largou pode seguir vivo
             # (no traceback que o ``caplog`` guarda): o fim do teste o fecha, como o fim do processo.
-            for chrome in list(chromes):
+            for chrome in list(_GUARDAS.chromes):
                 chrome.fechar()
             vivas = esperar_que_terminem(threads_antes)
         finally:
             _GUARDAS.espera = espera_anterior
+            _GUARDAS.chromes = chromes_anterior
     assert not vivas, f"worker vivo depois do teste: {vivas}"
     if espera is not None:
         assert espera.recusada is None, espera.recusada
@@ -605,6 +626,17 @@ _TAMANHO_DOS_SAMPLES = {
 }
 
 
+@functools.cache
+def _constantes_de_pagina() -> tuple[tuple[Any, str, int, int], ...]:
+    """Resolve uma vez os módulos das constantes de página para evitar ``MonkeyPatch.context`` por teste."""
+    itens: list[tuple[Any, str, int, int]] = []
+    for constante, tamanho in _TAMANHO_DOS_SAMPLES.items():
+        caminho, nome = constante.rsplit(".", 1)
+        modulo = importlib.import_module(caminho)
+        itens.append((modulo, nome, getattr(modulo, nome), tamanho))
+    return tuple(itens)
+
+
 @pytest.fixture(autouse=True)
 def paginas_dos_samples(request) -> Iterator[None]:
     """Nos testes offline, o raspador pede páginas do tamanho dos samples.
@@ -615,13 +647,11 @@ def paginas_dos_samples(request) -> Iterator[None]:
     if request.node.get_closest_marker("integration") is not None:
         yield
         return
-    with pytest.MonkeyPatch.context() as mp:
-        for constante, tamanho in _TAMANHO_DOS_SAMPLES.items():
-            mp.setattr(constante, tamanho)
+    constantes = _constantes_de_pagina()
+    for modulo, nome, _, tamanho in constantes:
+        setattr(modulo, nome, tamanho)
+    try:
         yield
-
-
-@pytest.fixture(autouse=True)
-def _intervalo_entre_tokens_novo(monkeypatch):
-    """O intervalo entre tokens (eSAJ, TJGO) é do processo: sem isto, um teste esperaria pelo token do anterior."""
-    monkeypatch.setattr(ChromeDoCaptcha, "_intervalos_entre_tokens", defaultdict(IntervaloEntrePedidos))
+    finally:
+        for modulo, nome, original, _ in constantes:
+            setattr(modulo, nome, original)
