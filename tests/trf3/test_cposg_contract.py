@@ -10,8 +10,10 @@ from datetime import date
 import pandas as pd
 import pytest
 import responses
+from responses import matchers
 
 import juscraper as jus
+from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
 from juscraper.courts._pje_api.download import busca_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
@@ -101,8 +103,7 @@ def test_cposg_rejeita_kwarg_desconhecido() -> None:
 def test_cposg_dois_processos_com_o_mesmo_numero_consulta_o_primeiro_e_avisa(tmp_path) -> None:
     """Com dois processos do número pedido, o primeiro é consultado, e o aviso diz quantos são, com e sem pasta."""
     busca = carregar("cposg", "normal_busca.json")
-    primeiro = busca["result"][0]
-    busca["result"] = [primeiro, {**primeiro, "idProcesso": "tokenDoSegundoProcesso"}]
+    busca["result"].append({**busca["result"][0], "idProcesso": "tokenDoSegundoProcesso"})
     trf3 = jus.scraper("trf3", sleep_time=0)
     mensagem = r"^TRF3Scraper\.cposg: .*mesmo número \(5021122-65\.2018\.4\.03\.6100: 2 processos\)\. Só o primeiro"
     for pasta in (None, tmp_path):
@@ -116,6 +117,27 @@ def test_cposg_dois_processos_com_o_mesmo_numero_consulta_o_primeiro_e_avisa(tmp
         assert len(avisos) == 1
         assert df.iloc[0]["classe"] == "APELAÇÃO CÍVEL (198)"
         assert not any("tokenDoSegundoProcesso" in url for url in urls_enviadas())
+
+
+@responses.activate
+def test_cposg_dois_processos_no_lote_que_para_saem_numa_nota_do_erro(tmp_path) -> None:
+    """A retomada não consulta de novo o número já gravado: sem a nota, o aviso dele se perderia."""
+    busca = carregar("cposg", "normal_busca.json")
+    busca["result"].append({**busca["result"][0], "idProcesso": "tokenDoSegundoProcesso"})
+    responses.add(responses.GET, busca_url(BASE_URL_2G), json=busca)
+    registrar_processo(BASE_URL_2G, "cposg", "normal")
+    bloqueio = BotChallengeBlockedError("TRF3", "https://example.test", bot_manager="Akamai")
+    responses.add(
+        responses.GET,
+        busca_url(BASE_URL_2G),
+        body=bloqueio,
+        match=[matchers.query_param_matcher({"numeroProcesso": "5003536-21.2025.4.03.6342"}, strict_match=False)],
+    )
+
+    with pytest.raises(ColetaParcialError) as erro:
+        jus.scraper("trf3", sleep_time=0).cposg([CNJ_APELACAO, CNJ_SO_NO_1G, CNJ_AGRAVO], retomada=tmp_path)
+
+    assert "(5021122-65.2018.4.03.6100: 2 processos)" in "".join(erro.value.__notes__)
 
 
 @responses.activate

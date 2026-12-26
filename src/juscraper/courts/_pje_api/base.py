@@ -1,8 +1,9 @@
 """Base dos raspadores da consulta pública do PJe pela API JSON ``/v1`` (TRF1 e TRF3)."""
 from __future__ import annotations
 
+import contextlib
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
@@ -60,6 +61,29 @@ _Consulta = ConsultaComPecas[dict[str, Any]]
 def _id_documento(doc: object) -> object:
     """O ``id`` de um item de ``documentos``, sem validar; ``None`` fora de dicionário."""
     return doc.get("id") if isinstance(doc, dict) else None
+
+
+@contextlib.contextmanager
+def _avisando_mesmo_numero(repetidos: dict[str, int], rotulo: str) -> Iterator[None]:
+    """Um ``UserWarning`` com os números que a busca deu a mais de um processo; no lote que para, uma nota do erro.
+
+    Com a pasta de ``retomada``, a chamada repetida não consulta o número de novo: sem a nota, o aviso se perderia.
+    """
+    def mensagem() -> str:
+        exemplos = "; ".join(exemplos_do_aviso([f"{numero}: {n} processos" for numero, n in repetidos.items()]))
+        return (
+            f"{rotulo}: a busca devolveu mais de um processo com o mesmo número ({exemplos}). Só o primeiro de "
+            "cada número foi consultado; os outros não saem no resultado."
+        )
+
+    try:
+        yield
+    except BaseException as exc:
+        if repetidos:
+            exc.add_note(mensagem())
+        raise
+    if repetidos:
+        avisar(mensagem())
 
 
 class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
@@ -138,38 +162,31 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
-        consultas = consultar_em_lote(
-            cnjs,
-            LoteDeItens[str, _Consulta](
-                lambda cnj: self._consultar(cnj, app, pecas_dir),
-                lambda _cnj, motivo: _Consulta(None, motivo, [], []),
-                sleep_time=self.sleep_time,
-                tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-                motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
-                # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
-                sem_dados=sem_o_processo,
-                valido=numero_de_processo_valido,
-                # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
-                refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
-            ),
-            retomada=retomada,
-            descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
-        )
-        self._avisar_mesmo_numero(consultas, endpoint)
-        return consultas
+        repetidos: dict[str, int] = {}
 
-    def _avisar_mesmo_numero(self, consultas: list[_Consulta], endpoint: str) -> None:
-        """Um ``UserWarning`` com os números que a busca deu a mais de um processo, e quantos são."""
-        repetidos = {
-            c.bruto["busca"]["numeroProcesso"]: c.bruto[PROCESSOS_COM_O_NUMERO]
-            for c in consultas
-            if c.bruto is not None and PROCESSOS_COM_O_NUMERO in c.bruto
-        }
-        if repetidos:
-            exemplos = "; ".join(exemplos_do_aviso([f"{numero}: {n} processos" for numero, n in repetidos.items()]))
-            avisar(
-                f"{type(self).__name__}.{endpoint}: a busca devolveu mais de um processo com o mesmo número "
-                f"({exemplos}). Só o primeiro de cada número foi consultado; os outros não saem no resultado."
+        def consultar(cnj: str) -> _Consulta:
+            consulta = self._consultar(cnj, app, pecas_dir)
+            if consulta.bruto is not None and PROCESSOS_COM_O_NUMERO in consulta.bruto:
+                repetidos[format_cnj(cnj)] = consulta.bruto[PROCESSOS_COM_O_NUMERO]
+            return consulta
+
+        with _avisando_mesmo_numero(repetidos, f"{type(self).__name__}.{endpoint}"):
+            return consultar_em_lote(
+                cnjs,
+                LoteDeItens[str, _Consulta](
+                    consultar,
+                    lambda _cnj, motivo: _Consulta(None, motivo, [], []),
+                    sleep_time=self.sleep_time,
+                    tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+                    motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+                    # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
+                    sem_dados=sem_o_processo,
+                    valido=numero_de_processo_valido,
+                    # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
+                    refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
+                ),
+                retomada=retomada,
+                descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
             )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:

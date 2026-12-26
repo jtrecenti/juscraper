@@ -15,6 +15,7 @@ from ...utils.consulta_padrao import (
     com_chave,
     linhas_da_lista,
     listas_com_chave,
+    nao_encontrado_na_linha_so_com_numero,
     padronizada,
 )
 
@@ -59,9 +60,10 @@ def padronizar_cpopg(saida: pd.DataFrame) -> Tabelas:
 
     ``assunto`` é o assunto principal da lista ``assuntos``, que vira a tabela ``assuntos``. Nas
     ``movimentacoes``, ``descricao`` é o ``movimento``, e ``documentos`` vira ``documento`` (``None`` no
-    evento sem documento). ``data_autuacao`` fica com o nome: a autuação do eproc não é a distribuição.
+    evento sem documento). A linha só com o número sai ``nao_encontrado``. ``data_autuacao`` fica
+    com o nome: a autuação do eproc não é a distribuição.
     """
-    processos = com_chave(saida)
+    processos = nao_encontrado_na_linha_so_com_numero(com_chave(saida))
     assuntos = linhas_da_lista(processos, "assuntos")
     principal: dict[tuple[object, object], object] = {}
     if "principal" in assuntos:
