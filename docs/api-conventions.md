@@ -768,7 +768,7 @@ mudam: o valor sai como a fonte o escreve ("Apelação Cível" num tribunal,
 
 | Onde | Antes | Depois |
 | --- | --- | --- |
-| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto` | `classe_assunto`, e também `classe` e `assunto` quando o texto tem uma barra só |
+| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto` | `classe_assunto`, e também `classe` e `assunto`, separados pela lista de classes do portal |
 | `cjpg`, `cjpg_parse` e `baixar_sentencas` do TJSP e do TJMS | `vara` | `orgao_julgador` |
 | `cpopg` e `cpopg_parse` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela `basicos`) | `vara` | `orgao_julgador` |
 | TJGO `cjsg` | `serventia` | `orgao_julgador` |
@@ -778,9 +778,12 @@ mudam: o valor sai como a fonte o escreve ("Apelação Cível" num tribunal,
 
 O eSAJ escreve a classe e o assunto num texto só, `Apelação Cível / Condomínio`.
 Separar na primeira barra erraria: a classe pode ter barra ("Apelação / Remessa
-Necessária"), e o assunto também ("Esbulho / Turbação / Ameaça"). Com duas
-barras ou mais, `classe` e `assunto` ficam vazios, e o texto segue em
-`classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
+Necessária"), e o assunto também ("Esbulho / Turbação / Ameaça"). Por isso a
+classe termina onde termina um nome da lista de classes do formulário de busca,
+que vem com o juscraper e não custa pedido (#1466). Se a lista não resolve (a
+classe não está nela e há duas barras ou mais, ou há duas leituras possíveis),
+`classe` e `assunto` ficam vazios, um `UserWarning` diz em quantas linhas, e o
+texto segue em `classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
 qual é o principal. Os filtros não mudam (`vara` no `cjpg`, `orgao_julgador` no
 DataJud).
 

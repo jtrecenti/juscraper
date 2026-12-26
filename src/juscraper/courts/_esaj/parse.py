@@ -36,6 +36,7 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     resolve_total_pages,
 )
+from .classes import separar_classe_e_assunto
 from .processo import mensagem_do_esaj
 from .schemas import TipoDecisao
 
@@ -359,20 +360,15 @@ def _extract_detail(detail_row: HtmlElement, data: dict) -> None:
         data[key] = value
 
 
-_BARRA = " / "
-
-
 def _com_classe_e_assunto(data: dict) -> dict:
-    """A linha com ``classe`` e ``assunto`` logo depois de ``classe_assunto``, separados na barra se ela é uma só.
+    """A linha com ``classe`` e ``assunto`` logo depois de ``classe_assunto``.
 
-    A classe e o assunto podem ter barra ("Apelação / Remessa Necessária"): com duas
-    ou mais, não há como saber onde a classe termina, e os dois ficam vazios. A
-    classe de rótulo próprio ("Classe:") não muda.
+    Quem separa é :func:`~.classes.separar_classe_e_assunto`. A classe de rótulo próprio ("Classe:") não muda.
     """
     if data.get("classe_assunto") is None:
         return data
-    partes = data["classe_assunto"].split(_BARRA)
-    separados = dict(zip(("classe", "assunto"), partes if len(partes) == 2 else (None, None), strict=True))
+    classe, assunto = separar_classe_e_assunto(data["classe_assunto"])
+    separados = {"classe": classe, "assunto": assunto}
     linha: dict = {}
     for chave, valor in data.items():
         linha[chave] = valor
