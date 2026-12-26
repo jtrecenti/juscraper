@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from sphinx.application import Sphinx
 
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
@@ -20,8 +22,12 @@ sys.path.insert(0, str(AQUI))
 sys.path.insert(0, str(RAIZ))
 
 import _gerar  # noqa: E402 - depende do sys.path acima
+import _otimizacoes_sphinx  # noqa: E402 - depende do sys.path acima
 
-_gerar.gerar_tudo()
+# O subprocesso ``llms-markdown`` roda logo depois do HTML com os arquivos já gerados.
+_tags_sphinx = globals().get("tags")
+if _tags_sphinx is None or not _tags_sphinx.has("sphinx_llm_markdown"):
+    _gerar.gerar_tudo()
 
 project = "juscraper"
 author = "Julio Trecenti"
@@ -101,7 +107,7 @@ autodoc_pydantic_field_show_constraints = True
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
     "pandas": ("https://pandas.pydata.org/docs/", None),
-    "pydantic": ("https://docs.pydantic.dev/latest/", None),
+    "pydantic": ("https://pydantic.dev/docs/validation/latest/", None),
     "requests": ("https://requests.readthedocs.io/en/latest/", None),
 }
 # Sem ``nitpicky``: as docstrings citam classes internas (as bases das famílias, os mixins dos
@@ -125,6 +131,10 @@ ogp_site_name = "juscraper"
 # A imagem de pré-visualização gerada pede o matplotlib, que o extra docs não instala.
 ogp_social_cards = {"enable": False}
 llms_txt_full_build = True
+# Sequencial: reaproveita as doctrees do build HTML (sem reler os 122 documentos nem criar jupyter_execute/).
+llms_txt_build_parallel = False
+# Só o sufixo canônico ``.html.md`` (documentado em ``para-ias.md`` e ligado pelo ``llms.txt``), sem duplicar ``.md``.
+llms_txt_suffix_mode = "append"
 llms_txt_description = (
     "Biblioteca Python que coleta jurisprudência, processos e documentos de tribunais brasileiros "
     "e de bases nacionais do Judiciário (DataJud, PDPJ, Jus.br), devolvendo tabelas do pandas. "
@@ -138,8 +148,13 @@ llms_txt_suppress_unknown_node_warnings = True
 # --- HTML ------------------------------------------------------------------------------------
 html_theme = "furo"
 html_title = "juscraper"
-html_static_path = ["_static"]
+# Só o CSS entra em `_static/`: os prints de `_static/prints/` já vão para `_images/` via `{figure}`,
+# e copiar a pasta inteira duplicava 3,7 MB sem nenhuma referência no HTML gerado.
+html_static_path = ["_static/juscraper.css"]
 html_css_files = ["juscraper.css"]
+# O tema já aponta para o repositório no GitHub e o `llms.txt` publica `.html.md`; `_sources/` não é referenciado.
+html_copy_source = False
+html_show_sourcelink = False
 html_baseurl = "https://jtrecenti.github.io/juscraper/"
 html_theme_options = {
     "light_css_variables": {
@@ -195,12 +210,7 @@ def _docstring(*evento: Any) -> None:
         linhas[i] = _LINK_MD.sub(_link_rst, linha)
 
 
-class _App(Protocol):
-    """O pedaço de ``sphinx.application.Sphinx`` usado aqui."""
-
-    def connect(self, event: str, callback: Callable[..., None], priority: int = 500) -> int: ...
-
-
-def setup(app: _App) -> None:
-    """Liga o ajuste das docstrings antes do napoleon (prioridade 500)."""
+def setup(app: Sphinx) -> None:
+    """Liga o ajuste das docstrings antes do napoleon (prioridade 500) e as otimizações de build."""
     app.connect("autodoc-process-docstring", _docstring, priority=400)
+    _otimizacoes_sphinx.ativar(app)

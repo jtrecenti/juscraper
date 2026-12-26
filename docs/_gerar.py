@@ -14,6 +14,7 @@ enquanto ele não tiver nome em :data:`NOMES` e exemplo (notebook ou página pr�
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import inspect
 import json
@@ -223,22 +224,25 @@ def diagrama(raspador: Raspador, prefixo_referencia: str) -> str:
 
     Cada método é clicável e leva à sua entrada na referência.
     """
+    por_tipo: dict[str, list[tuple[str, str]]] = {}
+    for metodo in raspador.metodos:
+        rotulo, tipo = METODOS.get(metodo, (metodo, "busca"))
+        por_tipo.setdefault(tipo, []).append((metodo, rotulo))
+
     linhas = [
         "flowchart LR",
         f'  S(["jus.scraper(&quot;{raspador.sigla}&quot;)"])',
     ]
     cliques = []
-    usados = [tipo for tipo in TIPOS if any(METODOS.get(m, ("", "busca"))[1] == tipo for m in raspador.metodos)]
-    for tipo in usados:
-        info = TIPOS[tipo]
+    for tipo, info in TIPOS.items():
+        metodos_do_tipo = por_tipo.get(tipo)
+        if not metodos_do_tipo:
+            continue
         linhas.append(f'  subgraph G_{tipo}["{info.titulo}"]')
         # Os métodos não se ligam entre si: no mesmo nível, LR os empilha (TB os poria lado a lado,
         # e o diagrama largo encolheria até o texto ficar ilegível).
         linhas.append("    direction LR")
-        for metodo in raspador.metodos:
-            rotulo, tipo_metodo = METODOS.get(metodo, (metodo, "busca"))
-            if tipo_metodo != tipo:
-                continue
+        for metodo, rotulo in metodos_do_tipo:
             linhas.append(f'    M_{metodo}["<b>{metodo}</b><br/>{rotulo}"]')
             alvo = f"{prefixo_referencia}#{_ancora_metodo(raspador, metodo)}"
             cliques.append(f'  click M_{metodo} "{alvo}" "Abrir {metodo} na referência"')
@@ -277,6 +281,33 @@ def _figura(entrada: dict) -> list[str]:
         ":::",
         "",
     ]
+
+
+def _secao_prints(raspador: Raspador) -> list[str]:
+    """Seção de capturas do site para um raspador, vazia quando não há prints."""
+    todos_prints = _prints()
+    prints = [(m, todos_prints[(raspador.sigla, m)]) for m in raspador.metodos if (raspador.sigla, m) in todos_prints]
+    # Página do serviço, sem método correspondente.
+    prints += [(m, e) for (s, m), e in todos_prints.items() if s == raspador.sigla and m not in raspador.metodos]
+    if not prints:
+        return []
+    linhas = [
+        "## O site que o juscraper consulta",
+        "",
+        (
+            "Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. "
+            "A diferença é que o resultado já chega organizado numa tabela, pronto para analisar."
+        ),
+        "",
+    ]
+    for metodo, entrada in prints:
+        if metodo in raspador.metodos:
+            titulo = METODOS.get(metodo, (metodo, ""))[0]
+            linhas += [f"### `{metodo}`: {titulo}", ""]
+        else:
+            linhas += ["### Página do serviço", ""]
+        linhas += _figura(entrada)
+    return linhas
 
 
 def pagina_tribunal(raspador: Raspador) -> str:
@@ -318,29 +349,10 @@ def pagina_tribunal(raspador: Raspador) -> str:
         "",
         "| Método | O que faz |",
         "| --- | --- |",
+        *[f"| {{py:meth}}`{m} <{_ancora_metodo(r, m)}>` | {resumo(r.classe, m)} |" for m in r.metodos],
+        "",
+        *_secao_prints(r),
     ]
-    linhas += [f"| {{py:meth}}`{m} <{_ancora_metodo(r, m)}>` | {resumo(r.classe, m)} |" for m in r.metodos]
-    linhas.append("")
-
-    prints = [(m, _prints()[(r.sigla, m)]) for m in r.metodos if (r.sigla, m) in _prints()]
-    prints += [
-        (m, e) for (s, m), e in _prints().items() if s == r.sigla and m not in r.metodos
-    ]  # página do serviço, sem método
-    if prints:
-        linhas += [
-            "## O site que o juscraper consulta",
-            "",
-            (
-                "Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. "
-                "A diferença é que o resultado já chega organizado numa tabela, pronto para analisar."
-            ),
-            "",
-        ]
-        for metodo, entrada in prints:
-            titulo = METODOS.get(metodo, (metodo, ""))[0] if metodo in r.metodos else "Página do serviço"
-            linhas += [f"### `{metodo}`: {titulo}" if metodo in r.metodos else f"### {titulo}", ""]
-            linhas += _figura(entrada)
-
     exemplo = f"../{r.exemplo}.md" if r.sigla in PAGINA_PROPRIA else f"../{r.exemplo}.ipynb"
     linhas += [
         "## Para continuar",
@@ -518,24 +530,77 @@ def corpo_filtros() -> str:
     return texto
 
 
+CARIMBO = DOCS / "_gerado" / ".carimbo.json"
+ENTRADAS_FIXAS = (
+    DOCS / "_gerar.py",
+    DOCS / "_filtros.py",
+    DOCS / "_static" / "prints" / "manifesto.json",
+    RAIZ / "scripts" / "tabela_cobertura.py",
+    RAIZ / "tests" / "schemas" / "_registro.py",
+    RAIZ / "tests" / "_tooling.py",
+)
+
+
+def assinatura_entradas() -> str:
+    """Hash do caminho, da data e do tamanho de tudo que alimenta as páginas geradas, sem ler os arquivos."""
+    resumo_entradas = hashlib.sha256()
+    for caminho in (*ENTRADAS_FIXAS, *sorted((RAIZ / "src" / "juscraper").rglob("*.py"))):
+        st = caminho.stat()
+        resumo_entradas.update(f"{caminho.relative_to(RAIZ)}|{st.st_mtime_ns}|{st.st_size}\n".encode())
+    return resumo_entradas.hexdigest()
+
+
+def gerado_atualizado(assinatura: str) -> bool:
+    """Diz se o carimbo bate com as entradas e todos os arquivos gerados continuam no disco."""
+    if not CARIMBO.is_file():
+        return False
+    try:
+        dados = json.loads(CARIMBO.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    arquivos = dados.get("arquivos")
+    if dados.get("assinatura") != assinatura or not isinstance(arquivos, list) or not arquivos:
+        return False
+    return all((DOCS / rel).is_file() for rel in arquivos)
+
+
 def gerar_tudo() -> None:
-    """Grava todas as páginas geradas. Chamado pelo ``docs/conf.py`` antes de cada build."""
+    """Grava todas as páginas geradas. Chamado pelo ``docs/conf.py`` antes de cada build.
+
+    Em builds incrementais sem alteração nas entradas, pula o import de pandas,
+    pydantic e dos 36 raspadores; basta conferir o carimbo em ``docs/_gerado/.carimbo.json``.
+    """
+    assinatura = assinatura_entradas()
+    if gerado_atualizado(assinatura):
+        return
+    gerados: list[Path] = []
     indexados: set[type] = set()
     for r in raspadores():
-        _escrever(DOCS / "tribunais" / f"{r.sigla}.md", pagina_tribunal(r))
-        _escrever(DOCS / "reference" / f"{r.sigla}.md", pagina_referencia(r, indexados))
-    _escrever(DOCS / "reference" / "index.md", indice_referencia())
-    _escrever(DOCS / "reference" / "excecoes.md", pagina_excecoes())
-    _escrever(DOCS / "_gerado" / "filtros.md", corpo_filtros())
-    _escrever(DOCS / "_gerado" / "toctree-tribunais.md", toctree_tribunais())
+        for destino, texto in (
+            (DOCS / "tribunais" / f"{r.sigla}.md", pagina_tribunal(r)),
+            (DOCS / "reference" / f"{r.sigla}.md", pagina_referencia(r, indexados)),
+        ):
+            _escrever(destino, texto)
+            gerados.append(destino)
+    for destino, texto in (
+        (DOCS / "reference" / "index.md", indice_referencia()),
+        (DOCS / "reference" / "excecoes.md", pagina_excecoes()),
+        (DOCS / "_gerado" / "filtros.md", corpo_filtros()),
+        (DOCS / "_gerado" / "toctree-tribunais.md", toctree_tribunais()),
+    ):
+        _escrever(destino, texto)
+        gerados.append(destino)
+    payload = {"assinatura": assinatura, "arquivos": [p.relative_to(DOCS).as_posix() for p in gerados]}
+    _escrever(CARIMBO, json.dumps(payload, separators=(",", ":")))
 
 
 def toctree_tribunais() -> str:
     """Índice das páginas de tribunal, na ordem da tabela de cobertura, em dois grupos."""
+    todos = raspadores()
     partes = []
     for agregador, titulo in ((False, "Tribunais"), (True, "Agregadores")):
         # Caminho absoluto (com "/"): o {include} lê este arquivo de _gerado/, e um caminho relativo
         # seria resolvido a partir de lá.
-        nomes = [f"{r.exibicao} </tribunais/{r.sigla}>" for r in raspadores() if r.agregador is agregador]
+        nomes = [f"{r.exibicao} </tribunais/{r.sigla}>" for r in todos if r.agregador is agregador]
         partes += [":::{toctree}", f":caption: {titulo}", ":maxdepth: 1", "", *nomes, ":::", ""]
     return "\n".join(partes)

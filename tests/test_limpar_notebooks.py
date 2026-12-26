@@ -86,6 +86,23 @@ def test_juntar_streams_mantem_quebras_de_linha_e_avisos():
     ]
 
 
+def test_remove_widgets_orfaos_e_preserva_referenciados():
+    orfao = _notebook_executado()
+    orfao["metadata"] = {**METADATA_NOTEBOOK, "widgets": {"application/vnd.jupyter.widget-state+json": {"state": {}}}}
+    assert "widgets" not in limpar_notebooks.limpar_notebook(orfao)["metadata"]
+
+    referenciado = _notebook_executado()
+    referenciado["metadata"] = {
+        **METADATA_NOTEBOOK,
+        "widgets": {"application/vnd.jupyter.widget-state+json": {"state": {"id1": {}}}},
+    }
+    referenciado["cells"][1]["outputs"].append(
+        {"data": {"application/vnd.jupyter.widget-view+json": {"model_id": "id1"}}, "metadata": {},
+         "output_type": "display_data"}
+    )
+    assert "widgets" in limpar_notebooks.limpar_notebook(referenciado)["metadata"]
+
+
 def test_cr_no_fim_da_linha_nao_e_sobrescrita():
     saidas = [_stream("stdout", "linha windows\r\n")]
 
