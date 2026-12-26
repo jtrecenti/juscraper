@@ -19,7 +19,7 @@ import pandas as pd
 from juscraper.common.celula import celula_vazia
 from juscraper.common.cnj import cnj_formatado, numero_de_processo_valido
 from juscraper.common.texto import chave_de_comparacao
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError, causa_original
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_NAO_ENCONTRADO,
@@ -28,6 +28,7 @@ from juscraper.core.failures import (
     descrever_erro,
     falha_de_processo,
     linha_com_colunas,
+    motivo_falha_ou_inesperada,
 )
 from juscraper.core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
 from juscraper.schemas.consulta import InputVinculos, OutputVinculos
@@ -293,6 +294,27 @@ def coletar_nos_graus(inp: InputVinculos, coletar: Callable[[InputVinculos, str]
             f"A pasta de retomada {inp.retomada} guarda outra coleta. O vinculos usa as subpastas 'cpopg' e 'cposg'; "
             "use outra pasta. Nada foi apagado."
         )
+    motivos: dict[str, str] = {}
+    try:
+        return _nos_graus(inp, coletar, motivos)
+    except ColetaParcialError as erro:
+        vars(erro)[_MOTIVOS_DOS_GRAUS] = motivos
+        raise
+
+
+_MOTIVOS_DOS_GRAUS = "_motivos_dos_graus"
+
+
+def motivos_dos_graus_parados(erro: ColetaParcialError) -> dict[str, str]:
+    """O motivo de cada grau que parou no :func:`coletar_nos_graus` que levantou ``erro``; vazio no erro de outro."""
+    motivos: dict[str, str] = vars(erro).get(_MOTIVOS_DOS_GRAUS, {})
+    return motivos
+
+
+def _nos_graus(
+    inp: InputVinculos, coletar: Callable[[InputVinculos, str], pd.DataFrame], motivos: dict[str, str]
+) -> pd.DataFrame:
+    """O laço de :func:`coletar_nos_graus`, que põe em ``motivos`` o motivo de cada grau que parou."""
     tabelas: dict[str, pd.DataFrame] = {}
     parciais = []
     # O 2º grau antes: no TRF1 só ele exige o extra ``tls``, e a falta dele aparece no primeiro pedido.
@@ -301,9 +323,11 @@ def coletar_nos_graus(inp: InputVinculos, coletar: Callable[[InputVinculos, str]
         try:
             tabelas[grau] = coletar(inp.model_copy(update={"retomada": pasta}), grau)
         except ColetaParcialError as erro:
+            motivos[grau] = motivo_falha_ou_inesperada(causa_original(erro))
             tabelas[grau] = erro.resultado
             parciais.append(erro)
         except Exception as exc:
+            motivos[grau] = motivo_falha_ou_inesperada(exc)
             levantar_coleta_parcial(
                 lambda lidas: _por_numero(lidas, inp.processos), list(tabelas.values()), exc,
                 partial(_grau_que_parou, grau, exc),

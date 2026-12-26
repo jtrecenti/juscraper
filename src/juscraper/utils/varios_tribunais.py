@@ -3,7 +3,7 @@
 A classe de cada sigla e as siglas de ``"todos"`` vêm do :class:`Registro` que a fachada passa: a
 orquestração não conhece o registro dos raspadores, que mora na fachada. O laço de um tribunal por vez
 (:func:`um_tribunal_por_vez`), a leitura do parcial e o ``ColetaParcialError`` do fim servem também a
-``jus.cpopg`` e ``jus.cposg`` (:mod:`juscraper.utils.processos_em_varios`).
+``jus.cpopg``, ``jus.cposg`` e ``jus.vinculos`` (:mod:`juscraper.utils.processos_em_varios`).
 """
 from __future__ import annotations
 
