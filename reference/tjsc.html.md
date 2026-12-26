@@ -48,9 +48,18 @@ repete sozinho nessa queda (#440); o perfil liga a nova tentativa.
 
 Busca jurisprudência no TJSC.
 
+O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
+entre um pedido e outro: uma página pode repetir uma decisão de outra e
+deixar de fora uma terceira. A busca inteira (`paginas=None`) tira as
+repetidas e, se faltam decisões para o total, pede todas as páginas de
+novo, até quatro vezes. Numa busca grande isso custa muitos pedidos:
+divida-a por `data_julgamento_*`, e só o período com falta se repete.
+Com `paginas`, a tabela sai como o portal a entrega; para achar as
+repetidas, compare `id_jurisprudencia`.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de `buscar_em`.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjsc) de `InputCJSGTJSC`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
@@ -62,7 +71,8 @@ Busca jurisprudência no TJSC.
         tentativas do perfil `"cjsg"` (ajustável com `politica=`).
 * **Avisos:**
   * **\`\`UserWarning\`\`** – Registro sem número de processo (nem link nem texto
-  * **\`\`<numero>/TJSC\`\`), que sai com \`\`processo\`\` vazio.**
+  * **\`\`<numero>/TJSC\`\`), que sai com \`\`processo\`\` vazio; ou a busca**
+  * **inteira que, depois de repassar as páginas, ainda não soma o total.**
 * **Retorna:**
   Uma linha por decisão. O item só com a `decisao` a repete em
   : `ementa`, e `classe` sai sem o código do portal (`ApCiv -
@@ -280,7 +290,7 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com `segundo_grau` nem `turmas_recursais`. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f2d2cda8c20>
+  - **func** = <function \_sem_item_vazio at 0x7fd994e9cc20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *property* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*

@@ -21,11 +21,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 12)
+(200, 12)
 ```
 
 ```myst-ansi
-Baixando páginas TJSC: 100%|██████████| 2/2 [00:01<00:00,  1.60it/s]
+Baixando páginas TJSC: 100%|██████████| 2/2 [00:02<00:00,  1.25s/it]
 ```
 
 ## Colunas disponíveis
@@ -39,7 +39,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 12)
+(100, 12)
 ```
 
 ## Ver uma ementa
@@ -50,9 +50,7 @@ if 'ementa' in df.columns and len(df) > 0:
 ```
 
 ```myst-ansi
-DIREITO CIVIL E DO CONSUMIDOR. APELAÇÃO. AÇÃO DECLARATÓRIA E CONDENATÓRIA. ALEGADA FALHA NA PRESTAÇÃO DE SERVIÇO EDUCACIONAL. AUSÊNCIA DE COMPROVAÇÃO DE BLOQUEIO INDEVIDO E DE PREJUÍZO EXTRAPATRIMONIAL. HONORÁRIOS RECURSAIS FIXADOS. RECURSO CONHECIDO E NÃO PROVIDO.
-I. CASO EM EXAME
-1. Apelação inter
+DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APELAÇÃO CÍVEL. AÇÃO DECLARATÓRIA DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA CUMULADA COM REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. SEGURO NÃO CONTRATADO. DESCONTOS INDEVIDOS EM CONTA BANCÁRIA. RESPONSABILIDADE SOLIDÁRIA DA INSTITUIÇÃO FINANCEIRA. AUSÊN
 ```
 
 ## Filtros
@@ -71,11 +69,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 12)
-```
-
-```myst-ansi
-ConnectionError em POST https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php?acao=jurisprudencia@jurisprudencia/listar_resultados (tentativa 1/3). Aguardando 2.00s.
+(100, 12)
 ```
 
 ### Filtro por data de julgamento
@@ -96,6 +90,6 @@ df_datas[['processo', 'orgao_julgador', 'data_julgamento']].head(3)
 ```
 
 ```myst-ansi
-(10, 12)
+(100, 12)
 2025-03-13 2025-03-13
 ```
