@@ -83,7 +83,7 @@ def _obter_credencial(timeout: float, navegador: str | None, sessao: SessaoDoNav
         pagina.on("Network.loadingFinished", captura.ao_terminar_carregamento)
         pagina.on("Network.loadingFailed", captura.ao_falhar_carregamento)
         inicio = time.monotonic()
-        _navegar(pagina, _timeout_de_navegacao(inicio + timeout, inicio), TimeoutCDP)
+        _navegar(pagina, _timeout_de_navegacao(inicio + timeout, inicio), TimeoutCDP, sessao.cancelar)
         return _esperar_credencial(pagina, captura, timeout, sessao.cancelar)
 
 
@@ -145,22 +145,23 @@ class _Captura:
             self._respostas_aguardando_corpo.add(request_id)
 
     def ao_terminar_carregamento(self, params: dict[str, Any]) -> None:
-        request_id = params.get("requestId")
-        if not isinstance(request_id, str):
-            return
-        self._posts_em_curso.discard(request_id)
-        self._reqs_pdpj.discard(request_id)
-        if request_id in self._respostas_aguardando_corpo:
+        request_id = self._encerrar_requisicao(params)
+        if request_id is not None and request_id in self._respostas_aguardando_corpo:
             self._respostas_aguardando_corpo.discard(request_id)
             self._respostas_prontas.append(request_id)
 
     def ao_falhar_carregamento(self, params: dict[str, Any]) -> None:
+        request_id = self._encerrar_requisicao(params)
+        if request_id is not None:
+            self._respostas_aguardando_corpo.discard(request_id)
+
+    def _encerrar_requisicao(self, params: dict[str, Any]) -> str | None:
         request_id = params.get("requestId")
         if not isinstance(request_id, str):
-            return
+            return None
         self._posts_em_curso.discard(request_id)
         self._reqs_pdpj.discard(request_id)
-        self._respostas_aguardando_corpo.discard(request_id)
+        return request_id
 
     def processar(self) -> None:
         while self._respostas_prontas:
@@ -213,7 +214,12 @@ def _corpo_json(pagina: PaginaCDP, request_id: str) -> dict[str, Any]:
     return dados if isinstance(dados, dict) else {}
 
 
-def _navegar(pagina: PaginaCDP, timeout: float, tolerado: type[ErroCDP]) -> None:
+def _navegar(
+    pagina: PaginaCDP,
+    timeout: float,
+    tolerado: type[ErroCDP],
+    cancelar: threading.Event | None = None,
+) -> None:
     """Abre a consulta do portal, tolerando só os erros da classe ``tolerado``.
 
     Na abertura, ``tolerado`` é :class:`TimeoutCDP`, para que falha de rede suba
@@ -223,7 +229,7 @@ def _navegar(pagina: PaginaCDP, timeout: float, tolerado: type[ErroCDP]) -> None
     try:
         pagina.navegar(PORTAL_CONSULTA, timeout=timeout)
     except JanelaFechadaCDP as exc:
-        raise RuntimeError(_JANELA_FECHADA) from exc
+        _levantar_fechamento(cancelar, exc)
     except tolerado as exc:
         # So a classe: uma mensagem de erro do navegador pode trazer a URL de
         # destino, que depois do SSO leva o ``code`` de autorizacao no fragmento.
@@ -242,6 +248,7 @@ class _Espera:
     pagina: PaginaCDP
     captura: _Captura
     prazo: float
+    cancelar: threading.Event | None = None
     saiu_do_portal: bool = False
     voltou_em: float | None = None
     recarregou: bool = False
@@ -275,7 +282,7 @@ class _Espera:
             self.voltou_em = agora
         if agora - self.voltou_em >= ESPERA_ANTES_DO_RELOAD:
             self.recarregou = True
-            _navegar(self.pagina, _timeout_de_navegacao(self.prazo, agora), ErroCDP)
+            _navegar(self.pagina, _timeout_de_navegacao(self.prazo, agora), ErroCDP, self.cancelar)
 
 
 def _conferir_janela(pagina: PaginaCDP, cancelar: threading.Event | None) -> None:
@@ -304,7 +311,7 @@ def _esperar_credencial(
     timeout: float,
     cancelar: threading.Event | None,
 ) -> CredencialPdpj:
-    espera = _Espera(pagina, captura, time.monotonic() + timeout)
+    espera = _Espera(pagina, captura, time.monotonic() + timeout, cancelar)
     while time.monotonic() < espera.prazo:
         _conferir_janela(pagina, cancelar)
         pagina.despachar_eventos()

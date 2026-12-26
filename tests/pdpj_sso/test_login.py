@@ -802,15 +802,7 @@ def test_resposta_de_token_sem_refresh_vence_o_bearer():
     pagina = _PaginaFalsa([], {}, corpos={"t1": json.dumps({"access_token": acesso}).encode()})
     captura = _Captura(cast(Any, pagina))
     captura.ao_requisitar(_ev_requisicao("r1", _API, bearer=token(sub="do-portal"))[1])
-    for metodo, params in _sequencia_token("t1"):
-        getattr(
-            captura,
-            {
-                "Network.requestWillBeSent": "ao_requisitar",
-                "Network.responseReceived": "ao_responder",
-                "Network.loadingFinished": "ao_terminar_carregamento",
-            }[metodo],
-        )(params)
+    _entregar_a_captura(captura, _sequencia_token("t1"))
 
     captura.processar()
 
@@ -935,15 +927,7 @@ def test_eventos_malformados_sao_ignorados():
 def test_resposta_de_token_sem_access_texto_e_ignorada(access):
     pagina = _PaginaFalsa([], {}, corpos={"t1": json.dumps({"access_token": access, "refresh_token": "r"}).encode()})
     captura = _Captura(cast(Any, pagina))
-    for metodo, params in _sequencia_token("t1"):
-        getattr(
-            captura,
-            {
-                "Network.requestWillBeSent": "ao_requisitar",
-                "Network.responseReceived": "ao_responder",
-                "Network.loadingFinished": "ao_terminar_carregamento",
-            }[metodo],
-        )(params)
+    _entregar_a_captura(captura, _sequencia_token("t1"))
     captura.processar()
     assert captura.resultado() is None
 

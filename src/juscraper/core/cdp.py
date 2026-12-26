@@ -18,7 +18,6 @@ from collections import defaultdict, deque
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager, suppress
 from pathlib import Path
-from types import TracebackType
 from typing import Any, Self
 
 import requests
@@ -179,7 +178,10 @@ class PaginaCDP:
         if "loaderId" not in resultado:
             self._url = url
             return
-        if any(metodo == "Page.domContentEventFired" for metodo, _ in list(self._fila_eventos)[eventos_antes:]):
+        if any(
+            metodo == "Page.domContentEventFired"
+            for metodo, _ in itertools.islice(self._fila_eventos, eventos_antes, None)
+        ):
             return
         self._esperar_dom_content_loaded(prazo, timeout)
 
@@ -218,25 +220,17 @@ class PaginaCDP:
                 self._registrar_evento(msg)
                 if self._fechada:
                     raise JanelaFechadaCDP("A aba foi desconectada.")
-            if self._fila_eventos and not self._fechada:
+            if self._fila_eventos:
                 self._drenar_imediatas()
         self.despachar_eventos()
+        if self._fechada:
+            raise JanelaFechadaCDP("A aba foi desconectada.")
 
     def fechar(self) -> None:
         """Fecha a conexão WebSocket com a aba."""
         self._fechada = True
         with suppress(ConnectionClosed, OSError):
             self._ws.close()
-
-    def __enter__(self) -> Self:
-        """Devolve a própria página."""
-        return self
-
-    def __exit__(
-        self, tipo: type[BaseException] | None, erro: BaseException | None, rastro: TracebackType | None
-    ) -> None:
-        """Fecha a conexão WebSocket."""
-        self.fechar()
 
     def _esperar_dom_content_loaded(self, prazo: float, timeout: float) -> None:
         while time.monotonic() < prazo:
@@ -252,7 +246,7 @@ class PaginaCDP:
 
     def _drenar_imediatas(self) -> None:
         while not self._fechada:
-            msg = self._ler_mensagem_sem_espera()
+            msg = self._receber_json(0)
             if msg is None:
                 return
             self._registrar_evento(msg)
@@ -262,9 +256,6 @@ class PaginaCDP:
         if restante <= 0:
             return None
         return self._receber_json(restante)
-
-    def _ler_mensagem_sem_espera(self) -> dict[str, Any] | None:
-        return self._receber_json(0)
 
     def _receber_json(self, timeout: float) -> dict[str, Any] | None:
         try:
@@ -354,30 +345,22 @@ def _primeiro_alvo_de_pagina(alvos: list[Any]) -> tuple[str, str] | None:
     return None
 
 
-def _criar_alvo_de_pagina(http: requests.Session, base: str, timeout: float) -> tuple[str, str] | None:
+def _pedir_json_cdp(http: requests.Session, metodo: str, url: str, timeout: float) -> object:
     try:
-        resp = http.put(f"{base}/json/new?about:blank", timeout=max(timeout, 0.1))
+        resp = http.request(metodo, url, timeout=max(timeout, 0.1))
     except (requests.ConnectionError, requests.Timeout):
         return None
-    if not resp.ok:
-        return None
-    return _extrair_ws_e_url(corpo_json(resp))
+    return corpo_json(resp) if resp.ok else None
 
 
 def _consultar_alvo_de_pagina(http: requests.Session, base: str, timeout: float) -> tuple[str, str] | None:
-    try:
-        resp = http.get(f"{base}/json/list", timeout=max(timeout, 0.1))
-    except (requests.ConnectionError, requests.Timeout):
-        return None
-    if not resp.ok:
-        return None
-    alvos = corpo_json(resp)
+    alvos = _pedir_json_cdp(http, "GET", f"{base}/json/list", timeout)
     if not isinstance(alvos, list):
         return None
     encontrado = _primeiro_alvo_de_pagina(alvos)
     if encontrado is not None:
         return encontrado
-    return _criar_alvo_de_pagina(http, base, timeout)
+    return _extrair_ws_e_url(_pedir_json_cdp(http, "PUT", f"{base}/json/new?about:blank", timeout))
 
 
 def _descobrir_pagina(
