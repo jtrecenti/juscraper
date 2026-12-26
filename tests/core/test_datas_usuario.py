@@ -27,7 +27,7 @@ from collections import defaultdict
 
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
-    arvores_do_pacote,
+    arvores_do_pacote_com,
     e_formato_br,
     nome_chamado,
     nos_com_escopo,
@@ -106,7 +106,16 @@ def _violacoes(arvores: dict[str, ast.Module], a_mao: set[tuple[str, str]] | Non
 
 def test_data_do_usuario_so_pelos_helpers():
     a_mao: set[tuple[str, str]] = set()
-    violacoes = _violacoes(arvores_do_pacote(), a_mao)
+    pistas = (
+        "strptime",
+        "fromisoformat",
+        "strftime",
+        "10",  # a fatia [8:10] da data reescrita à mão, com ou sem espaços
+        "coerce_brazilian_date",
+        "validate_intervalo_datas",
+        *CONVERSORES_DA_DATA_DO_USUARIO,
+    )
+    violacoes = _violacoes(arvores_do_pacote_com(*pistas, prefixos=_AREAS), a_mao)
     assert violacoes == [], (
         "Data do usuário convertida ou validada fora dos helpers de juscraper.common.datas:\n" + "\n".join(violacoes)
     )

@@ -22,7 +22,7 @@ from juscraper.core.tabelas import coerce_br_date_columns
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
     argumento_nomeado,
-    arvores_do_pacote,
+    arvores_do_pacote_com,
     e_formato_br,
     nome_chamado,
     nos_com_escopo,
@@ -159,7 +159,7 @@ def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]
 def test_data_br_do_portal_so_por_ler_data_br():
     soltas = [
         (caminho, escopo, no.lineno)
-        for caminho, arvore in arvores_do_pacote().items()
+        for caminho, arvore in arvores_do_pacote_com("%d/%m/%Y", "FORMATO_DATA_BR", "dayfirst").items()
         for escopo, no, _ in nos_com_escopo(arvore)
         if _le_data_br_solta(no)
     ]
@@ -204,7 +204,7 @@ def test_data_do_usuario_so_por_ler_data_usuario():
     """A data do usuário vira ``date`` por ``ler_data_usuario`` (``common/datas.py``), não pelo leitor do portal."""
     violacoes = [
         f"src/juscraper/{caminho}:{no.lineno} em {escopo}"
-        for caminho, arvore in arvores_do_pacote().items()
+        for caminho, arvore in arvores_do_pacote_com("ler_data_br").items()
         for escopo, no, _ in nos_com_escopo(arvore)
         if _le_entrada_pelo_leitor_do_portal(no)
     ]

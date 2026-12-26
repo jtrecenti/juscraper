@@ -27,7 +27,14 @@ import ast
 from typing import TypeGuard
 
 from juscraper.core.http import HTTPScraper
-from tests._ast_do_pacote import achados_no_pacote, fora_das_excecoes, nos_com_escopo, nos_da_arvore
+from tests._ast_do_pacote import (
+    achados_no_pacote,
+    arvore_do_pacote,
+    fora_das_excecoes,
+    nos_com_escopo,
+    nos_da_arvore,
+    textos_do_pacote,
+)
 from tests._helpers import excecoes_do_pacote
 
 ONDE_SE_MONTA = {"__init__", "_configure_session"}
@@ -82,7 +89,7 @@ def _linhas_que_mudam(arvore: ast.Module) -> list[int]:
 
 def test_headers_da_sessao_so_ao_cria_la():
     """O header de um endpoint vai no pedido (``headers=``); a sessão do raspador fica com os de quando foi criada."""
-    reprovados = fora_das_excecoes(achados_no_pacote(_linhas_que_mudam), EXCECOES)
+    reprovados = fora_das_excecoes(achados_no_pacote(_linhas_que_mudam, pistas=("headers",)), EXCECOES)
     assert not reprovados, (
         f"Headers da sessão do raspador mudados no meio da vida dele, ou exceção que não vale mais: {reprovados}. "
         "Declare o header do perfil em headers_por_perfil, ou mande o daquele pedido em headers=; "
@@ -150,7 +157,11 @@ def _linhas_com_accept_encoding(arvore: ast.Module) -> list[int]:
 
 def test_headers_sem_accept_encoding():
     """Nenhum conjunto de headers do pacote declara ``Accept-Encoding``: fica o padrão do ``requests``."""
-    reprovados = achados_no_pacote(_linhas_com_accept_encoding)
+    reprovados = {
+        rel: linhas
+        for rel, texto in textos_do_pacote().items()
+        if "accept-encoding" in texto.lower() and (linhas := _linhas_com_accept_encoding(arvore_do_pacote(rel)))
+    }
     assert not reprovados, (
         f"Accept-Encoding declarado à mão: {reprovados}. Tire a chave e deixe o padrão do requests, que só "
         "oferece br e zstd com a biblioteca que os descomprime instalada, e o urllib3 entrega cru o corpo cuja "
@@ -206,7 +217,9 @@ def test_sessao_so_por_nova_sessao():
 
     O ``requests.post`` avulso também conta: ele cria uma sessão sem o gancho.
     """
-    reprovados = fora_das_excecoes(achados_no_pacote(_linhas_que_criam_sessao), SESSOES_CRIADAS)
+    reprovados = fora_das_excecoes(
+        achados_no_pacote(_linhas_que_criam_sessao, pistas=("requests",)), SESSOES_CRIADAS
+    )
     assert not reprovados, (
         f"Sessão do requests criada fora de core/sessao.py::nova_sessao: {reprovados}. Use nova_sessao(), que põe o "
         "gancho conferir_compressao (a compressão que o urllib3 não descomprime vira erro, e não corpo cru); "

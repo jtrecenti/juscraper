@@ -234,7 +234,7 @@ def _pedidos_sem_prazo(arvore: ast.Module) -> list[int]:
 
 def test_pedidos_do_pacote_com_prazo():
     """O pacote não pede em streaming nem pela sessão sem ``timeout=``: todo pedido tem o prazo total inteiro."""
-    reprovados = achados_no_pacote(_pedidos_sem_prazo)
+    reprovados = achados_no_pacote(_pedidos_sem_prazo, pistas=("stream", "session", "sessao", "sess"))
     assert not reprovados, (
         "Pedido sem o prazo total: passe timeout= e leia o corpo sem stream=True "
         f"(com stream=True o corpo seria lido fora do prazo da SessaoComPrazo): {reprovados}"

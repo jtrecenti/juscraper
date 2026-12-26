@@ -9,7 +9,7 @@ import pytest
 
 from juscraper.core.thread_interrompivel import ThreadDedicada, rodar_em_thread_interrompivel
 from tests import _ctrl_c
-from tests._ast_do_pacote import arvores_do_pacote, importa_modulo, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote_com, importa_modulo, nos_da_arvore
 from tests._ctrl_c import ctrl_c_na_espera
 
 
@@ -171,7 +171,10 @@ def _ofensas(rel: str, arvore: ast.AST) -> list[str]:
 
 def test_thread_em_src_so_pelo_helper():
     """Gate: toda thread de ``src/`` nasce e e esperada em ``rodar_em_thread_interrompivel``."""
-    ofensas = [o for rel, arvore in arvores_do_pacote().items() if rel != _HELPER for o in _ofensas(rel, arvore)]
+    pistas = ("_thread", "concurrent", "multiprocessing", "threading", "to_thread", "run_in_executor")
+    ofensas = [
+        o for rel, arvore in arvores_do_pacote_com(*pistas).items() if rel != _HELPER for o in _ofensas(rel, arvore)
+    ]
 
     assert not ofensas, (
         "Rode o trabalho em thread por rodar_em_thread_interrompivel "

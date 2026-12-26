@@ -29,7 +29,7 @@ from collections import Counter
 
 from tests._ast_do_pacote import (
     arvore_do_teste,
-    arvores_do_pacote,
+    arvores_do_pacote_com,
     nome_chamado,
     nome_de,
     nos_da_arvore,
@@ -70,7 +70,7 @@ def _esperas(arvore: ast.Module) -> int:
 
 def test_pausa_entre_pedidos_passa_pelo_intervalo():
     """Fora de ``core/intervalo.py`` e de ``OUTRAS_ESPERAS``, nenhum ``time.sleep``; nelas, o número listado."""
-    achadas = Counter({rel: n for rel, arvore in arvores_do_pacote().items() if (n := _esperas(arvore))})
+    achadas = Counter({rel: n for rel, arvore in arvores_do_pacote_com("sleep").items() if (n := _esperas(arvore))})
     achadas.pop(INTERVALO, None)
     esperadas = Counter({rel: n for rel, (n, _motivo) in OUTRAS_ESPERAS.items()})
     novas = {rel: n for rel, n in achadas.items() if n != esperadas.get(rel)}
@@ -134,7 +134,7 @@ def test_intervalo_da_instancia_so_no_httpscraper():
     """``_intervalo`` só em ``core/http.py``; ``_intervalo...`` de outro objeto em nenhum lugar."""
     achados = {
         rel: linhas
-        for rel, arvore in arvores_do_pacote().items()
+        for rel, arvore in arvores_do_pacote_com("_intervalo").items()
         if (linhas := _intervalos_fora_do_lugar(arvore, dono=rel == DONO_DO_INTERVALO))
     }
     assert not achados, (
@@ -174,7 +174,9 @@ def _intervalos_guardados(arvore: ast.Module) -> set[str]:
 def test_cada_intervalo_guardado_tem_um_papel_proprio():
     """Todo intervalo guardado num objeto está em ``INTERVALOS_GUARDADOS``, e a lista não tem sobra."""
     achados = {
-        (rel, nome) for rel, arvore in arvores_do_pacote().items() for nome in _intervalos_guardados(arvore)
+        (rel, nome)
+        for rel, arvore in arvores_do_pacote_com("IntervaloEntrePedidos").items()
+        for nome in _intervalos_guardados(arvore)
     }
     novos = sorted(achados - INTERVALOS_GUARDADOS.keys())
     assert not novos, (

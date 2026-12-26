@@ -10,7 +10,7 @@ from juscraper.core.failures import EntradaInvalidaError
 from juscraper.courts._esaj.acordao import codigo_da_linha
 from juscraper.courts.tse.download import normalizar_codigo_decisao
 from juscraper.utils.lote import rotulo_da_linha
-from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
+from tests._ast_do_pacote import arvore_do_pacote, arvores_do_pacote_com, nome_de, nos_da_arvore
 from tests.core._celula import CELULAS
 
 Linha = namedtuple("Linha", ["codigo"])
@@ -63,7 +63,7 @@ def test_celula_se_le_so_por_core_celula():
     """
     achados = [
         f"{rel}:{no.lineno}"
-        for rel, arvore in arvores_do_pacote().items()
+        for rel, arvore in arvores_do_pacote_com(*LEITURA_DE_ESCALAR, "is_integer").items()
         if rel not in LEITURAS_DE_CELULA_LIBERADAS
         for no in nos_da_arvore(arvore)
         if _le_celula_a_mao(no)
@@ -75,7 +75,7 @@ def test_liberadas_ainda_leem_valor_solto():
     """O módulo liberado que deixou de ler valor solto sai da lista, para ela não esconder o próximo."""
     sem_uso = [
         rel for rel in LEITURAS_DE_CELULA_LIBERADAS
-        if not any(_le_celula_a_mao(no) for no in nos_da_arvore(arvores_do_pacote()[rel]))
+        if not any(_le_celula_a_mao(no) for no in nos_da_arvore(arvore_do_pacote(rel)))
     ]
     assert sem_uso == []
 

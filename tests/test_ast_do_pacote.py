@@ -6,6 +6,7 @@ outro gate já fez.
 """
 
 import ast
+import re
 from typing import TypeGuard
 
 import pytest
@@ -51,11 +52,14 @@ def _parse_por_conta_propria(arvore: ast.Module) -> list[int]:
     return sorted(lado_a_lado | {no.lineno for no in ast.walk(arvore) if _analisa_leitura(no)})
 
 
+_CHAMADA_PARSE = re.compile(r"\bparse\s*\(")
+
+
 def test_gates_dos_testes_analisam_por_arvore_do_teste():
     por_arquivo = {
         rel: linhas
         for rel, texto in textos_dos_testes().items()
-        if "parse(" in texto and (linhas := _parse_por_conta_propria(arvore_do_teste(rel)))
+        if _CHAMADA_PARSE.search(texto) and (linhas := _parse_por_conta_propria(arvore_do_teste(rel)))
     }
     achados = [
         f"{rel}:{linha}"

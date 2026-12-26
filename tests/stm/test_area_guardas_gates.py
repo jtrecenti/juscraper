@@ -7,7 +7,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Iterator
 
-from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote_com, nos_com_escopo, nos_da_arvore
 
 _PACOTE_STM = "courts/stm/"
 
@@ -22,10 +22,9 @@ _QUEM_PEDE = {
 
 
 def _modulos_do_stm() -> Iterator[tuple[str, ast.Module]]:
-    """``(nome do arquivo, árvore)`` de cada módulo de ``courts/stm/``, das árvores já lidas do pacote."""
-    for rel, arvore in arvores_do_pacote().items():
-        if rel.startswith(_PACOTE_STM):
-            yield rel.removeprefix(_PACOTE_STM), arvore
+    """``(nome do arquivo, árvore)`` de cada módulo de ``courts/stm/``."""
+    for rel, arvore in arvores_do_pacote_com(prefixos=(_PACOTE_STM,)).items():
+        yield rel.removeprefix(_PACOTE_STM), arvore
 
 
 _VERBOS = {"request", "get", "post", "put", "head"}

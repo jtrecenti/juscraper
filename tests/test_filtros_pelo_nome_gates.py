@@ -204,7 +204,7 @@ def copias_da_regra_de_datas(arvore: ast.Module) -> list[int]:
 
 
 def test_nenhum_resolvedor_de_nome_fora_do_comum():
-    achados = achados_nos_raspadores(resolvedores)
+    achados = achados_nos_raspadores(resolvedores, pistas=tuple(_RESOLVEDOR))
     fora = [
         (caminho, linha, escopo, nome)
         for caminho, lista in achados.items()
@@ -218,13 +218,13 @@ def test_nenhum_resolvedor_de_nome_fora_do_comum():
 
 
 def test_permitidos_ainda_valem():
-    achados = achados_nos_raspadores(resolvedores)
+    achados = achados_nos_raspadores(resolvedores, pistas=tuple(_RESOLVEDOR))
     usados = {(caminho, escopo) for caminho, lista in achados.items() for _, escopo, _ in lista}
     assert set(PERMITIDOS) <= usados, f"Exceções sem uso, a retirar: {set(PERMITIDOS) - usados}"
 
 
 def test_regra_de_uma_data_so_so_no_mixin():
-    achados = achados_nos_raspadores(copias_da_regra_de_datas)
+    achados = achados_nos_raspadores(copias_da_regra_de_datas, pistas=("data_julgamento_",))
     assert not achados, (
         "O portal com um intervalo de datas só herda juscraper.schemas.UmaDataSoMixin, sem cópia da regra: "
         f"{achados}"

@@ -41,7 +41,7 @@ import pytest
 
 from tests._ast_do_pacote import (
     Funcao,
-    arvores_do_pacote,
+    arvores_do_pacote_com,
     nome_chamado,
     nome_qualificado,
     nos_com_escopo,
@@ -161,11 +161,7 @@ def violacoes(arvore: ast.Module, caminho: str) -> list[str]:
 
 def _do_pacote() -> dict[str, ast.Module]:
     """As árvores de ``courts/`` e ``aggregators/``, onde ficam os clients e os downloads."""
-    return {
-        caminho: arvore
-        for caminho, arvore in arvores_do_pacote().items()
-        if caminho.startswith(("courts/", "aggregators/"))
-    }
+    return arvores_do_pacote_com("inp", prefixos=("courts/", "aggregators/"))
 
 
 def test_client_e_download_nao_recusam_o_inp_validado():
