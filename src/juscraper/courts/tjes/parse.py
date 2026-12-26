@@ -13,6 +13,7 @@ from juscraper.core.tabelas import (
     coerce_iso_date_columns,
     colunas_na_ordem,
 )
+from juscraper.schemas.cjsg import instancia_do_orgao
 
 from .exceptions import DecisoesRepetidasWarning
 
@@ -41,9 +42,10 @@ _MAIN_FIELDS = [
 ]
 
 # Ordem das colunas: as principais primeiro, com o número antigo (logo depois de ``processo``,
-# o primeiro de ``_MAIN_FIELDS``), a hora da juntada e as datas dos cores legados.
+# o primeiro de ``_MAIN_FIELDS``), a instância (depois do órgão), a hora da juntada e as datas dos cores legados.
 _ORDEM_COLUNAS = [
-    "processo", "numero_antigo", *_MAIN_FIELDS[1:], "data_hora_juntada", "data_julgamento", "data_publicacao",
+    "processo", "numero_antigo", *_MAIN_FIELDS[1:4], "instancia", *_MAIN_FIELDS[4:],
+    "data_hora_juntada", "data_julgamento", "data_publicacao",
 ]
 
 _EXTRA_FIELDS = [
@@ -189,10 +191,12 @@ def _processo_do_legado(numero: object) -> dict[str, object]:
 
 
 def _colunas_do_core(core: str) -> dict[str, None]:
-    """As colunas das páginas do ``core``, sem ordem: as dos campos e, no ``legado``, ``numero_antigo``."""
+    """As colunas das páginas do ``core``, sem ordem: as dos campos e as que o parse monta."""
     colunas = dict.fromkeys(_campos_do_core(core).values())
     if core == "legado":
         colunas["numero_antigo"] = None
+    if core != CJPG_CORE:
+        colunas["instancia"] = None
     return colunas
 
 
@@ -223,6 +227,9 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
                 linha["processo"] = _cnj_sem_zeros_a_esquerda(linha["processo"])
             elif core == "legado":
                 linha |= _processo_do_legado(linha["processo"])
+            if core != CJPG_CORE:
+                # Os cores legados não têm ``jurisdicao``, e o nome do órgão deles diz a turma.
+                linha["instancia"] = instancia_do_orgao(linha.get("jurisdicao") or linha["orgao_julgador"])
             linhas.append(linha)
     df = pd.DataFrame(linhas, columns=list(colunas or _colunas_do_core(core_sem_pagina)))
     df = colunas_na_ordem(df, _ORDEM_COLUNAS)

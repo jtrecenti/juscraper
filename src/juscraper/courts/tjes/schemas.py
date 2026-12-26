@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import ClassVar, Literal, get_args
+from typing import ClassVar, Literal, Self, get_args
 
 from pydantic import Field, field_validator, model_validator
 
@@ -17,6 +17,7 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
+from ...schemas.cjsg import Instancia, InstanciasMixin
 
 # Opcoes do seletor "Ordenacao" do portal para cada core, capturadas em
 # 15/11/2026 de ``assets/ConsultasPublicas-*.js``. Fora delas, a API responde
@@ -59,7 +60,7 @@ OrdenacaoCJSG = Literal[
 ]
 OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"]
 
-# Filtro do schema -> campo do Solr em cada core. O filtro que o core nao tem
+# Filtro ou propriedade do schema -> campo do Solr em cada core. O filtro que o core nao tem
 # fica de fora: o Solr trata o parametro desconhecido como busca no texto, e o
 # schema o recusa. Os cores legados guardam o relator (e o
 # ``turma_recursal_legado``, a classe) em outro campo, como no
@@ -79,12 +80,18 @@ _CAMPOS_PJE = {
 }
 CAMPOS_POR_CORE: dict[str, dict[str, str]] = {
     "pje1g": _CAMPOS_PJE | {"comarca": "comarca"},
-    "pje2g": _CAMPOS_PJE | {"jurisdicao": "jurisdicao"},
-    "pje2g_mono": _CAMPOS_PJE | {"jurisdicao": "jurisdicao"},
+    "pje2g": _CAMPOS_PJE | {"jurisdicao_da_instancia": "jurisdicao"},
+    "pje2g_mono": _CAMPOS_PJE | {"jurisdicao_da_instancia": "jurisdicao"},
     "legado": {"relator": "nome_desembargador", "orgao_julgador": "orgao_julgador"},
     "turma_recursal_legado": {"relator": "nome_juiz", "orgao_julgador": "orgao_julgador", "classe": "classe_processo"},
 }
-_FILTROS_DO_CJSG = ("relator", "orgao_julgador", "classe", "assunto", "jurisdicao")
+Jurisdicao = Literal["Tribunal de Justiça", "Turma Recursal"]
+#: A ``jurisdicao`` dos cores do PJe que separa as instâncias: em 26/12/2026, as duas somavam os 254.696 acórdãos do
+#: ``pje2g`` e as 112.582 monocráticas do ``pje2g_mono``.
+JURISDICAO_DA_INSTANCIA: dict[Instancia, Jurisdicao] = {
+    "segundo_grau": "Tribunal de Justiça", "turma_recursal": "Turma Recursal",
+}
+_FILTROS_DO_CJSG = ("relator", "orgao_julgador", "classe", "assunto")
 
 
 def _lista(itens: tuple[str, ...]) -> str:
@@ -128,8 +135,8 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
         return valor.strip() or None if isinstance(valor, str) else valor
 
 
-class InputCJSGTJES(_InputFiltrosTJES):
-    """Filtros de :meth:`TJESScraper.cjsg`."""
+class InputCJSGTJES(_InputFiltrosTJES, InstanciasMixin):
+    """Filtros de :meth:`TJESScraper.cjsg`; ``segundo_grau`` e ``turmas_recursais`` são dos cores do PJe."""
 
     core: CoreCJSG = Field(
         default="pje2g",
@@ -142,7 +149,12 @@ class InputCJSGTJES(_InputFiltrosTJES):
     )
     # So no 2o grau: o core ``pje1g`` do ``cjpg`` nao tem o campo, e o valor
     # vira busca no texto (17/12/2026).
-    jurisdicao: str | None = None
+    jurisdicao: Jurisdicao | None = Field(
+        default=None,
+        exclude=True,
+        description="Deprecado, sai na 0.9.0: ``Tribunal de Justiça`` é ``turmas_recursais=False``, e ``Turma "
+        "Recursal``, ``segundo_grau=False``.",
+    )
     ordenacao: OrdenacaoCJSG | None = Field(
         default=None,
         description="Sem valor, por relevância. Por core, em ``asc`` ou ``desc``: "
@@ -175,13 +187,29 @@ class InputCJSGTJES(_InputFiltrosTJES):
         return self
 
     @model_validator(mode="after")
+    def _ler_jurisdicao(self) -> Self:
+        if "jurisdicao_da_instancia" not in CAMPOS_POR_CORE[self.core]:
+            self.recusar_junto_das_instancias(f"core={self.core!r}", "é a base antiga de uma instância só, sem")
+        elif self.jurisdicao is not None:
+            do_tribunal = self.jurisdicao == JURISDICAO_DA_INSTANCIA["segundo_grau"]
+            self.ler_nome_antigo("jurisdicao", self.jurisdicao, "turmas_recursais" if do_tribunal else "segundo_grau")
+            self.jurisdicao = None
+        return self
+
+    @property
+    def jurisdicao_da_instancia(self) -> Jurisdicao | None:
+        """O valor que a busca manda ao Solr; ``None`` busca nas duas."""
+        return JURISDICAO_DA_INSTANCIA[self.instancias[0]] if len(self.instancias) == 1 else None
+
+    @model_validator(mode="after")
     def _filtros_do_core(self) -> InputCJSGTJES:
         campos = CAMPOS_POR_CORE[self.core]
-        sem_campo = [filtro for filtro in _FILTROS_DO_CJSG if getattr(self, filtro) and filtro not in campos]
+        # A ``jurisdicao`` que os cores do PJe têm já virou a instância.
+        sem_campo = [f for f in (*_FILTROS_DO_CJSG, "jurisdicao") if getattr(self, f) and f not in campos]
         if sem_campo:
             raise ValueError(
                 f"{', '.join(sem_campo)} nao existe(m) no core {self.core!r}: o valor viraria busca no texto. "
-                f"Filtros do core: {', '.join(campos)}."
+                f"Filtros do core: {', '.join(f for f in _FILTROS_DO_CJSG if f in campos)}."
             )
         return self
 
@@ -207,6 +235,7 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
 class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
     """Colunas de :meth:`TJESScraper.cjsg`."""
 
+    instancia: Instancia | None = None
     # Só no core ``legado``: os números que a fonte junta ao CNJ com " | ".
     numero_antigo: str | None = None
 

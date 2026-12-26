@@ -1,7 +1,7 @@
 """Schemas pydantic do ``cjsg`` e do ``baixar_acordaos`` do TJGO."""
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
@@ -13,7 +13,7 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
-from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.cjsg import Instancia, InstanciasMixin, exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.types import _id_como_texto
 
@@ -36,33 +36,48 @@ ORGAOS_POR_INSTANCIA_E_AREA: dict[tuple[str, str], frozenset[str]] = {
     ("16", "2"): frozenset({"2", "3", "11", "39", "42", "44", "47", "60", "61", "63", "67"}),
 }
 
+_CODIGO_DA_INSTANCIA: dict[Instancia, str] = {"segundo_grau": "15", "turma_recursal": "151"}
 
-class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
+
+class InputCJSGTJGO(SearchBase, InstanciasMixin, DataPublicacaoMixin, RetomadaMixin):
     """Filtros de :meth:`TJGOScraper.cjsg`."""
 
     # O formulário filtra só pela data de publicação; ``data_julgamento_*`` cai no
     # ``extra="forbid"`` de SearchBase. As datas vão ao POST em ``DD/MM/AAAA``.
 
-    id_instancia: Annotated[Literal["0", "15", "151"], _CODIGO] = Field(
-        default="0",
-        description="Opção do seletor \"Instância\": ``0`` todas, ``15`` Tribunal, ``151`` Turma de "
-        "Uniformização e Turmas Recursais. O 1º grau não está no seletor.",
+    id_instancia: Annotated[Literal["0", "15", "151"] | None, _CODIGO] = Field(
+        default=None,
+        exclude=True,
+        description="Deprecado, sai na 0.9.0: ``15`` é ``turmas_recursais=False``, ``151``, ``segundo_grau=False``, e "
+        "``0``, o padrão.",
     )
     id_area: Annotated[Literal["0", "1", "2"], _CODIGO] = Field(
         default="0",
-        description="``0`` todas, ``1`` cível, ``2`` criminal. Com ``id_instancia=151``, só ``0``, como no formulário.",
+        description="``0`` todas, ``1`` cível, ``2`` criminal. Com ``segundo_grau=False``, só ``0``, como no "
+        "formulário.",
     )
     id_serventia_subtipo: Annotated[str, _CODIGO] = Field(
         default="0",
         description="Código do seletor \"Órgão\" (``14`` Câmaras Cíveis, ``20`` Câmaras Criminais, ``66`` Turmas "
         "Recursais); ``0``, todos. Só os que o formulário oferece para a instância e a área. O ``6`` (Turma "
-        "Recursal Cível e Criminal), que o formulário oferece, voltou vazio com ``id_instancia`` ``0`` e ``151`` "
-        "(23/12/2026).",
+        "Recursal Cível e Criminal), que o formulário oferece, voltou vazio (23/12/2026).",
     )
     numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
     tamanho_pagina: TamanhoPagina = Field(
         default=50, description="Itens por página (``qtdeItensPagina``), até 50, o máximo do formulário."
     )
+
+    @model_validator(mode="after")
+    def _ler_id_instancia(self) -> Self:
+        if self.id_instancia is not None:
+            desligar = {"0": None, "15": "turmas_recursais", "151": "segundo_grau"}[self.id_instancia]
+            self.ler_nome_antigo("id_instancia", self.id_instancia, desligar)
+        return self
+
+    @property
+    def codigo_da_instancia(self) -> str:
+        """O valor do seletor "Instância"; ``"0"``, o das duas, traz também o pouco do 1º grau que o portal tem."""
+        return "0" if len(self.instancias) > 1 else _CODIGO_DA_INSTANCIA[self.instancias[0]]
 
     @field_validator("id_serventia_subtipo")
     @classmethod
@@ -90,10 +105,10 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
             pesquisa=self.pesquisa,
             numero_processo=self.numero_processo,
         )
-        instancia, area, orgao = self.id_instancia, self.id_area, self.id_serventia_subtipo
+        instancia, area, orgao = self.codigo_da_instancia, self.id_area, self.id_serventia_subtipo
         if instancia == "151" and area != "0":
             raise ValueError(
-                f"id_area={area} não existe com id_instancia=151: o formulário do Projudi "
+                f"id_area={area} não existe com segundo_grau=False: o formulário do Projudi "
                 "só oferece a área 0 (todas) nas Turmas Recursais."
             )
         if orgao == "0":
@@ -107,7 +122,7 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
         if orgao not in aceitos:
             raise ValueError(
                 f"id_serventia_subtipo={orgao!r} não é oferecido pelo formulário do Projudi "
-                f"com id_instancia={instancia} e id_area={area}. "
+                f"com {' e '.join(self.instancias)} e id_area={area}. "
                 f"Use 0 (todos) ou um de: {', '.join(sorted(aceitos, key=int))}."
             )
         return self
@@ -116,6 +131,7 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
 class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin):
     """Colunas de :meth:`TJGOScraper.cjsg`; ``orgao_julgador`` é a "serventia" do portal, a câmara ou turma (#12)."""
 
+    instancia: Instancia | None = None
     id_arquivo: str | None = None
     # A ementa, com o nome que a coluna já tinha; ``ementa`` traz o mesmo texto.
     texto: str | None = None
