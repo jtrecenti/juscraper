@@ -1,6 +1,8 @@
 """Contratos offline do ``vinculos`` do PJe em HTML (TRF5 e TJPE), pelo campo "Processo referência"."""
 from __future__ import annotations
 
+import re
+
 import pytest
 import responses
 
@@ -105,13 +107,57 @@ def test_busca_que_conta_mais_do_que_mostra_avisa_e_diz_que_falta():
         "trf5", derivados=pagina("trf5", "search_derivados_incompletos"), com_derivados=frozenset({numero})
     )
 
-    with pytest.warns(UserWarning, match=rf"^TRF5Scraper\.vinculos: .*não mostrou todos.*{numero}.*30"):
+    with pytest.warns(UserWarning, match=rf"^TRF5Scraper\.vinculos: .*não mostrou todos.*{numero}"):
         df = jus.scraper("trf5").vinculos(numero)
 
     assert valores_das_linhas(df, ["situacao", "processo_vinculado", "classe", "tipo", "motivo_falha"]) == [
         ["vinculado", "0021304-46.2025.4.05.8102", "CUMPRIMENTO DE SENTENÇA DE AÇÕES COLETIVAS", "cumprimento", None],
         ["nao_informado", None, None, None, None],
     ]
+
+
+@responses.activate
+def test_busca_dividida_por_data_traz_os_que_a_pagina_nao_mostra():
+    """O TRF5 conta dois e mostra um; o período recente mostra o outro, e a conta dispensa a busca do antigo."""
+    numero = "0801032-05.2019.4.05.8103"
+    inteira = trocar(pagina("trf5", "search_derivados").decode(), CONTAGEM, "2 resultados encontrados").encode()
+    outro = trocar(
+        pagina("trf5", "search_derivados_incompletos").decode(), "30 resultados encontrados", CONTAGEM
+    ).encode()
+    periodos = []
+
+    def derivados(de: str | None, ate: str | None) -> bytes:
+        periodos.append((de, ate))
+        return outro if de else inteira
+
+    registrar_portal("trf5", derivados=derivados)
+
+    df = jus.scraper("trf5").vinculos(numero)
+
+    assert valores_das_linhas(df, ["situacao", "processo_vinculado", "motivo_falha"]) == [
+        ["vinculado", DERIVADO["trf5"], None], ["vinculado", "0021304-46.2025.4.05.8102", None],
+    ]
+    assert periodos[0] == (None, None)
+    assert len(periodos) == 2
+    de, ate = periodos[1]
+    assert re.fullmatch(r"\d\d/\d\d/\d{4}", de or "")
+    assert ate is None
+
+
+@responses.activate
+def test_falha_no_meio_da_divisao_mantem_o_que_veio_e_nao_culpa_a_data():
+    numero = PRINCIPAL["trf5"]
+    inteira = trocar(pagina("trf5", "search_derivados").decode(), CONTAGEM, "2 resultados encontrados").encode()
+    quebrada = pagina("trf5", "search_derivados").replace(CONTAGEM.encode(), b"")
+    registrar_portal("trf5", derivados=lambda de, _ate: quebrada if de else inteira)
+
+    with pytest.warns(UserWarning, match=rf"{numero}: resposta_inesperada") as avisos:
+        df = jus.scraper("trf5").vinculos(numero)
+
+    assert valores_das_linhas(df, ["processo_vinculado", "motivo_falha"]) == [
+        [DERIVADO["trf5"], None], [None, "resposta_inesperada"],
+    ]
+    assert len(avisos) == 1
 
 
 @responses.activate
@@ -156,17 +202,19 @@ def test_falha_da_busca_dos_derivados_mantem_o_principal():
     ]
 
 
-@pytest.mark.parametrize(("linhas", "incompletos"), [(LIMITE_DA_BUSCA - 1, False), (LIMITE_DA_BUSCA, True)])
-def test_busca_cheia_sai_incompleta(linhas, incompletos):
+@pytest.mark.parametrize(("linhas", "total"), [(LIMITE_DA_BUSCA - 1, LIMITE_DA_BUSCA - 1), (LIMITE_DA_BUSCA, None)])
+def test_busca_cheia_esconde_o_total(linhas, total):
     """No TJPE, em 25/12/2026, as duas buscas com mais derivados deram 30 linhas e a contagem de 30."""
     html = pagina("tjpe", "search_derivados").decode()
     inicio = html.index('<tr class="rich-table-row')
     linha = html[inicio:html.index("</tr>", inicio) + len("</tr>")]
-    html = trocar(trocar(html, linha, linha * linhas), CONTAGEM, f"{linhas} resultados encontrados")
+    codigo = linha.partition("processosTable:")[2].partition(":")[0]
+    repetidas = "".join(linha.replace(f":{codigo}:", f":{n}:") for n in range(1, linhas + 1))
+    html = trocar(trocar(html, linha, repetidas), CONTAGEM, f"{linhas} resultados encontrados")
 
-    lidos = derivados_da_busca(html, PRINCIPAL["tjpe"], "TJPE")
+    lida = derivados_da_busca(html, "TJPE")
 
-    assert (len(lidos.vinculos), lidos.incompletos) == (linhas, incompletos)
+    assert (len(lida.derivados), lida.total) == (linhas, total)
 
 
 @pytest.mark.parametrize(("antes", "depois"), [(CONTAGEM, ""), (DERIVADO["tjpe"], "")], ids=["contagem", "numero"])
@@ -174,7 +222,7 @@ def test_busca_que_mudou_de_forma_e_recusada(antes, depois):
     html = pagina("tjpe", "search_derivados").decode().replace(antes, depois)
 
     with pytest.raises(PaginaInesperadaError, match="processo referência"):
-        derivados_da_busca(html, PRINCIPAL["tjpe"], "TJPE")
+        derivados_da_busca(html, "TJPE")
 
 
 @pytest.mark.parametrize("sigla", SIGLAS)

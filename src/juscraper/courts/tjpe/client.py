@@ -242,8 +242,8 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
             ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
 
         Avisos:
-            ``UserWarning``: a busca não mostrou todos os derivados. Ela para em
-                30 processos, sem paginador; o número sai também com uma linha
+            ``UserWarning``: a busca não mostrou todos os derivados, nem
+                dividida por data de autuação; o número sai também com uma linha
                 ``nao_informado``, sem ``motivo_falha``.
 
         Examples: Exemplo

@@ -88,7 +88,7 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     tamanho_pagina: Literal[10, 20, 50] = Field(
         default=50,
         description="Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra "
-        "pequena, use ``10`` com ``paginas=1``. Nas turmas recursais, o padrão é ``10``, que recupera mais documentos.",
+        "pequena, use ``10`` com ``paginas=1``.",
     )
     orgao_julgador: NomeOuLista = Field(
         default=None,
@@ -159,9 +159,6 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
         _exigir_comarca_do_orgao(self.orgao_julgador, self.comarca)
         if base == "turmas_recursais_pje" and self.modo_busca == "qualquer":
             raise ValueError("a busca das turmas recursais no PJe não tem modo_busca='qualquer'.")
-        if ACERVOS[base].repete and "tamanho_pagina" not in self.model_fields_set:
-            # O portal repete documentos entre as páginas, e a página de 50 recupera menos deles (25/12/2026).
-            self.tamanho_pagina = 10
 
 
 class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):

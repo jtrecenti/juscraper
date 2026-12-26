@@ -377,7 +377,7 @@ As decisões do PJe, o sistema atual, quase nunca vêm em dobro. É um dia por a
 
 **O que os sistemas fazem.** No TJPA, a página pedida além das 10.000 decisões que o portal entrega devolve a última página de novo; abaixo desse teto, a página além do total vem vazia (22/12/2026). No TJRR, o portal ignorava o número da página e devolvia sempre a primeira. O DataJud e o PDPJ às vezes devolvem o mesmo marcador de "próxima página" que receberam. No TJSP, a mesma página de movimentações volta com um marcador novo a cada pedido.
 
-Nas turmas recursais do TJMG, muitas páginas seguidas trazem as mesmas decisões, com a numeração da página certa ("Listando documentos de 11 até 20"), e o total anunciado cresce de uma página para outra. Em 25/12/2026, "dano moral" publicado de março a junho de 2023 teve 28 páginas até a primeira vazia, com 15 documentos diferentes. O tamanho da página muda o que se recupera: a de 10 resultados trouxe mais documentos que a de 50.
+Nas turmas recursais do TJMG, muitas páginas seguidas trazem as mesmas decisões, com a numeração da página certa ("Listando documentos de 11 até 20"), e o total anunciado cresce de uma página para outra. Em 25/12/2026, "dano moral" publicado de março a junho de 2023 teve 28 páginas até a primeira vazia, com 15 documentos diferentes. O tamanho da página não muda os processos que vêm. Em 26/12/2026, a mesma busca trouxe os 15 documentos em 7 páginas de 50 e em 29 de 10. Nas turmas do PJe, três buscas trouxeram os mesmos processos com 10 e com 50 por página (69, 27 e 186). A de 10 trouxe a mais 8, 3 e 13 arquivos, todos o voto ou a ementa de um processo que já tinha vindo; nos quatro que abrimos, o texto estava inteiro no acórdão.
 
 **Por que passa despercebido.** Cada página é válida.
 
@@ -764,13 +764,13 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 ### O processo ligado que nem sempre aparece como ligado
 
-**O que o sistema faz.** O PJe tem um campo "Processo referência", em que os embargos à execução ou o cumprimento de sentença trazem o número do processo principal. A consulta pública do TRF5 e do TJPE também permite buscar por esse campo, e assim achar o que saiu de um processo. Só que o campo fica vazio em parte dos processos, e a busca mostra no máximo 30, sem segunda página. No TRF5, ela às vezes conta mais processos do que mostra.
+**O que o sistema faz.** O PJe tem um campo "Processo referência", em que os embargos à execução ou o cumprimento de sentença trazem o número do processo principal. A consulta pública do TRF5 e do TJPE também permite buscar por esse campo, e assim achar o que saiu de um processo. Só que o campo fica vazio em parte dos processos, e a busca não tem segunda página: mostra no máximo 30 processos no TJPE e, nas buscas que conferimos, um só no TRF5, qualquer que seja a contagem.
 
 **Por que passa despercebido.** O campo vazio não aparece na página, como se o processo não tivesse principal. A busca que parou em 30 avisa no alto que "somente os 30 primeiros serão exibidos", mas a contagem embaixo diz "30 resultados encontrados", e nada informa o total. Quem lê só a tabela toma 30 pelo total.
 
-**O efeito na pesquisa.** Contar embargos ou cumprimentos por esse caminho dá um número menor do que o real, e a diferença é maior nas ações coletivas, que geram muitos cumprimentos. Em 25/12/2026, três de quatro embargos à execução fiscal do TRF5 não traziam o campo. No TJPE, dois processos com muitos cumprimentos deram exatamente 30 cada um. No TRF5, uma busca contava 30 processos e outra 18, e cada uma mostrava um só; não descobrimos o motivo.
+**O efeito na pesquisa.** Contar embargos ou cumprimentos por esse caminho dá um número menor do que o real, e a diferença é maior nas ações coletivas, que geram muitos cumprimentos. Em 25/12/2026, três de quatro embargos à execução fiscal do TRF5 não traziam o campo. No TJPE, dois processos com muitos cumprimentos deram exatamente 30 cada um; num deles, a mesma busca dividida por data de autuação achou 31. No TRF5, uma busca contava 18 processos e mostrava um; dividida por data, mostrou cinco, porque 14 dos 18 têm a mesma data de autuação.
 
-*Fonte:* [issue #1389](https://github.com/jtrecenti/juscraper/issues/1389). O `vinculos` do juscraper nunca registra "sem vínculo" nesses tribunais, e avisa quando a busca não mostrou tudo.
+*Fonte:* [issue #1389](https://github.com/jtrecenti/juscraper/issues/1389). O `vinculos` do juscraper nunca registra "sem vínculo" nesses tribunais, divide a busca por data de autuação quando ela não mostra tudo e avisa se ainda faltar algum.
 
 ### A ligação que só um dos processos mostra
 

@@ -170,15 +170,20 @@ def test_turmas_vao_ate_a_pagina_vazia_e_tiram_os_repetidos(tmp_path):
         add_pagina("turmas_recursais", numero, sample)
 
     with pytest.warns(UserWarning, match="a coleta pode não trazer todas as decisões"):
-        em_memoria = _tjmg().cjsg("dano moral", base="turmas_recursais")
+        em_memoria = _tjmg().cjsg("dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES)
     with pytest.warns(UserWarning, match="a coleta pode não trazer todas as decisões"):
-        na_pasta = _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=tmp_path / "p")
+        na_pasta = _tjmg().cjsg(
+            "dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES, retomada=tmp_path / "p"
+        )
 
     assert len(em_memoria) == 2
     assert em_memoria["id_acordao"].tolist() == na_pasta["id_acordao"].tolist()
     antes = len(responses.calls)
     with pytest.warns(UserWarning, match="a coleta pode não trazer todas as decisões"):
-        assert len(_tjmg().cjsg("dano moral", base="turmas_recursais", retomada=tmp_path / "p")) == 2
+        de_novo = _tjmg().cjsg(
+            "dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES, retomada=tmp_path / "p"
+        )
+    assert len(de_novo) == 2
     assert len(responses.calls) == antes
 
 
@@ -187,7 +192,7 @@ def test_turmas_so_pedem_as_paginas_da_selecao(recwarn):
     add_sessao()
     add_pagina("turmas_recursais", 2, TURMA_2)
 
-    assert len(_tjmg().cjsg("dano moral", [2], base="turmas_recursais")) == 2
+    assert len(_tjmg().cjsg("dano moral", [2], base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES)) == 2
     assert _busca()["pg"] == "1"
     assert not [aviso for aviso in recwarn if "TJMG" in str(aviso.message)]
 
@@ -199,7 +204,7 @@ def test_turmas_levantam_se_o_portal_ignora_o_pedido_de_pagina():
     add_pagina("turmas_recursais", 2, TURMA_1)
 
     with pytest.raises(ColetaParcialError, match="página 2") as erro:
-        _tjmg().cjsg("dano moral", base="turmas_recursais")
+        _tjmg().cjsg("dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
     assert len(erro.value.resultado) == 2
@@ -214,13 +219,13 @@ def test_turmas_continuam_da_pagina_que_falhou(tmp_path):
         add_pagina("turmas_recursais", 2, TURMA_2, status=503)
 
     with pytest.raises(ColetaParcialError) as erro:
-        _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=pasta)
+        _tjmg().cjsg("dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES, retomada=pasta)
     assert len(erro.value.resultado) == 2
     add_pagina("turmas_recursais", 2, TURMA_2)
     add_pagina("turmas_recursais", 3, TURMA_FIM)
     responses.calls.reset()
     with pytest.warns(UserWarning, match="pode não trazer todas"):
-        df = _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=pasta)
+        df = _tjmg().cjsg("dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES, retomada=pasta)
 
     assert len(df) == 2
     assert _busca(0)["pg"] == "1"
@@ -402,13 +407,11 @@ def test_filtro_que_a_base_nao_tem_e_recusado(filtros, mensagem):
 
 
 @pytest.mark.parametrize(
-    ("base", "tamanho"),
-    [("acordaos", 50), ("monocraticas", 50), ("vice_presidencia", 50), ("turmas_recursais", 10),
-     ("turmas_recursais_pje", 10)],
+    "base", ["acordaos", "monocraticas", "vice_presidencia", "turmas_recursais", "turmas_recursais_pje"]
 )
-def test_tamanho_da_pagina_padrao_de_cada_base(base, tamanho):
-    """O máximo do portal, menos nas turmas recursais, em que a página de 10 recupera mais documentos."""
-    assert InputCJSGTJMG(pesquisa="x", base=base).tamanho_pagina == tamanho
+def test_tamanho_da_pagina_padrao_e_o_mesmo_em_todas_as_bases(base):
+    """O máximo do portal; nas turmas recursais, traz os mesmos processos que a página de 10 (26/12/2026)."""
+    assert InputCJSGTJMG(pesquisa="x", base=base).tamanho_pagina == 50
     assert InputCJSGTJMG(pesquisa="x", base=base, tamanho_pagina=20).tamanho_pagina == 20
 
 
