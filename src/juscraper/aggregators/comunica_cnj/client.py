@@ -15,7 +15,6 @@ from ...common.datas import converter_intervalo_usuario, ler_data_iso
 from ...common.opcoes import CatalogosLidos, Opcoes
 from ...core.corpo_json import exigir_json
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.catalogo import ler_lista
 from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
@@ -24,6 +23,7 @@ from ...utils.pagination import (
     Retomada,
     baixar_com_retomada,
     baixar_paginas_pedidas,
+    e_pasta_de_retomada,
     exigir_pagina,
     menor_pagina,
     tabela_da_retomada,
@@ -160,6 +160,10 @@ class ComunicaCNJScraper(HTTPScraper):
             {"pesquisa": pesquisa or "", "paginas": normalize_paginas(paginas), **kwargs},
         )
 
+        # A sigla recusada não deixa pasta; a de ``retomada`` que já existe pode estar completa e não pedir nada.
+        if inp.sigla_tribunal and not (inp.retomada and e_pasta_de_retomada(inp.retomada)):
+            self._siglas().valor(inp.sigla_tribunal)
+
         def baixar(retomada: Retomada | None) -> list:
             # A busca inteira vai ao ponto de entrada comum, que decide entre a divisão e o laço pela página 1; a
             # seleção explícita fica no laço próprio, que não recusa a página além do teto (ver ``_baixar_paginas``).
@@ -175,19 +179,18 @@ class ComunicaCNJScraper(HTTPScraper):
 
     def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
         """A página 1-based da busca de ``inp``, conferida antes da leitura."""
-        intervalo = IntervaloEntrePedidos()  # a pausa entre páginas é do laço; esta só separa a lista de siglas
         if inp.sigla_tribunal is not None:
-            inp = inp.model_copy(update={"sigla_tribunal": self._siglas(intervalo).valor(inp.sigla_tribunal)})
+            inp = inp.model_copy(update={"sigla_tribunal": self._siglas().valor(inp.sigla_tribunal)})
         params = build_listar_comunicacoes_params(inp, pagina)
-        with intervalo.pedido(self.sleep_time):
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             resp = self._request_with_retry("GET", BASE_URL, params=params, perfil="listagem")
         return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
 
-    def _siglas(self, intervalo: IntervaloEntrePedidos) -> Opcoes[str]:
+    def _siglas(self) -> Opcoes[str]:
         """As siglas do site, pedidas só na primeira página da primeira busca com ``sigla_tribunal``."""
         def ler() -> dict[str, Opcoes[str]]:
-            resp = self._request_with_retry("GET", TRIBUNAIS_URL, perfil="listagem")
-            intervalo.marcar_pedido()
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                resp = self._request_with_retry("GET", TRIBUNAIS_URL, perfil="listagem")
             return ler_siglas(exigir_json(resp, list))
 
         return ler_lista(self._catalogos, "tribunais", "sigla_tribunal", ler)

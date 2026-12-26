@@ -381,6 +381,10 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         teto = self._total_paginas(_ALCANCE, inp.tamanho_pagina)
         recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
         nomes = functools.cache(partial(self._conferir_nomes, inp))
+        # O nome recusado não deixa uma pasta vazia; a de ``retomada`` que já existe pode estar completa e não
+        # pedir nada.
+        if inp.retomada is None or not e_pasta_de_retomada(inp.retomada):
+            nomes()
         dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != SEM_DATA_DE_JUNTADA
         if inp.retomada is not None:
             pasta = baixar_com_retomada(
@@ -389,7 +393,6 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
                 baixar=partial(self._coletar_na_pasta, inp, nomes=nomes, dividir=dividir),
             )
             return cast(str, pasta)
-        nomes()  # antes de criar a pasta da busca, que o nome recusado deixaria vazia
         if base is None:
             base = self.download_path
         Path(base).mkdir(parents=True, exist_ok=True)

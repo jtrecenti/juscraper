@@ -69,6 +69,15 @@ def _conferir_filtro(digitados: list[str], opcoes: Opcoes[str], *, varios: bool)
     return list(dict.fromkeys(chain(*((nome, *grafias) for nome, grafias in da_lista.items())))), fora
 
 
+def _avisos_dos_de_fora(fora: list[str], opcoes: Opcoes[str], *, entre_varios: bool) -> list[str]:
+    """Os avisos guardados para a busca que der zero; o do nome pedido junto de outros sai já."""
+    if not entre_varios:
+        return [opcoes.aviso_de_busca_vazia(nome) for nome in fora]
+    for nome in fora:
+        avisar(opcoes.aviso_entre_varios(nome))
+    return []
+
+
 def conferir_nomes(
     valores: Mapping[str, str | Sequence[str] | None], opcoes_de: Callable[[str], Opcoes[str]], *, varios: bool
 ) -> NomesConferidos:
@@ -80,6 +89,9 @@ def conferir_nomes(
         varios: O portal aceita vários nomes por filtro: as opções que só diferem por acento, caixa ou espaço vão
             juntas, salvo quando o nome é exatamente o de uma.
 
+    O nome fora de uma lista incompleta, pedido junto de outros no mesmo filtro, avisa aqui: o total da busca não
+    mostraria a falta dele.
+
     Raises:
         ValueError: O nome fora de uma lista completa, com os mais parecidos, ou, sem ``varios``, que casa com mais
             de uma opção e não é exatamente o nome de uma.
@@ -90,5 +102,5 @@ def conferir_nomes(
         digitados = [nome for nome in ([valor] if isinstance(valor, str) else valor or ()) if nome.strip()]
         if digitados:
             nomes[filtro], fora = _conferir_filtro(digitados, opcoes := opcoes_de(filtro), varios=varios)
-            avisos += map(opcoes.aviso_de_busca_vazia, fora)
+            avisos += _avisos_dos_de_fora(fora, opcoes, entre_varios=len(digitados) > 1)
     return NomesConferidos(nomes, tuple(avisos))

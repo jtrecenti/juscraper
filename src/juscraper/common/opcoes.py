@@ -200,6 +200,17 @@ class Opcoes(Generic[_V]):
             f"Os nomes mais parecidos: {self._parecidos(nome) or '(nenhum)'}."
         )
 
+    def aviso_entre_varios(self, nome: str) -> str:
+        """O aviso de ``nome`` fora de uma lista que não é ``completa``, pedido junto de outros nomes.
+
+        Se ele não existir, a busca traz só as decisões dos outros, e o total não mostra a falta.
+        """
+        return (
+            f"{self.rotulo}: {self.filtro} {nome!r} não está {self.onde}, que não tem todos os nomes: ele foi ao "
+            "portal como veio e, se não existir, o resultado só tem os dos outros nomes pedidos. "
+            f"Os nomes mais parecidos: {self._parecidos(nome) or '(nenhum)'}."
+        )
+
     def _candidatas(self, nome: str) -> list[Opcao[_V]]:
         chave = self.chave(nome)
         if pelo_nome := self._por_nome.get(chave):

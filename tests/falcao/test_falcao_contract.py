@@ -837,5 +837,6 @@ def test_corpo_que_nao_e_json_sem_expect_json_levanta_com_pagina_e_url():
 @responses.activate
 def test_lista_de_relatores_e_tribunal_unico(falcao):
     registrar_listas("falcao")
-    _register(nomeRelator="A,B", tribunais="TST")
-    falcao.listar_decisoes("dano moral", paginas=1, relator=["A", "B"], tribunais="TST")
+    relatores = ["Emerson José Alves Lage", "JOSÉ BARBOSA FILHO"]
+    _register(nomeRelator=",".join(relatores), tribunais="TST")
+    falcao.listar_decisoes("dano moral", paginas=1, relator=relatores, tribunais="TST")

@@ -467,6 +467,35 @@ def test_varios_nomes_do_falcao_sao_conferidos_num_erro_so():
 
 
 @responses.activate
+def test_nome_errado_entre_varios_do_falcao_avisa_mesmo_com_resultado():
+    """O total não mostra a falta: as decisões que vêm são as dos outros nomes."""
+    registrar_listas("falcao")
+    responses.add(responses.GET, URL_DO_FALCAO, body=load_sample("falcao", "pesquisa/acordaos_normal.json"))
+    existe = "ALEXANDRE TEIXEIRA DE FREITAS BASTOS CUNHA"
+
+    with pytest.warns(UserWarning, match="relator 'ALEXANDRE TEIXEIRA' não está.*só tem os dos outros nomes"):
+        jus.scraper("falcao", sleep_time=0).listar_decisoes_download(
+            "x", paginas=1, tamanho_pagina=5, relator=[existe, "ALEXANDRE TEIXEIRA"]
+        )
+
+    [pedido] = buscas_feitas()
+    assert params_enviados(pedido)["nomeRelator"] == f"{existe},ALEXANDRE TEIXEIRA"
+
+
+@pytest.mark.parametrize(
+    ("busca", "filtros"), [(_FALCAO, {"classe": "XPTO"}), (_COMUNICA, {"sigla_tribunal": "XPTO"})], ids=_id
+)
+@responses.activate
+def test_nome_recusado_nao_deixa_pasta_de_retomada(busca, filtros, tmp_path):
+    busca.registrar()
+
+    with pytest.raises(ValueError, match="'XPTO' não está"):
+        busca.fazer(**filtros, retomada=tmp_path / "pasta")
+
+    assert not (tmp_path / "pasta").exists()
+
+
+@responses.activate
 def test_nome_recusado_do_falcao_nao_deixa_pasta(tmp_path):
     _FALCAO.registrar()
 
