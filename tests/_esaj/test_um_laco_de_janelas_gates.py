@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import ast
 
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote_com, nome_chamado, nos_com_escopo
 
 JANELAS = {
     "iter_date_windows": ["courts/_esaj/janelas.py:validar_intervalo_do_esaj"],
@@ -32,9 +32,9 @@ VALIDACOES_DA_BUSCA = [
 
 
 def test_um_laco_de_janelas_no_esaj():
-    arvores = arvores_do_pacote()
+    arvores = arvores_do_pacote_com(*JANELAS, prefixos=("courts/_esaj/",))
     achados: dict[str, list[str]] = {}
-    for rel in sorted(rel for rel in arvores if rel.startswith("courts/_esaj/")):
+    for rel in sorted(arvores):
         for escopo, no, _ in nos_com_escopo(arvores[rel]):
             if (nome := nome_chamado(no)) in JANELAS:
                 achados.setdefault(nome or "", []).append(f"{rel}:{escopo}")
@@ -46,11 +46,10 @@ def test_um_laco_de_janelas_no_esaj():
 
 def test_validacao_unica_da_busca_do_esaj():
     """``apply_input_pipeline_search`` roda uma vez por chamada: na busca, no download direto ou em ``fonte``."""
-    arvores = arvores_do_pacote()
+    arvores = arvores_do_pacote_com("apply_input_pipeline_search", prefixos=("courts/_esaj/", "courts/tjsp/"))
     achados = sorted(
         f"{rel}:{escopo}"
         for rel in arvores
-        if rel.startswith(("courts/_esaj/", "courts/tjsp/"))
         for escopo, no, _ in nos_com_escopo(arvores[rel])
         if nome_chamado(no) == "apply_input_pipeline_search"
     )
@@ -62,10 +61,10 @@ def test_validacao_unica_da_busca_do_esaj():
 
 def test_ganchos_do_esaj_nao_vem_por_texto():
     """``getattr`` com nome montado em texto esconde do verificador de tipos o gancho que falta."""
-    arvores = arvores_do_pacote()
+    arvores = arvores_do_pacote_com("getattr", prefixos=("courts/_esaj/",))
     por_texto = [
         f"{rel}:{escopo}"
-        for rel in sorted(rel for rel in arvores if rel.startswith("courts/_esaj/"))
+        for rel in sorted(arvores)
         for escopo, no, _ in nos_com_escopo(arvores[rel])
         if nome_chamado(no) == "getattr"
         and isinstance(no, ast.Call)

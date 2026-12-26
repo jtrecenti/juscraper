@@ -11,7 +11,7 @@ import pytest
 
 from juscraper.core.captcha import decifrar_captcha, exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError
-from tests._ast_do_pacote import arvores_do_pacote, importa_modulo, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote_com, importa_modulo, nos_da_arvore
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 
 PNG = b"\x89PNG\r\n\x1a\nimagem do captcha"
@@ -130,7 +130,9 @@ def test_txtcaptcha_so_importado_no_helper() -> None:
     temporário (#271) e da limpeza, já diferentes entre si.
     """
     fora = [
-        f"{modulo}:{no.lineno}" for modulo, arvore in arvores_do_pacote().items() if modulo != "core/captcha.py"
+        f"{modulo}:{no.lineno}"
+        for modulo, arvore in arvores_do_pacote_com("txtcaptcha").items()
+        if modulo != "core/captcha.py"
         for no in nos_da_arvore(arvore)
         if importa_modulo(no, "txtcaptcha")
     ]

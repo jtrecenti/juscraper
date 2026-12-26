@@ -287,7 +287,7 @@ def test_o_chrome_dos_tokens_so_se_cria_no_core():
     Criado em outro lugar, o Chrome volta a abrir a cada chamada: no TJGO, 14
     aberturas em 7 minutos deixaram o IP sem resposta do Projudi (23/12/2026).
     """
-    achados = achados_no_pacote(_cria_o_chrome)
+    achados = achados_no_pacote(_cria_o_chrome, pistas=("ChromeDoCaptcha", "_Chrome", "ThreadDedicada"))
     achados.pop(DONO_DO_CHROME, None)
     assert not achados, (
         f"Chrome dos tokens criado fora de {DONO_DO_CHROME}: {achados}. O raspador herda TokenNoNavegadorMixin e "
@@ -302,7 +302,7 @@ def _contagens_de_tokens(arvore: ast.Module) -> list[str]:
 
 def test_a_contagem_de_tokens_por_recusa_e_uma_so():
     """Quantos tokens a busca recusada tenta é ``TOKENS_POR_RECUSA``, do core, e não uma constante de cada fonte."""
-    achados = achados_no_pacote(_contagens_de_tokens)
+    achados = achados_no_pacote(_contagens_de_tokens, pistas=("TOKENS_POR_",))
     assert achados.pop(DONO_DO_CHROME, None) == ["TOKENS_POR_RECUSA"]
     assert not achados, (
         f"Contagem de tokens própria de uma fonte: {achados}. Use TOKENS_POR_RECUSA de {DONO_DO_CHROME}; "

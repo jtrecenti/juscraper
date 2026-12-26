@@ -71,29 +71,53 @@ def imports_do_teste(rel: str) -> tuple[ast.Import | ast.ImportFrom, ...]:
 
 
 @functools.cache
+def textos_do_pacote() -> dict[str, str]:
+    """``{caminho relativo a src/juscraper: texto}`` de cada ``.py`` do pacote, em ordem, lidos uma vez por processo."""
+    return {rel: arquivo.read_text(encoding="utf-8") for arquivo, rel in arquivos_do_pacote()}
+
+
+@functools.cache
+def arvore_do_pacote(rel: str) -> ast.Module:
+    """A árvore de ``src/juscraper/<rel>``, analisada uma vez por processo; só para leitura."""
+    return ast.parse(textos_do_pacote()[rel], filename=str(RAIZ_PACOTE / rel))
+
+
+def arvores_do_pacote_com(*pistas: str, prefixos: tuple[str, ...] = ()) -> dict[str, ast.Module]:
+    """``{caminho relativo: árvore}`` só dos módulos de ``src/juscraper`` que casam com ``prefixos`` e ``pistas``.
+
+    Sem ``pistas`` nem ``prefixos``, devolve o pacote inteiro. O filtro de texto só pode descartar o arquivo sem um
+    trecho que todo achado da regra contém.
+    """
+    return {
+        rel: arvore_do_pacote(rel)
+        for rel, texto in textos_do_pacote().items()
+        if (not prefixos or rel.startswith(prefixos)) and (not pistas or any(pista in texto for pista in pistas))
+    }
+
+
+@functools.cache
 def arvores_do_pacote() -> dict[str, ast.Module]:
     """``{caminho relativo: árvore}`` de cada ``.py`` do pacote, lidas uma vez por processo; só para leitura."""
-    return {
-        rel: ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
-        for arquivo, rel in arquivos_do_pacote()
-    }
+    return {rel: arvore_do_pacote(rel) for rel in textos_do_pacote()}
 
 
 _Achado = TypeVar("_Achado")
 
 
-def achados_no_pacote(regra: Callable[[ast.Module], list[_Achado]]) -> dict[str, list[_Achado]]:
-    """Aplica a regra a todo o pacote e devolve só os arquivos com ocorrências."""
-    return {caminho: achados for caminho, arvore in arvores_do_pacote().items() if (achados := regra(arvore))}
+def achados_no_pacote(
+    regra: Callable[[ast.Module], list[_Achado]], *, pistas: tuple[str, ...] = ()
+) -> dict[str, list[_Achado]]:
+    """Aplica a regra a todo o pacote (ou só aos arquivos que trazem alguma das ``pistas``) e devolve os achados."""
+    arvores = arvores_do_pacote_com(*pistas)
+    return {caminho: achados for caminho, arvore in arvores.items() if (achados := regra(arvore))}
 
 
-def achados_nos_raspadores(regra: Callable[[ast.Module], list[_Achado]]) -> dict[str, list[_Achado]]:
+def achados_nos_raspadores(
+    regra: Callable[[ast.Module], list[_Achado]], *, pistas: tuple[str, ...] = ()
+) -> dict[str, list[_Achado]]:
     """Aplica a regra aos tribunais e agregadores e devolve só os arquivos com ocorrências."""
-    return {
-        caminho: achados
-        for caminho, achados in achados_no_pacote(regra).items()
-        if caminho.startswith(("courts/", "aggregators/"))
-    }
+    arvores = arvores_do_pacote_com(*pistas, prefixos=("courts/", "aggregators/"))
+    return {caminho: achados for caminho, arvore in arvores.items() if (achados := regra(arvore))}
 
 
 def fora_das_excecoes(

@@ -20,9 +20,6 @@ from pathlib import Path
 
 import pytest
 
-# O hook do mypy roda sem o pylint instalado; o ambiente do uv, com ele.
-from pylint.checkers.symilar import Symilar  # type: ignore[import-not-found,unused-ignore]
-
 from tests._ast_do_pacote import imports_do_teste
 
 # Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
@@ -63,6 +60,9 @@ def _diretorios() -> list[Path]:
 
 def _blocos(diretorio: Path, *, com_excecoes: bool = True) -> list[str]:
     """Cada bloco repetido entre os arquivos de ``diretorio``, sem os que só envolvem arquivos isentos."""
+    # Import tardio: evita carregar pylint e astroid na coleta (inclusive nas pernas do CI sem ``gate``).
+    from pylint.checkers.symilar import Symilar  # type: ignore[import-not-found,unused-ignore]  # noqa: PLC0415
+
     arquivos = sorted(diretorio.glob("*.py"))
     isentos = EXCECOES.get(diretorio.name, {}) if com_excecoes else {}
     symilar = Symilar(min_lines=LIMITE, ignore_comments=True, ignore_docstrings=True, ignore_imports=True)

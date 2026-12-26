@@ -15,7 +15,13 @@ from pathlib import Path
 
 import pytest
 
-from tests._ast_do_pacote import argumento_nomeado, arvore_do_teste, arvores_do_pacote, nos_da_arvore, textos_dos_testes
+from tests._ast_do_pacote import (
+    argumento_nomeado,
+    arvore_do_teste,
+    arvores_do_pacote_com,
+    nos_da_arvore,
+    textos_dos_testes,
+)
 
 # Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI). O defeito
 # que ele barra é do Windows, mas a análise dá o mesmo resultado no Linux.
@@ -91,8 +97,8 @@ def _violacoes(arvore: ast.Module) -> list[int]:
 
 
 def _arvores() -> dict[str, ast.Module]:
-    """``{caminho relativo à raiz: árvore}`` de ``src/juscraper``, ``scripts/`` e ``tests/``."""
-    arvores = {f"src/juscraper/{rel}": arvore for rel, arvore in arvores_do_pacote().items()}
+    """``{caminho relativo à raiz: árvore}`` de ``scripts/`` e do que traz pista em ``src/juscraper`` e ``tests/``."""
+    arvores = {f"src/juscraper/{rel}": arvore for rel, arvore in arvores_do_pacote_com(*_PISTAS).items()}
     arvores.update(
         {
             f"tests/{rel}": arvore_do_teste(rel)

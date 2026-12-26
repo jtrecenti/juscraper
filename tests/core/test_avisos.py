@@ -11,7 +11,7 @@ import pytest
 from juscraper.common.avisos import avisar
 from juscraper.core.failures import avisar_falhas
 from juscraper.schemas.mixins import DownloadPecasMixin
-from tests._ast_do_pacote import arvores_do_pacote, importa_modulo, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote_com, importa_modulo, nos_da_arvore
 
 
 def test_aviso_chamado_daqui_aponta_para_esta_linha():
@@ -56,7 +56,7 @@ def test_nenhum_warnings_warn_fora_de_avisos():
     # ``warnings.filterwarnings`` e ``catch_warnings`` continuam permitidos.
     diretos = [
         f"{caminho}:{no.lineno}"
-        for caminho, arvore in arvores_do_pacote().items()
+        for caminho, arvore in arvores_do_pacote_com("warnings").items()
         if caminho != "common/avisos.py"
         for no in nos_da_arvore(arvore)
         if _emite_aviso_direto(no)

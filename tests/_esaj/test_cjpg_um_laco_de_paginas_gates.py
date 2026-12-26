@@ -6,7 +6,7 @@ comum (``baixar_paginas_pedidas``). A página de captcha recusada em todo caminh
 """
 from __future__ import annotations
 
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote_com, nome_chamado, nos_com_escopo
 
 LACOS = {
     "ConferenciaDePaginas": ["courts/_esaj/cjpg_passadas.py:PassadasDoCjpg._percorrer"],
@@ -18,9 +18,9 @@ LACOS = {
 
 
 def test_um_laco_de_paginas_e_uma_conferencia_no_cjpg():
-    arvores = arvores_do_pacote()
+    arvores = arvores_do_pacote_com(prefixos=("courts/_esaj/cjpg",))
     achados: dict[str, list[str]] = {}
-    for rel in sorted(rel for rel in arvores if rel.startswith("courts/_esaj/cjpg")):
+    for rel in sorted(arvores):
         for escopo, no, _ in nos_com_escopo(arvores[rel]):
             if (nome := nome_chamado(no)) in {*LACOS, "conferir"}:
                 achados.setdefault(nome or "", []).append(f"{rel}:{escopo}")
