@@ -34,6 +34,7 @@ from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
+from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
@@ -88,6 +89,7 @@ _LITERAL_CASES = [
     # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os valores
     # antigos (``"I"``, ``True``) saíram na 0.7.0.
     _literal(InputCJSGTJSC, "buscar_em", ["ementa", "inteiro_teor"], ["E", "I", "numero"]),
+    _literal(InputCJSGTJPR, "buscar_em", ["ementa", "inteiro_teor"], ["ambas", "99", "numero"]),
     _literal(InputCJSGSTM, "buscar_em", ["ementa", "inteiro_teor", "numero"], ["inteiroTeor", "tudo"]),
     _literal(InputListarDecisoesSTF, "buscar_em", ["ementa", "inteiro_teor"], [True, "numero"]),
     _literal(InputCJSGTJDFT, "buscar_em", ["ementa", "inteiro_teor"], [True, "numero"]),
