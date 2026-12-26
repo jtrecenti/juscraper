@@ -185,7 +185,7 @@ def build_contar_processos_payload(
 def call_datajud_api(*, scraper: _RaspadorDatajud, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
     """Faz a busca ``_search`` de um alias pelo perfil ``"busca"`` e devolve o JSON.
 
-    Em 504 ou timeout, refaz a busca uma vez com ``size`` menor
+    Em 504 ou timeout de leitura, refaz a busca uma vez com ``size`` menor
     (:func:`_reduzir_size`, que muta ``query_payload["size"]``). O corpo de
     toda resposta de erro vai ao log em ``WARNING``.
 
@@ -228,9 +228,12 @@ def call_datajud_api(*, scraper: _RaspadorDatajud, alias: str, query_payload: di
 
 
 def _e_sobrecarga(exc: BaseException) -> bool:
-    """Diz se a falha é do gateway saturado (504 ou timeout), que o fallback de ``size`` trata."""
+    """Diz se a falha é do gateway saturado (504 ou timeout), que o fallback de ``size`` trata.
+
+    O ``ConnectTimeout`` fica de fora: a conexão nem abriu, e a página menor só multiplicaria os pedidos.
+    """
     if isinstance(exc, requests.exceptions.Timeout):
-        return True
+        return not isinstance(exc, requests.exceptions.ConnectTimeout)
     return e_status(exc, *FALLBACK_RETRY_STATUS)
 
 

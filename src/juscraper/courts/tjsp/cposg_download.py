@@ -110,8 +110,6 @@ def _baixar_um_cposg(
     concluidos: dict[str, str] = {}
 
     def baixar() -> dict[str, str] | None:
-        # A página inicial garante cookies válidos para a busca.
-        session.get(f"{u_base}cposg/open.do?gateway=true", timeout=_TIMEOUT)
         paginas = processos_da_busca(get, f"{u_base}cposg/", format_cnj(id_clean), "TJSP", verificar_bloqueio)
         if paginas is None:
             return None
