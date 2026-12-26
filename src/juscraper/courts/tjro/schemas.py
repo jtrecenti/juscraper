@@ -17,6 +17,7 @@ from ...schemas import (
     SearchBase,
     SemItemVazio,
 )
+from ...schemas.cjsg import Instancia
 
 # Preenchido no schema, e não no pedido, para entrar na identidade da ``retomada`` (``test_cjsg_schema.py``).
 TIPO_PADRAO = ("EMENTA", "ACÓRDÃO")
@@ -87,6 +88,7 @@ class OutputCJSGTJRO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     inteiro_teor: str | None = None
     classe: str | None = None
     orgao_julgador_colegiado: str | None = None
+    instancia: Instancia | None = None
     assunto: str | None = None
     grau_jurisdicao: str | None = None
     sistema_origem: str | None = None

@@ -20,6 +20,7 @@ from ...schemas import (
     SearchBase,
     UmaDataSoMixin,
 )
+from ...schemas.cjsg import Instancia
 
 # Digitos com os separadores da mascara: o texto com letra nao vira busca so pelos digitos.
 _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
@@ -100,6 +101,7 @@ class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     """Colunas de :meth:`TJRRScraper.cjsg`; ``tipo_decisao`` diz de que tabela do portal veio a linha."""
 
     classe: str | None = None
+    instancia: Instancia | None = None
     inteiro_teor: str | None = None
     tipo_decisao: Literal["acordao", "monocratica"] | None = None
     # Só com ``diretorio``: o PDF da monocrática e o motivo da falha dele.
