@@ -50,6 +50,7 @@ from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.aggregators.datajud.download import build_listar_processos_payload
 from juscraper.aggregators.datajud.paginacao import _descrever_resposta_parcial
 from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
+from tests._samples import ler_sample
 from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -148,7 +149,7 @@ def _capture_com_movs(session: requests.Session, dest: Path, cnj: str) -> None:
 
 
 def _cnj_do_single_page(dest: Path) -> str:
-    body = json.loads((dest / "single_page.json").read_text(encoding="utf-8"))
+    body = json.loads(ler_sample(dest / "single_page.json"))
     cnj: str = body["hits"]["hits"][0]["_source"]["numeroProcesso"]
     return cnj
 

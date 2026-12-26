@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from juscraper.courts.tjmg.download import Parametro, _baixar, _build_params, _Consulta
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._conferencia import CasoDeConferencia, bytes_do_sample, mutacao_que_troca, trocar_o_ultimo
+from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES
 
 
 def _baixar_pagina_1(html: bytes, paginas: list[int] | None = None) -> list:
@@ -14,7 +15,7 @@ def _baixar_pagina_1(html: bytes, paginas: list[int] | None = None) -> list:
     def pedir(pagina: int, _total: int, _extra: Mapping[str, Parametro]) -> str:
         raise AssertionError(f"a busca de página única pediu a página {pagina}")
 
-    inp = InputCJSGTJMG(pesquisa="dano moral", paginas=paginas)
+    inp = InputCJSGTJMG(pesquisa="dano moral", paginas=paginas, tamanho_pagina=TAMANHO_DOS_SAMPLES)
     return _baixar(inp, html.decode("iso-8859-1"), _Consulta(pedir, lambda: _build_params(inp, 1, 1)), sleep_time=0)
 
 

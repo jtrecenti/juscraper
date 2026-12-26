@@ -15,13 +15,14 @@ import pytest
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts._esaj import cjpg_parse
 from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_manager
+from tests._helpers import caminho_do_sample
 
 _COM_RESULTADO = (
     '<div id="divDadosResultado"><tr class="fundocinza1"><table>'
     '<tr class="fonte"><td><strong>Classe:</strong> {classe}</td></tr>'
     '</table></tr></div>'
 )
-# Rótulo sem dois-pontos: ``cjpg_parse_single`` levanta ``ValueError``.
+# Rótulo sem dois-pontos: ``cjpg_linhas_do_arquivo`` levanta ``ValueError``.
 _COM_ERRO = (
     '<div id="divDadosResultado"><tr class="fundocinza1"><table>'
     '<tr class="fonte"><td><strong>Classe sem separador</strong></td></tr>'
@@ -83,14 +84,14 @@ def test_diretorio_com_marcacao_ilegivel_levanta_coleta_parcial(tmp_path, monkey
     """
     _gravar(tmp_path / "pagina_1.html", _COM_RESULTADO.format(classe="A"))
     _gravar(tmp_path / "ruim.html", _COM_RESULTADO.format(classe="B"))
-    ler = cjpg_parse.cjpg_parse_single
+    ler = cjpg_parse.cjpg_linhas_do_arquivo
 
     def ler_ou_falhar(caminho):
         if Path(caminho).name == "ruim.html":
             raise AttributeError("'NoneType' object has no attribute 'find'")
         return ler(caminho)
 
-    monkeypatch.setattr(cjpg_parse, "cjpg_parse_single", ler_ou_falhar)
+    monkeypatch.setattr(cjpg_parse, "cjpg_linhas_do_arquivo", ler_ou_falhar)
 
     with pytest.raises(ColetaParcialError, match=r"ruim\.html") as excecao:
         cjpg_parse_manager(tmp_path)
@@ -116,13 +117,11 @@ def test_diretorio_so_com_paginas_sem_resultado_devolve_vazio(tmp_path):
 
 def test_pagina_sem_resultado_nao_muda_as_colunas_das_demais(tmp_path):
     """As colunas da página vazia não entram na junção: a tabela sai como a da página com resultados."""
-    amostras = Path(__file__).parent / "samples" / "cjpg"
-    shutil.copy(amostras / "no_results.html", tmp_path / "pagina_1.html")
-    shutil.copy(amostras / "results_normal_page_01.html", tmp_path / "pagina_2.html")
+    pagina = caminho_do_sample("tjsp", "cjpg/results_normal_page_01.html")
+    shutil.copy(caminho_do_sample("tjsp", "cjpg/no_results.html"), tmp_path / "pagina_1.html")
+    shutil.copy(pagina, tmp_path / "pagina_2.html")
 
-    pd.testing.assert_frame_equal(
-        cjpg_parse_manager(tmp_path), cjpg_parse_manager(amostras / "results_normal_page_01.html")
-    )
+    pd.testing.assert_frame_equal(cjpg_parse_manager(tmp_path), cjpg_parse_manager(pagina))
 
 
 def test_diretorio_so_com_pagina_vazia_e_arquivo_com_erro_levanta_coleta_parcial(tmp_path):

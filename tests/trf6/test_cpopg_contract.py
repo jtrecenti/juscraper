@@ -167,14 +167,14 @@ def test_cpopg_missing_process_keeps_detail_columns_empty():
     )
 
     scraper = jus.scraper("trf6", sleep_time=0)
-    df = scraper.cpopg("00000000020994060000")
+    with pytest.warns(UserWarning, match=r"^TRF6Scraper\.cpopg: .*00000000020994060000: nao_encontrado"):
+        df = scraper.cpopg("00000000020994060000")
     assert len(df) == 1
     row = df.iloc[0]
     assert row["id_cnj"] == "00000000020994060000"
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
     assert all(v is None or v is pd.NaT for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())  # NaT: datetime64
-    # Ausente da consulta pública não é falha da requisição.
-    assert row["motivo_falha"] is None
+    assert row["motivo_falha"] == "nao_encontrado"
 
 
 @responses.activate

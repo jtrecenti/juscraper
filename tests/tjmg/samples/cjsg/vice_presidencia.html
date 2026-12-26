@@ -1,802 +1,0 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-
-
- 
- 
- 
- 
- 
-
-
-<html xmlns="http://www.w3.org/1999/xhtml">
-    <head>
-        <meta http-equiv="X-UA-Compatible" content="IE=EmulateIE7; IE=9" >
-        <meta http-equiv="Pragma" content="no-cache"/>
-        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-        <meta http-equiv="Expires" content="0" />    
-        <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
-        <link href="css/sistema_antigo.css" rel="stylesheet" type="text/css" />
-        <title>TJMG - Pesquisa por Jurisprud&ecirc;ncia</title>
-        <script language="JavaScript" src="/js/tjmg_ui.js"></script>
-        <script language="JavaScript" src="/js/tjmg.js"></script>
-        <script language="JavaScript" src="js/valida_dv_nu.js"></script>
-        <script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
-                
-        <link title="geral" rel="stylesheet" type="text/css" href="/portaltjmg/css/screen.css" media="screen" />        
-        <link title="alternativo" rel="stylesheet" type="text/css" href="/portaltjmg/css/alternativo.css" media="screen" />   
-        
-    </head>
-    
-        <style type="text/css" media="screen">
-            a:link.linkListaEspelhoAcordaos {color: #990000;}
-            a:visited.linkListaEspelhoAcordaos {color: #2F2F0F;}
-
-            .cabecalho
-            {
-                width: 99%;                   
-                border: solid #CCCCCC 1px;
-                background-color:#DFDFDF;                
-                color: #880000;
-                height: 18px;                    
-                font-family: Verdana, Arial, Helvetica, sans-serif;
-                font-size: 9pt;
-                font-weight: bold;
-                font-style: normal;                
-            }
-
-            .caixa_processo
-            {
-                    width: 99%;                   
-                    margin-top: 20px;
-                    -webkit-border-radius: 5px;
-                    -moz-border-radius: 5px;
-                    border-radius: 5px;
-                    border: solid #CCCCCC 1px;
-                    background-color:#DFDFDF;
-                    text-indent: 5px;
-                    padding: 5px;
-            }
-
-            .corpo 
-            {
-                color: #333333;
-            }           
-            
-        </style>        
-    
-    <style type="text/css" media="print">        
-        td.leftRight
-        {
-            margin: 0;                
-        }
-
-        span#tabelaEspelho
-        {
-            width: 100%;    
-            margin-right: 0;
-        }
-
-        body
-        {
-            margin: 0;
-        }
-
-        img#logoTJ
-        {
-            visibility: visible;
-        }
-
-        img#imgBotao1
-        {
-            visibility: visible;
-        }
-
-        table#tabelaInformacoesAcordaos
-        {
-            margin-left: 0;
-        }
-
-        td.rightTop
-        {
-            visibility: hidden;
-        }
-
-        img#AWMEL3_4
-        {
-            visibility: hidden;
-        }
-
-        div#menutop
-        {
-            visibility: hidden;
-        }
-
-        img
-        {
-            visibility: hidden;
-        }
-
-        div.tabbar
-        {
-            visibility: hidden;
-        }
-
-        div#caminho
-        {
-            visibility: hidden;
-        }            
-
-        div#botaoImprimirInteiroTeor
-        {
-            visibility: hidden;
-        } 
-
-        div#panel2
-        {
-            visibility: hidden;
-        }   
-
-        div#botoesEspelho
-        {
-            visibility: hidden;
-        }        
-
-        div#cabecalhoMenu
-        {
-            visibility: hidden;
-            display: none;
-        }
-
-        td#curvaBotton
-        {
-            visibility: hidden;
-        }
-
-        div.menuPortal
-        {
-            visibility: hidden;                    
-        }        
-    </style>
-        
-    <script>
-    if (navigator.userAgent.toLowerCase().indexOf("msie 7") != -1)
-    {
-        //Comentado, pois alguns navegadores IE 8 estão emulando o IE 7
-        //alert("ATENÇÃO: A versão do seu navegador é Internet Explorer 7.\nA Consulta à Jurisprudência está homologada para Internet Explorer 8 ou versão superior. Favor atualizar a versão do seu navegador.");
-    }
-    </script>
-        
-        <body onload="if (document.getElementById('panel2').style.display == 'none' && (document.getElementById('siglaLegislativa').value != '' || document.getElementById('observacoes').value != '')) mostrarOcultarPanel(2);" onkeydown="if (capturaCtrlP(event)) { return false;}" onkeyup="if (capturaCtrlP(event)) {imprimirEspelho(); return false;}">        
-        	
-            <div id="cabecalhoMenu"><style type="text/css">
-    header .wrapper-header
-    {
-        background: #7e1819;
-        color: white;
-        padding: 0px 0 0px 0;
-    }
-</style>
-
-<header role="banner">             
-    <div class="wrapper-header">
-        <a target="_blank" title="Link para Portal TJMG" 
-        aria-label="Logo do Tribunal de Justiça do Estado de Minas Gerais" class="brand-logo logo-tjmg" 
-        href="http://www.tjmg.jus.br">
-        <img src="imagens/logo_tjmg.png"/>
-        </a>
-    </div>
-</header>  </div>
-            
-            <br />
-            
-            <div id="sistema">
-                <div class="containerSis" style="width: 1200px">
-    
-                
-                <table align="center" width="90%" border="0" cellspacing="0" cellpadding="0">                       
-                      
-                <tr>
-                    <td colspan="4" align="left" valign="top" class="leftRight" bgcolor="#FFFFFF">
-
-                        
-                        <h1>
-                            Decisões da 1ª e 3ª Vice-Presidência
-                        </h1>
-
-                        <div class="textoUmaColuna" >
-                            <div class="tabbar" align="left">
-  <a href="formEspelhoAcordao.do">Ac&oacute;rd&atilde;os</a>
-  <a href="decisao.do">Decis&otilde;es Monocr&aacute;ticas</a>
-  <a href="decisaoVice.do" class="tabact">Decis&otilde;es da 1&ordf; e 3&ordf; Vice-Presid&ecirc;ncia</a>   
-  <a href="sumulas.do">S&uacute;mulas</a>
-  <a href="decisaoTurmaRecursal.do">Decis&otilde;es de Turma Recursal</a>
-    <a href="decisaoTurmaRecursalPJe.do">Decis&otilde;es de Turma Recursal - PJe</a>
-  <a href="sentenca.do">Senten&ccedil;as</a>
-  <a href="ajuda.do">Ajuda</a>
-</div>
-
-<div class="tabbar" align="left">
-  <a href="" class="tabact">Lista de Resultados</a>
-</div>
-
-                        </div>
-                        <br />
-                        <div align="left"><div class="textoUmaColuna">
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<!-- Mensagem de erro geral do Struts (Validate por Ex) -->
-
-
-<!-- Mensagem geral do Struts  -->
-
-
-</div></div>
-
-                        
-
-
-
-
-
- 
-	
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<script language="JavaScript" src='/jurisprudencia/js/ea_util.js'></script>
-<script type='text/javascript' src='dwr/engine.js'></script>
-<script type='text/javascript' src='dwr/util.js'></script>        
-<script type='text/javascript' src='dwr/interface/ValidacaoCaptchaAction.js'></script>
-
-<br>
-
-
-<div id="tabelaDecisaoVice" class="textoUmaColuna">
-    <table width="90%" border="0" >
-        <tr>
-            <td height="2" >        
-                <form method="GET" action="decisaoViceResultado.do">
-
-                    <input type="hidden" name="numeroProcesso" value="" />
-                    <input type="hidden" name="complemento" value="" />
-                    <input type="hidden" name="acordaoEmenta" value="" />
-                    <input type="hidden" name="palavrasConsulta" value="desistência recurso homologo" />
-                    <input type="hidden" name="tipoFiltro" value="and" />
-                    <input type="hidden" name="relator" value="" />
-                    <input type="hidden" name="codigoCompostoRelator" value="" />
-                    <input type="hidden" name="dataInicial" value="01/06/2023" />
-                    <input type="hidden" name="dataFinal" value="30/06/2023" />
-                    <input type="hidden" name="numeroUnico" value="" />
-
-                    
-
-                    <input type="hidden" name="resultPagina" value="10" />
-                    <input type="hidden" name="pg" value="0" />
-                    <input type="hidden" name="pesquisar" value="Pesquisar" />
-
-                    
-                    <input type="button" class="botao_vinho" value="Voltar" onClick="this.form.pesquisar.value = ''; this.form.submit()" />
-                    
-                    
-                </form>
-            </td>
-            <td align="right">
-                <form method="get" action="decisaoVice.do">
-                            
-                    <input type="button" class="botao_vinho" value="Imprimir" onClick="imprimirDecisaoVice();" />
-                    
-                    <input type="submit" class="botao_vinho" value="Nova Consulta" />
-                </form>
-            </td>
-        </tr>
-    </table>
-
-    
-
-    
-    <br/>
-    <div >Listando documentos de <b>1</b> até <b>6</b> do total de <b>6</b>. </div>
-    
-    <hr />
-    <!-- Numeração Única: ao exibir número de processos no resultado -->
-    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
-    <!-- Se for anterior colocar as duas numerações -->
-
-
-    <div class="caixa_processo" style="height:35px;">
-        <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000212658991004" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
-            
-            <div style="position: relative; float: left; padding-left: 10px;">
-                1.0000.21.265899-1/004(1)
-            </div>
-            
-            <div style="position:relative; float: right; padding-right: 10px">
-                2659007-65.2021.8.13.0000
-            </div>
-            
-        </a>
-    </div>
-    
-    <div class="corpo">
-        <b>Vice-Presidente:</b> Des.(a) ANA PAULA CAIXETA
-    </div>
-
-    <div class="corpo">
-        <b>Data da publica&ccedil;&atilde;o:</b>
-        28/06/2023
-    </div>
-
-    <div style="text-align: justify; width: 95%;" class="corpo">
-         <p>AGRAVO EM RESP Nº 1.0000.21.265899-1/004</p>
-<p></p>
-<p>COMARCA:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;BELO HORIZONTE</p>
-<p></p>
-<p>AGRAVANTE(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 1</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 1</p>
-<p></p>
-<p>AGRAVADO(A)(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 2</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 2</p>
-<p></p>
-<p>      </p>
-<p>      <font color="#FF0000"><b>Homologo</b></font> a <font color="#FF0000"><b>desistência</b></font> do agravo em <font color="#FF0000"><b>recurso</b></font> especial conforme requerido à ordem nº 5, para que surta seus jurídicos efeitos, certificando-se nos autos.</p>
-<p>      Transitada em julgado a presente decisão, determino a baixa dos autos ao Juízo de origem, observadas as cautelas de estilo.</p>
-<p>      Intimem-se.</p>
-<p>      </p>
-<p>Desembargadora Ana Paula Caixeta</p>
-<p>Terceira Vice-Presidente</p>
-<p>BSS/JCSC</p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-    </div>
-    
-    <hr />
-    <!-- Numeração Única: ao exibir número de processos no resultado -->
-    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
-    <!-- Se for anterior colocar as duas numerações -->
-
-
-    <div class="caixa_processo" style="height:35px;">
-        <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10024000170662009" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
-            
-            <div style="position: relative; float: left; padding-left: 10px;">
-                1.0024.00.017066-2/009(1)
-            </div>
-            
-            <div style="position:relative; float: right; padding-right: 10px">
-                0170662-88.2000.8.13.0024
-            </div>
-            
-        </a>
-    </div>
-    
-    <div class="corpo">
-        <b>Vice-Presidente:</b> Des.(a) ANA PAULA CAIXETA
-    </div>
-
-    <div class="corpo">
-        <b>Data da publica&ccedil;&atilde;o:</b>
-        28/06/2023
-    </div>
-
-    <div style="text-align: justify; width: 95%;" class="corpo">
-         <p>REXT COM AGRAVO Nº 1.0024.00.017066-2/009</p>
-<p>COMARCA:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;BELO HORIZONTE</p>
-<p>AGRAVANTE(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 3(A)(S)</p>
-<p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;FAPEX NEGÓCIOS E REPRESENTAÇÕES LTDA. SEGUNDO(A)(S)</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 3</p>
-<p>AGRAVADO(A)(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;APERAM INOX AMÉRICA DO SUL S/A SUCESSOR(A)(ES) DE ACESITA S/A</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 4</p>
-<p></p>
-<p>      Trata-se de <font color="#FF0000"><b>recurso</b></font> extraordinário com agravo, ainda não remetido ao Supremo Tribunal Federal, contra decisão que inadmitiu o <font color="#FF0000"><b>recurso</b></font> extraordinário.</p>
-<p>      À fl. 3.757, o primeiro agravante manifesta sua <font color="#FF0000"><b>desistência</b></font> com relação ao <font color="#FF0000"><b>recurso</b></font> extraordinário por ele interposto, tendo em vista "que fora suprida a nulidade alegada pelo ora peticionante por meio do julgamento procedente do <font color="#FF0000"><b>Recurso</b></font> Especial".</p>
-<p>      Assim sendo, <font color="#FF0000"><b>homologo</b></font> a <font color="#FF0000"><b>desistência</b></font> do <font color="#FF0000"><b>recurso</b></font> extraordinário com agravo manejado pelo primeiro agravante, Parte Ficticia 4, para que surta seus jurídicos efeitos, certificando-se nos autos.</p>
-<p>      Ato contínuo, determino a intimação da segunda agravante, FAPEX Negócios e Representações LTDA., para manifestar sobre a possível prejudicialidade da matéria tratada em seu <font color="#FF0000"><b>recurso</b></font> extraordinário com agravo e, de consequência, dizer se dele desiste, no prazo legal.</p>
-<p>      Ultrapassado o prazo com ou sem manifestação, conclusos.</p>
-<p>      Intimem-se.</p>
-<p>      </p>
-<p>Desembargadora Ana Paula Caixeta</p>
-<p>Terceira Vice-Presidente</p>
-<p>BSS/JCSC</p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-    </div>
-    
-    <hr />
-    <!-- Numeração Única: ao exibir número de processos no resultado -->
-    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
-    <!-- Se for anterior colocar as duas numerações -->
-
-
-    <div class="caixa_processo" style="height:35px;">
-        <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000212760615002" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
-            
-            <div style="position: relative; float: left; padding-left: 10px;">
-                1.0000.21.276061-5/002(1)
-            </div>
-            
-            <div style="position:relative; float: right; padding-right: 10px">
-                5003130-08.2018.8.13.0433
-            </div>
-            
-        </a>
-    </div>
-    
-    <div class="corpo">
-        <b>Vice-Presidente:</b> Des.(a) ANA PAULA CAIXETA
-    </div>
-
-    <div class="corpo">
-        <b>Data da publica&ccedil;&atilde;o:</b>
-        20/06/2023
-    </div>
-
-    <div style="text-align: justify; width: 95%;" class="corpo">
-         <p><font color="#FF0000"><b>RECURSO</b></font> ESPECIAL Nº 1.0000.21.276061-5/002</p>
-<p>COMARCA:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;MONTES CLAROS</p>
-<p>RECORRENTE(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 5</p>
-<p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 9</p>
-<p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 10 E OUTRO(A)(S)</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 5</p>
-<p>RECORRIDO(A)(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 6</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 6</p>
-<p></p>
-<p>      Trata-se de agravo em <font color="#FF0000"><b>recurso</b></font> especial (interposto como petição intermediária à ordem nº 8), ainda não remetido ao Superior Tribunal de Justiça, contra decisão que inadmitiu o <font color="#FF0000"><b>recurso</b></font> especial.</p>
-<p>      À ordem nº 10, a parte agravante informa a perda do objeto recursal, haja vista a formalização de acordo com a parte contrária, requerendo a extinção e arquivamento do feito. </p>
-<p>      Diante do exposto, acolho o pedido como <font color="#FF0000"><b>desistência</b></font> do agravo em <font color="#FF0000"><b>recurso</b></font> especial interposto, que <font color="#FF0000"><b>homologo</b></font>, para que surta seus jurídicos efeitos, certificando-se nos autos.</p>
-<p>      Transitada em julgado a presente decisão, determino a baixa dos autos ao Juízo de origem, observadas as cautelas de estilo.</p>
-<p>      Intimem-se.</p>
-<p>      </p>
-<p>Desembargadora Ana Paula Caixeta</p>
-<p>Terceira Vice-Presidente</p>
-<p>BGMD/MRCC</p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-    </div>
-    
-    <hr />
-    <!-- Numeração Única: ao exibir número de processos no resultado -->
-    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
-    <!-- Se for anterior colocar as duas numerações -->
-
-
-    <div class="caixa_processo" style="height:35px;">
-        <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000221855448004" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
-            
-            <div style="position: relative; float: left; padding-left: 10px;">
-                1.0000.22.185544-8/004(1)
-            </div>
-            
-            <div style="position:relative; float: right; padding-right: 10px">
-                5006929-23.2021.8.13.0702
-            </div>
-            
-        </a>
-    </div>
-    
-    <div class="corpo">
-        <b>Vice-Presidente:</b> Des.(a) ANA PAULA CAIXETA
-    </div>
-
-    <div class="corpo">
-        <b>Data da publica&ccedil;&atilde;o:</b>
-        15/06/2023
-    </div>
-
-    <div style="text-align: justify; width: 95%;" class="corpo">
-         <p>AGRAVO EM RESP Nº 1.0000.22.185544-8/004</p>
-<p></p>
-<p>COMARCA:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;UBERLÂNDIA</p>
-<p></p>
-<p>AGRAVANTE(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;MCM AGENCIA DE VIAGENS E TURISMO LTDA - ME</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 7</p>
-<p></p>
-<p>AGRAVADO(A)(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;PATIO UBERLANDIA SHOPPING LTDA</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 8</p>
-<p></p>
-<p>      Trata-se de agravo em <font color="#FF0000"><b>recurso</b></font> especial, ainda não remetido ao Superior Tribunal de Justiça, contra decisão que inadmitiu o <font color="#FF0000"><b>recurso</b></font> especial.</p>
-<p>      À ordem nº 6, a parte agravante requer a <font color="#FF0000"><b>desistência</b></font> do presente <font color="#FF0000"><b>recurso</b></font>, tendo em vista o acordo firmado entre as partes.</p>
-<p>      Diante do exposto, <font color="#FF0000"><b>homologo</b></font> a <font color="#FF0000"><b>desistência</b></font> do agravo em <font color="#FF0000"><b>recurso</b></font> especial interposto, para que surta seus jurídicos efeitos, certificando-se nos autos.</p>
-<p>      Transitada em julgado a presente decisão, determino a baixa dos autos ao Juízo de origem, observadas as cautelas de estilo.</p>
-<p>      Intimem-se.</p>
-<p>     </p>
-<p>Desembargadora Ana Paula Caixeta</p>
-<p>Terceira Vice-Presidente</p>
-<p>BGMD/JCSC</p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-    </div>
-    
-    <hr />
-    <!-- Numeração Única: ao exibir número de processos no resultado -->
-    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
-    <!-- Se for anterior colocar as duas numerações -->
-
-
-    <div class="caixa_processo" style="height:35px;">
-        <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000222633521002" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
-            
-            <div style="position: relative; float: left; padding-left: 10px;">
-                1.0000.22.263352-1/002(1)
-            </div>
-            
-            <div style="position:relative; float: right; padding-right: 10px">
-                2633539-65.2022.8.13.0000
-            </div>
-            
-        </a>
-    </div>
-    
-    <div class="corpo">
-        <b>Vice-Presidente:</b> Des.(a) ANA PAULA CAIXETA
-    </div>
-
-    <div class="corpo">
-        <b>Data da publica&ccedil;&atilde;o:</b>
-        15/06/2023
-    </div>
-
-    <div style="text-align: justify; width: 95%;" class="corpo">
-         <p><font color="#FF0000"><b>RECURSO</b></font> ESPECIAL Nº 1.0000.22.263352-1/002</p>
-<p></p>
-<p>COMARCA:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;POÇOS DE CALDAS</p>
-<p></p>
-<p>RECORRENTE(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 7</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 9</p>
-<p></p>
-<p>RECORRIDO(A)(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;UNIMED POÇOS DE CALDAS SOCIEDADE COOPERATIVA DE TRABALHO E SERVICOS MÉDICOS</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 10</p>
-<p></p>
-<p>      </p>
-<p>      </p>
-<p>      <font color="#FF0000"><b>Homologo</b></font> a <font color="#FF0000"><b>desistência</b></font> do <font color="#FF0000"><b>recurso</b></font> especial conforme requerido à ordem nº 06, para que surta seus jurídicos efeitos, certificando-se nos autos.</p>
-<p>      Transitada em julgado a presente decisão, determino a baixa dos autos ao Juízo de origem, observadas as cautelas de estilo.</p>
-<p>      Intimem-se.</p>
-<p>      </p>
-<p>Desembargadora Ana Paula Caixeta</p>
-<p>Terceira Vice-Presidente</p>
-<p>BSS/gb</p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-    </div>
-    
-    <hr />
-    <!-- Numeração Única: ao exibir número de processos no resultado -->
-    <!-- Testar a data do processo e colocar somente o número novo se for posterior à implantação da Num. Unica -->
-    <!-- Se for anterior colocar as duas numerações -->
-
-
-    <div class="caixa_processo" style="height:35px;">
-        <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000205654411008" target="_blank" class="linkListaEspelhoAcordaos" onclick="return validaPesquisa();">
-            
-            <div style="position: relative; float: left; padding-left: 10px;">
-                1.0000.20.565441-1/008(1)
-            </div>
-            
-            <div style="position:relative; float: right; padding-right: 10px">
-                2181752-62.2022.8.13.0000
-            </div>
-            
-        </a>
-    </div>
-    
-    <div class="corpo">
-        <b>Vice-Presidente:</b> Des.(a) ANA PAULA CAIXETA
-    </div>
-
-    <div class="corpo">
-        <b>Data da publica&ccedil;&atilde;o:</b>
-        15/06/2023
-    </div>
-
-    <div style="text-align: justify; width: 95%;" class="corpo">
-         <p>EMBARGOS DE DECLARAÇÃO-CV Nº 1.0000.20.565441-1/008</p>
-<p></p>
-<p>COMARCA:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;UBERLÂNDIA</p>
-<p></p>
-<p>EMBARGANTE(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Parte Ficticia 8</p>
-<p>Advogado(a):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Advogado Ficticio 11</p>
-<p></p>
-<p>EMBARGADO(A)(S): &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;BRADESCO S/A</p>
-<p>      </p>
-<p>      </p>
-<p>      </p>
-<p>      Cuida-se de embargos de declaração contra decisão desta Terceira Vice-Presidência que homologou a <font color="#FF0000"><b>desistência</b></font> do <font color="#FF0000"><b>recurso</b></font> especial interposto pela ora embargante.</p>
-<p>      Sustenta, em suma, que:</p>
-<p></p>
-<p>(...) deixou a r. decisão proferida de constar, expressamente, sobre o pedido de deferimento dos benefícios da justiça gratuita em face da <font color="#FF0000"><b>desistência</b></font> do <font color="#FF0000"><b>recurso</b></font>, ao quais foram requeridos junto à manifestação com pedido de <font color="#FF0000"><b>desistência</b></font> e justiça gratuita, o qual é ponto fundamental de extrema importância, eis que a parte recorrente não possui condições financeiras suficientes para prover as custas recursais, razão pela qual, requereu a <font color="#FF0000"><b>desistência</b></font> do <font color="#FF0000"><b>recurso</b></font>. (sic)</p>
-<p>      </p>
-<p>      A despeito da argumentação da parte embargante, os presentes embargos devem ser rejeitados.</p>
-<p>      Como se sabe, os embargos de declaração destinam-se a esclarecer obscuridade, eliminar contradição, suprir omissão e corrigir erro material que eventualmente se registrem na decisão embargada, já que a pretensão embargatória só é permitida para o específico efeito de viabilizar um pronunciamento jurisdicional de caráter integrativo-retificador que, afastando os vícios apontados, complemente e esclareça o conteúdo da decisão.</p>
-<p>      Restou claramente assentado na decisão embargada:</p>
-<p></p>
-<p><font color="#FF0000"><b>Homologo</b></font> a <font color="#FF0000"><b>desistência</b></font> do <font color="#FF0000"><b>recurso</b></font> especial conforme requerido à ordem nº 4, para que surta seus jurídicos efeitos, certificando-se nos autos.</p>
-<p>Transitada em julgado a presente decisão, determino a baixa dos autos ao Juízo de origem, observadas as cautelas de estilo.</p>
-<p>Intimem-se.</p>
-<p>      </p>
-<p>      Portanto, homologada a <font color="#FF0000"><b>desistência</b></font> do apelo e determinada a baixa dos autos à Comarca de origem, não há que se falar em recolhimento das custas recursais.</p>
-<p>      In casu, constata-se que a decisão embargada não contém qualquer dos vícios ensejadores do presente <font color="#FF0000"><b>recurso</b></font>, revelando a atual interposição, em verdade, o mero inconformismo da parte, hipótese não prevista processualmente para legitimar o uso da via integrativa.</p>
-<p>      Pelo exposto, rejeito os embargos de declaração apresentados.</p>
-<p>      Intimem-se.</p>
-<p></p>
-<p>Desembargadora Ana Paula Caixeta</p>
-<p>Terceira Vice-Presidente</p>
-<p>rmsm/MRCC</p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-<p></p>
-    </div>
-    
-</div>
-
-
-
-<br/>
-<div class="corpo">Listando documentos de <b>1</b> até <b>6</b> do total de <b>6</b>. </div>
-<hr>
-
-
-</div>
-
-<table width="90%" border="0" >
-    <tr>
-        <td height="2" >
-            <form method="GET" action="decisaoViceResultado.do">
-                <input type="hidden" name="numeroProcesso" value="" />
-                <input type="hidden" name="complemento" value="" />
-                <input type="hidden" name="acordaoEmenta" value="" />
-                <input type="hidden" name="palavrasConsulta" value="desistência recurso homologo" />
-                <input type="hidden" name="tipoFiltro" value="and" />
-                <input type="hidden" name="relator" value="" />
-                <input type="hidden" name="codigoCompostoRelator" value="" />
-                <input type="hidden" name="dataInicial" value="01/06/2023" />
-                <input type="hidden" name="dataFinal" value="30/06/2023" />
-                <input type="hidden" name="numeroUnico" value="" />
-                <!--
-                        <input type="hidden" name="numeroCNJ" value="null" />
-                        <input type="hidden" name="dvCNJ" value="null" />
-                        <input type="hidden" name="anoCNJ" value="null" />
-                        <input type="hidden" name="origemCNJ" value="null" />
-                -->      	
-                <input type="hidden" name="resultPagina" value="10" />
-                <input type="hidden" name="pg" value="0" />
-                <input type="hidden" name="pesquisar" value="Pesquisar" />
-
-                
-                <input type="button" class="botao_vinho" value="Voltar" onClick="this.form.pesquisar.value = ''; this.form.submit()" />
-                
-                
-            </form>
-        </td>
-        <td align="right">
-            <form method="get" action="decisaoVice.do">
-                       
-                <input type="button" class="botao_vinho" value="Imprimir" onClick="imprimirDecisaoVice()" />
-                
-                <input type="submit" class="botao_vinho" value="Nova Consulta" />
-            </form>
-        </td>
-    </tr>
-</table>
-
-
-
-                        
-
-                    </td>
-                </tr>
-
-            </table>
-            <br /><br />
-            </div>
-            </div>
-                        
-            
-
-             
-
-
-
-
-
-        
-        
-
-    </body>    
-        
-        
-</html>
-

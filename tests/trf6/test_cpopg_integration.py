@@ -57,8 +57,10 @@ def test_cpopg_missing_process_yields_id_only_row() -> None:
     """A CNJ the public portal does not surface yields a row with only ``id_cnj``."""
     missing_cnj = "00000000020994060000"
     scraper = jus.scraper("trf6", sleep_time=1.0, max_captcha_attempts=5)
-    df = scraper.cpopg(missing_cnj)
+    with pytest.warns(UserWarning, match=f"{missing_cnj}: nao_encontrado"):
+        df = scraper.cpopg(missing_cnj)
     assert len(df) == 1
     row = df.iloc[0]
     assert row["id_cnj"] == missing_cnj
-    assert pd.isna(row.get("processo")) or row.get("processo") is None
+    assert pd.isna(row["processo"])
+    assert row["motivo_falha"] == "nao_encontrado"

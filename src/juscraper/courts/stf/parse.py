@@ -100,17 +100,15 @@ def parse_contagem(resposta: dict) -> dict[str, int]:
     Raises:
         PaginaInesperadaError: A resposta não traz a contagem de alguma delas.
     """
-    contagem = {}
-    for tipo in TIPOS:
-        agregacao = ("result", "aggregations", AGG_BASE)
-        n = contagem_json(resposta, *agregacao, "buckets", tipo, "doc_count")
-        if n is None:  # com o filtro de classe, a agregação vem aninhada nele
-            n = contagem_json(resposta, *agregacao, AGG_BASE, "buckets", tipo, "doc_count")
-        if n is None:
-            raise PaginaInesperadaError(
-                f"STF: a resposta da busca veio sem a contagem do tipo {tipo!r}.", tribunal="STF", etapa="contagem"
-            )
-        contagem[tipo] = n
+    agregacao = resposta["result"].get("aggregations", {}).get(AGG_BASE, {})
+    agregacao = agregacao.get(AGG_BASE, agregacao)  # com o filtro de classe, vem aninhada nele
+    contagem = {
+        tipo: n for tipo in TIPOS if (n := contagem_json(agregacao, "buckets", tipo, "doc_count")) is not None
+    }
+    if faltam := [tipo for tipo in TIPOS if tipo not in contagem]:
+        raise PaginaInesperadaError(
+            f"STF: a resposta da busca veio sem a contagem de {', '.join(faltam)}.", tribunal="STF", etapa="contagem"
+        )
     return contagem
 
 

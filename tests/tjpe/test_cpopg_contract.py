@@ -183,10 +183,10 @@ def test_processo_ausente_ou_em_segredo_vira_linha_so_com_id_cnj(tjpe):
     registrar_form()
     registrar_busca("cpopg/search_no_results.html")
 
-    df = tjpe.cpopg(CNJ)
+    with pytest.warns(UserWarning, match=rf"^TJPEScraper\.cpopg: .*{CNJ}: nao_encontrado"):
+        df = tjpe.cpopg(CNJ)
 
-    assert len(df) == 1
-    assert df.iloc[0]["id_cnj"] == CNJ
+    assert df[["id_cnj", "motivo_falha"]].to_numpy().tolist() == [[CNJ, "nao_encontrado"]]
     assert pd.isna(df.iloc[0].get("processo")) or df.iloc[0].get("processo") is None
 
 
@@ -329,7 +329,8 @@ def test_cookie_fica_restrito_ao_host_do_pje(tjpe):
     registrar_form()
     registrar_busca("cpopg/search_no_results.html")
 
-    tjpe.cpopg(CNJ)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        tjpe.cpopg(CNJ)
 
     (cookie,) = [c for c in tjpe._consulta_publica.session.cookies if c.name == WAF_COOKIE]  # noqa: SLF001 - o cookie fica na sessão da consulta pública delegada
     assert cookie.domain == "pje.cloud.tjpe.jus.br"
@@ -424,7 +425,8 @@ def test_cpopg_download_devolve_o_html_e_cpopg_parse_monta_a_linha_do_cpopg(tjpe
         registrar_busca("cpopg/search_no_results.html")
 
     _encontrado_e_ausente()
-    htmls = tjpe.cpopg_download([CNJ, OUTRO_CNJ])
+    with pytest.warns(UserWarning, match=rf"^TJPEScraper\.cpopg_download: .*{OUTRO_CNJ}: nao_encontrado"):
+        htmls = tjpe.cpopg_download([CNJ, OUTRO_CNJ])
 
     obter.assert_not_called()
     assert htmls == [load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1"), None]
@@ -433,7 +435,8 @@ def test_cpopg_download_devolve_o_html_e_cpopg_parse_monta_a_linha_do_cpopg(tjpe
 
     responses.reset()
     _encontrado_e_ausente()
-    completo = tjpe.cpopg([CNJ, OUTRO_CNJ])
+    with pytest.warns(UserWarning, match=f"{OUTRO_CNJ}: nao_encontrado"):
+        completo = tjpe.cpopg([CNJ, OUTRO_CNJ])
     pd.testing.assert_frame_equal(df, completo.drop(columns="motivo_falha"))
 
 

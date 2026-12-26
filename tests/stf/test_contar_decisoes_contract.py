@@ -60,7 +60,7 @@ def test_resposta_sem_a_contagem_de_um_tipo_levanta(stf, falta):
         del resposta["result"]["aggregations"]["base_agg"]["buckets"][falta]
     responses.add(responses.POST, BASE_URL, json=resposta)
 
-    with pytest.raises(PaginaInesperadaError, match="sem a contagem do tipo"):
+    with pytest.raises(PaginaInesperadaError, match=r"sem a contagem de .*decisoes"):
         stf.contar_decisoes("pejotização")
 
 

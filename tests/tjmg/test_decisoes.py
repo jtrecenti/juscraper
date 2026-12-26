@@ -30,7 +30,7 @@ def tjmg() -> TJMGScraper:
 @pytest.mark.parametrize("base", ["monocraticas", "vice_presidencia"])
 def test_cjsg_base_com_o_texto_na_lista(tjmg, base):
     df = tjmg.cjsg("município", 1, base=base, data_publicacao_inicio="2023-06-01", data_publicacao_fim="2023-06-30")
-    assert len(df) == 10
+    assert len(df) == 50
     assert set(df["base"]) == {base}
     assert df["inteiro_teor"].str.len().min() > 200
     assert df["data_publicacao"].map(str).between("2023-06-01", "2023-06-30").all()
