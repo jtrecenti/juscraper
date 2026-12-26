@@ -8460,6 +8460,8 @@ O tribunal sai do próprio número: em `NNNNNNN-DD.AAAA.J.TR.OOOO`, o segmento `
 
 O número de outro tribunal não é pedido: ele aparece na tabela `processos` com `motivo_falha` igual a `sem_consulta`, e um `UserWarning` diz quantos números de cada tribunal ficaram sem consulta e por quê. É o caso dos tribunais sem raspador no juscraper (os TRTs, os TREs, o TRF2 e o TRF4, entre outros) e dos que têm raspador mas não a consulta (no `cpopg`, o TJRS e o TJBA, por exemplo). O número inválido (letras, tamanho errado, célula vazia, segmento e tribunal que não existem) sai com `entrada_invalida`, também sem pedido.
 
+O número da Justiça Federal de Minas Gerais anterior ao TRF6 (`4.01.38xx`) diz TRF1, mas quase todos esses processos passaram ao TRF6 em 2022, e no TRF1 faltam ou aparecem parados. O `jus.cpopg` consulta o TRF6 e, só para os que ele não tem, o TRF1; a coluna `tribunal` diz qual respondeu. O TRF6 pede o extra `juscraper[captcha]`; sem ele, esses números saem com a falha, e não com a cópia do TRF1. Um processo pode seguir ativo no TRF1 e ter também um registro no TRF6 (1 de 12 em 26/12/2026): para comparar, chame `jus.scraper("trf1").cpopg`. Como o TRF6 não baixa peças, `download_pecas=True` recusa a lista com esses números. O `jus.cposg` só tem o TRF1, e avisa. Os números que começaram no 2º grau (`4.01.0000`) não dizem o estado, e vão só ao TRF1. Veja [o que foi medido](condutas-dos-sistemas.html.md#processo-que-mudou-de-tribunal-com-uma-copia-parada-no-antigo).
+
 O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; `jus.cpopg` não os usa. Para eles, veja `jus.scraper("jusbr")` e `jus.scraper("pdpj")`.
 
 No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc.
@@ -8566,7 +8568,7 @@ df[["id_cnj", "tribunal", "fonte", "situacao", "sentido", "tipo", "processo_vinc
 | 1005229-55.2023.4.06.3801 | TRF6       | cpopg   | vinculado     | relacionado | outro       | 1002345-87.2022.4.06.3801 |                |
 | 0000001-00.2024.8.21.0001 | TJRS       |         | nao_informado |             |             |                           | sem_consulta   |
 
-O tribunal sai do próprio número, como em [`jus.cpopg`](processos-varios-tribunais.html.md), e cada número vai ao `vinculos` do raspador dele, um tribunal por vez. Para um tribunal só, `jus.scraper("tjsp").vinculos(...)` devolve a mesma tabela.
+O tribunal sai do próprio número, como em [`jus.cpopg`](processos-varios-tribunais.html.md), e cada número vai ao `vinculos` do raspador dele, um tribunal por vez. O da Justiça Federal de Minas anterior ao TRF6 (`4.01.38xx`) vai ao TRF6 e, se ele não o tem, ao TRF1. Do que o TRF6 tem, os recursos antigos no 2º grau do TRF1 não vêm: para eles, chame `jus.scraper("trf1").vinculos`. Para um tribunal só, `jus.scraper("tjsp").vinculos(...)` devolve a mesma tabela.
 
 ## O que cada tribunal mostra
 
@@ -9312,7 +9314,7 @@ Filtros de `InputListarComunicacoesComunicaCNJ`, passados por `**kwargs`.
 
 Filtros de `InputContarProcessosDataJud`, passados por `**kwargs`.
 
-* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número (`4.01.38xx`, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).
 * `tribunal` (`str | None`, padrão `None`). Sigla que escolhe o índice, como `"TJSP"`, `"TRT2"` ou `"TRE-SP"`.
 * `ano_ajuizamento` (`int | None`, padrão `None`). Não combina com `data_ajuizamento_inicio` nem `data_ajuizamento_fim`.
 * `classe` (`str | None`, padrão `None`). Código da classe processual na TPU do CNJ, como `"436"`. Só casa o código exato: o de uma classe que tem outras abaixo dela não traz os processos dessas.
@@ -9330,7 +9332,7 @@ Filtros de `InputContarProcessosDataJud`, passados por `**kwargs`.
 Filtros de `InputListarProcessosDataJud`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
-* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número (`4.01.38xx`, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).
 * `tribunal` (`str | None`, padrão `None`). Sigla que escolhe o índice, como `"TJSP"`, `"TRT2"` ou `"TRE-SP"`.
 * `ano_ajuizamento` (`int | None`, padrão `None`). Não combina com `data_ajuizamento_inicio` nem `data_ajuizamento_fim`.
 * `classe` (`str | None`, padrão `None`). Código da classe processual na TPU do CNJ, como `"436"`. Só casa o código exato: o de uma classe que tem outras abaixo dela não traz os processos dessas.
@@ -13554,6 +13556,26 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 
 No TJMG, as sentenças e a busca antiga das turmas recursais também continuam no ar quase sem decisões novas. Em 25/12/2026, “dano moral” tinha 71.112 sentenças publicadas em 2016 e 3 em 2025, e a busca antiga das turmas quase não tinha decisões publicadas depois de 2023. As decisões das turmas no PJe, de 2019 a 2026, ficam em outra busca do mesmo portal ([#1335](https://github.com/jtrecenti/juscraper/issues/1335)).
 
+### Processo que mudou de tribunal, com uma cópia parada no antigo
+
+**O que os sistemas fazem.** A Justiça Federal de Minas Gerais era do TRF1 e passou ao TRF6 em agosto de 2022. Os processos mudaram de tribunal e mantiveram o número, que continua dizendo TRF1 (`4.01.38xx`). A consulta do TRF1 ainda mostra a maior parte deles, com as movimentações até a mudança, e não diz que o processo segue em outro lugar. Outros ela não mostra. No DataJud, cada tribunal tem o seu registro do mesmo processo.
+
+**Por que passa despercebido.** Quem procura pelo número vai ao tribunal que ele indica, e o TRF1 responde com um processo que parece completo: classe, partes e movimentações, a última em 2022.
+
+**O efeito na pesquisa.** O processo parece parado há anos, ou não existir. Em 26/12/2026, foram consultados 12 números de Minas nos dois tribunais:
+
+| Situação                                |   Processos |
+|-----------------------------------------|-------------|
+| No TRF6 com mais andamento que no TRF1  |           7 |
+| Só no TRF6                              |           1 |
+| Nos dois, com o andamento atual no TRF1 |           1 |
+| Só no TRF1                              |           2 |
+| Em nenhum dos dois                      |           1 |
+
+Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 29/04/2026. No DataJud, de 3.739 números de Minas ajuizados em cinco dias e registrados no TRF6, 2.944 (79%) estavam também no TRF1; quem consultava só o índice do TRF1 perdia os outros. Os processos que começaram no segundo grau (`4.01.0000`) e nas turmas recursais não dizem no número de que estado são, e por isso não dá para saber quais foram para o TRF6.
+
+*Fonte:* [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (sondagens de 26/12/2026). `jus.cpopg` e `jus.vinculos` procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.
+
 ### Decisões monocráticas que param numa data
 
 **O que o sistema faz.** No buscador de jurisprudência do eproc do TJSP, as decisões monocráticas do 2º grau param em 13/11/2026. Em 25/12/2026, a busca por “recurso” achava 10.722 monocráticas julgadas de 14/10 a 13/11/2026 e nenhuma de 14/11 a 25/12/2026. Os acórdãos do mesmo grau continuavam entrando: 48.385 no segundo período. Não se sabe se o tribunal deixou de publicá-las ali ou se a carga está atrasada.
@@ -14114,7 +14136,9 @@ TJPE e o TRF5 (consulta pública do PJe), o TRF1 e o TRF3 (API do PJe) e o
 TRF6 (eproc). O número de outro tribunal, e o inválido, não é pedido:
 sai em `processos` com `motivo_falha` `sem_consulta` ou
 `entrada_invalida`, e um `UserWarning` os lista. No TJSP, a consulta é
-a do eSAJ: o processo que corre no eproc sai `nao_encontrado`.
+a do eSAJ: o processo que corre no eproc sai `nao_encontrado`. O da
+Justiça Federal de Minas anterior ao TRF6 (`4.01.38xx`) é consultado no
+TRF6, para onde quase todos foram em 2022, e, se ele não o tem, no TRF1.
 
 * **Parâmetros:**
   * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Iterable* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
@@ -14145,7 +14169,8 @@ a do eSAJ: o processo que corre no eproc sai `nao_encontrado`.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: `download_pecas` sem
         `diretorio` (ou o contrário), ou `download_pecas` com número
-        de tribunal cujo `cpopg` não baixa peças (o TRF6).
+        de tribunal cujo `cpopg` não baixa peças (o TRF6, aonde vão
+        também os números `4.01.38xx`).
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `processos` não é texto nem coleção de textos.
   * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Algum tribunal falhou. Os demais são consultados
         mesmo assim; `.resultado` traz o dicionário de tabelas, com os
@@ -14169,7 +14194,9 @@ Consulta processos de segundo grau de vários tribunais, cada um no tribunal do 
 Como [`cpopg()`](reference/index.html.md#juscraper.cpopg), com o `cposg` de cada raspador: o do TJSP, o do
 TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
 todos os recursos dele, uma página de `processos` por recurso, com o
-número do recurso em `processo`.
+número do recurso em `processo`. Os números da Justiça Federal de Minas
+(`4.01.38xx`) vão ao TRF1, que avisa que eles passaram ao TRF6, cujo 2º
+grau o juscraper não consulta.
 
 * **Parâmetros:**
   * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Iterable* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
@@ -14206,7 +14233,8 @@ número do recurso em `processo`.
 Lista os recursos, cumprimentos de sentença e outros processos ligados a cada número, de vários tribunais.
 
 Cada número vai ao `vinculos` do raspador do tribunal dele, que sai do
-próprio número, como em [`cpopg()`](reference/index.html.md#juscraper.cpopg), um tribunal por vez, e as tabelas,
+próprio número, como em [`cpopg()`](reference/index.html.md#juscraper.cpopg) (também na escolha entre o TRF6 e o
+TRF1 dos números de Minas), um tribunal por vez, e as tabelas,
 que têm as mesmas colunas em todos, viram uma só. O que cada portal
 mostra, e o que fica de fora, está na página
 [Processos ligados](../vinculos.html).
@@ -28196,6 +28224,9 @@ Perfis HTTP ajustáveis com `politica=`: `"api"` (busca e detalhe,
 timeout de leitura de 60 s) e `"documento"` (PDF das peças, timeout de
 leitura de 120 s), sem nova tentativa em timeout ou erro de conexão.
 
+Os processos da Justiça Federal de Minas (`4.01.38xx`) passaram ao TRF6 em 2022: aqui, faltam ou
+aparecem parados naquele ano, e as consultas avisam (`ProcessosDeMinasNoTRF6Warning`).
+
 #### TRIBUNAL_NAME *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'TRF1'*
 
 logger `juscraper.<sigla>`, barra de progresso e mensagens.
@@ -29887,7 +29918,9 @@ dá o total antes.
 
 O índice sai de `tribunal` ou dos dígitos de `numero_processo`, que
 pode cruzar tribunais. As datas vão a `dataAjuizamento` nas duas formas
-que os tribunais gravam (ISO e `AAAAMMDDhhmmss`).
+que os tribunais gravam (ISO e `AAAAMMDDhhmmss`). O número da Justiça
+Federal de Minas anterior ao TRF6 (`4.01.38xx`) é procurado no TRF1 e no
+TRF6, e o processo que está nos dois sai com os registros de cada um.
 
 Com `retomada`, cada busca vai para a pasta com o cursor da seguinte;
 repetir a chamada com os mesmos parâmetros e a mesma pasta continua de
@@ -29983,7 +30016,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 #### *field* numero_processo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None), NumeroDeProcessoConferido(na_lista=True), ImpressaoNaIdentidade()]* *= None*
 
-Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número (`4.01.38xx`, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).
 
 #### *field* tribunal *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -30033,7 +30066,7 @@ Filtros de `DatajudScraper.contar_processos()`, sem a paginação, que não se a
 
 #### *field* numero_processo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None), NumeroDeProcessoConferido(na_lista=True), ImpressaoNaIdentidade()]* *= None*
 
-Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número (`4.01.38xx`, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).
 
 #### *field* tribunal *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -31838,6 +31871,14 @@ Aviso agregado de um lote em que alguma linha saiu com `bloqueio_anti_bot`.
 O aviso único do fim do lote (`juscraper.core.failures.avisar_falhas()`)
 sai nesta categoria quando alguma falha é um bloqueio anti-bot. Para tratar
 só o bloqueio: `warnings.simplefilter("error", BloqueioAntiBotWarning)`.
+
+### *exception* juscraper.core.exceptions.ProcessoEmOutroTribunalWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que o número pedido a um tribunal pode ter o andamento atual em outro.
+
+`jus.cpopg` e `jus.vinculos` o emitem com os números que o primeiro tribunal não mostrou e o segundo recebeu.
 
 ### *exception* juscraper.core.exceptions.WafChallengeError
 

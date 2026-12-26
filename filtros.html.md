@@ -673,7 +673,7 @@ Filtros de `InputListarComunicacoesComunicaCNJ`, passados por `**kwargs`.
 
 Filtros de `InputContarProcessosDataJud`, passados por `**kwargs`.
 
-* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número (`4.01.38xx`, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).
 * `tribunal` (`str | None`, padrão `None`). Sigla que escolhe o índice, como `"TJSP"`, `"TRT2"` ou `"TRE-SP"`.
 * `ano_ajuizamento` (`int | None`, padrão `None`). Não combina com `data_ajuizamento_inicio` nem `data_ajuizamento_fim`.
 * `classe` (`str | None`, padrão `None`). Código da classe processual na TPU do CNJ, como `"436"`. Só casa o código exato: o de uma classe que tem outras abaixo dela não traz os processos dessas.
@@ -691,7 +691,7 @@ Filtros de `InputContarProcessosDataJud`, passados por `**kwargs`.
 Filtros de `InputListarProcessosDataJud`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
-* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número (`4.01.38xx`, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).
 * `tribunal` (`str | None`, padrão `None`). Sigla que escolhe o índice, como `"TJSP"`, `"TRT2"` ou `"TRE-SP"`.
 * `ano_ajuizamento` (`int | None`, padrão `None`). Não combina com `data_ajuizamento_inicio` nem `data_ajuizamento_fim`.
 * `classe` (`str | None`, padrão `None`). Código da classe processual na TPU do CNJ, como `"436"`. Só casa o código exato: o de uma classe que tem outras abaixo dela não traz os processos dessas.

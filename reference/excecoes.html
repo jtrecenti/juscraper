@@ -786,6 +786,14 @@ só o bloqueio: <code class="docutils literal notranslate"><span class="pre">war
 </dd></dl>
 
 <dl class="py exception">
+<dt class="sig sig-object py" id="juscraper.core.exceptions.ProcessoEmOutroTribunalWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.core.exceptions.</span></span><span class="sig-name descname"><span class="pre">ProcessoEmOutroTribunalWarning</span></span><a class="headerlink" href="#juscraper.core.exceptions.ProcessoEmOutroTribunalWarning" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<p>Aviso de que o número pedido a um tribunal pode ter o andamento atual em outro.</p>
+<p><code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.vinculos</span></code> o emitem com os números que o primeiro tribunal não mostrou e o segundo recebeu.</p>
+</dd></dl>
+
+<dl class="py exception">
 <dt class="sig sig-object py" id="juscraper.core.exceptions.WafChallengeError">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.core.exceptions.</span></span><span class="sig-name descname"><span class="pre">WafChallengeError</span></span><a class="headerlink" href="#juscraper.core.exceptions.WafChallengeError" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <a class="reference internal" href="#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code></a></p>
@@ -1115,6 +1123,7 @@ mudança de contrato da API. <a class="reference internal" href="#juscraper.core
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.BloqueioAntiBotWarning"><code class="docutils literal notranslate"><span class="pre">BloqueioAntiBotWarning</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.core.exceptions.ProcessoEmOutroTribunalWarning"><code class="docutils literal notranslate"><span class="pre">ProcessoEmOutroTribunalWarning</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.WafChallengeError"><code class="docutils literal notranslate"><span class="pre">WafChallengeError</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.core.exceptions.WafChallengeError.__init__"><code class="docutils literal notranslate"><span class="pre">WafChallengeError.__init__()</span></code></a></li>
 </ul>

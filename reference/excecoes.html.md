@@ -246,6 +246,14 @@ O aviso único do fim do lote (`juscraper.core.failures.avisar_falhas()`)
 sai nesta categoria quando alguma falha é um bloqueio anti-bot. Para tratar
 só o bloqueio: `warnings.simplefilter("error", BloqueioAntiBotWarning)`.
 
+### *exception* juscraper.core.exceptions.ProcessoEmOutroTribunalWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que o número pedido a um tribunal pode ter o andamento atual em outro.
+
+`jus.cpopg` e `jus.vinculos` o emitem com os números que o primeiro tribunal não mostrou e o segundo recebeu.
+
 ### *exception* juscraper.core.exceptions.WafChallengeError
 
 Base: [`BotChallengeBlockedError`](#juscraper.core.exceptions.BotChallengeBlockedError)

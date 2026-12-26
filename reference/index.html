@@ -756,7 +756,9 @@ TJPE e o TRF5 (consulta pública do PJe), o TRF1 e o TRF3 (API do PJe) e o
 TRF6 (eproc). O número de outro tribunal, e o inválido, não é pedido:
 sai em <code class="docutils literal notranslate"><span class="pre">processos</span></code> com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">sem_consulta</span></code> ou
 <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> os lista. No TJSP, a consulta é
-a do eSAJ: o processo que corre no eproc sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>.</p>
+a do eSAJ: o processo que corre no eproc sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>. O da
+Justiça Federal de Minas anterior ao TRF6 (<code class="docutils literal notranslate"><span class="pre">4.01.38xx</span></code>) é consultado no
+TRF6, para onde quase todos foram em 2022, e, se ele não o tem, no TRF1.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -795,7 +797,8 @@ parte dos tribunais tem viram tabelas com o nome delas
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Antes de qualquer pedido: <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code> sem
     <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> (ou o contrário), ou <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code> com número
-    de tribunal cujo <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> não baixa peças (o TRF6).</p></li>
+    de tribunal cujo <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> não baixa peças (o TRF6, aonde vão
+    também os números <code class="docutils literal notranslate"><span class="pre">4.01.38xx</span></code>).</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">processos</span></code> não é texto nem coleção de textos.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Algum tribunal falhou. Os demais são consultados
     mesmo assim; <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> traz o dicionário de tabelas, com os
@@ -822,7 +825,9 @@ parte dos tribunais tem viram tabelas com o nome delas
 <p>Como <a class="reference internal" href="#juscraper.cpopg" title="juscraper.cpopg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, com o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> de cada raspador: o do TJSP, o do
 TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
 todos os recursos dele, uma página de <code class="docutils literal notranslate"><span class="pre">processos</span></code> por recurso, com o
-número do recurso em <code class="docutils literal notranslate"><span class="pre">processo</span></code>.</p>
+número do recurso em <code class="docutils literal notranslate"><span class="pre">processo</span></code>. Os números da Justiça Federal de Minas
+(<code class="docutils literal notranslate"><span class="pre">4.01.38xx</span></code>) vão ao TRF1, que avisa que eles passaram ao TRF6, cujo 2º
+grau o juscraper não consulta.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -870,7 +875,8 @@ tribunal (<code class="docutils literal notranslate"><span class="pre">&lt;diret
 <span class="sig-prename descclassname"><span class="pre">juscraper.</span></span><span class="sig-name descname"><span class="pre">vinculos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.vinculos" title="Link para esta definição">¶</a></dt>
 <dd><p>Lista os recursos, cumprimentos de sentença e outros processos ligados a cada número, de vários tribunais.</p>
 <p>Cada número vai ao <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do raspador do tribunal dele, que sai do
-próprio número, como em <a class="reference internal" href="#juscraper.cpopg" title="juscraper.cpopg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, um tribunal por vez, e as tabelas,
+próprio número, como em <a class="reference internal" href="#juscraper.cpopg" title="juscraper.cpopg"><code class="xref py py-func docutils literal notranslate"><span class="pre">cpopg()</span></code></a> (também na escolha entre o TRF6 e o
+TRF1 dos números de Minas), um tribunal por vez, e as tabelas,
 que têm as mesmas colunas em todos, viram uma só. O que cada portal
 mostra, e o que fica de fora, está na página
 <a class="reference external" href="../vinculos.html">Processos ligados</a>.</p>

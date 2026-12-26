@@ -14,6 +14,9 @@ Perfis HTTP ajustáveis com `politica=`: `"api"` (busca e detalhe,
 timeout de leitura de 60 s) e `"documento"` (PDF das peças, timeout de
 leitura de 120 s), sem nova tentativa em timeout ou erro de conexão.
 
+Os processos da Justiça Federal de Minas (`4.01.38xx`) passaram ao TRF6 em 2022: aqui, faltam ou
+aparecem parados naquele ano, e as consultas avisam (`ProcessosDeMinasNoTRF6Warning`).
+
 #### TRIBUNAL_NAME *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'TRF1'*
 
 logger `juscraper.<sigla>`, barra de progresso e mensagens.

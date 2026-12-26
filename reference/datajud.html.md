@@ -105,7 +105,9 @@ dá o total antes.
 
 O índice sai de `tribunal` ou dos dígitos de `numero_processo`, que
 pode cruzar tribunais. As datas vão a `dataAjuizamento` nas duas formas
-que os tribunais gravam (ISO e `AAAAMMDDhhmmss`).
+que os tribunais gravam (ISO e `AAAAMMDDhhmmss`). O número da Justiça
+Federal de Minas anterior ao TRF6 (`4.01.38xx`) é procurado no TRF1 e no
+TRF6, e o processo que está nos dois sai com os registros de cada um.
 
 Com `retomada`, cada busca vai para a pasta com o cursor da seguinte;
 repetir a chamada com os mesmos parâmetros e a mesma pasta continua de
@@ -201,7 +203,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 #### *field* numero_processo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None), NumeroDeProcessoConferido(na_lista=True), ImpressaoNaIdentidade()]* *= None*
 
-Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número (`4.01.38xx`, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).
 
 #### *field* tribunal *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -251,7 +253,7 @@ Filtros de `DatajudScraper.contar_processos()`, sem a paginação, que não se a
 
 #### *field* numero_processo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None), NumeroDeProcessoConferido(na_lista=True), ImpressaoNaIdentidade()]* *= None*
 
-Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número (`4.01.38xx`, da Justiça Federal de Minas, vai ao TRF1 e ao TRF6).
 
 #### *field* tribunal *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
