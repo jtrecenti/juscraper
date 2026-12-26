@@ -68,7 +68,7 @@ from cssselect import HTMLTranslator
 from lxml import etree
 
 from juscraper.common.avisos import avisar
-from juscraper.common.texto import traduzir_c1_cp1252
+from juscraper.common.texto import traduzir_c1_cp1252_utf8
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 
 HtmlElement = lxml.html.HtmlElement
@@ -178,18 +178,19 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     """
     _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))
-    # O controle C1 é o caractere do windows-1252 que o portal declarou latin-1 (o navegador o lê assim). Aqui, antes
-    # de qualquer ``split`` do parser, que comeria o ``\x85`` ("…") como espaço.
-    texto = traduzir_c1_cp1252(decodificar_html(origem))
+    texto = decodificar_html(origem)
     if "\x00" in texto:
         texto = texto.replace("\x00", "")
     # Só a página com ``&nbsp`` sem ponto e vírgula passa pela regex; o eSAJ
     # traz milhares de ``&nbsp;`` por página.
     if texto.count("&nbsp") != texto.count("&nbsp;"):
         texto = _NBSP_SEM_PONTO_E_VIRGULA.sub("&nbsp;", texto)
-    if not texto or texto.isspace():
+    # ``\x85`` (NEL) conta como espaço antes de virar ``…`` em :func:`traduzir_c1_cp1252_utf8`.
+    if not texto or (texto.isspace() and "\x85" not in texto):
         return vazio()
-    dados = texto.encode("utf-8")
+    # O controle C1 é o caractere do windows-1252 que o portal declarou latin-1 (o navegador o lê assim). Aqui, antes
+    # de qualquer ``split`` do parser, que comeria o ``\x85`` ("…") como espaço.
+    dados = traduzir_c1_cp1252_utf8(texto.encode("utf-8"))
     _exigir_tamanho(len(dados))
     parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
     parser.set_element_class_lookup(_CLASSES_DOS_NOS)

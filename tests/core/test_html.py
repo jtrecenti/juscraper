@@ -49,6 +49,7 @@ def test_parse_html_reaproveita_elemento_e_tolera_casos_limite(mocker):
     assert parse_html("   \n\t ").tag == "html"
     assert parse_html("   \x00   ").tag == "html"
     assert parse_html(b"\xc2\xa0").tag == "html"
+    assert element_text(parse_html(" \x85 "), strip=True) == "…"
     assert element_text(css_first(parse_html("Ação".encode("latin1")), "body")) == "Ação"
 
     com_nulo = parse_html("<div>a\x00b</div>")
