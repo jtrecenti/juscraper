@@ -21,8 +21,7 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
-from tests._helpers import load_sample
-from tests.schemas._output_columns import LEITURAS
+from tests.schemas._output_columns import LEITURAS, TESTS
 
 
 @dataclass(frozen=True)
@@ -36,7 +35,7 @@ class Caso:
     """A coluna que sai vazia e as outras que saem do campo (o relator do SAJ, no TJRN)."""
 
     def dados(self) -> Any:
-        return json.loads(load_sample(self.tribunal, f"cjsg/{self.arquivo}"))
+        return json.loads((TESTS / self.tribunal / "samples" / "cjsg" / self.arquivo).read_text(encoding="utf-8"))
 
     def linha(self, dados: Any, pasta: Path) -> pd.Series:
         """A primeira linha do parser sobre ``dados``, lidos como o sample em ``LEITURAS``."""

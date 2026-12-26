@@ -73,6 +73,7 @@ from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.tjmg.acordao import INTEIRO_TEOR_URL, parametros_do_pdf
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
+from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES
 
 from ._util import dump, request_fn_da_sessao, respostas_da_sessao, samples_dir_for
 
@@ -180,6 +181,7 @@ def capture_sem_palavras() -> None:
                 InputCJSGTJMG.model_construct(
                     pesquisa="",
                     paginas=1,
+                    tamanho_pagina=TAMANHO_DOS_SAMPLES,
                     data_julgamento_inicio="01/01/2025",
                     data_julgamento_fim="31/01/2025",
                 ),
@@ -206,7 +208,11 @@ def capture_inteiro_teor() -> None:
     """
     scraper = jus.scraper("tjmg")
     pagina = scraper.cjsg_download(
-        "dano moral", paginas=1, data_julgamento_inicio="01/01/2025", data_julgamento_fim="31/01/2025"
+        "dano moral",
+        paginas=1,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+        data_julgamento_inicio="01/01/2025",
+        data_julgamento_fim="31/01/2025",
     )
     id_acordao = scraper.cjsg_parse(pagina)["id_acordao"][0]
     link = _LINK_DO_ESPELHO.search(pagina[0])
@@ -244,9 +250,12 @@ def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
     # "muitos resultados" cap (see ``muitos_resultados`` below).
     state["scenario"] = "typical"
     counters.clear()
+    # A busca só pede o formulário quando há filtro por nome; o gancho o grava daqui.
+    scraper.session.get(tjmg_download.FORM_URL, timeout=60).raise_for_status()
     df = scraper.cjsg(
         "dano moral",
         paginas=range(1, 3),
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
@@ -259,6 +268,7 @@ def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
     df = scraper.cjsg(
         "homicidio qualificado dolo eventual",
         paginas=1,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
@@ -270,6 +280,7 @@ def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
     df = scraper.cjsg(
         "juscraper_probe_zero_hits_xyzqwe",
         paginas=1,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
     )
@@ -278,7 +289,7 @@ def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
     # The database error: only the download, which raises on it.
     state["scenario"] = "erro_ora"
     try:
-        scraper.cjsg_download("dano moral", paginas=1)
+        scraper.cjsg_download("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
     except TJMGBuscaSemListaError as exc:
         logger.info("[tjmg/erro_ora] %s", exc)
     except ValueError as exc:
@@ -291,6 +302,7 @@ def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
         scraper.cjsg_download(
             "dano moral",
             paginas=1,
+            tamanho_pagina=TAMANHO_DOS_SAMPLES,
             data_julgamento_inicio="01/01/2025",
             data_julgamento_fim="31/03/2025",
         )
@@ -304,6 +316,7 @@ def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
     scraper.cjsg_download(
         "usucapiao",
         paginas=range(1, 3),
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/12/2025",
     )
@@ -313,13 +326,21 @@ def _capture_teto(scraper, state: dict) -> None:
     """Page 1 of a search just below the cap of the common search, and of one just above it."""
     state["scenario"] = "teto_listada"
     raw = scraper.cjsg_download(
-        "dano moral", paginas=1, data_julgamento_inicio="04/02/2025", data_julgamento_fim="27/02/2025"
+        "dano moral",
+        paginas=1,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+        data_julgamento_inicio="04/02/2025",
+        data_julgamento_fim="27/02/2025",
     )
     logger.info("[tjmg/teto_listada] pages: %s", len(raw))
     state["scenario"] = "teto_recusada"
     try:
         scraper.cjsg_download(
-            "dano moral", paginas=1, data_julgamento_inicio="03/02/2025", data_julgamento_fim="27/02/2025"
+            "dano moral",
+            paginas=1,
+            tamanho_pagina=TAMANHO_DOS_SAMPLES,
+            data_julgamento_inicio="03/02/2025",
+            data_julgamento_fim="27/02/2025",
         )
     except ValueError as exc:
         logger.info("[tjmg/teto_recusada] %s", exc)

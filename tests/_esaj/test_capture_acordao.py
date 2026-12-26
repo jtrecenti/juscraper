@@ -9,6 +9,7 @@ bloco de fora.
 """
 from __future__ import annotations
 
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -18,7 +19,6 @@ import responses
 
 from juscraper.courts.tjam.client import TJAMScraper
 from tests._helpers import registrar_rota_acordao
-from tests._samples import ler_sample_texto, samples_em
 from tests.fixtures.capture import _pseudonimizar, _util
 from tests.fixtures.capture._pseudonimizar import (
     REPO_ROOT,
@@ -51,12 +51,12 @@ EDIFICIO = "<p>Edifício Exemplar</p>"
 def paginas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """As páginas do cenário com os nomes "reais" e o texto livre que os cita, servidas pelo ``responses``."""
     pasta = tmp_path / "tjam" / "samples" / "acordao" / CENARIO
-    pasta.mkdir(parents=True)
-    for sample in samples_em(TESTS / "tjam" / "samples" / "acordao" / CENARIO):
-        texto = ler_sample_texto(sample)
+    shutil.copytree(TESTS / "tjam" / "samples" / "acordao" / CENARIO, pasta)
+    for arquivo in pasta.iterdir():
+        texto = arquivo.read_text(encoding="utf-8")
         for ficticio, real in NOMES.items():
             texto = texto.replace(ficticio, real)
-        (pasta / sample.name).write_text(texto.replace(ORIGEM, ORIGEM_COM_SOBRENOME), encoding="utf-8")
+        arquivo.write_text(texto.replace(ORIGEM, ORIGEM_COM_SOBRENOME), encoding="utf-8")
     apelacao = pasta / APELACAO
     texto = apelacao.read_text(encoding="utf-8")
     assert texto.count(TEXTO_OMITIDO) > 2
