@@ -110,12 +110,16 @@ class _InputFiltrosDataJud(EntradaEstrita):
     ano_ajuizamento: int | None = Field(
         default=None, description="Não combina com ``data_ajuizamento_inicio`` nem ``data_ajuizamento_fim``."
     )
-    classe: str | None = Field(default=None, description='Código da classe processual na TPU do CNJ, como ``"436"``.')
+    classe: str | None = Field(
+        default=None,
+        description='Código da classe processual na TPU do CNJ, como ``"436"``. Só casa o código exato: o de uma '
+        "classe que tem outras abaixo dela não traz os processos dessas.",
+    )
     assunto: Annotated[
         list[str] | None,
         BeforeValidator(_coerce_to_str_list, json_schema_input_type=list[str | int] | None),
         SemItemVazio,
-    ] = Field(default=None, description="Códigos de assunto na TPU do CNJ.")
+    ] = Field(default=None, description="Códigos de assunto na TPU do CNJ, cada um exato, como em ``classe``.")
     # O nome diz a data: o DataJud filtra por ``dataAjuizamento``, e não por julgamento.
     data_ajuizamento_inicio: DataConvertida = None
     data_ajuizamento_fim: DataConvertida = None

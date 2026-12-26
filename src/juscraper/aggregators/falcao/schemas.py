@@ -132,7 +132,8 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         default="acordaos",
         description="Uma de "
         + ", ".join(f"``{colecao}``" for colecao in COLECOES)
-        + "; ``precedentes`` traz enunciados (súmulas, OJs), e não decisões.",
+        + "; ``precedentes`` traz enunciados (súmulas, OJs), e não decisões, e ``recursorevista``, a decisão do TRT "
+        "que admite ou não o recurso de revista, e não o julgamento dele no TST, que está em ``acordaos``.",
     )
     # Sem o piso de ``TamanhoPagina``: ``0`` cairia no "> 0" generico antes
     # de ``_validar_tamanho``, que lista os valores aceitos.
@@ -148,7 +149,11 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         f"``precedentes``. {_LISTA_OU_CSV}",
     )
     relator: FiltroCsv = Field(default=None, description=_NOMES)
-    orgao_julgador: FiltroCsv = Field(default=None, description=_NOMES)
+    orgao_julgador: FiltroCsv = Field(
+        default=None,
+        description=f"{_NOMES} ``5ª Turma`` leva também a ``05ª Turma`` do TRT3, se a lista do site a traz; para a "
+        "de um tribunal só, some ``tribunais``. O tribunal que a escreve por extenso (``Quinta Turma``) fica de fora.",
+    )
     classe: FiltroCsv = Field(
         default=None,
         description="Siglas da classe, como ``ROT`` ou ``ATOrd``, as da coluna ``classe_sigla`` "
