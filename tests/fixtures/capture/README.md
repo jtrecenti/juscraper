@@ -113,7 +113,8 @@ Ao mudar a convenção, atualizar este README e os contratos em conjunto.
 ## Re-captura após falha de teste
 
 1. Reproduza a falha e identifique qual sample quebrou (via `pytest -x -s`).
-2. Rode o script do tribunal afetado.
+2. Rode o script do tribunal afetado e `python -m tests._samples` (ver "Samples
+   grandes ficam com gzip", inclusive para o `git diff` mostrar o texto).
 3. Revise o `git diff` dos samples para confirmar que a mudança é um upgrade
    de layout legítimo, não ruído.
 4. Ajuste o parser ou o teste conforme necessário e commite sample + fix

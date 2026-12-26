@@ -596,12 +596,12 @@ def _pasta(tribunal: str, endpoint: str, leitura: Leitura) -> Path:
 
 
 def _arquivos(tribunal: str, endpoint: str, leitura: Leitura) -> list[Path]:
-    return sorted(
+    return [
         arquivo
         for arquivo in samples_em(_pasta(tribunal, endpoint, leitura))
         if not arquivo.name.startswith(".")
         and not any(fnmatch.fnmatch(arquivo.name, padrao) for padrao in leitura.ignorar)
-    )
+    ]
 
 
 def _parser(tribunal: str, endpoint: str, leitura: Leitura) -> Callable[..., Any]:

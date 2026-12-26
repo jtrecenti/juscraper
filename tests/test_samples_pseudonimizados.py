@@ -113,6 +113,7 @@ def test_sample_das_familias_esta_pseudonimizado(caminho: Path) -> None:
     # Passar de novo pelo helper não muda nada (o lote reprova o nome real que o extrator acha).
     assert pseudonimizar_lote({caminho: conteudo})[caminho] == conteudo, (
         f"rode: python -m tests.fixtures.capture._pseudonimizar {_id(caminho)}"
+        " (se ele estiver com gzip, abra antes: python -m tests._samples --abrir)"
     )
 
 

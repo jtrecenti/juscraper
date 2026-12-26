@@ -129,7 +129,7 @@ def classe_da_sigla(sigla: str) -> type:
     return _classe(sigla)
 
 
-def _nome_logico(tribunal: str, relative_path: str) -> Path:
+def _caminho_logico(tribunal: str, relative_path: str) -> Path:
     return _SAMPLES_ROOT / tribunal / "samples" / relative_path
 
 
@@ -141,7 +141,7 @@ def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
     Raises:
         FileNotFoundError: O sample não existe.
     """
-    return arquivo_do_sample(_nome_logico(tribunal, relative_path))
+    return arquivo_do_sample(_caminho_logico(tribunal, relative_path))
 
 
 def ler_html(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
@@ -167,7 +167,7 @@ def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -
     Raises:
         FileNotFoundError: If the sample file does not exist.
     """
-    return ler_sample_texto(_nome_logico(tribunal, relative_path), encoding)
+    return ler_sample_texto(_caminho_logico(tribunal, relative_path), encoding)
 
 
 def leituras_do_corpo(mocker: Any, corpo: bytes, encoding: str) -> list[str | bytes]:
@@ -196,7 +196,7 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     Use when the parser needs to handle encoding itself (eSAJ HTML
     is served as latin-1, for example).
     """
-    return ler_sample(_nome_logico(tribunal, relative_path))
+    return ler_sample(_caminho_logico(tribunal, relative_path))
 
 
 def linhas_com_none(tabela: pd.DataFrame) -> list[dict[Hashable, Any]]:
