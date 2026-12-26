@@ -146,8 +146,13 @@ llms_txt_suppress_unknown_node_warnings = True
 # --- HTML ------------------------------------------------------------------------------------
 html_theme = "furo"
 html_title = "juscraper"
-html_static_path = ["_static"]
+# Só o CSS entra em `_static/`: os prints de `_static/prints/` já vão para `_images/` via `{figure}`,
+# e copiar a pasta inteira duplicava 3,7 MB sem nenhuma referência no HTML gerado.
+html_static_path = ["_static/juscraper.css"]
 html_css_files = ["juscraper.css"]
+# O tema já aponta para o repositório no GitHub e o `llms.txt` publica `.html.md`; `_sources/` não é referenciado.
+html_copy_source = False
+html_show_sourcelink = False
 html_baseurl = "https://jtrecenti.github.io/juscraper/"
 html_theme_options = {
     "light_css_variables": {

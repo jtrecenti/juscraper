@@ -213,7 +213,10 @@ def gerar_site(nome, job):
 
 def test_perna_do_site_reprova_aviso_e_confere_o_html_sem_pular():
     # Motivo no tests.yml. O site do PR é gerado como o do docs.yml, que publica.
-    assert gerar_site("tests.yml", "site") == "uv run sphinx-build -W --keep-going -b html docs docs/_build/html"
+    assert (
+        gerar_site("tests.yml", "site")
+        == "uv run sphinx-build -W --keep-going -j auto -d docs/_build/doctrees -b html docs docs/_build/html"
+    )
     assert gerar_site("docs.yml", "docs-publish") == gerar_site("tests.yml", "site")
     passos = workflow("tests.yml")["jobs"]["site"]["steps"]
     (rodar,) = [passo for passo in passos if "pytest" in passo.get("run", "")]
