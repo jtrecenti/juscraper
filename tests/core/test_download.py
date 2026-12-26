@@ -49,7 +49,6 @@ from tests._ast_do_pacote import (
     nos_da_arvore,
 )
 from tests._helpers import PDF_FALSO, load_sample_bytes, resposta_falsa
-from tests._samples import ler_sample, samples_em
 from tests._tooling import exigir_sem_sobra
 
 PDFS_REAIS = [
@@ -118,10 +117,11 @@ def test_marca_de_pagina_conhecida_so_aparece_nela_entre_os_samples():
     """
     raiz = Path(__file__).parents[1]
     achadas: set[tuple[tuple[str, str], bytes]] = set()
-    for caminho in samples_em(raiz, "*/samples/**/*"):
-        corpo = ler_sample(caminho)
-        sigla, sample = caminho.relative_to(raiz).as_posix().split("/samples/", 1)
-        achadas |= {((sigla, sample), marca) for marca in PAGINAS_NO_LUGAR_DO_PDF if marca in corpo}
+    for caminho in raiz.glob("*/samples/**/*"):
+        if caminho.is_file():
+            corpo = caminho.read_bytes()
+            sigla, sample = caminho.relative_to(raiz).as_posix().split("/samples/", 1)
+            achadas |= {((sigla, sample), marca) for marca in PAGINAS_NO_LUGAR_DO_PDF if marca in corpo}
 
     assert achadas == set(PAGINAS_CONHECIDAS)
     assert {marca for _, marca in PAGINAS_CONHECIDAS} == set(PAGINAS_NO_LUGAR_DO_PDF)

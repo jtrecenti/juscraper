@@ -42,7 +42,7 @@ from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from tests import _pje_api
-from tests._samples import arquivo_do_sample, ler_sample, samples_em
+from tests._saidas_guardadas import saida_guardada
 from tests.schemas._registro import DOCUMENTOS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
 from tests.tjpr._helpers import add_ementa_completa
 
@@ -53,7 +53,7 @@ CNJ_FICTICIO = "0000000-00.0000.0.00.0000"
 
 def _texto(arquivo: Path) -> str:
     """Samples em UTF-8 ou, como os portais que servem ISO-8859-1 os gravam, em latin-1."""
-    bruto = ler_sample(arquivo)
+    bruto = arquivo.read_bytes()
     try:
         return bruto.decode("utf-8")
     except UnicodeDecodeError:
@@ -66,7 +66,7 @@ def _json(arquivo: Path) -> Any:
 
 def _caminho(arquivo: Path) -> tuple:
     """``(path,)``: o eSAJ e o ``cpopg``/``cposg`` do TJSP leem o arquivo baixado."""
-    return (str(arquivo_do_sample(arquivo)),)
+    return (str(arquivo),)
 
 
 def _paginas(arquivo: Path) -> tuple:
@@ -596,12 +596,13 @@ def _pasta(tribunal: str, endpoint: str, leitura: Leitura) -> Path:
 
 
 def _arquivos(tribunal: str, endpoint: str, leitura: Leitura) -> list[Path]:
-    return [
+    return sorted(
         arquivo
-        for arquivo in samples_em(_pasta(tribunal, endpoint, leitura))
-        if not arquivo.name.startswith(".")
+        for arquivo in _pasta(tribunal, endpoint, leitura).iterdir()
+        if arquivo.is_file()
+        and not arquivo.name.startswith(".")
         and not any(fnmatch.fnmatch(arquivo.name, padrao) for padrao in leitura.ignorar)
-    ]
+    )
 
 
 def _parser(tribunal: str, endpoint: str, leitura: Leitura) -> Callable[..., Any]:
@@ -616,12 +617,15 @@ Troca = Callable[[tuple], tuple]
 def resultados_lidos(tribunal: str, endpoint: str, *, trocar: Troca | None = None) -> dict[str, Any]:
     """Arquivo de sample -> o que o parser do endpoint devolve para ele, com a entrada por ``trocar``, se houver.
 
-    Sem cache: o mutmut liga ao parser só o teste que o chamou na coleta, e o
-    teste que lesse o resultado guardado por outro não rodaria contra os mutantes
-    do parser.
+    Sem ``trocar``, a saída é lida uma vez por sessão do pytest (:func:`~tests._saidas_guardadas.saida_guardada`), e
+    cada chamada recebe a própria cópia.
     """
     arquivos = _arquivos(tribunal, endpoint, LEITURAS[(tribunal, endpoint)])
-    return {arquivo.name: resultado_lido(tribunal, endpoint, arquivo, trocar=trocar) for arquivo in arquivos}
+
+    def ler() -> dict[str, Any]:
+        return {arquivo.name: resultado_lido(tribunal, endpoint, arquivo, trocar=trocar) for arquivo in arquivos}
+
+    return ler() if trocar else saida_guardada(f"{tribunal}.{endpoint}", ler)
 
 
 def resultado_lido(tribunal: str, endpoint: str, arquivo: Path | str, *, trocar: Troca | None = None) -> Any:

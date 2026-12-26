@@ -1,0 +1,970 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+
+
+
+
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pt" lang="BR">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
+<meta http-equiv="Cache-Control" content="No-Cache" />
+<meta http-equiv="Pragma" content="No-Cache" />
+<meta http-equiv="Expires" content="0" />
+
+<meta name="robots" content="nofollow" />
+<meta name="google-site-verification" content="DxuNw3ZIz5TEYK6wyygtx4Q3g-I2joR-ssXHLI2yNZU" />
+
+
+
+
+
+
+
+
+<link rel="stylesheet" type="text/css" href="/jurisprudencia/css/screen.css?updateIdx=31"/>
+
+<link rel="stylesheet" type="text/css" href="/jurisprudencia/css/window/default.css?updateIdx=31"/>
+<link rel="stylesheet" type="text/css" href="/jurisprudencia/css/window/tjpr.css?updateIdx=31"/>
+
+
+ 
+
+
+
+
+
+
+
+<script type="text/javascript" src="/jurisprudencia/js/prototype.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/window/window.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/window/effects.js"></script>
+
+
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws_crossframe.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws_iframe.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws_hide.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws_shadow.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/scriptaculous/scriptaculous.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/ajax/ajaxtags.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/ajax/ajaxtags_controls.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/ajax/ajaxtags_parser.js"></script>
+
+<script type="text/javascript" src="/jurisprudencia/js/calendar.js"></script>
+
+<script type="text/javascript" src="/jurisprudencia/js/html-form-input-mask.js"></script>
+
+
+<script type="text/javascript" src="/jurisprudencia/js/tjpr.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/projudi.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/jurishighlight.js?updateIdx=31"></script>
+<script type="text/javascript">
+  // Application root path for JavaScript functions
+  var appRootPath = "/jurisprudencia/";
+  
+  // Multiple onload function created by: Simon Willison
+  // http://simonwillison.net/2004/May/26/addLoadEvent/
+  function addLoadEvent(func) {
+    var oldonload = window.onload;
+    if (typeof window.onload != 'function') {
+      window.onload = func;
+    } else {
+      window.onload = function() {
+        if (oldonload) {
+          oldonload();
+        }
+        func();
+      }
+    }
+  }
+  // adds fields masks javascript listener
+  addLoadEvent(function() {
+    Xaprb.InputMask.setupElementMasks();
+  });
+  function seguro() {
+	  openDialog("/jurisprudencia/privado/autorizacao.do?actionType=autenticar", "Login", 700, 600);
+  }
+  function recarregar() {
+	  if (document.forms && document.forms.length>0) {
+		  document.forms[0].submit();
+	  } else {
+		  location.reload();
+	  }
+	  return true;
+  }
+</script>
+<script type="text/javascript" src="/jurisprudencia/js/jurisprudencia.js?updateIdx=31"></script>
+
+<title>jurisprudencia</title>
+</head>
+<body>
+	<div id="container">
+		
+
+
+
+
+
+
+<div id="header">
+  <div id="logo"><h1>Intranet - Tribunal de Justiça do Paraná</h1></div>
+  <h2>Jurisprudência</h2>
+  
+
+
+
+
+
+
+
+<script>
+	function handleeVoltar(url) {
+		event.preventDefault();
+
+		if (window !== window.top) {
+			// Está dentro de iframe
+			window.top.location.href = url;
+		} else {
+			// Página normal
+			window.location.href = url;
+		}
+	}
+</script>
+<div id="menuPublico" class="pos-acao">
+	
+
+	
+	<a href="/jurisprudencia/" onclick="handleeVoltar('/jurisprudencia/')">
+		INÍCIO
+		 |			
+	</a> 			
+	
+		
+															
+			<a href="/jurisprudencia/privado/autorizacao.do?actionType=autenticar">
+				ACESSO RESTRITO
+			</a>
+					
+			
+</div>
+
+</div>
+
+		
+		
+			
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div id="menu">
+<ul id="menubar" >
+<li class="menubar" id="menu_random_name_62052059" onmouseover="menu(&quot;_random_name_62052059&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_62052059&quot;,&quot;out&quot;)">
+Usuários<br />
+<div id="sub_random_name_62052059" class="menubox" onmouseover="menu(&quot;_random_name_62052059&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_62052059&quot;,&quot;out&quot;)">
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Autorização
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/gerenciamento/usuarioAutorizacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7826b4c776d71316d3a6b758b3d398283" target="_self">Buscar usuário para autorizar</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/gerenciamento/usuarioAutorizacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff77c58d6b2daa5d801b39f7bcb4c27b19c" target="_self">Pesquisar autorizações</a>
+</li>
+</ul>
+</li>
+</ul></div>
+</div>
+</li>
+<li class="menubar" id="menu_random_name_812413754" onmouseover="menu(&quot;_random_name_812413754&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_812413754&quot;,&quot;out&quot;)">
+cedoc<br />
+<div id="sub_random_name_812413754" class="menubox" onmouseover="menu(&quot;_random_name_812413754&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_812413754&quot;,&quot;out&quot;)">
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Análise de Ementas
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/cedoc/busca.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff77c58d6b2daa5d801b39f7bcb4c27b19c" target="_self">Análise</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/cedoc/relatorioAnalisesEmenta.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7d88bd1d17bac0727df8ab941b113325a" target="_self">Relatórios</a>
+</li>
+</ul>
+</li>
+</ul></div>
+</div>
+</li>
+<li class="menubar" id="menu_random_name_821625190" onmouseover="menu(&quot;_random_name_821625190&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_821625190&quot;,&quot;out&quot;)">
+Administração<br />
+<div id="sub_random_name_821625190" class="menubox" onmouseover="menu(&quot;_random_name_821625190&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_821625190&quot;,&quot;out&quot;)">
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Indexador
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7826b4c776d71316d2fcc9c9d2d08203551532b44bce15593" target="_self">Gerenciar indexação</a>
+</li>
+</ul>
+</li>
+<li class="submenu" style="width:49%">
+Indexador
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7826b4c776d71316d035ab90e01858508f11c7a95d30473ab" target="_self">Efetuar consultas dentro do índice (miniluke).</a>
+</li>
+</ul>
+</li>
+</ul></div>
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Unificação
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7826b4c776d71316d16734d9de72ed6bad02a3b8a5858a11e" target="_self">Unificar índices de comarcas, orgao julgador ou magistrados.</a>
+</li>
+</ul>
+</li>
+<li class="submenu" style="width:49%">
+Segredo de justiça
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7e170724a2dd036cd3b15bd960fd1ad7e052cddbda416b6a9" target="_self">Colocar em segredo de justiça</a>
+</li>
+</ul>
+</li>
+</ul></div>
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Atualizar processo
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7ac35bde6d0359b3db0f4886d2e0f262cd20932c37dd1bd45" target="_self">Modificar arquivo</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7ac35bde6d0359b3d434de34544bf55a345c5cbdc7f079d69" target="_self">Modificar ementa</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff7ac35bde6d0359b3d0aa1da2ef7a779aacb8cc3122d58e21c" target="_self">Modificar acórdão</a>
+</li>
+</ul>
+</li>
+<li class="submenu" style="width:49%">
+Jurisprudência
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff79f3a6e926fdc6548211b6b8048462cd21abd21b531d794c5dc121d5369904ae7" target="_self">Editar item</a>
+</li>
+</ul>
+</li>
+</ul></div>
+</div>
+</li>
+<li class="menubar" id="menu_random_name_19639489" onmouseover="menu(&quot;_random_name_19639489&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_19639489&quot;,&quot;out&quot;)">
+Corte IDH<br />
+<div id="sub_random_name_19639489" class="menubox" onmouseover="menu(&quot;_random_name_19639489&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_19639489&quot;,&quot;out&quot;)">
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+A&ccedil;&otilde;es
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/cidh/importarPlanilhas.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff798478c9e4b14993ef0e48aed5aeba59b" target="_self">Importar planilhas</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/cidh/verificarPendentes.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff74bc321c7e44136314434ea57798de5bc8143165ed2e21d378c92a7c72ede65b2" target="_self">Verificar pendentes</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/cidh/visualizarItens.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff74bc321c7e44136314434ea57798de5bc8143165ed2e21d378c92a7c72ede65b2" target="_self">Visualizar itens</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/cidh/disponibilizarItens.do;jsessionid=96e187fd1352ecf0f91a69a361b2?tjpr.url.crypto=8a6c53f8698c7ff74bc321c7e44136314434ea57798de5bc8143165ed2e21d378c92a7c72ede65b2" target="_self">Disponibilizar itens</a>
+</li>
+</ul>
+</li>
+</ul></div>
+</div>
+</li>
+</ul>
+</div>
+
+
+<span id="confirmarCiencia">
+	
+				
+			
+		
+	
+</span>
+
+
+<script lang="javascript">
+	var urlKeepAlive = '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7088d3764243ee7b602d64f941ff6399dacd20af854fb5818';
+	setInterval(function(){
+		fetch(urlKeepAlive, { method: 'GET' })
+				.then(response => response.text()) // ou .json()
+				.then(result => {
+				})
+				.catch(err => {
+				});
+	}, 60000);
+</script>
+
+<script lang="javascript">
+		var usuarios = document.getElementById('menubar').children[0].id;
+		var cedoc = document.getElementById('menubar').children[1].id;
+		var admin = document.getElementById('menubar').children[2].id;
+		var cidh = document.getElementById('menubar').children[3].id;
+		var cidh_disponibilizar = document.getElementById(cidh).getElementsByClassName('menuitem')[0].children[3];
+
+		
+			document.getElementById(usuarios).innerHTML='';			
+		
+		
+		
+			document.getElementById(cedoc).innerHTML='';			
+		
+	
+		
+			document.getElementById(admin).innerHTML='';			
+		
+
+		
+			document.getElementById(cidh).innerHTML='';
+		
+		
+			cidh_disponibilizar.innerHTML='';
+		
+</script>
+
+   
+			
+		
+		<div id="content">
+			
+				
+					
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script type="text/javascript">
+
+	/**
+	 * Função para limpar o conteúdo das mensagens
+	 */
+	function clearMessages(){
+		var successMsgs = document.getElementById('successMessages');
+		if(successMsgs != null && "" + successMsgs != "undefined"){
+			successMsgs.style.display="none";
+		}
+		
+		var errorMsgs = document.getElementById('errorMessages');
+		if(errorMsgs != null && "" + errorMsgs != "undefined"){
+			errorMessages.style.display="none";			
+		}
+		
+		
+	}	
+	// chama a função após 7 segundos
+	window.setTimeout("clearMessages()", 7000);
+</script>
+					
+
+
+
+
+
+
+
+
+
+
+
+<link rel="stylesheet" type="text/css"
+      href="/jurisprudencia/css/layout-2/tabs-filtro-2.css?updateIdx=31"/>
+<script type="text/javascript">
+	function validaChamadaDiretaID() {
+		var inicio=0;
+		var url=document.location+"";
+		if ( (inicio=url.indexOf("/j/"))>0) {
+			$('contrlVoltar').style.display="none";
+			id=url.substring(inicio+3,url.indexOf("/",inicio+3));
+			$('integra'+id).style.display='';
+			$('texto'+id).style.display='';
+		} else {
+			$('contrlVoltar').style.display="";			
+		}
+	}
+ 	addLoadEvent(validaChamadaDiretaID);
+	function imprimirSelecionados() {
+		if (! isAnyChecked(document.pesquisaForm.idsSelecionadosImp) && ! isAnyChecked(document.pesquisaForm.idsSelecionadosCidhImp)){
+			alert('Não há nenhum registro selecionado');
+			return;
+		}
+		document.pesquisaForm.action = '/jurisprudencia/publico/imprimirPesquisa.do?tjpr.url.crypto=8a6c53f8698c7ff7be4b80f414624b3fd22a943a8572f99b93bfd7482db25b1db74e79ca72d80307';
+		document.pesquisaForm.submit(); 
+	}
+	
+	function validarSelecao(){
+		return true;
+ 	}
+	function recarregar() {
+		location.reload();
+	}
+	function voltarTela(){
+			/*var URL = '/jurisprudencia/publico/pesquisa.do?tjpr.url.crypto=8a6c53f8698c7ff75a98968ef6ee2f396a051e03fdaaf5e23a6b758b3d398283';
+			document.pesquisaForm.action=URL;
+			document.pesquisaForm.submit();*/
+		history.go(-1);
+ 	}
+</script>
+<div class="formulario">
+	<form name="pesquisaForm" id="pesquisaForm" method="post" action="/jurisprudencia/publico/pesquisa.do?actionType=pesquisar" accept-charset="ISO-8859-1">
+		
+		
+		<input type="hidden" name="usuarioCienteSegredoJustica"
+		id="usuarioCienteSegredoJustica"
+		value="" />
+		<input type="hidden" name="segredoJustica" value="">
+		<input type="hidden" name="id" value="4100000004794252">
+		<input type="hidden" name="chave" value="">
+		<input type="hidden" name="dataJulgamentoInicio" value="">
+		<input type="hidden" name="dataJulgamentoFim" value="">
+		<input type="hidden" name="dataPublicacaoInicio" value="">
+		<input type="hidden" name="dataPublicacaoFim" value="">
+		<input type="hidden" name="processo" value="">
+		<input type="hidden" name="acordao" value="">
+		<input type="hidden" name="idComarca" value="">
+		<input type="hidden" name="idRelator" value="">
+		<input type="hidden" name="idOrgaoJulgador" value="">
+		<input type="hidden" name="idClasseProcessual" value="">
+		<input type="hidden" name="idAssunto" value="">
+
+        <input type="hidden" name="idPaisCidh" value="">
+        <input type="hidden" name="idCadernoCidh" value="">
+        <input type="hidden" name="idTemaCidh" value="">
+        <input type="hidden" name="anoPublicacaoCidh" value="">
+
+
+		<input type="hidden" name="pageVoltar" value="1">
+		
+		<input type="hidden" name="idLocalPesquisa" value="">
+		<input type="hidden" name="ambito" value="">
+	
+		<input type="hidden" name="descricaoAssunto" value="">
+		<input type="hidden" name="descricaoClasseProcessual" value="">
+		<input type="hidden" name="nomeComarca" value="">
+		<input type="hidden" name="nomeOrgaoJulgador" value="">
+		<input type="hidden" name="nomeRelator" value="">
+		<input type="hidden" name="idTipoDecisaoAcordao" value="">
+		<input type="hidden" name="idTipoDecisaoMonocratica" value="">
+		<input type="hidden" name="idTipoDecisaoDuvidaCompetencia" value="">
+		
+		<input type="hidden" name="mostrarCompleto" value="true">
+		<input type="hidden" name="criterioPesquisa" value="">
+        <input type="hidden" name="siglaEstado" value="">
+		
+		<input type="hidden" name="pageSize" value="50">
+		<input type="hidden" name="pageNumber" value="1">
+		<input type="hidden" name="sortColumn" value="id">
+		<input type="hidden" name="sortOrder" value="desc">
+		<input type="hidden" name="page" value="1">
+		
+		
+		
+		
+		
+		<div class="secaoFormulario">
+			<span class="titulo">SELEÇÃO DE DECISÕES</span>
+
+			<table width="100%" border="0" class="juris-parametros">
+				<tr>
+					<td><br /> <input type="checkbox" name="checker"
+						value="checker"
+						onclick="checkAll($('pesquisaForm').idsSelecionadosImp, this.checked);checkAll($('pesquisaForm').idsSelecionadosCidhImp, this.checked);" />
+						&nbsp;Selecionar Todos &nbsp;&nbsp;&nbsp; 
+						<a href="javascript:imprimirSelecionados()"><img
+							alt="Imprimir" src="/jurisprudencia/img/icons/imprimir.gif"></img>&nbsp;&nbsp;Imprimir
+							Selecionados</a> <br /> <br /></td>
+				</tr>
+				<tr>
+					<td>
+						
+							<div id="navigator"><div class="navRight"><a class="arrowFirstOff" title="Ir para a primeira p&aacute;gina"><span>Primeira P&aacute;gina</span></a><a class="arrowPreviousOff" title="Ir para a p&aacute;gina anterior"><span>P&aacute;gina Anterior</span></a><b>1</b><a class="arrowNextOff" title="Ir para a pr&oacute;xima p&aacute;gina"><span>Pr&oacute;xima P&aacute;gina</span></a><a class="arrowLastOff" title="Ir para a &uacute;ltima p&aacute;gina"><span>&Uacute;ltima P&aacute;gina</span></a></div><div class="navLeft">1 registro(s) encontrado(s), exibindo de 1 at&eacute; 1</div><div style="clear:both"></div></div>
+						 
+						
+					</td>
+				</tr>
+				<tr>
+					<td>
+						
+                        
+							
+						 
+						
+
+                            
+						
+
+
+						
+															
+						
+							<a name="DOC1"></a>
+							<table cellpadding="0" cellspacing="0" width="100%"
+								class="resultTable jurisprudencia semborda">
+								<tr>
+									<th><b>DOCUMENTO 1</b></th>
+								</tr>
+							</table>
+							<div class="juris-inter-parametros">&nbsp;</div>
+							
+							<table
+								class="resultTable linksacizentados juris-dados-completos"
+								cellpadding="0" cellspacing="0" width="80%">
+								<colgroup>
+									<col width="20%" />
+									<col width="30%" />
+									<col width="20%" />
+									<col width="20%" />
+									<col width="10%" />
+								</colgroup>
+
+								<tbody>
+                                
+                                
+                                
+                                    <tr class="even">
+                                        <td>
+                                            
+                                                
+                                                    <a
+                                                            href="javascript:document.location.replace('#integra_4100000004794252');"
+                                                            onclick="$('integra4100000004794252').style.display='';$('texto4100000004794252').style.display='';">
+                                                        
+                                                        <img alt="Íntegra" src="/jurisprudencia/img/icons/integra-acordao.gif"></img>&nbsp;Íntegra do Acórdão</a>
+                                                
+                                                
+                                            
+                                        </td>
+                                        <td>
+                                            
+                                                
+                                                    <a href="javascript:document.location.replace('#');"
+                                                       onclick="abrirEmenta('ementa4100000004794252','ementaRef4100000004794252')"
+                                                       style="cursor: pointer;"> 
+                                                        <img alt="Integra" src="/jurisprudencia/img/icons/ementa-pre-formatada.gif"></img>
+                                                        Ementa pré-formatada para citação
+                                                    </a>
+                                                
+                                                
+                                            
+                                        </td>
+                                        <td>
+                                            <a href="javascript:document.location.replace('/jurisprudencia/publico/visualizacao.do?tjpr.url.crypto=8a6c53f8698c7ff76db3047d195cb6a50e1bad728475d917206904084c03d1a7e341e6d089e3dce5f94a697fefb84d63d82ea4c16cd92563a0401f46dfc2814ea30e793f58e62586b0c8c3cf6544d248')" ><img src="/jurisprudencia/img/icons/anexo/ZIP.png" />Carregar documento</a>
+                                        </td>
+                                        <td>
+                                            <input type="checkbox" name="idsSelecionadosImp" value="4100000004794252">&nbsp;
+                                            Imprimir/salvar (selecionar)
+                                            <input type="hidden" name="pageVoltar" value="1">
+                                        </td>
+                                        <td align="right" valign="middle">
+                                            </td>
+                                    </tr>
+
+                                    
+                                    
+
+                                    
+                                    <tr class="even">
+                                        <td colspan="5">
+                                            <div style="vertical-align: top;">
+                                                <span style="vertical-align: top;"><b>Processo:</b></span>
+                                                <div style='display: inline-block;' ><div>0001840-85.2014.8.16.0114</div></div>
+                                            </div>
+                                            (Decisão monocrática)
+                                        </td>
+                                    </tr>
+
+                                    
+                                    <tr class="odd">
+                                        <td colspan="5"><b>Segredo de Justiça:</b>
+                                                Não</td>
+                                    </tr>
+
+                                    
+                                        
+                                        <tr class="even">
+                                            <td colspan="5">
+                                                <b>Relator(a):</b>
+                                                João Antônio De Marchi</br> <i>Desembargador</i>
+                                            </td>
+                                        </tr>
+                                    
+
+                                    
+                                    
+
+                                    
+                                        
+                                        <tr class="odd">
+                                            <td colspan="5"><b>Órgão Julgador:</b>
+                                                    6ª Câmara Cível</td>
+                                        </tr>
+                                    
+
+                                    
+                                        
+                                        <tr class="even">
+                                            <td colspan="5"><b>Comarca:</b>
+                                                    Marilândia do Sul</td>
+                                        </tr>
+                                    
+
+                                    
+                                    <tr class="odd">
+                                        <td colspan="5"><b>Data do Julgamento:</b> 
+                                            
+                                                Sat Jun 30 00:00:00 BRT 2018
+                                            
+                                            
+                                        </td>
+                                    </tr>
+
+                                    
+                                        
+                                        <tr class="even">
+                                            <td colspan="5"><b>Fonte/Data da Publicação:</b>
+                                                    &nbsp;Sat Jun 30 00:00:00 BRT 2018</td>
+                                        </tr>
+                                    
+
+                                    
+                                    
+                                        
+                                        <tr class="odd">
+                                            <td colspan="5">
+                                                <br /> <b>Ementa</b><br /> <br />
+
+                                                <div id="ementa4100000004794252">DECISÃO MONOCRÁTICA. AÇÃO PREVIDENCIÁRIA.
+TRABALHADORA RURAL. APOSENTADORIA POR IDADE.
+SENTENÇA. IMPROCEDÊNCIA. RECURSO. PLEITO DE
+REFORMA. INCOMPETÊNCIA RECURSAL DA JUSTIÇA
+ESTADUAL. NÃO CONHECIMENTO. INTELIGÊNCIA DOS
+ARTIGOS 108, II, E 109, I E §§ 3º E 4º, AMBOS DA
+CONSTITUIÇÃO FEDERAL. REMESSA DO PROCESSO AO
+TRIBUNAL REGIONAL FEDERAL DA 4ª REGIÃO.
+APELAÇÃO NÃO CONHECIDA.
+VISTA e examinada a Apelação Cível nº 0001840-
+85.2014.8.16.0114, da Vara da Fazenda Pública da Comarca de Marilândia
+do Sul, em que figuram como apelante Parte Ficticia 1 e
+como apelado INSTITUTO NACIONAL DO SEGURO SOCIAL – INSS.
+</div>
+
+                                                <div style="display: none;" id="ementaRef4100000004794252">(TJPR - 6ª Câmara Cível - 0001840-85.2014.8.16.0114 - Marilândia do Sul -  Rel.: DESEMBARGADOR JOÃO ANTÔNIO DE MARCHI -  J. 30.06.2018)</div>
+                                                <br /> <br />
+                                            </td>
+                                        </tr>
+                                    
+
+
+                                    
+                                        
+                                        <tr class="even" id="integra4100000004794252"
+                                            style="display: none;">
+                                            <td colspan="5"><br /> <a
+                                                    id="integra_4100000004794252"
+                                                    name="integra_4100000004794252"></a> <b>Íntegra
+                                                do Acórdão</b> &nbsp;&nbsp;
+                                                <div
+                                                        class="juris-instrucoes-operadores juris-dados-completos">
+                                                    Ocultar
+                                                        Decisão monocrática&nbsp;&nbsp;&nbsp;&nbsp;<img
+                                                        id="iconAjuda"
+                                                        src="/jurisprudencia/img/icons/iMinus.gif"
+                                                        onclick="$('integra4100000004794252').style.display='none';$('texto4100000004794252').style.display='none';" />
+                                                </div>
+
+                                                <b>Atenção:</b> O texto abaixo representa a transcrição de Decisão monocrática. Eventuais imagens serão suprimidas.<br/><br/><div id="texto4100000004794252">Estado do Paraná <br/> <br/>          PODER JUDICIÁRIO <br/> <br/>  TRIBUNAL DE JUSTIÇA <br/>Cód. 1.07.030 <br/> <br/>6ª CÂMARA CÍVEL <br/>APELAÇÃO CÍVEL Nº 0001840-85.2014.8.16.0114, DE MARILÂNDIA DO SUL – <br/>VARA DA FAZENDA PÚBLICA <br/>APELANTE: Parte Ficticia 1 <br/>APELADO: INSTITUTO NACIONAL DO SEGURO SOCICIAL – INSS <br/>RELATOR: DESEMBARGADOR ROBERTO PORTUGAL BACELLAR <br/>RELATOR CONVOCADO: JUIZ JOÃO ANTÔNIO DE MARCHI <br/>DECISÃO MONOCRÁTICA. AÇÃO PREVIDENCIÁRIA. <br/>TRABALHADORA RURAL. APOSENTADORIA POR IDADE. <br/>SENTENÇA. IMPROCEDÊNCIA. RECURSO. PLEITO DE <br/>REFORMA. INCOMPETÊNCIA RECURSAL DA JUSTIÇA <br/>ESTADUAL. NÃO CONHECIMENTO. INTELIGÊNCIA DOS <br/>ARTIGOS 108, II, E 109, I E §§ 3º E 4º, AMBOS DA <br/>CONSTITUIÇÃO FEDERAL. REMESSA DO PROCESSO AO <br/>TRIBUNAL REGIONAL FEDERAL DA 4ª REGIÃO.  <br/>APELAÇÃO NÃO CONHECIDA. <br/>VISTA e examinada a Apelação Cível nº 0001840-<br/>85.2014.8.16.0114, da Vara da Fazenda Pública da Comarca de Marilândia <br/>do Sul, em que figuram como apelante Parte Ficticia 1 e <br/>como apelado INSTITUTO NACIONAL DO SEGURO SOCIAL – INSS. <br/> <br/>RELATÓRIO: <br/> <br/>Inicialmente, cumpre esclarecer que, a numeração das <br/>páginas aqui mencionada, refere-se a da Apelação Cível nº 0001840-<br/>85.2014.8.16.0114 e, a numeração do mov. aqui indicada, refere-se àquela <br/> <br/>Estado do Paraná <br/> <br/>PODER JUDICIÁRIO <br/> <br/>TRIBUNAL DE JUSTIÇA <br/>Apelação Cível nº 0001840-85.2014.8.16.0114 – 6ª CCV                               Pág. 2 <br/> <br/>Cód. 1.07.030 <br/> <br/>extraída do processo eletrônico da ação originária nº 0001840-<br/>85.2014.8.16.0114 acessado pelo sistema Projudi. <br/> <br/>Trata-se de apelação cível alusiva à r. sentença de mov.  <br/>41.1, proferida em 18.04.2017, pela digna Magistrada, Doutora Stephanie <br/>Assis Pinto de Oliveira, nos autos nº 0001840-85.2014.8.16.0114, de “Ação <br/>de Concessão de Aposentadoria por Idade Rural”, ajuizada pela Apelante <br/>em desfavor do Apelado, que julgou improcedente o pedido inicial, nos <br/>seguintes termos: <br/> <br/>“[...] Em face do exposto, com fundamento no artigo 487, inciso I, do <br/>Código de Processo Civil, JULGO IMPROCEDENTE o pedido inicial e <br/>dessa forma extingo o processo com resolução do mérito. <br/> <br/>Em virtude da sucumbência, condeno a autora ao pagamento das <br/>custas, despesas processuais e honorários advocatícios, no importe de <br/>10% (dez por cento) do valor dado à causa, atendidos os parâmetros <br/>do artigo 85 do Código de Processo Civil, respeitada a Súmula 111 do <br/>STJ (Os honorários advocatícios, nas ações previdenciárias, não <br/>incidem sobre prestações vencidas após a sentença), suspensos na <br/>forma do art. 98, §3º, CPC. <br/> <br/>Transitada em julgado, realizem-se as diligências necessárias e após <br/>arquive-se [...]” (mov. 41.1) – destaques no original. <br/> <br/>Inconformada, a Apelante interpôs recurso (mov. 48.1) <br/>sustentando, em resumo, que: a) a improcedência do pedido não deve <br/>prosperar, tendo em vista que ficou claramente demonstrado que a <br/>Apelante é trabalhadora rural, o que se comprova por meio dos <br/>documentos juntados ao feito, os quais foram corroborados pela prova <br/>testemunhal; b) o exercício da atividade rural deve ser analisado em <br/> <br/>Estado do Paraná <br/> <br/>PODER JUDICIÁRIO <br/> <br/>TRIBUNAL DE JUSTIÇA <br/>Apelação Cível nº 0001840-85.2014.8.16.0114 – 6ª CCV                               Pág. 3 <br/> <br/>Cód. 1.07.030 <br/> <br/>conformidade com a condição socioeconômica da Apelante, tendo em <br/>vista a informalidade, mútua dependência e colaboração atinentes ao <br/>labor do boia-fria; c) o início de prova material é aceito pela <br/>jurisprudência, motivo pelo qual a Apelante faz jus ao benefício <br/>aposentadoria por idade.  <br/>  <br/>As contrarrazões foram ofertadas em mov. 52.1.  <br/> <br/>A douta Procuradoria-Geral de Justiça, através do <br/>Parecer de págs. 12/13, de lavra do eminente Procurador, Doutor João <br/>Carlos Silveira, manifestou-se pela remessa dos autos ao egrégio Tribunal <br/>Regional Federal da 4ª Região, nos termos do art. 109, § 3º, da <br/>Constituição Federal, por não se tratar o caso de acidente do trabalho. <br/> <br/>Assim veio-me o processo concluso. <br/> <br/>FUNDAMENTAÇÃO: <br/> <br/>Constata-se, de início, a incompetência desta egrégia <br/>Corte de Justiça Estadual para o conhecimento e julgamento da presente <br/>insurgência. <br/> <br/>Da análise do processo eletrônico da demanda <br/>originária pelo sistema Projudi, verifica-se que, a pretensão deduzida na <br/>petição inicial pela Apelante, visa a concessão de aposentadoria por idade, <br/>com reconhecimento do exercício de atividade rural. <br/> <br/>Assim, o presente recurso, porque manejado em ação <br/>que busca a concessão de benefício previdenciário, e não acidentário, cujo <br/>pedido inicial foi julgado improcedente pela r. sentença de mov. 41.1, não <br/> <br/>Estado do Paraná <br/> <br/>PODER JUDICIÁRIO <br/> <br/>TRIBUNAL DE JUSTIÇA <br/>Apelação Cível nº 0001840-85.2014.8.16.0114 – 6ª CCV                               Pág. 4 <br/> <br/>Cód. 1.07.030 <br/> <br/>é passível de conhecimento por este egrégio Tribunal de Justiça Estadual. <br/> <br/>Com efeito, dita matéria se circunscreve à competência <br/>da Justiça Federal. <br/> <br/>Portanto, a competência recursal pertence ao colendo <br/>Tribunal Regional Federal da 4ª Região, segundo a interpretação do artigo <br/>108, inciso II, e artigo 109, caput, e § § 3º e 4º, ambos da Constituição <br/>Federal, ipsis verbis: <br/> <br/> Art. 108. Compete aos Tribunais Regionais Federais: <br/>[...] <br/>II - julgar, em grau de recurso, as causas decididas pelos juízes federais <br/>e pelos juízes estaduais no exercício da competência federal da área <br/>de sua jurisdição. <br/> <br/>Art. 109. Aos juízes Federais compete julgar e processar: <br/>I. As causas em que a União, entidade Autárquica ou empresa pública <br/>federal forem interessadas na condição de autoras, rés assistentes ou <br/>oponentes, exceto as de falência, as de acidentes de trabalho e as <br/>sujeitas à Justiça Eleitoral e à Justiça do Trabalho. <br/>[...] <br/>§ 3. Serão processadas e julgadas na Justiça estadual, no foro do <br/>domicílio dos segurados ou beneficiários, as causas em que forem parte <br/>instituição de previdência social e segurado, sempre que a comarca não <br/>seja sede de vara do juízo federal, e, se verificada essa condição, a lei <br/>poderá permitir que outras causas sejam também processadas e <br/>julgadas pela Justiça Estadual. <br/>§ 4. Na hipótese do parágrafo anterior, o recurso será sempre para o <br/>Tribunal Regional Federal na área de jurisdição do juiz de primeiro grau <br/>– destaquei.  <br/> <br/>Estado do Paraná <br/> <br/>PODER JUDICIÁRIO <br/> <br/>TRIBUNAL DE JUSTIÇA <br/>Apelação Cível nº 0001840-85.2014.8.16.0114 – 6ª CCV                               Pág. 5 <br/> <br/>Cód. 1.07.030 <br/>Nesse sentido: <br/> <br/>APELAÇÃO CÍVEL E REEXAME NECESSÁRIO - NOMINADA "AÇÃO <br/>PREVIDENCIÁRIA PARA REVISÃO DE APOSENTADORIA POR IDADE C/C <br/>AVERBAÇÃO DE TEMPO DE SERVIÇO URBANO" - SENTENÇA DE PARCIAL <br/>PROCEDÊNCIA - - MATÉRIA AFETA A COMPETÊNCIA DA JUSTIÇA FEDERAL <br/>- ARTIGO 109, INC. I E 108, INC. II, DA CONSTITUIÇÃO FEDERAL. <br/>RECURSO NÃO CONHECIDO, COM REMESSA DOS AUTOS. <br/>(TJPR - 6ª C.Cível - AC - 1431246-8 - Região Metropolitana de <br/>Maringá - Foro Regional de Sarandi -  Rel.: Renato Lopes de Paiva <br/>- Unânime -  - J. 02.02.2016) – destaquei.  <br/> <br/>Com efeito, impõe-se o não conhecimento da apelação, <br/>devendo o processo ser encaminhado ao egrégio Tribunal Regional <br/>Federal da 4ª Região, para os devidos fins. <br/> <br/>DECISÃO: <br/> <br/>Diante do exposto, não conheço da apelação e <br/>determino a remessa do processo ao egrégio Tribunal Regional Federal da <br/>4ª Região, com sede em Porto Alegre, RS, para os devidos fins, com as <br/>nossas homenagens. <br/> <br/>Intimem-se. <br/> <br/>Curitiba, 30 de junho de 2018. <br/>João Antônio De Marchi <br/>Juiz de Direito Substituto em 2º Grau <br/>Relator Convocado</div>
+                                            </td>
+                                        </tr>
+                                    
+
+                                    <a id="link_4100000004794252" name="link_4100000004794252"></a>
+                                    <br />
+
+                                
+                                
+								</tbody>
+							</table>
+
+							
+							
+						
+						
+						 
+						
+						<br> 
+						
+							<div id="navigator"><div class="navRight"><a class="arrowFirstOff" title="Ir para a primeira p&aacute;gina"><span>Primeira P&aacute;gina</span></a><a class="arrowPreviousOff" title="Ir para a p&aacute;gina anterior"><span>P&aacute;gina Anterior</span></a><b>1</b><a class="arrowNextOff" title="Ir para a pr&oacute;xima p&aacute;gina"><span>Pr&oacute;xima P&aacute;gina</span></a><a class="arrowLastOff" title="Ir para a &uacute;ltima p&aacute;gina"><span>&Uacute;ltima P&aacute;gina</span></a></div><div class="navLeft">1 registro(s) encontrado(s), exibindo de 1 at&eacute; 1</div><div style="clear:both"></div></div>
+						 <br>
+					</td>
+				</tr>
+			</table>
+		</div>
+	</form>
+
+<script>
+  function abrirEmenta(idTd,idRefTd) {
+	  var iof=0;
+	  try {
+		  var r = $(idTd).innerHTML.toLowerCase().match(/(^|\s)ementa\s*:*/g);
+		  if ( r!=null  ) {
+			  iof = $(idTd).innerHTML.toLowerCase().indexOf(r[0]);
+			  if (iof>=0) { iof+=r[0].length; } else { iof = 0; }  
+		  }
+		  r=null; 
+	  }
+	  catch(err) {
+		  iof=0;
+	  }
+	  ref = $(idRefTd).innerHTML;
+	  $('divtexto').innerHTML = $(idTd).innerHTML.substring(iof).trim().replace(/<([A-Z][A-Z0-9]*)\b[^>]*>(.*?)<\/\1>/gi,'$2').replace(/<br[^>]*>/gi,'\n') + '\n' + ref;
+	  var imprJanela = window.open('/jurisprudencia/branco.html','s'+idTd,'status=1,scrollbars=1,width=600,height=500');
+	  imprJanela.onload=selecionar;
+	  imprJanela.document.open("text/html");
+	  imprJanela.document.write("<html><body>");
+	  imprJanela.document.write($('divformatado').innerHTML);
+	  imprJanela.document.write("</body></html>");
+	  imprJanela.document.close();
+  }
+
+  function abrirReferencia(idRefTd) {
+      ref = $(idRefTd).innerHTML;
+      $('divtexto').innerHTML = ref.trim().replace(/<([A-Z][A-Z0-9]*)\b[^>]*>(.*?)<\/\1>/gi,'$2').replace(/<br[^>]*>/gi,'\n') + '\n';
+      var imprJanela = window.open('/jurisprudencia/branco.html','s'+idRefTd,'status=1,scrollbars=1,width=600,height=500');
+
+      imprJanela.onload=selecionar;
+      imprJanela.document.open("text/html");
+      imprJanela.document.write("<html><body>");
+      imprJanela.document.write($('divformatado').innerHTML);
+      imprJanela.document.write("</body></html>");
+      imprJanela.document.close();
+  }
+
+  function modalPJE(url,idTd) {
+	  $('espacoDE').innerHTML = "<iframe id='frameimp' src='" + url + "' width='100%'/>";
+	  var imprJanela = window.open('/jurisprudencia/branco.html','s'+idTd,'status=1,scrollbars=1,width=600,height=600');
+	  imprJanela.document.open("text/html");
+	  imprJanela.document.write("<html><body>");
+	  imprJanela.document.write($('documentoExterno').innerHTML);
+	  imprJanela.document.write("</body></html>");
+	  imprJanela.document.close();
+	  setTimeout(imprJanela.DEselecionar, 1000);
+  }
+
+</script>
+	<div style="display: none" id="divformatado">
+		<style type="text/css">
+@media print {
+	.naoimprime {
+		display: none;
+	}
+}
+</style>
+		<script>
+  function substitui() {
+    document.getElementById('divimpressao').innerHTML = document.getElementById('divtexto').innerHTML.replace(/\n/gi,'<br>'); 
+    document.getElementById('divimpressao').style.display="";
+	document.getElementById('divtexto').style.display="none";
+  }
+  function copyToClipboard() {
+      const textarea = document.getElementById('divtexto');
+      textarea.focus();
+      if (textarea.selectionStart === textarea.selectionEnd) {
+          textarea.select(); // seleciona tudo
+      }
+      document.execCommand('copy');
+  }
+  function selecionar() {
+	  document.getElementById('divtexto').style.display="";
+	  document.getElementById('divimpressao').style.display="none";
+	  var text_val=document.getElementById('divtexto');
+	  text_val.focus();
+	  text_val.select();
+  }
+</script>
+		<h3 style="border-bottom: 1px solid #5D1F19; color: #5D1F19;">Jurisprudência</h3>
+		<table width='100%'
+			style="color: #444444; font-family: Tahoma, Verdana, Arial, Helvetica, Sans-Serif; font-size: 10pt;">
+			<tr>
+				<td style="padding: 10px; background-color: white;"><FONT
+					class='news'>Visualização</FONT></td>
+				<td align='right'>
+                    <div onClick="copyToClipboard();"
+                         style="cursor: pointer; display: inline;" title="Copia o texto selecionado ou, na ausência de seleção, todo o conteúdo">
+                        <img style="position: relative; top: 2px; width:17px; height:17px;"
+                             src="/jurisprudencia/img/icons/copy-paste.svg"
+                             alt="Selecionar tudo"> Copiar seleção
+                    </div>&nbsp;&nbsp;
+					<div onClick="selecionar();"
+						style="cursor: pointer; display: inline;">
+						<img style="position: relative; top: 2px"
+							src="/jurisprudencia/img/icons/ementa-pre-formatada.gif"
+							alt="Selecionar tudo"> Selecionar tudo
+					</div>&nbsp;&nbsp;
+					<div onClick="substitui();window.print();"
+						style="cursor: pointer; display: inline;">
+						<img style="position: relative; top: 2px"
+							src="/jurisprudencia/img/icons/imprimir.gif"
+							alt="Imprimir o texto"> Imprimir
+					</div>&nbsp;&nbsp;
+					<div onClick="window.close();"
+						style="cursor: pointer; display: inline;">
+						<img style="position: relative; top: 2px"
+							src="/jurisprudencia/img/themes/red/iClose2.png" alt="Fechar">
+						Fechar
+					</div>
+				</td>
+			</tr>
+			<tr>
+				<td colspan="2"
+					style="padding: 25px; border: 1px solid rgb(221, 221, 221); background-color: rgb(245, 245, 245); display: none"
+					colspan="2" id="divimpressao"></td>
+			</tr>
+			<tr>
+				<td colspan="2" align="center"><textarea class="naoimprime"
+						style="align: center; padding: 25px; border: 1px solid rgb(221, 221, 221); background-color: rgb(245, 245, 245); width: 100%"
+						rows="10" cols="60" id="divtexto"></textarea></td>
+			</tr>
+			<tr>
+				<td colspan="2" style="background-color: white;">
+					<p>
+						<br> <font color="#000000">* Não vale como certidão ou
+							intimação. </font>
+					</p>
+				</td>
+			</tr>
+		</table>
+	</div>
+
+	<div style="display: none" id="documentoExterno">
+		<style type="text/css">
+@media print {
+	.naoimprime {
+		display: none;
+	}
+}
+</style>
+		<script>
+	function DEimprimir() {
+		var o = document.getElementById('frameimp');
+		o.contentWindow.window.print();
+	}
+  function DEselecionar() {
+		var o = document.getElementById('frameimp');
+		var cand = o.contentWindow.window.outerHeight;
+		var lim = screen.height-300;
+		if (cand > lim) cand=lim;
+		o.height=cand;
+		window.resizeTo(window.outerWidth, cand+300);
+   }
+  
+</script>
+		<h3 style="border-bottom: 1px solid #5D1F19; color: #5D1F19;">Jurisprudência</h3>
+		<table width='100%'
+			style="color: #444444; font-family: Tahoma, Verdana, Arial, Helvetica, Sans-Serif; font-size: 10pt;">
+			<tr>
+				<td style="padding: 10px; background-color: white;"><FONT
+					class='news'>Visualização</FONT></td>
+				<td align='right'>
+					<div onClick="DEimprimir();"
+						style="cursor: pointer; display: inline;">
+						<img style="position: relative; top: 2px"
+							src="/jurisprudencia/img/icons/imprimir.gif"
+							alt="Imprimir o texto"> Imprimir
+					</div>&nbsp;&nbsp;
+					<div onClick="window.close();"
+						style="cursor: pointer; display: inline;">
+						<img style="position: relative; top: 2px"
+							src="/jurisprudencia/img/themes/red/iClose2.png" alt="Fechar">
+						Fechar
+					</div>
+				</td>
+			</tr>
+			<tr>
+				<td colspan="2"
+					style="padding: 25px; border: 1px solid rgb(221, 221, 221); background-color: rgb(245, 245, 245); display: none"
+					colspan="2" id="divimpressao"></td>
+			</tr>
+			<tr>
+				<td colspan="2" align="center" id="espacoDE"></td>
+			</tr>
+			<tr>
+				<td colspan="2" style="background-color: white;">
+					<p>
+						<br> <font color="#000000">* Não vale como certidão ou
+							intimação. </font>
+					</p>
+				</td>
+			</tr>
+		</table>
+	</div>
+
+</div>
+
+<script type="text/javascript">
+    voltas = history.length;
+    var idsProcesso;
+
+    idsProcesso = [];
+
+    //alert(document.forms['pesquisaForm']['idsSelecionadosImp'][0].value);
+    if (idsProcesso.length==0) {
+        if (document.forms['pesquisaForm'] && document.forms['pesquisaForm']['idsSelecionadosImp']) {
+            num=document.forms['pesquisaForm']['idsSelecionadosImp'].length;
+            if (num>0) {
+                for(var x=0;x<num;x++) {
+                    idsProcesso[idsProcesso.length]=document.forms['pesquisaForm']['idsSelecionadosImp'][x].value;
+                }
+            }
+        }
+    }
+
+    //passei a destacar o texto por meio da TAG java
+    //destacaTexto(2, 1,idsProcesso, 'ementa');
+    //destacaTexto(2, 1,idsProcesso, 'texto');
+</script>
+				
+			
+			
+		</div>
+
+	</div>
+</body>
+</html>

@@ -35,6 +35,7 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import lxml.html
 import pytest
@@ -43,7 +44,7 @@ from juscraper.courts._esaj.parse import cjsg_ler_paginas, parse_arvore
 from juscraper.courts.stm.parse import cjsg_parse_manager as stm_cjsg_parse
 from juscraper.courts.tjsp.cposg_parse import cposg_parse_single_html
 from juscraper.courts.trf6.parse import parse_detail
-from tests._helpers import caminho_do_sample, load_sample, load_sample_bytes, sem_gc
+from tests._helpers import load_sample, load_sample_bytes, sem_gc
 
 # Quantas vezes o parser pode ficar mais lento que a razão-base antes de reprovar.
 MARGEM = 3.0
@@ -96,7 +97,7 @@ def _caso(nome: str) -> Caso:
         arvore = _arvore_grande()
         return Caso(lambda: parse_arvore(arvore), arvore.encode())
     if nome == "tjsp_cposg":
-        caminho = caminho_do_sample("tjsp", "cposg/show_com_incidentes.html")
+        caminho = Path(__file__).parent / "tjsp" / "samples" / "cposg" / "show_com_incidentes.html"
         return Caso(lambda: cposg_parse_single_html(caminho), caminho.read_bytes())
     if nome == "trf6_cpopg":
         pagina = load_sample("trf6", "cpopg/detail_normal.html", encoding="latin1")
