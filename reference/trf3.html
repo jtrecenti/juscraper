@@ -796,6 +796,8 @@ com ele, sem pedido.</p>
 <dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.cpopg">
 <span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_pecas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.cpopg" title="Link para esta definição">¶</a></dt>
 <dd><p>Consulta processos de 1º grau na consulta pública do PJe.</p>
+<p>Se a busca devolver mais de um processo com o número pedido, só o
+primeiro é consultado, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim diz quantos são.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -826,11 +828,11 @@ omitido, usa <code class="docutils literal notranslate"><span class="pre">downlo
 em <code class="docutils literal notranslate"><span class="pre">datetime</span></code>) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>; com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>,
 também <code class="docutils literal notranslate"><span class="pre">pecas</span></code> (caminhos gravados) e <code class="docutils literal notranslate"><span class="pre">pecas_falhas</span></code>
 (<code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;motivo_falha&quot;}</span></code> das que faltam).
-<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> quando a consulta respondeu, mesmo
-para o CNJ ausente ou em segredo de justiça (linha só com
-<code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>). As falhas saem num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim. O bloqueio
-anti-bot e o erro ao gravar uma peça encerram o lote, sem novos
-pedidos.</p>
+<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> no processo lido; o CNJ ausente ou
+em segredo de justiça sai numa linha só com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> e
+<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>. As falhas saem num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim.
+O bloqueio anti-bot e o erro ao gravar uma peça encerram o
+lote, sem novos pedidos.</p>
 </dd>
 </dl>
 </p>
@@ -864,8 +866,8 @@ pedidos.</p>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Lista alinhada à entrada, com um dicionário por processo (chaves</dt><dd><p><code class="docutils literal notranslate"><span class="pre">busca</span></code>, <code class="docutils literal notranslate"><span class="pre">dados</span></code> e uma por recurso paginado) ou <code class="docutils literal notranslate"><span class="pre">None</span></code>
-para o CNJ ausente ou cuja consulta falhou; com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>,
-a pasta.</p>
+para o CNJ ausente ou cuja consulta falhou, com o motivo num
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>; com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta.</p>
 </dd>
 </dl>
 </p>
@@ -919,7 +921,7 @@ a pasta.</p>
 <dd><p>Consulta processos de 2º grau na consulta pública do PJe.</p>
 <p>O CNJ do recurso costuma ser o do processo de origem. Se a busca
 devolver mais de um processo com o número, só o primeiro é consultado,
-com aviso no logger <code class="docutils literal notranslate"><span class="pre">juscraper.&lt;sigla&gt;</span></code>.</p>
+com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, como em <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cpopg" title="juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -935,7 +937,8 @@ com aviso no logger <code class="docutils literal notranslate"><span class="pre"
 <dd class="field-even"><p><dl class="simple">
 <dt>As colunas de <a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cpopg" title="juscraper.courts.trf3.client.TRF3Scraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, com a turma em</dt><dd><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador_colegiado</span></code> e o gabinete do relator em
 <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>. O CNJ sem recurso no 2º grau sai
-como linha só com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+como linha só com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>
+<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>.</p>
 </dd>
 </dl>
 </p>
@@ -1131,7 +1134,7 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7ff7f34222a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f412c22a2a0&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1280,8 +1283,8 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7ff7f2a0a0c0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7ff7f35fb4c0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7f412b816660&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7f412c2074c0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>

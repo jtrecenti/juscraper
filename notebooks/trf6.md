@@ -33,7 +33,7 @@ df[["id_cnj", "processo", "classe", "data_autuacao"]]
 
 ```myst-ansi
 TRF6 cpopg:   0%|          | 0/1 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-TRF6 cpopg: 100%|██████████| 1/1 [00:07<00:00,  7.83s/it]
+TRF6 cpopg: 100%|██████████| 1/1 [00:08<00:00,  8.29s/it]
 ```
 
 ## Colunas disponíveis
@@ -97,28 +97,31 @@ df_batch[["id_cnj", "processo", "classe"]]
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 2/2 [00:05<00:00,  2.58s/it]
+TRF6 cpopg: 100%|██████████| 2/2 [00:05<00:00,  2.66s/it]
 ```
 
 ## Processos que o portal público não devolve
 
-Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), o eproc mostra de novo o formulário, sem mensagem de erro. O raspador percebe isso e devolve uma linha só com `id_cnj` preenchido, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
+Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), o eproc mostra de novo o formulário, sem mensagem de erro. O raspador percebe isso e devolve uma linha só com `id_cnj` e `motivo_falha` igual a `nao_encontrado`, com um `UserWarning`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
 
 ```ipython3
 import pandas as pd
 
 df_missing = trf6.cpopg("00000000020994060000")
 print("processo:", df_missing.iloc[0].get("processo"))
-print("classe:", df_missing.iloc[0].get("classe"))
+print("motivo_falha:", df_missing.iloc[0]["motivo_falha"])
 ```
 
 ```myst-ansi
 processo: None
-classe: None
+motivo_falha: nao_encontrado
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  3.29it/s]
+TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  2.84it/s]
+
+/tmp/ipykernel.py:3: UserWarning: TRF6Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994060000: nao_encontrado. nao_encontrado: o processo não está na consulta pública ou está sob sigilo. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
+  df_missing = trf6.cpopg("00000000020994060000")
 ```
 
 ## Download separado da leitura
@@ -141,5 +144,5 @@ got 1 HTML(s), 75325 chars
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.86s/it]
+TRF6 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.54s/it]
 ```

@@ -3271,6 +3271,10 @@ no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;</p></li>
 <span class="n">falhas</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="s2">"basicos"</span><span class="p">]</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"motivo_falha.notna()"</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TRF1, TRF3, TRF5, TRF6 e TJPE e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1 e do TRF3,
+<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> é o processo que a consulta pública não devolve: o que não
+existe, o que está sob sigilo e, no <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, o que não tem recurso naquele
+grau. O portal não diz qual dos casos é.</p>
 <p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP, <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha), e <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> devolvem as falhas como <code class="docutils literal notranslate"><span class="pre">{cnj:</span> <span class="pre">motivo_falha}</span></code> e as gravam em

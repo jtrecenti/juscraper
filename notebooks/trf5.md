@@ -29,7 +29,7 @@ df[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.87s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.51s/it]
 ```
 
 ## Colunas disponíveis
@@ -92,28 +92,31 @@ df_batch[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 2/2 [00:04<00:00,  2.38s/it]
+TRF5 cpopg: 100%|██████████| 2/2 [00:03<00:00,  1.86s/it]
 ```
 
 ## Processos que o portal público não devolve
 
-Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), a linha traz só `id_cnj`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
+Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), a linha traz só `id_cnj` e `motivo_falha` igual a `nao_encontrado`, com um `UserWarning`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
 
 ```ipython3
 import pandas as pd
 
 df_missing = trf5.cpopg("00000000020994050000")
 print("processo:", df_missing.iloc[0].get("processo"))
-print("classe:", df_missing.iloc[0].get("classe"))
+print("motivo_falha:", df_missing.iloc[0]["motivo_falha"])
 ```
 
 ```myst-ansi
 processo: None
-classe: None
+motivo_falha: nao_encontrado
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  5.11it/s]
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  5.69it/s]
+
+/tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: o processo não está na consulta pública ou está sob sigilo. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
+  df_missing = trf5.cpopg("00000000020994050000")
 ```
 
 ## Download separado da leitura
@@ -132,11 +135,11 @@ df_again[["id_cnj", "processo", "data_distribuicao"]]
 ```
 
 ```myst-ansi
-got 1 HTML(s), 81471 chars
+got 1 HTML(s), 80064 chars
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.02s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.04it/s]
 ```
 
 ## Download das peças (anexos)
@@ -164,9 +167,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ```myst-ansi
 saved 1 peça(s)
-  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmptuq2auu9/00584573120254058000/145557160.html
+  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpzxeowoij/00584573120254058000/145557160.html
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.30s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.18s/it]
 ```

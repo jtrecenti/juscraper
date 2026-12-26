@@ -513,7 +513,7 @@
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(1, 13)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 1/1 [00:01&lt;00:00,  1.87s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 1/1 [00:02&lt;00:00,  2.51s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -645,7 +645,7 @@ Polo passivo:
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 2/2 [00:04&lt;00:00,  2.38s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 2/2 [00:03&lt;00:00,  1.86s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -694,23 +694,26 @@ Polo passivo:
 </section>
 <section id="processos-que-o-portal-publico-nao-devolve">
 <h2>Processos que o portal público não devolve<a class="headerlink" href="#processos-que-o-portal-publico-nao-devolve" title="Link para este cabeçalho">¶</a></h2>
-<p>Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), a linha traz só <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>. As outras colunas voltam como <code class="docutils literal notranslate"><span class="pre">None</span></code>/<code class="docutils literal notranslate"><span class="pre">NaN</span></code>, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.</p>
+<p>Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), a linha traz só <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> igual a <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, com um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. As outras colunas voltam como <code class="docutils literal notranslate"><span class="pre">None</span></code>/<code class="docutils literal notranslate"><span class="pre">NaN</span></code>, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="n">df_missing</span> <span class="o">=</span> <span class="n">trf5</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"00000000020994050000"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="s2">"processo:"</span><span class="p">,</span> <span class="n">df_missing</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"processo"</span><span class="p">))</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"classe:"</span><span class="p">,</span> <span class="n">df_missing</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"classe"</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"motivo_falha:"</span><span class="p">,</span> <span class="n">df_missing</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"motivo_falha"</span><span class="p">])</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>processo: None
-classe: None
+motivo_falha: nao_encontrado
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 1/1 [00:00&lt;00:00,  5.11it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 1/1 [00:00&lt;00:00,  5.69it/s]
+
+/tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: o processo não está na consulta pública ou está sob sigilo. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
+  df_missing = trf5.cpopg("00000000020994050000")
 </pre></div>
 </div>
 </div>
@@ -733,10 +736,10 @@ classe: None
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>got 1 HTML(s), 81471 chars
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>got 1 HTML(s), 80064 chars
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 1/1 [00:01&lt;00:00,  1.02s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 1/1 [00:00&lt;00:00,  1.04it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -798,10 +801,10 @@ classe: None
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>saved 1 peça(s)
-  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmptuq2auu9/00584573120254058000/145557160.html
+  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpzxeowoij/00584573120254058000/145557160.html
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 1/1 [00:02&lt;00:00,  2.30s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF5 cpopg: 100%|██████████| 1/1 [00:02&lt;00:00,  2.18s/it]
 </pre></div>
 </div>
 </div>

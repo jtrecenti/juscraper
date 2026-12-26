@@ -516,7 +516,7 @@
 </pre></div>
 </div>
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg:   0%|          | 0/1 [00:00&lt;?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-TRF6 cpopg: 100%|██████████| 1/1 [00:07&lt;00:00,  7.83s/it]
+TRF6 cpopg: 100%|██████████| 1/1 [00:08&lt;00:00,  8.29s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -650,7 +650,7 @@ Polo passivo:
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 2/2 [00:05&lt;00:00,  2.58s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 2/2 [00:05&lt;00:00,  2.66s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -696,23 +696,26 @@ Polo passivo:
 </section>
 <section id="processos-que-o-portal-publico-nao-devolve">
 <h2>Processos que o portal público não devolve<a class="headerlink" href="#processos-que-o-portal-publico-nao-devolve" title="Link para este cabeçalho">¶</a></h2>
-<p>Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), o eproc mostra de novo o formulário, sem mensagem de erro. O raspador percebe isso e devolve uma linha só com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> preenchido, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.</p>
+<p>Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), o eproc mostra de novo o formulário, sem mensagem de erro. O raspador percebe isso e devolve uma linha só com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> igual a <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, com um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="n">df_missing</span> <span class="o">=</span> <span class="n">trf6</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"00000000020994060000"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="s2">"processo:"</span><span class="p">,</span> <span class="n">df_missing</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"processo"</span><span class="p">))</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"classe:"</span><span class="p">,</span> <span class="n">df_missing</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"classe"</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"motivo_falha:"</span><span class="p">,</span> <span class="n">df_missing</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"motivo_falha"</span><span class="p">])</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>processo: None
-classe: None
+motivo_falha: nao_encontrado
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 1/1 [00:00&lt;00:00,  3.29it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 1/1 [00:00&lt;00:00,  2.84it/s]
+
+/tmp/ipykernel.py:3: UserWarning: TRF6Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994060000: nao_encontrado. nao_encontrado: o processo não está na consulta pública ou está sob sigilo. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
+  df_missing = trf6.cpopg("00000000020994060000")
 </pre></div>
 </div>
 </div>
@@ -738,7 +741,7 @@ classe: None
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>got 1 HTML(s), 75325 chars
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 1/1 [00:02&lt;00:00,  2.86s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 1/1 [00:02&lt;00:00,  2.54s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>

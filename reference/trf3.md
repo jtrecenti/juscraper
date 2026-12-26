@@ -261,6 +261,9 @@ Cria o raspador; `kwargs` seguem para `HTTPScraper` (`politica=`, por exemplo).
 
 Consulta processos de 1º grau na consulta pública do PJe.
 
+Se a busca devolver mais de um processo com o número pedido, só o
+primeiro é consultado, e um `UserWarning` ao fim diz quantos são.
+
 * **Parâmetros:**
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ único ou lista, com ou sem máscara.
   * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Baixa o PDF de cada documento do processo, logo
@@ -287,11 +290,11 @@ Consulta processos de 1º grau na consulta pública do PJe.
     em `datetime`) e `motivo_falha`; com `download_pecas=True`,
     também `pecas` (caminhos gravados) e `pecas_falhas`
     (`{"id", "motivo_falha"}` das que faltam).
-    `motivo_falha` é `None` quando a consulta respondeu, mesmo
-    para o CNJ ausente ou em segredo de justiça (linha só com
-    `id_cnj`). As falhas saem num `UserWarning` ao fim. O bloqueio
-    anti-bot e o erro ao gravar uma peça encerram o lote, sem novos
-    pedidos.
+    `motivo_falha` é `None` no processo lido; o CNJ ausente ou
+    em segredo de justiça sai numa linha só com `id_cnj` e
+    `nao_encontrado`. As falhas saem num `UserWarning` ao fim.
+    O bloqueio anti-bot e o erro ao gravar uma peça encerram o
+    lote, sem novos pedidos.
 * **Levanta:**
   [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – A instalação exige TLS de navegador e o extra
       `juscraper[tls]` não está instalado.
@@ -318,8 +321,8 @@ Aceita os argumentos de [`cpopg()`](#juscraper.courts.trf3.client.TRF3Scraper.cp
 * **Retorna:**
   Lista alinhada à entrada, com um dicionário por processo (chaves
   : `busca`, `dados` e uma por recurso paginado) ou `None`
-    para o CNJ ausente ou cuja consulta falhou; com `retomada`,
-    a pasta.
+    para o CNJ ausente ou cuja consulta falhou, com o motivo num
+    `UserWarning`; com `retomada`, a pasta.
 * **Parâmetros:**
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
   * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
@@ -349,7 +352,7 @@ Consulta processos de 2º grau na consulta pública do PJe.
 
 O CNJ do recurso costuma ser o do processo de origem. Se a busca
 devolver mais de um processo com o número, só o primeiro é consultado,
-com aviso no logger `juscraper.<sigla>`.
+com `UserWarning`, como em [`cpopg()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg).
 
 * **Parâmetros:**
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ único ou lista, com ou sem máscara.
@@ -362,7 +365,8 @@ com aviso no logger `juscraper.<sigla>`.
   As colunas de [`cpopg()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg), com a turma em
   : `orgao_julgador_colegiado` e o gabinete do relator em
     `orgao_julgador`. O CNJ sem recurso no 2º grau sai
-    como linha só com `id_cnj`, com `motivo_falha` `None`.
+    como linha só com `id_cnj`, com `motivo_falha`
+    `nao_encontrado`.
 * **Levanta:**
   [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – A instalação exige TLS de navegador e o extra
       `juscraper[tls]` não está instalado.
@@ -513,7 +517,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa09372c4a0>
+  - **item** = <function \_sem_celula_vazia at 0x7f4d38f304a0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -614,8 +618,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7fa092c4b420>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7fa0938ed940>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f4d38453920>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f4d390f1940>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

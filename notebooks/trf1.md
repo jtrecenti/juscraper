@@ -111,7 +111,7 @@ TRF1 cposg: 100%|██████████| 2/2 [00:04<00:00,  2.44s/it]
 ## Processos que o portal público não devolve
 
 Quando um CNJ não aparece na consulta pública (sob sigilo ou simplesmente não
-encontrado), a linha traz só `id_cnj`, com `motivo_falha` igual a `None`. Uma
+encontrado), a linha traz só `id_cnj`, com `motivo_falha` igual a `nao_encontrado`. Uma
 consulta que falha (erro de rede ou HTTP depois das novas tentativas, resposta
 inesperada, erro do parser) também gera uma linha só com `id_cnj`, mas
 `motivo_falha` diz o motivo (`timeout`, `conexao`,
@@ -124,7 +124,9 @@ df_missing
 ```
 
 ```myst-ansi
-TRF1 cpopg: 100%|██████████| 1/1 [00:00<00:00, 17.77it/s]
+TRF1 cpopg: 100%|██████████| 1/1 [00:00<00:00, 13.77it/s]
+/tmp/ipykernel.py:1: UserWarning: TRF1Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000019994010000: nao_encontrado. nao_encontrado: o processo não está na consulta pública ou está sob sigilo. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
+  df_missing = trf1.cpopg("00000000019994010000")
 ```
 
 ## Download das peças

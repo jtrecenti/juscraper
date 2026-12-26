@@ -91,7 +91,7 @@ TRF3 cposg: 100%|██████████| 1/1 [00:02<00:00,  2.92s/it]
 
 ## Processos que o portal público não devolve
 
-Quando um CNJ não aparece na consulta pública (sob sigilo ou simplesmente não encontrado), a linha traz só `id_cnj`, com `motivo_falha` igual a `None`. Uma consulta que falha (erro de rede ou HTTP na busca ou em `/dados` depois das novas tentativas, resposta inesperada, erro do parser) também gera uma linha só com `id_cnj`, mas `motivo_falha` diz o motivo (`timeout`, `conexao`, `retry_esgotado_<status>`, `resposta_inesperada`), e as falhas vêm num único `UserWarning` (um aviso do Python) no fim. Um bloqueio do Akamai interrompe o lote: o CNJ bloqueado e os seguintes voltam como `bloqueio_anti_bot`, sem novos pedidos, com um `BloqueioAntiBotWarning`.
+Quando um CNJ não aparece na consulta pública (sob sigilo ou simplesmente não encontrado), a linha traz só `id_cnj`, com `motivo_falha` igual a `nao_encontrado`. Uma consulta que falha (erro de rede ou HTTP na busca ou em `/dados` depois das novas tentativas, resposta inesperada, erro do parser) também gera uma linha só com `id_cnj`, mas `motivo_falha` diz o motivo (`timeout`, `conexao`, `retry_esgotado_<status>`, `resposta_inesperada`), e as falhas vêm num único `UserWarning` (um aviso do Python) no fim. Um bloqueio do Akamai interrompe o lote: o CNJ bloqueado e os seguintes voltam como `bloqueio_anti_bot`, sem novos pedidos, com um `BloqueioAntiBotWarning`.
 
 ```ipython3
 df_missing = trf3.cpopg("00000000020994030000")

@@ -43,8 +43,8 @@ Baixa o HTML do detalhe de cada `id_cnj`.
 * **Retorna:**
   Lista na ordem da entrada, com o HTML do detalhe de cada CNJ, com
   : todos os eventos, ou `None` (processo ausente, sob sigilo ou
-    consulta que falhou); com `retomada`, a pasta, que
-    [`cpopg_parse()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse) lê.
+    consulta que falhou, com o motivo num `UserWarning`); com
+    `retomada`, a pasta, que [`cpopg_parse()`](#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse) lê.
 * **Tipo de retorno:**
   [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | None] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -90,8 +90,8 @@ são os que a página do processo mostra ao abrir.
     `orgao_julgador`, `assuntos`, `polo_ativo`,
     `polo_passivo`, `mpf`, `perito`, `movimentacoes` (com
     `data` em `date` e `data_hora` em `datetime`) e
-    `motivo_falha`. `motivo_falha` é `None` quando a
-    consulta respondeu, mesmo para processo ausente ou sob sigilo
+    `motivo_falha`. `motivo_falha` é `None` no
+    processo lido; `nao_encontrado` no ausente ou sob sigilo
     (linha só com `id_cnj`); `captcha_esgotado` quando o
     captcha foi recusado em `max_captcha_attempts` tentativas.
     As falhas saem num `UserWarning` ao fim. O bloqueio
@@ -178,7 +178,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa09372c4a0>
+  - **item** = <function \_sem_celula_vazia at 0x7f4d38f304a0>
   - **digitos** = (20,)
   - **na_lista** = False
 

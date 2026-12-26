@@ -80,9 +80,9 @@ uma só vale na sessão que abriu o detalhe.
     `data` em `date` e `data_hora` em `datetime`) e
     `motivo_falha`; com `download_pecas=True`, também `pecas`
     (caminhos gravados) e `pecas_falhas` (`{"id", "motivo_falha"}`
-    das que faltam). `motivo_falha` é `None` quando a consulta
-    respondeu, mesmo para processo ausente ou sob sigilo (linha só
-    com `id_cnj`). As falhas saem num `UserWarning` ao fim. O
+    das que faltam). `motivo_falha` é `None` no processo
+    lido; o ausente ou sob sigilo sai numa linha só com `id_cnj`
+    e `nao_encontrado`. As falhas saem num `UserWarning` ao fim. O
     bloqueio anti-bot, o erro ao gravar uma peça e
     `max_renovacoes_falhas_seguidas` sessões renovadas que voltam
     expiradas encerram o lote, sem novos pedidos.
@@ -108,8 +108,9 @@ Baixa o HTML do detalhe de cada `id_cnj`, sem as peças.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Como em [`cpopg()`](#juscraper.courts.trf5.client.TRF5Scraper.cpopg).
 * **Retorna:**
   Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou
-  : `None` (processo ausente, sob sigilo ou consulta que falhou);
-    com `retomada`, a pasta, que [`cpopg_parse()`](#juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse) lê.
+  : `None` (processo ausente, sob sigilo ou consulta que falhou,
+    com o motivo num `UserWarning`); com `retomada`, a pasta,
+    que [`cpopg_parse()`](#juscraper.courts.trf5.client.TRF5Scraper.cpopg_parse) lê.
 * **Levanta:**
   [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `download_pecas=True` ou `diretorio`, que só valem no [`cpopg()`](#juscraper.courts.trf5.client.TRF5Scraper.cpopg).
 * **Tipo de retorno:**
@@ -235,7 +236,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fa09372c4a0>
+  - **item** = <function \_sem_celula_vazia at 0x7f4d38f304a0>
   - **digitos** = (20,)
   - **na_lista** = False
 
