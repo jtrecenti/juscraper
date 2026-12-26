@@ -65,7 +65,9 @@ def test_cjsg_filtro_relator_ao_vivo(stm, total_desercao):
 
 
 def test_cjsg_filtro_relator_acordao_ao_vivo(stm, total_desercao):
-    brutos = stm.cjsg_download("deserção", paginas=1, relator_acordao=MINISTRO)
+    # O menu guarda este nome também com espaço no fim, e o portal aceita um por busca.
+    with pytest.warns(UserWarning, match="o portal guarda relator_acordao"):
+        brutos = stm.cjsg_download("deserção", paginas=1, relator_acordao=MINISTRO)
 
     assert 0 < total_da_pagina(brutos[0]) < total_desercao
     assert set(stm.cjsg_parse(brutos)["relator_acordao"]) == {MINISTRO}

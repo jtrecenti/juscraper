@@ -23,6 +23,7 @@ sem cortar ``ds_modelo_documento``.
 
 ``python -m tests.fixtures.capture.tjro opcoes`` grava só ``opcoes.json``, as
 listas de opções do formulário, num pedido só.
+
 ``python -m tests.fixtures.capture.tjro sentencas`` grava só ``sentencas.json``:
 a página 1 de "dano" com ``tipo=["SENTENÇA"]``, de 1º grau.
 

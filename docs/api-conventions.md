@@ -273,6 +273,9 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Tod
   trouxer nada. O nome que está na lista com outra grafia vai nas duas: no TJRN,
   `classe="Apelação Cível"` traz as decisões do SAJ, que grava a classe
   assim, e as do PJe, que grava `APELAÇÃO CÍVEL`. Escrito como na lista, vai só ele.
+- No STM, o portal aceita um nome por busca e guarda alguns relatores do acórdão também
+  com espaço sobrando. Vai o nome sem ele, e um `UserWarning` diz quais ficaram de fora:
+  para trazê-los, repita a busca com cada um, com o espaço.
 - A lista de opções que o portal publica à parte (os relatores do TJBA, as
   listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
   TJPA, o menu "Filtrar por" do STM) é lida na
