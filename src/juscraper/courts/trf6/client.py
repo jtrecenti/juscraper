@@ -432,7 +432,7 @@ def _marcar_eventos_cortados(retomada: Retomada) -> None:
     for posicao, gravada in retomada.gravadas().items():
         tabela = retomada.tabela_gravada(posicao) if gravada.motivo is None else None
         if tabela is not None and tabela["movimentacoes"].map(_eventos_cortados).any():
-            retomada.gravar_falha(posicao, _com_motivo_nos_cortados(tabela), MOTIVO_RESPOSTA_PARCIAL)
+            retomada.gravar(posicao, _com_motivo_nos_cortados(tabela), None, motivo=MOTIVO_RESPOSTA_PARCIAL)
     retomada.anotar(_PASTA_COM_TODOS_OS_EVENTOS)
 
 

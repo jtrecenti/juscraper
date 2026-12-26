@@ -217,12 +217,12 @@ class EprocTJSPMixin(EsajSearchScraper):
         if not pedidos:
             return busca
         contada = retomada is not None and retomada.total() is not None
-        gravado = retomada.anotacao(_FILTRO_NA_PASTA) if retomada is not None and contada else None
+        gravado = retomada.parte(_FILTRO_NA_PASTA).anotacao() if retomada is not None and contada else None
         if isinstance(gravado, dict):
             return replace(busca, filtro=FiltroDeFacetas({campo: tuple(nomes) for campo, nomes in gravado.items()}))
         filtro = resolver_filtro(endpoint, pedidos, self._primeiras_do_eproc(busca, periodo))
         if retomada is not None:
-            retomada.anotar(dict(filtro.valores), janela=_FILTRO_NA_PASTA)
+            retomada.parte(_FILTRO_NA_PASTA).anotar(dict(filtro.valores))
         return replace(busca, filtro=filtro)
 
     def _resposta_leve(

@@ -56,22 +56,6 @@ SEM_CHAMADA = Chamada("", "")
 """A :class:`Chamada` da coleta sem pasta de retomada, que não precisa dizer tribunal nem método."""
 
 
-@dataclass(frozen=True, kw_only=True)
-class ExtrasDaUnidade:
-    """O que :meth:`Retomada.gravar` aceita além da unidade, da tabela e das chaves lidas.
-
-    Attributes:
-        janela: A janela da unidade (a parte da pasta); ``None`` grava na parte da própria ``Retomada``.
-        motivo: O motivo da falha, quando a unidade guarda a tabela de uma falha.
-        cursor: O cursor da unidade seguinte, para a coleta por cursor. No laço de páginas com ``ha_mais``, o número da
-            página seguinte, ou :data:`~juscraper.utils.pagination.fim.SEM_SEGUINTE` na última.
-    """
-
-    janela: str | None = None
-    motivo: str | None = None
-    cursor: object = None
-
-
 class _Parte(NamedTuple):
     """A linha de uma parte na tabela ``partes``, com ``filhas`` em JSON; a ainda não registrada tem tudo vazio."""
 
@@ -106,7 +90,7 @@ class Retomada:
     """Pasta de uma coleta retomável, aberta e travada, ou uma parte dela (:meth:`parte`).
 
     As partes dividem a mesma :class:`~juscraper.utils.pagination.pasta.PastaAberta`; cada uma lê e grava só as
-    unidades e o estado da própria chave (``janela`` a estende, sem criar outra parte).
+    unidades e o estado da própria chave.
     """
 
     def __init__(
@@ -142,16 +126,17 @@ class Retomada:
         vista.prefixo = (*self.prefixo, chave_da_parte(nome))
         return vista
 
-    def _chave(self, janela: str | None = None) -> str:
-        return "/".join((*self.prefixo, janela) if janela else self.prefixo)
+    @property
+    def _chave(self) -> str:
+        return "/".join(self.prefixo)
 
     # ------------------------------------------------------------------ unidades
 
-    def gravadas(self, janela: str | None = None) -> dict[int, PaginaGravada]:
-        """Unidades concluídas desta parte (ou ``janela``), sem carregar os bytes das tabelas."""
+    def gravadas(self) -> dict[int, PaginaGravada]:
+        """Unidades concluídas desta parte, sem carregar os bytes das tabelas."""
         linhas = self._estado.db().execute(
             "SELECT numero, n_itens, chaves, motivo, cursor FROM unidades WHERE parte = ? AND ordem_tabela = 0",
-            (self._chave(janela),),
+            (self._chave,),
         ).fetchall()
         return {
             int(numero): PaginaGravada(
@@ -172,7 +157,7 @@ class Retomada:
         linha = self._estado.db().execute(
             "SELECT dados FROM unidades WHERE parte = ? AND numero = ? "
             "AND (tabela = ? OR (? IS NULL AND ordem_tabela = 0))",
-            (self._chave(), numero, tabela, tabela),
+            (self._chave, numero, tabela, tabela),
         ).fetchone()
         return [] if linha is None else _tabelas.valores_da_coluna(bytes(linha[0]), coluna)
 
@@ -180,7 +165,7 @@ class Retomada:
         """A primeira tabela da unidade ``numero`` desta parte; ``None`` se a unidade não foi gravada."""
         linha = self._estado.db().execute(
             "SELECT dados FROM unidades WHERE parte = ? AND numero = ? AND ordem_tabela = 0",
-            (self._chave(), numero),
+            (self._chave, numero),
         ).fetchone()
         return None if linha is None else _tabelas.tabela_de_bytes(bytes(linha[0]))
 
@@ -189,21 +174,23 @@ class Retomada:
         pagina: int,
         tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
         lidos: ItensDaPagina | None,
-        extras: ExtrasDaUnidade | None = None,
+        *,
+        motivo: str | None = None,
+        cursor: object = None,
     ) -> None:
         """Grava atomicamente a(s) tabela(s) da unidade e seus metadados no banco.
 
-        Os ``extras`` são os de :class:`ExtrasDaUnidade`: a ``janela`` da unidade, o ``motivo`` da falha e o
-        ``cursor`` da unidade seguinte.
+        O ``motivo`` é o da falha, quando a tabela é a de uma falha. O ``cursor`` é o da unidade seguinte, na coleta por
+        cursor; no laço de páginas com ``ha_mais``, o número da página seguinte, ou
+        :data:`~juscraper.utils.pagination.fim.SEM_SEGUINTE` na última.
         """
-        extras = extras or ExtrasDaUnidade()
-        chave = self._chave(extras.janela)
+        chave = self._chave
         n_itens, chaves = chaves_canonicas(lidos) or (None, [])
         chaves_json = json.dumps(list(chaves), ensure_ascii=False)
-        cursor_json = None if extras.cursor is None else json.dumps(extras.cursor, ensure_ascii=False)
+        cursor_json = None if cursor is None else json.dumps(cursor, ensure_ascii=False)
         pares = list(tabela.items()) if isinstance(tabela, Mapping) else [("", tabela)]
         registros = [
-            (chave, pagina, nome, idx, n_itens, chaves_json, extras.motivo, cursor_json, _tabelas.em_bytes(df))
+            (chave, pagina, nome, idx, n_itens, chaves_json, motivo, cursor_json, _tabelas.em_bytes(df))
             for idx, (nome, df) in enumerate(pares)
         ]
         conn = self._estado.db()
@@ -220,15 +207,11 @@ class Retomada:
         except sqlite3.OperationalError as exc:
             raise ErroDeGravacaoError(f"Erro ao gravar na pasta de retomada {self.pasta}: {exc}") from exc
 
-    def gravar_falha(self, pagina: int, tabela: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> None:
-        """Grava a unidade de um item sem chaves lidas, com o ``motivo`` da falha (o laço de itens)."""
-        self.gravar(pagina, tabela, None, ExtrasDaUnidade(motivo=motivo))
-
-    def descartar(self, janela: str | None = None, *, incluir_subpartes: bool = False) -> int:
-        """Remove as unidades desta parte (ou ``janela``); com ``incluir_subpartes``, limpa também filhas."""
+    def descartar(self, *, incluir_subpartes: bool = False) -> int:
+        """Remove as unidades desta parte; com ``incluir_subpartes``, limpa também filhas."""
         conn = self._estado.db()
         with conn:
-            return _descartar_na_transacao(conn, self._chave(janela), incluir_subpartes=incluir_subpartes)
+            return _descartar_na_transacao(conn, self._chave, incluir_subpartes=incluir_subpartes)
 
     def retomar_cursor(self) -> tuple[int, object] | None:
         """``(unidade_seguinte, cursor)`` de onde a busca por cursor continua; ``None`` se concluída."""
@@ -236,7 +219,7 @@ class Retomada:
             return None
         ultima = self._estado.db().execute(
             "SELECT numero, cursor FROM unidades WHERE parte = ? AND ordem_tabela = 0 ORDER BY numero DESC LIMIT 1",
-            (self._chave(),),
+            (self._chave,),
         ).fetchone()
         if ultima is None:
             return 1, None
@@ -248,19 +231,18 @@ class Retomada:
 
     # ------------------------------------------------------------------ estado da parte
 
-    def _ler_parte(self, janela: str | None = None) -> _Parte:
+    def _ler_parte(self) -> _Parte:
         linha = self._estado.db().execute(
-            "SELECT n_pags, n_resultados, filhas, concluida FROM partes WHERE chave = ?", (self._chave(janela),)
+            "SELECT n_pags, n_resultados, filhas, concluida FROM partes WHERE chave = ?", (self._chave,)
         ).fetchone()
         return _Parte(*(linha or ()))
 
-    def _atualizar_parte(self, janela: str | None, sql: str, *valores: object) -> None:
-        """Roda o ``UPDATE partes ... WHERE chave = ?`` desta parte (ou ``janela``), criando a linha se for nova."""
-        chave = self._chave(janela)
+    def _atualizar_parte(self, sql: str, *valores: object) -> None:
+        """Roda o ``UPDATE partes ... WHERE chave = ?`` desta parte, criando a linha se for nova."""
         conn = self._estado.db()
         with conn:
-            self._estado.garantir_parte(chave)
-            conn.execute(sql, (*valores, chave))
+            self._estado.garantir_parte(self._chave)
+            conn.execute(sql, (*valores, self._chave))
 
     @property
     def totais(self) -> tuple[int, int | None] | None:
@@ -268,15 +250,13 @@ class Retomada:
         parte = self._ler_parte()
         return None if parte.n_pags is None else (int(parte.n_pags), parte.n_resultados)
 
-    def total(self, janela: str | None = None) -> int | None:
-        """Total de resultados gravado para esta parte (ou ``janela``); ``None`` se não visitada."""
-        return self._ler_parte(janela).n_resultados
+    def total(self) -> int | None:
+        """Total de resultados gravado para esta parte; ``None`` se não visitada."""
+        return self._ler_parte().n_resultados
 
-    def registrar_totais(self, n_pags: int | None, n_resultados: int | None, *, janela: str | None = None) -> None:
+    def registrar_totais(self, n_pags: int | None, n_resultados: int | None) -> None:
         """Grava ``n_pags`` e ``n_resultados`` desta parte sem descartar unidades."""
-        self._atualizar_parte(
-            janela, "UPDATE partes SET n_pags = ?, n_resultados = ? WHERE chave = ?", n_pags, n_resultados
-        )
+        self._atualizar_parte("UPDATE partes SET n_pags = ?, n_resultados = ? WHERE chave = ?", n_pags, n_resultados)
 
     def mudanca_de_total(self, n_pags: int, n_resultados: int | None) -> str | None:
         """Mensagem descrevendo mudança nos totais desta parte; ``None`` se iguais ou na primeira sessão."""
@@ -288,23 +268,18 @@ class Retomada:
         return f"{self.tribunal}: o total da busca mudou de {antes} para {agora} desde a sessão anterior."
 
     def atualizar_total(
-        self,
-        n_resultados: int | None,
-        *,
-        n_pags: int | None = None,
-        janela: str | None = None,
-        limpar_subpartes: bool = False,
+        self, n_resultados: int | None, *, n_pags: int | None = None, limpar_subpartes: bool = False
     ) -> tuple[int | None, int]:
-        """Atualiza o total da parte/janela atomicamente; se mudou, descarta as unidades gravadas dela.
+        """Atualiza o total da parte atomicamente; se mudou, descarta as unidades gravadas dela.
 
         Returns:
             ``(total_anterior, n_unidades_descartadas)``.
         """
-        chave = self._chave(janela)
+        chave = self._chave
         conn = self._estado.db()
         with conn:
             self._estado.garantir_parte(chave)
-            ant_pags, ant_res, *_ = self._ler_parte(janela)
+            ant_pags, ant_res, *_ = self._ler_parte()
             mudou = (
                 (ant_pags is not None and n_pags is not None and (ant_pags, ant_res) != (n_pags, n_resultados))
                 or (ant_res is not None and n_resultados is not None and ant_res != n_resultados)
@@ -319,18 +294,16 @@ class Retomada:
     def ordenar(self, ordem: list[int]) -> None:
         """Registra a ordem das páginas pedidas quando não é crescente."""
         valor = None if ordem == sorted(ordem) else json.dumps(ordem)
-        self._atualizar_parte(None, "UPDATE partes SET ordem = ? WHERE chave = ?", valor)
+        self._atualizar_parte("UPDATE partes SET ordem = ? WHERE chave = ?", valor)
 
-    def filhas(self, janela: str | None = None) -> list[str | None] | None:
-        """Listas ou janelas filhas gravadas nesta parte (ou ``janela``); ``None`` se não registradas."""
-        filhas: list[str | None] | None = json.loads(self._ler_parte(janela).filhas or "null")
+    def filhas(self) -> list[str | None] | None:
+        """Listas ou janelas filhas gravadas nesta parte; ``None`` se não registradas."""
+        filhas: list[str | None] | None = json.loads(self._ler_parte().filhas or "null")
         return filhas
 
-    def registrar_filhas(self, filhas: list[str | None], *, janela: str | None = None) -> None:
-        """Registra as listas do índice ou janelas filhas desta parte (ou ``janela``)."""
-        self._atualizar_parte(
-            janela, "UPDATE partes SET filhas = ? WHERE chave = ?", json.dumps(filhas, ensure_ascii=False)
-        )
+    def registrar_filhas(self, filhas: list[str | None]) -> None:
+        """Registra as listas do índice ou janelas filhas desta parte."""
+        self._atualizar_parte("UPDATE partes SET filhas = ? WHERE chave = ?", json.dumps(filhas, ensure_ascii=False))
 
     @property
     def concluida(self) -> bool:
@@ -339,17 +312,17 @@ class Retomada:
 
     def concluir(self) -> None:
         """Marca esta parte como concluída: a retomada não a pede de novo."""
-        self._atualizar_parte(None, "UPDATE partes SET concluida = 1 WHERE chave = ?")
+        self._atualizar_parte("UPDATE partes SET concluida = 1 WHERE chave = ?")
 
     # ------------------------------------------------------------------ metadados da pasta
 
-    def anotar(self, valor: object, *, janela: str | None = None) -> None:
-        """Grava ``valor`` (JSON) como a anotação desta parte (ou ``janela``), lida por :meth:`anotacao`."""
-        self._estado.gravar_meta(**{f"anotacao:{self._chave(janela)}": valor})
+    def anotar(self, valor: object) -> None:
+        """Grava ``valor`` (JSON) como a anotação desta parte, lida por :meth:`anotacao`."""
+        self._estado.gravar_meta(**{f"anotacao:{self._chave}": valor})
 
-    def anotacao(self, janela: str | None = None) -> object:
-        """A anotação gravada por :meth:`anotar` nesta parte (ou ``janela``); ``None`` sem ela."""
-        return self._estado.ler_meta(f"anotacao:{self._chave(janela)}")
+    def anotacao(self) -> object:
+        """A anotação gravada por :meth:`anotar` nesta parte; ``None`` sem ela."""
+        return self._estado.ler_meta(f"anotacao:{self._chave}")
 
     @property
     def tem_divisao(self) -> bool:

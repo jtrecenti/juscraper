@@ -40,19 +40,13 @@ def _semelhanca(chave: str, outra: str, comparar: difflib.SequenceMatcher[str], 
     trechos = (" ".join(palavras[i : i + n]) for i in range(len(palavras) - n + 1)) if len(palavras) > n else ()
     melhor = 0.0
     for trecho in (outra, *trechos):
-        if (guardada := notas.get(trecho)) is not None:
-            melhor = max(melhor, guardada)
-            continue
-        comparar.set_seq1(trecho)
-        # As cotas rápidas descartam o trecho distante sem o ratio, que é caro
-        # nos 4 mil caminhos do assunto do TJMG.
-        limite = max(melhor, SEMELHANCA_MINIMA)
-        if comparar.real_quick_ratio() >= limite and comparar.quick_ratio() >= limite:
-            nota = comparar.ratio()
-            notas[trecho] = nota
-            melhor = max(melhor, nota)
-        elif limite == SEMELHANCA_MINIMA:
-            notas[trecho] = 0.0
+        if trecho not in notas:
+            comparar.set_seq1(trecho)
+            # As cotas rápidas descartam o trecho distante sem o ratio, que é caro
+            # nos 4 mil caminhos do assunto do TJMG.
+            perto = comparar.real_quick_ratio() >= SEMELHANCA_MINIMA and comparar.quick_ratio() >= SEMELHANCA_MINIMA
+            notas[trecho] = comparar.ratio() if perto else 0.0
+        melhor = max(melhor, notas[trecho])
     return melhor
 
 

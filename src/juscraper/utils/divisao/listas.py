@@ -75,48 +75,43 @@ class Anotacao:
         return SubdivisaoAnotada([self.descricoes[chave] for chave in self.ordem], list(self.fora))
 
     @classmethod
-    def ler(cls, retomada: Retomada | None, chave: str) -> Anotacao:
-        """A anotação gravada na pasta para a janela ``chave``; vazia sem pasta ou sem anotação."""
-        if retomada is None or not isinstance(valor := retomada.anotacao(chave), dict):
+    def ler(cls, parte: Retomada | None) -> Anotacao:
+        """A anotação gravada na ``parte`` da janela na pasta; vazia sem pasta ou sem anotação."""
+        if parte is None or not isinstance(valor := parte.anotacao(), dict):
             return cls()
         return cls(
             dict(valor.get("rotulos", {})),
             dict(valor.get("descricoes", {})),
             [ForaDasListas(nome, n) for nome, n in valor.get("fora", [])],
-            [filha for filha in retomada.filhas(chave) or [] if filha is not None],
+            [filha for filha in parte.filhas() or [] if filha is not None],
         )
 
     @staticmethod
-    def gravar(retomada: Retomada, chave: str, indice: list[Lista[_Pagina]], listas: ListasDaJanela[_Pagina]) -> None:
-        """Anota na pasta o rótulo e a descrição de cada lista do ``indice`` e o que ficou ``fora`` delas."""
+    def gravar(parte: Retomada, indice: list[Lista[_Pagina]], listas: ListasDaJanela[_Pagina]) -> None:
+        """Anota na ``parte`` da janela o rótulo e a descrição das listas do ``indice`` e o que ficou ``fora`` delas."""
         descricoes = {
             lista.chave: lista.buscar.descricao
             for lista in indice
             if isinstance(lista.buscar, ListaDoIndice) and lista.buscar.descricao is not None
         }
-        retomada.anotar(
-            {
-                "rotulos": {lista.chave: lista.nome for lista in indice},
-                "descricoes": descricoes,
-                "fora": [(item.nome, item.n) for item in listas.fora],
-            },
-            janela=chave,
-        )
+        parte.anotar({
+            "rotulos": {lista.chave: lista.nome for lista in indice},
+            "descricoes": descricoes,
+            "fora": [(item.nome, item.n) for item in listas.fora],
+        })
 
 
 def listas_do_indice(
-    busca: BuscaComTeto[_Pagina], listas: Sequence[Callable[[int], _Pagina]], retomada: Retomada | None,
-    janela: str | None = None,
+    busca: BuscaComTeto[_Pagina], listas: Sequence[Callable[[int], _Pagina]], retomada: Retomada | None
 ) -> Iterator[Lista[_Pagina]]:
     """Registra o índice e associa cada pedido à sua chave na pasta e ao texto da coleta parcial."""
     nomeadas = [lista.nome if isinstance(lista, ListaDoIndice) else None for lista in listas]
     chaves = chaves_das_listas([str(i) if nome is None else nome for i, nome in enumerate(nomeadas, 1)])
     if retomada is not None:
         # O índice mudou entre as sessões: as páginas da lista que saiu dele repetiriam as das listas de agora.
-        prefixo = "" if janela is None else f"{janela}/"
-        for antiga in set(retomada.filhas(janela) or ()) - {None, *chaves}:
-            retomada.descartar(f"{prefixo}{antiga}", incluir_subpartes=True)
-        retomada.registrar_filhas(list(chaves), janela=janela)
+        for antiga in filter(None, set(retomada.filhas() or ()) - set(chaves)):
+            retomada.parte(antiga).descartar(incluir_subpartes=True)
+        retomada.registrar_filhas(list(chaves))
     nomes = [f"{i} de {len(listas)}" if nome is None else repr(nome) for i, nome in enumerate(nomeadas, 1)]
     for i, lista in enumerate(listas):
         yield Lista(lista, busca.tribunal, chaves[i], nomes[i], nomes[i + 1:], unica=len(listas) == 1)
