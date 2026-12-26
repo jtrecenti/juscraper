@@ -40,7 +40,7 @@ Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e 
 
 O buscador do eproc do TJSP entrega até 100 decisões por pedido, da mais recente para a mais antiga. Quando a busca passa de 100, o `cjpg` e o `cjsg` com `fonte="eproc"` guardam os dias que vieram inteiros e pedem só o resto. Numa coleta real de 2.919 sentenças, de setembro de 2025 a janeiro de 2026, refeita em simulação, isso dá 35 pedidos; antes, em que a resposta acima de 100 era descartada e o período cortado, eram 67. O ganho é grande até umas 40 decisões por dia e quase some a partir de 150, porque aí cada dia precisa ser dividido por órgão, classe ou assunto.
 
-O firewall do portal recusa pedidos (HTTP 403) de dois jeitos: uma recusa isolada, que passa em minutos, e um bloqueio do endereço de internet (IP), que dura horas. O juscraper espera 5 minutos e repete o pedido uma vez. Se for recusado de novo, para com `BotChallengeBlockedError`. O que se mediu até agora, sempre de uma conexão residencial:
+O firewall do portal recusa pedidos (HTTP 403) de dois jeitos: uma recusa isolada, que passa em minutos, e um bloqueio do endereço de internet (IP), que dura horas. O juscraper espera 5 minutos e repete o pedido uma vez. Se for recusado de novo, a coleta para: com `ColetaParcialError`, que diz a causa e traz em `.resultado` o que já foi baixado, ou com `BotChallengeBlockedError`, se nada tiver sido. O que se mediu até agora, sempre de uma conexão residencial:
 
 | Data | Ritmo | O que aconteceu |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ Não se sabe qual é o limite, nem se ele conta a velocidade ou a quantidade de 
 - restrinja a busca antes, com os filtros pelo nome (`assunto_eproc`, `classe_eproc`), e veja o tamanho dela com `count_only=True`;
 - faça uma chamada só com o período inteiro, em vez de uma por mês: o raspador divide melhor;
 - use `retomada=` e um `sleep_time` alto, como 60;
-- se vier o `BotChallengeBlockedError`, deixe para o dia seguinte e repita a mesma chamada: ela continua de onde parou.
+- se o portal bloquear, deixe para o dia seguinte e repita a mesma chamada: ela continua de onde parou.
 
 ```python
 tjsp = jus.scraper("tjsp", sleep_time=60)

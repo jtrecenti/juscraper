@@ -44,8 +44,6 @@ def _dia(texto: str) -> date:
 class PortalFalso:
     """A busca do eproc sobre ``decisoes``: o total, as facetas e as 100 mais recentes do filtro.
 
-    ``fora_de_ordem`` devolve as decisões na ordem da lista, como um portal que deixasse de as ordenar por data.
-
     A faceta do campo filtrado ignora o próprio filtro, como no portal.
     ``ignorar_filtro`` devolve a busca sem os filtros de faceta;
     ``novas`` entram depois do primeiro pedido; ``repetir_id`` repete a
@@ -58,7 +56,6 @@ class PortalFalso:
     novas: list[dict] = field(default_factory=list)
     repetir_id: bool = False
     repetir_no_pedido: int | None = None
-    fora_de_ordem: bool = False
     pedidos: list[dict[str, list[str]]] = field(default_factory=list)
 
     def pedir(self, corpo: list[tuple[str, str]]) -> bytes:
@@ -88,9 +85,7 @@ class PortalFalso:
             campo: dict(Counter(d[campo] for d in achadas(sem=campo) if d[campo] is not None))
             for campo in CAMPOS_DA_DIVISAO
         }
-        todas = achadas()
-        if not self.fora_de_ordem:
-            todas.sort(key=lambda d: d["dia"], reverse=True)
+        todas = sorted(achadas(), key=lambda d: d["dia"], reverse=True)
         primeiras = todas[:100]
         linhas = [
             {"id_jurisprudencia": d["id"], "processo": d["id"], "data_julgamento": f"{d['dia']:%d/%m/%Y}"}
@@ -186,32 +181,30 @@ def test_ultimo_dia_que_enche_a_resposta_parte_por_data(coletar):
     assert _ids(linhas) == {d["id"] for d in decisoes}
 
 
-def test_portal_fora_de_ordem_nao_aproveita_a_resposta(coletar):
-    decisoes = _por_dia(40, 40, 40)
-    portal = PortalFalso(decisoes, fora_de_ordem=True)
-    linhas = coletar(portal, DIA, DIA + timedelta(days=2))
-    assert portal.periodos_pedidos() == [(1, 3), (1, 2), (3, 3)]
-    assert _ids(linhas) == {d["id"] for d in decisoes}
-
-
-@pytest.mark.parametrize("defeito", ["sem data", "data fora do pedaço", "decisão repetida", "resposta incompleta"])
-def test_resposta_estranha_nao_e_aproveitada(defeito):
-    linhas: list[dict[str, str | None]] = [
+def _resposta_de_dois_dias() -> list[dict[str, str | None]]:
+    return [
         {"id_jurisprudencia": f"d{i}", "data_julgamento": "02/12/2026" if i < 60 else "01/12/2026"} for i in range(100)
     ]
+
+
+def test_dias_inteiros_deixam_de_fora_o_dia_mais_antigo():
+    fim = DIA + timedelta(days=1)
+    linhas = _resposta_de_dois_dias()
+    assert dias_inteiros(Pedaco(DIA, fim), PaginaDoEproc(150, linhas)) == (
+        Pedaco(fim, fim), PaginaDoEproc(60, linhas[:60])
+    )
+
+
+@pytest.mark.parametrize("estragar", [
+    pytest.param(lambda linhas: [*linhas[:99], {**linhas[99], "data_julgamento": None}], id="sem data"),
+    pytest.param(lambda linhas: [{**linhas[0], "data_julgamento": "03/12/2026"}, *linhas[1:]], id="data fora"),
+    pytest.param(lambda linhas: [*linhas[:99], linhas[98]], id="decisão repetida"),
+    pytest.param(lambda linhas: linhas[:99], id="resposta incompleta"),
+    pytest.param(lambda linhas: linhas[::-1], id="fora de ordem"),
+])
+def test_resposta_estranha_nao_e_aproveitada(estragar):
     pedaco = Pedaco(DIA, DIA + timedelta(days=1))
-    inteiros = dias_inteiros(pedaco, PaginaDoEproc(150, linhas))
-    assert inteiros is not None
-    assert (inteiros.pedaco, inteiros.pagina.total, inteiros.fim_do_resto) == (Pedaco(pedaco.fim, pedaco.fim), 60, DIA)
-    if defeito == "sem data":
-        linhas[99] = {**linhas[99], "data_julgamento": None}
-    elif defeito == "data fora do pedaço":
-        linhas[0] = {**linhas[0], "data_julgamento": "03/12/2026"}
-    elif defeito == "decisão repetida":
-        linhas[99] = linhas[98]
-    else:
-        linhas.pop()
-    assert dias_inteiros(pedaco, PaginaDoEproc(150, linhas)) is None
+    assert dias_inteiros(pedaco, PaginaDoEproc(150, estragar(_resposta_de_dois_dias()))) is None
 
 
 @pytest.mark.parametrize(("total", "partes"), [(1, 1), (1000, 1), (1001, 2), (50_000, 8)])

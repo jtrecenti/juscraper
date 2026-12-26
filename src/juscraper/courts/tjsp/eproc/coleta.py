@@ -32,12 +32,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 
 from ....common.avisos import avisar, listar_com_resto
 from ....common.datas import ler_data_br, partir_em
@@ -173,16 +172,8 @@ class Pedaco:
         return ", ".join(filter(None, [f"o pedaço {datas}", rotulo_dos_filtros(self.filtros)]))
 
 
-class DiasInteiros(NamedTuple):
-    """Os dias que a resposta acima de 100 decisões já trouxe inteiros, e o dia em que o resto acaba."""
-
-    pedaco: Pedaco
-    pagina: PaginaDoEproc
-    fim_do_resto: date
-
-
-def dias_inteiros(pedaco: Pedaco, pagina: PaginaDoEproc) -> DiasInteiros | None:
-    """Os dias do pedaço que ``pagina``, a resposta com as 100 decisões mais recentes dele, trouxe inteiros.
+def dias_inteiros(pedaco: Pedaco, pagina: PaginaDoEproc) -> tuple[Pedaco, PaginaDoEproc] | None:
+    """Os dias que ``pagina``, a resposta com as 100 decisões mais recentes do pedaço, já trouxe inteiros.
 
     O dia mais antigo da resposta pode continuar além da centésima decisão, e
     os mais novos que ele não. ``None`` quando não sobra dia inteiro ou quando
@@ -197,21 +188,20 @@ def dias_inteiros(pedaco: Pedaco, pagina: PaginaDoEproc) -> DiasInteiros | None:
     if novo > pedaco.fim or not pedaco.inicio <= antigo < novo:
         return None
     linhas = [linha for linha, dia in zip(pagina.linhas, lidos, strict=True) if dia > antigo]
-    return DiasInteiros(Pedaco(antigo + timedelta(days=1), pedaco.fim), PaginaDoEproc(len(linhas), linhas), antigo)
+    return Pedaco(antigo + timedelta(days=1), pedaco.fim), PaginaDoEproc(len(linhas), linhas)
 
 
-_RESTO_POR_PARTE = 1000
-"""Quantas decisões do resto vão numa parte só: cada resposta dela aproveita os dias inteiros e pede o que sobra.
+_ALCANCE_DO_RESTO = 1000
+"""Quantas decisões do resto cabem numa parte só: cada resposta dela aproveita os dias inteiros e pede o que sobra.
 
-O resto maior se corta em até oito partes: a sequência de pedaços, um dentro do outro, não cresce com a busca."""
+O resto maior se corta por data: a sequência de pedaços, um dentro do outro, não cresce com a busca."""
 
 
 def partir_resto(inicio: date, fim: date, total: int) -> list[Pedaco]:
-    """O que sobra depois dos dias inteiros, em uma parte ou, acima de :data:`_RESTO_POR_PARTE`, em até oito."""
-    partes = min(8, math.ceil(total / _RESTO_POR_PARTE))
-    if partes < 2 or inicio == fim:
+    """O que sobra depois dos dias inteiros, em uma parte ou, acima de :data:`_ALCANCE_DO_RESTO`, no corte por data."""
+    if total <= _ALCANCE_DO_RESTO or inicio == fim:
         return [Pedaco(inicio, fim)]
-    return [Pedaco(*datas) for datas in partir_em(inicio, fim, partes)]
+    return [Pedaco(*datas) for datas in partir_em(inicio, fim, partes_do_corte(total, _ALCANCE_DO_RESTO))]
 
 
 def _total_gravado(pedaco: Pedaco, parte: Retomada) -> int:
@@ -319,13 +309,14 @@ class ColetaNoEproc:
             if parte is not None and filhos:
                 parte.registrar_filhas([filho.descrever() for filho in filhos])
             return filhos, 0
-        filhos = partir_resto(pedaco.inicio, inteiros.fim_do_resto, pagina.total - inteiros.pagina.total)
+        novos, pagina_deles = inteiros
+        filhos = partir_resto(pedaco.inicio, novos.inicio - timedelta(days=1), pagina.total - pagina_deles.total)
         parte_deles = None
         if parte is not None:
-            parte.registrar_filhas([filho.descrever() for filho in (inteiros.pedaco, *filhos)])
-            parte_deles = parte.parte(inteiros.pedaco.chave)
-            parte_deles.atualizar_total(inteiros.pagina.total)
-        return filhos, self._folha(inteiros.pedaco, parte_deles, inteiros.pagina, bruto)
+            parte.registrar_filhas([filho.descrever() for filho in (novos, *filhos)])
+            parte_deles = parte.parte(novos.chave)
+            parte_deles.atualizar_total(pagina_deles.total)
+        return filhos, self._folha(novos, parte_deles, pagina_deles, bruto)
 
     def _conferir_esperado(self, pedaco: Pedaco, total: int, *, contado_agora: bool) -> None:
         if pedaco == Pedaco(self.inicio, self.fim):

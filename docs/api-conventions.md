@@ -302,7 +302,8 @@ filtros, a lista vazia é o mesmo que não filtrar, e a busca vem inteira.
 O firewall do portal bloqueia por horas o IP que pede demais. Os pedidos ao
 eproc têm ao menos 3 s entre eles, mesmo com `sleep_time` menor. O pedido
 recusado (HTTP 403) se repete uma vez, 5 minutos depois, e a segunda recusa
-seguida levanta `BotChallengeBlockedError`. Numa coleta grande, use um
+seguida para a coleta, com `BotChallengeBlockedError` ou, se algo já foi
+baixado, `ColetaParcialError`. Numa coleta grande, use um
 `sleep_time` maior e `retomada=` (ver
 [Coletas grandes no eproc do TJSP](pedidos-aos-portais.md#coletas-grandes-no-eproc-do-tjsp)).
 

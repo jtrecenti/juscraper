@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import time
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
@@ -122,19 +121,19 @@ class EprocTJSPMixin(EsajSearchScraper):
         O firewall ora recusa um pedido isolado, ora bloqueia o IP por horas. A repetição, depois de
         :data:`~.busca.ESPERA_DEPOIS_DA_RECUSA`, separa os dois; a segunda recusa seguida levanta.
         """
-        def pedir() -> requests.Response:
-            with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, INTERVALO_MINIMO_DO_EPROC)):
-                return self._request_with_retry(metodo, url, perfil="eproc", on_response=conferir_bloqueio, **kwargs)
-
-        try:
-            return pedir()
-        except BotChallengeBlockedError:
-            logger.warning(
-                "%s eproc: o firewall do portal recusou o pedido (HTTP 403). O juscraper espera %.0f minutos e repete "
-                "uma vez; se for recusado de novo, a coleta para.", TRIBUNAL, ESPERA_DEPOIS_DA_RECUSA / 60,
-            )
-        time.sleep(ESPERA_DEPOIS_DA_RECUSA)
-        return pedir()
+        intervalo = self.intervalo_entre_pedidos
+        pedir = partial(self._request_with_retry, metodo, url, perfil="eproc", on_response=conferir_bloqueio, **kwargs)
+        with intervalo.pedido(max(self.sleep_time, INTERVALO_MINIMO_DO_EPROC)):
+            try:
+                return pedir()
+            except BotChallengeBlockedError:
+                logger.warning(
+                    "%s eproc: o firewall do portal recusou o pedido (HTTP 403). O juscraper espera %.0f minutos e "
+                    "repete uma vez; se for recusado de novo, a coleta para.", TRIBUNAL, ESPERA_DEPOIS_DA_RECUSA / 60,
+                )
+            intervalo.marcar_pedido()
+            with intervalo.pedido(ESPERA_DEPOIS_DA_RECUSA):  # dentro do outro: nenhuma thread pede durante a espera
+                return pedir()
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca."""
