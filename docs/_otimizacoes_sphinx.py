@@ -40,7 +40,7 @@ def _descricao_pelo_comeco() -> None:
             trecho = Path(pasta) / "trecho.html.md"
             trecho.write_text(comeco[:comeco.rfind("\n") + 1], encoding="utf-8")
             descricao = extrair(trecho)
-        return extrair(md_file) if descricao == SEM_DESCRICAO else descricao
+        return str(extrair(md_file) if descricao == SEM_DESCRICAO else descricao)
 
     MarkdownGenerator.extract_description_from_markdown = staticmethod(extrair_do_comeco)
     MarkdownGenerator.get_page_description = cache(MarkdownGenerator.get_page_description)
@@ -107,10 +107,11 @@ def _navegacao_da_pagina(menu: str, uri: str) -> str:
         destino = str(link["href"])
         if destino == uri:
             link["href"] = "#"
-            link["class"] = ["current", *link["class"]]
+            link["class"] = " ".join(["current", *link.get_attribute_list("class")])
             for pai in link.find_parents(["ul", "li"]):
-                if "current" not in pai.get("class", []):
-                    pai["class"] = [*pai.get("class", []), "current"]
+                classes = [classe for classe in pai.get_attribute_list("class") if classe]
+                if "current" not in classes:
+                    pai["class"] = " ".join([*classes, "current"])
         elif pasta and "://" not in destino:
             link["href"] = posixpath.relpath(destino, start=pasta)
     return str(sopa)
@@ -125,12 +126,13 @@ def _montar_menu_uma_vez(app: Sphinx) -> None:
         arvore = TocTree(app.env).get_toctree_for(
             "__menu__", app.builder, collapse=False, titles_only=True, maxdepth=-1, includehidden=True
         )
-        return app.builder.render_partial(arvore)["fragment"] if arvore else ""
+        return str(app.builder.render_partial(arvore)["fragment"]) if arvore else ""
 
     def navegacao(context: dict[str, Any]) -> str:
         if "toctree" not in context:
             return ""
-        return furo.get_navigation_tree(_navegacao_da_pagina(menu(), app.builder.get_target_uri(context["pagename"])))
+        uri = app.builder.get_target_uri(context["pagename"])
+        return str(furo.get_navigation_tree(_navegacao_da_pagina(menu(), uri)))
 
     furo._compute_navigation_tree = navegacao  # noqa: SLF001 - o Furo não tem gancho público para o menu
 

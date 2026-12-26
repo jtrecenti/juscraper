@@ -400,6 +400,11 @@ enable_error_code = ["ignore-without-code"]
 module = ["nbconvert.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
+# As do extra docs, que só docs/conf.py e docs/_otimizacoes_sphinx.py importam: pedem Python 3.13, e o hook não as instala.
+[[tool.mypy.overrides]]
+module = ["furo.*", "sphinx.*", "sphinx_llm.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 minversion = "6.0"
 addopts = "-ra -q --strict-markers --strict-config -m 'not integration'"
