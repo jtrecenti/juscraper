@@ -18,6 +18,7 @@ from datetime import date
 from pathlib import Path
 from typing import NoReturn, TypeVar
 
+from lxml import etree
 from tqdm import tqdm
 
 from juscraper.common.sob_demanda import pd
@@ -26,7 +27,7 @@ from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.texto import normalizar_texto, para_ascii
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
-from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
+from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
 from ...schemas.cjsg import Instancia
 from ...utils.pagination import (
@@ -470,42 +471,66 @@ def _linhas_da_pagina(content: bytes) -> list[dict]:
 _ARVORE_COLUNAS = ["id", "nome", "id_pai", "nivel", "selecionavel", "caminho"]
 
 
-def _ancestral_do_li(item: HtmlElement) -> tuple[str | None, str | None]:
-    proprio = css_first(item, "span.node")
-    if proprio is None:
-        return None, None
-    id_no = proprio.get("value") or proprio.get("searchid") or None
-    return id_no, element_text(proprio, strip=True)
+@functools.cache
+def _flags_no_arvore(cls: str | None) -> tuple[bool, bool]:
+    """``(é node, é selectable)`` para o atributo ``class`` de um ``<span>`` da árvore."""
+    if not cls or "node" not in cls:
+        return False, False
+    partes = cls.split()
+    return "node" in partes, "selectable" in partes
 
 
-def _linha_no_arvore(no: HtmlElement, ancestrais: list[tuple[str | None, str | None]]) -> dict:
-    classes = element_classes(no)
-    nomes_ancestrais = [nome for _, nome in ancestrais if nome is not None]
-    return {
-        "id": str(no.get("value") or no.get("searchid") or ""),
-        "nome": element_text(no, strip=True),
-        "id_pai": ancestrais[-2][0] if len(ancestrais) >= 2 else None,
-        "nivel": len(ancestrais),
-        "selecionavel": "selectable" in classes,
-        "caminho": " > ".join(nomes_ancestrais),
-    }
-
-
-def _coletar_arvore(
-    elemento: HtmlElement,
-    ancestrais: list[tuple[str | None, str | None]],
-    linhas: list[dict],
+def _preencher_ancestrais(
+    pilha: list[list[str | None] | None], id_no: str | None, nome: str
 ) -> None:
-    """Percorre a árvore ``<ul>/<li>`` em uma passada O(N), acumulando os ancestrais na pilha."""
-    for filho in elemento:
-        if filho.tag == "li":
-            ancestrais.append(_ancestral_do_li(filho))
-            _coletar_arvore(filho, ancestrais, linhas)
-            ancestrais.pop()
-            continue
-        if filho.tag == "span" and "node" in element_classes(filho):
-            linhas.append(_linha_no_arvore(filho, ancestrais))
-        _coletar_arvore(filho, ancestrais, linhas)
+    """Preenche os ``<li>`` ainda sem ``span.node`` com o primeiro ``span.node`` encontrado dentro deles."""
+    # O primeiro ``span.node`` visitado em pré-ordem sob um ``<li>`` é o primeiro descendente dele.
+    primeiro = len(pilha) - 1
+    while primeiro > 0 and pilha[primeiro - 1] is None:
+        primeiro -= 1
+    anterior = pilha[primeiro - 1] if primeiro > 0 else None
+    caminho = anterior[1] if anterior is not None else None
+    for idx in range(primeiro, len(pilha)):
+        caminho = nome if caminho is None else f"{caminho} > {nome}"
+        pilha[idx] = [id_no, caminho]
+
+
+def _registrar_no_arvore(
+    elem: HtmlElement,
+    pilha: list[list[str | None] | None],
+    colunas: dict[str, list],
+) -> None:
+    """Registra um ``<span>`` da árvore nas listas de ``colunas``, se tiver a classe ``node``."""
+    e_node, selecionavel = _flags_no_arvore(elem.get("class"))
+    if not e_node:
+        return
+    id_no = elem.get("value") or elem.get("searchid") or None
+    nome = (elem.text or "").strip() if len(elem) == 0 else element_text(elem, strip=True)
+    if pilha and pilha[-1] is None:
+        _preencher_ancestrais(pilha, id_no, nome)
+    pai = pilha[-2] if len(pilha) >= 2 else None
+    topo = pilha[-1] if pilha else None
+    colunas["id"].append(str(id_no or ""))
+    colunas["nome"].append(nome)
+    colunas["id_pai"].append(pai[0] if pai is not None else None)
+    colunas["nivel"].append(len(pilha))
+    colunas["selecionavel"].append(selecionavel)
+    colunas["caminho"].append((topo[1] or "") if topo is not None else "")
+
+
+def _coletar_arvore(doc: HtmlElement) -> dict[str, list]:
+    """Percorre ``<li>`` e ``<span>`` em C (``iterwalk``), preenchendo ancestrais de forma preguiçosa."""
+    colunas: dict[str, list] = {nome: [] for nome in _ARVORE_COLUNAS}
+    pilha: list[list[str | None] | None] = []
+    for evento, elem in etree.iterwalk(doc, events=("start", "end"), tag=("li", "span")):
+        if elem.tag == "li":
+            if evento == "start":
+                pilha.append(None)
+            else:
+                pilha.pop()
+        elif evento == "start":
+            _registrar_no_arvore(elem, pilha, colunas)
+    return colunas
 
 
 def parse_arvore(html: str) -> pd.DataFrame:
@@ -532,13 +557,10 @@ def parse_arvore(html: str) -> pd.DataFrame:
             ``caminho`` (str — nomes dos ancestrais ate o no, juntados por
             `` > ``). Vazio quando o HTML nao contem nos.
     """
-    doc = parse_html(html)
-    linhas: list[dict] = []
-    _coletar_arvore(doc, [], linhas)
-
-    if not linhas:
+    colunas = _coletar_arvore(parse_html(html))
+    if not colunas["id"]:
         return pd.DataFrame(columns=_ARVORE_COLUNAS)
-    return pd.DataFrame(linhas, columns=_ARVORE_COLUNAS)
+    return pd.DataFrame(colunas)
 
 
 _T = TypeVar("_T")
