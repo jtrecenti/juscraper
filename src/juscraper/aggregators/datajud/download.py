@@ -8,11 +8,12 @@ import requests
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
+from ...common.identidade import impressao_dos_itens
 from ...common.logging_cfg import redact_headers
 from ...core.corpo_json import exigir_json
 from ...core.failures import e_status
 from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
-from .mappings import TIPOS_MOVIMENTACAO
+from .movimentos import TIPOS_MOVIMENTACAO
 
 if TYPE_CHECKING:
     from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
@@ -101,6 +102,17 @@ def _resolve_movimentos_codigo(inp: InputListarProcessosDataJud | InputContarPro
     ]
     codigos.extend(inp.movimentos_codigo or [])
     return list(dict.fromkeys(codigos))
+
+
+def codigos_na_identidade(inp: InputListarProcessosDataJud) -> dict[str, str] | None:
+    """O que ``tipos_movimentacao`` acrescenta à identidade da pasta de ``retomada``: a impressão dos códigos.
+
+    O campo guarda o nome da categoria. Sem os códigos, a pasta começada com a lista antiga seguiria do cursor
+    com a nova, e metade da tabela viria de cada filtro.
+    """
+    if not inp.tipos_movimentacao:
+        return None
+    return {"codigos_de_tipos_movimentacao": impressao_dos_itens(_resolve_movimentos_codigo(inp) or [])}
 
 
 def _condicao_data_ajuizamento(

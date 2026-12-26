@@ -134,6 +134,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **BREAKING:** DataJud `listar_processos` e `contar_processos`: as categorias de `tipos_movimentacao` foram refeitas a partir da tabela de movimentos do CNJ (SGT, versão de 05/11/2026), e o mesmo filtro passa a trazer outros processos (#1450). Antes, `julgamento` trazia processos só baixados, e `decisao`, os que só tinham despacho.
+  - `decisao`: todo o ramo "Decisão" (362 códigos). Saem o despacho (11009), o mero expediente (11010) e a concessão da segurança (442), que é julgamento.
+  - `sentenca`: os julgamentos que registram sentença (167 códigos), agora com as extinções sem resolução do mérito. Saem o provimento de recurso (237 e 240) e o 247, que não existe na tabela.
+  - `julgamento`: todo o ramo "Julgamento" (272 códigos), sentenças e acórdãos. Saem a baixa definitiva (22) e o trânsito em julgado (848).
+  - `tutela`: tutela provisória e liminar, concedidas, negadas, revogadas, ratificadas ou prejudicadas (12 códigos). Saem o juízo de retratação (12258) e a prescrição intercorrente (12259).
+  - `transito_julgado`: só o 848. Saem o acolhimento em parte de embargos de declaração (871) e o 13016, que não existe na tabela.
+  - Para a lista antiga, passe os códigos em `movimentos_codigo`. A pasta de `retomada` começada com `tipos_movimentacao` numa versão anterior é recusada com `PastaRecusadaError`, para não juntar os resultados das duas listas.
 - DataJud `listar_processos`: sem `paginas`, a coleta que passa de 100 pedidos num tribunal emite um `UserWarning` com o total de processos e o número de pedidos, que antes só saíam no log (#1451). O TJSP sem filtro, por exemplo, tem 71,9 milhões de processos, ou 14.380 pedidos. A documentação passa a dizer que os processos vêm na ordem do identificador interno (tribunal, classe e grau), e que por isso `paginas=1` não serve de amostra, e que o filtro por movimentação só mostra as movimentações com `mostrar_movs=True`. O resultado não muda.
 - **BREAKING:** STF: o padrão deixa de ser as monocráticas, e a contagem separa os tipos (#1448). Quem buscava sem `base` ficava sem os acórdãos, sem aviso: em 26/12/2026, "pejotização" tinha 441 acórdãos e 3.491 monocráticas.
   - `listar_decisoes` sem `base` traz os acórdãos, com o texto inteiro em `inteiro_teor`. Para as monocráticas, como antes, passe `base="decisoes"`.

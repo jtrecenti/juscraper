@@ -28,7 +28,8 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS, alias_do_cnj
+from .mappings import TRIBUNAL_TO_ALIAS, alias_do_cnj
+from .movimentos import TIPOS_MOVIMENTACAO
 
 #: As categorias de ``tipos_movimentacao``, pelo nome (``"transito_julgado"`` também como ``"transito julgado"``).
 _CATEGORIAS = Opcoes(
@@ -38,6 +39,21 @@ _CATEGORIAS = Opcoes(
     onde="nas categorias mapeadas",
     dica="Para códigos TPU fora delas, use movimentos_codigo (lista de inteiros).",
 )
+
+
+#: O que cada categoria cobre, para a descrição do filtro; a lista curta sai de ``TIPOS_MOVIMENTACAO``.
+_CODIGOS_DA_CATEGORIA = {
+    "decisao": "o código 3, Decisão, e os que estão abaixo dele na TPU, como 12164, Outras Decisões; sem os despachos",
+    "sentenca": "os códigos de ``julgamento`` que registram sentença, como 219, Procedência, 220, Improcedência, e "
+    "454, Indeferimento da petição inicial; sem recursos e sem embargos de declaração. Os "
+    "tribunais usam os mesmos códigos nas ações originárias, como o habeas corpus: para ficar só com o 1º grau, "
+    "confira a coluna ``grau``",
+    "julgamento": "o código 193, Julgamento, e os que estão abaixo dele na TPU: sentenças e acórdãos, com e sem "
+    "resolução do mérito",
+    "tutela": "tutela provisória e liminar, concedidas, negadas, revogadas, ratificadas ou prejudicadas: "
+    + ", ".join(map(str, TIPOS_MOVIMENTACAO["tutela"])),
+    "transito_julgado": ", ".join(map(str, TIPOS_MOVIMENTACAO["transito_julgado"])),
+}
 
 
 def _coerce_to_str_list(v: object) -> object:
@@ -110,9 +126,10 @@ class _InputFiltrosDataJud(EntradaEstrita):
     tipos_movimentacao: NomeOuLista = Field(
         default=None,
         description=f"Categorias de movimentação, {PELO_NOME_DA_OPCAO}: "
-        + ", ".join(f"``{nome}``" for nome in TIPOS_MOVIMENTACAO)
-        + ". Cada uma vira os códigos TPU dela, somados aos de ``movimentos_codigo``; para códigos fora das "
-        "categorias, use ``movimentos_codigo``.",
+        + "; ".join(f"``{nome}`` ({_CODIGOS_DA_CATEGORIA[nome]})" for nome in TIPOS_MOVIMENTACAO)
+        + ". O processo entra se tiver ao menos um dos códigos, somados aos de ``movimentos_codigo``, que aceita "
+        "qualquer outro, como o despacho (11009) e o mero expediente (11010). A lista inteira, com o nome de cada "
+        "código na TPU do CNJ, está em ``juscraper.aggregators.datajud.movimentos``.",
     )
     movimentos_codigo: Annotated[
         list[int] | None,
