@@ -7,17 +7,12 @@ contrato offline (`test_*_contract.py`) via `responses` + `load_sample` ou
 
 Estes scripts **não são rodados pelo pytest**. São ferramentas de manutenção.
 
-Todo script grava pelo `dump` de `_util.py`, que troca os nomes de pessoas
-físicas por fictícios e zera CPF e OAB antes de gravar (`_pseudonimizar.py`).
-Se sobrar palavra de um nome trocado, nada é gravado. A regra e o que fazer
-quando a captura recusa um sample estão no docstring de `_pseudonimizar.py`.
-As opções do CLI do `_pseudonimizar`
-(`--ignorar`, `--parte`, `--representante`) entram na captura pelo
-`lote_pseudonimizado` ou pela `gravacao_conjunta` de fora, que passam aos
-lotes de dentro, e, no acórdão do eSAJ, pelo `CasoDeAcordao` de cada caso.
-O nome que o extrator não acha entra no script pelo hash (`partes_hash=`,
-`representantes_hash=`), e nunca escrito: o script é commitado. O hash sai de
-`python -m tests.fixtures.capture._pseudonimizar --hash "NOME"`.
+Todo script grava pelo `dump` de `_util.py`. Os arquivos de um cenário vão
+num `gravacao_conjunta()`, que grava tudo só se nada falhar. Os nomes ficam
+como o portal os serviu, porque são decisões e processos públicos (a troca por
+fictícios saiu em 26/12/2026). O `dump` só zera os números de CPF e de OAB,
+troca o e-mail e põe um PDF fictício no lugar do PDF de processo
+(`_redigir.py`).
 
 ## Páginas de recusa e de erro
 
@@ -190,8 +185,8 @@ Saida em `tests/jusbr/samples/`:
 | `cpopg/typical_single.json` | resposta do `GET /api/v2/processos/?numeroProcesso=...` (1 item). |
 | `cpopg/typical_single_details.json` | resposta do `GET /api/v2/processos/{numeroOficial}`. |
 | `cpopg/list_two_first*.json` + `list_two_second*.json` | par de capturas para o cenario `list[str]`. |
-| `documents/text_typical.txt` | texto de um documento (UTF-8, PII redatada e truncado). |
-| `documents/binary_typical.bin` | HTML do documento, redatado e truncado (~8 KB). |
+| `documents/text_typical.txt` | texto de um documento (UTF-8, truncado). |
+| `documents/binary_typical.bin` | HTML do documento, truncado (~8 KB). |
 
 > **Sem sample de "nenhum resultado".** A API V2 do PDPJ responde `HTTP 404`
 > (com JSON de erro) para CNJ inexistente, nunca `HTTP 200` com
@@ -199,21 +194,13 @@ Saida em `tests/jusbr/samples/`:
 ado e inofensivo.
 
 **Saneamento pos-captura.** O script so troca os CNJs reais por neutros
-(`00...0`, `11...1`) e trunca os campos textuais longos (`ementa`, `decisao`,
-...) em 80 caracteres. Os dados pessoais saem no `dump`, pela familia
-"PDPJ (API)" do helper `_pseudonimizar.py`:
-
-- nome de parte, representante e signatario vira `Parte Ficticia N` /
-  `Advogado Ficticio N`, inclusive no texto do documento;
-- campos pessoais por chave (`email`, `telefone`, `endereco`, `cep`, `login`,
-  `cpf`, `nomeMae`, ...) viram `"REDACTED"` (numero, so zeros);
-- CPF/CNPJ por valor: o `numero` ao lado de `tipo` CPF/CNPJ e qualquer valor
-  com digito verificador valido sao zerados em qualquer campo (o PDPJ manda o
-  CPF tambem como inteiro, sem o zero a esquerda);
-- e-mail e OAB sem rotulo no texto sao redigidos.
+(`00...0`, `11...1`), trunca os campos textuais longos (`ementa`, `decisao`,
+...) em 80 caracteres e troca os campos de contato e de documento (`email`,
+`telefone`, `endereco`, `cpf`, `nomeMae`, o `numero` de `tipo` CPF/CNPJ...) por
+`"REDACTED"`.
 
 Um documento cujo binario seja PDF/opaco (nao-sanitizavel como texto) faz o
-script pular `documents/` com aviso, para nao vazar dado pessoal.
+script pular `documents/` com aviso: o CNJ e o CPF so saem de texto.
 
 ### PDPJ e JusBR: respostas de ausência
 

@@ -36,7 +36,6 @@ from juscraper.courts.tse.download import (
 )
 from juscraper.courts.tse.schemas import InputCJSGTSE
 
-from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger("tests.fixtures.capture.tse")
@@ -148,8 +147,7 @@ def capturar_cjsg(session: requests.Session) -> None:
             response.raise_for_status()
             if not confere(response.json()):
                 raise SystemExit(f"[tse] {filename}: resposta inesperada ({response.text[:200]!r}); não foi regravado.")
-            with lote_pseudonimizado():
-                dump(dest / filename, response.content)
+            dump(dest / filename, response.content)
             logger.info("wrote cjsg/%s", filename)
             time.sleep(INTERVALO_BUSCA)
     # Token que o hCaptcha não emitiu: a recusa da API.

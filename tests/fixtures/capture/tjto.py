@@ -52,7 +52,6 @@ from juscraper.courts.tjto.acordao import DOCUMENTO_URL, conteudo_do_documento
 from juscraper.courts.tjto.download import BASE_URL, EMENTA_URL, build_cjsg_payload, eh_bloqueio_waf
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
 
-from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -181,9 +180,6 @@ def _capture_ementas(session: requests.Session, uuids: list[str], padroes: list[
         logger.info("[tjto/cjsg] wrote %s (bytes=%s)", filename, len(response.content))
 
 
-_ENTES_DO_DOCUMENTO = ("IGEPREV", "TOCANTINS")
-
-
 def _capture_documento(session: requests.Session, uuids: list[str], padroes: list[str] | None) -> None:
     """Capture o inteiro teor (``documento.php``) do primeiro de ``uuids``, como ``baixar_acordao`` o grava."""
     out = samples_dir_for("tjto", "cjsg")
@@ -196,10 +192,7 @@ def _capture_documento(session: requests.Session, uuids: list[str], padroes: lis
     response = session.get(DOCUMENTO_URL, params={"uuid": uuid}, timeout=60)
     response.raise_for_status()
     conteudo = conteudo_do_documento(response, uuid)  # a mesma conferência de baixar_acordao
-    # O extrator lê como parte o IGEPREV (Instituto de Gestão Previdenciária do
-    # Estado do Tocantins), um ente público, que o documento cita também por extenso.
-    with lote_pseudonimizado(ignorar=_ENTES_DO_DOCUMENTO):
-        dump(out / filename, conteudo)
+    dump(out / filename, conteudo)
     logger.info("[tjto/cjsg] wrote %s (bytes=%s)", filename, len(conteudo))
 
 

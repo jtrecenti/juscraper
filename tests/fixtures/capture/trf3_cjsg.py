@@ -56,8 +56,7 @@ import juscraper as jus
 from juscraper.courts.trf3.acordao import ACORDAOS_URL, LISTA_URL, PERFIL_ACORDAO, url_do_documento
 from juscraper.courts.trf3.cjsg_download import BASES, INDEX_URL, PERFIL_CJSG, build_cjsg_session
 
-from ._pseudonimizar import hash_do_nome, lote_pseudonimizado
-from ._util import dump, samples_dir_for
+from ._util import dump, gravacao_conjunta, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -99,25 +98,6 @@ ACORDAOS = {
 PROCESSO_SEM_ACORDAO = "00000019920134036100"
 
 
-#: Linha do cabeçalho do Gedpro, com o papel, os dois-pontos e o nome em células separadas, que o extrator não junta.
-_LINHA_DO_CABECALHO = re.compile(
-    r'estilo="parte">([^<]*)</linha></td>\s*<td[^>]*>\s*<linha estilo="parte">:</linha></td>\s*'
-    r'<td[^>]*>\s*<linha estilo="parte">([^<]*)</linha>'
-)
-_NAO_E_PARTE = ("RELATOR", "ORIGEM", "No. ORIG", "REMETENTE", "AGRAVADA")
-
-
-def _nomes_do_cabecalho(html: str) -> tuple[list[str], list[str]]:
-    """Partes e advogados do cabeçalho do documento do Gedpro."""
-    partes: list[str] = []
-    advogados: list[str] = []
-    for papel, bruto in _LINHA_DO_CABECALHO.findall(html):
-        nome = re.sub(r"\s+e outros?\b.*|\s*\(.*", "", bruto).strip()
-        if nome and not papel.startswith(_NAO_E_PARTE):
-            (advogados if papel.startswith("ADVOGAD") else partes).append(nome)
-    return partes, advogados
-
-
 def _acordao(scraper, dest: Path) -> None:
     session = build_cjsg_session()
 
@@ -131,11 +111,7 @@ def _acordao(scraper, dest: Path) -> None:
         numero = re.sub(r"\D", "", processo)
         lista = pedir(LISTA_URL, processo=numero)
         documento = pedir(url_do_documento(lista, numero, publicacao))
-        partes, advogados = _nomes_do_cabecalho(documento.content.decode("utf-8"))
-        with lote_pseudonimizado(
-            partes_hash=[hash_do_nome(parte) for parte in partes],
-            representantes_hash=[hash_do_nome(advogado) for advogado in advogados],
-        ):
+        with gravacao_conjunta():
             dump(dest / f"acordao_lista_{nome}.html", lista.content)
             dump(dest / f"acordao_documento_{nome}.html", documento.content)
         logger.info("[trf3 cjsg] wrote acordao_*_%s.html", nome)

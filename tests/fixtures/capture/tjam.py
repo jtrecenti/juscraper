@@ -16,8 +16,7 @@ from ._util import CasoDeAcordao, capture_acordao_samples, capture_cjsg_samples
 # - sem_informacoes: número fora da consulta pública.
 # - modal_incidentes: a busca cai no modal com a apelação e dois incidentes;
 #   julgada em 26/05/2025, acórdão no documento 74 da apelação. Um dos 8
-#   processos com modal sondados em 17/12/2026 (#1103), todos aceitos pela
-#   pseudonimização sem opções.
+#   processos com modal sondados em 17/12/2026 (#1103).
 # - monocratica_e_acordao: monocráticas de 17/03/2020 e de 29/03/2022, a segunda
 #   com a data de julgamento da primeira no cjsg, e acórdãos entre as duas (#1341).
 ACORDAO_CASOS = [

@@ -13,9 +13,6 @@ from juscraper.courts._trf.download import DETAIL_PATH, LISTVIEW_PATH
 
 from ._util import respostas_da_sessao, rotas
 
-PROCESSOS_DO_VINCULOS_PJE = (("detail_derivado.html", "search_derivados.html"),)
-"""Os arquivos que citam as mesmas partes, para o ``dump_por_processo``."""
-
 
 def capturar_vinculos(
     scraper: TRFConsultaScraper,

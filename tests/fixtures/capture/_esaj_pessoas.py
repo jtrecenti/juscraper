@@ -12,8 +12,7 @@ diferentes e a primeira com um código vazio, que exercitam a junção dos
 códigos no ``id``. A contagem da grade (``textQtLinhasRow``) passa a ser a
 das linhas mantidas, como a leitura confere.
 
-Os nomes são de juízes e desembargadores, que ficam como estão
-(agente público no exercício do cargo não é pseudonimizado).
+Os nomes são de juízes e desembargadores.
 
 Run from repo root::
 
