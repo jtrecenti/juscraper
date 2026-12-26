@@ -604,7 +604,7 @@ def capture_acordao_samples(
         for caso in lista:
             _capturar_caso_de_acordao(tribunal, caso)
         for cenario in dict.fromkeys(caso.cenario for caso in lista):
-            apagar_ao_gravar(samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html*"))
+            apagar_ao_gravar(samples_dir_for(tribunal, f"acordao/{cenario}").glob("*.html"))
 
 
 def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
