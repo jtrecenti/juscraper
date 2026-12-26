@@ -34,13 +34,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
     }
 
     def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
-        return cjsg_download(
-            inp,
-            core=inp.core,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            retomada=retomada,
-        )
+        return self._com_pedidos(cjsg_download, inp, core=inp.core)(retomada)
 
     def cjsg(
         self,

@@ -32,7 +32,7 @@ from pathlib import Path
 from juscraper.common.sob_demanda import pd
 
 from ...core.download import baixar_arquivo
-from ...utils.lote import DownloadEmLote, baixar_em_lote
+from ...utils.lote import DownloadEmLote, baixar_do_cjsg
 from ...utils.pagination import Chamada
 from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
@@ -142,10 +142,5 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             >>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
-            _LOTE_ACORDAO_CJSG,
-            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos"),
-            inp=inp,
-        )
+        chamada = Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos")
+        return baixar_do_cjsg(self.baixar_acordao, inp, _LOTE_ACORDAO_CJSG, chamada)

@@ -253,9 +253,11 @@ class PastaAberta:
     def garantir_parte(self, chave: str) -> None:
         """Cria a linha da parte ``chave`` em ``partes``, depois das que já apareceram; a que existe fica igual."""
         self.db().execute(
-            "INSERT OR IGNORE INTO partes (chave, ordem_aparicao) "
-            "SELECT ?, COALESCE(MAX(ordem_aparicao), -1) + 1 FROM partes",
-            (chave,),
+            # O máximo em subconsulta: no ``FROM``, ele percorreria todas as partes a cada página gravada.
+            "INSERT INTO partes (chave, ordem_aparicao) "
+            "SELECT :chave, (SELECT COALESCE(MAX(ordem_aparicao), -1) + 1 FROM partes) "
+            "WHERE NOT EXISTS (SELECT 1 FROM partes WHERE chave = :chave)",
+            {"chave": chave},
         )
 
     def n_unidades(self) -> int:

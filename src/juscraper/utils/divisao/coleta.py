@@ -23,6 +23,7 @@ from juscraper.utils.pagination import (
     mensagem_de_coleta_parcial,
 )
 from juscraper.utils.pagination.chaves import ChavesDaDivisao, chave_da_janela
+from juscraper.utils.pagination.conferencia import SEM_IDENTIFICADOR
 from juscraper.utils.pagination.repasse import PassadasPelasPaginas, Repasse, repasse_pendente
 
 from .avisos import DiaCortado, FaltaNoDia, anunciar_divisao, aviso_dos_dias_cortados, aviso_dos_fora_das_listas
@@ -389,8 +390,7 @@ class _Coleta(Generic[_Pagina]):
         """Conta a lista já completa na pasta, com o total e as chaves, como se baixada agora."""
         total, chaves = completa
         self._contar_lista(janela, total, nome)
-        self.chaves.registrar(0, chaves)
-        self.chaves.fechar_janela()
+        self.chaves.anteriores.update(chaves - SEM_IDENTIFICADOR)
 
     def _contar_lista(self, janela: IntervaloDeDatas, total: int, nome: str) -> None:
         """Soma a lista; a que passa do alcance vai, com o ``nome`` (vazio na janela que é a lista), para o aviso."""

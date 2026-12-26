@@ -79,13 +79,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
     def _baixar_cjsg(self, inp: InputCJSGTJGO, retomada: Retomada | None) -> list:
         # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return cjsg_download(
-                inp,
-                request_fn=self._request_with_retry,
-                gerar_token=self._gerador_de_token(TURNSTILE_DO_TJGO),
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            )
+            gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
+            return self._com_pedidos(cjsg_download, inp, gerar_token=gerar_token)(retomada)
 
     def cjsg(
         self,

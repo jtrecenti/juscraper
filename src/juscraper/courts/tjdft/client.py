@@ -31,13 +31,7 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
     }
 
     def _baixar_cjsg(self, inp: InputCJSGTJDFT, retomada: Retomada | None) -> list:
-        return cjsg_download(
-            inp,
-            request_fn=self._request_with_retry,
-            sleep_time=self.sleep_time,
-            base_url=self.BASE_URL,
-            retomada=retomada,
-        )
+        return self._com_pedidos(cjsg_download, inp, base_url=self.BASE_URL)(retomada)
 
     def cjsg(
         self,

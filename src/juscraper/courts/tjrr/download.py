@@ -753,8 +753,7 @@ def cjsg_download_manager(
     form_fields = _get_form_fields(request_fn)
     first_html = _search(request_fn, form_fields, inp)
     # O intervalo vale entre as requisições de tabela, em ``_download_page``, a partir da busca, que acabou de chegar.
-    intervalo = IntervaloEntrePedidos()
-    intervalo.marcar_pedido()
+    intervalo = IntervaloEntrePedidos.depois_de(first_html)
     exigir_pagina(first_html, _RESULTADOS, pagina=1, url=BASE_URL)
     # Só a página 1: nada a contar nem a paginar. Com retomada, ela segue para
     # o laço comum, que a grava na pasta.

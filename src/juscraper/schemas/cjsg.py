@@ -6,7 +6,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .mixins import OutputRelatoriaMixin, PaginasMixin
+from .mixins import OutputRelatoriaMixin, PaginasMixin, SaidaAberta
 
 Instancia = Literal["segundo_grau", "turma_recursal"]
 """De quem é a decisão do ``cjsg`` (a coluna ``instancia``): do tribunal ou de uma turma recursal dos juizados."""
@@ -27,14 +27,12 @@ class SearchBase(PaginasMixin):
     pesquisa: str
 
 
-class OutputCJSGBase(BaseModel):
+class OutputCJSGBase(SaidaAberta):
     """Colunas comuns a todo ``cjsg``."""
 
     processo: str
     ementa: str | None = None
     data_julgamento: date | None = None
-
-    model_config = ConfigDict(extra="allow")
 
 
 class OutputCJPGBase(OutputRelatoriaMixin):

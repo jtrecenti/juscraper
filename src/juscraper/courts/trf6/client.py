@@ -12,8 +12,6 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple
 
-from pydantic import ValidationError
-
 from juscraper.common.sob_demanda import np, pd
 
 from ...common.avisos import avisar
@@ -50,7 +48,7 @@ from ...utils.pagination import (
     exigir_pagina,
     tabela_da_retomada,
 )
-from ...utils.params import raise_on_extra_kwargs
+from ...utils.params import validar_entrada
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos
 from .download import DETALHE, HEADERS, faltam_eventos, fetch_detail
 from .padrao import padronizar_cpopg
@@ -140,11 +138,7 @@ class TRF6Scraper(BaseScraper):
 
     def _validar(self, id_cnj: str | Iterable[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF6, list[str]]:
         """A entrada validada e os CNJs, os válidos sem máscara e os inválidos como vieram."""
-        try:
-            inp = InputCpopgTRF6.model_validate({"id_cnj": id_cnj, **kwargs})
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, f"TRF6Scraper.{metodo}", schema_cls=InputCpopgTRF6)
-            raise
+        inp = validar_entrada(InputCpopgTRF6, f"TRF6Scraper.{metodo}", {"id_cnj": id_cnj, **kwargs})
         return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:

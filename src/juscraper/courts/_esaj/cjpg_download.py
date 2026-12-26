@@ -282,8 +282,7 @@ def cjpg_download(
     paginas = inp.paginas_normalizadas
     r0 = fetch_cjpg_first_page(scraper, inp)
     # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
-    intervalo = IntervaloEntrePedidos()
-    intervalo.marcar_pedido()  # a página 1, que acabou de chegar
+    intervalo = IntervaloEntrePedidos.depois_de(r0)
     sigla = scraper.tribunal_name
     # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
     # as chaves saem antes da contagem, que pode tirar as linhas da árvore.

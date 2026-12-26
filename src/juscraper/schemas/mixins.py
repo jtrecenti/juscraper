@@ -39,14 +39,11 @@ from ..common.avisos import avisar
 from ..common.selecao import selecao_de_paginas
 from .types import DataConvertida, InteiroSemBool, PaginasNormalizadas
 
-_ESTRITA = ConfigDict(extra="forbid", arbitrary_types_allowed=True)  # ``range`` e ``DataFrame``
-
 
 class EntradaEstrita(BaseModel):
     """Entrada de método público: recusa o parâmetro que o schema não declara."""
 
-    # A entrada com ``PaginasMixin`` ou ``RetomadaMixin`` já é estrita por eles.
-    model_config = _ESTRITA
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)  # ``range`` e ``DataFrame``
 
 
 class SaidaAberta(BaseModel):
@@ -55,7 +52,7 @@ class SaidaAberta(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
-class PaginasMixin(BaseModel):
+class PaginasMixin(EntradaEstrita):
     """Filtro ``paginas``, com o contrato único de todos os raspadores (refs #118)."""
 
     # ``paginas`` é 1-based em todos os raspadores: ``paginas=3`` equivale a
@@ -70,8 +67,6 @@ class PaginasMixin(BaseModel):
     # union em ordem e percorreria todo o range ao testa-lo como ``list[int]``.
     # ``InteiroSemBool``: sem ele o pydantic coage ``True`` para a pagina 1.
     paginas: InteiroSemBool | range | list[InteiroSemBool] | None = None
-
-    model_config = _ESTRITA
 
     @property
     def paginas_normalizadas(self) -> PaginasNormalizadas:
@@ -208,7 +203,7 @@ class AutoChunkMixin(BaseModel):
     )
 
 
-class RetomadaMixin(BaseModel):
+class RetomadaMixin(EntradaEstrita):
     """Filtro ``retomada``, a pasta da coleta retomável."""
 
     # Cada página lida vai para a pasta (:mod:`juscraper.utils.pagination.retomada`).
@@ -223,8 +218,6 @@ class RetomadaMixin(BaseModel):
         "a chamada baixa só o que falta.",
     )
     _fins_abertos: dict[str, str] = PrivateAttr(default_factory=dict)
-
-    model_config = _ESTRITA
 
     @property
     def fins_abertos(self) -> dict[str, str]:

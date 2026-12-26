@@ -99,7 +99,8 @@ class PassadasPelasPaginas(Generic[_Pagina]):
     def __post_init__(self) -> None:
         """Conta as chaves das páginas que uma sessão anterior já gravou."""
         n_pags = self.conferencia.n_pags or 0
-        self.chaves.semear(self.gravadas, n_pags)
+        if self.repasse is not None:  # só ele lê as contagens
+            self.chaves.semear(self.gravadas, n_pags)
         for pagina, gravada in self.gravadas.items():
             if pagina <= n_pags or self.fim is not None:
                 self.conferencia.registrar(pagina, gravada.chaves)
