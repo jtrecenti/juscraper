@@ -160,12 +160,11 @@ class Coleta:
         """Normaliza a busca e valida a seleção de páginas, antes de abrir a pasta e de requisitar."""
         self.buscar = buscar
         self.intervalo = intervalo
-        # A ordem e a repetição das classes e os operadores do portal ("ou", "$") não mudam a busca: na forma
+        # A ordem das classes e os operadores do portal ("ou", "$") não mudam a busca: na forma
         # normalizada, a mesma busca escrita de outro jeito retoma a mesma pasta.
-        classes = entrada.classe
         self.inp = entrada.model_copy(update={
             "pesquisa": traduzir_operadores(entrada.pesquisa),
-            "classe": sorted(set([classes] if isinstance(classes, str) else classes)) if classes else classes,
+            "classe": sorted(entrada.classe) if entrada.classe else None,
         })
         # Eixo e limites da divisão saem só dos limites do usuário, já lidos como ``date`` por ``search_input``.
         self.eixo = "publicacao" if any(limites["publicacao"]) else "julgamento"

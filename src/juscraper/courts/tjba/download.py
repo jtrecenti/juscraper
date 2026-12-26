@@ -12,8 +12,8 @@ para defeito ou para mudar esta lista. Entre parênteses, o que confere cada um.
   relator pelo id ou fora da lista (``tests/tjba/test_cjsg_filters_contract.py``).
 * A tabela diz só o que a API sustenta: ``inteiro_teor`` vazio onde o texto vem pela metade, ``tipo_decisao`` com o
   rótulo do portal e aviso quando ele tira os acórdãos do SAJ (``tests/tjba/test_inteiro_teor_parse.py``).
-* A chave da decisão não muda, para a pasta de ``retomada`` já começada continuar
-  (``tests/tjba/test_cjsg_contract.py``).
+* Duas decisões que só diferem no texto são duas, com ou sem ``hash`` (``tests/tjba/test_cjsg_contract.py``), e a pasta
+  de ``retomada`` começada com outra chave é recusada (``tests/tjba/test_cjsg_filters_contract.py``).
 
 **Limites conhecidos**, medidos em 25/12/2026, que não pedem sessão:
 
@@ -23,9 +23,6 @@ para defeito ou para mudar esta lista. Entre parênteses, o que confere cada um.
   decisões são 11 MB, e 1.000 são 44 MB, em mais de 60 s.
 * A pasta de ``retomada`` com ``paginas=`` não guarda na tabela a página de cada linha: o aviso não separa as cópias.
 * Os totais do portal contam as cópias, e o raspador não os corrige.
-* A decisão com ``hash`` se identifica por ele, pelo processo, pelo dia e pelo órgão. Uma chave do SAJ, em 15/03/2016,
-  tem dois textos, e a coleta completa fica com o primeiro; em outros 15 dias, de 2012 a 2026, nenhuma das
-  11.019 chaves tem. Mudar a chave quebraria as pastas começadas.
 * O dia que sozinho passa de 10.000 decisões vem cortado, com aviso, e sem repasse.
 """
 
@@ -33,6 +30,7 @@ import functools
 from datetime import date
 
 from juscraper.common.avisos import avisar
+from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -226,24 +224,24 @@ def _to_iso(date_str: str | None) -> str | None:
 
 
 def _chave_da_decisao(decisao: dict) -> tuple:
-    """Identifica a linha de uma decisão, para retirar a que o portal devolver em duas janelas de data.
+    """Identifica a linha de uma decisão, para retirar a que o portal devolver em duas páginas ou janelas de data.
 
-    O ``hash`` sozinho não serve: é do texto. Medido em 16/11/2026, em "dano
-    moral" de 01/01 a 20/02/2024: 444 das 11.361 linhas repetem o ``hash`` de
-    outra, com outro órgão julgador, outra data de publicação ou outro
-    processo, e 3 vêm sem ``hash``.
+    O ``hash`` sozinho não serve. Medido em 16/11/2026, em "dano moral" de
+    01/01 a 20/02/2024: 444 das 11.361 linhas repetem o ``hash`` de outra, com
+    outro órgão julgador, outra data de publicação ou outro processo, e 3 vêm
+    sem ``hash``. Nem com o processo, o dia e o órgão: em 15/03/2016, duas
+    decisões do SAJ têm os quatro iguais e textos diferentes. Por isso a chave
+    leva a impressão da ementa e do conteúdo, e não o texto, que a pasta de
+    ``retomada`` guardaria duas vezes. As cópias que o portal guarda têm o texto igual.
 
-    A decisão sem ``hash`` leva, no fim da chave, o relator, a classe, o tipo, a
-    ementa e o conteúdo: sem eles, duas decisões distintas do mesmo processo, dia
-    e órgão teriam a mesma chave, e o repasse e o corte entre janelas descartariam
-    a segunda como repetida. A chave da decisão com ``hash`` não muda, nem a
-    tabela: os campos a mais só distinguem a chave.
+    A decisão sem ``hash`` leva também o relator, a classe e o tipo.
     """
     chave = (
         decisao.get("hash"),
         decisao.get("numeroProcesso"),
         decisao.get("dataPublicacao"),
         (decisao.get("orgaoJulgador") or {}).get("id"),
+        impressao_dos_itens([decisao.get("ementa"), decisao.get("conteudo")]),
     )
     if chave[0]:
         return chave
@@ -252,13 +250,15 @@ def _chave_da_decisao(decisao: dict) -> tuple:
         (decisao.get("relator") or {}).get("id"),
         (decisao.get("classe") or {}).get("id"),
         decisao.get("tipoDecisao"),
-        decisao.get("ementa"),
-        decisao.get("conteudo"),
     )
 
 
+# Entra na identidade da pasta de ``retomada``: a que guarda as chaves de antes, sem o texto, é recusada, porque nenhuma
+# chave gravada casaria com as de hoje e as decisões repetidas ficariam. Mude o valor se a chave mudar.
+IDENTIDADE_DA_CHAVE = {"chave_da_decisao": "com o texto"}
+
 # As colunas da tabela com os campos de ``_chave_da_decisao``, que conferem a decisão repetida na tabela.
-COLUNAS_DA_DECISAO = ["hash", "processo", "data_publicacao", "orgao_julgador_id"]
+COLUNAS_DA_DECISAO = ["hash", "processo", "data_publicacao", "orgao_julgador_id", "ementa", "inteiro_teor"]
 
 # Onde a resposta traz a contagem, as decisões e a chave de cada uma.
 _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "decisoes"), _chave_da_decisao)
