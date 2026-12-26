@@ -403,6 +403,12 @@ levanta `ValueError` antes de qualquer pedido.
   `UserWarning`. A página além do teto só levanta `ValueError` quando o total
   mostra que ela existe, depois do pedido da página 1. O processo que o
   portal repete em mais de uma página sai uma vez na tabela.
+  Sem `paginas`, a busca que passa das 1.999 páginas e cobre mais de um ano é
+  dividida por ano, com um `UserWarning` que diz cerca de quantas páginas serão
+  pedidas; o ano que sozinho passa delas vem até a 1.999, com
+  outro. Com `retomada`, a coleta dividida continua nos mesmos anos: retomada
+  depois da virada, não traz o ano novo. Sem `competencia`, `paginas` vale
+  para cada uma.
 - Com `paginas=None`, o download para no teto com um `UserWarning` (um
   aviso do Python). A exceção é onde `auto_chunk` divide a busca por data
   (TJBA, TJMT, TJPA, TJPB, TJPE, TJRO, ComunicaCNJ e Falcão; ver
@@ -762,6 +768,36 @@ tribunal sem o filtro: recusa a chamada ou, com `"todos"`, deixa-o de fora com u
 aviso.
 
 A pasta de `retomada` começada com o nome antigo continua com o novo.
+
+### TJRJ `cjsg`: todos os anos e todas as competências no padrão (depois da 0.7.0)
+
+Sem `ano_inicio` nem `ano_fim`, o `cjsg` do TJRJ buscava só o ano corrente, e
+sem `competencia`, só a cível, sem aviso. Agora busca todos os anos que o
+formulário oferece, desde 1975, e cada competência das duas instâncias; a nova coluna
+`competencia` diz de qual busca veio cada processo. Só com `ano_inicio`, a
+busca continua indo até o ano corrente.
+
+```python
+# Antes: só a cível de 2026
+tjrj.cjsg("tráfico de drogas")
+
+# Depois: a mesma busca
+tjrj.cjsg("tráfico de drogas", competencia=1, ano_inicio=2026, turmas_recursais=False)
+```
+
+- O número de pedidos cresce. `paginas=1` traz a página 1 de cada
+  competência de cada instância. Sem `paginas`, um termo amplo é dividido por ano e pode levar
+  dias: "tráfico de drogas" tinha 183.644 processos criminais em 26/12/2026,
+  mais de 18 mil páginas, a cerca de 2,5 segundos cada, com a pausa. Restrinja
+  os anos ou use `retomada`.
+- O `cjsg_download` acrescenta a cada página a chave `Competencia`, de que o
+  `cjsg_parse` tira a coluna. Nas páginas gravadas por uma versão anterior, a
+  coluna sai vazia.
+- A pasta de `retomada` começada na 0.7.0 sem `ano_inicio` ou sem
+  `competencia` é recusada com `PastaRecusadaError`: use outra pasta para a
+  busca nova. A antiga ainda se lê com `cjsg_parse(pasta)`. A começada com os
+  dois continua com `turmas_recursais=False`, salvo a de vários anos que passa das 1.999 páginas, que
+  recomeça dividida por ano, com um `UserWarning`.
 
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 

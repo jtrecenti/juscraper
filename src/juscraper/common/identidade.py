@@ -76,6 +76,9 @@ CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJSP", "cposg"): {"method": "html"},
     # O ``tipo`` vazio do TJRO era só a ementa até a #1330; hoje é a ementa e o acórdão.
     ("TJRO", "cjsg"): {"tipo": None},
+    # O vazio do TJRJ era o ano corrente e a primeira competência do formulário até a #1455; hoje são todos os anos
+    # e todas as competências, que a pasta grava por extenso (``InputCJSGTJRJ``).
+    ("TJRJ", "cjsg"): {"ano_inicio": None, "competencia": None},
 }
 
 
@@ -98,6 +101,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TRF3", "cjsg"): _SO_SEGUNDO_GRAU,
     # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`, e as páginas de 10.
     ("TJRO", "cjsg"): {"tipo": ["EMENTA"], "tamanho_pagina": 10},
+    # O padrão antigo do TJRJ, tirado por :data:`CAMPOS_RETIRADOS`: nenhum valor de hoje o repete.
+    ("TJRJ", "cjsg"): {"ano_inicio": "ano corrente", "competencia": "primeira do formulário"},
     # O tamanho das páginas que a versão anterior pedia: a página 5 de 20 não é a página 5 de 100, e a pasta
     # começada com outro tamanho é recusada em vez de seguir e pular decisões.
     ("STM", "cjsg"): {"tamanho_pagina": 100},
