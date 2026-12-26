@@ -15,6 +15,7 @@ from juscraper.common.texto import (
     normalizar_texto,
     texto_em_linhas,
     traduzir_c1_cp1252,
+    traduzir_c1_cp1252_utf8,
 )
 from juscraper.core.tabelas import (
     coerce_iso_date_columns,
@@ -142,6 +143,16 @@ class TestTraduzirC1Cp1252:
     def test_texto_sem_controles_volta_igual(self):
         texto = "AÇÃO PENAL – “ementa”"
         assert traduzir_c1_cp1252(texto) == texto
+
+    def test_utf8_equivale_a_str_em_todo_o_latin1_e_alem(self):
+        amostras = [
+            "AÇÃO PENAL – “ementa” § 1º",
+            "".join(chr(c) for c in range(256)),
+            "de \x93professor\x94 \x96 al\xedn. \x91D\x92 \x97 [\x85]\x81\x9d",
+            "sem-byte-c2-ascii-puro",
+        ]
+        for texto in amostras:
+            assert traduzir_c1_cp1252_utf8(texto.encode("utf-8")) == traduzir_c1_cp1252(texto).encode("utf-8")
 
 
 class TestNormalizarTexto:

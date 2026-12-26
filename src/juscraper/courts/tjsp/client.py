@@ -26,6 +26,7 @@ from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
+from .._esaj.classes import avisar_classe_sem_separar
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
 from .._esaj.falhas_processo import (
@@ -91,7 +92,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
-    # O 403 dele é o bloqueio do IP, que não passa ao repetir.
+    # O 403 dele é a recusa do firewall, que não passa em segundos: ``_resposta_do_eproc`` a repete minutos depois.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
         "eproc": RequestPolicy(
@@ -118,8 +119,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
                 temporária é criada no primeiro uso.
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 0,5. No eproc, o mínimo é de 3 s, porque o
-                portal bloqueia por horas o IP que pede depressa.
+                primeira. Default 0,5. No eproc, o mínimo é de 3 s, um
+                piso, e não um ritmo seguro: o portal bloqueia o IP por horas
+                (ver "Coletas grandes no eproc do TJSP" na documentação).
             **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
                 como ``politica``; nome desconhecido levanta ``TypeError``.
         """
@@ -256,8 +258,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
                 quando ``paginas`` passa da página 1, ou quando um filtro
                 ``*_eproc`` não existe na busca.
-            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
-                muitos pedidos seguidos.
+            BotChallengeBlockedError: Quando o eproc recusa o pedido duas
+                vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
+                de baixada alguma parte, sai como ``ColetaParcialError``.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
             PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
                 ``retomada`` é a pasta de uma coleta só do eSAJ.
@@ -278,8 +281,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
                 total de resultados quando ``count_only=True``. Nas linhas do
                 eSAJ, ``classe`` e ``assunto`` separam o ``classe_assunto``
-                quando ele tem uma barra só, e ficam vazios com duas ou mais
-                (a classe e o assunto também podem ter barra). Nas linhas do
+                pela lista de classes do portal (a classe e o assunto também
+                podem ter barra); onde ela não diz onde a classe termina, os
+                dois ficam vazios, e um ``UserWarning`` diz em quantas linhas.
+                Nas linhas do
                 eproc, ``processo`` é o CNJ sem o sufixo ``/TJSP``,
                 ``classe``, o nome da classe sem a sigla, e
                 ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.
@@ -390,6 +395,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``eproc`` e ``esaj``, que :meth:`cjsg_parse` lê; no eproc, uma
         resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões
         que só o eproc tem sai só de :meth:`cjsg`.
+        O download do eproc que para no meio pode deixar na pasta parte de um
+        dia, do qual faltam decisões.
 
         Args:
             pesquisa: Termo livre. Default ``""``. Até 120 caracteres.
@@ -422,7 +429,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjsg", path, self._cjsg_parse)
+        tabela = self._ler_por_fonte("cjsg", path, self._cjsg_parse)
+        avisar_classe_sem_separar(tabela, self.tribunal_name)
+        return tabela
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Corpo do POST de ``cjsg/resultadoCompleta.do`` no TJSP.
@@ -548,8 +557,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
                 quando ``paginas`` passa da página 1, ou quando um filtro
                 ``*_eproc`` não existe na busca.
-            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
-                muitos pedidos seguidos.
+            BotChallengeBlockedError: Quando o eproc recusa o pedido duas
+                vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
+                de baixada alguma parte, sai como ``ColetaParcialError``.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
@@ -605,6 +615,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``eproc`` e ``esaj``, que :meth:`cjpg_parse` lê; no eproc, uma
         resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões
         que só o eproc tem sai só de :meth:`cjpg`.
+        O download do eproc que para no meio pode deixar na pasta parte de um
+        dia, do qual faltam decisões.
 
         Args:
             pesquisa: Termo livre. Default ``""``. Até 120 caracteres.

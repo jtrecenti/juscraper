@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -16,14 +16,14 @@ from tests._helpers import load_sample
 
 
 def test_tjgo_codigos_dos_seletores_viram_texto():
-    """Os três códigos aceitam inteiro e vão ao POST como texto; o padrão é ``"0"``, todos."""
-    inp = InputCJSGTJGO.model_validate({"pesquisa": "x", "id_instancia": 15, "id_area": 1, "id_serventia_subtipo": 14})
-    assert (inp.id_instancia, inp.id_area, inp.id_serventia_subtipo) == ("15", "1", "14")
+    """Os dois códigos aceitam inteiro e vão ao POST como texto; o padrão é ``"0"``, todos."""
+    inp = InputCJSGTJGO.model_validate({"pesquisa": "x", "id_area": 1, "id_serventia_subtipo": 14})
+    assert (inp.id_area, inp.id_serventia_subtipo) == ("1", "14")
     padrao = InputCJSGTJGO(pesquisa="x")
-    assert (padrao.id_instancia, padrao.id_area, padrao.id_serventia_subtipo) == ("0", "0", "0")
+    assert (padrao.id_area, padrao.id_serventia_subtipo) == ("0", "0")
 
 
-@pytest.mark.parametrize("campo", ["id_instancia", "id_area", "id_serventia_subtipo"])
+@pytest.mark.parametrize("campo", ["id_area", "id_serventia_subtipo"])
 @pytest.mark.parametrize("valor", [None, "", " ", "4", [1]])
 def test_tjgo_codigo_vazio_ou_de_outro_tipo_e_recusado_no_proprio_campo(campo, valor):
     """O erro aponta o campo, e não a combinação conferida pelo modelo inteiro."""
@@ -39,14 +39,14 @@ def _tipos_do_script_tjgo() -> list[tuple[str, str, str]]:
     return re.findall(r'"areaId": "(\d+)", "servTipoId": "(\d+)", "codigo": "(\d+)"', tipos)
 
 
-def test_tjgo_id_instancia_bate_com_o_seletor_do_projudi():
-    """O ``Literal`` traz as opções do seletor "Instância" do formulário atual."""
+def test_tjgo_instancias_batem_com_o_seletor_do_projudi():
+    """As buscas de uma instância, da outra e das duas cobrem as opções do seletor "Instância" do formulário atual."""
     html = load_sample("tjgo", "cjsg/recusada.html", encoding="latin-1")
     select = re.search(r'<select id="Id_Instancia".*?</select>', html, re.S)
     assert select is not None
     opcoes = set(re.findall(r'<option value="(\d+)"', select.group(0)))
-    aceitos = set(get_args(InputCJSGTJGO.model_fields["id_instancia"].annotation))
-    assert aceitos == opcoes
+    buscas: list[dict[str, Any]] = [{}, {"segundo_grau": False}, {"turmas_recursais": False}]
+    assert {InputCJSGTJGO(pesquisa="x", **filtros).codigo_da_instancia for filtros in buscas} == opcoes
 
 
 def test_tjgo_orgaos_por_instancia_e_area_batem_com_o_script_do_projudi():
@@ -60,14 +60,14 @@ def test_tjgo_orgaos_por_instancia_e_area_batem_com_o_script_do_projudi():
 @pytest.mark.parametrize(
     "filtros",
     [
-        {"id_instancia": 151, "id_area": 1},
-        {"id_instancia": "151", "id_area": "2", "id_serventia_subtipo": "6"},
-        {"id_instancia": 15, "id_serventia_subtipo": 66},
-        {"id_instancia": 151, "id_serventia_subtipo": 14},
+        {"segundo_grau": False, "id_area": 1},
+        {"segundo_grau": False, "id_area": "2", "id_serventia_subtipo": "6"},
+        {"turmas_recursais": False, "id_serventia_subtipo": 66},
+        {"segundo_grau": False, "id_serventia_subtipo": 14},
         # Orgaos do 1o grau so aparecem com "Todas as instancias".
-        {"id_instancia": 15, "id_serventia_subtipo": 27},
-        {"id_instancia": 0, "id_area": 1, "id_serventia_subtipo": 20},
-        {"id_instancia": 0, "id_area": 2, "id_serventia_subtipo": 6},
+        {"turmas_recursais": False, "id_serventia_subtipo": 27},
+        {"id_area": 1, "id_serventia_subtipo": 20},
+        {"id_area": 2, "id_serventia_subtipo": 6},
     ],
 )
 def test_tjgo_recusa_combinacao_que_o_formulario_nao_monta(filtros):
@@ -78,12 +78,12 @@ def test_tjgo_recusa_combinacao_que_o_formulario_nao_monta(filtros):
 @pytest.mark.parametrize(
     "filtros",
     [
-        {"id_instancia": 151, "id_serventia_subtipo": 6},
-        {"id_instancia": 15, "id_area": 1, "id_serventia_subtipo": 22},
-        {"id_instancia": 15, "id_area": 2, "id_serventia_subtipo": "22"},
-        {"id_instancia": 0, "id_serventia_subtipo": 27},
-        {"id_instancia": 0, "id_area": 2, "id_serventia_subtipo": 42},
-        {"id_instancia": 0, "id_area": 1},
+        {"segundo_grau": False, "id_serventia_subtipo": 6},
+        {"turmas_recursais": False, "id_area": 1, "id_serventia_subtipo": 22},
+        {"turmas_recursais": False, "id_area": 2, "id_serventia_subtipo": "22"},
+        {"id_serventia_subtipo": 27},
+        {"id_area": 2, "id_serventia_subtipo": 42},
+        {"id_area": 1},
     ],
 )
 def test_tjgo_aceita_combinacao_que_o_formulario_monta(filtros):

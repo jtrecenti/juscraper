@@ -14,7 +14,6 @@ from collections.abc import Callable
 import pytest
 import requests
 
-from juscraper.aggregators._pdpj_sso.login import obter_credencial_govbr
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls import _importar_curl_cffi
@@ -185,11 +184,6 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
         lambda: _importar_curl_cffi("TRF3"),
     ),
     ("core/captcha.py", "exigir_txtcaptcha"): ("txtcaptcha", "txtcaptcha", lambda: exigir_txtcaptcha("TJMG")),
-    ("aggregators/_pdpj_sso/login.py", "_obter_credencial"): (
-        "playwright",
-        "playwright.sync_api",
-        lambda: obter_credencial_govbr(timeout=1),
-    ),
     ("core/token_no_navegador.py", "_abrir"): (
         "playwright",
         "playwright.sync_api",

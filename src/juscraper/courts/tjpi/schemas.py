@@ -9,13 +9,13 @@ from pydantic import Field, field_validator, model_validator
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
-from ...schemas.mixins import DataJulgamentoMixin, OutputDataPublicacaoMixin, RetomadaMixin
+from ...schemas.mixins import DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
 
 TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
 """Opções do filtro ``tipo`` no formulário do portal; vazio (ou ``None``) busca todos os tipos."""
 
 
-class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
+class InputCJSGTJPI(SearchBase, DataPublicacaoMixin, RetomadaMixin):
     """Filtros de :meth:`TJPIScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

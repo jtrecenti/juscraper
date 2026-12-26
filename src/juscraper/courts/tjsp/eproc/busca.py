@@ -41,8 +41,13 @@ TIPO_SENTENCA = "5"
 INTERVALO_MINIMO_DO_EPROC = 3.0
 """Segundos entre dois pedidos ao eproc, mesmo com ``sleep_time`` menor.
 
-O firewall do portal bloqueou o IP depois de uns 200 pedidos em 5 minutos (23/12/2026; ver "Portais que bloqueiam"
-no ``CONTRIBUTING.md``). O ritmo que ele aceita não foi medido: 3 s dão no máximo a metade daquele."""
+Um piso, e não um ritmo seguro: o firewall do portal também bloqueou uma coleta com 20 s entre os pedidos
+(26/12/2026; as medições estão em ``docs/pedidos-aos-portais.md``)."""
+
+ESPERA_DEPOIS_DA_RECUSA = 300.0
+"""Segundos entre a recusa do firewall (HTTP 403) e a única repetição do pedido.
+
+Em 26/12/2026, dois pedidos recusados funcionaram uns 5 minutos depois; no bloqueio, a repetição também foi recusada."""
 
 PISO = date(2025, 1, 1)
 """O início da busca sem data inicial: o eproc do TJSP começou a decidir em 31/03/2025."""
@@ -149,15 +154,16 @@ _MARCA_DO_BLOQUEIO = b"avi vantage"
 def conferir_bloqueio(resp: requests.Response) -> None:
     """Levanta :class:`BotChallengeBlockedError` no HTTP 403 do balanceador do portal (Avi Vantage).
 
-    Vai no ``on_response`` do pedido. O 403 com outro corpo segue como erro HTTP comum.
+    Vai no ``on_response`` do pedido, que se repete uma vez depois de :data:`ESPERA_DEPOIS_DA_RECUSA`: a mensagem é a
+    da segunda recusa. O 403 com outro corpo segue como erro HTTP comum.
     """
     if resp.status_code != 403 or _MARCA_DO_BLOQUEIO not in resp.content.lower():
         return
     raise BotChallengeBlockedError(
         "TJSP", resp.url, bot_manager="Avi Vantage",
         mensagem=(
-            f"O firewall do eproc do TJSP (Avi Vantage) bloqueou a requisição a {resp.url} (HTTP 403), o que acontece "
-            "depois de muitos pedidos do mesmo IP e dura horas. Espere até o dia seguinte e repita com um sleep_time "
-            "maior e com retomada=, que não repete o que já foi baixado."
+            f"O firewall do eproc do TJSP (Avi Vantage) recusou duas vezes a requisição a {resp.url} (HTTP 403), com "
+            f"{ESPERA_DEPOIS_DA_RECUSA / 60:.0f} minutos entre elas. O bloqueio dura horas: espere até o dia seguinte "
+            "e repita com um sleep_time maior e com retomada=, que não repete o que já foi baixado."
         ),
     )

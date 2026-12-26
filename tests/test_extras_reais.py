@@ -374,19 +374,17 @@ def _parametros(funcao: Callable[..., object]) -> set[str]:
     return set(inspect.signature(funcao).parameters)
 
 
-def test_playwright_instalado_tem_o_que_o_waf_e_o_login_govbr_usam():
+def test_playwright_instalado_tem_o_que_o_waf_e_o_chrome_dos_tokens_usam():
     api = _extra("navegador")
-    # core/waf.py e aggregators/_pdpj_sso/login.py; o navegador só existe na execução real.
+    # core/waf.py e core/token_no_navegador.py; o navegador só existe na execução real.
     assert {"headless", "channel"} <= _parametros(api.BrowserType.launch)
     assert "endpoint_url" in _parametros(api.BrowserType.connect_over_cdp)
     assert {"user_agent", "locale"} <= _parametros(api.Browser.new_context)
     assert {"wait_until", "timeout"} <= _parametros(api.Page.goto)
     for classe, membros in {
         api.Browser: ["contexts", "close"],
-        api.BrowserContext: ["cookies", "on", "pages", "new_page"],
-        api.Page: ["wait_for_timeout", "is_closed", "url"],
-        api.Request: ["url", "headers", "method"],
-        api.Response: ["url", "request", "ok", "json"],
+        api.BrowserContext: ["cookies", "pages", "new_page"],
+        api.Page: ["wait_for_timeout", "wait_for_function", "evaluate", "title"],
     }.items():
         assert [m for m in membros if not hasattr(classe, m)] == [], classe
     assert issubclass(api.TimeoutError, api.Error)

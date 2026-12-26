@@ -1,9 +1,9 @@
 """Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJSC."""
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
@@ -18,6 +18,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import Instancia, InstanciasMixin, instancia_do_orgao
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
@@ -38,6 +39,14 @@ TIPOS_DOCUMENTO = {
     "Termos de Audiência do Primeiro Grau": "13",
 }
 
+_DO_PRIMEIRO_GRAU = ("Sentenças", "Despachos/Decisões do Primeiro Grau", "Termos de Audiência do Primeiro Grau")
+
+
+def instancia_do_tipo(tipo: str | None) -> Instancia | None:
+    """De quem é o documento, pelo nome do tipo, que diz a instância; ``None`` nos do primeiro grau."""
+    return None if tipo in _DO_PRIMEIRO_GRAU else instancia_do_orgao(tipo)
+
+
 _OPCOES_DE_TIPO = Opcoes(
     [Opcao(tipo, tipo) for tipo in TIPOS_DOCUMENTO],
     rotulo="TJSC cjsg",
@@ -46,7 +55,7 @@ _OPCOES_DE_TIPO = Opcoes(
 )
 
 
-class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJSC(SearchBase, InstanciasMixin, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Filtros de :meth:`TJSCScraper.cjsg`."""
 
     # Em ``AAAA-MM-DD``, a busca volta vazia (#495).
@@ -59,7 +68,8 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     processo: str | None = None
     tipo_documento: NomeOuLista = Field(
         default=None,
-        description=f"Tipos de documento, {PELO_NOME_DA_OPCAO}: {', '.join(TIPOS_DOCUMENTO)}. Sem valor, todos. As "
+        description=f"Tipos de documento, {PELO_NOME_DA_OPCAO}: {', '.join(TIPOS_DOCUMENTO)}. Sem valor, todos "
+        "os das instâncias pedidas; não combina com ``segundo_grau`` nem ``turmas_recursais``. As "
         "monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com "
         "``buscar_em=\"inteiro_teor\"``.",
     )
@@ -70,6 +80,21 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
         # Sem diferença de acento, caixa e espaços; o campo guarda o nome como o portal o escreve.
         return None if valor is None else _OPCOES_DE_TIPO.valores(valor)
 
+    @model_validator(mode="after")
+    def _tipo_ou_instancia(self) -> Self:
+        if self.tipo_documento:
+            self.recusar_junto_das_instancias("tipo_documento", "já diz a instância, no lugar de")
+        return self
+
+    @property
+    def tipos(self) -> list[str]:
+        """Os tipos que a busca pede ao portal; vazio, todos, com os do primeiro grau."""
+        if self.tipo_documento:
+            return self.tipo_documento
+        if len(self.instancias) > 1:
+            return []
+        return [tipo for tipo in TIPOS_DOCUMENTO if instancia_do_tipo(tipo) in self.instancias]
+
 
 class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
     """Colunas de :meth:`TJSCScraper.cjsg`."""
@@ -79,6 +104,7 @@ class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     decisao: str | None = None
     id_jurisprudencia: str | None = None
     tipo_documento: str | None = None
+    instancia: Instancia | None = None
 
 
 class InputBaixarAcordaosTJSC(InputBaixarDoCjsgBase):

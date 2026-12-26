@@ -111,6 +111,7 @@ repos:
           - hypothesis==6.170.26
           - h2==4.4.1
           - unidecode==1.4.0
+          - websockets==17.4
 
   - repo: https://github.com/pycqa/pylint
     rev: v4.1.3

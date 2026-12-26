@@ -60,7 +60,7 @@ _FILTROS_RECUSADOS = [
     ("cjpg", "kwarg_inventado", "tjes tjmg"),
     ("cjsg", "comarca", "tjes"),
     ("cjsg", "data_julgamento_inicio", "tjba tjrj"),
-    ("cjsg", "data_publicacao_inicio", "tjes tjpb tjpi tjrj tjrn tjro tjto"),
+    ("cjsg", "data_publicacao_inicio", "tjes tjpb tjrj tjrn tjro tjto"),
     ("cjpg", "data_publicacao_inicio", "tjes tjto"),
 ]
 
