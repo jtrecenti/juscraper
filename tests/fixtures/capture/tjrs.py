@@ -88,8 +88,10 @@ def _fetch(
     return response.content
 
 
-def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filename: str) -> None:
-    dump(dest / filename, _json(_minificar(_fetch(session, pesquisa, pagina))))
+def _capture(
+    session: requests.Session, dest, pesquisa: str, pagina: int, filename: str, **filtros: Any
+) -> None:
+    dump(dest / filename, _json(_minificar(_fetch(session, pesquisa, pagina, **filtros))))
     logger.info("[tjrs] wrote %s", filename)
 
 
@@ -150,8 +152,7 @@ def capturar_origens(session: requests.Session, dest) -> None:
     """Grava ``<origem>.json``, a página 1 da busca de cada item de :data:`_ORIGENS`."""
     for nome, filtros in _ORIGENS.items():
         time.sleep(2)
-        dump(dest / f"{nome}.json", _json(_minificar(_fetch(session, "dano", 1, **filtros))))
-        logger.info("[tjrs] wrote %s.json", nome)
+        _capture(session, dest, "dano", 1, f"{nome}.json", **filtros)
 
 
 def capture_erro_solr(session: requests.Session) -> None:

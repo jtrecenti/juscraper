@@ -152,7 +152,7 @@ def capturar_busca_no_inteiro_teor() -> None:
 
 
 def capturar_extinto_ta() -> None:
-    """Capture a lista de ``BUSCA_DO_EXTINTO_TA``, sem o pedido que completa as ementas."""
+    """Capture a lista de ``BUSCA_DO_EXTINTO_TA``; a resposta que completa as ementas não é gravada."""
     scraper = jus.scraper("tjpr", sleep_time=3)
     with respostas_da_sessao(scraper.session) as respostas:
         scraper.cjsg(paginas=1, **BUSCA_DO_EXTINTO_TA)

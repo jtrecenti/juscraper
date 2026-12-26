@@ -47,7 +47,6 @@ class OutputCJSGTJPB(OutputCJSGBase):
     """Colunas de :meth:`TJPBScraper.cjsg`, tudo o que a busca do portal entrega."""
 
     data_documento: date | None = None
-    # Vazia em toda linha: a busca do portal não diz de quem é a decisão.
     instancia: Instancia | None = None
     id_documento: str | None = None
 

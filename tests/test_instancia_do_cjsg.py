@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from juscraper.schemas.cjsg import Instancia
-from tests.schemas._output_columns import resultados_lidos, tabelas_do_resultado
+from tests.schemas._output_columns import resultado_lido, resultados_lidos, tabelas_do_resultado
 from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
 
 #: Raspadores com ``cjsg`` e sem a coluna, com o motivo.
@@ -140,7 +140,7 @@ SEGUNDO_GRAU, TURMA_RECURSAL = get_args(Instancia)
     ],
 )
 def test_cada_origem_sai_com_a_instancia_dela(sigla, arquivo, coluna, esperado):
-    (tabela,) = tabelas_do_resultado(resultados_lidos(sigla, "cjsg")[arquivo]).values()
+    (tabela,) = tabelas_do_resultado(resultado_lido(sigla, "cjsg", arquivo)).values()
     linhas = tabela[tabela[coluna].isin(esperado)]
     lido = {origem: {None if pd.isna(v) else v for v in grupo} for origem, grupo in linhas.groupby(coluna)["instancia"]}
 

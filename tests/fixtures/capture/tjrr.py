@@ -55,6 +55,8 @@ import logging
 import re
 import sys
 import tempfile
+from collections.abc import Callable
+from functools import partial
 
 import juscraper as jus
 from juscraper.courts.tjrr.download import RESULTS_PER_PAGE
@@ -107,16 +109,9 @@ def _classificar_relator(_method: str, body_text: str) -> str | None:
     return "relator_ajax.xml" if "javax.faces.source=menuinicial%3ArelatorList" in body_text else None
 
 
-def _classificar_turma_recursal(method: str, body_text: str) -> str | None:
-    """No cenário da Turma Recursal, só o POST da busca é gravado."""
-    return "turma_recursal.html" if method == "POST" and "javax.faces.partial.ajax=true" not in body_text else None
-
-
-def _classificar_inteiro_teor(method: str, body_text: str) -> str | None:
-    """No cenário do inteiro teor, só o POST da busca é gravado; o formulário fica o de ``step_01_consulta.html``."""
-    if method == "POST" and "javax.faces.partial.ajax=true" not in body_text:
-        return "inteiro_teor_com_quebras.html"
-    return None
+def _so_o_post_da_busca(arquivo: str, method: str, body_text: str) -> str | None:
+    """Só o POST da busca é gravado, em ``arquivo``; o formulário fica o de ``step_01_consulta.html``."""
+    return arquivo if method == "POST" and "javax.faces.partial.ajax=true" not in body_text else None
 
 
 def _classificar_pdf_monocratica(_method: str, body_text: str) -> str | None:
@@ -173,10 +168,10 @@ def _capturar_pdf_monocratica(scraper) -> None:
 
 # Os cenários que rodam sozinhos, pelo nome na linha de comando: o classificador
 # das respostas e a busca de cada um.
-_AVULSOS = {
+_AVULSOS: dict[str, tuple[Callable[[str, str], str | None], Callable[..., None]]] = {
     "relator": (_classificar_relator, _capturar_relator),
-    "turma_recursal": (_classificar_turma_recursal, _capturar_turma_recursal),
-    "inteiro_teor": (_classificar_inteiro_teor, _capturar_inteiro_teor),
+    "turma_recursal": (partial(_so_o_post_da_busca, "turma_recursal.html"), _capturar_turma_recursal),
+    "inteiro_teor": (partial(_so_o_post_da_busca, "inteiro_teor_com_quebras.html"), _capturar_inteiro_teor),
     "pdf_monocratica": (_classificar_pdf_monocratica, _capturar_pdf_monocratica),
 }
 
