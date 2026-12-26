@@ -235,6 +235,8 @@ def baixar_paginas_pedidas(
     menos itens distintos que o total, pede as páginas de novo, até ``passadas`` vezes, guardando só os que faltam.
     ``lista`` lê a lista mutável dos itens de uma página. Na pasta, as páginas da passada ``k`` ficam numeradas
     depois das da anterior (``k * n_pags + pagina``); a retomada continua da passada em curso.
+
+    Sem ``repasse``, a busca inteira que traz o mesmo item em duas páginas emite um ``UserWarning``.
     """
     pagina_1, retomada, teto = opcoes.pagina_1, opcoes.retomada, opcoes.teto
     if isinstance(contagem, Contagem) and pagina_1 is None:
@@ -313,6 +315,7 @@ class _Laco(Generic[_Pagina]):
             gravadas=gravadas,
             # O repasse só vale na busca inteira, sem corte no teto, e com o total que o portal informa.
             repasse=self.repasse if lida.n_resultados and n_pags == lida.n_pags else None,
+            avisa_repetidos=self.paginas is None,
             fim=self.fim,
         )
         if inicial not in validas and opcoes.pagina_1 is not None:

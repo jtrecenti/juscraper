@@ -133,7 +133,7 @@ def extract_count_with_cascade(
     """
     doc = html if isinstance(html, HtmlElement) else None
     if doc is None and (css_selectors or aviso_vazio is not None):
-        doc = parse_html(html)  # só com regex no HTML bruto, parsear a página (de quase 1 MB no TJSC) não serve a nada
+        doc = parse_html(html)  # só com regex no HTML bruto, parsear a página (de até 5 MB no TJSC) não serve a nada
     textos = [] if doc is None else [texto for texto in _textos_dos_seletores(doc, css_selectors) if texto]
     if not textos and fallback_html:
         textos = [html if isinstance(html, str) else lxml.html.tostring(html, encoding="unicode")]
