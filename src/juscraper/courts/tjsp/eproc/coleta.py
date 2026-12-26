@@ -281,10 +281,8 @@ class ColetaNoEproc:
         if parte is not None and parte.concluida:
             return _total_gravado(pedaco, parte)
         if parte is not None and (filhas := parte.filhas()) is not None:
-            return self._coletar_filhos(
-                pedaco, parte, _total_gravado(pedaco, parte), [Pedaco.ler(filha) for filha in filhas],
-                ja_veio=None,
-            )
+            soma = self._coletar_filhos(parte, [Pedaco.ler(filha) for filha in filhas], contado_agora=False)
+            return self._concluir_dividido(pedaco, parte, _total_gravado(pedaco, parte), soma)
         bruto = self.pedir(corpo_da_busca(self.busca, pedaco.periodo, dict(pedaco.filtros)))
         pagina = ler_pagina(bruto, url=URL)
         self._conferir_esperado(pedaco, pagina.total, contado_agora=contado_agora)
@@ -303,7 +301,8 @@ class ColetaNoEproc:
             return self._folha(pedaco, parte, pagina, bruto)
         total = pagina.total
         del bruto, pagina  # a resposta (até 3 MB) não fica viva durante a coleta dos filhos
-        return self._coletar_filhos(pedaco, parte, total, filhos, ja_veio=ja_veio)
+        soma = ja_veio + self._coletar_filhos(parte, filhos, contado_agora=True)
+        return self._concluir_dividido(pedaco, parte, total, soma)
 
     def _partir(
         self, pedaco: Pedaco, parte: Retomada | None, pagina: PaginaDoEproc, bruto: bytes
@@ -340,17 +339,15 @@ class ColetaNoEproc:
         elif total != pedaco.esperado:
             self._divergentes.append(f"{pedaco.rotulo}: {pedaco.esperado} na sessão anterior, {total} agora")
 
-    def _coletar_filhos(
-        self, pedaco: Pedaco, parte: Retomada | None, total: int, filhos: list[Pedaco], *, ja_veio: int | None
-    ) -> int:
-        """Coleta os ``filhos`` e confere contra o total a soma deles com o que ``ja_veio`` na resposta do pedaço.
-
-        ``ja_veio`` é ``None`` quando o pedaço foi dividido numa sessão anterior: aí ``filhos`` tem todos.
-        """
-        soma = (ja_veio or 0) + sum(
-            self._coletar(filho, None if parte is None else parte.parte(filho.chave), contado_agora=ja_veio is not None)
+    def _coletar_filhos(self, parte: Retomada | None, filhos: list[Pedaco], *, contado_agora: bool) -> int:
+        """Coleta os ``filhos`` do pedaço da ``parte`` e devolve a soma dos totais deles."""
+        return sum(
+            self._coletar(filho, None if parte is None else parte.parte(filho.chave), contado_agora=contado_agora)
             for filho in filhos
         )
+
+    def _concluir_dividido(self, pedaco: Pedaco, parte: Retomada | None, total: int, soma: int) -> int:
+        """Confere contra o ``total`` a ``soma`` das partes do pedaço dividido, que fica concluído; devolve o total."""
         if soma != total:
             self._divergentes.append(f"{pedaco.rotulo}: {total} decisões, e as partes somam {soma}")
         if parte is not None:
