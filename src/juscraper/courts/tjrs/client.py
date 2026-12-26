@@ -74,7 +74,9 @@ class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[
             TypeError: ``pesquisa`` ausente, ou só filtros desconhecidos.
             ValueError: Data inválida, ou início depois do fim.
             ValueError: Nome de ``classe``, ``orgao_julgador`` ou ``relator``
-                fora da lista do portal, ou que vale para mais de um código.
+                fora da lista do portal, ou que vale para mais de um código;
+                ou ``tipo_processo`` que só a lista distingue pelo acento e
+                não vem escrito como numa das opções.
             PaginaInesperadaError: Lista do portal sem opções, lida antes da
                 busca com um desses nomes ou com ``tipo_processo``.
             ValidationError: Os demais erros de validação.

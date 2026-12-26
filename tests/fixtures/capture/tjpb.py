@@ -25,7 +25,7 @@ import time
 import requests
 
 from juscraper.courts.tjpb.acordao import url_do_documento
-from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload, fetch_csrf_token
+from juscraper.courts.tjpb.download import CLASSES_URL, SEARCH_URL, build_cjsg_payload, pedir_lista, token_da_resposta
 from juscraper.courts.tjpb.schemas import LISTAS_DE_IDS, InputCJSGTJPB
 
 from ._util import dump, dump_juntos, request_fn_da_sessao, samples_dir_for, sessao_de_captura
@@ -90,7 +90,7 @@ def main() -> None:
     dest = samples_dir_for("tjpb", "cjsg")
     session = sessao_de_captura()
 
-    xsrf_token = fetch_csrf_token(request_fn_da_sessao(session))
+    xsrf_token = token_da_resposta(pedir_lista(request_fn_da_sessao(session), CLASSES_URL))
 
     _capture(session, dest, xsrf_token, "dano moral", 1, "results_normal_page_01.json")
     _capture(session, dest, xsrf_token, "dano moral", 2, "results_normal_page_02.json")

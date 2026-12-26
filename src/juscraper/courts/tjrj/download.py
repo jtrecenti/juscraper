@@ -510,7 +510,7 @@ class ColetaDoCjsg:
     _entre_pedidos: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
     _veio_vazia: bool = False
     _totais: dict[str, int] = field(default_factory=dict)
-    """O total da busca aberta em cada competência."""
+    """O maior total das buscas abertas em cada competência: a inteira e, se ela é dividida, as de cada ano."""
 
     @cached_property
     def _formulario(self) -> _Formulario:
@@ -649,7 +649,7 @@ class ColetaDoCjsg:
         with self._entre_pedidos.pedido(self.sleep_time):
             page_seq = _registrar_busca(self.request_fn, self._formulario, competencia, anos)
             busca = _PaginasDaBusca(self, page_seq, recorte, retomada)
-        self._totais[competencia] = busca.total
+        self._totais[competencia] = max(busca.total, self._totais.get(competencia, 0))
         return busca
 
     def _baixar_ate_o_teto(

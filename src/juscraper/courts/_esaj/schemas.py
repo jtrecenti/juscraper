@@ -95,9 +95,9 @@ def _so_ids(ids: str | None, info: ValidationInfo) -> str | None:
 _ID_DO_ESAJ = re.compile(r"\d+(-\d+)*", re.ASCII)
 #: O método que lista os ids de cada filtro.
 _LISTA_DOS_IDS = {
-    "classe": "listar_classes()",
-    "assunto": "listar_assuntos()",
-    "relator": "listar_relatores()",
+    "classe": 'listar_classes() (no cjpg, listar_classes(grau="1"))',
+    "assunto": 'listar_assuntos() (no cjpg, listar_assuntos(grau="1"))',
+    "relator": 'listar_relatores() (no cjpg, listar_relatores(grau="1"))',
     "comarca": "listar_comarcas()",
     "orgao_julgador": "listar_orgaos()",
     "juiz_prolator": "listar_juizes_prolatores()",

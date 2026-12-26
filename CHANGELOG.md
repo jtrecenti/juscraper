@@ -85,10 +85,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Fixed
 
 - eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) `cjsg` e `cjpg`: o nome no lugar do id em `classe`, `assunto`, `relator`, `orgao_julgador`, `comarca`, `juiz_prolator` e `vara` levanta `ValidationError` antes da busca, com o método que lista os ids (#PRNUM). O portal ignorava o filtro ou devolvia zero, sem erro: no TJAC, o nome da classe trazia a busca inteira. A pasta de `retomada=` começada com o nome guarda esse resultado errado: recomece numa pasta nova, com o id.
-- TJBA `cjsg`: o id que não está na lista do portal em `orgaos` e `classe` levanta `ValueError` antes da busca, em vez de dar zero decisões, sem erro (#PRNUM).
+- TJBA `cjsg`: o id que não está na lista do portal em `orgaos` e `classe` levanta `ValueError` antes da busca, em vez de dar zero decisões, sem erro (#PRNUM). A pasta de `retomada=` completa de uma busca assim continua vazia: recomece numa pasta nova.
 - TJPB `cjsg`: o nome em `id_classe`, `id_orgao_julgador` e `id_relator` levanta `ValidationError` com o endereço da lista de ids, em vez de HTTP 500, e o id fora dessa lista dá aviso antes da busca, que segue (#PRNUM).
 - TJRJ `cjsg`: o nome em `magistrado_codigo` e `orgao_codigo` levanta `ValidationError`, em vez de HTTP 500, e a busca que volta vazia com um código fora do formulário do portal avisa (#PRNUM).
-- TJRS `cjsg`: `tipo_processo` escrito sem acento ou em minúsculas filtra, em vez de dar zero decisões, sem erro, e o tipo fora da lista do portal dá aviso (#PRNUM).
+- TJRS `cjsg`: `tipo_processo` escrito sem acento ou em minúsculas filtra, em vez de dar zero decisões, sem erro, e o tipo fora da lista do portal dá aviso (#PRNUM). A pasta de `retomada=` completa de uma busca assim continua vazia: recomece numa pasta nova.
 - Todos os raspadores com `retomada`: o `*_parse` recusa com `PastaRecusadaError` a pasta de metadados inválidos, como a coleta já fazia.
 - TJBA e TSE `cjsg` e `cjsg_download`: com os avisos tratados como erro (`-W error`), o aviso de que as passadas pelas páginas não trouxeram todo o total sai como `ColetaParcialError`, com o que foi baixado em `.resultado`. Antes, o que tinha vindo se perdia, fora da pasta de `retomada`.
 - Raspadores que usam o `RequestPolicy`: a resposta com status HTTP de 600 em diante levanta `RetryExhaustedError` no primeiro pedido. Antes, o pedido se repetia sem pausa e terminava em `RuntimeError`.

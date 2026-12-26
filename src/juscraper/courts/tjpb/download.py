@@ -9,7 +9,7 @@ from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
+from juscraper.core.exceptions import InvalidJSONResponseError, PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -50,40 +50,35 @@ PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 _RESPOSTA = RespostaJson(("total",), ("hits",), "_id")
 
 
-def fetch_csrf_token(request_fn: RequestFn) -> str:
-    """Obtém o cookie ``XSRF-TOKEN`` exigido pela API de pesquisa do TJPB.
-
-    O GET vai à API de classes, que responde sem o desafio do Cloudflare
-    que hoje bloqueia a home. Ele passa por ``request_fn`` para que os
-    cookies ``XSRF-TOKEN`` e ``laravel_session`` fiquem na sessão
-    compartilhada pelo ``HTTPScraper``; os POSTs seguintes herdam esses
-    cookies e enviam o token decodificado no header ``X-XSRF-TOKEN``.
-    """
-    return _token_da_resposta(_pedir_lista(request_fn, CLASSES_URL))
-
-
-def _pedir_lista(request_fn: RequestFn, url: str) -> requests.Response:
+def pedir_lista(request_fn: RequestFn, url: str) -> requests.Response:
     """O ``GET`` de uma lista de opções do portal."""
     response = request_fn("GET", url, perfil="classes")
     response.raise_for_status()
     return response
 
 
-def _token_da_resposta(response: requests.Response) -> str:
+def token_da_resposta(response: requests.Response) -> str:
+    """O cookie ``XSRF-TOKEN`` que a API de pesquisa exige, da resposta da lista de classes (:data:`CLASSES_URL`).
+
+    A API de classes responde sem o desafio do Cloudflare que hoje bloqueia a
+    home. O ``GET`` dela passa pela sessão do ``HTTPScraper`` (:func:`pedir_lista`),
+    e os POSTs seguintes herdam os cookies ``XSRF-TOKEN`` e ``laravel_session`` e
+    enviam o token decodificado no header ``X-XSRF-TOKEN``.
+    """
     token = response.cookies.get("XSRF-TOKEN")
     if not token:
         raise RuntimeError("Could not find XSRF-TOKEN cookie in TJPB API response.")
     return unquote(token)
 
 
-def _ler_ids(pedir_lista: Callable[[str], requests.Response], filtro: str) -> Opcoes[str]:
+def _ler_ids(pedir: Callable[[str], requests.Response], filtro: str) -> Opcoes[str]:
     """Os ids da lista de ``filtro`` (:data:`LISTAS_DE_IDS`).
 
     Raises:
         PaginaInesperadaError: Uma resposta que não traz id nenhum.
     """
     url, campo = LISTAS_DE_IDS[filtro]
-    itens = exigir_json(pedir_lista(url), list)
+    itens = exigir_json(pedir(url), list)
     ids = [str(item[campo]) for item in itens if isinstance(item, dict) and item.get(campo) is not None]
     if not ids:
         raise PaginaInesperadaError(
@@ -95,8 +90,12 @@ def _ler_ids(pedir_lista: Callable[[str], requests.Response], filtro: str) -> Op
     return Opcoes(opcoes, rotulo="TJPB cjsg", filtro=filtro, onde=f"na lista do portal ({url})")
 
 
+#: O que a leitura de uma lista levanta quando o portal falha ou muda o formato.
+_FALHAS_DA_LISTA = (InvalidJSONResponseError, PaginaInesperadaError, RetryExhaustedError, requests.RequestException)
+
+
 def avisar_de_id_fora_da_lista(
-    inp: InputCJSGTJPB, pedir_lista: Callable[[str], requests.Response], catalogos: CatalogosLidos
+    inp: InputCJSGTJPB, pedir: Callable[[str], requests.Response], catalogos: CatalogosLidos
 ) -> None:
     """Avisa do id que não está na lista do portal, com que a API responde zero decisões, sem erro.
 
@@ -110,13 +109,19 @@ def avisar_de_id_fora_da_lista(
     que a usa: ela fica em ``catalogos``, da instância do raspador. A das
     classes vem no pedido que já busca o token.
 
-    Raises:
-        PaginaInesperadaError: Uma lista que não traz id nenhum.
+    A lista que falha também vira aviso, e a busca segue: o filtro não depende dela.
     """
     for filtro, (url, _) in LISTAS_DE_IDS.items():
         if not (id_ := getattr(inp, filtro)):
             continue
-        opcoes = catalogos.ler(filtro, functools.partial(_ler_ids, pedir_lista, filtro))
+        try:
+            opcoes = catalogos.ler(filtro, functools.partial(_ler_ids, pedir, filtro))
+        except _FALHAS_DA_LISTA as erro:
+            avisar(
+                f"TJPB: a lista de {filtro} do portal não pôde ser lida ({descrever_erro(erro)}), e a busca segue sem "
+                f"conferir o id {id_!r}. O portal devolve zero decisões, sem erro, para o id que não existe."
+            )
+            continue
         if opcoes.procurar(id_) is None:
             avisar(
                 f"TJPB: {filtro} {id_!r} não está na lista do portal ({url}). A busca segue com ele, porque a lista "
@@ -268,17 +273,17 @@ def cjsg_download_manager(
             ``None``, são lidas nesta busca.
 
     Raises:
-        PaginaInesperadaError: Lista de ids sem id nenhum, página sem ``total`` ou sem a lista ``hits``, ou
-            página dentro do total vazia ou com as decisões de outra.
+        PaginaInesperadaError: Página sem ``total`` ou sem a lista ``hits``, ou página dentro do total vazia ou
+            com as decisões de outra.
     """
-    pedir_lista = functools.cache(functools.partial(_pedir_lista, request_fn))
+    pedir = functools.cache(functools.partial(pedir_lista, request_fn))
 
     # O token e as listas saem antes do primeiro pedido de página, e não do começo do download: a pasta completa não
     # pede nada.
     @functools.cache
     def headers() -> dict[str, str]:
-        token = _token_da_resposta(pedir_lista(CLASSES_URL))
-        avisar_de_id_fora_da_lista(inp, pedir_lista, catalogos or CatalogosLidos())
+        token = token_da_resposta(pedir(CLASSES_URL))
+        avisar_de_id_fora_da_lista(inp, pedir, catalogos or CatalogosLidos())
         return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": token}
 
     pela_do_documento = filtra_pela_data_do_documento(inp.pesquisa)

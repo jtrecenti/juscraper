@@ -16,7 +16,6 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload
 from juscraper.courts.tjpb.schemas import LISTAS_DE_IDS, InputCJSGTJPB
 from tests._helpers import corpo_json_enviado, load_sample
@@ -149,10 +148,16 @@ def test_listas_de_ids_sao_lidas_uma_vez_por_instancia(mocker):
 
 
 @responses.activate
-def test_lista_sem_ids_levanta(mocker):
+@pytest.mark.parametrize("resposta", [{"json": [{"outro": 1}]}, {"body": "<html>"}, {"status": 500}, {"status": 404}])
+def test_lista_que_falha_avisa_e_a_busca_segue(mocker, resposta):
+    """A lista só serve ao aviso: sem ela, o filtro vai como veio."""
     mocker.patch("time.sleep")
     add_get_classes()
-    responses.add(responses.GET, LISTAS_DE_IDS["id_relator"][0], json=[{"outro": 1}])
+    responses.add(responses.GET, LISTAS_DE_IDS["id_relator"][0], **resposta)
+    _add_busca()
 
-    with pytest.raises(PaginaInesperadaError, match="lista de id_relator"):
-        jus.scraper("tjpb").cjsg("dano moral", paginas=1, id_relator="18")
+    with pytest.warns(UserWarning, match="lista de id_relator do portal não pôde ser lida"):
+        df = jus.scraper("tjpb").cjsg("dano moral", paginas=1, id_relator="18")
+
+    assert not df.empty
+    assert corpo_json_enviado(responses.calls[-1].request)["jurisprudencia"]["id_relator"] == "18"

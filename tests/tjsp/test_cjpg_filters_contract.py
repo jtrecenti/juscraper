@@ -15,7 +15,7 @@ BASE = "https://esaj.tjsp.jus.br/cjpg"
 # formatted value here and let production decide the params.
 _CLASSES: list[str] = ["9001"]
 _ASSUNTOS: list[str] = ["9002"]
-_VARAS: list[str] = ["vara-value"]
+_VARAS: list[str] = ["1-1-1"]
 _ID_PROCESSO = "1000123-45.2023.8.26.0100"
 _DATA_INI = "01/01/2024"
 _DATA_FIM = "31/03/2024"

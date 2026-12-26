@@ -188,7 +188,7 @@ def conferir_opcoes(inp: InputCJSGTJBA, request_fn: RequestFn, catalogos: Catalo
 
     Returns:
         ``inp`` com ``relatores`` trocado pelos nomes da lista, e ``orgaos`` e
-        ``classe``, pelos ids.
+            ``classe``, pelos ids.
 
     Raises:
         ValueError: Um nome ou id fora da lista, com os mais parecidos, ou a

@@ -149,7 +149,7 @@ def test_filtro_tipo_processo(scraper: TJRSScraper, total_sem_filtro: int) -> No
 @pytest.mark.parametrize(
     ("filtro", "campo", "valor"),
     [
-        ({"classe": "apelacao"}, "cod_classe_cnj", "198"),
+        ({"classe": "agravo de instrumento"}, "cod_classe_cnj", "202"),
         ({"orgao_julgador": "terceira camara civel"}, "cod_org_julg", "3"),
         ({"tipo_processo": "apelacao civel"}, "tipo_processo", "Apelação Cível"),
     ],
