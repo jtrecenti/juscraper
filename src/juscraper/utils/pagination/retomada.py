@@ -72,48 +72,32 @@ class ExtrasDaUnidade:
 
 
 class _Parte(NamedTuple):
-    """A linha de uma parte na tabela ``partes``; a parte ainda não registrada tem tudo vazio."""
+    """A linha de uma parte na tabela ``partes``, com ``filhas`` em JSON; a ainda não registrada tem tudo vazio."""
 
     n_pags: int | None = None
     n_resultados: int | None = None
-    filhas: list[str | None] | None = None
-    concluida: bool = False
-
-
-#: O ``COUNT`` e o ``DELETE`` das unidades de cada descarte: só a parte, a parte e as subpartes, a pasta inteira.
-#: O prefixo das subpartes se compara literal (``substr``): no ``LIKE``, o ``_`` e o ``%`` do nome casariam qualquer
-#: caractere, e a caixa das letras ASCII não contaria, alcançando as subpartes de outra parte.
-_DESCARTES = {
-    "parte": (
-        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND parte = ?",
-        "DELETE FROM unidades WHERE parte = ?",
-    ),
-    "subpartes": (
-        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND (parte = ? OR substr(parte, 1, ?) = ?)",
-        "DELETE FROM unidades WHERE parte = ? OR substr(parte, 1, ?) = ?",
-    ),
-    "pasta": ("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0", "DELETE FROM unidades"),
-}
+    filhas: str | None = None
+    concluida: int = 0
 
 
 def _descartar_na_transacao(conn: sqlite3.Connection, chave: str, *, incluir_subpartes: bool) -> int:
-    parametros: tuple[str | int, ...]
-    if not incluir_subpartes:
-        caso, parametros = "parte", (chave,)
-    elif chave:
-        caso, parametros = "subpartes", (chave, len(chave) + 1, f"{chave}/")
-    else:
-        caso, parametros = "pasta", ()
-    contar, apagar = _DESCARTES[caso]
-    n = int(conn.execute(contar, parametros).fetchone()[0])
-    if n:
-        conn.execute(apagar, parametros)
-    if caso == "subpartes":
-        conn.execute("DELETE FROM partes WHERE substr(chave, 1, ?) = ?", parametros[1:])
-        conn.execute("UPDATE partes SET filhas = NULL, concluida = 0 WHERE chave = ?", (chave,))
-    elif caso == "pasta":
-        conn.execute("DELETE FROM partes WHERE chave != ''")
-        conn.execute("UPDATE partes SET n_pags = NULL, n_resultados = NULL, filhas = NULL, concluida = 0")
+    """Apaga as unidades da parte ``chave`` e, com ``incluir_subpartes``, as subpartes; devolve quantas eram.
+
+    O prefixo das subpartes se compara literal (``substr``): no ``LIKE``, o ``_`` e o ``%`` do nome casariam qualquer
+    caractere, e a caixa das letras ASCII não contaria, alcançando as subpartes de outra parte. O prefixo nulo não casa
+    com parte nenhuma, e o vazio, o da raiz, casa com todas.
+    """
+    prefixo = (f"{chave}/" if chave else "") if incluir_subpartes else None
+    alvo = {"chave": chave, "prefixo": prefixo}
+    n = int(conn.execute(
+        "SELECT COUNT(*) FROM unidades "
+        "WHERE ordem_tabela = 0 AND (parte = :chave OR substr(parte, 1, length(:prefixo)) = :prefixo)",
+        alvo,
+    ).fetchone()[0])
+    conn.execute("DELETE FROM unidades WHERE parte = :chave OR substr(parte, 1, length(:prefixo)) = :prefixo", alvo)
+    if incluir_subpartes:
+        conn.execute("DELETE FROM partes WHERE chave != :chave AND substr(chave, 1, length(:prefixo)) = :prefixo", alvo)
+        conn.execute("UPDATE partes SET filhas = NULL, concluida = 0 WHERE chave = :chave", alvo)
     return n
 
 
@@ -267,10 +251,7 @@ class Retomada:
         linha = self._estado.db().execute(
             "SELECT n_pags, n_resultados, filhas, concluida FROM partes WHERE chave = ?", (self._chave(janela),)
         ).fetchone()
-        if linha is None:
-            return _Parte()
-        n_pags, n_resultados, filhas, concluida = linha
-        return _Parte(n_pags, n_resultados, None if filhas is None else json.loads(filhas), bool(concluida))
+        return _Parte(*(linha or ()))
 
     def _atualizar_parte(self, janela: str | None, sql: str, *valores: object) -> None:
         """Roda o ``UPDATE partes ... WHERE chave = ?`` desta parte (ou ``janela``), criando a linha se for nova."""
@@ -341,7 +322,8 @@ class Retomada:
 
     def filhas(self, janela: str | None = None) -> list[str | None] | None:
         """Listas ou janelas filhas gravadas nesta parte (ou ``janela``); ``None`` se não registradas."""
-        return self._ler_parte(janela).filhas
+        filhas: list[str | None] | None = json.loads(self._ler_parte(janela).filhas or "null")
+        return filhas
 
     def registrar_filhas(self, filhas: list[str | None], *, janela: str | None = None) -> None:
         """Registra as listas do índice ou janelas filhas desta parte (ou ``janela``)."""
@@ -352,7 +334,7 @@ class Retomada:
     @property
     def concluida(self) -> bool:
         """``True`` se :meth:`concluir` marcou esta parte como terminada."""
-        return self._ler_parte().concluida
+        return bool(self._ler_parte().concluida)
 
     def concluir(self) -> None:
         """Marca esta parte como concluída: a retomada não a pede de novo."""
@@ -456,32 +438,22 @@ def abrir_retomada(
     try:
         try:
             yield retomada
-        except Exception as erro:
-            retomada.levantar_parcial(erro)
-            _anotar_pasta(erro, retomada)
-            raise
         except BaseException as erro:
-            _anotar_pasta(erro, retomada)
+            if isinstance(erro, Exception):
+                retomada.levantar_parcial(erro)
+            if repetir_resolve(erro):
+                erro.add_note(
+                    f"A coleta está em {retomada.pasta}: repita a mesma chamada, com a mesma retomada=, "
+                    "para baixar só o que falta."
+                )
             raise
     except BaseException as erro:
-        _fechar_sem_esconder(retomada, erro)
+        try:
+            retomada.fechar()
+        except (OSError, sqlite3.Error) as exc:
+            erro.add_note(f"O banco de {retomada.pasta} não pôde ser fechado ao encerrar: {descrever_erro(exc)}.")
         raise
     retomada.fechar()
-
-
-def _fechar_sem_esconder(retomada: Retomada, erro: BaseException) -> None:
-    try:
-        retomada.fechar()
-    except (OSError, sqlite3.Error) as exc:
-        erro.add_note(f"O banco de {retomada.pasta} não pôde ser fechado ao encerrar a pasta: {descrever_erro(exc)}.")
-
-
-def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
-    if repetir_resolve(erro):
-        erro.add_note(
-            f"A coleta está em {retomada.pasta}: repita a mesma chamada, com a mesma retomada=, "
-            "para baixar só o que falta."
-        )
 
 
 def recusar_diretorio_com_retomada(diretorio: str | Path | None, retomada: str | Path | None) -> None:

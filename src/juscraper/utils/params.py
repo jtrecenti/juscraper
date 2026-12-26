@@ -267,15 +267,15 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
        :func:`normalize_pesquisa` raises :class:`TypeError` when ``pesquisa``
        is missing (unless ``nullable_pesquisa``). Default is ``False`` for the
        clients that check it in their own bodies.
-    2. **Re-inject nominal date arguments into ``kwargs``** (refs #174). Clients
-       that keep dates as named arguments in the public signature pass them
-       here directly; non-``None`` values are merged into ``kwargs`` *before*
-       :func:`normalize_datas`, so both paths reach the schema the same way.
-    3. :func:`normalize_paginas` — int → ``range(1, n+1)``; list/range/None passthrough.
-    4. :func:`normalize_datas` — read the four canonical date keys. Any other
-       date name stays in ``kwargs`` and the schema rejects it.
-    5. :func:`pop_datas_canonicas` — strip the canonical date keys from
+    2. :func:`normalize_datas` — read the four canonical date keys from ``kwargs``.
+       Any other date name stays there and the schema rejects it.
+    3. :func:`pop_datas_canonicas` — strip the canonical date keys from
        ``kwargs``, so the same value isn't propagated twice into the schema.
+    4. **Merge the nominal date arguments** (refs #174). Clients that keep dates
+       as named arguments in the public signature pass them here directly;
+       non-``None`` values join the dates read from ``kwargs``, so both paths
+       reach the schema the same way.
+    5. :func:`normalize_paginas` — int → ``range(1, n+1)``; list/range/None passthrough.
     6. **Conversão das datas** por :func:`converter_intervalo_usuario` (refs #173),
        em cada par que o schema declara: vão para o ``BACKEND_DATE_FORMAT`` e
        cada limite informado é conferido antes de completar o limite aberto.
@@ -317,16 +317,14 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
             is ``True`` (TJSP cjpg).
         paginas: Pages parameter as accepted by the public method (``int``,
             ``list``, ``range``, or ``None``).
-        kwargs: The caller's local ``kwargs`` dict. Mutated in place: nominal
-            dates are merged in, canonical dates are popped, and what remains
-            is forwarded to the schema.
+        kwargs: The caller's local ``kwargs`` dict. Mutated in place: canonical
+            dates are popped, and what remains is forwarded to the schema.
         data_julgamento_inicio: Nominal date argument from the public method
             signature. Accepts ``str`` in any of the four supported formats
             (``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``),
             :class:`datetime.date`, :class:`datetime.datetime`, or ``None``.
-            A non-``None`` value is merged into ``kwargs`` before
-            normalization; a key present both here and in ``kwargs`` raises
-            :class:`ValueError` (collision).
+            A non-``None`` value joins the dates read from ``kwargs``; a key
+            present in both raises :class:`ValueError` (collision).
         data_julgamento_fim: Como ``data_julgamento_inicio``.
         data_publicacao_inicio: Como ``data_julgamento_inicio``.
         data_publicacao_fim: Como ``data_julgamento_inicio``.
