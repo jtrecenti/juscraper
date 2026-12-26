@@ -155,7 +155,7 @@ def _extrair_dados_processo(tabela_dados: HtmlElement) -> dict:
 
 def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
     """Parseia um HTML baixado por :func:`~juscraper.courts._esaj.cjpg_download.cjpg_download`."""
-    return _tabela_das_paginas([cjpg_linhas_do_arquivo(path)], pd.DataFrame(columns=_COLUNAS))
+    return _tabela_das_paginas([cjpg_linhas_do_arquivo(path)])
 
 
 def cjpg_linhas_do_arquivo(path: str | Path) -> list[dict]:
@@ -165,7 +165,7 @@ def cjpg_linhas_do_arquivo(path: str | Path) -> list[dict]:
 
 def cjpg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
     """As páginas do cjpg como chegam do portal, lidas como o arquivo gravado: a tabela que a retomada grava."""
-    return _tabela_das_paginas([_linhas_da_pagina(pagina) for pagina in paginas], pd.DataFrame(columns=_COLUNAS))
+    return _tabela_das_paginas([_linhas_da_pagina(pagina) for pagina in paginas])
 
 
 def _linhas_da_pagina(texto: str) -> list[dict]:
@@ -191,11 +191,11 @@ def _linhas_da_pagina(texto: str) -> list[dict]:
     return processos
 
 
-def _tabela_das_paginas(paginas: list[list[dict]], vazia: pd.DataFrame) -> pd.DataFrame:
-    """A tabela das linhas de todas as ``paginas``, montada uma vez; ``vazia`` sem nenhuma linha."""
+def _tabela_das_paginas(paginas: list[list[dict]]) -> pd.DataFrame:
+    """A tabela das linhas de todas as ``paginas``, montada uma vez; com :data:`_COLUNAS` sem nenhuma linha."""
     linhas = [linha for pagina in paginas for linha in pagina]
     if not linhas:
-        return vazia
+        return pd.DataFrame(columns=_COLUNAS)
     # A disponibilização que falta vem como a data do cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`).
     colunas_de_data = ["data_disponibilizacao"]
     return coerce_br_date_columns(
@@ -233,7 +233,5 @@ def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
     return ler_arquivo_ou_pasta(
         path,
         cjpg_parse_single,
-        lambda pasta: ler_diretorio(
-            pasta, cjpg_linhas_do_arquivo, _COLUNAS, endpoint="cjpg", montar=_tabela_das_paginas
-        ),
+        lambda pasta: ler_diretorio(pasta, cjpg_linhas_do_arquivo, _tabela_das_paginas, endpoint="cjpg"),
     )
