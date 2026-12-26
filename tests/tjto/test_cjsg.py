@@ -34,10 +34,10 @@ pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
 
 
 def test_cjsg_duas_paginas_com_as_colunas_esperadas():
-    """2 POSTs: as duas primeiras páginas de ``"direito"``, cruas e lidas."""
+    """2 POSTs: as duas primeiras páginas de ``"cancelamento de voo"``, cruas e lidas."""
     scraper = jus.scraper("tjto")
     assert isinstance(scraper, TJTOScraper)
-    brutos = scraper.cjsg_download("direito", paginas=range(1, 3))
+    brutos = scraper.cjsg_download('"cancelamento de voo"', paginas=range(1, 3))
     df = scraper.cjsg_parse(brutos)
     assert len(brutos) == 2
     assert COLUNAS.issubset(df.columns)
