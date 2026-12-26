@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 import responses
 from pydantic import ValidationError
-from responses.matchers import query_param_matcher, urlencoded_params_matcher
+from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from tests._esaj.cjsg import BASES
@@ -14,6 +14,7 @@ from tests._helpers import (
     assert_unknown_kwarg_raises,
     chamadas_para,
     corpo_form_enviado,
+    corpo_form_exato_matcher,
     load_sample_bytes,
 )
 from tests.fixtures.capture._util import make_esaj_body
@@ -30,7 +31,6 @@ _ALL_FILTERS = {
     "data_julgamento_fim": "31/03/2024",
     "data_publicacao_inicio": "01/02/2024",
     "data_publicacao_fim": "29/02/2024",
-    "origem": "R",
     "tipo_decisao": "monocratica",
 }
 
@@ -76,7 +76,7 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     mocker.patch("time.sleep")
     expected_body = make_esaj_body(
-        pesquisa="dano moral", **_ALL_FILTERS, comarca=COMARCAS[sigla],
+        pesquisa="dano moral", **_ALL_FILTERS, origens=("R",), comarca=COMARCAS[sigla],
         relator=RELATORES[sigla], juiz_prolator=(JUIZES_PROLATORES[sigla],),
     )
     responses.add(
@@ -85,7 +85,7 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
         body=vazio,
         status=200,
         content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(expected_body, allow_blank=True)],
+        match=[corpo_form_exato_matcher(expected_body)],
     )
     responses.add(
         responses.GET,
@@ -97,7 +97,7 @@ def test_cjsg_all_filters_land_in_post_body(sigla, tmp_path, mocker):
     )
 
     df = jus.scraper(sigla, download_path=str(tmp_path)).cjsg(
-        "dano moral", paginas=1, **_ALL_FILTERS, comarca=list(COMARCAS[sigla]),
+        "dano moral", paginas=1, **_ALL_FILTERS, segundo_grau=False, comarca=list(COMARCAS[sigla]),
         relator=list(RELATORES[sigla]), juiz_prolator=JUIZES_PROLATORES[sigla],
     )
     assert isinstance(df, pd.DataFrame)
@@ -193,14 +193,14 @@ _JANELA_LONGA: _Janela = {"data_julgamento_inicio": "01/01/2022", "data_julgamen
 
 
 @responses.activate
-def test_janela_longa_preserva_publicacao_e_origem_em_cada_pedido():
+def test_janela_longa_preserva_publicacao_e_instancia_em_cada_pedido():
     base = PORTAIS["tjac"]
     responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=b"")
     responses.add(responses.GET, f"{base}/trocaDePagina.do", body=load_sample_bytes("tjac", "cjsg/single_page.html"))
     with pytest.warns(UserWarning, match="2 de 3 linhas têm data_julgamento fora do intervalo"):
         df = jus.scraper("tjac", sleep_time=0).cjsg(
             "dano moral", **_JANELA_LONGA,
-            data_publicacao_inicio="01/03/2023", data_publicacao_fim="30/06/2023", origem="R",
+            data_publicacao_inicio="01/03/2023", data_publicacao_fim="30/06/2023", segundo_grau=False,
         )
     pedidos = [corpo_form_enviado(c.request) for c in responses.calls if c.request.method == "POST"]
     assert len(pedidos) == 3

@@ -10,8 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
-import numpy as np
-import pandas as pd
+from juscraper.common.sob_demanda import np, pd
 
 from ...core.exceptions import ColetaParcialError
 from ...core.tabelas import sem_repetidos

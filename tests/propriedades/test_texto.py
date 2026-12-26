@@ -4,7 +4,7 @@ from __future__ import annotations
 import html
 import re
 
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from juscraper.common.texto import clean_html, html_para_texto, normalizar_texto
@@ -20,6 +20,7 @@ _BLOCO = st.sampled_from(["p", "div", "li", "h3", "tr", "blockquote"])
 _ESCONDIDO = st.sampled_from(["<!--{}-->", "<style>{}</style>", "<script>{}</script>", "<title>{}</title>"])
 
 
+@example("\r\x0c")  # a quebra de página depois do ``\r`` são duas quebras, e não um ``\r\n``
 @given(_TEXTO_SUJO)
 def test_normalizar_texto_tira_a_sujeira_e_mantem_os_paragrafos(texto: str) -> None:
     r"""Sai sem ``\r``, ``\xa0``, invisíveis e controles, com uma quebra por fim de linha, e é idempotente.

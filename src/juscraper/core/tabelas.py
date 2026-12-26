@@ -12,7 +12,7 @@ import re
 from collections.abc import Callable, Iterable
 from datetime import date, datetime
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ..common.datas import e_data_ausente, ler_data_br, ler_data_e_hora_br, ler_data_e_hora_iso, ler_data_iso
 from ..common.texto import normalizar_texto
@@ -221,7 +221,7 @@ def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.D
     return pd.concat(cheias, ignore_index=True) if cheias else vazia
 
 
-def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
+def sem_repetidos(tabela: pd.DataFrame, chave: str | tuple[str, ...]) -> pd.DataFrame:
     """A tabela das janelas sem a linha repetida pela ``chave`` (fica a primeira); sem a coluna, como veio.
 
     A regra da divisão em janelas do eSAJ, com e sem ``retomada``
@@ -229,10 +229,14 @@ def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
     das passadas do ``cjpg`` do eSAJ. A linha sem a chave (vazia ou ausente)
     fica: sem o identificador, nada diz que ela repete outra, como na
     conferência de páginas (``ConferenciaDePaginas``).
+
+    Com uma tupla, repete a linha igual em todas as colunas dela que a tabela traz: a primeira é o identificador, e
+    as outras dizem de que numeração ele é (o ``cd_foro`` do ``cd_acordao``).
     """
-    if chave not in tabela.columns:
+    colunas = [chave] if isinstance(chave, str) else list(chave)
+    if colunas[0] not in tabela.columns:
         return tabela
-    valores = tabela[chave]
+    valores = tabela[colunas[0]]
     com_chave = valores.notna() & (valores.astype(str).str.strip() != "")
-    repetida = com_chave & valores.where(com_chave).duplicated(keep="first")
+    repetida = com_chave & tabela.duplicated([coluna for coluna in colunas if coluna in tabela.columns])
     return tabela[~repetida].reset_index(drop=True)

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import IdCnjDoLote, IdFiltro, PaginasMixin, RetomadaMixin, TamanhoPagina
+from juscraper.common.sob_demanda import pd
+
+from ...schemas import IdCnjDoLote, IdFiltro, PaginasMixin, RetomadaMixin, TabelaDeEntrada, TamanhoPagina
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -133,7 +134,7 @@ class InputContarPdpj(_InputFiltrosPdpj):
 class InputDownloadDocumentsPdpj(RetomadaMixin):
     """Filtros de :meth:`PdpjScraper.download_documents`."""
 
-    base_df: pd.DataFrame
+    base_df: TabelaDeEntrada
     max_docs_per_process: int | None = Field(default=None, ge=0)
     with_text: bool = True
     with_binary: bool = False

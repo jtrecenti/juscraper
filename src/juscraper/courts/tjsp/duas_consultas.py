@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro

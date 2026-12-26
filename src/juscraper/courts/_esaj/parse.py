@@ -18,8 +18,9 @@ from datetime import date
 from pathlib import Path
 from typing import NoReturn, TypeVar
 
-import pandas as pd
 from tqdm import tqdm
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.texto import normalizar_texto, para_ascii
@@ -27,6 +28,7 @@ from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaIne
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
 from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
+from ...schemas.cjsg import Instancia
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -263,14 +265,19 @@ def cjsg_n_itens(pagina: str | bytes | HtmlElement) -> int | None:
     return len(css_select(doc, SELETOR_LINHAS_CJSG))
 
 
+def chave_da_decisao(cd_acordao: str, cd_foro: str | None) -> str:
+    """O ``cd_acordao`` da decisão do tribunal; na da turma recursal, com o foro, que no TJSP numera à parte."""
+    return cd_acordao if _instancia(cd_foro) != "turma_recursal" else f"{cd_acordao}_{cd_foro}"
+
+
 def cjsg_chaves(pagina: str | bytes | HtmlElement) -> list[str]:
-    """``cdacordao`` de cada linha de uma página do cjsg, para conferir a repetição de páginas.
+    """A chave da decisão de cada linha de uma página do cjsg, para conferir a repetição de páginas.
 
     A linha traz o link da ementa duas vezes; vale o primeiro.
     """
     linhas = css_select(parse_html(pagina), SELETOR_LINHAS_CJSG)
     links = (css_first(linha, "a.downloadEmenta[cdacordao]") for linha in linhas)
-    return [str(link.get("cdacordao")) for link in links if link is not None]
+    return [chave_da_decisao(str(link.get("cdacordao")), link.get("cdforo")) for link in links if link is not None]
 
 
 @functools.cache
@@ -282,6 +289,25 @@ def _normalize_key(label: str) -> str:
     key = key.replace("_de_", "_").replace("_do_", "_")
     key = re.sub(r"_+", "_", key).strip("_")
     return _TYPO_FIXES.get(key, key)
+
+
+def _instancia(cd_foro: str | None) -> Instancia | None:
+    """De quem é a decisão, pelo ``cdforo`` do link dela: ``0`` é o tribunal, e outro código, o foro da turma recursal.
+
+    Em 26/12/2026, com uma origem por vez no TJSP, TJAC, TJAL e TJMS, as 160 linhas da ``T`` tinham ``0``, e as 130 da
+    ``R``, ``9000`` ou ``9061``; no TJSP, também as de 2010 (``T``) e as de 2012 (``R``: ``9001`` e ``9006``).
+    """
+    if not cd_foro:
+        return None
+    return "segundo_grau" if cd_foro == "0" else "turma_recursal"
+
+
+def com_instancia(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela com ``instancia`` também nas páginas que a pasta de ``retomada`` da 0.7.0 guardou sem ela."""
+    if "cd_foro" not in tabela or ("instancia" in tabela and tabela["instancia"].notna().all()):
+        return tabela
+    foros = tabela["cd_foro"].astype(object).where(tabela["cd_foro"].notna(), None)
+    return tabela.assign(instancia=pd.Series([_instancia(foro) for foro in foros], index=tabela.index, dtype=object))
 
 
 def _extract_process_metadata(details_table: HtmlElement, data: dict) -> None:
@@ -380,7 +406,7 @@ def _parse_result_row(result_row: HtmlElement) -> dict | None:
 # nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
 _COLUNAS_CJSG = [
     "processo", "cd_acordao", "cd_foro", "classe_assunto", "classe", "assunto", "relator", "comarca",
-    "orgao_julgador", "data_julgamento", "data_publicacao", "tipo_decisao", "ementa",
+    "orgao_julgador", "data_julgamento", "data_publicacao", "instancia", "tipo_decisao", "ementa",
 ]
 
 
@@ -445,7 +471,8 @@ def _linhas_da_pagina(content: bytes) -> list[dict]:
     for result_row in css_select(doc, SELETOR_LINHAS_CJSG):
         process = _parse_result_row(result_row)
         if process is not None:
-            processos.append({**process, "tipo_decisao": tipo_decisao})
+            instancia = _instancia(process.get("cd_foro"))
+            processos.append({**process, "instancia": instancia, "tipo_decisao": tipo_decisao})
 
     return processos
 

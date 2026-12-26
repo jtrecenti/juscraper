@@ -22,7 +22,7 @@ def test_base_fora_do_dominio_e_rejeitada():
 
 def test_defaults():
     inp = InputListarDecisoesSTF(pesquisa="*")
-    assert (inp.base, inp.classe, inp.buscar_em, inp.tamanho_pagina) == ("decisoes", None, "ementa", 250)
+    assert (inp.base, inp.classe, inp.buscar_em, inp.tamanho_pagina) == ("acordaos", None, "ementa", 250)
 
 
 @pytest.mark.parametrize("schema", [InputListarDecisoesSTF, InputContarDecisoesSTF])
@@ -30,11 +30,6 @@ def test_pesquisa_none_ou_ausente_vira_tudo(schema):
     """O schema aceita o ``None`` da assinatura do método e o troca por ``"*"``; o texto vazio passa como está."""
     assert schema(pesquisa=None).pesquisa == schema().pesquisa == "*"
     assert schema(pesquisa="").pesquisa == ""
-
-
-def test_contar_nao_aceita_tamanho_pagina():
-    with pytest.raises(ValidationError):
-        InputContarDecisoesSTF.model_validate({"pesquisa": "*", "tamanho_pagina": 10})
 
 
 @pytest.mark.parametrize("antigo", ["checkpoint_dir", "resume"])

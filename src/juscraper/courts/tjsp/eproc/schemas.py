@@ -23,7 +23,7 @@ from ....schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ....schemas.cjsg import OutputCJPGBase, OutputCJSGBase
+from ....schemas.cjsg import Instancia, InstanciasMixin, OutputCJPGBase, OutputCJSGBase
 
 _CAMPOS_COMUNS = {
     "assunto_eproc": "assunto_principal",
@@ -78,13 +78,13 @@ class InputCJPGEprocTJSP(
     )
 
 
-class InputCJSGEprocTJSP(
-    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, _FiltrosPeloNome,
+# Os filtros vêm por mixins, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+class InputCJSGEprocTJSP(  # pylint: disable=too-many-ancestors
+    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, _FiltrosPeloNome, InstanciasMixin,
 ):
     """Filtros do ``cjsg`` do TJSP que o eproc entende; base de :class:`InputCJSGTJSP`."""
 
     numero_recurso: str | None = None
-    baixar_sg: bool = Field(default=True, description="``True`` busca no segundo grau; ``False``, no colégio recursal.")
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
     orgao_julgador_eproc: NomeOuLista = Field(
         default=None,
@@ -104,6 +104,7 @@ class OutputCJSGEprocTJSP(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublic
     """Colunas das linhas do eproc em :meth:`TJSPScraper.cjsg`."""
 
     id_jurisprudencia: str | None = None
+    instancia: Instancia | None = None
     classe: str | None = None
     tipo_documento: str | None = None
     relator_para_acordao: str | None = None

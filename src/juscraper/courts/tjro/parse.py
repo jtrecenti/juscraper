@@ -1,7 +1,9 @@
 """Lê as respostas da pesquisa de jurisprudência do TJRO."""
-import pandas as pd
+
+from __future__ import annotations
 
 from juscraper.common.cnj import format_cnj
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_columns
 

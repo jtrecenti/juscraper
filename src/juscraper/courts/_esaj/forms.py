@@ -16,6 +16,18 @@ if TYPE_CHECKING:
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 
 
+_ORIGENS = {"segundo_grau": "T", "turma_recursal": "R"}
+
+
+def origens_selecionadas(inp: InputCJSGEsajBase) -> list[str]:
+    """As caixas de "Origem" marcadas, repetidas em ``dados.origensSelecionadas``, como o navegador as manda.
+
+    O portal soma as duas: em 25 e 26/12/2026, "dano moral" deu 1.059 + 240 = 1.299 no TJSP,
+    166 + 74 = 240 no TJMS, 23 + 16 = 39 no TJAC e 1.479 + 140 = 1.619 no TJAL.
+    """
+    return [_ORIGENS[instancia] for instancia in inp.instancias]
+
+
 def campos_comuns_cjsg(inp: InputCJSGEsajBase) -> dict[str, str]:
     """Campos do POST de ``cjsg/resultadoCompleta.do`` iguais no eSAJ-puro e no TJSP.
 
@@ -58,7 +70,7 @@ def build_cjsg_form_body(inp: InputCJSGEsajPuro) -> dict[str, Any]:
         **campos_comuns_cjsg(inp),
         "dados.dtPublicacaoInicio": inp.data_publicacao_inicio or "",
         "dados.dtPublicacaoFim": inp.data_publicacao_fim or "",
-        "dados.origensSelecionadas": inp.origem,
+        "dados.origensSelecionadas": origens_selecionadas(inp),
         "tipoDecisaoSelecionados": tipo_param,
         "dados.ordenacao": "dtPublicacao",
     }

@@ -44,8 +44,7 @@ import juscraper as jus
 from juscraper.courts.tjmg.captcha import exigir_captcha
 from juscraper.courts.tjmg.cposg_download import CAPTCHA_CPOSG
 
-from ._pseudonimizar import gravacao_conjunta
-from ._util import dump_por_processo, request_fn_da_sessao, samples_dir_for
+from ._util import dump_juntos, request_fn_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -69,9 +68,6 @@ CASOS: list[tuple[str, str, dict[str, str]]] = [
     ("agravos", "5000090-53.2021.8.13.0064", {}),
     ("not_found", "1234567-89.2020.8.13.0024", {}),
 ]
-
-# A pagina de resultado dos ``agravos`` vem sem as de partes, e o extrator nao acha a parte pessoa fisica.
-PARTES_HASH = ("ea2678ae292473bf451ea80813eec45e3a9305de62b5a5985f82147bf95751d5",)
 
 
 def capturar(dest: Path) -> None:
@@ -124,12 +120,7 @@ def capturar(dest: Path) -> None:
     faltantes = sorted(esperados - capturados.keys())
     if faltantes:
         raise SystemExit(f"TJMG cposg: samples nao gravados (falha na consulta?): {faltantes}")
-    # A página de resultado de cada caso cita os nomes das páginas de partes dele.
-    processos = [
-        [f"resultado_{cenario}.html", *(f"{nome}.html" for nome in partes.values())] for cenario, _, partes in CASOS
-    ]
-    with gravacao_conjunta(partes_hash=PARTES_HASH):
-        dump_por_processo(dest, capturados, processos)
+    dump_juntos(dest, capturados)
 
 
 def main() -> None:

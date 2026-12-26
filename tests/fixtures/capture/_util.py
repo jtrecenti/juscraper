@@ -16,8 +16,9 @@ import logging
 import re
 import tempfile
 import warnings
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, Protocol
 from urllib.parse import parse_qs, urlparse
@@ -36,7 +37,7 @@ from juscraper.courts._esaj.cjpg_parse import cjpg_n_results
 # capturados continuem batendo com o que ele recebe se o cliente mudar. Os do
 # TJSP (UA de Chrome) são importados direto em ``tjsp.py``.
 from juscraper.courts._esaj.download import HEADERS_DO_ESAJ as ESAJ_HEADERS
-from juscraper.courts._esaj.parse import _total_declarado
+from juscraper.courts._esaj.parse import _total_declarado, cjsg_ler_paginas, cjsg_n_results
 from juscraper.courts._trf.base import TRFConsultaScraper
 from juscraper.courts._trf.download import (
     DETAIL_PATH,
@@ -54,15 +55,11 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from tests._helpers import corpo_form_enviado
-from tests.fixtures.capture._pseudonimizar import (
-    REPO_ROOT,
-    apagar_ao_gravar,
-    gravacao_conjunta,
-    gravar,
-    lote_pseudonimizado,
-)
+from tests.fixtures.capture._redigir import redigir
 
 logger = logging.getLogger(__name__)
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def sessao_de_captura() -> requests.Session:
@@ -77,9 +74,7 @@ _PONTO_DE_CORTE = re.compile(r"[,;:\n]|(?<!\b\w)\.")
 def encurtar(texto: str, limite: int) -> str:
     """Os primeiros ``limite`` caracteres de ``texto``, até a última pontuação antes do limite, e ``"..."``.
 
-    O corte no meio do nome da parte ("interposto por Isabel R...", no TJDFT em 24/12/2026)
-    deixaria um pedaço dele, que o pseudonimizador não troca e recusa. Pelo mesmo
-    motivo, o ponto da inicial ("ISABEL R. ROCHA") não é lugar de corte.
+    O ponto da inicial ("ISABEL R. ROCHA") não é lugar de corte.
     """
     if len(texto) <= limite:
         return texto
@@ -153,7 +148,7 @@ def make_esaj_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
     pesquisa: str,
     *,
     tipo_decisao: str = "acordao",
-    origem: str = "T",
+    origens: tuple[str, ...] = ("T", "R"),
     ementa: str = "",
     numero_recurso: str = "",
     classe: str = "",
@@ -197,7 +192,7 @@ def make_esaj_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
         "dados.dtRegistroFim": "",
         "dados.dtPublicacaoInicio": data_publicacao_inicio,
         "dados.dtPublicacaoFim": data_publicacao_fim,
-        "dados.origensSelecionadas": origem,
+        "dados.origensSelecionadas": list(origens),
         "tipoDecisaoSelecionados": tipo_param,
         "dados.ordenacao": "dtPublicacao",
     }
@@ -207,7 +202,7 @@ def make_tjsp_cjsg_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
     pesquisa: str,
     *,
     tipo_decisao: str = "acordao",
-    baixar_sg: bool = True,
+    origens: tuple[str, ...] = ("T", "R"),
     ementa: str = "",
     numero_recurso: str = "",
     classe: str = "",
@@ -224,11 +219,9 @@ def make_tjsp_cjsg_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
     Mirrors ``src/juscraper/courts/tjsp/client.py::TJSPScraper._build_cjsg_body`` so
     contract matchers can assert payload equality. Differences from the
     eSAJ-puros body: no ``conversationId``/``dtPublicacao*``; the
-    ``*TreeSelection`` fields carry filter values rather than empty strings;
-    ``origem`` is ``'T'`` when ``baixar_sg`` is ``True``, else ``'R'``.
+    ``*TreeSelection`` fields carry filter values rather than empty strings.
     """
     tipo_param = "A" if tipo_decisao == "acordao" else "D"
-    origem = "T" if baixar_sg else "R"
     return {
         "dados.buscaInteiroTeor": pesquisa,
         "dados.pesquisarComSinonimos": "S",
@@ -248,7 +241,7 @@ def make_tjsp_cjsg_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
         "dados.dtRegistroInicio": "",
         "dados.dtRegistroFim": "",
         "dados.ordenacao": "dtPublicacao",
-        "dados.origensSelecionadas": origem,
+        "dados.origensSelecionadas": list(origens),
         "tipoDecisaoSelecionados": tipo_param,
     }
 
@@ -436,33 +429,75 @@ def fetch_cjsg_pages(  # noqa: PLR0913 - sessão, consulta e as opções de cada
     return post_resp, get_responses
 
 
+@dataclass
+class _Bloco:
+    """O que ``dump`` gravaria dentro de um :func:`gravacao_conjunta`, e os samples antigos que saem com isso."""
+
+    arquivos: dict[Path, bytes] = field(default_factory=dict)
+    apagar: list[Path] = field(default_factory=list)
+
+
+_BLOCOS: list[_Bloco] = []
+
+
+@contextmanager
+def gravacao_conjunta() -> Generator[None, None, None]:
+    """Grava ao sair, e só se nada falhar, o que ``dump`` gravaria no bloco. Serve também de decorador.
+
+    O script que captura vários arquivos de um cenário não deixa a pasta pela metade quando um pedido falha.
+    """
+    bloco = _Bloco()
+    _BLOCOS.append(bloco)
+    try:
+        yield
+    finally:
+        _BLOCOS.pop()
+    _entregar(bloco.arquivos, bloco.apagar)
+
+
+def escrever(caminho: Path, conteudo: bytes) -> None:
+    """Grava o arquivo (os testes da captura trocam esta função)."""
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    caminho.write_bytes(conteudo)
+
+
+def apagar_ao_gravar(antigos: Iterable[Path]) -> None:
+    """Apaga os samples ``antigos`` só quando os arquivos dos blocos abertos forem gravados.
+
+    O script que regrava um cenário inteiro tira os arquivos que o portal deixou de servir; dentro de blocos, eles
+    ficam até o bloco mais de fora gravar, e ficam de vez se algo falhar.
+    """
+    if _BLOCOS:
+        _BLOCOS[-1].apagar.extend(antigos)
+        return
+    for antigo in antigos:
+        antigo.unlink(missing_ok=True)
+
+
+def _entregar(prontos: dict[Path, bytes], apagar: Iterable[Path] = ()) -> None:
+    """Passa os arquivos ao bloco de fora, se houver, ou apaga os antigos e os grava."""
+    apagar_ao_gravar(apagar)
+    if _BLOCOS:
+        _BLOCOS[-1].arquivos.update(prontos)
+        return
+    for caminho, conteudo in prontos.items():
+        escrever(caminho, conteudo)
+
+
 def dump(path: Path, data: bytes) -> None:
-    """Grava o sample em ``path``, com os nomes de pessoas físicas trocados por fictícios.
+    """Grava o sample em ``path`` sem CPF, OAB e e-mail (:func:`~tests.fixtures.capture._redigir.redigir`).
 
-    Passa por :func:`~tests.fixtures.capture._pseudonimizar.gravar`: o sample
-    de consulta processual sai pseudonimizado (ou recusado, se sobrar nome), e
-    dentro de ``lote_pseudonimizado`` espera os outros arquivos do processo.
+    Dentro de um :func:`gravacao_conjunta`, o arquivo espera o fim do bloco.
     """
-    gravar(path, data)
+    _entregar({path: redigir(path, data)})
 
 
-def dump_por_processo(dest: Path, arquivos: dict[str, bytes], processos: Iterable[Sequence[str]]) -> None:
-    """Grava ``arquivos`` em ``dest``, os de cada processo pseudonimizados juntos.
-
-    Cada item de ``processos`` traz os nomes dos arquivos de um processo: eles
-    citam as mesmas pessoas, e nem todos trazem a tabela de partes (a lista da
-    busca, a peça). Os outros arquivos vão cada um num lote. Nada é gravado se
-    algum lote é recusado.
-    """
-    processos = list(processos)
-    no_processo = {nome for processo in processos for nome in processo}
-    sozinhos = [(nome,) for nome in arquivos if nome not in no_processo]
+def dump_juntos(dest: Path, arquivos: dict[str, bytes]) -> None:
+    """Grava ``arquivos`` em ``dest``, todos ou nenhum."""
     with gravacao_conjunta():
-        for lote in [*processos, *sozinhos]:
-            with lote_pseudonimizado():
-                for nome in lote:
-                    dump(dest / nome, arquivos[nome])
-                    logger.info("%s (%d bytes)", dest / nome, len(arquivos[nome]))
+        for nome, conteudo in arquivos.items():
+            dump(dest / nome, conteudo)
+            logger.info("%s (%d bytes)", dest / nome, len(conteudo))
 
 
 def capture_cjsg_samples(  # noqa: PLR0913 - consultas e ajustes de cada tribunal
@@ -524,6 +559,35 @@ def capture_cjsg_samples(  # noqa: PLR0913 - consultas e ajustes de cada tribuna
     logger.info("[%s] ALL samples written to %s", tribunal, dest)
 
 
+def capture_cjsg_duas_instancias(
+    tribunal: str,
+    base_url: str,
+    pesquisa: str,
+    *,
+    headers: Mapping[str, str] | None = None,
+    body_builder=None,
+    **filtros: Any,
+) -> None:
+    """Grava ``cjsg/duas_instancias.html``: uma busca com decisões do tribunal e das turmas recursais numa página só.
+
+    A busca que não cabe numa página ou não traz as duas não é gravada.
+    """
+    _, resps = fetch_cjsg_pages(
+        build_session(headers=headers), base_url, pesquisa,
+        body_builder=lambda termo, **kw: (body_builder or make_esaj_body)(termo, **filtros, **kw),
+    )
+    total, tabela = cjsg_n_results(resps[0].text), cjsg_ler_paginas([resps[0].text])
+    contagem = tabela["instancia"].value_counts().to_dict()
+    if len(contagem) < 2 or total != len(tabela):
+        logger.warning(
+            "[%s] cjsg duas_instancias (%r): %s resultados, %s na página; nada gravado",
+            tribunal, pesquisa, total, contagem,
+        )
+        return
+    dump(samples_dir_for(tribunal, "cjsg") / "duas_instancias.html", resps[0].content)
+    logger.info("[%s] cjsg duas_instancias (%r, %s) → saved", tribunal, pesquisa, contagem)
+
+
 def capture_cjsg_monocratica_sample(
     session: requests.Session,
     tribunal: str,
@@ -559,10 +623,6 @@ def capture_cjsg_monocratica_sample(
 class CasoDeAcordao(NamedTuple):
     """Um caso de :func:`capture_acordao_samples`.
 
-    ``ignorar``, ``partes_hash`` e ``representantes_hash`` vão ao ``lote_pseudonimizado``
-    das páginas do processo, como as opções do CLI do ``_pseudonimizar``
-    (``--ignorar``, ``--parte``, ``--representante``): a palavra de nome usada
-    em outro sentido e o hash do nome que o extrator não acha (``--hash``).
     ``data_publicacao`` e ``tipo_decisao`` são as colunas do cjsg que
     ``baixar_acordao_por_processo`` recebe; sem elas, vai só a data de julgamento.
     """
@@ -570,9 +630,6 @@ class CasoDeAcordao(NamedTuple):
     cenario: str
     cnj: str
     data_julgamento: str
-    ignorar: tuple[str, ...] = ()
-    partes_hash: tuple[str, ...] = ()
-    representantes_hash: tuple[str, ...] = ()
     data_publicacao: str | None = None
     tipo_decisao: Literal["acordao", "monocratica"] | None = None
 
@@ -587,18 +644,16 @@ def capture_acordao_samples(
     hook that dumps every page to ``tests/<tribunal>/samples/acordao/<cenario>/``
     under a deterministic name, so the contract tests can register the same
     URLs offline. ``casos`` is ``(cenario, cnj, data_julgamento)`` or a
-    :class:`CasoDeAcordao`, with the pseudonymization options of that case;
-    options of an enclosing ``lote_pseudonimizado``/``gravacao_conjunta``
-    apply to every case. The PDF itself is not saved: the tests only need a
+    :class:`CasoDeAcordao`. The PDF itself is not saved: the tests only need a
     body starting with ``%PDF``. Expected failures (``AcordaoIndisponivelError``)
     are printed, since some cases exist to capture the error pages. Each
-    scenario folder is emptied once every case is captured and pseudonymized,
+    scenario folder is emptied once every case is captured,
     right before the outermost block writes the new files
     (``apagar_ao_gravar``): a document or page the portal renumbered would
     otherwise stay registered in the contracts next to the new capture.
     """
     lista = [CasoDeAcordao(*caso) for caso in casos]
-    # As páginas de cada caso, já pseudonimizadas, só são gravadas se todos passarem;
+    # As páginas de cada caso só são gravadas se todos passarem;
     # até lá, os samples antigos ficam.
     with gravacao_conjunta():
         for caso in lista:
@@ -608,7 +663,7 @@ def capture_acordao_samples(
 
 
 def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
-    """Um caso de :func:`capture_acordao_samples`, com as páginas do processo num lote."""
+    """Um caso de :func:`capture_acordao_samples`."""
     cenario, cnj, data_julgamento = caso[:3]
     dest = samples_dir_for(tribunal, f"acordao/{cenario}")
     paginas: dict[str, int] = {}
@@ -636,11 +691,7 @@ def _capturar_caso_de_acordao(tribunal: str, caso: CasoDeAcordao) -> None:
         dump(dest / nome, resposta.content)
 
     # O PDF baixado não vira sample: vai para uma pasta temporária, apagada no fim.
-    # As páginas de movimentações e da pasta citam os nomes da tabela de partes de show.do.
-    with (
-        tempfile.TemporaryDirectory() as pasta,
-        lote_pseudonimizado(caso.ignorar, caso.partes_hash, caso.representantes_hash),
-    ):
+    with tempfile.TemporaryDirectory() as pasta:
         scraper = jus.scraper(tribunal, download_path=pasta)
         scraper.session.hooks["response"].append(_gravar)
         try:
@@ -840,14 +891,6 @@ def _primeira_peca(detalhe: str, rotulo: str) -> tuple[str, str]:
     if not pecas:
         raise RuntimeError(f"{rotulo} o detalhe veio sem peças")
     return pecas[0]
-
-
-# Os arquivos de cada processo do cpopg do PJe (trf5.py e tjpe_cpopg.py): a busca e o
-# detalhe do processo encontrado; o detalhe, a página 2 das movimentações e a peça do paginado.
-PROCESSOS_DO_CPOPG_PJE = (
-    ("search_one_result.html", "detail_normal.html"),
-    ("detail_paginated.html", "movs_page_2.html", "peca.html"),
-)
 
 
 def capturar_pecas(

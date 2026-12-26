@@ -16,10 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar, listar_com_resto
 from juscraper.common.cnj import clean_cnj, cnj_formatado, numero_de_processo_valido, tribunal_do_cnj
+from juscraper.common.sob_demanda import pd
 from juscraper.core.exceptions import ColetaParcialError, causa_original
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,

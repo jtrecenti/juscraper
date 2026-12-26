@@ -12,8 +12,9 @@ import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn, cast
 
-import pandas as pd
 import requests
+
+from juscraper.common.sob_demanda import pd
 
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError
 from ...core.failures import descrever_erro, exemplos_do_aviso, status_http

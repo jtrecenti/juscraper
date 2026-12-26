@@ -52,7 +52,7 @@ from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, recusou
 from juscraper.utils.pagination import exigir_pagina
 
-from ._util import dump, dump_por_processo, samples_dir_for
+from ._util import dump, dump_juntos, samples_dir_for
 
 logger = logging.getLogger("tests.fixtures.capture.tjgo")
 
@@ -200,8 +200,7 @@ def main() -> None:
                 arquivos |= capturar_com_filtros(chrome, pedido)
     for nome, conteudo in inteiro_teor.items():
         dump(samples_dir_for("tjgo", "inteiro_teor") / nome, conteudo)
-    # Cada página cita as partes de decisões diferentes: um lote por arquivo.
-    dump_por_processo(samples_dir_for("tjgo", "cjsg"), arquivos, [])
+    dump_juntos(samples_dir_for("tjgo", "cjsg"), arquivos)
 
 
 if __name__ == "__main__":

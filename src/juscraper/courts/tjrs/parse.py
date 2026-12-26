@@ -1,11 +1,13 @@
 """Lê as respostas da pesquisa de jurisprudência do TJRS."""
+
+from __future__ import annotations
+
 import binascii
 import json
 import re
 
-import pandas as pd
-
 from juscraper.common.cnj import CNJ_FORMATADO, format_cnj
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto, texto_em_linhas
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html

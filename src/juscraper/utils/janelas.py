@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
@@ -41,7 +41,7 @@ def _pedir_janela(
 def juntar_janelas(
     fetch_window: Callable[[str | None, str | None], pd.DataFrame],
     windows: list[tuple[str | None, str | None]],
-    dedup_key: str,
+    dedup_key: str | tuple[str, ...],
 ) -> pd.DataFrame:
     """Baixa janelas já calculadas e deduplica também o resultado de uma coleta parcial.
 
@@ -63,7 +63,8 @@ def juntar_janelas(
         if destino_da_falha(causa_original(erro)) is Destino.ENCERRA:
             falhas.extend((i, f, erro) for i, f in windows[posicao + 1:])
             break
-    df = sem_repetidos(juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=[dedup_key])), dedup_key)
+    colunas = [dedup_key] if isinstance(dedup_key, str) else list(dedup_key)
+    df = sem_repetidos(juntar_tabelas(frames, frames[0] if frames else pd.DataFrame(columns=colunas)), dedup_key)
     if falhas:
         resumo = resumir_falhas(
             [f"{i} a {f}: {descrever_erro(exc)}" for i, f, exc in falhas],

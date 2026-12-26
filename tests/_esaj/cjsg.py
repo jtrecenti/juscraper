@@ -7,9 +7,9 @@ em ``tests/tjsp/test_cjsg_contract.py``; o GET é o mesmo.
 from typing import Any
 
 import responses
-from responses.matchers import query_param_matcher, urlencoded_params_matcher
+from responses.matchers import query_param_matcher
 
-from tests._helpers import load_sample_bytes
+from tests._helpers import corpo_form_exato_matcher, load_sample_bytes
 from tests.fixtures.capture._util import make_esaj_body
 
 BASES = {
@@ -31,9 +31,7 @@ def add_post(sigla: str, pesquisa: str, tipo_decisao: str = "acordao", **filtros
         body=load_sample_bytes(sigla, "cjsg/post_initial.html"),
         status=200,
         content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(
-            make_esaj_body(pesquisa, tipo_decisao=tipo_decisao, **filtros), allow_blank=True,
-        )],
+        match=[corpo_form_exato_matcher(make_esaj_body(pesquisa, tipo_decisao=tipo_decisao, **filtros))],
     )
 
 

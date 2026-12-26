@@ -14,13 +14,13 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import responses
-from responses.matchers import query_param_matcher, urlencoded_params_matcher
+from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
 from tests._esaj.cjsg import COLUNAS, add_get
-from tests._helpers import load_sample_bytes, params_enviados, url_enviada
+from tests._helpers import corpo_form_exato_matcher, load_sample_bytes, params_enviados, url_enviada
 from tests.fixtures.capture._util import make_tjsp_cjsg_body
 from tests.tjsp._cjsg_contract import BASE, _add_post
 
@@ -85,8 +85,8 @@ def test_cjsg_range_com_passo_baixa_so_as_paginas_do_range(tmp_path, mocker):
 
 
 @responses.activate
-def test_cjsg_baixar_sg_false_com_ementa_que_cita_resultados(tmp_path, mocker):
-    """Com ``baixar_sg=False`` (origem ``R``), a 1a página traz ementa curta com "resultados"."""
+def test_cjsg_so_do_colegio_recursal_com_ementa_que_cita_resultados(tmp_path, mocker):
+    """Com ``segundo_grau=False`` (origem ``R``), a 1a página traz ementa curta com "resultados"."""
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
@@ -94,14 +94,15 @@ def test_cjsg_baixar_sg_false_com_ementa_que_cita_resultados(tmp_path, mocker):
         body=load_sample_bytes("tjsp", "cjsg/post_initial.html"),
         status=200,
         content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(make_tjsp_cjsg_body("direito", baixar_sg=False), allow_blank=True)],
+        match=[corpo_form_exato_matcher(make_tjsp_cjsg_body("direito", origens=("R",)))],
     )
     add_get("tjsp", 1, "cjsg/ementa_com_resultados.html")
 
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg("direito", baixar_sg=False, paginas=1)
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjsg("direito", segundo_grau=False, paginas=1)
 
     assert set(df.columns) >= COLUNAS
     assert len(df) == 20
+    assert set(df["instancia"]) == {"turma_recursal"}
     assert df["ementa"].str.contains("RESULTADOS").any()
 
 
@@ -265,7 +266,7 @@ def test_cjsg_count_only_sums_across_chunks(tmp_path, mocker):
         body=load_sample_bytes("tjsp", "cjsg/post_initial.html"),
         status=200,
         content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(body_w1, allow_blank=True)],
+        match=[corpo_form_exato_matcher(body_w1)],
     )
     responses.add(
         responses.GET,
@@ -285,7 +286,7 @@ def test_cjsg_count_only_sums_across_chunks(tmp_path, mocker):
         body=load_sample_bytes("tjsp", "cjsg/post_initial.html"),
         status=200,
         content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(body_w2, allow_blank=True)],
+        match=[corpo_form_exato_matcher(body_w2)],
     )
     responses.add(
         responses.GET,

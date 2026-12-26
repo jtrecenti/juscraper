@@ -28,7 +28,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
 from ...core.tabelas import juntar_tabelas

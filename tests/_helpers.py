@@ -475,6 +475,26 @@ def urlencoded_body_subset_matcher(expected: Mapping[str, str | list[str]]):
     return matcher
 
 
+def corpo_form_exato_matcher(esperado: Mapping[str, str | list[str]]):
+    """Matcher do ``responses`` para o corpo urlencoded inteiro, com o campo repetido como lista.
+
+    O ``urlencoded_params_matcher`` guarda só o último valor do campo repetido,
+    como o ``dados.origensSelecionadas`` do eSAJ com as duas origens.
+    """
+    pares = sorted(
+        (nome, valor) for nome, valores in esperado.items()
+        for valor in ([valores] if isinstance(valores, str) else valores)
+    )
+
+    def matcher(request: PreparedRequest) -> tuple[bool, str]:
+        enviados = sorted(parse_qsl(corpo_enviado(request), keep_blank_values=True))
+        faltam = [par for par in pares if par not in enviados]
+        sobram = [par for par in enviados if par not in pares]
+        return enviados == pares, f"corpo diferente: faltam {faltam}, sobram {sobram}"
+
+    return matcher
+
+
 def corpo_form_parcial_matcher(esperado: Mapping[str, str]):
     """Matcher do ``responses`` que confere só alguns campos de um corpo de formulário.
 
@@ -767,6 +787,14 @@ def gravar_meta_da_retomada(pasta: Path, chave: str, valor: Any) -> None:
     """Grava ``valor`` em ``chave`` na tabela ``meta`` do banco da pasta, como uma versão anterior gravaria."""
     with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
         con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
+
+
+def gravar_instancia_como_a_0_7_0(pasta: Path, *, nome: str, valor: object) -> None:
+    """Troca, na busca gravada na pasta, ``segundo_grau`` e ``turmas_recursais`` pelo ``nome`` antigo."""
+    identidade = meta_da_retomada(pasta, "identidade")
+    assert nome not in identidade["busca"]
+    busca = {k: v for k, v in identidade["busca"].items() if k not in ("segundo_grau", "turmas_recursais")}
+    gravar_meta_da_retomada(pasta, "identidade", {**identidade, "busca": {**busca, nome: valor}})
 
 
 def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:

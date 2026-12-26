@@ -6,10 +6,9 @@ Ligados em :mod:`juscraper.aggregators.jusbr.client`: ``auth``, ``auth_govbr``,
 """
 from __future__ import annotations
 
-import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas import CnjInputBase, RetomadaMixin
+from ...schemas import CnjInputBase, RetomadaMixin, TabelaDeEntrada
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
@@ -43,7 +42,7 @@ class OutputCPOPGJusBR(BaseModel):
 class InputDownloadDocumentsJusBR(RetomadaMixin):
     """Filtros de :meth:`JusbrScraper.download_documents`."""
 
-    base_df: pd.DataFrame
+    base_df: TabelaDeEntrada
     max_docs_per_process: int | None = Field(default=None, ge=0)
     with_binary: bool = Field(
         default=False,

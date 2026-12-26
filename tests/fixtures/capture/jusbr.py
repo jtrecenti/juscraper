@@ -22,12 +22,10 @@ inexistente, e esse caminho e coberto por testes com ``status=404``.
 2. Campos textuais longos (``ementa``, ``descricao``, ``decisao``, ...) sao
    truncados em 80 chars + ``"..."``, e o texto dos documentos, em 2.000 e
    8.000 chars.
-
-Os dados pessoais saem no ``dump``, pelo helper comum
-(``tests/fixtures/capture/_pseudonimizar.py``, familia "PDPJ (API)"): os
-nomes das partes, representantes e signatarios viram ficticios tambem no
-texto dos documentos do mesmo processo (os arquivos de um processo vao num
-``lote_pseudonimizado``), e CPF, e-mail, endereco, telefone e OAB saem.
+3. Os campos de contato e de documento (``email``, ``telefone``, ``endereco``,
+   ``cpf``, ``nomeMae``, o ``numero`` de ``tipo`` CPF/CNPJ...) viram
+   ``"REDACTED"`` (o número, ``0``). Os nomes ficam; CPF, OAB e e-mail no texto
+   saem no ``dump``.
 
 Os samples gravados sao usados pelos contratos em ``tests/jusbr/`` via
 ``responses``. O script **nao roda no pytest** — e ferramenta de manutencao.
@@ -45,8 +43,7 @@ from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.download import tem_cabecalho_pdf
 
-from ._pseudonimizar import gravacao_conjunta, lote_pseudonimizado
-from ._util import dump, samples_dir_for
+from ._util import dump, gravacao_conjunta, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -67,19 +64,34 @@ _TRUNCATE_KEYS = {
     "conteudo",
 }
 _TRUNCATE_LEN = 80
+# Campos de contato e de documento da parte, que saem do sample (em minúsculas).
+_CAMPOS_PESSOAIS = frozenset({
+    "email", "telefone", "celular", "endereco", "logradouro", "bairro", "cep", "complemento", "rg", "passaporte",
+    "login", "cpf", "nomemae", "nomepai", "nomegenitora", "nomegenitor", "filiacao", "datanascimento", "oab",
+    "numerooab", "inscricaooab",
+})
 
 
 def _neutralizar(obj: Any, replacements: dict[str, str]) -> Any:
-    """Troca os CNJs reais pelos neutros e trunca os campos textuais longos, em todo o JSON."""
+    """Troca os CNJs reais pelos neutros, trunca os campos textuais longos e tira os pessoais, em todo o JSON."""
     if isinstance(obj, dict):
+        documento = str(obj.get("tipo", "")).upper() in {"CPF", "CNPJ"}
         return {
-            k: _truncar(k.lower(), _neutralizar(v, replacements)) for k, v in obj.items()
+            k: _redigir_campo(k.lower(), _truncar(k.lower(), _neutralizar(v, replacements)), documento=documento)
+            for k, v in obj.items()
         }
     if isinstance(obj, list):
         return [_neutralizar(item, replacements) for item in obj]
     if isinstance(obj, str):
         return _trocar_cnjs(obj, replacements)
     return obj
+
+
+def _redigir_campo(chave: str, valor: Any, *, documento: bool) -> Any:
+    """``"REDACTED"`` (ou ``0``, no número) no lugar do campo pessoal e do ``numero`` do CPF/CNPJ."""
+    if not (chave in _CAMPOS_PESSOAIS or (documento and chave == "numero")) or valor in (None, "") or valor is False:
+        return valor
+    return 0 if isinstance(valor, (int, float)) and not isinstance(valor, bool) else "REDACTED"
 
 
 def _truncar(chave: str, valor: Any) -> Any:
@@ -236,12 +248,10 @@ def _gravar_documentos(
     if text_blob is None or binary_blob is None:
         logger.warning("[jusbr] nao encontrou documento com ambos hrefs; pulando documents/")
     elif _looks_binary(binary_blob):
-        # A troca dos nomes so funciona em texto/HTML. Um PDF/binario opaco
-        # carregaria os nomes das partes sem troca possivel: escolha um
-        # documento HTML (ex.: acordao/despacho .html).
+        # O CNJ e o CPF so saem de texto/HTML: escolha um documento HTML (ex.: acordao/despacho .html).
         logger.warning(
             "[jusbr] binario do documento parece PDF/opaco — nao da para "
-            "trocar os nomes. Pulando documents/. Escolha um CNJ cujo primeiro "
+            "tirar o CNJ e o CPF. Pulando documents/. Escolha um CNJ cujo primeiro "
             "documento seja HTML."
         )
     else:
@@ -289,9 +299,7 @@ def main() -> None:
     repl_1 = _build_replacements(cnj_1, NEUTRAL_CNJ_1_DIGITS)
     list_data = _replace_numero_processo_in_list(_neutralizar(list_data, repl_1), NEUTRAL_CNJ_1_DIGITS)
     details_data = _replace_numero_processo_in_details(_neutralizar(details_data, repl_1), NEUTRAL_CNJ_1_DIGITS)
-    # Lista, detalhes e documentos citam as mesmas pessoas: os nomes dos detalhes
-    # valem tambem para o texto dos documentos.
-    with lote_pseudonimizado():
+    with gravacao_conjunta():
         _save_json(cpopg_dest / "typical_single.json", list_data)
         _save_json(cpopg_dest / "typical_single_details.json", details_data)
         _gravar_documentos(docs_dest, text_blob, binary_blob, repl_1)
@@ -310,15 +318,14 @@ def main() -> None:
             ("first", list1, det1, repl_1, NEUTRAL_CNJ_1_DIGITS),
             ("second", list2, det2, repl_2, NEUTRAL_CNJ_2_DIGITS),
         ):
-            with lote_pseudonimizado():
-                _save_json(
-                    cpopg_dest / f"list_two_{nome}.json",
-                    _replace_numero_processo_in_list(_neutralizar(lista, repl), neutro),
-                )
-                _save_json(
-                    cpopg_dest / f"list_two_{nome}_details.json",
-                    _replace_numero_processo_in_details(_neutralizar(detalhes, repl), neutro),
-                )
+            _save_json(
+                cpopg_dest / f"list_two_{nome}.json",
+                _replace_numero_processo_in_list(_neutralizar(lista, repl), neutro),
+            )
+            _save_json(
+                cpopg_dest / f"list_two_{nome}_details.json",
+                _replace_numero_processo_in_details(_neutralizar(detalhes, repl), neutro),
+            )
     logger.info("[jusbr] wrote cpopg/list_two_*.json (4 arquivos)")
 
     logger.info("[jusbr] ALL samples written under %s", cpopg_dest.parent)

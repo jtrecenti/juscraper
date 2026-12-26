@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...core.tabelas import tabela
 from ...utils.consulta_padrao import (

@@ -24,7 +24,6 @@ from juscraper.courts.tjpi.acordao import url_do_documento
 from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 
-from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
@@ -50,15 +49,10 @@ def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filena
 
 def capturar_documentos(session: requests.Session, dest) -> None:
     """Grava uma busca só de acórdãos e as páginas de :data:`DOCUMENTOS`, sem corte."""
-    # Uma das ementas cita uma ré só como "a corré Fulana", que o extrator não acha. "Sousa" é também de um relator.
-    with lote_pseudonimizado(
-        ignorar=("Sousa",),
-        partes_hash=("947754573e45e130095941960f3ad6a8da4c53d04825000408a856e510cdbdd2",),
-    ):
-        _capture(
-            session, dest, "usucapiao extraordinario", 1, "acordaos.html", tipo="Acórdão",
-            data_julgamento_inicio="2026-06-01", data_julgamento_fim="2026-06-30",
-        )
+    _capture(
+        session, dest, "usucapiao extraordinario", 1, "acordaos.html", tipo="Acórdão",
+        data_julgamento_inicio="2026-06-01", data_julgamento_fim="2026-06-30",
+    )
     for filename, (id_documento, status) in DOCUMENTOS.items():
         time.sleep(2)
         response = session.get(url_do_documento(id_documento), timeout=60)

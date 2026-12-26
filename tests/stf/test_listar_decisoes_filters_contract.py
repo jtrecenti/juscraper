@@ -36,7 +36,6 @@ def test_todos_os_filtros_chegam_ao_corpo(stf, mocker):
         pesquisa=PESQUISA,
         pagina=1,
         tamanho_pagina=100,
-        incluir_inteiro_teor=True,
         **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD},
     )
 
@@ -86,10 +85,10 @@ def test_intervalo_plurianual_preserva_os_limites(stf, mocker, metodo, eixo):
 
     resultado = getattr(stf, metodo)(PESQUISA, **filtros)
 
-    if metodo == "listar_decisoes":
-        assert len(resultado) == 2
+    if metodo == "contar_decisoes":
+        assert resultado == {"acordaos": 2, "decisoes": 0, "sumulas": 0, "informativos": 0}
     else:
-        assert resultado.loc[resultado.faceta == "total", "n"].item() == 2
+        assert len(resultado) == 2
     for corpo in fonte.payloads:
         assert {"range": {f"{eixo}_data": {"format": "ddMMyyyy", "from": "01012020", "lte": "01012022"}}} in (
             corpo["query"]["function_score"]["query"]["bool"]["filter"]

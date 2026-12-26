@@ -1,6 +1,8 @@
 """Lê os registros da pesquisa de jurisprudência do TJDFT."""
-import pandas as pd
 
+from __future__ import annotations
+
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, texto_em_linhas
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, coerce_iso_date_columns, tabela
 

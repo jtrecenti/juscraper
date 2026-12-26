@@ -14,6 +14,7 @@ from ._util import (
     CasoDeAcordao,
     PaginaNoLugarDoPdf,
     capture_acordao_samples,
+    capture_cjsg_duas_instancias,
     capture_cjsg_samples,
     capture_getarquivo_nao_pdf,
 )
@@ -48,6 +49,10 @@ def main() -> None:
         tribunal="tjac",
         base_url="https://esaj.tjac.jus.br/",
         monocratica_query="usucapiao rural familia",
+    )
+    capture_cjsg_duas_instancias(
+        "tjac", "https://esaj.tjac.jus.br/", "consumidor",
+        data_julgamento_inicio="10/03/2025", data_julgamento_fim="11/03/2025",
     )
     capture_acordao_samples("tjac", ACORDAO_CASOS)
     scraper = jus.scraper("tjac")
