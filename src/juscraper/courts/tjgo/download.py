@@ -214,17 +214,18 @@ def cjsg_download(
     # Com a pasta completa, nem o Chrome abre: o token só é gerado no primeiro pedido.
     completa = coleta_completa(retomada, inp.paginas_normalizadas, teto)
     busca = _BuscaNoProjudi(inp, request_fn, gerar_token)
-    paginas = [] if completa else _baixar(inp, busca, sleep_time, retomada, teto)
+    paginas = [] if completa else _baixar_paginas(inp, busca, sleep_time, retomada, teto)
     if inp.paginas_normalizadas is None:
         if retomada is None:
-            total, n_linhas = _extract_total(paginas[0]), sum(n_resultados(html) or 0 for html in paginas)
+            total, linhas = _extract_total(paginas[0]), [n_resultados(html) for html in paginas]
         else:
-            total, n_linhas = retomada.total(), sum(g.n_itens or 0 for g in retomada.gravadas().values())
-        _avisar_das_nao_listadas(total, n_linhas)
+            total, linhas = retomada.total(), [gravada.n_itens for gravada in retomada.gravadas().values()]
+        # O ``None``, da página que não é a da busca, já levantou em ``busca.pagina``.
+        _avisar_das_nao_listadas(total, sum(filter(None, linhas)))
     return paginas
 
 
-def _baixar(
+def _baixar_paginas(
     inp: InputCJSGTJGO, busca: _BuscaNoProjudi, sleep_time: float, retomada: Retomada | None, teto: int
 ) -> list[str]:
     """As páginas pedidas, até a do ``teto``; com ``retomada``, vão para a pasta, e a lista volta vazia."""
