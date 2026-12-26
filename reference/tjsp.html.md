@@ -747,8 +747,16 @@ nem apagado.
   Tabelas `basicos`, `partes`, `movimentacoes`,
   : `peticoes_diversas`, `audiencias`, `historico_classes`,
     `incidentes` e `delegacia`, ligadas a `basicos` por
-    `file_path`; o bloco que a página não tem sai como tabela
-    vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
+    `id_cnj`, o número pedido, e `cd_processo`, o código do
+    processo no eSAJ, que não muda entre chamadas; use as duas
+    colunas, porque a busca de dois números pedidos pode listar
+    o mesmo processo. `file_path` é o arquivo lido, que o
+    `cpopg` apaga ao terminar. O bloco que a página não tem sai
+    como tabela vazia, com as colunas. `basicos` tem uma linha por
+    processo que a busca do número lista, e ela pode listar
+    mais de um (o processo e um incidente, por exemplo): as
+    linhas têm o mesmo `id_cnj` e `cd_processo` diferentes,
+    e o `processo` é o número que cada página traz. Todo CNJ pedido, e só ele, aparece em
     `basicos`, com o número em `processo` (`None` na
     célula vazia) e `motivo_falha` `None` quando lido; o que
     falhou tem só `processo` e o motivo (`nao_encontrado`,
@@ -843,7 +851,10 @@ se lê sem aviso, que sai no download.
   Um DataFrame por tabela, nas chaves `basicos`, `partes`,
   : `movimentacoes`, `peticoes_diversas`, `audiencias`,
     `historico_classes`, `incidentes` e `delegacia`, como em
-    [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
+    [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg). `id_cnj` sai da pasta do arquivo, e
+    `cd_processo`, do nome que o download lhe deu: no arquivo
+    movido ou renomeado, os dois saem `None`, e `file_path`
+    liga as tabelas.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `path` é um diretório sem falha de download
         registrada e nenhum arquivo dele pode ser lido, ou quando
@@ -874,10 +885,18 @@ nem apagado.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
         processo gravado; `.resultado` traz a tabela da pasta.
 * **Retorna:**
-  Uma linha por processo pedido, e só por ele, com o número em
-  : `processo` (`None` na célula vazia) e o pedido em `id_cnj`
-    (o mesmo, salvo no incidente cujo cabeçalho não traz o
-    número), os dados do processo
+  *Uma linha por processo que a busca de cada número lista* –
+
+  a
+  : apelação e cada incidente dela (embargos de declaração,
+    agravo interno) saem em linhas próprias, com o mesmo
+    `id_cnj`, o número pedido. `cd_processo`, o código do
+    processo no eSAJ, distingue as linhas; antes de um `merge`
+    pelo número, escolha a linha de cada um, pela `classe`, por
+    exemplo. Todo número pedido aparece, e só ele. `processo` é
+    o número da página (`None` na célula vazia), igual ao
+    pedido salvo no incidente cujo cabeçalho não o traz e no
+    recurso de número próprio. Vêm ainda os dados do processo
     (`data` em `date` nas listas `movimentacoes` e
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg), em que
@@ -1162,9 +1181,12 @@ A pasta de `retomada` se lê sem aviso, que sai no download.
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
   subpasta `cposg` dela), ou a pasta de `retomada`.
 * **Retorna:**
-  Uma linha por processo, com `processo`, `id_cnj` (o número da
-  : pasta do arquivo, `None` no arquivo fora dela), os dados do
-    processo e `motivo_falha`.
+  Uma linha por arquivo, com `processo`, `id_cnj` (o número da
+  : pasta do arquivo, `None` no arquivo fora dela),
+    `cd_processo` (o código do nome do arquivo, `None` no
+    arquivo com outro nome e na pasta de `retomada` gravada
+    antes desta coluna), os dados do processo e
+    `motivo_falha`.
 * **Levanta:**
   * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a pasta não tem arquivo de processo nem falha
@@ -1361,7 +1383,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
+  - **item** = <function \_sem_celula_vazia at 0x7f7d0661c2c0>
   - **digitos** = (20,)
   - **na_lista** = False
 

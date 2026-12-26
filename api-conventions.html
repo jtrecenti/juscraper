@@ -3026,6 +3026,11 @@ falha de cada processo vai para o índice da pasta, e não para
 <code class="docutils literal notranslate"><span class="pre">delegacia</span></code>) são gravadas à parte para cada processo, e <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code> na
 pasta devolve todas elas. <code class="docutils literal notranslate"><span class="pre">ColetaParcialError.resultado</span></code> guarda só
 <code class="docutils literal notranslate"><span class="pre">basicos</span></code>, porque ele é sempre um DataFrame.</p></li>
+<li><p>A pasta gravada antes das colunas <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> e <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code> do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> as
+ganha na leitura. A do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> não guarda de onde tirar o código, e
+<code class="docutils literal notranslate"><span class="pre">cd_processo</span></code> sai vazio nos processos já gravados: para tê-lo, colete
+numa pasta nova. O <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> da <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> traz as linhas
+como foram gravadas, sem completar as colunas.</p></li>
 <li><p>O <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> do <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e do <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> é a pasta dos
 HTMLs, que a <code class="docutils literal notranslate"><span class="pre">retomada</span></code> substitui: com ela, ele levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
 antes de qualquer pedido, salvo no <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> com

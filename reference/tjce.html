@@ -809,8 +809,16 @@ mantém as tabelas dele, com aviso. Ver “Coleta retomável” em
 <dd class="field-odd"><p><dl class="simple">
 <dt>Tabelas <code class="docutils literal notranslate"><span class="pre">basicos</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code>, <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">peticoes_diversas</span></code>, <code class="docutils literal notranslate"><span class="pre">audiencias</span></code>, <code class="docutils literal notranslate"><span class="pre">historico_classes</span></code>,
 <code class="docutils literal notranslate"><span class="pre">incidentes</span></code> e <code class="docutils literal notranslate"><span class="pre">delegacia</span></code>, ligadas a <code class="docutils literal notranslate"><span class="pre">basicos</span></code> por
-<code class="docutils literal notranslate"><span class="pre">file_path</span></code>; o bloco que a página não tem sai como tabela
-vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
+<code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, o número pedido, e <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code>, o código do
+processo no eSAJ, que não muda entre chamadas; use as duas
+colunas, porque a busca de dois números pedidos pode listar
+o mesmo processo. <code class="docutils literal notranslate"><span class="pre">file_path</span></code> é o arquivo lido, que o
+<code class="docutils literal notranslate"><span class="pre">cpopg</span></code> apaga ao terminar. O bloco que a página não tem sai
+como tabela vazia, com as colunas. <code class="docutils literal notranslate"><span class="pre">basicos</span></code> tem uma linha por
+processo que a busca do número lista, e ela pode listar
+mais de um (o processo e um incidente, por exemplo): as
+linhas têm o mesmo <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> e <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code> diferentes,
+e o <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o número que cada página traz. Todo CNJ pedido, e só ele, aparece em
 <code class="docutils literal notranslate"><span class="pre">basicos</span></code>, com o número em <code class="docutils literal notranslate"><span class="pre">processo</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na
 célula vazia) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">None</span></code> quando lido; o que
 falhou tem só <code class="docutils literal notranslate"><span class="pre">processo</span></code> e o motivo (<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>,
@@ -925,7 +933,10 @@ se lê sem aviso, que sai no download.</p>
 <dd class="field-even"><p><dl class="simple">
 <dt>Um DataFrame por tabela, nas chaves <code class="docutils literal notranslate"><span class="pre">basicos</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>, <code class="docutils literal notranslate"><span class="pre">peticoes_diversas</span></code>, <code class="docutils literal notranslate"><span class="pre">audiencias</span></code>,
 <code class="docutils literal notranslate"><span class="pre">historico_classes</span></code>, <code class="docutils literal notranslate"><span class="pre">incidentes</span></code> e <code class="docutils literal notranslate"><span class="pre">delegacia</span></code>, como em
-<a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.cpopg" title="juscraper.courts.tjce.client.TJCEScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>.</p>
+<a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.cpopg" title="juscraper.courts.tjce.client.TJCEScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> sai da pasta do arquivo, e
+<code class="docutils literal notranslate"><span class="pre">cd_processo</span></code>, do nome que o download lhe deu: no arquivo
+movido ou renomeado, os dois saem <code class="docutils literal notranslate"><span class="pre">None</span></code>, e <code class="docutils literal notranslate"><span class="pre">file_path</span></code>
+liga as tabelas.</p>
 </dd>
 </dl>
 </p>
@@ -1289,7 +1300,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd9093d4b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f78afec0b80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1303,7 +1314,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd9093d4b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f78afec0b80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1347,7 +1358,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd9093d4b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f78afec0b80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1361,7 +1372,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd9093d4b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f78afec0b80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1409,7 +1420,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fd9093d7b00&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f78afec3b00&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

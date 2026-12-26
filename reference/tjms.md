@@ -515,8 +515,16 @@ nem apagado.
   Tabelas `basicos`, `partes`, `movimentacoes`,
   : `peticoes_diversas`, `audiencias`, `historico_classes`,
     `incidentes` e `delegacia`, ligadas a `basicos` por
-    `file_path`; o bloco que a página não tem sai como tabela
-    vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
+    `id_cnj`, o número pedido, e `cd_processo`, o código do
+    processo no eSAJ, que não muda entre chamadas; use as duas
+    colunas, porque a busca de dois números pedidos pode listar
+    o mesmo processo. `file_path` é o arquivo lido, que o
+    `cpopg` apaga ao terminar. O bloco que a página não tem sai
+    como tabela vazia, com as colunas. `basicos` tem uma linha por
+    processo que a busca do número lista, e ela pode listar
+    mais de um (o processo e um incidente, por exemplo): as
+    linhas têm o mesmo `id_cnj` e `cd_processo` diferentes,
+    e o `processo` é o número que cada página traz. Todo CNJ pedido, e só ele, aparece em
     `basicos`, com o número em `processo` (`None` na
     célula vazia) e `motivo_falha` `None` quando lido; o que
     falhou tem só `processo` e o motivo (`nao_encontrado`,
@@ -611,7 +619,10 @@ se lê sem aviso, que sai no download.
   Um DataFrame por tabela, nas chaves `basicos`, `partes`,
   : `movimentacoes`, `peticoes_diversas`, `audiencias`,
     `historico_classes`, `incidentes` e `delegacia`, como em
-    [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg).
+    [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg). `id_cnj` sai da pasta do arquivo, e
+    `cd_processo`, do nome que o download lhe deu: no arquivo
+    movido ou renomeado, os dois saem `None`, e `file_path`
+    liga as tabelas.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `path` é um diretório sem falha de download
         registrada e nenhum arquivo dele pode ser lido, ou quando
@@ -913,7 +924,7 @@ Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_gr
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
+  - **func** = <function \_ja_convertida at 0x7f7d0698c9a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -921,7 +932,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
+  - **func** = <function \_ja_convertida at 0x7f7d0698c9a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -949,7 +960,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
+  - **func** = <function \_ja_convertida at 0x7f7d0698c9a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -957,7 +968,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6de15989a0>
+  - **func** = <function \_ja_convertida at 0x7f7d0698c9a0>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -990,7 +1001,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f6de15f42c0>
+  - **item** = <function \_sem_celula_vazia at 0x7f7d0661c2c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -1035,7 +1046,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f6de15984a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f7d0698c4a0>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -1043,7 +1054,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f6de15984a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f7d0698c4a0>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -1051,7 +1062,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f6de15984a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f7d0698c4a0>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -1059,7 +1070,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f6de15984a0>
+  - **func** = <function \_coerce_id_filtro at 0x7f7d0698c4a0>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
