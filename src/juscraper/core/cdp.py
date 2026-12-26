@@ -34,6 +34,13 @@ _INTERVALO_CONSULTA_ALVOS = 0.05
 TIMEOUT_CONEXAO_CDP = 15.0
 # Prazo padrão de um comando CDP avulso.
 TIMEOUT_COMANDO_CDP = 30.0
+# Intervalo entre duas avaliações de :meth:`PaginaCDP.aguardar_condicao`, no Chrome local; não é pedido ao portal.
+_INTERVALO_ENTRE_AVALIACOES = 0.1
+# Trechos com que o Chrome diz que a página navegou no meio do ``Runtime.evaluate`` (medido no Chrome 159, 26/12/2026:
+# "Inspected target navigated or closed") ou que o contexto do JavaScript já não existe.
+_CONTEXTO_DESTRUIDO = (
+    "navigated or closed", "context was destroyed", "Cannot find context", "Cannot find default execution",
+)
 
 HandlerEventoCDP = Callable[[dict[str, Any]], None]
 
@@ -48,6 +55,7 @@ class ErroComandoCDP(ErroCDP):
     def __init__(self, metodo: str, mensagem: str, codigo: int | None = None) -> None:
         """Registra o método, a mensagem e o código de erro devolvidos pelo navegador."""
         self.metodo = metodo
+        self.mensagem = mensagem
         self.codigo = codigo
         detalhe = f" ({codigo})" if codigo is not None else ""
         super().__init__(f"Comando CDP {metodo} falhou{detalhe}: {mensagem}")
@@ -62,6 +70,18 @@ class ErroNavegacaoCDP(ErroCDP):
         super().__init__(f"Navegação falhou no navegador: {erro}")
 
 
+class ContextoDestruidoCDP(ErroComandoCDP):
+    """A página navegou durante a avaliação, e o JavaScript em curso se perdeu com o documento anterior."""
+
+
+class ErroJavaScriptCDP(ErroCDP):
+    """O JavaScript avaliado na página levantou um erro ou teve a promessa rejeitada."""
+
+
+class AbaQuebradaCDP(ErroCDP):
+    """O processo da página morreu (``Inspector.targetCrashed``), e a aba não responde mais."""
+
+
 class TimeoutCDP(ErroCDP):
     """Um comando ou evento CDP não terminou dentro do prazo."""
 
@@ -74,9 +94,14 @@ class PaginaCDP:
     """Conexão síncrona por CDP com uma aba do navegador (target ``/devtools/page/...``).
 
     Envia comandos (:meth:`enviar`), navega (:meth:`navegar`), observa eventos
-    (:meth:`on` e :meth:`aguardar`), acompanha a URL atual (:attr:`url`), lê
+    (:meth:`on` e :meth:`aguardar`), avalia JavaScript (:meth:`avaliar` e
+    :meth:`aguardar_condicao`), acompanha a URL atual (:attr:`url`), lê
     corpos de resposta (:meth:`corpo_da_resposta`) e detecta o fechamento da
     aba ou da janela (:attr:`fechada`).
+
+    Nada lê a conexão entre duas chamadas: quem a deixa parada por muito tempo
+    desliga antes os domínios que emitem eventos (``Page.disable``), que de
+    outro modo se acumulam no Chrome.
     """
 
     def __init__(self, conexao: ClientConnection, url_inicial: str = "") -> None:
@@ -86,13 +111,14 @@ class PaginaCDP:
         self._handlers: dict[str, list[HandlerEventoCDP]] = defaultdict(list)
         self._fila_eventos: deque[tuple[str, dict[str, Any]]] = deque()
         self._fechada = False
+        self._quebrada = False
         self._url = url_inicial
         self._frame_principal: str | None = None
 
     @classmethod
     @contextmanager
     def conectar(cls, ws_url: str, *, timeout: float = TIMEOUT_CONEXAO_CDP, url_inicial: str = "") -> Iterator[Self]:
-        """Abre a conexão WebSocket com ``ws_url`` (sem proxy e sem teto de tamanho de quadro)."""
+        """Abre a conexão WebSocket com ``ws_url`` (sem proxy, sem teto de tamanho de quadro e sem ping)."""
         with ExitStack() as pilha:
             try:
                 conexao = pilha.enter_context(
@@ -102,6 +128,10 @@ class PaginaCDP:
                         open_timeout=timeout,
                         close_timeout=2,
                         proxy=None,
+                        # O ping do ``websockets`` derruba a conexão que fica 20 s sem a resposta dele: caiu com o
+                        # Chrome suspenso por 60 s e com eventos acumulados na conexão ociosa (26/12/2026). O Chrome
+                        # é local: o fim dele fecha a conexão, e o que trava estoura o prazo do comando.
+                        ping_interval=None,
                     )
                 )
             except (WebSocketException, OSError) as exc:
@@ -161,6 +191,8 @@ class PaginaCDP:
             self._registrar_evento(msg)
             if self._fechada:
                 raise JanelaFechadaCDP("A aba foi desconectada durante o comando CDP.")
+            if msg.get("method") == "Inspector.targetCrashed":
+                raise AbaQuebradaCDP("O processo da página morreu no navegador.")
         raise TimeoutCDP(f"O comando CDP {metodo} não respondeu em {timeout:.1f}s.")
 
     def navegar(self, url: str, *, timeout: float = TIMEOUT_COMANDO_CDP) -> None:
@@ -184,6 +216,62 @@ class PaginaCDP:
         ):
             return
         self._esperar_dom_content_loaded(prazo, timeout)
+
+    def avaliar(self, funcao: str, *args: Any, timeout: float = TIMEOUT_COMANDO_CDP) -> object:
+        """Chama a função JavaScript ``funcao`` na página e devolve o que ela retorna.
+
+        A função assíncrona é esperada até ``timeout`` segundos. Os argumentos e
+        o retorno passam por JSON; ``undefined`` volta como ``None``. O domínio
+        ``Runtime`` não é ligado: ``Runtime.evaluate`` dispensa o
+        ``Runtime.enable``, que uma página consegue detectar.
+
+        Raises:
+            ErroJavaScriptCDP: A função levantou um erro ou a promessa foi rejeitada.
+            ContextoDestruidoCDP: A página navegou durante a avaliação.
+            ErroComandoCDP: O navegador recusou o comando por outro motivo.
+            TimeoutCDP: A função não terminou no prazo.
+            JanelaFechadaCDP: A aba ou a janela fechou.
+            AbaQuebradaCDP: O processo da página morreu.
+        """
+        if self._quebrada:
+            # O aviso pode ter chegado antes, em :meth:`aguardar`; a avaliação ficaria sem resposta até o prazo.
+            raise AbaQuebradaCDP("O processo da página morreu no navegador.")
+        argumentos = ", ".join(json.dumps(arg) for arg in args)
+        params = {"expression": f"({funcao})({argumentos})", "awaitPromise": True, "returnByValue": True}
+        try:
+            resposta = self.enviar("Runtime.evaluate", params, timeout=timeout)
+        except ErroComandoCDP as exc:
+            if any(trecho in exc.mensagem for trecho in _CONTEXTO_DESTRUIDO):
+                raise ContextoDestruidoCDP(exc.metodo, exc.mensagem, exc.codigo) from exc
+            raise
+        if "exceptionDetails" in resposta:
+            raise ErroJavaScriptCDP(_mensagem_do_javascript(resposta["exceptionDetails"]))
+        return resposta["result"].get("value")
+
+    def avaliar_apos_navegacao(self, funcao: str, *, timeout: float = TIMEOUT_COMANDO_CDP) -> object:
+        """Como :meth:`avaliar`, repetindo ``funcao`` no documento novo quando a página navega durante a avaliação."""
+        prazo = time.monotonic() + timeout
+        while (restante := prazo - time.monotonic()) > 0:
+            try:
+                return self.avaliar(funcao, timeout=restante)
+            except ContextoDestruidoCDP:
+                self.aguardar(_INTERVALO_ENTRE_AVALIACOES)
+        raise TimeoutCDP(f"A página não parou de navegar em {timeout:.1f}s.")
+
+    def aguardar_condicao(self, funcao: str, *, timeout: float = TIMEOUT_COMANDO_CDP) -> None:
+        """Espera a função JavaScript síncrona ``funcao`` devolver um valor verdadeiro, também através de navegações.
+
+        Raises:
+            TimeoutCDP: A condição não ficou verdadeira em ``timeout`` segundos.
+        """
+        # ``Boolean`` na página: um elemento do DOM, verdadeiro lá, chegaria aqui como ``{}``.
+        condicao = f"() => Boolean(({funcao})())"
+        prazo = time.monotonic() + timeout
+        while (restante := prazo - time.monotonic()) > 0:
+            if self.avaliar_apos_navegacao(condicao, timeout=restante):
+                return
+            self.aguardar(_INTERVALO_ENTRE_AVALIACOES)
+        raise TimeoutCDP(f"A página não ficou pronta em {timeout:.1f}s.")
 
     def corpo_da_resposta(self, request_id: str, *, timeout: float = 10.0) -> bytes:
         """Lê o corpo da resposta de ``request_id`` via ``Network.getResponseBody``."""
@@ -285,6 +373,9 @@ class PaginaCDP:
         if metodo == "Inspector.detached":
             self._fechada = True
             return
+        if metodo == "Inspector.targetCrashed":
+            self._quebrada = True
+            return
         if metodo == "Page.frameNavigated":
             self._atualizar_frame_navegado(params)
             return
@@ -295,6 +386,8 @@ class PaginaCDP:
         frame = params.get("frame")
         if not isinstance(frame, dict) or "parentId" in frame:
             return
+        # A página recarregada depois da quebra ganha um processo novo.
+        self._quebrada = False
         if isinstance(frame.get("id"), str):
             self._frame_principal = frame["id"]
         if isinstance(frame.get("url"), str):
@@ -306,6 +399,16 @@ class PaginaCDP:
             return
         if self._frame_principal is None or params.get("frameId") == self._frame_principal:
             self._url = url
+
+
+def _mensagem_do_javascript(detalhes: dict[str, Any]) -> str:
+    """O erro do JavaScript em uma linha: a do ``Error``, sem a pilha, ou o valor com que a promessa foi rejeitada."""
+    excecao = detalhes.get("exception") or {}
+    descricao = excecao.get("description")
+    if isinstance(descricao, str) and descricao:
+        return descricao.partition("\n")[0]
+    texto = str(detalhes.get("text", "erro de JavaScript"))
+    return f"{texto}: {excecao['value']}" if excecao.get("value") is not None else texto
 
 
 def _extrair_resultado(metodo: str, msg: dict[str, Any]) -> dict[str, Any]:

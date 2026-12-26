@@ -12,9 +12,10 @@ from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
+from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 from .acordao import LOTE_ACORDAOS, PERFIL_ACORDAO, conteudo_do_documento, id_da_linha, url_do_documento
-from .download import PERFIL_CJSG, cjsg_download_manager
+from .download import PERFIL_CJSG, RESULTS_PER_PAGE, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJSC, InputCJSGTJSC
 
@@ -32,13 +33,15 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     INPUT_CJSG = InputCJSGTJSC
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
     BASE_URL = "https://eprocwebcon.tjsc.jus.br"
 
     #: O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o ``HTTPScraper`` não
-    #: repete sozinho nessa queda (#440); o perfil liga a nova tentativa.
+    #: repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
+    #: 2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        PERFIL_CJSG: RequestPolicy(timeout=60, retry_on_connection_error=True),
+        PERFIL_CJSG: RequestPolicy(timeout=60, retry_on_timeout=True, retry_on_connection_error=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
 
@@ -50,9 +53,20 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJSC.
 
+        O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
+        entre um pedido e outro: uma página pode repetir uma decisão de outra e
+        deixar de fora uma terceira. A busca inteira (``paginas=None``) tira as
+        repetidas e, se faltam decisões para o total, pede as páginas de novo, até
+        completá-lo ou até quatro vezes. A busca de mais de 500 decisões é
+        dividida por data de julgamento, e só o período com falta se repete; as
+        decisões sem essa data, que o filtro ``data_julgamento_*`` não alcança,
+        vêm das últimas páginas da busca sem datas.
+        Com ``paginas``, a tabela sai como o portal a entrega; para achar as
+        repetidas, compare ``id_jurisprudencia``.
+
         Args:
             pesquisa: Termo de busca livre, procurado no campo de ``buscar_em``.
-            paginas: Páginas 1-based; ``None`` baixa todas.
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJSC) de :class:`InputCJSGTJSC`.
 
         Raises:
@@ -63,10 +77,15 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
             RuntimeError: O portal redireciona a busca (mudança de endereço).
             requests.ConnectionError: O portal derruba a conexão em todas as
                 tentativas do perfil ``"cjsg"`` (ajustável com ``politica=``).
+            requests.Timeout: O portal não responde em nenhuma delas.
+            ColetaParcialError: A coleta para depois de alguma página baixada;
+                ``resultado`` traz as que vieram.
 
         Avisos:
             ``UserWarning``: Registro sem número de processo (nem link nem texto
-            ``<numero>/TJSC``), que sai com ``processo`` vazio.
+            ``<numero>/TJSC``), que sai com ``processo`` vazio; ou a busca
+            inteira que, depois de repassar as páginas, ainda não soma o total; ou
+            a coleta dividida de mais de 100 pedidos, com a dica da ``retomada``.
 
         Returns:
             Uma linha por decisão. O item só com a ``decisao`` a repete em

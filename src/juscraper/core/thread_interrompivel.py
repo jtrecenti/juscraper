@@ -2,7 +2,7 @@
 
 Todo trabalho bloqueante que roda fora da thread de quem chama passa por
 :func:`rodar_em_thread_interrompivel` ou, quando o recurso fica preso à thread
-que o abriu (o Playwright síncrono), por :class:`ThreadDedicada`;
+que o abriu (o Chrome dos tokens de CAPTCHA), por :class:`ThreadDedicada`;
 ``tests/core/test_thread_interrompivel.py`` reprova ``threading.Thread`` e afins
 em ``src/`` fora deste módulo.
 """
@@ -105,9 +105,10 @@ def rodar_em_thread_interrompivel(
 class ThreadDedicada:
     """Uma thread só, que roda as funções de quem chama na ordem, para um recurso preso a ela.
 
-    O Playwright síncrono só aceita chamadas da thread que o abriu, e não roda
-    no loop do Jupyter. Com esta classe, ele vive numa thread daemon e quem chama
-    segue na sua, com o resto da coleta (pedidos HTTP, pasta de retomada).
+    O Chrome dos tokens de CAPTCHA fica aberto entre uma chamada e outra, e a
+    conexão com ele lê uma resposta por vez. Com esta classe, ele vive numa
+    thread daemon e quem chama segue na sua, com o resto da coleta (pedidos
+    HTTP, pasta de retomada).
 
     :meth:`rodar` espera cada função como :func:`rodar_em_thread_interrompivel`,
     sem perder o Ctrl-C. A thread nasce no primeiro :meth:`rodar`; sem ele, nada

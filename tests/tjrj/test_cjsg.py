@@ -200,6 +200,13 @@ def test_cjsg_filtro_orgao_codigo(tjrj: TJRJScraper, brutos_1_e_2: list):
 
 
 @pytest.mark.integration
+def test_cjsg_codigo_que_nao_existe_avisa(tjrj: TJRJScraper):
+    """O portal devolve zero, sem erro, para o código que não existe (26/12/2026)."""
+    with pytest.warns(UserWarning, match="orgao_codigo 999999 não está no combo"):
+        assert tjrj.cjsg(**BUSCA_2025, orgao_codigo="999999", paginas=1).empty
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize("busca", ["brutos_so_acordaos", "brutos_1_e_2", "brutos_das_duas_instancias"])
 def test_baixar_acordaos(tjrj: TJRJScraper, tmp_path, request, busca):
     """O PDF da primeira decisão (acórdão, monocrática e voto) chega inteiro: do ``%PDF-`` ao ``%%EOF``."""

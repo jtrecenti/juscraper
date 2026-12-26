@@ -518,7 +518,7 @@ class _Consulta:
         A página "muitos resultados" levanta ``ValueError``
         (:func:`~.parse.levantar_se_muitos_resultados`): a divisão não chega
         aqui com ela, e o laço comum não tem o que baixar. O dia acima do teto
-        não chega aqui (``lista_acima_do_teto=False``), e o índice não depende
+        não chega aqui (``acima_do_teto="nada"``), e o índice não depende
         da janela.
         """
         levantar_se_muitos_resultados(pagina.html)
@@ -542,7 +542,7 @@ def _baixar(
     """Baixa a busca pelo ponto de entrada comum (:func:`~juscraper.utils.divisao.baixar_com_teto`).
 
     O portal não lista nada acima de :data:`MAX_RESULTS`, só a contagem
-    (``lista_acima_do_teto=False``), e a busca ou janela que cabe pode vir
+    (``acima_do_teto="nada"``), e a busca ou janela que cabe pode vir
     categorizada, baixada lista a lista (``listas_da_janela``).
 
     Args:
@@ -571,7 +571,7 @@ def _baixar(
         sleep_time=sleep_time,
         data_do_item=data_de_julgamento,
         nome_dos_itens="acórdãos",
-        lista_acima_do_teto=False,
+        acima_do_teto="nada",
         listas_da_janela=consulta.listas_da_janela,
         recusas=(TJMGBuscaSemListaError, BuscaRecusadaError),
     )

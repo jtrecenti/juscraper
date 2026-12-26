@@ -50,10 +50,10 @@ class TestInputCJSGEsajPuro:
             paginas=range(1, 2),
             ementa="responsabilidade",
             numero_recurso="1000123-45.2023.8.26.0100",
-            classe="Apelação Cível",
-            assunto="Indenização por Dano Moral",
-            comarca="São Paulo",
-            orgao_julgador="1ª Câmara",
+            classe="417",
+            assunto="5885,6317",
+            comarca="100",
+            orgao_julgador="0-434",
             data_julgamento_inicio="01/01/2024",
             data_julgamento_fim="31/12/2024",
             data_publicacao_inicio="01/06/2024",
@@ -91,10 +91,10 @@ class TestInputCJSGTJSP:
             paginas=range(1, 3),
             ementa="responsabilidade",
             numero_recurso="1507541-25.2025.8.26.0425",
-            classe="Apelação Cível",
-            assunto="Indenização por Dano Moral",
-            comarca="São Paulo",
-            orgao_julgador="1ª Câmara",
+            classe="417",
+            assunto="5885,6317",
+            comarca="100",
+            orgao_julgador="0-434",
             data_julgamento_inicio="01/01/2024",
             data_julgamento_fim="31/12/2024",
             segundo_grau=False,
@@ -123,15 +123,15 @@ class TestInputCJPGEsaj:
         model = InputCJPGEsaj.model_validate({
             "pesquisa": "dano",
             "paginas": range(1, 2),
-            "classe": ["Ação Civil Pública"],
-            "assunto": ["Direito do Consumidor"],
-            "vara": ["1ª Vara Cível"],
+            "classe": ["65"],
+            "assunto": ["1156"],
+            "vara": ["1-1-1"],
             "id_processo": "1000123-45.2023.8.26.0100",
             "data_disponibilizacao_inicio": "01/01/2024",
             "data_disponibilizacao_fim": "31/12/2024",
         })
         # IdFiltro colapsa lista para CSV; refs #232.
-        assert model.classe == "Ação Civil Pública"
+        assert model.classe == "65"
         assert model.id_processo == "1000123-45.2023.8.26.0100"
 
     def test_defaults(self):

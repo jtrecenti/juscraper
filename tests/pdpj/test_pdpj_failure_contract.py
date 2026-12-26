@@ -99,7 +99,7 @@ def test_timeout_de_cada_perfil_chega_a_requisicao():
 # ``timeout=`` literal em qualquer um deles venceria o perfil e anularia o ajuste.
 _FETCHES = {
     "existe": ("listagem", f"/processos/{PROC}/existe", "true", lambda s: s.existe(PROC)),
-    "cpopg": ("listagem", f"/processos/{PROC}", "[]", lambda s: s.cpopg(PROC)),
+    "cpopg": ("listagem", f"/processos/{PROC}", "[{}]", lambda s: s.cpopg(PROC)),
     "documentos": ("listagem", f"/processos/{PROC}/documentos", "{}", lambda s: s.documentos(PROC)),
     "movimentos": ("listagem", f"/processos/{PROC}/movimentos", "{}", lambda s: s.movimentos(PROC)),
     "partes": ("listagem", f"/processos/{PROC}/partes", "{}", lambda s: s.partes(PROC)),
@@ -149,7 +149,7 @@ def test_5xx_passa_a_ser_retentado(status):
     responses.add(responses.GET, f"{BASE_URL}/processos/{PROC}/existe", body="true", status=200)
 
     assert _mk_scraper().existe(PROC) is True
-    assert len(responses.calls) == 2
+    assert urls_enviadas().count(f"{BASE_URL}/processos/{PROC}/existe") == 2
 
 
 @responses.activate
@@ -213,14 +213,14 @@ def test_404_vira_linha_nao_encontrado_e_o_outro_processo_segue(metodo):
     assert f"PdpjScraper.{metodo}: 1 consulta(s) de processo falharam" in mensagem
     assert f"processo {OUTRO_CNJ}: nao_encontrado" in mensagem
     assert (
-        f"processo {OUTRO_CNJ}: nao_encontrado. nao_encontrado: a API respondeu 404 no endpoint do processo, ou 500 "
-        "com 404 na pesquisa por numeroProcesso. As linhas"
+        f"processo {OUTRO_CNJ}: nao_encontrado. nao_encontrado: a API respondeu 404 ou lista vazia no endpoint do "
+        "processo, ou 500 com 404 na pesquisa por numeroProcesso. As linhas"
     ) in mensagem
 
 
 @responses.activate
 def test_404_no_cpopg_e_linha_de_falha_nao_encontrado():
-    """O 404 é ausência medida, mas sai na linha de falha, com o motivo; a lista vazia segue sem motivo."""
+    """O 404 e a lista vazia saem com o motivo; a lista vazia guarda o ``status_consulta`` dela."""
     _mock(f"/processos/{OUTRO}", status=404)
     _mock_sample(f"/processos/{PROC}", "cpopg/processo_nao_encontrado.json")
 
@@ -228,21 +228,8 @@ def test_404_no_cpopg_e_linha_de_falha_nao_encontrado():
         df = _mk_scraper().cpopg([OUTRO, PROC])
 
     assert df["status_consulta"].tolist() == [STATUS_CONSULTA_FALHA, "Nao encontrado"]
-    assert df["motivo_falha"].tolist() == ["nao_encontrado", None]
+    assert df["motivo_falha"].tolist() == ["nao_encontrado", "nao_encontrado"]
     assert df["detalhes"].tolist() == [None, None]
-
-
-@responses.activate
-def test_existe_lista_404_vira_linha_com_existe_none():
-    _mock(f"/processos/{OUTRO}/existe", status=404)
-    _mock(f"/processos/{PROC}/existe", body="true")
-
-    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: nao_encontrado"):
-        df = _mk_scraper().existe([OUTRO, PROC])
-
-    assert df.columns.tolist() == ["processo", "existe", "motivo_falha"]
-    assert df["existe"].tolist() == [None, True]
-    assert df["motivo_falha"].tolist() == ["nao_encontrado", None]
 
 
 @responses.activate
@@ -462,14 +449,6 @@ def test_existe_str_levanta_em_vez_de_false():
         _mk_scraper().existe(PROC)
 
     assert erro.value.status_code == 500
-
-
-@responses.activate
-def test_existe_str_404_levanta():
-    _mock(f"/processos/{PROC}/existe", status=404)
-
-    with pytest.raises(requests.HTTPError):
-        _mk_scraper().existe(PROC)
 
 
 @responses.activate

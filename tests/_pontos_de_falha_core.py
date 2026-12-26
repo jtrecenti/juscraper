@@ -437,6 +437,15 @@ def _baixar_dividindo_por_data(
 
 
 @sem_avisos
+def _baixar_o_resto(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """No portal que não corta a busca, a página 11, com os sem data, levanta ``exc`` depois de todas as janelas."""
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
+    portal = _Portal([*_um_por_dia(20), {"id": 20, "data": None}], teto=100)
+    busca = replace(_busca_que_falha_em(portal, (None, None, 11), exc), teto=8, acima_do_teto="tudo")
+    return sobe_ou(exc, lambda: baixar_dividindo_por_data(busca, None, None)) or LINHA
+
+
+@sem_avisos
 def _visitar_lista(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O dia único acima do alcance não se divide: a página 2 dele levanta ``exc``, com a 1 baixada."""
     monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
@@ -535,6 +544,7 @@ PONTOS: dict[str, Ponto] = {
     "utils/pagination/sequencia.py:baixar_em_sequencia": Ponto(esperado_na_sequencia, _baixar_em_sequencia),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),
     "utils/divisao/coleta.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
+    "utils/divisao/coleta.py:_Coleta.baixar_o_resto": Ponto(esperado_na_pagina, _baixar_o_resto),
     "utils/divisao/coleta.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
     "utils/divisao/entrada.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
     "utils/divisao/entrada.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),

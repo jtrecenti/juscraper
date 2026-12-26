@@ -9,10 +9,11 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjrs.exceptions import SemInteiroTeorDoEprocWarning
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
 from tests._helpers import load_sample
-from tests.tjrs._cjsg_contract import BASE, _add_page
+from tests.tjrs._cjsg_contract import BASE, _add_listas, _add_page
 
 
 @responses.activate
@@ -24,6 +25,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     ``test_cjsg_filters_integration.py``.
     """
     mocker.patch("time.sleep")
+    _add_listas()
     _add_page(
         "dano moral",
         1,
@@ -126,23 +128,92 @@ def test_cjsg_codigos_em_int_vao_ao_body_como_texto(mocker, metodo):
     assert len(responses.calls) == 1
 
 
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
+@responses.activate
+def test_cjsg_assunto_por_nome_levanta_antes_da_busca():
+    """O portal só dá a lista de assuntos por classe; com o nome, o Solr recusa a consulta."""
+    with pytest.raises(ValidationError, match="cod_assunto_cnj"):
+        jus.scraper("tjrs").cjsg("dano moral", paginas=1, assunto="Indenização por Dano Material")
+
+    assert not responses.calls
+
+
 @pytest.mark.parametrize(
-    ("filtro", "nome", "coluna"),
+    ("filtro", "nome", "codigo"),
     [
-        ("classe", "Recurso Inominado", "cod_classe_cnj"),
-        ("assunto", "Indenização por Dano Material", "cod_assunto_cnj"),
-        ("orgao_julgador", "Primeira Turma Recursal Cível", "cod_org_julg"),
-        ("relator", "José Ricardo de Bem Sanhudo", "cod_relator"),
+        ("classe", "agravo de instrumento", "202"),
+        ("orgao_julgador", "primeira turma recursal civel", "65"),
+        ("orgao_julgador", "Terceira Câmara Cível", "3"),
+        ("relator", "eduardo delgado", "510"),
+        ("tipo_processo", "apelacao civel", "Apelação Cível"),
     ],
 )
 @responses.activate
-def test_cjsg_filtro_por_nome_levanta_antes_da_busca(metodo, filtro, nome, coluna):
-    """O portal monta ``cod_*:<valor>``: com nome, o Solr recusava a consulta e a busca voltava vazia sem erro."""
-    with pytest.raises(ValidationError, match=coluna):
-        getattr(jus.scraper("tjrs"), metodo)("dano moral", paginas=1, **{filtro: nome})
+def test_cjsg_filtro_pelo_nome_vai_como_o_portal_o_espera(mocker, filtro, nome, codigo):
+    """O Solr filtra pelo código e, no tipo de processo, pelo texto exato: "apelacao civel" dava 0 (26/12/2026)."""
+    mocker.patch("time.sleep")
+    _add_listas()
+    _add_page("dano moral", 1, "cjsg/no_results.json", **{filtro: codigo})
 
-    assert not responses.calls
+    jus.scraper("tjrs").cjsg("dano moral", paginas=1, **{filtro: nome})
+
+    assert len(responses.calls) == (3 if filtro == "orgao_julgador" else 2)
+
+
+@pytest.mark.parametrize(
+    ("filtro", "nome", "mensagem"),
+    [
+        # Duas classes do CNJ com o mesmo nome: a cível e a criminal.
+        ("classe", "Apelação", "mais de uma opção.*198: Apelação.*417: Apelação"),
+        ("classe", "Recurso Inominado", "não está na lista do formulário.*o código, das colunas cod_"),
+        ("relator", "Eduardo Delgadu", "510: Eduardo Delgado"),
+    ],
+)
+@responses.activate
+def test_cjsg_nome_fora_da_lista_ou_repetido_levanta_antes_da_busca(mocker, filtro, nome, mensagem):
+    mocker.patch("time.sleep")
+    _add_listas()
+
+    with pytest.raises(ValueError, match=mensagem):
+        jus.scraper("tjrs").cjsg("dano moral", paginas=1, **{filtro: nome})
+
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_cjsg_tipo_de_processo_fora_da_lista_avisa_e_a_busca_segue(mocker):
+    """A lista não traz o "Conflito Negativo de Competência", que tem 91 decisões de "recurso" (26/12/2026)."""
+    mocker.patch("time.sleep")
+    _add_listas()
+    _add_page("dano moral", 1, "cjsg/no_results.json", tipo_processo="Conflito Negativo de Competência")
+
+    with pytest.warns(UserWarning, match="tipo_processo .* não está na lista do formulário"):
+        jus.scraper("tjrs").cjsg("dano moral", paginas=1, tipo_processo="Conflito Negativo de Competência")
+
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_cjsg_lista_e_lida_uma_vez_por_instancia_e_nao_na_retomada_completa(mocker, tmp_path):
+    mocker.patch("time.sleep")
+    _add_listas()
+    _add_page("dano moral", 1, "cjsg/no_results.json", relator="510")
+    tjrs = jus.scraper("tjrs")
+
+    tjrs.cjsg("dano moral", paginas=1, relator="Eduardo Delgado", retomada=tmp_path)
+    assert len(responses.calls) == 2
+    tjrs.cjsg("dano moral", paginas=1, relator="Eduardo Delgado")
+    assert len(responses.calls) == 3
+    jus.scraper("tjrs").cjsg("dano moral", paginas=1, relator="Eduardo Delgado", retomada=tmp_path)
+    assert len(responses.calls) == 3
+
+
+@responses.activate
+def test_cjsg_lista_sem_opcoes_levanta(mocker):
+    mocker.patch("time.sleep")
+    responses.add(responses.POST, BASE, json={"error": "x", "url": "y"})
+
+    with pytest.raises(PaginaInesperadaError, match="lista de relator do formulário"):
+        jus.scraper("tjrs").cjsg("dano moral", paginas=1, relator="Eduardo Delgado")
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])

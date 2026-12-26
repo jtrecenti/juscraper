@@ -1,11 +1,13 @@
 """Schemas do ``cjsg`` do TJRS."""
 from __future__ import annotations
 
+from numbers import Integral
 from typing import ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
-from ...common.texto import chave_de_comparacao
+from ...common.opcoes import PELO_NOME_DA_OPCAO
+from ...common.texto import chave_de_comparacao, e_codigo
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
@@ -18,14 +20,6 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import Instancia
-
-#: Coluna do ``cjsg`` com o código que cada filtro espera.
-_COLUNA_DO_CODIGO = {
-    "classe": "cod_classe_cnj",
-    "assunto": "cod_assunto_cnj",
-    "orgao_julgador": "cod_org_julg",
-    "relator": "cod_relator",
-}
 
 
 class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
@@ -43,43 +37,55 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
             "[Condutas dos sistemas](condutas-dos-sistemas.md)); ``None`` usa o padrão."
         ),
     )
-    #: Códigos do portal, não nomes: o backend monta ``cod_classe_cnj:<valor>``,
-    #: ``cod_assunto_cnj``, ``cod_org_julg`` e ``cod_relator``/``cod_redator``.
-    #: Com um nome, o Solr recusa a consulta e a busca volta vazia, sem erro.
+    # O portal filtra por código (``cod_classe_cnj:<valor>``). O download leva o nome da classe, do órgão e do relator
+    # ao código (``download.conferir_opcoes``); a do assunto o portal só dá por classe, com milhares de opções.
     classe: int | str | None = Field(
         default=None,
         description=(
-            "Código do portal, como na coluna ``cod_classe_cnj``; ``460`` é Recurso Inominado. Um nome levanta erro."
+            f"Código do portal, como na coluna ``cod_classe_cnj``, ou nome, {PELO_NOME_DA_OPCAO}. A lista do portal "
+            "não traz todas as classes: ``Recurso Inominado``, por exemplo, só vai pelo código, ``460``. O nome que "
+            "vale para mais de uma, como ``Apelação``, levanta erro com os códigos. O código não é conferido: com um "
+            "que não existe, a busca volta vazia."
         ),
     )
-    assunto: int | str | None = Field(default=None, description="Código do portal, como na coluna ``cod_assunto_cnj``.")
+    assunto: int | str | None = Field(
+        default=None,
+        description="Código do portal, como na coluna ``cod_assunto_cnj``. Um nome levanta erro; com um código que "
+        "não existe, a busca volta vazia.",
+    )
     orgao_julgador: int | str | None = Field(
-        default=None, description="Código do portal, como na coluna ``cod_org_julg``."
+        default=None,
+        description=f"Código do portal, como na coluna ``cod_org_julg``, ou nome, {PELO_NOME_DA_OPCAO}. O código não é "
+        "conferido: com um que não existe, a busca volta vazia.",
     )
     relator: int | str | None = Field(
         default=None,
-        description="Código do portal, como na coluna ``cod_relator``; casa com o relator ou com o redator do acórdão.",
+        description=f"Código do portal, como na coluna ``cod_relator``, ou nome, {PELO_NOME_DA_OPCAO}; casa com o "
+        "relator ou com o redator do acórdão. O código não é conferido: com um que não existe, a busca volta vazia.",
     )
-    tipo_processo: str | None = None
+    tipo_processo: str | None = Field(
+        default=None,
+        description=f"Nome, como na coluna ``tipo_processo``, {PELO_NOME_DA_OPCAO}. O que não está na lista do portal "
+        "vai como veio, com aviso, porque ela não traz todos.",
+    )
     secao: Literal["civel", "crime"] | None = Field(
         default=None, description="Caixa e acento não importam (``Cível`` vale); sem valor, as duas."
     )
 
     @field_validator("classe", "assunto", "orgao_julgador", "relator", mode="before")
     @classmethod
-    def _exigir_codigo(cls, valor: object, info: ValidationInfo) -> object:
-        # ``""`` é sem filtro; código em ``int`` ou string de dígitos vai como texto.
-        if isinstance(valor, int) and not isinstance(valor, bool):
-            return str(valor)
+    def _codigo_ou_nome(cls, valor: object, info: ValidationInfo) -> object:
+        # ``""`` é sem filtro; código em ``int`` ou string de dígitos vai como texto, e o nome, ao download.
+        if not isinstance(valor, bool) and isinstance(valor, Integral):  # ``numpy.int64`` de uma coluna também
+            return str(int(valor))
         if isinstance(valor, str):
             valor = valor.strip()
             if not valor:
                 return None
-            if not (valor.isascii() and valor.isdigit()):
-                coluna = _COLUNA_DO_CODIGO[info.field_name or ""]
+            if info.field_name == "assunto" and not e_codigo(valor):
                 raise ValueError(
-                    f"o TJRS filtra {info.field_name} pelo código numérico, não pelo nome "
-                    f"(recebido {valor!r}); o código está na coluna {coluna!r} do cjsg"
+                    "o TJRS filtra assunto pelo código numérico, não pelo nome "
+                    f"(recebido {valor!r}); o código está na coluna 'cod_assunto_cnj' do cjsg"
                 )
         return valor
 

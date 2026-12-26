@@ -95,8 +95,8 @@ _SO_TURMAS_RECURSAIS = {"segundo_grau": False, "turmas_recursais": True}
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
-    # O TJSC não tinha filtro de tipo até a #1332: vinham todos.
-    ("TJSC", "cjsg"): {"tipo_documento": None, **_AS_DUAS_INSTANCIAS},
+    # O TJSC não tinha filtro de tipo até a #1332: vinham todos, em páginas de 10.
+    ("TJSC", "cjsg"): {"tipo_documento": None, "tamanho_pagina": 10, **_AS_DUAS_INSTANCIAS},
     # O TRF3 buscava só no tribunal; as ``base`` das turmas recursais estão em :data:`CAMPOS_TROCADOS`.
     ("TRF3", "cjsg"): _SO_SEGUNDO_GRAU,
     # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`, e as páginas de 10.
@@ -122,8 +122,6 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJPR", "cjsg"): {"incluir_inteiro_teor": False, "buscar_em": "ementa"},
     # As outras buscas do TJMG, que só tinha a de acórdãos na 0.7.0.
     ("TJMG", "cjsg"): {"base": "acordaos", "modo_busca": "todas", "comarca": None},
-    # O JusBR baixava sempre o arquivo original de cada peça até a 0.7.0.
-    ("JusBR", "download_documents"): {"with_binary": True},
     # O texto dos acórdãos do STF, que entrou depois da 0.7.0 e vem por padrão.
     ("STF", "listar_decisoes"): {"incluir_inteiro_teor": False},
 }

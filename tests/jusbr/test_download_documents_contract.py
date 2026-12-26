@@ -3,8 +3,8 @@
 Fluxo real do ``download_documents`` (de ``aggregators/jusbr/client.py``):
 
 1. Para cada linha em ``base_df``: extrai ``numeroProcesso``, ``detalhes``.
-2. Caminha por ``detalhes['dadosBasicos']['documentos']`` (com fallbacks em
-   ``detalhes['documentos']`` e ``detalhes['tramitacaoAtual']['documentos']``).
+2. Junta os documentos de ``detalhes['dadosBasicos']``, de ``detalhes``, de
+   ``detalhes['tramitacaoAtual']`` e de cada item de ``detalhes['tramitacoes']``, sem repetir o uuid.
 3. Para cada documento, extrai UUID de ``hrefTexto`` e ``hrefBinario``
    independentes. Followup 3 da #141: documento so e pulado quando **os
    dois** UUIDs faltam; com qualquer um valido, baixa o que da:
@@ -21,9 +21,10 @@ Fluxo real do ``download_documents`` (de ``aggregators/jusbr/client.py``):
 Samples (``text_typical.txt`` / ``binary_typical.bin``) sao capturados via
 ``tests/fixtures/capture/jusbr.py``.
 """
+import json
+import re
 from typing import Any
 
-import numpy as np
 import pandas as pd
 import pytest
 import responses
@@ -373,75 +374,6 @@ def test_download_documents_limite_zero_nao_baixa_nem_pausa(mocker):
     sleep.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("metadata_location", "expected_id", "expected_uuid"),
-    [
-        ("dados_basicos", "dados-basicos", UUID_TEXT_1),
-        ("documentos", "documentos", UUID_TEXT_2),
-        ("tramitacao_ndarray", "tramitacao", UUID_BIN_1),
-        ("dados_basicos_invalido", "documentos", UUID_TEXT_2),
-        ("documentos_invalido", "tramitacao", UUID_BIN_1),
-        # ``dadosBasicos`` ausente não derruba a leitura dos outros caminhos.
-        ("sem_dados_basicos", "documentos", UUID_TEXT_2),
-        # Lista só com itens que não são objeto conta como vazia e passa ao próximo caminho.
-        ("dados_basicos_sem_objeto", "documentos", UUID_TEXT_2),
-    ],
-)
-@responses.activate(registry=OrderedRegistry)
-def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
-    mocker, metadata_location, expected_id, expected_uuid
-):
-    """O primeiro caminho não vazio vence; ``tramitacaoAtual`` aceita ndarray."""
-    mocker.patch("time.sleep")
-    scraper = raspador_autenticado()
-    doc_dados_basicos = _doc_meta(
-        href_texto=_href_texto(UUID_TEXT_1),
-        href_binario=None,
-        idDocumento="dados-basicos",
-    )
-    doc_documentos = _doc_meta(
-        href_texto=_href_texto(UUID_TEXT_2),
-        href_binario=None,
-        idDocumento="documentos",
-    )
-    doc_tramitacao = _doc_meta(
-        href_texto=_href_texto(UUID_BIN_1),
-        href_binario=None,
-        idDocumento="tramitacao",
-    )
-    detalhes: dict[str, Any] = {
-        "dadosBasicos": {"documentos": [doc_dados_basicos]},
-        "documentos": [doc_documentos],
-        "tramitacaoAtual": {"documentos": [doc_tramitacao]},
-    }
-    if metadata_location == "documentos":
-        detalhes["dadosBasicos"]["documentos"] = []
-    elif metadata_location == "tramitacao_ndarray":
-        detalhes["dadosBasicos"]["documentos"] = []
-        detalhes["documentos"] = []
-        detalhes["tramitacaoAtual"]["documentos"] = np.array([doc_tramitacao], dtype=object)
-    elif metadata_location == "dados_basicos_invalido":
-        detalhes["dadosBasicos"]["documentos"] = "container-malformado"
-    elif metadata_location == "documentos_invalido":
-        detalhes["dadosBasicos"]["documentos"] = []
-        detalhes["documentos"] = {"container": "malformado"}
-    elif metadata_location == "sem_dados_basicos":
-        del detalhes["dadosBasicos"]
-    elif metadata_location == "dados_basicos_sem_objeto":
-        detalhes["dadosBasicos"]["documentos"] = ["item-que-nao-e-objeto"]
-
-    responses.add(
-        responses.GET,
-        f"{TEXT_URL}/{CNJ_1}/documentos/{expected_uuid}/texto",
-        body=load_sample("jusbr", "documents/text_typical.txt"),
-        status=200,
-    )
-
-    df = scraper.download_documents(_base_df_with_details(detalhes), with_binary=True)
-
-    assert df["idDocumento"].tolist() == [expected_id]
-
-
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_downloads(mocker):
     """Metadata inválida ou sem UUID não consome limite nem conta como pedido para a pausa."""
@@ -496,6 +428,7 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
 
     assert list(df.columns) == [
         "processo",
+        "grau",
         "idDocumento",
         "idCodex",
         "sequencia",
@@ -579,7 +512,8 @@ def test_download_documents_linha_sem_numero_processo_e_pulada(mocker, vazio):
         status=200,
     )
 
-    df = scraper.download_documents(base_df)
+    with pytest.warns(UserWarning, match=f"1 linha.*puladas: processo {CNJ_1}: sem 'numeroProcesso' utilizável"):
+        df = scraper.download_documents(base_df)
 
     assert df["hrefTexto"].tolist() == [_href_texto(UUID_TEXT_1)]
 
@@ -607,3 +541,60 @@ def test_download_documents_rejeita_limite_negativo():
 
     with pytest.raises(ValidationError, match="max_docs_per_process"):
         scraper.download_documents(_base_df([]), max_docs_per_process=-1)
+
+
+@responses.activate
+def test_download_documents_avisa_das_linhas_puladas_com_o_motivo_do_cpopg():
+    """O processo que o ``cpopg`` não achou e a célula ``detalhes`` lida de CSV, em texto, saíam só no log (#1447)."""
+    ausente = {"processo": CNJ_1_FORMATADO, "numeroProcesso": None, "motivo_falha": "nao_encontrado"}
+    de_csv = {"numeroProcesso": CNJ_2, "detalhes": "{}"}
+
+    with pytest.warns(UserWarning, match="puladas") as avisos:
+        df = raspador_autenticado().download_documents(pd.DataFrame([ausente, de_csv]))
+
+    assert df.empty
+    assert [str(aviso.message) for aviso in avisos] == [(
+        "JusbrScraper.download_documents: 2 linha(s) de base_df sem documentos a baixar, puladas: "
+        f"processo {CNJ_1_FORMATADO}: nao_encontrado; processo {CNJ_2}: sem 'detalhes' utilizável."
+    )]
+    assert avisos[0].filename == __file__
+
+
+@responses.activate
+def test_download_documents_traz_todas_as_tramitacoes_do_sample():
+    """Os 7 documentos do 2º grau, a tramitação atual, e os 15 do 1º, que ficavam de fora (#1446)."""
+    responses.add(responses.GET, re.compile(rf"{re.escape(TEXT_URL)}/.*/texto"), body="texto")
+    detalhes = json.loads(load_sample("jusbr", "cpopg/typical_single_details.json"))[0]
+
+    df = raspador_autenticado().download_documents(_base_df_with_details(detalhes))
+
+    assert df["grau"].tolist() == ["G2"] * 7 + ["G1"] * 15
+    assert df["hrefTexto"].is_unique
+    # A peça sem ``arquivo`` sai na tabela e não gera pedido.
+    com_arquivo = [d for t in (detalhes["tramitacaoAtual"], *detalhes["tramitacoes"])
+                   for d in t["documentos"] if d.get("arquivo")]
+    assert len(responses.calls) == len(com_arquivo) < len(df)
+
+
+@responses.activate
+def test_download_documents_limite_soma_as_tramitacoes_a_partir_da_atual():
+    responses.add(responses.GET, re.compile(rf"{re.escape(TEXT_URL)}/.*/texto"), body="texto")
+    detalhes = json.loads(load_sample("jusbr", "cpopg/typical_single_details.json"))[0]
+    base = _base_df_with_details(detalhes)
+
+    df = raspador_autenticado().download_documents(base, max_docs_per_process=9)
+
+    assert df["grau"].tolist() == ["G2"] * 7 + ["G1"] * 2
+
+
+@responses.activate
+def test_download_documents_processo_em_duas_linhas_baixa_cada_documento_uma_vez():
+    """O ``cpopg`` com o número repetido dá duas linhas iguais, que pediam tudo duas vezes e ocupavam o limite."""
+    uuids = (UUID_TEXT_1, UUID_TEXT_4)
+    base = _base_df([_doc_meta(href_texto=_href_texto(uuid), href_binario=None) for uuid in uuids])
+    responses.add(responses.GET, re.compile(r".*/texto"), body="texto")
+
+    df = raspador_autenticado().download_documents(pd.concat([base, base]), max_docs_per_process=3)
+
+    assert len(df) == 2
+    assert len(responses.calls) == 2

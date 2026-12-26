@@ -23,6 +23,7 @@ import pytest
 import requests
 
 import juscraper as jus
+from juscraper.common.opcoes import CatalogosLidos
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -44,6 +45,8 @@ from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_tra
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
 from juscraper.courts.tjmg import decisoes as tjmg_decisoes
+from juscraper.courts.tjpb.download import avisar_de_id_fora_da_lista
+from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjpr import client as tjpr_client
 from juscraper.courts.tjrr import download as tjrr_download
 from juscraper.courts.tjrr.download import _BaixarPdfs, _Monocratica
@@ -361,6 +364,17 @@ def _leitura_do_cposg(exc: BaseException, request: pytest.FixtureRequest, monkey
     return subiu or (LINHA if lidos[0][1] else "sem falha")
 
 
+def _lista_de_ids_do_tjpb(
+    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """O ``GET`` da lista que confere o id levanta ``exc``: a busca segue com um aviso."""
+    inp = InputCJSGTJPB(pesquisa="dano moral", id_relator="18")
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        subiu = sobe_ou(exc, lambda: avisar_de_id_fora_da_lista(inp, levantar(exc), CatalogosLidos()))
+    return subiu or (LINHA if len(avisos) == 1 else "sem aviso")
+
+
 # ---------- eproc do TJSP (fonte="eproc" e "ambos") -------------------------
 
 
@@ -415,6 +429,7 @@ PONTOS: dict[str, Ponto] = {
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
     "courts/tjmg/decisoes.py:_baixar_ate_a_vazia": Ponto(esperado_na_pagina, _turmas_do_tjmg),
+    "courts/tjpb/download.py:avisar_de_id_fora_da_lista": Ponto(esperado_sem_encerramento, _lista_de_ids_do_tjpb),
     "courts/tjpr/client.py:TJPRScraper._completar_paginas": Ponto(esperado_na_pagina, _parse_do_tjpr),
     "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),

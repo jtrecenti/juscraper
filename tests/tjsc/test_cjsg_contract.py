@@ -64,7 +64,7 @@ def test_cjsg_paginas_none_descobre_via_html(mocker):
 
     The ``single_page`` sample contains "9 documentos encontrados", which
     the regex ``(\d+)\s*documentos?\s*encontrados?`` resolves to 1 page
-    (9 ≤ ``RESULTS_PER_PAGE``). Only one request must hit the wire.
+    (9 is less than a page). Only one request must hit the wire.
     """
     mocker.patch("time.sleep")
     _add_page("plano saude paciente doenca rara", 1, "cjsg/single_page.html")
@@ -92,6 +92,19 @@ def test_cjsg_retenta_conexao_derrubada_pelo_portal(mocker):
         SEARCH_URL,
         body=requests.ConnectionError(ConnectionResetError(54, "Connection reset by peer")),
     )
+    _add_page("plano saude paciente doenca rara", 1, "cjsg/single_page.html")
+
+    df = jus.scraper("tjsc").cjsg("plano saude paciente doenca rara", paginas=1)
+
+    assert len(df) > 0
+    assert len(responses.calls) == 2
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_retenta_a_busca_que_o_portal_deixa_sem_resposta(mocker):
+    """Em 26/12/2026, 2 de cerca de 50 buscas ficaram 60 segundos em silêncio; repetida, uma veio em 0,7 s."""
+    mocker.patch("time.sleep")
+    responses.add(responses.POST, SEARCH_URL, body=requests.ReadTimeout("Read timed out."))
     _add_page("plano saude paciente doenca rara", 1, "cjsg/single_page.html")
 
     df = jus.scraper("tjsc").cjsg("plano saude paciente doenca rara", paginas=1)

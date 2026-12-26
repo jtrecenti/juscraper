@@ -13,6 +13,7 @@ import pytest
 import responses
 from responses.matchers import query_param_matcher
 
+from juscraper.aggregators.jusbr.linhas import linha_cpopg
 from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
@@ -22,6 +23,7 @@ from tests.jusbr._retomada_contract import (
     CNJ_2,
     LIST_URL,
     TEXT_URL,
+    linha_base,
     raspador_jusbr,
     registrar_texto,
     tabela_base,
@@ -68,21 +70,33 @@ def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
 
 
 @responses.activate
-def test_pasta_com_o_binario_da_versao_anterior_so_segue_com_with_binary(tmp_path) -> None:
-    """A versão anterior baixava sempre o binário e não gravava a escolha: a pasta dela é a de ``with_binary=True``."""
+def test_mesmos_processos_com_outros_documentos_sao_recusados(tmp_path) -> None:
+    """O ``cpopg`` refeito com uma peça nova: seguir a pasta a deixaria de fora, como no PDPJ."""
+    jusbr = raspador_jusbr()
+    registrar_texto(CNJ_1, "uuid-1")
+    pasta = tmp_path / "docs"
+    jusbr.download_documents(pd.DataFrame([linha_base(CNJ_1, "uuid-1")]), retomada=pasta)
+
+    with pytest.raises(PastaRecusadaError, match="documentos"):
+        jusbr.download_documents(pd.DataFrame([linha_base(CNJ_1, "uuid-2")]), retomada=pasta)
+
+
+@pytest.mark.parametrize("with_binary", [False, True])
+@responses.activate
+def test_pasta_da_0_7_0_so_com_a_tramitacao_atual_e_recusada(tmp_path, with_binary) -> None:
+    """A 0.7.0 não gravava os documentos pedidos nem ``with_binary``: segui-la deixaria o 1º grau de fora (#1446)."""
     jusbr = raspador_jusbr()
     registrar_texto(CNJ_1, "uuid-1")
     registrar_texto(CNJ_2, "uuid-2")
     pasta = tmp_path / "docs"
     jusbr.download_documents(tabela_base(), retomada=pasta)
     identidade = meta_da_retomada(pasta, "identidade")
-    del identidade["busca"]["with_binary"]
+    del identidade["busca"]["with_binary"], identidade["busca"]["documentos"]
     gravar_meta_da_retomada(pasta, "identidade", identidade)
     responses.reset()
 
-    with pytest.raises(PastaRecusadaError, match="with_binary"):
-        jusbr.download_documents(tabela_base(), retomada=pasta)
-    assert len(jusbr.download_documents(tabela_base(), retomada=pasta, with_binary=True)) == 2
+    with pytest.raises(PastaRecusadaError, match="documentos"):
+        jusbr.download_documents(tabela_base(), retomada=pasta, with_binary=with_binary)
     assert not responses.calls
 
 
@@ -126,6 +140,24 @@ def test_falha_definitiva_so_sai_da_retomada_sem_falha_passageira_no_processo(
     assert df["texto"].tolist() == [None, "texto"]
 
 
+@responses.activate
+def test_limite_conta_os_documentos_ja_gravados_do_processo(tmp_path) -> None:
+    """O processo em linhas separadas não passa do limite quando a primeira parte dele já está na pasta."""
+    jusbr = raspador_jusbr()
+    base = pd.DataFrame([linha_base(CNJ_1, "uuid-1"), linha_base(CNJ_2, "uuid-2"), linha_base(CNJ_1, "uuid-3")])
+    registrar_texto(CNJ_1, "uuid-1")
+    registrar_texto(CNJ_2, "uuid-2", callback=levantar(KeyboardInterrupt()))
+    pasta = tmp_path / "docs"
+    with pytest.raises(KeyboardInterrupt):
+        jusbr.download_documents(base, max_docs_per_process=1, retomada=pasta)
+    responses.reset()
+    registrar_texto(CNJ_2, "uuid-2")
+
+    df = jusbr.download_documents(base, max_docs_per_process=1, retomada=pasta)
+
+    assert df["processo"].tolist() == [format_cnj(CNJ_1), format_cnj(CNJ_2)]
+
+
 def _registrar_listagem(conteudo: list[dict]) -> None:
     responses.add(
         responses.GET,
@@ -158,7 +190,7 @@ def test_cpopg_refeito_sem_o_processo_mantem_os_detalhes_gravados(tmp_path) -> N
     _registrar_listagem([])
     # O aviso da linha gravada com falha passageira sai de novo, com o da consulta refeita.
     with pytest.warns(UserWarning, match="retry_esgotado_503"), pytest.warns(
-        UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ_1}: não achado"
+        UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{CNJ_1}: nao_encontrado"
     ):
         mantida = jusbr.cpopg([CNJ_1], retomada=pasta)
     assert len(responses.calls) == 1
@@ -171,3 +203,21 @@ def test_cpopg_refeito_sem_o_processo_mantem_os_detalhes_gravados(tmp_path) -> N
     recuperada = jusbr.cpopg([CNJ_1], retomada=pasta)
     assert recuperada["motivo_falha"].isna().all()
     assert len(recuperada) == 2
+
+
+@responses.activate
+def test_processo_ausente_da_pasta_da_0_7_0_sai_nao_encontrado(tmp_path, mocker) -> None:
+    """A 0.7.0 gravava a ausência com ``motivo_falha`` ``None``; ela não é pedida de novo e sai com o motivo."""
+    responses.add(responses.GET, LIST_URL, status=404)
+    pasta = tmp_path / "cpopg"
+    antiga = linha_cpopg(CNJ_1, "Nao encontrado na lista inicial")
+    mocker.patch("juscraper.aggregators.jusbr.client.linha_nao_encontrada", return_value=antiga)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        raspador_jusbr().cpopg([CNJ_1], retomada=pasta)
+    responses.calls.reset()
+
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        df = raspador_jusbr().cpopg([CNJ_1], retomada=pasta)
+
+    assert df["motivo_falha"].tolist() == ["nao_encontrado"]
+    assert not responses.calls

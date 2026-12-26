@@ -1,4 +1,4 @@
-"""O Chrome dos tokens (:mod:`juscraper.core.token_no_navegador`), com um Playwright e um Chrome falsos.
+"""O Chrome dos tokens (:mod:`juscraper.core.token_no_navegador`), com um Chrome falso atrás de um servidor CDP local.
 
 O que vale para toda fonte: o Chrome abre no primeiro token e serve aos
 seguintes; a falha, o Ctrl-C, ``fechar()`` e a coleta do objeto o fecham, e
@@ -22,7 +22,7 @@ from juscraper.core.token_no_navegador import (
     TokenNoNavegadorMixin,
 )
 from tests._ast_do_pacote import achados_no_pacote, nome_chamado, nomes_do_modulo, nos_da_arvore
-from tests._chrome_falso import ErroDoPlaywrightFalso, montar_chrome
+from tests._chrome_falso import ErroNaPaginaFalsa, JanelaFechadaFalsa, montar_chrome
 
 CAPTCHA = CaptchaNaPagina(
     fonte="TJXX", captcha="CAPTCHA", uso="a busca do TJXX", parametro='jus.scraper("tjxx", navegador=...)',
@@ -40,11 +40,11 @@ class Raspador(TokenNoNavegadorMixin):
 
 
 @pytest.fixture
-def chrome(mocker, monkeypatch):
-    """Troca o Chrome e o Playwright por falsos; devolve uma função que monta a página."""
+def chrome(request, mocker):
+    """Troca o Chrome por um falso; devolve uma função que monta a página."""
 
     def montar(tokens, titulo="Portal"):
-        return montar_chrome(mocker, monkeypatch, tokens, titulo=titulo)
+        return montar_chrome(request, mocker, tokens, titulo=titulo)
 
     return montar
 
@@ -56,13 +56,30 @@ def test_o_chrome_abre_no_primeiro_token_e_serve_aos_seguintes(chrome):
     assert [gerador.token(), gerador.token(), gerador.token()] == ["a", "b", "c"]
     assert estado["abrir"].call_count == 1
     assert estado["page"].urls == [CAPTCHA.url]
-    # O Playwright roda todo numa thread só, fora da de quem chama.
+    # O Chrome é controlado de uma thread só, fora da de quem chama.
     assert estado["page"].threads == {"juscraper-tjxx-captcha"}
     assert not estado["processo"].encerrado
 
     gerador.fechar()
 
     assert estado["processo"].encerrado
+
+
+def test_a_conexao_fica_sem_eventos_entre_os_tokens_e_a_pagina_segue_visivel(chrome):
+    """Com ``Page`` ligado, os eventos da página ociosa derrubaram a conexão; ``Runtime.enable`` é detectável.
+
+    Sem a emulação de foco, a janela minimizada deixa a página ``hidden`` e freia os timers dela
+    (medido no Chrome 159 em 26/12/2026).
+    """
+    comandos = chrome(["a"])["page"].comandos
+
+    with ChromeDoCaptcha(CAPTCHA) as gerador:
+        gerador.token()
+
+    assert comandos == [
+        "Emulation.setFocusEmulationEnabled", "Page.enable", "Page.navigate", "Page.disable",
+        "Runtime.evaluate", "Runtime.evaluate", "Runtime.evaluate",
+    ]
 
 
 def test_sem_token_o_chrome_nem_abre(chrome):
@@ -76,12 +93,13 @@ def test_sem_token_o_chrome_nem_abre(chrome):
 @pytest.mark.parametrize(
     ("falha", "erro"),
     [
-        (ErroDoPlaywrightFalso("prazo esgotado"), TokenDoCaptchaError),
+        (ErroNaPaginaFalsa("prazo esgotado"), TokenDoCaptchaError),
+        (JanelaFechadaFalsa(), TokenDoCaptchaError),
         ("", TokenDoCaptchaError),
         (None, TokenDoCaptchaError),
         (KeyboardInterrupt(), KeyboardInterrupt),
     ],
-    ids=["desafio", "token_vazio", "token_nulo", "ctrl_c"],
+    ids=["desafio", "janela_fechada", "token_vazio", "token_nulo", "ctrl_c"],
 )
 def test_a_falha_fecha_o_chrome_e_o_token_seguinte_abre_outro(chrome, falha, erro):
     """O Chrome que falhou (desafio, janela fechada, Ctrl-C) não dá o token seguinte, que abre outro."""
@@ -99,7 +117,7 @@ def test_a_falha_fecha_o_chrome_e_o_token_seguinte_abre_outro(chrome, falha, err
 
 def test_o_chrome_que_morreu_entre_dois_tokens_e_trocado_no_mesmo_pedido(chrome):
     """A janela fechada entre duas chamadas não encerra a seguinte: o token sai de um Chrome novo."""
-    estado = chrome(["a", ErroDoPlaywrightFalso("Target closed"), "b"])
+    estado = chrome(["a", JanelaFechadaFalsa(), "b"])
     gerador = ChromeDoCaptcha(CAPTCHA)
 
     assert [gerador.token(), gerador.token()] == ["a", "b"]
@@ -108,7 +126,7 @@ def test_o_chrome_que_morreu_entre_dois_tokens_e_trocado_no_mesmo_pedido(chrome)
 
 
 def test_o_chrome_novo_que_tambem_falha_levanta_sem_abrir_um_terceiro(chrome):
-    estado = chrome(["a", ErroDoPlaywrightFalso("Target closed"), ErroDoPlaywrightFalso("prazo esgotado")])
+    estado = chrome(["a", JanelaFechadaFalsa(), ErroNaPaginaFalsa("prazo esgotado")])
     gerador = ChromeDoCaptcha(CAPTCHA)
     gerador.token()
 
@@ -128,7 +146,7 @@ def test_o_ctrl_c_no_chrome_reaproveitado_volta_sem_abrir_outro(chrome):
 
 
 def test_desafio_diz_o_que_fazer(chrome):
-    chrome([ErroDoPlaywrightFalso("prazo esgotado")])
+    chrome([ErroNaPaginaFalsa("prazo esgotado")])
     gerador = ChromeDoCaptcha(CAPTCHA)
 
     with pytest.raises(TokenDoCaptchaError, match="desafio") as erro:

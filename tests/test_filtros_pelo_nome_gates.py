@@ -53,8 +53,6 @@ PERMITIDOS: dict[tuple[str, str], str] = {
 
 #: Campos de lista sem texto solto: ``"Classe.campo" -> motivo``.
 SO_LISTA: dict[str, str] = {
-    "InputCJSGTJBA.orgaos": "ids do órgão, sem tipo (int ou str)",
-    "InputCJSGTJBA.classe": "ids da classe, sem tipo (int ou str)",
     "InputCJSGTJRO.tipo": "valores de domínio do índice, sem tipo",
     "InputCJSGTJRO.instancia": "valores de domínio do índice, sem tipo",
     "InputListarProcessosDataJud.assunto": "códigos TPU (int ou str)",

@@ -531,3 +531,8 @@ def clean_document_text(text: str | None) -> str | None:
         return None
     cleaned = normalizar_texto(text).replace("\u2028", "\n").replace("\u2029", "\n")
     return cleaned.strip() or None
+
+
+def e_codigo(valor: str) -> bool:
+    """Se ``valor`` é um código de portal, só de dígitos ASCII, e não um nome (``isdigit`` sozinho aceita ``"²"``)."""
+    return valor.isascii() and valor.isdigit()

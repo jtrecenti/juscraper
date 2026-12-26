@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 import responses
 from responses.matchers import urlencoded_params_matcher
 
+from juscraper.courts.tjrs.download import LISTAS
 from tests._helpers import load_sample
 
 BASE = "https://www.tjrs.jus.br/buscas/jurisprudencia/ajax.php"
@@ -86,3 +87,16 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
         content_type="application/json",
         match=[urlencoded_params_matcher(_form_payload(pesquisa, pagina, **kwargs), allow_blank=True)],
     )
+
+
+def _add_listas() -> None:
+    """As listas do formulário que levam o nome ao código, com as respostas gravadas do portal."""
+    for metodo, id_tribunal in dict.fromkeys(pedido for pedidos in LISTAS.values() for pedido in pedidos):
+        responses.add(
+            responses.POST, BASE, body=load_sample("tjrs", f"cjsg/lista_{metodo}_{id_tribunal}.json"),
+            match=[
+                urlencoded_params_matcher(
+                    {"action": "consultas_solr_ajax", "metodo": metodo, "id_tribunal": id_tribunal}
+                )
+            ],
+        )

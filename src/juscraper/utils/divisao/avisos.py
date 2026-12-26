@@ -38,21 +38,24 @@ SEM_A_DATA = " Para baixar só as páginas, sem a data de cada resultado, passe 
 def anunciar_divisao(busca: BuscaComTeto, total: int, dias: int) -> None:
     """Avisa, na primeira divisão, o total da busca e as requisições da coleta que começa.
 
-    A busca que cabe no alcance, dividida em dias (``busca.por_dia``), só avisa
-    acima de :data:`REQUISICOES_SEM_AVISO` requisições. ``dias`` é o tamanho
+    A busca que o portal não corta, dividida em dias (``busca.por_dia``) ou para
+    o repasse (``busca.acima_do_teto="tudo"``), só avisa acima de
+    :data:`REQUISICOES_SEM_AVISO` requisições. ``dias`` é o tamanho
     do intervalo dividido: com ``por_dia``, cada dia ou cada resultado, o que
     for menos, custa até um pedido além das páginas.
     """
     requisicoes = math.ceil(total / busca.por_pagina) + (min(total, dias) if busca.por_dia else 0)
-    if not busca.passa_do_alcance(total):
+    if not busca.corta(total):
+        como = (
+            f"um dia por vez, em até {requisicoes} requisições.{SEM_A_DATA}"
+            if busca.por_dia
+            else f"por períodos de {busca.rotulo}, em {requisicoes} requisições ou mais."
+        )
         if requisicoes > REQUISICOES_SEM_AVISO:
-            avisar(
-                f"{busca.tribunal}: a busca tem {total} resultados e será baixada um dia por vez, em até "
-                f"{requisicoes} requisições.{SEM_A_DATA}{_DICA_DA_RETOMADA}"
-            )
+            avisar(f"{busca.tribunal}: a busca tem {total} resultados e será baixada {como}{_DICA_DA_RETOMADA}")
         return
     quantas, sem_total = ("pelo menos", _SEM_TOTAL) if busca.contagem_parou(total) else ("cerca de", "")
-    if busca.lista_acima_do_teto:
+    if busca.acima_do_teto == "os_primeiros":
         teto = f"o portal só entrega os {busca.alcance} primeiros"
         sem_divisao = "Para baixar só até o teto, passe auto_chunk=False."
     else:
@@ -89,7 +92,7 @@ def aviso_dos_dias_cortados(busca: BuscaComTeto, cortes: list[DiaCortado]) -> st
         abertura = f"a contagem chega aos {busca.alcance} resultados que o portal entrega de uma busca"
         perda = f"Os demais {desses}, se houver, não foram baixados: a contagem parou no teto e não diz quantos são."
     else:
-        if busca.lista_acima_do_teto:
+        if busca.acima_do_teto == "os_primeiros":
             passam, entregues = f"dos {busca.alcance} primeiros que o portal entrega de uma busca", busca.alcance
             quais = f"Os demais {desses} não foram baixados"
         else:

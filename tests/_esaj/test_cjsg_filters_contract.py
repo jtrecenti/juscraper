@@ -25,9 +25,9 @@ PORTAIS = {sigla: base for sigla, base in BASES.items() if sigla != "tjsp"}  # o
 _ALL_FILTERS = {
     "ementa": "responsabilidade",
     "numero_recurso": "1000123-45.2023.8.26.0100",
-    "classe": "cls-value",
-    "assunto": "subj-value",
-    "orgao_julgador": "og-value",
+    "classe": "9001",
+    "assunto": "9002",
+    "orgao_julgador": "0-9003",
     "data_julgamento_inicio": "01/01/2024",
     "data_julgamento_fim": "31/03/2024",
     "data_publicacao_inicio": "01/02/2024",

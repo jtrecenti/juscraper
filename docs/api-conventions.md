@@ -241,8 +241,8 @@ números de processo a consultar, que têm regra própria:
 ### Filtros pelo nome da opção
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
-catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
+catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores`, os `orgaos` e a
+`classe` do TJBA, a classe, o órgão, o relator e o `tipo_processo` do TJRS, a classe do TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
@@ -264,12 +264,25 @@ da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos segu
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
   erro com essas opções.
-- A lista de opções que o portal publica à parte (os relatores do TJBA, as
+- A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
   listas do formulário do TJPE, o catálogo de filtros do TJPA) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
   ler lista nenhuma.
+
+O código ou id da opção vale no lugar do nome em `orgaos` e `classe` do TJBA e em `classe`, `orgao_julgador` e
+`relator` do TJRS. Outros filtros recebem só o id, e o nome neles levanta `ValidationError` antes da busca:
+
+| Filtro | Onde achar o id | Id que não existe |
+| --- | --- | --- |
+| eSAJ: `classe`, `assunto`, `relator`, `orgao_julgador`, `comarca`, `juiz_prolator` e `vara` | coluna `id` de `listar_classes()`, `listar_assuntos()` e das outras listas | zero decisões, sem erro |
+| TJPB: `id_classe`, `id_orgao_julgador` e `id_relator` | listas do portal, com o endereço na mensagem de erro e na [página de filtros](filtros.md) | aviso antes da busca, que segue |
+| TJRJ: `magistrado_codigo` e `orgao_codigo` | `value` da opção no combo do formulário de busca | aviso, quando a busca inteira vem vazia |
+| TJRS: `assunto` | coluna `cod_assunto_cnj` do `cjsg` | zero decisões, sem erro |
+
+No TJPB, no TJRJ e no TJRS, o id fora da lista não é recusado, porque as listas dos portais deixam de fora opções que
+têm decisões.
 
 No `cjpg` e no `cjsg` do TJSP com `fonte="eproc"`, os filtros pelo nome levam
 o sufixo `_eproc`: `assunto_eproc`, `classe_eproc`, `relator_eproc` e, no
@@ -948,7 +961,9 @@ formato antigos, e só as novas saem como acima. Colete numa pasta nova ou junte
 as colunas como acima. No `download_documents` do JusBR e do PDPJ, a pasta
 começada com a tabela de um `cpopg` ou de um `documentos` anterior é recusada
 (`PastaRecusadaError`) com a tabela coletada de novo, porque o número mudou:
-retome com a tabela salva antes ou comece numa pasta nova.
+no PDPJ, retome com a
+tabela salva antes ou comece numa pasta nova; no JusBR, a pasta da 0.7.0 é
+sempre recusada, e a coleta começa numa pasta nova.
 
 ### Classe, assunto e órgão julgador em `classe`, `assunto` e `orgao_julgador` (depois da 0.7.0)
 
@@ -1327,7 +1342,9 @@ O pip não falha com um extra que não existe mais: `pip install
 'juscraper[stf]'` instala o juscraper sem o Playwright, só com um aviso
 (`WARNING: juscraper 0.7.0 does not provide the extra 'stf'`). A primeira
 chamada que precisa do pacote levanta então `ExtraAusenteError`, com o extra
-a instalar (`pip install 'juscraper[navegador]'`).
+a instalar (`pip install 'juscraper[navegador]'`). Depois da 0.7.0, o
+`navegador` só serve ao STF e ao TJPE: o `auth_govbr()`, o `cjsg` do TSE e do
+TJGO e o `cpopg` do TJMS usam o Chrome já instalado no computador, sem extra.
 
 ### `JusbrScraper.auth_firefox()`: removido, use `auth_govbr()`
 
@@ -2800,6 +2817,11 @@ No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
 grau. O portal não diz qual dos casos é.
 
+No `cpopg` do JusBR, é o que a listagem responde com 404. No PDPJ, é o que a
+API diz não existir, menos no `existe`, em que a ausência é a resposta: a
+linha sai com `existe` `False` e sem motivo. O `download_documents` dos dois
+avisa quantas linhas da tabela do `cpopg` pulou por não terem o que baixar.
+
 No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha), e `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
@@ -3244,7 +3266,7 @@ Os padrões:
 | Máximo de tentativas | `3` (contando a primeira) | `max_retries=` por chamada |
 | Espera entre tentativas (backoff) | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s) | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
 | Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido | não configurável |
-| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS e TRF3 (os dois), JusBR e PDPJ (só tempo esgotado) e TJSC (só conexão) |
+| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
 | Prazo do pedido | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois |
 | `Retry-After` (segundos) | Respeitado quando presente, com teto de `max_retry_after` (300 s); `inf` e `nan` voltam à espera padrão | `max_retry_after` em `politica=`, nos raspadores com perfis HTTP |
 | `Retry-After` (data HTTP) | Ignorado: volta à espera padrão (#201) | não se aplica |

@@ -95,8 +95,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         Chrome da máquina numa janela com perfil temporário, só para gerar
         os tokens; a janela fica aberta para as chamadas seguintes e fecha
         com :meth:`close`, na saída do ``with`` ou no fim do processo. As
-        páginas vêm por pedidos HTTP comuns. Precisa do extra ``juscraper[navegador]`` e de um computador
-        com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
+        páginas vêm por pedidos HTTP comuns. Precisa do Chrome, do Chromium ou
+        do Edge instalado e de um computador com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
         a caixa "Confirme que é humano" na janela, a coleta para.
 
         O formulário filtra só pela data de publicação (``data_publicacao_*``);
@@ -104,13 +104,14 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
 
         O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
         todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
-        uma página sem nenhuma levanta ``PaginaInesperadaError``: colete o
-        período até 21/03/2021 e o que começa em 28/10/2022 em buscas
-        separadas. Fora dele, as páginas também trazem um pouco menos
-        decisões que o tamanho pedido, e a tabela fica menor que o total do
-        portal: na coleta completa (``paginas=None``), um
+        uma página sem nenhuma, antes da última, levanta
+        ``PaginaInesperadaError``: colete o período até 21/03/2021 e o que
+        começa em 28/10/2022 em buscas separadas. Fora dele, as páginas
+        também trazem um pouco menos decisões que o tamanho pedido, e a
+        tabela fica menor que o total do portal: na coleta completa (``paginas=None``), um
         :class:`~juscraper.courts.tjgo.exceptions.DecisoesNaoListadasWarning`
-        diz as linhas trazidas e o total.
+        diz as linhas trazidas e o total. Com ``paginas``, o aviso só sai
+        quando a última página da busca é pedida e vem sem nenhuma.
 
         O portal só entrega os 10.000 primeiros resultados de uma busca (200
         páginas de 50). A coleta completa para neles, com ``UserWarning``:
@@ -132,7 +133,6 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
             ValidationError: Filtro inválido, inclusive código que os seletores
                 do formulário não oferecem para a instância, ``id_area`` e
                 ``id_serventia_subtipo``, ou combinação deles que o formulário não monta.
-            ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
             TokenDoCaptchaError: O Chrome não deu o token (pediu o clique de
                 uma pessoa, a janela foi fechada, ou não há navegador
                 instalado); fica em :mod:`juscraper.core.token_no_navegador`.
@@ -140,9 +140,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 tentativas de uma página; fica em :mod:`juscraper.courts.tjgo.download`.
             PaginaInesperadaError: A página 1 traz resultados sem o total, uma
                 resposta não é a página da busca, ou uma página dentro do total
-                vem sem resultados ou repete outra. Com outra página pedida já
-                baixada, vem dentro do ``ColetaParcialError``. Com o aviso do
-                portal no lugar da busca, sai a subclasse ``BuscaRecusadaError``.
+                vem sem resultados (menos a última, que sai com o aviso) ou
+                repete outra. Com outra página pedida já baixada, vem dentro do
+                ``ColetaParcialError``. Com o aviso do portal no lugar da
+                busca, sai a subclasse ``BuscaRecusadaError``.
 
         Returns:
             Uma linha por decisão. ``processo`` sai no formato CNJ, também nas
@@ -170,8 +171,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         O raspador que fez a busca baixa sem token os arquivos que ela
         listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
         salva de outro dia, ou de outro raspador) pede um token do Cloudflare
-        Turnstile só para ele, como o :meth:`cjsg`: precisa do extra
-        ``juscraper[navegador]`` e de um computador com tela. O PDF que já
+        Turnstile só para ele, como o :meth:`cjsg`: precisa do Chrome
+        instalado e de um computador com tela. O PDF que já
         está no destino volta sem pedido.
 
         Args:
@@ -186,7 +187,6 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 gravado. ``ArquivoIndisponivelError``, a subclasse, quando ele
                 diz que o arquivo não está disponível ou está bloqueado, como
                 ao id que não conhece.
-            ExtraAusenteError: O arquivo pede token, e falta o Playwright.
             TokenDoCaptchaError: O arquivo pede token, e o Chrome não o deu.
             TurnstileRecusadoError: O Projudi recusou todos os tokens.
 
@@ -237,7 +237,6 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         Raises:
             pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
                 ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
-            ExtraAusenteError: Um arquivo pede token, e falta o Playwright.
             PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
 
         Returns:

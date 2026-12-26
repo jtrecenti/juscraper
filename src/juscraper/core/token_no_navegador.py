@@ -2,8 +2,8 @@
 
 Alguns portais exigem, a cada busca, o token de um CAPTCHA que entrega o
 token sem desafio a um Chrome aberto como processo comum
-(:mod:`juscraper.core.navegador`), com o Playwright ligado a ele só por CDP:
-o hCaptcha invisível do TSE, o reCAPTCHA v3 do ``cpopg`` do TJMS e o
+(:mod:`juscraper.core.navegador`) e controlado só pela porta de depuração
+(:mod:`juscraper.core.cdp`, sem o Playwright): o hCaptcha invisível do TSE, o reCAPTCHA v3 do ``cpopg`` do TJMS e o
 Cloudflare Turnstile da busca de jurisprudência do TJGO. O token
 gerado na página vale também para o pedido feito por ``requests``, de modo que
 o navegador serve só para gerar os tokens. Cada fonte diz, num
@@ -12,10 +12,9 @@ pedir o token; o resto é comum.
 
 O raspador guarda o Chrome (:class:`TokenNoNavegadorMixin`): abre no primeiro
 token, serve às chamadas seguintes e fecha com ``close()``, na saída do
-``with``, na coleta do raspador ou no fim do processo. O Playwright síncrono
-fica preso à thread que o abriu, e não roda dentro do loop do Jupyter: o
-Chrome vive numa :class:`~.thread_interrompivel.ThreadDedicada`, que só gera
-os tokens. Os pedidos ao portal e a pasta de retomada ficam na thread de quem
+``with``, na coleta do raspador ou no fim do processo. O Chrome vive numa
+:class:`~.thread_interrompivel.ThreadDedicada`, que só gera os tokens, para a
+espera por ele não segurar o Ctrl-C. Os pedidos ao portal e a pasta de retomada ficam na thread de quem
 chama. O Ctrl-C fecha o Chrome e devolve o controle; o token seguinte abre outro.
 
 Toda falha do Chrome que a matriz de falhas não manda propagar sai como
@@ -31,17 +30,14 @@ from collections.abc import Callable
 from contextlib import ExitStack, suppress
 from dataclasses import dataclass
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
+from typing import Any, ClassVar, NamedTuple, Self
 
-from .exceptions import BotChallengeBlockedError, ExtraAusenteError, importando_extra
+from .cdp import ErroCDP, PaginaCDP, pagina_cdp
+from .exceptions import BotChallengeBlockedError
 from .failures import falha_vira_linha
 from .intervalo import IntervaloEntrePedidos
-from .navegador import SessaoDoNavegador, contexto_por_cdp, localizar_navegador, primeira_pagina
+from .navegador import SessaoDoNavegador, localizar_navegador
 from .thread_interrompivel import ThreadDedicada
-
-if TYPE_CHECKING:  # pragma: no cover - so o verificador de tipos le este bloco
-    # Só para anotar: o Playwright é dependência opcional, importada em ``_Chrome._abrir``.
-    from playwright.sync_api import Page
 
 
 @dataclass(frozen=True)
@@ -56,7 +52,7 @@ class CaptchaNaPagina:
         parametro: Onde informar o executável (``'jus.scraper("tse", navegador=...)'``).
         url: Página do portal onde o CAPTCHA roda.
         pronto: Função JavaScript sem argumento, verdadeira quando a página
-            pode gerar o token; :meth:`Page.wait_for_function` a espera.
+            pode gerar o token; :meth:`~juscraper.core.cdp.PaginaCDP.aguardar_condicao` a espera.
         executar: Função JavaScript assíncrona que recebe o prazo em
             milissegundos e devolve o token, ou falha quando o prazo passa.
         preparar: Função JavaScript sem argumento, rodada uma vez depois de
@@ -88,6 +84,10 @@ class CaptchaNaPagina:
 # Tokens tentados numa busca que o portal recusa antes de desistir. Nas três fontes (o hCaptcha do TSE em
 # 22/12/2026, o reCAPTCHA do TJMS e o Turnstile do TJGO em 23/12/2026), a recusa passou no token seguinte.
 TOKENS_POR_RECUSA = 3
+
+# Segundos além de ``espera_pelo_token`` até desistir da página: quem estoura o prazo é o JavaScript dela, que diz o
+# motivo; a folga só vale para a página que travou.
+_FOLGA_DO_PRAZO = 5.0
 
 
 class TokenDoCaptchaError(BotChallengeBlockedError, RuntimeError):
@@ -165,7 +165,6 @@ class ChromeDoCaptcha:
         """Um token novo, a :attr:`CaptchaNaPagina.intervalo_entre_tokens` ou mais do anterior.
 
         Raises:
-            ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
             BotChallengeBlockedError: O bot manager do portal bloqueou o IP.
             TokenDoCaptchaError: O CAPTCHA não entregou o token no prazo, ou o
                 navegador está ausente ou não abriu.
@@ -279,17 +278,16 @@ class _Chrome:
         self._navegador = navegador
         self._sessao = SessaoDoNavegador()
         self._pilha = ExitStack()
-        self._page: Page | None = None
-        self._erro_do_playwright: type[Exception] = Exception
+        self._pagina: PaginaCDP | None = None
 
     def token(self) -> str:
         try:
-            if self._page is None:
-                self._page = self._abrir()
-            return self._gerar_token(self._page)
+            if self._pagina is None:
+                self._pagina = self._abrir()
+            return self._gerar_token(self._pagina)
         except Exception as exc:
-            # Pela matriz de falhas, o extra ausente (``ImportError``) propaga, e o bloqueio do portal já
-            # encerra o lote: sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
+            # Pela matriz de falhas, o erro de programação propaga, e o bloqueio do portal já encerra o
+            # lote: sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
             if not falha_vira_linha(exc):
                 raise
             raise TokenDoCaptchaError(self._captcha, str(exc)) from exc
@@ -301,41 +299,41 @@ class _Chrome:
     def fechar(self) -> None:
         self._pilha.close()
 
-    def _abrir(self) -> Page:
+    def _abrir(self) -> PaginaCDP:
         captcha = self._captcha
-        # Import tardio: o Playwright é dependência opcional, do extra ``navegador``.
-        with importando_extra(ExtraAusenteError("playwright", "navegador", uso=captcha.uso)):
-            from playwright import sync_api as playwright  # noqa: PLC0415 - extra [navegador]
-
-        self._erro_do_playwright = playwright.Error
         executavel = localizar_navegador(self._navegador, uso=captcha.uso, parametro=captcha.parametro)
         # O Chrome que não chega a dar a página fecha já: o próximo token abre outro, e não um segundo junto dele.
-        prefixo = f"juscraper-{captcha.fonte.lower()}-"
         with ExitStack() as pilha:
-            chrome = contexto_por_cdp(playwright, executavel, prefixo=prefixo, sessao=self._sessao)
-            contexto = pilha.enter_context(chrome)
-            page = primeira_pagina(contexto)
-            prazo = captcha.espera_pela_pagina * 1000
-            page.goto(captcha.url, wait_until="domcontentloaded", timeout=prazo)
+            pagina = pilha.enter_context(
+                pagina_cdp(executavel, prefixo=f"juscraper-{captcha.fonte.lower()}-", sessao=self._sessao)
+            )
+            # Sem isto, a janela minimizada ou coberta deixa a página ``hidden``, com os timers quase parados
+            # (medido no Chrome 159 em 26/12/2026), e o CAPTCHA esperaria por eles.
+            pagina.enviar("Emulation.setFocusEmulationEnabled", {"enabled": True})
+            pagina.enviar("Page.enable")
+            pagina.navegar(captcha.url, timeout=captcha.espera_pela_pagina)
+            # A conexão fica parada entre dois tokens: sem ``Page``, a página não lhe manda eventos.
+            pagina.enviar("Page.disable")
             if captcha.bloqueio is not None:
                 bot_manager, titulo = captcha.bloqueio
-                if page.title() == titulo:
+                if pagina.avaliar_apos_navegacao("() => document.title") == titulo:
                     raise BotChallengeBlockedError(captcha.fonte, captcha.url, bot_manager=bot_manager)
-            page.wait_for_function(captcha.pronto, timeout=prazo)
+            pagina.aguardar_condicao(captcha.pronto, timeout=captcha.espera_pela_pagina)
             if captcha.preparar is not None:
-                page.evaluate(captcha.preparar)
+                pagina.avaliar(captcha.preparar)
             self._pilha = pilha.pop_all()
-        return page
+        return pagina
 
-    def _gerar_token(self, page: Page) -> str:
+    def _gerar_token(self, pagina: PaginaCDP) -> str:
         captcha = self._captcha
+        prazo = captcha.espera_pelo_token
         try:
-            token = page.evaluate(captcha.executar, captcha.espera_pelo_token * 1000)
-        except self._erro_do_playwright as exc:
+            token = pagina.avaliar(captcha.executar, prazo * 1000, timeout=prazo + _FOLGA_DO_PRAZO)
+        except ErroCDP as exc:
             raise TokenDoCaptchaError(
                 captcha,
                 f"{exc}. Quando ele mostra um desafio na janela do navegador por mais de "
-                f"{captcha.espera_pelo_token:.0f} s, ou a janela é fechada, a coleta para: espere alguns minutos "
+                f"{prazo:.0f} s, ou a janela é fechada, a coleta para: espere alguns minutos "
                 "e tente de novo.",
             ) from exc
         if not isinstance(token, str) or not token:
