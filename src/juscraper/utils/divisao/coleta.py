@@ -139,8 +139,9 @@ def baixar_dividindo_por_data(
             página baixada.
     """
     fixado = _data(retomada.fixar_fim(fim or hoje().isoformat())) if retomada is not None else None
-    coleta = _Coleta(busca, retomada, fixado, IntervaloEntrePedidos.depois_de(primeira), inicio_aberto=inicio is None)
-    pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
+    pedida = (_data(inicio), _data(fim))
+    coleta = _Coleta(busca, retomada, fixado, IntervaloEntrePedidos.depois_de(primeira), pedida)
+    pendentes: list[IntervaloDeDatas] = [pedida]
     with coleta.avisando_dias_cortados():
         while pendentes:
             janela = pendentes.pop()
@@ -155,7 +156,7 @@ def baixar_dividindo_por_data(
                 elif coleta.dividiu:
                     coleta.levantar_parcial(janela, (pendentes[0] if pendentes else janela)[0], exc)
                 raise
-        coleta.baixar_o_resto((_data(inicio), _data(fim)))
+        coleta.baixar_o_resto()
     _avisar_diferenca(coleta)
     return coleta.baixadas
 
@@ -188,7 +189,7 @@ class _Coleta(Generic[_Pagina]):
     retomada: Retomada | None
     fim: date | None
     intervalo: IntervaloEntrePedidos
-    inicio_aberto: bool = False
+    pedida: IntervaloDeDatas
     baixadas: list[_Pagina] = field(default_factory=list)
     chaves: ChavesDaDivisao = field(default_factory=ChavesDaDivisao)
     dias_cortados: list[DiaCortado] = field(default_factory=list)
@@ -212,7 +213,7 @@ class _Coleta(Generic[_Pagina]):
         sem_data = (
             f" Os resultados sem essa data ou anteriores a {busca.piso} não estão nesse intervalo; com retomada=, a "
             "coleta também os traz."
-            if busca.acima_do_teto == "tudo" and self.inicio_aberto
+            if self._tem_resto
             else ""
         )
 
@@ -472,7 +473,8 @@ class _Coleta(Generic[_Pagina]):
             _conferir_datas(self.busca, janela, primeira)
         nome = "de uma lista" if self.retomada is None else f"da lista {lista.chave}"
         onde = f"{nome} da janela de {janela[0]} a {janela[1]}"
-        total = self.busca.exigir_total(self.busca.contar_resultados(primeira), onde)
+        da_busca = self.busca.exigir_total(self.busca.contar_resultados(primeira), onde)
+        total = max(0, da_busca - lista.paginas_antes * self.busca.por_pagina)
         self._atualizar_total(self._na_pasta(janela, lista.chave), onde, total)
         return primeira, total
 
@@ -512,7 +514,12 @@ class _Coleta(Generic[_Pagina]):
         ultima = max(1, n_pags) if parte is None else n_pags
         passadas.baixar([pagina for pagina in range(1, ultima + 1) if pagina not in gravadas], {1: primeira})
 
-    def baixar_o_resto(self, janela: IntervaloDeDatas) -> None:
+    @property
+    def _tem_resto(self) -> bool:
+        """Se a busca pode ter resultados que as janelas não alcançam, e o portal os lista (:meth:`baixar_o_resto`)."""
+        return self.busca.acima_do_teto == "tudo" and self.dividiu and self.pedida[0] is None
+
+    def baixar_o_resto(self) -> None:
         """As últimas páginas da busca, em que estão os resultados que as janelas não alcançam.
 
         São os sem a data do filtro e os de antes de ``busca.piso``: a lista vai do mais recente ao mais antigo, com
@@ -521,38 +528,37 @@ class _Coleta(Generic[_Pagina]):
         dividida, sem data inicial, com ``busca.acima_do_teto="tudo"``: nos outros portais, essas páginas ficam além
         do teto. Os resultados delas que as janelas já trouxeram saem.
         """
-        busca = self.busca
-        if busca.acima_do_teto != "tudo" or not self.dividiu or not self.inicio_aberto:
+        if not self._tem_resto:
             return
-        anteriores, vistas = self.soma_das_janelas // busca.por_pagina, len(self.chaves.anteriores)
-        ultima = busca.paginas_ao_alcance(self.total_da_busca)
+        busca, janela, vistas = self.busca, self.pedida, len(self.chaves.anteriores)
+        antes = self.soma_das_janelas // busca.por_pagina
         lista = Lista(
-            lambda pagina: busca.buscar(_iso(janela[0]), _iso(janela[1]), anteriores + pagina),
-            busca.tribunal, chave="resto", nome="o fim da busca, fora das janelas,",
+            lambda pagina: busca.buscar(_iso(janela[0]), _iso(janela[1]), antes + pagina),
+            busca.tribunal, chave="resto", nome="o fim da busca, fora das janelas,", paginas_antes=antes,
         )
-        parte = self._na_pasta(janela, lista.chave)
         try:
-            if (completa := self._completa(parte)) is not None:
+            if (completa := self._completa(self._na_pasta(janela, lista.chave))) is not None:
                 self.chaves.anteriores.update(completa[1] - SEM_IDENTIFICADOR)
             else:
-                primeira = self._pedir(lista.buscar, 1)
-                onde = f"da página {anteriores + 1} da busca em diante"
-                total = busca.exigir_total(busca.contar_resultados(primeira), onde) - anteriores * busca.por_pagina
-                self._atualizar_total(parte, onde, max(0, total))
-                self._baixar_lista(janela, lista, primeira, max(0, total))
+                self._baixar_lista(janela, lista, *self._abrir_lista(janela, lista))
                 self.chaves.fechar_janela()
         except Exception as exc:
-            parada = f"Parou no fim da busca, da página {anteriores + 1} à {ultima}, depois de todas as janelas."
-            if self.retomada is not None:
-                self.retomada.levantar_parcial(exc, lambda: busca.parse([]), parada)
-            texto = (
-                f"{busca.tribunal}: a coleta dividida por {busca.rotulo} falhou: {descrever_erro(exc)}. {parada} O "
-                "atributo .resultado do erro traz o que foi baixado. Para o que falta, repita a busca com "
-                f"paginas=range({anteriores + 1}, {ultima + 1}) e junte os resultados, retirando as linhas repetidas."
-            )
-            levantar_coleta_parcial(busca.parse, self.baixadas, exc, lambda: texto)
+            self._levantar_no_resto(antes + 1, exc)
             raise
         self.fora_das_janelas = len(self.chaves.anteriores) - vistas
+
+    def _levantar_no_resto(self, primeira: int, exc: Exception) -> None:
+        """O ``ColetaParcialError`` da falha ``exc`` nas últimas páginas da busca, da ``primeira`` em diante."""
+        busca, ultima = self.busca, self.busca.paginas_ao_alcance(self.total_da_busca)
+        parada = f"Parou no fim da busca, da página {primeira} à {ultima}, depois de todas as janelas."
+        if self.retomada is not None:
+            self.retomada.levantar_parcial(exc, lambda: busca.parse([]), parada)
+        texto = (
+            f"{busca.tribunal}: a coleta dividida por {busca.rotulo} falhou: {descrever_erro(exc)}. {parada} O "
+            "atributo .resultado do erro traz o que foi baixado. Para o que falta, repita a busca com "
+            f"paginas=range({primeira}, {ultima + 1}) e junte os resultados, retirando as linhas repetidas."
+        )
+        levantar_coleta_parcial(busca.parse, self.baixadas, exc, lambda: texto)
 
     def _repassa(self, total: int) -> bool:
         """Se a janela de ``total`` resultados é repassada (``busca.repassadas``, sem listas nem corte do portal)."""

@@ -25,8 +25,8 @@ RESULTS_PER_PAGE = 100
 # portal não corta a busca (a página 2.343 de "dano moral" veio, em 26/12/2026). Simulação de 26/12/2026, com as
 # decisões por ano desse termo e troca de ordem em 30% das viradas de página dentro de um dia (2 das 7 medidas entre 10
 # e 21/03/2025): as 234 mil saem com 11.700 pedidos sem dividir, 4.700 com janelas de até 500, 4.700 com 300 e 5.600
-# com 1.000. Entre 500 e 1.000 decisões espalhadas por décadas, dividir custa uns 4 pedidos a mais; em duas semanas ou
-# um mês, poupa de 4 a 15.
+# com 1.000. Entre 500 e 1.000 decisões espalhadas por décadas, dividir custa uns 4 pedidos a mais, ou de 8 a 13 se
+# todas são dos últimos anos e a busca não tem data inicial; em duas semanas ou um mês, com data, poupa de 4 a 15.
 LIMITE_DA_JANELA = 500
 # Início das janelas. As decisões de antes (uma dúzia por década, mais as gravadas em 01/01/1900) e as sem data de
 # julgamento, que nenhum filtro de data alcança (95 das 234.289 de "dano moral"; 340.772 das 3.966.815 de "direito" no

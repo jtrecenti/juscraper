@@ -7,16 +7,16 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
-from urllib.parse import parse_qs
 
 import pytest
 import responses
 
 import juscraper as jus
+from juscraper.common.datas import ler_data_br
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
-from tests._helpers import load_sample
+from tests._helpers import corpo_form_enviado, load_sample
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -24,10 +24,6 @@ POR_PAGINA = 10
 _SAMPLE = load_sample("tjsc", "cjsg/results_normal_page_01.html", encoding="latin-1")
 _INICIOS = [achado.start() for achado in re.finditer(r'<div\b[^>]*\bresultadoItem\b', _SAMPLE)]
 _TOPO, _DOCUMENTO = _SAMPLE[:_INICIOS[0]], _SAMPLE[_INICIOS[0]:_INICIOS[1]]
-
-
-def _data(texto: str) -> date | None:
-    return datetime.strptime(texto, "%d/%m/%Y").date() if texto else None  # noqa: DTZ007 - só a data importa
 
 
 class _Portal:
@@ -38,11 +34,11 @@ class _Portal:
         self.repete_em: tuple[str, str, int] | None = None
 
     def responder(self, request) -> tuple[int, dict, bytes]:
-        corpo = {campo: valor[0] for campo, valor in parse_qs(request.body).items()}
-        inicio, fim = corpo.get("dtDecisaoInicio", ""), corpo.get("dtDecisaoFim", "")
+        corpo = corpo_form_enviado(request)
+        inicio, fim = corpo["dtDecisaoInicio"], corpo["dtDecisaoFim"]
         pagina = int(corpo["hdnPaginaAtual"])
         self.pedidos.append((inicio, fim, pagina))
-        de, ate = _data(inicio) or date.min, _data(fim) or date.max
+        de, ate = ler_data_br(inicio) or date.min, ler_data_br(fim) or date.max
         achados = [
             numero for numero, dia in self.documentos
             if not (inicio or fim) or (dia is not None and de <= dia <= ate)
@@ -125,11 +121,11 @@ def test_sem_filtro_de_data_os_sem_julgamento_saem_do_fim_da_busca(tmp_path, com
 @responses.activate
 def test_a_data_de_publicacao_vai_em_todas_as_janelas():
     """A busca só com a data de publicação também se divide pelo julgamento, com o filtro mantido."""
-    corpos: list[dict] = []
+    corpos: list[dict[str, str]] = []
     portal = _Portal(_um_por_dia(600))
 
     def responder(request):
-        corpos.append(parse_qs(request.body))
+        corpos.append(corpo_form_enviado(request))
         return portal.responder(request)
 
     for url in (SEARCH_URL, AJAX_URL):
@@ -139,7 +135,7 @@ def test_a_data_de_publicacao_vai_em_todas_as_janelas():
         "dano moral", data_publicacao_inicio="2024-01-01", data_publicacao_fim="2025-12-31"
     )
 
-    assert len({corpo.get("dtDecisaoInicio", [""])[0] for corpo in corpos}) > 2
-    assert {(corpo["dtPublicacaoInicio"][0], corpo["dtPublicacaoFim"][0]) for corpo in corpos} == {
+    assert len({corpo["dtDecisaoInicio"] for corpo in corpos}) > 2
+    assert {(corpo["dtPublicacaoInicio"], corpo["dtPublicacaoFim"]) for corpo in corpos} == {
         ("01/01/2024", "31/12/2025")
     }

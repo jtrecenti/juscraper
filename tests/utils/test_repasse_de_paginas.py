@@ -65,13 +65,20 @@ def _na_pasta_repassando(portal: _Portal, pasta, repassadas: int = 4) -> pd.Data
     return _na_pasta(pasta, busca, baixar)
 
 
-class _PortalQueErraUmaVez(_Portal):
-    """A página 2 traz, só no primeiro pedido, um item da 1 no lugar de um dela."""
+class _PortalQueNaoCorta(_Portal):
+    """Lista a busca inteira, do mais recente ao mais antigo, com os sem data no fim, como o TJSC."""
+
+    def __init__(self, itens: list[dict]):
+        super().__init__(itens, teto=10_000)
+        self.erra_em: list[tuple[date, int]] = []  # o início da janela e a página que repete a anterior, uma vez cada
 
     def buscar(self, inicio, fim, pagina):
         resposta = super().buscar(inicio, fim, pagina)
-        if pagina == 2 and len(self.pedidos) == 2:
-            resposta["itens"][0] = self._na_janela((inicio, fim))[0]
+        chave = (date.fromisoformat(inicio) if inicio else date.min, pagina)
+        if chave in self.erra_em:
+            self.erra_em.remove(chave)
+            anterior = self._na_janela((inicio, fim))[(pagina - 1) * 2 - 1]
+            resposta["itens"][0] = anterior
         return {**resposta, "itens": [dict(item) for item in resposta["itens"]]}
 
 
@@ -288,7 +295,8 @@ def test_retomada_depois_de_passadas_ganhas_continua_as_que_faltam(tmp_path, mon
 
 def test_a_passada_extra_para_quando_o_total_se_completa():
     """A falta está na página 2 de 10: a passada extra a pede e não segue até a última."""
-    portal = _PortalQueErraUmaVez(_um_por_dia(20), teto=100)
+    portal = _PortalQueNaoCorta(_um_por_dia(20))
+    portal.erra_em = [(date.min, 2)]
 
     ids = _em_memoria(portal)
 
@@ -297,8 +305,10 @@ def test_a_passada_extra_para_quando_o_total_se_completa():
 
 
 def test_pasta_com_a_passada_extra_interrompida_pelo_total_esta_completa(tmp_path):
-    _na_pasta_repassando(_PortalQueErraUmaVez(_um_por_dia(20), teto=100), tmp_path)
-    portal = _Portal(_um_por_dia(20), teto=100)
+    portal = _PortalQueNaoCorta(_um_por_dia(20))
+    portal.erra_em = [(date.min, 2)]
+    _na_pasta_repassando(portal, tmp_path)
+    portal.pedidos = []
 
     df = _na_pasta_repassando(portal, tmp_path)
 
@@ -306,32 +316,15 @@ def test_pasta_com_a_passada_extra_interrompida_pelo_total_esta_completa(tmp_pat
     _sem_repeticao_e_completo(df["id"].tolist(), 20)
 
 
-class _PortalQueNaoCorta(_Portal):
-    """Lista a busca inteira, do mais recente ao mais antigo, com os sem data no fim, como o TJSC."""
-
-    def __init__(self, itens: list[dict]):
-        super().__init__(itens, teto=10_000)
-        self.erra_em: list[tuple[date, int]] = []  # o início da janela e a página que repete a anterior, uma vez cada
-
-    def buscar(self, inicio, fim, pagina):
-        resposta = super().buscar(inicio, fim, pagina)
-        chave = (date.fromisoformat(inicio) if inicio else date.min, pagina)
-        if chave in self.erra_em:
-            self.erra_em.remove(chave)
-            anterior = self._na_janela((inicio, fim))[(pagina - 1) * 2 - 1]
-            resposta["itens"][0] = anterior
-        return {**resposta, "itens": [dict(item) for item in resposta["itens"]]}
-
-
 def _busca_que_nao_corta(portal: _PortalQueNaoCorta):
     return replace(_busca_repassando(portal), teto=8, acima_do_teto="tudo")
 
 
-def _dividida(portal: _PortalQueNaoCorta, *, pasta=None, paginas=None) -> list[int]:
+def _dividida(portal: _PortalQueNaoCorta, *, pasta=None) -> list[int]:
     busca = _busca_que_nao_corta(portal)
 
     def baixar(retomada=None):
-        return baixar_com_teto(busca, paginas, None, None, OpcoesDaColeta(auto_chunk=True, retomada=retomada))
+        return baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True, retomada=retomada))
 
     if pasta is not None:
         return _na_pasta(pasta, busca, baixar)["id"].tolist()

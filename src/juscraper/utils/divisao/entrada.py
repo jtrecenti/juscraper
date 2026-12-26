@@ -110,7 +110,7 @@ def baixar_com_teto(
         primeira = _abrir_busca(busca, buscar, laco.intervalo, retomada, dividir=dividir)
     total = busca.contar_resultados(primeira)
     if dividir and total is not None and _divide(busca, total, (inicio, fim), retomada):
-        return _iniciar_divisao(busca, inicio, fim, primeira, retomada)
+        return _iniciar_divisao(busca, (inicio, fim), primeira, total, retomada)
     listas = laco.ler_listas(primeira)  # a recusa do portal precede o erro de contagem ausente
     if listas is None:
         return laco.baixar_lista(buscar, primeira, retomada)
@@ -156,16 +156,17 @@ def _abrir_busca(
 
 
 def _iniciar_divisao(
-    busca: BuscaComTeto[_Pagina], inicio: str | None, fim: str | None, primeira: _Pagina, retomada: Retomada | None,
+    busca: BuscaComTeto[_Pagina], janela: tuple[str | None, str | None], primeira: _Pagina, total: int,
+    retomada: Retomada | None,
 ) -> list[_Pagina]:
     if retomada is not None and (n_paginas := retomada.descartar(incluir_subpartes=True)):
-        mudou = "passou do teto" if busca.corta(busca.contar_resultados(primeira) or 0) else "mudou de total"
+        mudou = "passou do teto" if busca.corta(total) else "mudou de total"
         avisar(
             f"{busca.tribunal}: a busca {mudou} desde a sessão que começou a pasta {retomada.pasta}, que a "
             f"baixava sem divisão. As {n_paginas} página(s) gravadas saem do resultado, e a busca é baixada de "
             "novo, dividida por data."
         )
-    return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
+    return baixar_dividindo_por_data(busca, *janela, primeira=primeira, retomada=retomada)
 
 
 def _laco_ja_completo(retomada: Retomada, busca: BuscaComTeto, paginas: Paginas | None) -> bool:

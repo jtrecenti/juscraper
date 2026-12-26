@@ -27,7 +27,8 @@ class Lista(Generic[_Pagina]):
 
     ``nome`` é o da :class:`ListaDoIndice`, ou a posição dela no índice, e ``seguintes``, o das listas que
     não foram pedidas. A ``unica`` da busca ou da janela tem o texto do laço comum (``mensagem_de_coleta_parcial``);
-    a janela que já é a lista não tem chave nem nome.
+    a janela que já é a lista não tem chave nem nome. ``paginas_antes`` são as que ficam de fora da lista que
+    começa no meio de uma busca, cujo total conta também os resultados delas.
     """
 
     buscar: Callable[[int], _Pagina]
@@ -36,6 +37,7 @@ class Lista(Generic[_Pagina]):
     nome: str = ""
     seguintes: list[str] = field(default_factory=list)
     unica: bool = True
+    paginas_antes: int = 0
 
     def mensagem(self, falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
         """O texto da falha na página ``falhou`` de uma lista entre várias; ``faltando=None`` é a lista inteira.
