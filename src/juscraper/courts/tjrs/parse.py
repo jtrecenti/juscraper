@@ -121,6 +121,11 @@ _COLUNAS = [
     'cod_recurso', 'tipo_documento', 'dthr_criacao', '_version_',
 ]
 
+#: Coluna -> campo do Solr, nas que saem com outro nome. As demais têm o nome do campo, menos as que o parse monta.
+_CAMPO_DO_SOLR = {
+    'relator': 'nome_relator', 'classe': 'nome_classe_cnj', 'assunto': 'nome_assunto_cnj', 'ementa': 'ementa_completa',
+}
+
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Uma linha por decisão das respostas JSON da busca.
@@ -146,45 +151,13 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 f"https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo={numero}"
                 if doc.get('numero_processo') else None
             )
-            resultado = {
+            resultados.append({
+                **{coluna: clean_value(doc.get(_CAMPO_DO_SOLR.get(coluna, coluna))) for coluna in _COLUNAS},
                 'processo': processo,
                 'numero_themis': numero_themis,
-                'relator': clean_value(doc.get('nome_relator')),
-                'orgao_julgador': clean_value(doc.get('orgao_julgador')),
-                'data_julgamento': clean_value(doc.get('data_julgamento')),
-                'data_publicacao': clean_value(doc.get('data_publicacao')),
-                'classe': clean_value(doc.get('nome_classe_cnj')),
-                'assunto': clean_value(doc.get('nome_assunto_cnj')),
-                'nome_tribunal': clean_value(doc.get('nome_tribunal')),
-                'tipo_processo': clean_value(doc.get('tipo_processo')),
                 'url': url,
-                'ementa': clean_value(doc.get('ementa_completa')),
                 'inteiro_teor': _inteiro_teor(documento),
-                'documento_text': documento,
-                'documento_tiff': clean_value(doc.get('documento_tiff')),
-                'ementa_text': clean_value(doc.get('ementa_text')),
-                'mes_ano_publicacao': clean_value(doc.get('mes_ano_publicacao')),
-                'origem': clean_value(doc.get('origem')),
-                'secao': clean_value(doc.get('secao')),
-                'ano_julgamento': clean_value(doc.get('ano_julgamento')),
-                'nome_relator': clean_value(doc.get('nome_relator')),
-                'nome_redator': clean_value(doc.get('nome_redator')),
-                'ind_segredo_justica': clean_value(doc.get('ind_segredo_justica')),
-                'ementa_referencia': clean_value(doc.get('ementa_referencia')),
-                'cod_ementa': clean_value(doc.get('cod_ementa')),
-                'cod_classe_cnj': clean_value(doc.get('cod_classe_cnj')),
-                'cod_org_julg': clean_value(doc.get('cod_org_julg')),
-                'cod_redator': clean_value(doc.get('cod_redator')),
-                'cod_tipo_documento': clean_value(doc.get('cod_tipo_documento')),
-                'cod_tribunal': clean_value(doc.get('cod_tribunal')),
-                'cod_assunto_cnj': clean_value(doc.get('cod_assunto_cnj')),
-                'cod_relator': clean_value(doc.get('cod_relator')),
-                'cod_recurso': clean_value(doc.get('cod_recurso')),
-                'tipo_documento': clean_value(doc.get('tipo_documento')),
-                'dthr_criacao': clean_value(doc.get('dthr_criacao')),
-                '_version_': clean_value(doc.get('_version_')),
-            }
-            resultados.append(resultado)
+            })
     df = pd.DataFrame(resultados, columns=_COLUNAS)
     # O portal manda só os 20 dígitos; ``processo`` sai no formato CNJ, como nos outros tribunais.
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
