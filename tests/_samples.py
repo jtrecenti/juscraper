@@ -26,17 +26,8 @@ GZ = ".gz"
 LIMIAR = 16 * 1024
 """Tamanho, em bytes, a partir do qual o sample é comprimido.
 
-Os menores somam 1,7 MB em 425 arquivos e continuam legíveis no diff.
+Os menores pesam pouco e continuam legíveis no diff.
 """
-
-SEM_GZIP = frozenset({
-    "tjmt/samples/cjsg/results_normal_page_01.json",
-    "tjrj/samples/cjsg/xhr_single_page.json",
-    "tjrn/samples/cjsg/decisoes_acordao.json",
-    "tjro/samples/cjsg/inteiro_teor_completo.json",
-    "tse/samples/cjsg/single_page.json",
-})
-"""Samples grandes que ficam sem gzip: ``tests/test_campo_de_texto_cru.py`` os lê com ``Path.read_text``."""
 
 
 def _comprimido(caminho: Path) -> Path:
@@ -110,7 +101,7 @@ def comprimir_grandes(raiz: Path = TESTS) -> list[Path]:
             continue
         comprimido = _comprimido(caminho)
         conteudo = caminho.read_bytes()
-        if len(conteudo) >= LIMIAR and caminho.relative_to(raiz).as_posix() not in SEM_GZIP:
+        if len(conteudo) >= LIMIAR:
             # Sem o horário no cabeçalho, comprimir de novo o mesmo conteúdo dá os mesmos bytes.
             comprimido.write_bytes(gzip.compress(conteudo, 9, mtime=0))
             caminho.unlink()

@@ -8,7 +8,6 @@ import pytest
 
 from tests._samples import (
     LIMIAR,
-    SEM_GZIP,
     TESTS,
     abrir,
     arquivo_do_sample,
@@ -18,7 +17,6 @@ from tests._samples import (
     ler_sample_texto,
     samples_em,
 )
-from tests._tooling import exigir_sem_sobra
 
 GRANDE = b"<p>a\xe7\xe3o</p>\r\n" * LIMIAR
 
@@ -36,11 +34,6 @@ def pasta(tmp_path: Path) -> Path:
 
 def test_nenhum_sample_gravado_duas_vezes() -> None:
     assert gravados_duas_vezes() == [], "captura nova ao lado da antiga: rode python -m tests._samples"
-
-
-def test_excecoes_sem_gzip_ainda_valem() -> None:
-    grandes = {nome for nome in SEM_GZIP if (TESTS / nome).is_file() and (TESTS / nome).stat().st_size >= LIMIAR}
-    exigir_sem_sobra("SEM_GZIP", SEM_GZIP, grandes)
 
 
 def test_so_o_grande_e_comprimido_e_os_bytes_voltam_iguais(pasta: Path) -> None:
@@ -90,5 +83,4 @@ def test_parser_de_arquivo_recebe_um_arquivo_comum_com_o_mesmo_nome() -> None:
     aberto = arquivo_do_sample(logico)
     assert aberto.name == logico.name
     assert aberto.read_bytes() == ler_sample(logico)
-    comum = TESTS / next(iter(SEM_GZIP))
-    assert arquivo_do_sample(comum) == comum
+    assert arquivo_do_sample(comprimido) == comprimido
