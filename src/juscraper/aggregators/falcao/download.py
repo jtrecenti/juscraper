@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 import requests
 
-from ...common.opcoes import Opcao, Opcoes
+from ...common.opcoes import Opcoes
 from ...core.corpo_json import corpo_json_objeto
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
@@ -183,14 +183,16 @@ def _contagem_dos_itens(itens: Iterable[Mapping[str, Any]]) -> int:
     return sum(item["quantidade"] for item in itens)
 
 
-def _com_o_nome_sem_o_zero(orgaos: Opcoes[str]) -> Opcoes[str]:
-    """Os órgãos, com os que começam por zero também sob o nome sem ele.
+def _com_o_apelido_sem_o_zero(orgaos: Opcoes[str]) -> Opcoes[str]:
+    """Os órgãos, com o nome sem o zero à esquerda como apelido do que o tem.
 
-    O TRT3 numera as nove primeiras turmas com zero à esquerda (``"05ª Turma"``), e os outros tribunais, sem ele:
+    O TRT3 numera as nove primeiras turmas com zero (``"05ª Turma"``), e os outros tribunais, sem ele:
     ``"5ª Turma"`` passa a levar as duas grafias, e ``"05ª Turma"``, só a do TRT3.
     """
-    sem_o_zero = [Opcao(orgao.nome.lstrip("0"), orgao.valor) for orgao in orgaos.opcoes if orgao.nome.startswith("0")]
-    return replace(orgaos, opcoes=[*orgaos.opcoes, *sem_o_zero])
+    return replace(orgaos, opcoes=[
+        replace(orgao, apelidos=(orgao.nome.lstrip("0"),)) if orgao.nome.startswith("0") else orgao
+        for orgao in orgaos.opcoes
+    ])
 
 
 def ler_listas(dados: Mapping[str, Any], colecao: str) -> dict[str, Opcoes[str]]:
@@ -215,7 +217,7 @@ def ler_listas(dados: Mapping[str, Any], colecao: str) -> dict[str, Opcoes[str]]
             completa=0 < total <= _contagem_dos_itens(itens) and not cortada,
         )
         if filtro == "orgao_julgador":
-            return _com_o_nome_sem_o_zero(opcoes)
+            return _com_o_apelido_sem_o_zero(opcoes)
         return replace(opcoes, dica=f"{opcoes.dica} {dica_da_classe}") if filtro == "classe" else opcoes
 
     return {filtro: _opcoes(filtro) for filtro in LISTAS}
