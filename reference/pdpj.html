@@ -1176,6 +1176,28 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.pdpj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputAuthGovbrPdpj</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrBase</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">PdpjScraper.auth_govbr()</span></code>; campos em <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrBase</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.timeout">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">timeout</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">300.0</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.timeout" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>gt</strong> = 0</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.salvar">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">salvar</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.salvar" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.navegador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">navegador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.navegador" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
 </dd></dl>
 
 <dl class="py class pydantic_model">
@@ -1192,7 +1214,7 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f86fbd7f4c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fea7f23fb00&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1200,22 +1222,10 @@ renovações também são gravadas. Default <code class="docutils literal notran
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputCnjPdpj.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputCnjPdpj.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputCnjPdpj.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputCnjPdpj.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
 </dd></dl>
@@ -1257,30 +1267,170 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f86fbd7c4a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fea7f23d1c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_processo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_processo" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_processo_sintetico">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo_sintetico</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_processo_sintetico" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id" title="Link para esta definição">¶</a></dt>
+<dd><p>Identificador interno do processo no Data Lake.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_fonte_dados_codex">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_fonte_dados_codex</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_fonte_dados_codex" title="Link para esta definição">¶</a></dt>
+<dd><p>Campo <code class="docutils literal notranslate"><span class="pre">idFonteDadosCodex</span></code> da API.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.cpf_cnpj_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cpf_cnpj_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.cpf_cnpj_parte" title="Link para esta definição">¶</a></dt>
+<dd><p>CPF ou CNPJ da parte, com ou sem formatação.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.nome_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">nome_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.nome_parte" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.outro_nome_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outro_nome_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.outro_nome_parte" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.polo_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">polo_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.polo_parte" title="Link para esta definição">¶</a></dt>
+<dd><p>Um de <code class="docutils literal notranslate"><span class="pre">ASSISTENTE_DESINTERESSADO_AMICUS_CURAE</span></code>, <code class="docutils literal notranslate"><span class="pre">ATIVO</span></code>, <code class="docutils literal notranslate"><span class="pre">FISCAL_LEI</span></code>, <code class="docutils literal notranslate"><span class="pre">NAO_VINCULADOS</span></code>, <code class="docutils literal notranslate"><span class="pre">OUTROS_PARTICIPANTES</span></code>, <code class="docutils literal notranslate"><span class="pre">PASSIVO</span></code>, <code class="docutils literal notranslate"><span class="pre">TERCEIRO</span></code>, <code class="docutils literal notranslate"><span class="pre">TESTEMUNHA_JUIZO</span></code>, <code class="docutils literal notranslate"><span class="pre">VITIMA</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.situacao_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">situacao_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.situacao_parte" title="Link para esta definição">¶</a></dt>
+<dd><p>Situação da parte, como <code class="docutils literal notranslate"><span class="pre">ATIVO</span></code> ou <code class="docutils literal notranslate"><span class="pre">BAIXADO</span></code>, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.nome_representante">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">nome_representante</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.nome_representante" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.oab_representante">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">oab_representante</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.oab_representante" title="Link para esta definição">¶</a></dt>
+<dd><p>OABs separadas por vírgula, como <code class="docutils literal notranslate"><span class="pre">GO64656,SP12345</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.cpf_representante">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cpf_representante</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.cpf_representante" title="Link para esta definição">¶</a></dt>
+<dd><p>CPF do representante, com ou sem formatação.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.href">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">href</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.href" title="Link para esta definição">¶</a></dt>
+<dd><p>Caminho da pessoa, como <code class="docutils literal notranslate"><span class="pre">/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_assunto_judicial">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_assunto_judicial</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_assunto_judicial" title="Link para esta definição">¶</a></dt>
+<dd><p>Códigos numéricos de assunto separados por vírgula.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_classe">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_classe" title="Link para esta definição">¶</a></dt>
+<dd><p>Códigos numéricos de classe separados por vírgula.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_orgao_julgador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IdFiltro</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_orgao_julgador" title="Link para esta definição">¶</a></dt>
+<dd><p>O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fea7f23cf40&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.instancia">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">instancia</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.instancia" title="Link para esta definição">¶</a></dt>
+<dd><p>Um de <code class="docutils literal notranslate"><span class="pre">PRIMEIRO_GRAU</span></code>, <code class="docutils literal notranslate"><span class="pre">SEGUNDO_GRAU</span></code>, <code class="docutils literal notranslate"><span class="pre">TERCEIRO_GRAU</span></code>, <code class="docutils literal notranslate"><span class="pre">QUARTO_GRAU</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.segmento_justica">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segmento_justica</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.segmento_justica" title="Link para esta definição">¶</a></dt>
+<dd><p>Um de <code class="docutils literal notranslate"><span class="pre">JUSTICA_MILITAR_UNIAO</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_MILITAR_ESTADUAL</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_TRABALHO</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_ELEITORAL</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_FEDERAL</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_ESTADUAL</span></code>, <code class="docutils literal notranslate"><span class="pre">SUPERIOR_TRIBUNAL_JUSTICA</span></code>, <code class="docutils literal notranslate"><span class="pre">SUPREMO_TRIBUNAL_FEDERAL</span></code>, <code class="docutils literal notranslate"><span class="pre">CONSELHO_NACIONAL_JUSTICA</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.tribunal">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tribunal</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.tribunal" title="Link para esta definição">¶</a></dt>
+<dd><p>Até cinco siglas separadas por vírgula, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_historico">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_historico</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_historico" title="Link para esta definição">¶</a></dt>
+<dd><p>Número histórico da tramitação no STF, como <code class="docutils literal notranslate"><span class="pre">HC-244185</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_atualizacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_atualizacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_atualizacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Formato <code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_atualizacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_atualizacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_atualizacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Formato <code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_primeiro_ajuizamento_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_primeiro_ajuizamento_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_primeiro_ajuizamento_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Formato <code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_primeiro_ajuizamento_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_primeiro_ajuizamento_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_primeiro_ajuizamento_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Formato <code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1289,6 +1439,153 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.pdpj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputContarPdpj</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">_InputFiltrosPdpj</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">PdpjScraper.contar()</span></code>, em <code class="docutils literal notranslate"><span class="pre">/processos:contar</span></code>, sem paginação nem ordenação.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_processo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_processo" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_processo_sintetico">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo_sintetico</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_processo_sintetico" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.id">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id" title="Link para esta definição">¶</a></dt>
+<dd><p>Identificador interno do processo no Data Lake.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_fonte_dados_codex">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_fonte_dados_codex</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_fonte_dados_codex" title="Link para esta definição">¶</a></dt>
+<dd><p>Campo <code class="docutils literal notranslate"><span class="pre">idFonteDadosCodex</span></code> da API.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.cpf_cnpj_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cpf_cnpj_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.cpf_cnpj_parte" title="Link para esta definição">¶</a></dt>
+<dd><p>CPF ou CNPJ da parte, com ou sem formatação.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.nome_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">nome_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.nome_parte" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.outro_nome_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outro_nome_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.outro_nome_parte" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.polo_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">polo_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.polo_parte" title="Link para esta definição">¶</a></dt>
+<dd><p>Um de <code class="docutils literal notranslate"><span class="pre">ASSISTENTE_DESINTERESSADO_AMICUS_CURAE</span></code>, <code class="docutils literal notranslate"><span class="pre">ATIVO</span></code>, <code class="docutils literal notranslate"><span class="pre">FISCAL_LEI</span></code>, <code class="docutils literal notranslate"><span class="pre">NAO_VINCULADOS</span></code>, <code class="docutils literal notranslate"><span class="pre">OUTROS_PARTICIPANTES</span></code>, <code class="docutils literal notranslate"><span class="pre">PASSIVO</span></code>, <code class="docutils literal notranslate"><span class="pre">TERCEIRO</span></code>, <code class="docutils literal notranslate"><span class="pre">TESTEMUNHA_JUIZO</span></code>, <code class="docutils literal notranslate"><span class="pre">VITIMA</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.situacao_parte">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">situacao_parte</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.situacao_parte" title="Link para esta definição">¶</a></dt>
+<dd><p>Situação da parte, como <code class="docutils literal notranslate"><span class="pre">ATIVO</span></code> ou <code class="docutils literal notranslate"><span class="pre">BAIXADO</span></code>, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.nome_representante">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">nome_representante</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.nome_representante" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.oab_representante">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">oab_representante</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.oab_representante" title="Link para esta definição">¶</a></dt>
+<dd><p>OABs separadas por vírgula, como <code class="docutils literal notranslate"><span class="pre">GO64656,SP12345</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.cpf_representante">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cpf_representante</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.cpf_representante" title="Link para esta definição">¶</a></dt>
+<dd><p>CPF do representante, com ou sem formatação.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.href">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">href</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.href" title="Link para esta definição">¶</a></dt>
+<dd><p>Caminho da pessoa, como <code class="docutils literal notranslate"><span class="pre">/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_assunto_judicial">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_assunto_judicial</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_assunto_judicial" title="Link para esta definição">¶</a></dt>
+<dd><p>Códigos numéricos de assunto separados por vírgula.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_classe">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_classe" title="Link para esta definição">¶</a></dt>
+<dd><p>Códigos numéricos de classe separados por vírgula.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_orgao_julgador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IdFiltro</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_orgao_julgador" title="Link para esta definição">¶</a></dt>
+<dd><p>O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fea7f23cf40&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.instancia">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">instancia</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.instancia" title="Link para esta definição">¶</a></dt>
+<dd><p>Um de <code class="docutils literal notranslate"><span class="pre">PRIMEIRO_GRAU</span></code>, <code class="docutils literal notranslate"><span class="pre">SEGUNDO_GRAU</span></code>, <code class="docutils literal notranslate"><span class="pre">TERCEIRO_GRAU</span></code>, <code class="docutils literal notranslate"><span class="pre">QUARTO_GRAU</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.segmento_justica">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segmento_justica</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.segmento_justica" title="Link para esta definição">¶</a></dt>
+<dd><p>Um de <code class="docutils literal notranslate"><span class="pre">JUSTICA_MILITAR_UNIAO</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_MILITAR_ESTADUAL</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_TRABALHO</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_ELEITORAL</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_FEDERAL</span></code>, <code class="docutils literal notranslate"><span class="pre">JUSTICA_ESTADUAL</span></code>, <code class="docutils literal notranslate"><span class="pre">SUPERIOR_TRIBUNAL_JUSTICA</span></code>, <code class="docutils literal notranslate"><span class="pre">SUPREMO_TRIBUNAL_FEDERAL</span></code>, <code class="docutils literal notranslate"><span class="pre">CONSELHO_NACIONAL_JUSTICA</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.tribunal">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tribunal</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.tribunal" title="Link para esta definição">¶</a></dt>
+<dd><p>Até cinco siglas separadas por vírgula, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_historico">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_historico</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_historico" title="Link para esta definição">¶</a></dt>
+<dd><p>Número histórico da tramitação no STF, como <code class="docutils literal notranslate"><span class="pre">HC-244185</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_atualizacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_atualizacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_atualizacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Formato <code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_atualizacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_atualizacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_atualizacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Formato <code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_primeiro_ajuizamento_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_primeiro_ajuizamento_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_primeiro_ajuizamento_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Formato <code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_primeiro_ajuizamento_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_primeiro_ajuizamento_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_primeiro_ajuizamento_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Formato <code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>.</p>
+</dd></dl>
+
 </dd></dl>
 
 <dl class="py class pydantic_model">
@@ -1323,22 +1620,10 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">with_binary</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.with_binary" title="Link para esta definição">¶</a></dt>
 <dd></dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
 </dd></dl>
@@ -1435,10 +1720,15 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputAuthPdpj.token"><code class="docutils literal notranslate"><span class="pre">InputAuthPdpj.token</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrPdpj</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrPdpj</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.timeout"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrPdpj.timeout</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.salvar"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrPdpj.salvar</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputAuthGovbrPdpj.navegador"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrPdpj.navegador</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputCnjPdpj"><code class="docutils literal notranslate"><span class="pre">InputCnjPdpj</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputCnjPdpj.id_cnj"><code class="docutils literal notranslate"><span class="pre">InputCnjPdpj.id_cnj</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputCnjPdpj.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCnjPdpj.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputCnjPdpj.retomada"><code class="docutils literal notranslate"><span class="pre">InputCnjPdpj.retomada</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj</span></code></a><ul>
@@ -1447,16 +1737,67 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.tipo_operacao"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.tipo_operacao</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.campo_ordenacao"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.campo_ordenacao</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.itens_por_pagina"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.itens_por_pagina</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.numero_processo</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_processo_sintetico"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.numero_processo_sintetico</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.id</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_fonte_dados_codex"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.id_fonte_dados_codex</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.cpf_cnpj_parte"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.cpf_cnpj_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.nome_parte"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.nome_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.outro_nome_parte"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.outro_nome_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.polo_parte"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.polo_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.situacao_parte"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.situacao_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.nome_representante"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.nome_representante</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.oab_representante"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.oab_representante</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.cpf_representante"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.cpf_representante</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.href"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.href</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_assunto_judicial"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.id_assunto_judicial</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_classe"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.id_classe</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.id_orgao_julgador"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.id_orgao_julgador</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.instancia"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.instancia</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.segmento_justica"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.segmento_justica</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.tribunal"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.tribunal</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.numero_historico"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.numero_historico</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_atualizacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.data_atualizacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_atualizacao_fim"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.data_atualizacao_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_primeiro_ajuizamento_inicio"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.data_primeiro_ajuizamento_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.data_primeiro_ajuizamento_fim"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.data_primeiro_ajuizamento_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.retomada"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj.paginas"><code class="docutils literal notranslate"><span class="pre">InputPesquisaPdpj.paginas</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.numero_processo</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_processo_sintetico"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.numero_processo_sintetico</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.id</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_fonte_dados_codex"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.id_fonte_dados_codex</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.cpf_cnpj_parte"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.cpf_cnpj_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.nome_parte"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.nome_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.outro_nome_parte"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.outro_nome_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.polo_parte"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.polo_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.situacao_parte"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.situacao_parte</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.nome_representante"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.nome_representante</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.oab_representante"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.oab_representante</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.cpf_representante"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.cpf_representante</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.href"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.href</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_assunto_judicial"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.id_assunto_judicial</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_classe"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.id_classe</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.id_orgao_julgador"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.id_orgao_julgador</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.instancia"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.instancia</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.segmento_justica"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.segmento_justica</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.tribunal"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.tribunal</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.numero_historico"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.numero_historico</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_atualizacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.data_atualizacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_atualizacao_fim"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.data_atualizacao_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_primeiro_ajuizamento_inicio"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.data_primeiro_ajuizamento_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputContarPdpj.data_primeiro_ajuizamento_fim"><code class="docutils literal notranslate"><span class="pre">InputContarPdpj.data_primeiro_ajuizamento_fim</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsPdpj</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.base_df"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsPdpj.base_df</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.max_docs_per_process"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsPdpj.max_docs_per_process</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.with_text"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsPdpj.with_text</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.with_binary"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsPdpj.with_binary</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsPdpj.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj.retomada"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsPdpj.retomada</span></code></a></li>
 </ul>
 </li>
 </ul>

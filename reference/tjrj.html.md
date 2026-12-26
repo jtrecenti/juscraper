@@ -304,7 +304,7 @@ Primeiro ano de julgamento, o único filtro de data do portal. Sem valor, o mais
 `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, todas as da origem, uma busca para cada; o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f86fb286de0>
+  - **func** = <function \_int_vira_texto at 0x7fea7e8a7560>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
 #### *field* origem *: Annotated[Origem | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt | [None](https://docs.python.org/3/builtins/constants.html#None))]* *= None*
@@ -312,7 +312,7 @@ Primeiro ano de julgamento, o único filtro de data do portal. Sem valor, o mais
 Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f86fb286de0>
+  - **func** = <function \_int_vira_texto at 0x7fea7e8a7560>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5], NoneType]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -331,21 +331,21 @@ Códigos do magistrado, separados por `;`: o `value` da opção no combo `cmbMag
 
 Códigos do órgão julgador, separados por `;`, como `magistrado_codigo`: o `value` da opção no combo `cmbOrgaoJulgador`, que muda com a origem e a competência escolhidas no formulário (as câmaras criminais só aparecem na criminal).
 
-#### *property* origens *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['1', '2', '3', '4', '5']]*
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-O nome de cada busca que a pesquisa pede, com o `cmbOrigem` dela.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-#### model_post_init(context, `/`)
+#### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+`False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+`False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
 
 ### *pydantic model* juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ
 
@@ -353,14 +353,10 @@ Base: `InputBaixarDoCjsgBase`
 
 Filtros de `TJRJScraper.baixar_acordaos()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* cjsg *: TabelaDeEntrada* *[Required]*

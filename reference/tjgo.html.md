@@ -339,7 +339,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=False`, e `0`, o padrão.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f86fbd7c2c0>
+  - **func** = <function \_id_como_texto at 0x7fea7f23cfe0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -347,7 +347,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 `0` todas, `1` cível, `2` criminal. Com `segundo_grau=False`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f86fbd7c2c0>
+  - **func** = <function \_id_como_texto at 0x7fea7f23cfe0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -355,7 +355,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f86fbd7c2c0>
+  - **func** = <function \_id_como_texto at 0x7fea7f23cfe0>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -368,24 +368,40 @@ Itens por página (`qtdeItensPagina`), até 50, o máximo do formulário.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f86fbd7c4a0>
+  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
   - **json_schema_input_type** = PydanticUndefined
 
-#### *property* codigo_da_instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-O valor do seletor “Instância”; `"0"`, o das duas, traz também o pouco do 1º grau que o portal tem.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-#### model_post_init(context, `/`)
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+
+#### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
 
 ### *pydantic model* juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO
 
@@ -393,14 +409,10 @@ Base: `InputBaixarDoCjsgBase`
 
 Filtros de `TJGOScraper.baixar_acordaos()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* cjsg *: TabelaDeEntrada* *[Required]*

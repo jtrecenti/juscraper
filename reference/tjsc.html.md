@@ -284,8 +284,6 @@ Base: `SearchBase`, `InstanciasMixin`, `DataJulgamentoMixin`, `DataPublicacaoMix
 
 Filtros de `TJSCScraper.cjsg()`.
 
-#### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%d/%m/%Y'*
-
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
 
 `inteiro_teor` inclui a ementa; `None` usa o padrão.
@@ -297,24 +295,56 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com `segundo_grau` nem `turmas_recursais`. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
   - **json_schema_input_type** = PydanticUndefined
 
-#### *property* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Os tipos que a busca pede ao portal; vazio, todos, com os do primeiro grau.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-#### model_post_init(context, `/`)
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+
+#### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
 
 ### *pydantic model* juscraper.courts.tjsc.schemas.InputBaixarAcordaosTJSC
 
@@ -322,14 +352,10 @@ Base: `InputBaixarDoCjsgBase`
 
 Filtros de `TJSCScraper.baixar_acordaos()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* cjsg *: TabelaDeEntrada* *[Required]*

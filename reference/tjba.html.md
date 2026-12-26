@@ -313,8 +313,6 @@ Base: `SearchBase`, `InstanciasMixin`, `DataPublicacaoMixin`, `AutoChunkMixin`, 
 
 Filtros de `TJBAScraper.cjsg()`.
 
-#### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%Y-%m-%d'*
-
 #### *field* numero_recurso *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Número do processo ou do recurso.
@@ -324,7 +322,7 @@ Número do processo ou do recurso.
 Id do órgão julgador, como na coluna `orgao_julgador_id`, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna `orgao_julgador`; um ou vários, conferidos na lista do portal antes da busca. O nome que o portal repete no 2º grau e nas turmas recursais leva os dois.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -332,7 +330,7 @@ Id do órgão julgador, como na coluna `orgao_julgador_id`, ou nome, [pelo nome 
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: \_IdOuNome* *= None*
@@ -340,7 +338,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Id da classe, como na coluna `classe_id`, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna `classe`; uma ou várias, conferidas na lista do portal antes da busca. `Apelação` leva a cível (198) e a criminal (417), que têm o mesmo nome.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo_acordaos *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -359,20 +357,44 @@ Decisões por página. O padrão poupa pedidos ao portal; para uma amostra peque
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f86fbd7c4a0>
+  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
   - **json_schema_input_type** = PydanticUndefined
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+
+#### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
 
 ### *pydantic model* juscraper.courts.tjba.schemas.InputBaixarAcordaosTJBA
 
@@ -380,14 +402,10 @@ Base: `InputBaixarDoCjsgBase`
 
 Filtros de `TJBAScraper.baixar_acordaos()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* cjsg *: TabelaDeEntrada* *[Required]*

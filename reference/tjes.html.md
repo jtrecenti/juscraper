@@ -266,34 +266,86 @@ Deprecado, sai na 0.9.0: `Tribunal de Justiça` é `turmas_recursais=False`, e `
 
 Sem valor, por relevância. Por core, em `asc` ou `desc`: `dt_juntada` e `nr_processo` no `pje2g` e no `pje2g_mono`; `data_julgamento`, `data_publicacao` e `numero_processo_legado` no `legado`; `data_julgamento` e `num_processo` no `turma_recursal_legado`.
 
-#### *property* jurisdicao_da_instancia *: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['Tribunal de Justiça', 'Turma Recursal'] | [None](https://docs.python.org/3/builtins/constants.html#None)*
+#### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-O valor que a busca manda ao Solr; `None` busca nas duas.
+`False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
 
-#### model_post_init(context, `/`)
+#### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+`False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* data_julgamento_inicio *: DataConvertida* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
+
+#### *field* data_juntada_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_juntada_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* busca_exata *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Põe o termo entre aspas, como a “Busca Exata” do portal.
+
+#### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.
+
+#### *field* orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome, como na coluna `orgao_julgador`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.
+
+#### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome, como na coluna `classe`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada. No core `turma_recursal_legado` do `cjsg`, o portal não publica a lista: a classe vai como foi escrita.
+
+#### *field* assunto *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome de um assunto, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.
+
+#### *field* tamanho_pagina *: TamanhoPagina* *= 250*
+
+* **Constraints:**
+  - **gt** = 0
+  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
+  - **json_schema_input_type** = PydanticUndefined
 
 ### *pydantic model* juscraper.courts.tjes.schemas.InputCJPGTJES
 
 Base: `_InputFiltrosTJES`
 
 Filtros de `TJESScraper.cjpg()`; a data é a da juntada, a única que o portal filtra.
-
-#### FILTRO_DE_DATA *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'data_juntada'*
-
-o que divide a coleta do eSAJ e o que `jus.cjpg` preenche.
-
-* **Type:**
-  O par de datas do período da busca, sem sufixo
 
 #### *field* comarca *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -303,14 +355,53 @@ Como na coluna `comarca` (`Vitória`), [pelo nome da opção](api-conventions.md
 
 Sem valor, por relevância.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
+
+#### *field* data_juntada_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_juntada_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* busca_exata *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Põe o termo entre aspas, como a “Busca Exata” do portal.
+
+#### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.
+
+#### *field* orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome, como na coluna `orgao_julgador`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.
+
+#### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome, como na coluna `classe`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada. No core `turma_recursal_legado` do `cjsg`, o portal não publica a lista: a classe vai como foi escrita.
+
+#### *field* assunto *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome de um assunto, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.
+
+#### *field* tamanho_pagina *: TamanhoPagina* *= 250*
+
+* **Constraints:**
+  - **gt** = 0
+  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
+  - **json_schema_input_type** = PydanticUndefined

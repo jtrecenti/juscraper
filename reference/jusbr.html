@@ -827,6 +827,28 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.jusbr.schemas.</span></span><span class="sig-name descname"><span class="pre">InputAuthGovbrJusBR</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrBase</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">JusbrScraper.auth_govbr()</span></code>; campos em <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrBase</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.timeout">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">timeout</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><span class="pre">float</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">300.0</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.timeout" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>gt</strong> = 0</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.salvar">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">salvar</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.salvar" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.navegador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">navegador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.navegador" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
 </dd></dl>
 
 <dl class="py class pydantic_model">
@@ -834,20 +856,25 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.jusbr.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCPOPGJusBR</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">CnjInputBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">JusbrScraper.cpopg()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.id_cnj">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_cnj</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IdCnjDoLote</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.id_cnj" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
+<li><p><strong>id_solto</strong> = True</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fea7f23fb00&gt;</p></li>
+<li><p><strong>digitos</strong> = (20,)</p></li>
+<li><p><strong>na_lista</strong> = False</p></li>
 </ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -882,22 +909,10 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <dd><p><code class="docutils literal notranslate"><span class="pre">True</span></code> baixa também o arquivo original de cada peça (em geral, o PDF), em bytes, na coluna <code class="docutils literal notranslate"><span class="pre">_raw_binary_api</span></code>: um pedido a mais por documento. O texto não depende dele.</p>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
 </dd></dl>
@@ -982,16 +997,22 @@ renovações também são gravadas. Default <code class="docutils literal notran
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthJusBR.token"><code class="docutils literal notranslate"><span class="pre">InputAuthJusBR.token</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.timeout"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR.timeout</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.salvar"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR.salvar</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR.navegador"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR.navegador</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR"><code class="docutils literal notranslate"><span class="pre">InputCPOPGJusBR</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCPOPGJusBR.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.retomada"><code class="docutils literal notranslate"><span class="pre">InputCPOPGJusBR.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.id_cnj"><code class="docutils literal notranslate"><span class="pre">InputCPOPGJusBR.id_cnj</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.base_df"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.base_df</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.max_docs_per_process"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.max_docs_per_process</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.with_binary"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.with_binary</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.retomada"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.retomada</span></code></a></li>
 </ul>
 </li>
 </ul>

@@ -616,7 +616,7 @@ Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou 
 Só nas turmas recursais: nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f86fb1ba0c0>
+  - **func** = <function \_sem_branco at 0x7fea7e7ca840>
 
 #### *field* pesquisar_por *: Literal['ementa', 'acordao']* *= 'ementa'*
 
@@ -635,7 +635,7 @@ Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas;
 Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um. Nas turmas recursais, um só, da `comarca` informada; as outras bases não o têm.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -643,7 +643,7 @@ Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), com
 Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou como na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele. Fora dos acórdãos, um só, e o nome com mais de uma opção é recusado.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -651,7 +651,7 @@ Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou 
 Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna `tipo_ato` (`Apelação Cível`).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -659,20 +659,52 @@ Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), com
 Caminho, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f86fbd7c360>
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
   - **json_schema_input_type** = PydanticUndefined
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
 
 ### *pydantic model* juscraper.courts.tjmg.schemas.InputBaixarAcordaosTJMG
 
@@ -680,30 +712,19 @@ Base: `InputBaixarDoCjsgBase`
 
 Filtros de `TJMGScraper.baixar_acordaos()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* cjsg *: TabelaDeEntrada* *[Required]*
 
 ### *pydantic model* juscraper.courts.tjmg.schemas.InputCJPGTJMG
 
 Base: `SearchBase`, `DataPublicacaoMixin`, `RetomadaMixin`
 
 Filtros de `TJMGScraper.cjpg()`; a data é a da publicação, a única que o portal filtra.
-
-#### FILTRO_DE_DATA *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'data_publicacao'*
-
-o que divide a coleta do eSAJ e o que `jus.cjpg` preenche.
-
-* **Type:**
-  O par de datas do período da busca, sem sufixo
 
 #### *field* modo_busca *: ModoBusca* *= 'todas'*
 
@@ -718,33 +739,45 @@ Sentenças por página. O padrão, o máximo do portal, poupa pedidos e captchas
 Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f86fb1ba0c0>
+  - **func** = <function \_sem_branco at 0x7fea7e7ca840>
 
 #### *field* orgao_julgador *: UmNome* *= None*
 
 Nome da vara, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), depois de escolhida a `comarca`, que o formulário exige.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f86fb1ba0c0>
+  - **func** = <function \_sem_branco at 0x7fea7e7ca840>
 
 #### *field* relator *: UmNome* *= None*
 
 Nome do juiz, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou como na coluna `relator`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f86fb1ba0c0>
+  - **func** = <function \_sem_branco at 0x7fea7e7ca840>
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
 
 ### *pydantic model* juscraper.courts.tjmg.schemas.InputBaixarSentencasTJMG
 
@@ -754,17 +787,11 @@ Filtros de `TJMGScraper.baixar_sentencas()`.
 
 #### *field* cjpg *: TabelaDeEntrada* *[Required]*
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 ### *pydantic model* juscraper.courts.tjmg.schemas.InputCPOSGTJMG
 
@@ -778,21 +805,13 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f86fbd7f4c0>
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
   - **digitos** = (17, 20)
   - **na_lista** = False
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ### *pydantic model* juscraper.schemas.consulta.InputVinculos
 
@@ -806,21 +825,9 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f86fbd7f4c0>
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
   - **digitos** = (20,)
   - **na_lista** = False
-
-#### model_post_init(context, `/`)
-
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

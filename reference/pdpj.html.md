@@ -587,6 +587,15 @@ Base: `InputAuthGovbrBase`
 
 Filtros de `PdpjScraper.auth_govbr()`; campos em `InputAuthGovbrBase`.
 
+#### *field* timeout *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 300.0*
+
+* **Constraints:**
+  - **gt** = 0
+
+#### *field* salvar *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+#### *field* navegador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
 ### *pydantic model* juscraper.aggregators.pdpj.schemas.InputCnjPdpj
 
 Base: `RetomadaMixin`
@@ -599,21 +608,13 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f86fbd7f4c0>
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
   - **digitos** = (20,)
   - **na_lista** = False
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ### *pydantic model* juscraper.aggregators.pdpj.schemas.InputPesquisaPdpj
 
@@ -643,26 +644,200 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f86fbd7c4a0>
+  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
   - **json_schema_input_type** = PydanticUndefined
 
-#### model_post_init(context, `/`)
+#### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+#### *field* numero_processo_sintetico *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* id *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Identificador interno do processo no Data Lake.
+
+#### *field* id_fonte_dados_codex *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Campo `idFonteDadosCodex` da API.
+
+#### *field* cpf_cnpj_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+CPF ou CNPJ da parte, com ou sem formatação.
+
+#### *field* nome_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* outro_nome_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* polo_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Um de `ASSISTENTE_DESINTERESSADO_AMICUS_CURAE`, `ATIVO`, `FISCAL_LEI`, `NAO_VINCULADOS`, `OUTROS_PARTICIPANTES`, `PASSIVO`, `TERCEIRO`, `TESTEMUNHA_JUIZO`, `VITIMA`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+#### *field* situacao_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Situação da parte, como `ATIVO` ou `BAIXADO`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
+
+#### *field* nome_representante *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* oab_representante *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+OABs separadas por vírgula, como `GO64656,SP12345`.
+
+#### *field* cpf_representante *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+CPF do representante, com ou sem formatação.
+
+#### *field* href *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Caminho da pessoa, como `/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09`.
+
+#### *field* id_assunto_judicial *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Códigos numéricos de assunto separados por vírgula.
+
+#### *field* id_classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Códigos numéricos de classe separados por vírgula.
+
+#### *field* id_orgao_julgador *: IdFiltro* *= None*
+
+O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.
+
+* **Constraints:**
+  - **func** = <function \_coerce_id_filtro at 0x7fea7f23cf40>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Um de `PRIMEIRO_GRAU`, `SEGUNDO_GRAU`, `TERCEIRO_GRAU`, `QUARTO_GRAU`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+#### *field* segmento_justica *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Um de `JUSTICA_MILITAR_UNIAO`, `JUSTICA_MILITAR_ESTADUAL`, `JUSTICA_TRABALHO`, `JUSTICA_ELEITORAL`, `JUSTICA_FEDERAL`, `JUSTICA_ESTADUAL`, `SUPERIOR_TRIBUNAL_JUSTICA`, `SUPREMO_TRIBUNAL_FEDERAL`, `CONSELHO_NACIONAL_JUSTICA`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+#### *field* tribunal *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Até cinco siglas separadas por vírgula, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
+
+#### *field* numero_historico *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número histórico da tramitação no STF, como `HC-244185`.
+
+#### *field* data_atualizacao_inicio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+
+#### *field* data_atualizacao_fim *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+
+#### *field* data_primeiro_ajuizamento_inicio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+
+#### *field* data_primeiro_ajuizamento_fim *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 ### *pydantic model* juscraper.aggregators.pdpj.schemas.InputContarPdpj
 
 Base: `_InputFiltrosPdpj`
 
 Filtros de `PdpjScraper.contar()`, em `/processos:contar`, sem paginação nem ordenação.
+
+#### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* numero_processo_sintetico *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* id *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Identificador interno do processo no Data Lake.
+
+#### *field* id_fonte_dados_codex *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Campo `idFonteDadosCodex` da API.
+
+#### *field* cpf_cnpj_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+CPF ou CNPJ da parte, com ou sem formatação.
+
+#### *field* nome_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* outro_nome_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* polo_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Um de `ASSISTENTE_DESINTERESSADO_AMICUS_CURAE`, `ATIVO`, `FISCAL_LEI`, `NAO_VINCULADOS`, `OUTROS_PARTICIPANTES`, `PASSIVO`, `TERCEIRO`, `TESTEMUNHA_JUIZO`, `VITIMA`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+#### *field* situacao_parte *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Situação da parte, como `ATIVO` ou `BAIXADO`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
+
+#### *field* nome_representante *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* oab_representante *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+OABs separadas por vírgula, como `GO64656,SP12345`.
+
+#### *field* cpf_representante *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+CPF do representante, com ou sem formatação.
+
+#### *field* href *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Caminho da pessoa, como `/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09`.
+
+#### *field* id_assunto_judicial *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Códigos numéricos de assunto separados por vírgula.
+
+#### *field* id_classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Códigos numéricos de classe separados por vírgula.
+
+#### *field* id_orgao_julgador *: IdFiltro* *= None*
+
+O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.
+
+* **Constraints:**
+  - **func** = <function \_coerce_id_filtro at 0x7fea7f23cf40>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Um de `PRIMEIRO_GRAU`, `SEGUNDO_GRAU`, `TERCEIRO_GRAU`, `QUARTO_GRAU`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+#### *field* segmento_justica *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Um de `JUSTICA_MILITAR_UNIAO`, `JUSTICA_MILITAR_ESTADUAL`, `JUSTICA_TRABALHO`, `JUSTICA_ELEITORAL`, `JUSTICA_FEDERAL`, `JUSTICA_ESTADUAL`, `SUPERIOR_TRIBUNAL_JUSTICA`, `SUPREMO_TRIBUNAL_FEDERAL`, `CONSELHO_NACIONAL_JUSTICA`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+#### *field* tribunal *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Até cinco siglas separadas por vírgula, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
+
+#### *field* numero_historico *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número histórico da tramitação no STF, como `HC-244185`.
+
+#### *field* data_atualizacao_inicio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+
+#### *field* data_atualizacao_fim *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+
+#### *field* data_primeiro_ajuizamento_inicio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+
+#### *field* data_primeiro_ajuizamento_fim *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
 
 ### *pydantic model* juscraper.aggregators.pdpj.schemas.InputDownloadDocumentsPdpj
 
@@ -681,14 +856,6 @@ Filtros de `PdpjScraper.download_documents()`.
 
 #### *field* with_binary *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.

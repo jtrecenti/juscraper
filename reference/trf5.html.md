@@ -238,21 +238,9 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f86fbd7f4c0>
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
   - **digitos** = (20,)
   - **na_lista** = False
-
-#### model_post_init(context, `/`)
-
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -264,14 +252,20 @@ Base: `CnjInputBase`, `DownloadPecasMixin`, `RetomadaMixin`
 
 Filtros de `TRF5Scraper.cpopg()` e `TJPEScraper.cpopg()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* download_pecas *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+#### *field* id_cnj *: IdCnjDoLote* *[Required]*
+
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
+  - **digitos** = (20,)
+  - **na_lista** = False

@@ -346,7 +346,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f86fbd7c4a0>
+  - **func** = <function \_reject_bool at 0x7fea7f23d1c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* incluir_inteiro_teor *: StrictBool* *= True*
@@ -356,17 +356,61 @@ Traz o texto inteiro de cada acórdão na coluna `inteiro_teor`. `False` o deixa
 * **Constraints:**
   - **strict** = True
 
-#### model_post_init(context, `/`)
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '\*'*
+
+#### *field* classe *: NomeOuLista* *= None*
+
+Siglas das classes, como `Rcl`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* buscar_em *: BuscarEm* *= 'ementa'*
+
+`ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor, que o STF só tem, em regra, dos acórdãos julgados de 2012 em diante.
+
+#### *field* base *: Literal['acordaos', 'decisoes']* *= 'acordaos'*
+
+`decisoes` são as monocráticas.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 ### *pydantic model* juscraper.courts.stf.schemas.InputContarDecisoesSTF
 
@@ -374,11 +418,107 @@ Base: `_InputFiltrosSTF`
 
 Filtros de `STFScraper.contar_decisoes()`: os da listagem, sem `base`, paginação nem `retomada`.
 
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '\*'*
+
+#### *field* classe *: NomeOuLista* *= None*
+
+Siglas das classes, como `Rcl`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* buscar_em *: BuscarEm* *= 'ementa'*
+
+`ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor, que o STF só tem, em regra, dos acórdãos julgados de 2012 em diante.
+
 ### *pydantic model* juscraper.courts.stf.schemas.InputListarFacetasSTF
 
 Base: `_InputBaseSTF`
 
 Filtros de `STFScraper.listar_facetas()`: os da listagem, sem paginação nem `retomada`.
+
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '\*'*
+
+#### *field* classe *: NomeOuLista* *= None*
+
+Siglas das classes, como `Rcl`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* buscar_em *: BuscarEm* *= 'ementa'*
+
+`ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor, que o STF só tem, em regra, dos acórdãos julgados de 2012 em diante.
+
+#### *field* base *: Literal['acordaos', 'decisoes']* *= 'acordaos'*
+
+`decisoes` são as monocráticas.
 
 ### *pydantic model* juscraper.courts.stf.schemas.InputListarPecasSTF
 
@@ -390,20 +530,12 @@ Filtros de `STFScraper.listar_pecas()`.
 
 * **Constraints:**
   - **tipo_do_item** = str | int | None
-  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f86faf57380>)
+  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7fea7e55bb00>)
   - **id_solto** = True
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ### *pydantic model* juscraper.courts.stf.schemas.InputBaixarPecasSTF
 
@@ -413,14 +545,8 @@ Filtros de `STFScraper.baixar_pecas()`.
 
 #### *field* pecas *: TabelaDeEntrada* *[Required]*
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

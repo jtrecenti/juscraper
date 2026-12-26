@@ -306,23 +306,34 @@ Base: `InputAuthGovbrBase`
 
 Filtros de `JusbrScraper.auth_govbr()`; campos em `InputAuthGovbrBase`.
 
+#### *field* timeout *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 300.0*
+
+* **Constraints:**
+  - **gt** = 0
+
+#### *field* salvar *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+#### *field* navegador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
 ### *pydantic model* juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR
 
 Base: `CnjInputBase`, `RetomadaMixin`
 
 Filtros de `JusbrScraper.cpopg()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* id_cnj *: IdCnjDoLote* *[Required]*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
+  - **digitos** = (20,)
+  - **na_lista** = False
 
 ### *pydantic model* juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR
 
@@ -341,14 +352,6 @@ Filtros de `JusbrScraper.download_documents()`.
 
 `True` baixa também o arquivo original de cada peça (em geral, o PDF), em bytes, na coluna `_raw_binary_api`: um pedido a mais por documento. O texto não depende dele.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.

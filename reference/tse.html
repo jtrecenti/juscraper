@@ -978,23 +978,16 @@ uma pasta temporária é criada no primeiro uso.</p>
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tse.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarInteirosTeoresTSE</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TSEScraper.baixar_inteiros_teores()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.diretorio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.diretorio" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao">
@@ -1002,10 +995,10 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>tipo_do_item</strong> = &lt;function &lt;lambda&gt; at 0x7f86fafe8680&gt;</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7f86fafe84a0&gt;)</p></li>
+<li><p><strong>tipo_do_item</strong> = &lt;function &lt;lambda&gt; at 0x7fea7e41ce00&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7fea7e41cc20&gt;)</p></li>
 <li><p><strong>id_solto</strong> = False</p></li>
-<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7f86fafe8d60&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7fea7e41d4e0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1018,11 +1011,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tse.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGTSE</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataJulgamentoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TSEScraper.cjsg()</span></code>; viram cláusulas da consulta Elasticsearch que o portal envia.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.BACKEND_DATE_FORMAT">
-<span class="sig-name descname"><span class="pre">BACKEND_DATE_FORMAT</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'%d/%m/%Y'</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.BACKEND_DATE_FORMAT" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
-
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.tribunal">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tribunal</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'tse'</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tribunal" title="Link para esta definição">¶</a></dt>
@@ -1036,7 +1024,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f86fbd7c360&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1058,30 +1046,84 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 250</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f86fbd7c4a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fea7f23d1c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.data_publicacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.data_publicacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.data_publicacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.data_publicacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.data_julgamento_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_julgamento_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.data_julgamento_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.data_julgamento_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_julgamento_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.data_julgamento_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1167,17 +1209,23 @@ uma pasta temporária é criada no primeiro uso.</p>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.retomada"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.diretorio"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE.diretorio</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE.codigos_decisao</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.BACKEND_DATE_FORMAT"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.BACKEND_DATE_FORMAT</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tribunal"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.tribunal</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tipo_decisao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.tipo_decisao</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.buscar_em"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.buscar_em</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.tamanho_pagina</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.data_publicacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.data_publicacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.data_publicacao_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.data_publicacao_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.data_julgamento_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.data_julgamento_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.data_julgamento_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.data_julgamento_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.paginas"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.paginas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.pesquisa</span></code></a></li>
 </ul>
 </li>
 </ul>

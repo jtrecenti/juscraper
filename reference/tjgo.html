@@ -883,7 +883,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f86fbd7c2c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fea7f23cfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -897,7 +897,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f86fbd7c2c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fea7f23cfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -911,7 +911,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f86fbd7c2c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fea7f23cfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -932,36 +932,68 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f86fbd7c4a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fea7f23d1c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
 </dl>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.codigo_da_instancia">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">codigo_da_instancia</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.codigo_da_instancia" title="Link para esta definição">¶</a></dt>
-<dd><p>O valor do seletor “Instância”; <code class="docutils literal notranslate"><span class="pre">&quot;0&quot;</span></code>, o das duas, traz também o pouco do 1º grau que o portal tem.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.data_publicacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.data_publicacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.data_publicacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.data_publicacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.segundo_grau">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segundo_grau</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.segundo_grau" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as decisões do tribunal. Com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.turmas_recursais">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">turmas_recursais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.turmas_recursais" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as turmas recursais dos juizados. Com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -970,23 +1002,21 @@ uma pasta temporária é criada no primeiro uso.</p>
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjgo.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarAcordaosTJGO</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputBaixarDoCjsgBase</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJGOScraper.baixar_acordaos()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.diretorio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.diretorio" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.cjsg">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TabelaDeEntrada</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.cjsg" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1075,12 +1105,19 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_serventia_subtipo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.id_serventia_subtipo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.numero_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.tamanho_pagina</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.codigo_da_instancia"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.codigo_da_instancia</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.data_publicacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.data_publicacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.data_publicacao_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.data_publicacao_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.segundo_grau"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.segundo_grau</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.turmas_recursais"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.turmas_recursais</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.paginas"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.paginas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJGO.pesquisa</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJGO</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJGO.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.retomada"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJGO.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.diretorio"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJGO.diretorio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjgo.schemas.InputBaixarAcordaosTJGO.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJGO.cjsg</span></code></a></li>
 </ul>
 </li>
 </ul>

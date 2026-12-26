@@ -1140,28 +1140,10 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f86fbd7f4c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fea7f23fb00&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1179,20 +1161,35 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.trf3.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCpopgTRF3</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">CnjInputPJe</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TRF3Scraper.cpopg()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCpopgTRF3.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCpopgTRF3.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCpopgTRF3.diretorio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.diretorio" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCpopgTRF3.download_pecas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_pecas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.download_pecas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCpopgTRF3.id_cnj">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_cnj</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IdCnjDoLote</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.id_cnj" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
+<li><p><strong>id_solto</strong> = True</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fea7f23fb00&gt;</p></li>
+<li><p><strong>digitos</strong> = (20,)</p></li>
+<li><p><strong>na_lista</strong> = False</p></li>
 </ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1204,20 +1201,35 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.trf3.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCposgTRF3</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCposgTRF3" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">CnjInputPJe</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TRF3Scraper.cposg()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCposgTRF3.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCposgTRF3.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCposgTRF3.diretorio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.diretorio" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCposgTRF3.download_pecas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_pecas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.download_pecas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.schemas.InputCposgTRF3.id_cnj">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_cnj</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IdCnjDoLote</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.id_cnj" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
+<li><p><strong>id_solto</strong> = True</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fea7f23fb00&gt;</p></li>
+<li><p><strong>digitos</strong> = (20,)</p></li>
+<li><p><strong>na_lista</strong> = False</p></li>
 </ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1229,11 +1241,6 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.trf3.cjsg_schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGTRF3</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">InstanciasMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">UmaDataSoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TRF3Scraper.cjsg()</span></code>.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.BACKEND_DATE_FORMAT">
-<span class="sig-name descname"><span class="pre">BACKEND_DATE_FORMAT</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'%d/%m/%Y'</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.BACKEND_DATE_FORMAT" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
-
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.base">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">base</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">BaseCJSGTRF3</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'acordaos'</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.base" title="Link para esta definição">¶</a></dt>
@@ -1289,8 +1296,8 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7f86fb099da0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7f86fbd7c4a0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fea7e6d2520&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fea7f23d1c0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>
@@ -1307,40 +1314,89 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tamanho_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="m"><span class="pre">10</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">30</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">50</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">50</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.tamanho_pagina" title="Link para esta definição">¶</a></dt>
 <dd></dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.base_do_portal">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">base_do_portal</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(em Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'acordaos'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'turmas_recursais'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'monocraticas'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'monocraticas_turmas_recursais'</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.base_do_portal" title="Link para esta definição">¶</a></dt>
-<dd><p>A base do portal da busca de uma instância só; com as duas ligadas, a do TRF3.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.por_instancia">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">por_instancia</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Self" title="(em Python v3.15)"><span class="pre">Self</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.por_instancia" title="Link para esta definição">¶</a></dt>
-<dd><p>o portal tem uma aba para cada.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_publicacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_publicacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A mesma pesquisa em cada instância ligada</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_publicacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_publicacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_julgamento_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_julgamento_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_julgamento_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_julgamento_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_julgamento_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_julgamento_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.segundo_grau">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segundo_grau</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.segundo_grau" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as decisões do tribunal. Com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.turmas_recursais">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">turmas_recursais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.turmas_recursais" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as turmas recursais dos juizados. Com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1349,23 +1405,21 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.trf3.cjsg_schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarAcordaosTRF3</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputBaixarDoCjsgBase</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TRF3Scraper.baixar_acordaos()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.diretorio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.diretorio" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.cjsg">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TabelaDeEntrada</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.cjsg" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1461,15 +1515,20 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3"><code class="docutils literal notranslate"><span class="pre">InputCpopgTRF3</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCpopgTRF3.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.retomada"><code class="docutils literal notranslate"><span class="pre">InputCpopgTRF3.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.diretorio"><code class="docutils literal notranslate"><span class="pre">InputCpopgTRF3.diretorio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.download_pecas"><code class="docutils literal notranslate"><span class="pre">InputCpopgTRF3.download_pecas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCpopgTRF3.id_cnj"><code class="docutils literal notranslate"><span class="pre">InputCpopgTRF3.id_cnj</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCposgTRF3"><code class="docutils literal notranslate"><span class="pre">InputCposgTRF3</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCposgTRF3.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.retomada"><code class="docutils literal notranslate"><span class="pre">InputCposgTRF3.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.diretorio"><code class="docutils literal notranslate"><span class="pre">InputCposgTRF3.diretorio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.download_pecas"><code class="docutils literal notranslate"><span class="pre">InputCposgTRF3.download_pecas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCposgTRF3.id_cnj"><code class="docutils literal notranslate"><span class="pre">InputCposgTRF3.id_cnj</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.BACKEND_DATE_FORMAT"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.BACKEND_DATE_FORMAT</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.base"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.base</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.numero_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.relator"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.relator</span></code></a></li>
@@ -1481,13 +1540,21 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.sistema_interamericano"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.sistema_interamericano</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.legislacao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.legislacao</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.tamanho_pagina</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.base_do_portal"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.base_do_portal</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.por_instancia"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.por_instancia</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_publicacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.data_publicacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_publicacao_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.data_publicacao_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_julgamento_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.data_julgamento_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.data_julgamento_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.data_julgamento_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.segundo_grau"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.segundo_grau</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.turmas_recursais"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.turmas_recursais</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.paginas"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.paginas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJSGTRF3.pesquisa</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTRF3</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTRF3.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.retomada"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTRF3.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.diretorio"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTRF3.diretorio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputBaixarAcordaosTRF3.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTRF3.cjsg</span></code></a></li>
 </ul>
 </li>
 </ul>

@@ -681,55 +681,21 @@ Base: `InputCJSGEsajBase`, `DataPublicacaoMixin`
 
 Filtros de `EsajSearchScraper.cjsg()` no TJAC, TJAL, TJAM, TJCE e TJMS.
 
-#### NOME_ANTIGO *: ClassVar* *= ('origem', {'R': 'segundo_grau', 'T': 'turmas_recursais'})*
-
-#### model_post_init(context, `/`)
-
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
-
-#### *field* origem *: Literal['T', 'R'] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
-
-Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_grau=False`.
-
-#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
-
-#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
-
-#### *field* data_julgamento_inicio *: DataConvertida* *= None*
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
   - **json_schema_input_type** = str | datetime.date | None
 
-#### *field* data_julgamento_fim *: DataConvertida* *= None*
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
   - **json_schema_input_type** = str | datetime.date | None
-
-#### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
-
-Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
-
-#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
-
-Devolve só o total de resultados (`int`), sem baixar as páginas.
-
-#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
-
-Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
@@ -739,21 +705,101 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 
-#### *field* data_publicacao_inicio *: DataConvertida* *= None*
+#### *field* classe *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_classes()`; com lista, as de qualquer uma.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* assunto *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_assuntos()`; com lista, os de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* relator *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_relatores()`; com lista, as decisões de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas.
+
+#### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+
+#### *field* data_julgamento_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
   - **json_schema_input_type** = str | datetime.date | None
 
-#### *field* data_publicacao_fim *: DataConvertida* *= None*
+#### *field* data_julgamento_fim *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
   - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
+
+#### *field* tipo_decisao *: TipoDecisao* *= 'acordao'*
+
+`"acordao"`, os acórdãos; `"monocratica"`, as decisões monocráticas.
+
+#### *field* ementa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Termo exigido na ementa.
+
+#### *field* numero_recurso *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número do recurso (a coluna `processo`), com ou sem máscara.
+
+#### *field* comarca *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_comarcas()`; com lista, as de qualquer uma.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* orgao_julgador *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_orgaos()`; com lista, os de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* juiz_prolator *: \_IdDoEsaj* *= None*
+
+Juiz de primeiro grau que deu a decisão recorrida: a coluna `id` de `listar_juizes_prolatores()`; com lista, as de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* origem *: Literal['T', 'R'] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_grau=False`.
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
 
@@ -761,17 +807,25 @@ Base: `InputCPOPGDownloadEsaj`, `DownloadPecasMixin`
 
 Filtros de `EsajCpopgScraper.cpopg()`.
 
-#### model_post_init(context, `/`)
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+#### *field* download_pecas *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* id_cnj *: IdCnjDoLote* *[Required]*
+
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
+  - **digitos** = (20,)
+  - **na_lista** = False
+
+#### *field* baixar_movimentacoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
 ### *pydantic model* juscraper.schemas.consulta.InputVinculos
 
@@ -785,21 +839,9 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f86fbd7f4c0>
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
   - **digitos** = (20,)
   - **na_lista** = False
-
-#### model_post_init(context, `/`)
-
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -811,14 +853,10 @@ Base: `InputBaixarDoCjsgBase`
 
 Filtros de `EsajAcordaoCjsgScraper.baixar_acordaos()` e `baixar_acordaos_por_processo()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* cjsg *: TabelaDeEntrada* *[Required]*

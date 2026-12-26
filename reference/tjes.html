@@ -824,26 +824,130 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd><p>Sem valor, por relevância. Por core, em <code class="docutils literal notranslate"><span class="pre">asc</span></code> ou <code class="docutils literal notranslate"><span class="pre">desc</span></code>: <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code> e <code class="docutils literal notranslate"><span class="pre">nr_processo</span></code> no <code class="docutils literal notranslate"><span class="pre">pje2g</span></code> e no <code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code>; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> e <code class="docutils literal notranslate"><span class="pre">numero_processo_legado</span></code> no <code class="docutils literal notranslate"><span class="pre">legado</span></code>; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> e <code class="docutils literal notranslate"><span class="pre">num_processo</span></code> no <code class="docutils literal notranslate"><span class="pre">turma_recursal_legado</span></code>.</p>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.jurisdicao_da_instancia">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">jurisdicao_da_instancia</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(em Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'Tribunal</span> <span class="pre">de</span> <span class="pre">Justiça'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'Turma</span> <span class="pre">Recursal'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.jurisdicao_da_instancia" title="Link para esta definição">¶</a></dt>
-<dd><p>O valor que a busca manda ao Solr; <code class="docutils literal notranslate"><span class="pre">None</span></code> busca nas duas.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.segundo_grau">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segundo_grau</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.segundo_grau" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as decisões do tribunal. Com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.turmas_recursais">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">turmas_recursais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.turmas_recursais" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as turmas recursais dos juizados. Com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.data_julgamento_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_julgamento_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.data_julgamento_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.data_julgamento_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_julgamento_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.data_julgamento_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.data_juntada_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_juntada_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.data_juntada_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.data_juntada_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_juntada_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.data_juntada_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.busca_exata">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">busca_exata</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.busca_exata" title="Link para esta definição">¶</a></dt>
+<dd><p>Põe o termo entre aspas, como a “Busca Exata” do portal.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.relator">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.relator" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome, como na coluna <code class="docutils literal notranslate"><span class="pre">relator</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.orgao_julgador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.orgao_julgador" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome, como na coluna <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.classe">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.classe" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome, como na coluna <code class="docutils literal notranslate"><span class="pre">classe</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada. No core <code class="docutils literal notranslate"><span class="pre">turma_recursal_legado</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, o portal não publica a lista: a classe vai como foi escrita.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.assunto">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">assunto</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.assunto" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome de um assunto, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJSGTJES.tamanho_pagina">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tamanho_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TamanhoPagina</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">250</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.tamanho_pagina" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>gt</strong> = 0</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fea7f23d1c0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -855,17 +959,6 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjes.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJPGTJES</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">_InputFiltrosTJES</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJESScraper.cjpg()</span></code>; a data é a da juntada, a única que o portal filtra.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.FILTRO_DE_DATA">
-<span class="sig-name descname"><span class="pre">FILTRO_DE_DATA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'data_juntada'</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.FILTRO_DE_DATA" title="Link para esta definição">¶</a></dt>
-<dd><p>o que divide a coleta do eSAJ e o que <code class="docutils literal notranslate"><span class="pre">jus.cjpg</span></code> preenche.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>O par de datas do período da busca, sem sufixo</p>
-</dd>
-</dl>
-</dd></dl>
-
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.comarca">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">comarca</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.comarca" title="Link para esta definição">¶</a></dt>
@@ -878,20 +971,90 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd><p>Sem valor, por relevância.</p>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.data_juntada_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_juntada_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.data_juntada_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.data_juntada_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_juntada_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.data_juntada_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.busca_exata">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">busca_exata</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.busca_exata" title="Link para esta definição">¶</a></dt>
+<dd><p>Põe o termo entre aspas, como a “Busca Exata” do portal.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.relator">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.relator" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome, como na coluna <code class="docutils literal notranslate"><span class="pre">relator</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.orgao_julgador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.orgao_julgador" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome, como na coluna <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.classe">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.classe" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome, como na coluna <code class="docutils literal notranslate"><span class="pre">classe</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada. No core <code class="docutils literal notranslate"><span class="pre">turma_recursal_legado</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, o portal não publica a lista: a classe vai como foi escrita.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.assunto">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">assunto</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.assunto" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome de um assunto, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz até 100 nomes, os de mais decisões; quando ela chega a 100, o nome fora dela vai como veio, com aviso se a busca não trouxer nada.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.tamanho_pagina">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tamanho_pagina</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TamanhoPagina</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">250</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.tamanho_pagina" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>gt</strong> = 0</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fea7f23d1c0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -980,15 +1143,37 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.core"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.core</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.jurisdicao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.jurisdicao</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.ordenacao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.ordenacao</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.jurisdicao_da_instancia"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.jurisdicao_da_instancia</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.segundo_grau"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.segundo_grau</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.turmas_recursais"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.turmas_recursais</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.data_julgamento_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.data_julgamento_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.data_julgamento_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.data_julgamento_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.paginas"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.paginas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.pesquisa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.data_juntada_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.data_juntada_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.data_juntada_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.data_juntada_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.busca_exata"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.busca_exata</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.relator"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.relator</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.orgao_julgador"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.orgao_julgador</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.classe"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.classe</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.assunto"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.assunto</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJES.tamanho_pagina</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.FILTRO_DE_DATA"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.FILTRO_DE_DATA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.comarca"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.comarca</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.ordenacao"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.ordenacao</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.paginas"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.paginas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.pesquisa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.data_juntada_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.data_juntada_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.data_juntada_fim"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.data_juntada_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.busca_exata"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.busca_exata</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.relator"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.relator</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.orgao_julgador"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.orgao_julgador</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.classe"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.classe</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.assunto"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.assunto</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJPGTJES.tamanho_pagina</span></code></a></li>
 </ul>
 </li>
 </ul>

@@ -1301,18 +1301,6 @@ Base: `InputCJSGEsajBase`, `InputCJSGEprocTJSP`, `_PesquisaAte120`, `_FonteDaBus
 
 Filtros de `TJSPScraper.cjsg()`: os do eSAJ e os do eproc, sem `data_publicacao_*`.
 
-#### ENDPOINT_TJSP *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'CJSG'*
-
-#### FILTROS_SO_DO_ESAJ *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= ('ementa', 'classe', 'assunto', 'comarca', 'orgao_julgador', 'relator', 'juiz_prolator')*
-
-#### FILTROS_SO_DO_EPROC *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= ('assunto_eproc', 'classe_eproc', 'relator_eproc', 'orgao_julgador_eproc')*
-
-#### NUMERO_NO_EPROC *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'numero_recurso'*
-
-O campo do número do processo, que basta ao eproc como critério.
-
-#### NOME_ANTIGO *: ClassVar* *= ('baixar_sg', {False: 'segundo_grau', True: 'turmas_recursais'})*
-
 #### *field* numero_recurso *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Número do recurso (a coluna `processo`), com ou sem máscara. No eproc, vai em `txtProcesso`, em que o recurso guarda o número do processo de origem.
@@ -1321,17 +1309,137 @@ Número do recurso (a coluna `processo`), com ou sem máscara. No eproc, vai em 
 
 Deprecado, sai na 0.9.0: `True` é `turmas_recursais=False`, e `False`, `segundo_grau=False`.
 
-#### model_post_init(context, `/`)
+#### *field* fonte *: Fonte* *= 'esaj'*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com `"eproc"` ou `"ambos"`, o filtro que só o eSAJ entende (os ids de `listar_*` e `ementa`) levanta `ValidationError` antes de qualquer pedido, e também a busca sem `pesquisa`, número nem data de julgamento. Os filtros só do eproc (os `*_eproc`) pedem `fonte="eproc"`.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+`False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+
+#### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
+
+#### *field* assunto_eproc *: NomeOuLista* *= None*
+
+No eproc (`fonte="eproc"`), o assunto principal, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): um nome ou uma lista, que traz as decisões de qualquer um. O mesmo tema costuma ter vários nomes; os que existem, com as contagens, saem de `listar_facetas_eproc()`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* classe_eproc *: NomeOuLista* *= None*
+
+No eproc, a classe, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `assunto_eproc`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* relator_eproc *: NomeOuLista* *= None*
+
+No eproc, o magistrado que assina a decisão (a coluna `relator`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `assunto_eproc`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* classe *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_classes()`; com lista, as de qualquer uma.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* assunto *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_assuntos()`; com lista, os de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* relator *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_relatores()`; com lista, as decisões de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas.
+
+#### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+
+#### *field* data_julgamento_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
+
+#### *field* tipo_decisao *: TipoDecisao* *= 'acordao'*
+
+`"acordao"`, os acórdãos; `"monocratica"`, as decisões monocráticas.
+
+#### *field* orgao_julgador_eproc *: NomeOuLista* *= None*
+
+No eproc, o órgão julgador (a coluna `orgao_julgador`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `assunto_eproc`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* ementa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Termo exigido na ementa.
+
+#### *field* comarca *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_comarcas()`; com lista, as de qualquer uma.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* orgao_julgador *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_orgaos()`; com lista, os de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* juiz_prolator *: \_IdDoEsaj* *= None*
+
+Juiz de primeiro grau que deu a decisão recorrida: a coluna `id` de `listar_juizes_prolatores()`; com lista, as de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
 
 ### *pydantic model* juscraper.courts.tjsp.schemas.InputCJPGTJSP
 
@@ -1339,22 +1447,12 @@ Base: [`InputCJPGEsaj`](tjms.html.md#juscraper.courts._esaj.schemas.InputCJPGEsa
 
 Filtros de `TJSPScraper.cjpg()`: os do eSAJ e os do eproc.
 
-#### ENDPOINT_TJSP *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'CJPG'*
-
-#### FILTROS_SO_DO_ESAJ *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= ('classe', 'assunto', 'vara', 'relator')*
-
-#### FILTROS_SO_DO_EPROC *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= ('assunto_eproc', 'classe_eproc', 'relator_eproc', 'vara_eproc', 'tipo_decisao')*
-
-#### NUMERO_NO_EPROC *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'id_processo'*
-
-O campo do número do processo, que basta ao eproc como critério.
-
 #### *field* data_disponibilizacao_inicio *: DataDoCjpgTJSP* *= None*
 
 Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_disponibilizacao_fim *: DataDoCjpgTJSP* *= None*
@@ -1362,7 +1460,7 @@ Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibi
 Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_inicio *: JulgamentoNoEproc* *= None*
@@ -1370,7 +1468,7 @@ Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibi
 Só do eproc: a data do julgamento. Com `fonte="esaj"`, é o nome antigo de `data_disponibilizacao_*` e sai na 0.9.0. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: JulgamentoNoEproc* *= None*
@@ -1378,24 +1476,116 @@ Só do eproc: a data do julgamento. Com `fonte="esaj"`, é o nome antigo de `dat
 Só do eproc: a data do julgamento. Com `fonte="esaj"`, é o nome antigo de `data_disponibilizacao_*` e sai na 0.9.0. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f86fbd7c7c0>
+  - **func** = <function \_ja_convertida at 0x7fea7f23d4e0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em `txtProcesso`.
 
-#### model_post_init(context, `/`)
+#### *field* fonte *: Fonte* *= 'esaj'*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com `"eproc"` ou `"ambos"`, o filtro que só o eSAJ entende (os ids de `listar_*` e `ementa`) levanta `ValidationError` antes de qualquer pedido, e também a busca sem `pesquisa`, número nem data de julgamento. Os filtros só do eproc (os `*_eproc`) pedem `fonte="eproc"`.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* assunto_eproc *: NomeOuLista* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+No eproc (`fonte="eproc"`), o assunto principal, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): um nome ou uma lista, que traz as decisões de qualquer um. O mesmo tema costuma ter vários nomes; os que existem, com as contagens, saem de `listar_facetas_eproc()`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* classe_eproc *: NomeOuLista* *= None*
+
+No eproc, a classe, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `assunto_eproc`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* relator_eproc *: NomeOuLista* *= None*
+
+No eproc, o magistrado que assina a decisão (a coluna `relator`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `assunto_eproc`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* classe *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* assunto *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* relator *: \_IdDoEsaj* *= None*
+
+Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas.
+
+#### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+#### *field* vara_eproc *: NomeOuLista* *= None*
+
+No eproc, a vara (a coluna `orgao_julgador`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `assunto_eproc`.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fea7f23d080>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* tipo_decisao *: Literal['sentenca', 'monocratica'] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+No eproc, `"sentenca"` ou `"monocratica"` (as demais decisões do juiz); `None`, as duas. Só com `fonte="eproc"`.
+
+#### *field* vara *: \_IdDoEsaj* *= None*
+
+A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
+
+* **Constraints:**
+  - **func** = <function \_so_ids at 0x7fea7ef9a840>
+  - **json_schema_input_type** = int | str | list[int | str] | None
+
+#### *field* max_passadas *: Annotated[[int](https://docs.python.org/3/builtins/functions.html#int), Field(ge=1, le=10, exclude=True, description='O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem \`\`paginas\`\`, \`\`retomada\`\` nem \`\`count_only\`\`), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até \`\`max_passadas\`\` vezes contando a primeira, ou até uma passada não trazer nada novo. \`\`1\`\` desliga.')]* *= 3*
+
+O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem `paginas`, `retomada` nem `count_only`), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até `max_passadas` vezes contando a primeira, ou até uma passada não trazer nada novo. `1` desliga.
+
+* **Constraints:**
+  - **ge** = 1
+  - **le** = 10
+
+#### *field* tentativas_no_zero *: Annotated[int, Field(ge=1, le=10, exclude=True, description=f'Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda confirma o zero; as seguintes só saem enquanto ele demora {ZERO_DEMORADO:g} s ou mais, com pausas crescentes ({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g} s, depois {PAUSA_DO_ZERO:g}, {2 \* PAUSA_DO_ZERO:g}, {3 \* PAUSA_DO_ZERO:g} s), depois de um aviso (\`\`BuscaVaziaRepetidaWarning\`\`); se o último zero ainda é demorado (o tempo estourado do portal), emite \`\`UserWarning\`\`. \`\`1\`\` desliga a confirmação do zero.')]* *= 5*
+
+Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda confirma o zero; as seguintes só saem enquanto ele demora 25 s ou mais, com pausas crescentes (10 s, depois 30, 60, 90 s), depois de um aviso (`BuscaVaziaRepetidaWarning`); se o último zero ainda é demorado (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
+
+* **Constraints:**
+  - **ge** = 1
+  - **le** = 10
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
 
@@ -1403,17 +1593,25 @@ Base: `InputCPOPGDownloadEsaj`, `DownloadPecasMixin`
 
 Filtros de `EsajCpopgScraper.cpopg()`.
 
-#### model_post_init(context, `/`)
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+#### *field* download_pecas *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* id_cnj *: IdCnjDoLote* *[Required]*
+
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
+  - **digitos** = (20,)
+  - **na_lista** = False
+
+#### *field* baixar_movimentacoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
 ### *pydantic model* juscraper.courts.tjsp.schemas.InputCPOSGTJSP
 
@@ -1421,17 +1619,19 @@ Base: `ConsultaPorCnjEsaj`
 
 Filtros de `TJSPScraper.cposg()` e `TJSPScraper.cposg_download()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* id_cnj *: IdCnjDoLote* *[Required]*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+* **Constraints:**
+  - **tipo_do_item** = <class ‘str’>
+  - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
+  - **id_solto** = True
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
+  - **digitos** = (20,)
+  - **na_lista** = False
 
 ### *pydantic model* juscraper.schemas.consulta.InputVinculos
 
@@ -1445,21 +1645,9 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f86fbd7f4c0>
+  - **item** = <function \_sem_celula_vazia at 0x7fea7f23fb00>
   - **digitos** = (20,)
   - **na_lista** = False
-
-#### model_post_init(context, `/`)
-
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -1471,17 +1659,13 @@ Base: `InputBaixarDoCjsgBase`
 
 Filtros de `EsajAcordaoCjsgScraper.baixar_acordaos()` e `baixar_acordaos_por_processo()`.
 
-#### model_post_init(context, `/`)
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-This function is meant to behave like a BaseModel method to initialize private attributes.
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
-It takes context as an argument since that’s what pydantic-core passes when calling it.
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
+#### *field* cjsg *: TabelaDeEntrada* *[Required]*
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputBaixarSentencasEsaj
 
@@ -1489,22 +1673,10 @@ Base: `DiretorioMixin`, `RetomadaMixin`
 
 Filtros de `EsajSentencaScraper.baixar_sentencas()` (TJSP e TJMS).
 
-#### model_post_init(context, `/`)
-
-This function is meant to behave like a BaseModel method to initialize private attributes.
-
-It takes context as an argument since that’s what pydantic-core passes when calling it.
-
-* **Parâmetros:**
-  * **self** (*BaseModel*) – The BaseModel instance.
-  * **context** (*Any*) – The context.
-* **Tipo de retorno:**
-  None
-
-#### *field* cjpg *: TabelaDeEntrada* *[Required]*
-
-#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
-
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* cjpg *: TabelaDeEntrada* *[Required]*

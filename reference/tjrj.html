@@ -846,7 +846,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _int_vira_texto at 0x7f86fb286de0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _int_vira_texto at 0x7fea7e8a7560&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]</p></li>
 </ul>
 </dd>
@@ -860,7 +860,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _int_vira_texto at 0x7f86fb286de0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _int_vira_texto at 0x7fea7e8a7560&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5], NoneType]</p></li>
 </ul>
 </dd>
@@ -891,29 +891,33 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd><p>Códigos do órgão julgador, separados por <code class="docutils literal notranslate"><span class="pre">;</span></code>, como <code class="docutils literal notranslate"><span class="pre">magistrado_codigo</span></code>: o <code class="docutils literal notranslate"><span class="pre">value</span></code> da opção no combo <code class="docutils literal notranslate"><span class="pre">cmbOrgaoJulgador</span></code>, que muda com a origem e a competência escolhidas no formulário (as câmaras criminais só aparecem na criminal).</p>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.origens">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">origens</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(em Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'1'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'2'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'3'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'4'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'5'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.origens" title="Link para esta definição">¶</a></dt>
-<dd><p>O nome de cada busca que a pesquisa pede, com o <code class="docutils literal notranslate"><span class="pre">cmbOrigem</span></code> dela.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.segundo_grau">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segundo_grau</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.segundo_grau" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as decisões do tribunal. Com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.turmas_recursais">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">turmas_recursais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.turmas_recursais" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as turmas recursais dos juizados. Com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -922,23 +926,21 @@ uma pasta temporária é criada no primeiro uso.</p>
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjrj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarAcordaosTJRJ</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputBaixarDoCjsgBase</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJRJScraper.baixar_acordaos()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.diretorio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.diretorio" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.cjsg">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TabelaDeEntrada</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.cjsg" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1029,12 +1031,17 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.tipo_monocratica"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.tipo_monocratica</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.magistrado_codigo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.magistrado_codigo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.orgao_codigo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.orgao_codigo</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.origens"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.origens</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.segundo_grau"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.segundo_grau</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.turmas_recursais"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.turmas_recursais</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.paginas"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.paginas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRJ.pesquisa</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJRJ</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJRJ.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.retomada"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJRJ.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.diretorio"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJRJ.diretorio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrj.schemas.InputBaixarAcordaosTJRJ.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJRJ.cjsg</span></code></a></li>
 </ul>
 </li>
 </ul>

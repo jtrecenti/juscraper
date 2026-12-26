@@ -684,29 +684,136 @@ e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</s
 <li><p><strong>ge</strong> = 10</p></li>
 <li><p><strong>le</strong> = 10000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f86fbd7c4a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fea7f23d1c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.numero_processo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">NumeroDeProcessoConferido</span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">na_lista</span></span><span class="o"><span class="pre">=</span></span><span class="k"><span class="pre">True</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">ImpressaoNaIdentidade</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.numero_processo" title="Link para esta definição">¶</a></dt>
+<dd><p>Um número CNJ ou uma lista deles; sem <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, o índice vem dos dígitos de justiça e tribunal do número.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>digitos</strong> = (20,)</p></li>
+<li><p><strong>na_lista</strong> = True</p></li>
 </ul>
 </dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.tribunal">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tribunal</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.tribunal" title="Link para esta definição">¶</a></dt>
+<dd><p>Sigla que escolhe o índice, como <code class="docutils literal notranslate"><span class="pre">&quot;TJSP&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;TRT2&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;TRE-SP&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.ano_ajuizamento">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ano_ajuizamento</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.ano_ajuizamento" title="Link para esta definição">¶</a></dt>
+<dd><p>Não combina com <code class="docutils literal notranslate"><span class="pre">data_ajuizamento_inicio</span></code> nem <code class="docutils literal notranslate"><span class="pre">data_ajuizamento_fim</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.classe">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.classe" title="Link para esta definição">¶</a></dt>
+<dd><p>Código da classe processual na TPU do CNJ, como <code class="docutils literal notranslate"><span class="pre">&quot;436&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.assunto">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">assunto</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">BeforeValidator</span><span class="p"><span class="pre">(</span></span><span class="pre">_coerce_to_str_list</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">json_schema_input_type</span></span><span class="o"><span class="pre">=</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.assunto" title="Link para esta definição">¶</a></dt>
+<dd><p>Códigos de assunto na TPU do CNJ.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.data_ajuizamento_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_ajuizamento_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.data_ajuizamento_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.data_ajuizamento_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_ajuizamento_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.data_ajuizamento_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.tipos_movimentacao">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipos_movimentacao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.tipos_movimentacao" title="Link para esta definição">¶</a></dt>
+<dd><p>Categorias de movimentação, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): <code class="docutils literal notranslate"><span class="pre">decisao</span></code> (o ramo 3, Decisão, da TPU, sem os despachos); <code class="docutils literal notranslate"><span class="pre">sentenca</span></code> (os códigos de <code class="docutils literal notranslate"><span class="pre">julgamento</span></code> que registram sentença, sem recursos nem embargos de declaração); <code class="docutils literal notranslate"><span class="pre">julgamento</span></code> (o ramo 193, Julgamento: sentenças e acórdãos, com e sem resolução do mérito); <code class="docutils literal notranslate"><span class="pre">tutela</span></code> (tutela provisória e liminar, concedidas, negadas, revogadas, ratificadas ou prejudicadas: 332, 889, 785, 347, 339, 892, 792, 348, 12207, 12211, 12209, 12359); <code class="docutils literal notranslate"><span class="pre">transito_julgado</span></code> (848). O processo entra se tiver ao menos um dos códigos, somados aos de <code class="docutils literal notranslate"><span class="pre">movimentos_codigo</span></code>, que aceita qualquer outro, como o despacho (11009) e o mero expediente (11010). Os tribunais usam os códigos de sentença também nas ações originárias, como o habeas corpus; a coluna <code class="docutils literal notranslate"><span class="pre">grau</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> as separa. A lista inteira, com o nome de cada código na TPU do CNJ, está em <code class="docutils literal notranslate"><span class="pre">juscraper.aggregators.datajud.movimentos</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.movimentos_codigo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">movimentos_codigo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">BeforeValidator</span><span class="p"><span class="pre">(</span></span><span class="pre">_coerce_to_int_list</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">json_schema_input_type</span></span><span class="o"><span class="pre">=</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.movimentos_codigo" title="Link para esta definição">¶</a></dt>
+<dd><p>Códigos TPU de movimentos.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.orgao_julgador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.orgao_julgador" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome do órgão julgador, como <code class="docutils literal notranslate"><span class="pre">&quot;Vara</span> <span class="pre">Civel</span> <span class="pre">de</span> <span class="pre">Brasilia&quot;</span></code>, buscado como expressão: as palavras na ordem dada, sem distinguir maiúsculas, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.query">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">query</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.query" title="Link para esta definição">¶</a></dt>
+<dd><p>Query Elasticsearch que vai literalmente na chave <code class="docutils literal notranslate"><span class="pre">query</span></code> do payload, no formato de <a class="reference external" href="https://datajud-wiki.cnj.jus.br/api-publica/">https://datajud-wiki.cnj.jus.br/api-publica/</a>: dá o que a requisição direta a <code class="docutils literal notranslate"><span class="pre">/&lt;alias&gt;/_search</span></code> dá (<code class="docutils literal notranslate"><span class="pre">must_not</span></code>, <code class="docutils literal notranslate"><span class="pre">should</span></code> com <code class="docutils literal notranslate"><span class="pre">minimum_should_match</span></code>, <code class="docutils literal notranslate"><span class="pre">range</span></code> em qualquer campo, <code class="docutils literal notranslate"><span class="pre">wildcard</span></code>, <code class="docutils literal notranslate"><span class="pre">nested</span></code>…). Não combina com os demais filtros e exige <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>; a paginação (<code class="docutils literal notranslate"><span class="pre">size</span></code>, <code class="docutils literal notranslate"><span class="pre">sort</span></code>, <code class="docutils literal notranslate"><span class="pre">_source</span></code>, <code class="docutils literal notranslate"><span class="pre">search_after</span></code>) continua com a biblioteca.</p>
 </dd></dl>
 
 </dd></dl>
@@ -716,6 +823,120 @@ e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</s
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.datajud.schemas.</span></span><span class="sig-name descname"><span class="pre">InputContarProcessosDataJud</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">_InputFiltrosDataJud</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">DatajudScraper.contar_processos()</span></code>, sem a paginação, que não se aplica à contagem.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.numero_processo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">NumeroDeProcessoConferido</span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">na_lista</span></span><span class="o"><span class="pre">=</span></span><span class="k"><span class="pre">True</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">ImpressaoNaIdentidade</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.numero_processo" title="Link para esta definição">¶</a></dt>
+<dd><p>Um número CNJ ou uma lista deles; sem <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, o índice vem dos dígitos de justiça e tribunal do número.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>digitos</strong> = (20,)</p></li>
+<li><p><strong>na_lista</strong> = True</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.tribunal">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tribunal</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.tribunal" title="Link para esta definição">¶</a></dt>
+<dd><p>Sigla que escolhe o índice, como <code class="docutils literal notranslate"><span class="pre">&quot;TJSP&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;TRT2&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;TRE-SP&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.ano_ajuizamento">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ano_ajuizamento</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.ano_ajuizamento" title="Link para esta definição">¶</a></dt>
+<dd><p>Não combina com <code class="docutils literal notranslate"><span class="pre">data_ajuizamento_inicio</span></code> nem <code class="docutils literal notranslate"><span class="pre">data_ajuizamento_fim</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.classe">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.classe" title="Link para esta definição">¶</a></dt>
+<dd><p>Código da classe processual na TPU do CNJ, como <code class="docutils literal notranslate"><span class="pre">&quot;436&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.assunto">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">assunto</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">BeforeValidator</span><span class="p"><span class="pre">(</span></span><span class="pre">_coerce_to_str_list</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">json_schema_input_type</span></span><span class="o"><span class="pre">=</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.assunto" title="Link para esta definição">¶</a></dt>
+<dd><p>Códigos de assunto na TPU do CNJ.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.data_ajuizamento_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_ajuizamento_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.data_ajuizamento_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.data_ajuizamento_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_ajuizamento_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.data_ajuizamento_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.tipos_movimentacao">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipos_movimentacao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.tipos_movimentacao" title="Link para esta definição">¶</a></dt>
+<dd><p>Categorias de movimentação, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): <code class="docutils literal notranslate"><span class="pre">decisao</span></code> (o ramo 3, Decisão, da TPU, sem os despachos); <code class="docutils literal notranslate"><span class="pre">sentenca</span></code> (os códigos de <code class="docutils literal notranslate"><span class="pre">julgamento</span></code> que registram sentença, sem recursos nem embargos de declaração); <code class="docutils literal notranslate"><span class="pre">julgamento</span></code> (o ramo 193, Julgamento: sentenças e acórdãos, com e sem resolução do mérito); <code class="docutils literal notranslate"><span class="pre">tutela</span></code> (tutela provisória e liminar, concedidas, negadas, revogadas, ratificadas ou prejudicadas: 332, 889, 785, 347, 339, 892, 792, 348, 12207, 12211, 12209, 12359); <code class="docutils literal notranslate"><span class="pre">transito_julgado</span></code> (848). O processo entra se tiver ao menos um dos códigos, somados aos de <code class="docutils literal notranslate"><span class="pre">movimentos_codigo</span></code>, que aceita qualquer outro, como o despacho (11009) e o mero expediente (11010). Os tribunais usam os códigos de sentença também nas ações originárias, como o habeas corpus; a coluna <code class="docutils literal notranslate"><span class="pre">grau</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> as separa. A lista inteira, com o nome de cada código na TPU do CNJ, está em <code class="docutils literal notranslate"><span class="pre">juscraper.aggregators.datajud.movimentos</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.movimentos_codigo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">movimentos_codigo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">BeforeValidator</span><span class="p"><span class="pre">(</span></span><span class="pre">_coerce_to_int_list</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">json_schema_input_type</span></span><span class="o"><span class="pre">=</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.movimentos_codigo" title="Link para esta definição">¶</a></dt>
+<dd><p>Códigos TPU de movimentos.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fea7f23d080&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.orgao_julgador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.orgao_julgador" title="Link para esta definição">¶</a></dt>
+<dd><p>Nome do órgão julgador, como <code class="docutils literal notranslate"><span class="pre">&quot;Vara</span> <span class="pre">Civel</span> <span class="pre">de</span> <span class="pre">Brasilia&quot;</span></code>, buscado como expressão: as palavras na ordem dada, sem distinguir maiúsculas, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.query">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">query</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.query" title="Link para esta definição">¶</a></dt>
+<dd><p>Query Elasticsearch que vai literalmente na chave <code class="docutils literal notranslate"><span class="pre">query</span></code> do payload, no formato de <a class="reference external" href="https://datajud-wiki.cnj.jus.br/api-publica/">https://datajud-wiki.cnj.jus.br/api-publica/</a>: dá o que a requisição direta a <code class="docutils literal notranslate"><span class="pre">/&lt;alias&gt;/_search</span></code> dá (<code class="docutils literal notranslate"><span class="pre">must_not</span></code>, <code class="docutils literal notranslate"><span class="pre">should</span></code> com <code class="docutils literal notranslate"><span class="pre">minimum_should_match</span></code>, <code class="docutils literal notranslate"><span class="pre">range</span></code> em qualquer campo, <code class="docutils literal notranslate"><span class="pre">wildcard</span></code>, <code class="docutils literal notranslate"><span class="pre">nested</span></code>…). Não combina com os demais filtros e exige <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>; a paginação (<code class="docutils literal notranslate"><span class="pre">size</span></code>, <code class="docutils literal notranslate"><span class="pre">sort</span></code>, <code class="docutils literal notranslate"><span class="pre">_source</span></code>, <code class="docutils literal notranslate"><span class="pre">search_after</span></code>) continua com a biblioteca.</p>
+</dd></dl>
+
 </dd></dl>
 
 </section>
@@ -792,10 +1013,35 @@ e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</s
 <li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.mostrar_movs"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.mostrar_movs</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.tamanho_pagina</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.retomada"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.paginas"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.paginas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.numero_processo</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.tribunal"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.tribunal</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.ano_ajuizamento"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.ano_ajuizamento</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.classe"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.classe</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.assunto"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.assunto</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.data_ajuizamento_inicio"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.data_ajuizamento_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.data_ajuizamento_fim"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.data_ajuizamento_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.tipos_movimentacao"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.tipos_movimentacao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.movimentos_codigo"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.movimentos_codigo</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.orgao_julgador"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.orgao_julgador</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud.query"><code class="docutils literal notranslate"><span class="pre">InputListarProcessosDataJud.query</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.numero_processo</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.tribunal"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.tribunal</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.ano_ajuizamento"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.ano_ajuizamento</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.classe"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.classe</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.assunto"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.assunto</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.data_ajuizamento_inicio"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.data_ajuizamento_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.data_ajuizamento_fim"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.data_ajuizamento_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.tipos_movimentacao"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.tipos_movimentacao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.movimentos_codigo"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.movimentos_codigo</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.orgao_julgador"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.orgao_julgador</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.schemas.InputContarProcessosDataJud.query"><code class="docutils literal notranslate"><span class="pre">InputContarProcessosDataJud.query</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>

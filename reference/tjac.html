@@ -1294,25 +1294,200 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts._esaj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGEsajPuro</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGEsajBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">EsajSearchScraper.cjsg()</span></code> no TJAC, TJAL, TJAM, TJCE e TJMS.</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.NOME_ANTIGO">
-<span class="sig-name descname"><span class="pre">NOME_ANTIGO</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('origem',</span> <span class="pre">{'R':</span> <span class="pre">'segundo_grau',</span> <span class="pre">'T':</span> <span class="pre">'turmas_recursais'})</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.NOME_ANTIGO" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_publicacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_publicacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_publicacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_publicacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.segundo_grau">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segundo_grau</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.segundo_grau" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as decisões do tribunal. Com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.turmas_recursais">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">turmas_recursais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.turmas_recursais" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as turmas recursais dos juizados. Com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.classe">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">_IdDoEsaj</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.classe" title="Link para esta definição">¶</a></dt>
+<dd><p>A coluna <code class="docutils literal notranslate"><span class="pre">id</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_classes()</span></code>; com lista, as de qualquer uma.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _so_ids at 0x7fea7ef9a840&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.assunto">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">assunto</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">_IdDoEsaj</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.assunto" title="Link para esta definição">¶</a></dt>
+<dd><p>A coluna <code class="docutils literal notranslate"><span class="pre">id</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_assuntos()</span></code>; com lista, os de qualquer um.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _so_ids at 0x7fea7ef9a840&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.relator">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">_IdDoEsaj</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.relator" title="Link para esta definição">¶</a></dt>
+<dd><p>A coluna <code class="docutils literal notranslate"><span class="pre">id</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_relatores()</span></code>; com lista, as decisões de qualquer um.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _so_ids at 0x7fea7ef9a840&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.count_only">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">count_only</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.count_only" title="Link para esta definição">¶</a></dt>
+<dd><p>Devolve só o total de resultados (<code class="docutils literal notranslate"><span class="pre">int</span></code>), sem baixar as páginas.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.auto_chunk">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">auto_chunk</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.auto_chunk" title="Link para esta definição">¶</a></dt>
+<dd><p>Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code class="docutils literal notranslate"><span class="pre">False</span></code> mantém a busca inteira, e o teto vale.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_julgamento_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_julgamento_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_julgamento_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_julgamento_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_julgamento_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_julgamento_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fea7f23d4e0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.tipo_decisao">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipo_decisao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TipoDecisao</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'acordao'</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.tipo_decisao" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>, os acórdãos; <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, as decisões monocráticas.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.ementa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ementa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.ementa" title="Link para esta definição">¶</a></dt>
+<dd><p>Termo exigido na ementa.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.numero_recurso">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_recurso</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.numero_recurso" title="Link para esta definição">¶</a></dt>
+<dd><p>Número do recurso (a coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code>), com ou sem máscara.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.comarca">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">comarca</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">_IdDoEsaj</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.comarca" title="Link para esta definição">¶</a></dt>
+<dd><p>A coluna <code class="docutils literal notranslate"><span class="pre">id</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_comarcas()</span></code>; com lista, as de qualquer uma.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _so_ids at 0x7fea7ef9a840&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.orgao_julgador">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">_IdDoEsaj</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.orgao_julgador" title="Link para esta definição">¶</a></dt>
+<dd><p>A coluna <code class="docutils literal notranslate"><span class="pre">id</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_orgaos()</span></code>; com lista, os de qualquer um.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _so_ids at 0x7fea7ef9a840&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJSGEsajPuro.juiz_prolator">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">juiz_prolator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">_IdDoEsaj</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.juiz_prolator" title="Link para esta definição">¶</a></dt>
+<dd><p>Juiz de primeiro grau que deu a decisão recorrida: a coluna <code class="docutils literal notranslate"><span class="pre">id</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_juizes_prolatores()</span></code>; com lista, as de qualquer um.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _so_ids at 0x7fea7ef9a840&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -1330,23 +1505,43 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts._esaj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCPOPGEsaj</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCPOPGDownloadEsaj</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DownloadPecasMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">EsajCpopgScraper.cpopg()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCPOPGEsaj.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCPOPGEsaj.diretorio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.diretorio" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCPOPGEsaj.download_pecas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_pecas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.download_pecas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCPOPGEsaj.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCPOPGEsaj.id_cnj">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_cnj</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IdCnjDoLote</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.id_cnj" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+<li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
+<li><p><strong>id_solto</strong> = True</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fea7f23fb00&gt;</p></li>
+<li><p><strong>digitos</strong> = (20,)</p></li>
+<li><p><strong>na_lista</strong> = False</p></li>
 </ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
 </dd>
 </dl>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCPOPGEsaj.baixar_movimentacoes">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">baixar_movimentacoes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.baixar_movimentacoes" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1364,7 +1559,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f86fbd7f4c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fea7f23fb00&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1372,22 +1567,10 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 </dl>
 </dd></dl>
 
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.schemas.consulta.InputVinculos.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.schemas.consulta.InputVinculos.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.schemas.consulta.InputVinculos.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.schemas.consulta.InputVinculos.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
 </dd></dl>
@@ -1397,23 +1580,21 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts._esaj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarAcordaosEsaj</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputBaixarDoCjsgBase</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">EsajAcordaoCjsgScraper.baixar_acordaos()</span></code> e <code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo()</span></code>.</p>
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.model_post_init">
-<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.model_post_init" title="Link para esta definição">¶</a></dt>
-<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
-<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
-<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.diretorio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">diretorio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.diretorio" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.cjsg">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjsg</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TabelaDeEntrada</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.cjsg" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1506,22 +1687,46 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.NOME_ANTIGO"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.NOME_ANTIGO</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_publicacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.data_publicacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_publicacao_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.data_publicacao_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.segundo_grau"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.segundo_grau</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.turmas_recursais"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.turmas_recursais</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.classe"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.classe</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.assunto"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.assunto</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.relator"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.relator</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.count_only"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.count_only</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.auto_chunk"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.auto_chunk</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_julgamento_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.data_julgamento_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.data_julgamento_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.data_julgamento_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.paginas"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.paginas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.pesquisa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.tipo_decisao"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.tipo_decisao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.ementa"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.ementa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.numero_recurso"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.numero_recurso</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.comarca"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.comarca</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.orgao_julgador"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.orgao_julgador</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.juiz_prolator"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.juiz_prolator</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJSGEsajPuro.origem"><code class="docutils literal notranslate"><span class="pre">InputCJSGEsajPuro.origem</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj"><code class="docutils literal notranslate"><span class="pre">InputCPOPGEsaj</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCPOPGEsaj.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.diretorio"><code class="docutils literal notranslate"><span class="pre">InputCPOPGEsaj.diretorio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.download_pecas"><code class="docutils literal notranslate"><span class="pre">InputCPOPGEsaj.download_pecas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.retomada"><code class="docutils literal notranslate"><span class="pre">InputCPOPGEsaj.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.id_cnj"><code class="docutils literal notranslate"><span class="pre">InputCPOPGEsaj.id_cnj</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCPOPGEsaj.baixar_movimentacoes"><code class="docutils literal notranslate"><span class="pre">InputCPOPGEsaj.baixar_movimentacoes</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.schemas.consulta.InputVinculos"><code class="docutils literal notranslate"><span class="pre">InputVinculos</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.schemas.consulta.InputVinculos.processos"><code class="docutils literal notranslate"><span class="pre">InputVinculos.processos</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.schemas.consulta.InputVinculos.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputVinculos.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.schemas.consulta.InputVinculos.retomada"><code class="docutils literal notranslate"><span class="pre">InputVinculos.retomada</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosEsaj</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosEsaj.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.retomada"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosEsaj.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.diretorio"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosEsaj.diretorio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosEsaj.cjsg</span></code></a></li>
 </ul>
 </li>
 </ul>
