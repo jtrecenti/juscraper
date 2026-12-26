@@ -183,7 +183,7 @@ def test_download_documents_401_no_binario_propaga():
     responses.add(responses.GET, _binario_url(UUID_BIN_1), status=401)
 
     with pytest.raises(requests.HTTPError):
-        scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+        scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]), with_binary=True)
 
 
 # ---------------------------------------------------------------------------
@@ -277,7 +277,7 @@ def test_download_documents_404_com_mensagem_de_ausencia_e_nao_encontrado():
     responses.add(responses.GET, _binario_url(UUID_BIN_1), status=404, json=SEM_REGISTROS)
 
     with pytest.warns(UserWarning, match="falharam") as avisos:
-        df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+        df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]), with_binary=True)
 
     assert df.loc[0, "motivo_falha"] == "nao_encontrado"
     mensagem = str(avisos[0].message)
@@ -312,7 +312,7 @@ def test_download_documents_400_so_e_entrada_invalida_com_a_mensagem_do_id(corpo
     responses.add(responses.GET, _binario_url("abc"), status=400, json=corpo)
 
     with pytest.warns(UserWarning, match=f"texto: {motivo}.*binario: {motivo}"):
-        df = _scraper().download_documents(_base_df([_doc("abc", "abc")]))
+        df = _scraper().download_documents(_base_df([_doc("abc", "abc")]), with_binary=True)
 
     assert df.loc[0, "motivo_falha"] == motivo
 
@@ -323,7 +323,7 @@ def test_falha_passageira_do_binario_vence_o_texto_nao_encontrado():
     responses.add(responses.GET, _binario_url(UUID_BIN_1), status=403)
 
     with pytest.warns(UserWarning, match="texto: nao_encontrado.*binario: http_403"):
-        df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+        df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]), with_binary=True)
 
     assert df.loc[0, "motivo_falha"] == "http_403"
 
@@ -383,7 +383,7 @@ def test_texto_falho_binario_bom():
     responses.add(responses.GET, _binario_url(UUID_BIN_1), body=b"%PDF", status=200)
 
     with pytest.warns(UserWarning, match=r"1 download\(s\) de documento falharam.*texto: http_404"):
-        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]), with_binary=True)
 
     assert df["texto"].loc[0] is None
     assert df.loc[0, "_raw_binary_api"] == b"%PDF"
@@ -397,7 +397,7 @@ def test_binario_falho_texto_bom():
     responses.add(responses.GET, _binario_url(UUID_BIN_1), status=403)
 
     with pytest.warns(UserWarning, match="binario: http_403"):
-        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]), with_binary=True)
 
     assert df.loc[0, "texto"] == "conteúdo"
     assert df["_raw_binary_api"].loc[0] is None
@@ -411,7 +411,7 @@ def test_texto_e_binario_falhos_motivo_do_texto_e_aviso_com_os_dois():
     responses.add(responses.GET, _binario_url(UUID_BIN_1), status=403)
 
     with pytest.warns(UserWarning, match="falharam") as avisos:
-        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]), with_binary=True)
 
     mensagem = str(avisos[0].message)
     assert mensagem.startswith("JusbrScraper.download_documents: 2 download(s) de documento falharam")
@@ -702,7 +702,7 @@ def test_peca_sem_arquivo_nao_gera_requisicao_nem_falha(arquivo):
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        df = _scraper().download_documents(_base_df([sem_arquivo]))
+        df = _scraper().download_documents(_base_df([sem_arquivo]), with_binary=True)
 
     assert len(responses.calls) == 0
     assert len(df) == 1
@@ -739,7 +739,7 @@ def test_bloqueio_no_binario_vence_o_erro_do_texto():
     )
 
     with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
-        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]))
+        df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1, UUID_BIN_1)]), with_binary=True)
 
     assert df.loc[0, "motivo_falha"] == "bloqueio_anti_bot"
 
@@ -792,7 +792,7 @@ def test_aviso_do_download_documents_sem_retomada_tem_o_documento_sem_pedido():
     base = pd.concat([_base_df([_doc(UUID_TEXT_1)]), _base_df(documentos_2, cnj=CNJ_2)])
 
     with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
-        df = _scraper().download_documents(base)
+        df = _scraper().download_documents(base, with_binary=True)
 
     assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot"] * 3
     texto = " ".join(avisos_de_falha(avisos))
@@ -852,7 +852,7 @@ def test_peca_sem_arquivo_deixada_sem_pedido_sai_sem_motivo_e_fora_do_aviso():
     base = pd.concat([_base_df([_doc(UUID_TEXT_1)]), _base_df([_doc(UUID_TEXT_2, cnj=CNJ_2), sem_arquivo], cnj=CNJ_2)])
 
     with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
-        df = _scraper().download_documents(base)
+        df = _scraper().download_documents(base, with_binary=True)
 
     assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot", None]
     texto = " ".join(avisos_de_falha(avisos))
@@ -869,6 +869,7 @@ def test_aviso_do_download_documents_com_retomada_tem_o_documento_lido_da_pasta(
     with pytest.warns(UserWarning, match="2 download") as avisos:
         df = _scraper().download_documents(
             _base_df([_doc(UUID_TEXT_1), _doc(None, UUID_BIN_1)]), retomada=tmp_path / "docs",
+            with_binary=True,
         )
 
     assert df["motivo_falha"].tolist() == ["http_404", "http_403"]
