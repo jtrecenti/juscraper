@@ -23,6 +23,7 @@ from juscraper import _SCRAPERS
 from tests._docs_referencia import EXIGE_SITE
 from tests._helpers import classe_da_sigla, gerador_docs
 from tests.schemas._filtros_docs import filtros
+from tests.schemas._registro import schemas_mapeados
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
@@ -75,8 +76,36 @@ def test_referencia_traz_os_metodos_herdados():
         assert "   :inherited-members:" in pagina, raspador.sigla
 
 
-@pytest.mark.skipif(os.environ.get(EXIGE_SITE) != "1",
-                    reason=f"lê o site gerado (sphinx-build -b html docs docs/_build/html); {EXIGE_SITE}=1 para rodar")
+le_o_site = pytest.mark.skipif(
+    os.environ.get(EXIGE_SITE) != "1",
+    reason=f"lê o site gerado (sphinx-build -b html docs docs/_build/html); {EXIGE_SITE}=1 para rodar",
+)
+
+
+@le_o_site
+def test_schemas_publicados_com_todos_os_campos_e_so_eles():
+    """Cada schema sai na referência com os campos próprios e os herdados, e o tipo como está no código.
+
+    Sem os ajustes do ``docs/_gerar.py`` e do ``docs/conf.py``, o herdado só sai conforme a ordem das páginas.
+    """
+    esperados: dict[str, dict[str, list[str]]] = {}
+    for par in schemas_mapeados():
+        esperados.setdefault(par.sigla, {})[par.schema.__name__] = sorted(par.schema.model_fields)
+    assert esperados
+    for sigla, schemas in esperados.items():
+        pagina = BeautifulSoup((SITE / "reference" / f"{sigla}.html").read_text(encoding="utf-8"), "html.parser")
+        publicados = {}
+        for schema in pagina.select("dl.pydantic_model"):
+            membros = schema.select("dd > dl.py > dt")
+            publicados[schema.select("dt > .descname")[0].get_text()] = sorted(
+                membro.select(".descname")[0].get_text() for membro in membros
+            )
+            resolvidos = [membro.get_text() for membro in membros if "_ValidadorComum(" in membro.get_text()]
+            assert not resolvidos, f"{sigla}: tipo com o validador interno, e não o nome do código: {resolvidos}"
+        assert publicados == schemas, sigla
+
+
+@le_o_site
 def test_filtros_publicados():
     """Cada seção da página de filtros traz os campos do schema, e cada remissão leva a uma seção que existe."""
     pagina = BeautifulSoup((SITE / "filtros.html").read_text(encoding="utf-8"), "html.parser")

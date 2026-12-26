@@ -402,7 +402,7 @@ ignore_missing_imports = true
 
 # As do extra docs, que só docs/conf.py e docs/_otimizacoes_sphinx.py importam: pedem Python 3.13, e o hook não as instala.
 [[tool.mypy.overrides]]
-module = ["furo.*", "sphinx.*", "sphinx_llm.*"]
+module = ["furo.*", "sphinx.*", "sphinx_llm.*", "sphinxcontrib.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

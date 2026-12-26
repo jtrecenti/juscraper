@@ -389,6 +389,20 @@ def _schemas_por_sigla() -> dict[str, list[type]]:
     return {sigla: list(schemas) for sigla, schemas in por_sigla.items()}
 
 
+def _membros(schema: type) -> list[str]:
+    """Opções que publicam os campos do schema, próprios e herdados, e mais nada.
+
+    Sem a lista, o autodoc só publica os campos declarados na própria classe. O ``:inherited-members:``
+    traria os herdados, mas também as constantes, as propriedades e os métodos das classes de base, que
+    não são parâmetros.
+    """
+    campos = schema.model_fields  # type: ignore[attr-defined]  # todo schema do registro é um BaseModel
+    # O ``:members:`` vazio valeria por "todos".
+    membros = f"   :members: {', '.join(campos)}" if campos else "   :no-members:"
+    # O autodoc junta estes dois à lista por causa do ``autodoc_class_signature = "separated"`` do conf.py.
+    return [membros, "   :exclude-members: __init__, __new__"]
+
+
 def pagina_referencia(raspador: Raspador, indexados: set[type]) -> str:
     """Markdown da referência de um raspador: a classe, com os herdados, e os schemas de entrada."""
     r = raspador
@@ -427,6 +441,7 @@ def pagina_referencia(raspador: Raspador, indexados: set[type]) -> str:
             linhas += [
                 "```{eval-rst}",
                 f".. autopydantic_model:: {schema.__module__}.{schema.__qualname__}",
+                *_membros(schema),
                 *(["   :no-index:"] if repetido else []),
                 "```",
                 "",
