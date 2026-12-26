@@ -44,7 +44,7 @@ print(acordaos[["processo", "data_julgamento", "relator"]].head())
 acordaos.to_csv("acordaos.csv", index=False)
 ```
 
-O método `cjsg` consulta a jurisprudência de segundo grau. O `print` mostra o processo, a data de julgamento e o relator dos cinco primeiros acórdãos. O arquivo `acordaos.csv` guarda a primeira página inteira, com todas as colunas, inclusive a ementa, a comarca e o órgão julgador.
+O método `cjsg` consulta a jurisprudência de segundo grau e das turmas recursais (no TJSP, o Colégio Recursal), e a coluna `instancia` diz de qual das duas é cada decisão. Para buscar só no segundo grau, acrescente `turmas_recursais=False`. O `print` mostra o processo, a data de julgamento e o relator dos cinco primeiros acórdãos. O arquivo `acordaos.csv` guarda a primeira página inteira, com todas as colunas, inclusive a ementa, a comarca e o órgão julgador.
 
 No TJSP, a busca usa o e-SAJ por padrão. Parte das decisões mais recentes só aparece no eproc. Para pesquisar nos dois sistemas, acrescente `fonte="ambos"` à chamada de `cjsg`. Nesse caso, `paginas=1` traz a primeira página de cada sistema.
 

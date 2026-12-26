@@ -26,7 +26,7 @@ from tests.tjsp._eproc import responder as _responder
 
 DIA_2: dict[str, Any] = {"data_julgamento_inicio": "02/12/2026", "data_julgamento_fim": "02/12/2026"}
 QUINTA_TURMA: dict[str, Any] = {
-    "pesquisa": "dano moral", "fonte": "eproc", "baixar_sg": False,
+    "pesquisa": "dano moral", "fonte": "eproc", "segundo_grau": False,
     "orgao_julgador_eproc": "5ª turma recursal civel", **DIA_2,
 }
 NO_1G: dict[str, Any] = {
@@ -256,7 +256,7 @@ def test_listar_facetas_do_primeiro_grau(tjsp):
 @responses.activate
 def test_listar_facetas_do_colegio_recursal_e_da_busca_vazia(tjsp):
     _responder("cjsg/eproc_colegio_recursal.html")
-    df = tjsp.listar_facetas_eproc("plano de saúde", grau="2", baixar_sg=False, **DIA_2)
+    df = tjsp.listar_facetas_eproc("plano de saúde", grau="2", segundo_grau=False, **DIA_2)
     assert "orgao_julgador_eproc" in set(df["filtro"])
     assert _enviado(0)["selOrigem[]"] == ["3"]
     responses.reset()

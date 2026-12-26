@@ -17,7 +17,7 @@ from juscraper.courts.tjsp.client import TJSPScraper
 pytestmark = pytest.mark.integration
 
 COLEGIO: dict[str, Any] = {
-    "pesquisa": "plano de saúde", "baixar_sg": False,
+    "pesquisa": "plano de saúde", "segundo_grau": False,
     "data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "05/12/2026",
 }
 DIA: dict[str, Any] = {"data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "01/12/2026"}
@@ -30,6 +30,17 @@ def test_cjsg_no_colegio_recursal_traz_o_total_contado(tjsp: TJSPScraper):
     assert len(df) == df["id_jurisprudencia"].nunique() == total
     assert set(df["fonte"]) == {"eproc"}
     assert df["processo"].notna().all()
+
+
+def test_cjsg_nas_duas_instancias_e_a_soma_das_duas(tjsp: TJSPScraper):
+    datas = {k: v for k, v in COLEGIO.items() if k.startswith("data_")}
+    df = tjsp.cjsg("overbooking", fonte="eproc", **datas)
+    assert set(df["instancia"]) == {"segundo_grau", "turma_recursal"}
+    por_instancia = {
+        "segundo_grau": tjsp.cjsg("overbooking", fonte="eproc", count_only=True, turmas_recursais=False, **datas),
+        "turma_recursal": tjsp.cjsg("overbooking", fonte="eproc", count_only=True, segundo_grau=False, **datas),
+    }
+    assert df["instancia"].value_counts().to_dict() == por_instancia
 
 
 def test_cjsg_acima_de_100_divide_e_traz_todas(tjsp: TJSPScraper):
@@ -97,9 +108,9 @@ def test_cjsg_filtra_pelo_nome_no_eproc(tjsp: TJSPScraper):
     assert tjsp.cjsg(fonte="eproc", relator_eproc=relator["valor"], count_only=True, **COLEGIO) == relator["n"]
 
 
-@pytest.mark.parametrize("baixar_sg", [True, False], ids=["segundo-grau", "colegio-recursal"])
-def test_inteiro_teor_dos_acordaos_vai_do_relatorio_ao_resultado(tjsp: TJSPScraper, tmp_path, baixar_sg):
-    busca: dict[str, Any] = {**COLEGIO, "baixar_sg": baixar_sg}
+@pytest.mark.parametrize("so_colegio", [False, True], ids=["segundo-grau", "colegio-recursal"])
+def test_inteiro_teor_dos_acordaos_vai_do_relatorio_ao_resultado(tjsp: TJSPScraper, tmp_path, so_colegio):
+    busca: dict[str, Any] = {**COLEGIO, "segundo_grau": not so_colegio, "turmas_recursais": so_colegio}
     cjsg = tjsp.cjsg(fonte="eproc", paginas=1, **busca).head(3)
 
     lote = tjsp.baixar_acordaos(cjsg, diretorio=tmp_path)

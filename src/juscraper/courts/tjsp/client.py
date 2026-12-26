@@ -35,7 +35,7 @@ from .._esaj.falhas_processo import (
     avisar_falhas_de_processo,
     motivos_da_pasta,
 )
-from .._esaj.forms import campos_comuns_cjsg
+from .._esaj.forms import campos_comuns_cjsg, origens_selecionadas
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputBaixarAcordaosEsaj, InputCJSGEsajBase
 from .._esaj.vinculos_parse import vinculos_do_processo
@@ -83,6 +83,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     TRIBUNAL_NAME = "TJSP"
     CPOSG_PATH = "cposg/"
     FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
+    # Em 26/12/2026, oito decisões de quatro turmas, de três foros, de 2012 e 2025: nenhuma na consulta de 2º grau.
+    TURMAS_RECURSAIS_NO_CPOSG = False
     #: Leva a saída do ``cpopg`` (do eSAJ) e do ``cposg`` ao formato comum de ``jus.cpopg`` e ``jus.cposg``.
     PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {
         **EsajCpopgScraper.PADRAO_DA_CONSULTA, "cposg": padronizar_cposg,
@@ -200,7 +202,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
         ``EsajSearchScraper.cjsg``, mas ``pesquisa`` aceita string vazia,
-        para buscar só por filtros. O eSAJ aceita até 1 ano entre
+        para buscar só por filtros. Vêm as decisões do tribunal e as do
+        Colégio Recursal (as turmas recursais dos juizados), na mesma busca, e
+        a coluna ``instancia`` diz de quem é cada uma;
+        ``turmas_recursais=False`` traz só as do tribunal, e
+        ``segundo_grau=False``, só as das turmas. O eSAJ aceita até 1 ano entre
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas, e
         o acórdão (``cd_acordao``) que aparece em duas sai uma vez.
@@ -213,7 +219,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``fonte="eproc"`` busca só no eproc, e ``fonte="ambos"``, nos dois
         (em 144 decisões do eproc sorteadas, nenhuma estava no eSAJ). Com
         ``fonte="esaj"``, a busca cujo intervalo de julgamento chega a
-        21/07/2025 (a 31/03/2025, com ``baixar_sg=False``), ou que não tem
+        31/03/2025 (a 21/07/2025, com ``turmas_recursais=False``), ou que não tem
         fim, emite :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
         (subclasse de ``UserWarning``), uma vez por chamada. A medição está em
         ``docs/condutas-dos-sistemas.md``.
@@ -265,7 +271,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Uma linha por decisão (colunas de
                 :class:`OutputCJSGTJSP` — ``processo``, ``ementa``,
                 ``data_julgamento``, ``relator``, ``orgao_julgador``,
-                ``classe``, mais ``cd_acordao``, ``classe_assunto`` e
+                ``classe`` e ``instancia`` (``"segundo_grau"`` ou
+                ``"turma_recursal"``), mais ``cd_acordao``, ``classe_assunto`` e
                 ``assunto`` nas linhas do eSAJ e
                 ``id_jurisprudencia``, ``tipo_documento``,
                 ``relator_para_acordao`` e ``decisao`` nas do eproc), com
@@ -422,7 +429,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Corpo do POST de ``cjsg/resultadoCompleta.do`` no TJSP.
 
         Diverge do corpo do eSAJ-puro
-        (:func:`juscraper.courts._esaj.forms.build_cjsg_form_body`) em três
+        (:func:`juscraper.courts._esaj.forms.build_cjsg_form_body`) em dois
         pontos:
 
         - Não envia ``conversationId``: o formulário do TJSP traz o input vazio, e a
@@ -430,9 +437,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
           na paginação (conferido ao vivo em 16/11/2026).
         - Não envia ``dados.dtPublicacaoInicio/Fim``: o formulário do TJSP só
           filtra por julgamento.
-        - Mapeia ``baixar_sg`` em ``dados.origensSelecionadas`` (``"T"`` com
-          ``True``, ``"R"`` com ``False``): a API pública do TJSP sempre expôs o
-          toggle booleano, e não ``origem``.
 
         ``tests/fixtures/capture/_util.py::make_tjsp_cjsg_body`` espelha esta
         saída para os contratos offline conferirem o payload.
@@ -441,7 +445,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         return {
             **campos_comuns_cjsg(tjsp),
             "dados.ordenacao": "dtPublicacao",
-            "dados.origensSelecionadas": "T" if tjsp.baixar_sg else "R",
+            "dados.origensSelecionadas": origens_selecionadas(tjsp),
             "tipoDecisaoSelecionados": "A" if tjsp.tipo_decisao == "acordao" else "D",
         }
 

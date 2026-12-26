@@ -55,6 +55,31 @@ def tjsp(tmp_path, mocker):
     return jus.scraper("tjsp", download_path=str(tmp_path))
 
 
+@responses.activate
+def test_o_mesmo_codigo_em_dois_foros_sao_dois_arquivos(tjsp):
+    """No TJSP, o tribunal e o Colégio Recursal numeram à parte."""
+    for foro in ("0", "9061"):
+        responses.add(
+            responses.GET, GET_ARQUIVO, body=PDF_FALSO + foro.encode(), content_type="application/pdf",
+            match=[query_param_matcher({"cdAcordao": "1947306", "cdForo": foro, "casChecked": "true"})],
+        )
+    cjsg = pd.DataFrame({"processo": ["a", "b"], "cd_acordao": ["1947306"] * 2, "cd_foro": ["0", "9061"]})
+    caminhos = [Path(caminho) for caminho in tjsp.baixar_acordaos(cjsg)["caminho_acordao"]]
+    assert [caminho.name for caminho in caminhos] == ["1947306.pdf", "1947306_9061.pdf"]
+    assert caminhos[1].read_bytes().endswith(b"9061")
+
+
+@responses.activate
+def test_por_processo_recusa_a_decisao_de_turma_recursal_sem_pedido(tjsp):
+    cjsg = pd.DataFrame({
+        "processo": ["1000149-71.2024.8.26.0346"], "data_julgamento": ["12/03/2025"], "instancia": ["turma_recursal"],
+    })
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        baixados = tjsp.baixar_acordaos_por_processo(cjsg)
+    assert baixados["motivo_falha"].tolist() == ["entrada_invalida"]
+    assert not responses.calls
+
+
 def test_cjsg_traz_cd_acordao_e_cd_foro():
     linha = _cjsg().iloc[0]
 
