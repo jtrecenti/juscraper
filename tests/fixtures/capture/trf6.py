@@ -7,7 +7,10 @@ Rodar da raiz do repositório::
 Grava em ``tests/trf6/samples/cpopg/`` ``form_initial.html``,
 ``detail_normal.html``, ``search_no_results.html``,
 ``search_bad_captcha.html`` e, para o ``vinculos``,
-``detail_sem_relacionados.html``. O ``detail_cumprimento_sentenca.html`` e o
+``detail_sem_relacionados.html``. O raspador pede o detalhe com
+``eventos=true``: a página que ele lê do segundo processo é
+``detail_todos_os_eventos.html``, e os outros dois detalhes são a página sem
+esse parâmetro, só com os 10 últimos eventos e o link para todos. O ``detail_cumprimento_sentenca.html`` e o
 ``form_desafio_f5.html`` não saem daqui.
 
 Formulário, detalhe e busca sem resultado saem do ``cpopg_download`` de
@@ -34,7 +37,13 @@ import requests
 from juscraper.common.cnj import format_cnj
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.courts.trf6.client import TRF6Scraper
-from juscraper.courts.trf6.download import build_search_payload, fetch_form, is_captcha_error, submit_search
+from juscraper.courts.trf6.download import (
+    build_search_payload,
+    faltam_eventos,
+    fetch_form,
+    is_captcha_error,
+    submit_search,
+)
 
 from ._util import dump, respostas_da_sessao, respostas_do_cpopg, samples_dir_for
 
@@ -84,6 +93,16 @@ def _tentativa_aceita(cnj: str, respostas: list[requests.Response], ultima: str)
     return formulario.content, busca.content
 
 
+def _so_os_ultimos_eventos(scraper: TRF6Scraper, detalhe: requests.Response) -> bytes:
+    """A página do ``detalhe`` sem o ``eventos=true`` que o raspador manda, na mesma sessão."""
+    time.sleep(PAUSA)
+    resposta = scraper.session.get(detalhe.url.removesuffix("&eventos=true"), timeout=scraper.timeout)
+    resposta.raise_for_status()
+    if not faltam_eventos(resposta.text):
+        raise RuntimeError(f"[trf6] {detalhe.url}: a página sem eventos=true não traz o link para todos os eventos")
+    return resposta.content
+
+
 def capturar_consulta(scraper: TRF6Scraper) -> dict[str, bytes]:
     """Formulário, detalhe e busca sem resultado, pelo ``cpopg_download`` do raspador.
 
@@ -95,9 +114,10 @@ def capturar_consulta(scraper: TRF6Scraper) -> dict[str, bytes]:
     html, respostas = respostas_do_cpopg(scraper, FOUND_CNJ)
     if html is None:
         raise RuntimeError(f"[trf6] {FOUND_CNJ}: a busca não trouxe o detalhe (processo arquivado ou em sigilo?)")
-    formulario, detalhe = _tentativa_aceita(FOUND_CNJ, respostas, DETALHE)
+    formulario, _ = _tentativa_aceita(FOUND_CNJ, respostas, DETALHE)
     if "tableRelacionado" not in html:
         raise RuntimeError(f"[trf6] {FOUND_CNJ}: o detalhe não traz mais relacionados; escolha outro processo")
+    detalhe = _so_os_ultimos_eventos(scraper, respostas[-1])
     time.sleep(PAUSA)
 
     html, respostas = respostas_do_cpopg(scraper, MISSING_CNJ)
@@ -124,13 +144,16 @@ def capturar_captcha_errado(scraper: TRF6Scraper) -> bytes:
     return respostas[-1].content
 
 
-def capturar_sem_relacionados(scraper: TRF6Scraper) -> bytes:
-    """O detalhe que não traz a seção "Processos relacionados"."""
+def capturar_sem_relacionados(scraper: TRF6Scraper) -> dict[str, bytes]:
+    """O detalhe que não traz a seção "Processos relacionados", com todos os eventos e só com os últimos."""
     html, respostas = respostas_do_cpopg(scraper, SEM_RELACIONADOS)
     if html is None or "tableRelacionado" in html:
         raise RuntimeError(f"[trf6] {SEM_RELACIONADOS}: o processo sumiu ou ganhou relacionados; escolha outro")
-    _, detalhe = _tentativa_aceita(SEM_RELACIONADOS, respostas, DETALHE)
-    return detalhe
+    _, completo = _tentativa_aceita(SEM_RELACIONADOS, respostas, DETALHE)
+    return {
+        "detail_todos_os_eventos.html": completo,
+        "detail_sem_relacionados.html": _so_os_ultimos_eventos(scraper, respostas[-1]),
+    }
 
 
 def main() -> None:
@@ -142,7 +165,7 @@ def main() -> None:
     time.sleep(PAUSA)
     arquivos["search_bad_captcha.html"] = capturar_captcha_errado(scraper)
     time.sleep(PAUSA)
-    arquivos["detail_sem_relacionados.html"] = capturar_sem_relacionados(scraper)
+    arquivos |= capturar_sem_relacionados(scraper)
 
     dest = samples_dir_for("trf6", "cpopg")
     for nome, conteudo in arquivos.items():

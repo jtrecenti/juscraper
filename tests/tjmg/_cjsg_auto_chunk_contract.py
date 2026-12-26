@@ -14,7 +14,7 @@ import responses
 from juscraper.courts.tjmg import download
 from juscraper.courts.tjmg.parse import INICIO_DO_ACORDAO, data_de_julgamento, id_do_acordao
 from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample
-from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr
 
 TETO = 30  # múltiplo das 10 linhas por página: o teto inteiro fica ao alcance
 
@@ -119,7 +119,6 @@ class _Portal(PortalComTeto):
 def _portal(mocker):
     estado = _Portal(mocker, download, TETO, HOJE)
     with responses.mock:
-        add_form()
         add_captcha()
         add_dwr()
         responses.add_callback(responses.GET, SEARCH_URL, callback=estado.responder)

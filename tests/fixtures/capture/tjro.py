@@ -6,7 +6,7 @@ Run from repo root::
 
 Saves raw JSON responses (Elasticsearch) under
 ``tests/tjro/samples/cjsg/``. Paginates via ``from`` offset — each
-user-facing page is ``(p-1)*RESULTS_PER_PAGE``.
+user-facing page is ``(p-1)*TAMANHO_DA_PAGINA``.
 
 ``python -m tests.fixtures.capture.tjro bloqueio`` grava só
 ``bloqueio_robotizacao.html``, a página do WAF que o portal serve com HTTP 200
@@ -37,7 +37,7 @@ import juscraper as jus
 from juscraper.core.anti_bot import BROWSER_HEADERS
 from juscraper.core.corpo_json import corpo_json
 from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
-from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload, conferir_bloqueio
+from juscraper.courts.tjro.download import BASE_URL, build_cjsg_payload, conferir_bloqueio
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 
 from ._util import build_session, dump, resposta_recusada, samples_dir_for, sessao_de_captura, truncar_campos
@@ -59,9 +59,17 @@ def _minify(raw: bytes, *, truncar: bool = True) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
+#: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
+TAMANHO_DA_PAGINA = 10
+
+
+def _payload(filtros: InputCJSGTJRO, offset: int = 0) -> dict:
+    return {**build_cjsg_payload(filtros, offset=offset), "size": TAMANHO_DA_PAGINA}
+
+
 def _capture(session: requests.Session, dest, pesquisa: str, pagina_1based: int, filename: str) -> None:
-    offset = (pagina_1based - 1) * RESULTS_PER_PAGE
-    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa=pesquisa), offset=offset)
+    offset = (pagina_1based - 1) * TAMANHO_DA_PAGINA
+    payload = _payload(InputCJSGTJRO(pesquisa=pesquisa), offset=offset)
     response = session.post(BASE_URL, json=payload, timeout=30)
     response.raise_for_status()
     dump(dest / filename, _minify(response.content))
@@ -93,7 +101,7 @@ def capture_publicacao() -> None:
         RuntimeError: A página não traz os dois casos; nada é gravado.
     """
     filtros = InputCJSGTJRO(pesquisa="dano moral", tipo=["ACÓRDÃO"], data_julgamento_fim="2017-12-31")
-    resposta = jus.scraper("tjro").session.post(BASE_URL, json=build_cjsg_payload(filtros), timeout=30)
+    resposta = jus.scraper("tjro").session.post(BASE_URL, json=_payload(filtros), timeout=30)
     resposta.raise_for_status()
     fontes = [hit.get("_source", {}) for hit in resposta.json().get("hits", {}).get("hits", [])]
     if not any(fonte.get("dtpublicacao") for fonte in fontes) or all(fonte.get("dtpublicacao") for fonte in fontes):
@@ -121,7 +129,7 @@ def capture_inteiro_teor() -> None:
     """
     tipos = ["EMENTA", "ACÓRDÃO", "VOTO"]
     filtros = InputCJSGTJRO(pesquisa="", numero_processo=_PROCESSO_INTEIRO, tipo=tipos)
-    resposta = jus.scraper("tjro").session.post(BASE_URL, json=build_cjsg_payload(filtros), timeout=30)
+    resposta = jus.scraper("tjro").session.post(BASE_URL, json=_payload(filtros), timeout=30)
     resposta.raise_for_status()
     achados = sorted(hit["_source"]["tipo"] for hit in resposta.json()["hits"]["hits"])
     if achados != sorted(tipos):
@@ -144,7 +152,7 @@ def capture_bloqueio() -> None:
         RuntimeError: A resposta não é a página de bloqueio nem JSON; nada é
             gravado.
     """
-    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral"))
+    payload = _payload(InputCJSGTJRO(pesquisa="dano moral"))
     resposta = sessao_de_captura().post(BASE_URL, json=payload, timeout=30)
     try:
         conferir_bloqueio(resposta)
@@ -177,7 +185,7 @@ def capture_desafio() -> None:
         BotChallengeBlockedError: Veio a "Página Bloqueada"; nada é gravado.
     """
     sessao = build_session(headers={"User-Agent": BROWSER_HEADERS["User-Agent"]})
-    payload = build_cjsg_payload(InputCJSGTJRO(pesquisa="dano moral"))
+    payload = _payload(InputCJSGTJRO(pesquisa="dano moral"))
     corpo = resposta_recusada(
         sessao,
         "[tjro] desafio",

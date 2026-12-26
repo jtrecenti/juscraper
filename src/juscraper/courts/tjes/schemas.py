@@ -93,6 +93,11 @@ def _lista(itens: tuple[str, ...]) -> str:
     return ", ".join(nomes[:-1]) + " e " + nomes[-1] if len(nomes) > 1 else nomes[0]
 
 
+# O portal usa 20 por página; páginas maiores são menos pedidos. Em 25/12/2026, a
+# de 250 veio em 2,3 s no ``cjsg`` (18,5 MB) e em 3,6 s no ``cjpg`` (12,5 MB).
+TAMANHO_PAGINA_PADRAO = 250
+
+
 def _por_core(valores: dict[str, tuple[str, ...]]) -> str:
     """Os valores de cada core do ``cjsg``, juntando os cores de valores iguais, para a descrição do filtro."""
     cores_por_valores: dict[tuple[str, ...], list[str]] = {}
@@ -111,7 +116,7 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     orgao_julgador: str | None = None
     classe: str | None = None
     assunto: str | None = None
-    tamanho_pagina: TamanhoPagina = 20
+    tamanho_pagina: TamanhoPagina = TAMANHO_PAGINA_PADRAO
 
     @field_validator(
         "relator", "orgao_julgador", "classe", "assunto", "jurisdicao", "comarca", mode="before", check_fields=False

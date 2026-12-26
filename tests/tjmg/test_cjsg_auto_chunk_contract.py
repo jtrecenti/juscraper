@@ -78,7 +78,8 @@ def test_busca_recusada_e_dividida_por_data_e_vem_inteira(portal):
     assert [pedido["paginaNumero"] for pedido in outros] == ["1", "2"]
     assert outros[1]["totalLinhas"] == "20"
     # Só uma sessão de captcha para a coleta inteira.
-    assert sum(str(chamada.request.url).startswith(download.FORM_URL) for chamada in responses.calls) == 1
+    imagem = download.CAPTCHA_CJSG.imagem_url
+    assert sum(str(chamada.request.url).startswith(imagem) for chamada in responses.calls) == 1
 
 
 def test_muitos_resultados_abaixo_do_teto_medido_tambem_divide(portal):

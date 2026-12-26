@@ -25,7 +25,7 @@ from juscraper.core.tls import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_quebrado
-from tests.trf3._cjsg_mock import add_search, corpo_busca, sample
+from tests.trf3._cjsg_mock import TAMANHO_DOS_SAMPLES, add_search, corpo_busca, sample
 
 URL_BUSCA = f"{BASE_URL_2G}/v1/processos?page=0&numeroProcesso=5021122-65.2018.4.03.6100"
 
@@ -393,7 +393,7 @@ def test_cjsg_sem_o_extra_segue_com_requests(extra_ausente):
     extra_ausente("curl_cffi.requests")
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "no_results.html")
 
-    df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+    df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df.empty
     assert len(responses.calls) == 3
@@ -407,7 +407,7 @@ def test_cjsg_com_o_extra_quebrado_avisa_e_segue_com_requests(monkeypatch):
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "no_results.html")
 
     with pytest.warns(UserWarning, match=rf"curl_cffi está instalado, mas não carrega .*{DEPENDENCIA_QUEBRADA}"):
-        df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+        df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df.empty
     assert len(responses.calls) == 3

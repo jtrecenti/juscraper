@@ -377,7 +377,7 @@ As decisões do PJe, o sistema atual, quase nunca vêm em dobro. É um dia por a
 
 **O que os sistemas fazem.** No TJPA, a página pedida além das 10.000 decisões que o portal entrega devolve a última página de novo; abaixo desse teto, a página além do total vem vazia (22/12/2026). No TJRR, o portal ignorava o número da página e devolvia sempre a primeira. O DataJud e o PDPJ às vezes devolvem o mesmo marcador de "próxima página" que receberam. No TJSP, a mesma página de movimentações volta com um marcador novo a cada pedido.
 
-Nas turmas recursais do TJMG, muitas páginas seguidas trazem as mesmas decisões, com a numeração da página certa ("Listando documentos de 11 até 20"), e o total anunciado cresce de uma página para outra. Em 25/12/2026, "dano moral" publicado de março a junho de 2023 teve 28 páginas até a primeira vazia, com 15 documentos diferentes.
+Nas turmas recursais do TJMG, muitas páginas seguidas trazem as mesmas decisões, com a numeração da página certa ("Listando documentos de 11 até 20"), e o total anunciado cresce de uma página para outra. Em 25/12/2026, "dano moral" publicado de março a junho de 2023 teve 28 páginas até a primeira vazia, com 15 documentos diferentes. O tamanho da página muda o que se recupera: a de 10 resultados trouxe mais documentos que a de 50.
 
 **Por que passa despercebido.** Cada página é válida.
 
@@ -547,13 +547,13 @@ Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado tam
 
 ### Movimentações atrás de um botão
 
-**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras.
+**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link "Clique aqui para listar todos os eventos", no fim da página.
 
 **Por que passa despercebido.** A página do processo vem completa, com partes, classe e assunto.
 
-**O efeito na pesquisa.** Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. No TJAL, quem procura o acórdão pelas movimentações do processo passou a não achar nenhum documento, e o acórdão parece não existir: em 23/12/2026, foi o que aconteceu com uma apelação e uns embargos de declaração julgados em 23/09/2026, cujos acórdãos estavam no processo. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados. O juscraper passou a decidir pela própria página se as movimentações vêm nela ou à parte, e a parar com erro quando não acha nenhuma das duas.
+**O efeito na pesquisa.** Numa coleta do TJSP, os 20 processos vieram sem nenhuma movimentação. No PJe, um processo do TRF5 com 499 movimentações aparecia com 15. No TRF6, um processo com 141 eventos aparecia com 10, e o que some são os mais antigos: a distribuição, a citação e, muitas vezes, a sentença (medido em 25/12/2026). No TJAL, quem procura o acórdão pelas movimentações do processo passou a não achar nenhum documento, e o acórdão parece não existir: em 23/12/2026, foi o que aconteceu com uma apelação e uns embargos de declaração julgados em 23/09/2026, cujos acórdãos estavam no processo. Estudos de tempo de tramitação e de fases do processo ficam inviáveis ou enviesados. O juscraper passou a decidir pela própria página se as movimentações vêm nela ou à parte, e a parar com erro quando não acha nenhuma das duas.
 
-*Fontes:* [#476](https://github.com/jtrecenti/juscraper/pull/476) (TJSP), [#126](https://github.com/jtrecenti/juscraper/pull/126) (PJe), [#1307](https://github.com/jtrecenti/juscraper/pull/1307) (TJAL).
+*Fontes:* [#476](https://github.com/jtrecenti/juscraper/pull/476) (TJSP), [#126](https://github.com/jtrecenti/juscraper/pull/126) (PJe), [#1307](https://github.com/jtrecenti/juscraper/pull/1307) (TJAL), [#1443](https://github.com/jtrecenti/juscraper/issues/1443) (TRF6).
 
 ### O sorteio do processo escondido no campo da data
 
