@@ -56,20 +56,6 @@ SEM_CHAMADA = Chamada("", "")
 """A :class:`Chamada` da coleta sem pasta de retomada, que não precisa dizer tribunal nem método."""
 
 
-@dataclass(frozen=True, kw_only=True)
-class ExtrasDaUnidade:
-    """O que :meth:`Retomada.gravar` aceita além da unidade, da tabela e das chaves lidas.
-
-    Attributes:
-        motivo: O motivo da falha, quando a unidade guarda a tabela de uma falha.
-        cursor: O cursor da unidade seguinte, para a coleta por cursor. No laço de páginas com ``ha_mais``, o número da
-            página seguinte, ou :data:`~juscraper.utils.pagination.fim.SEM_SEGUINTE` na última.
-    """
-
-    motivo: str | None = None
-    cursor: object = None
-
-
 class _Parte(NamedTuple):
     """A linha de uma parte na tabela ``partes``, com ``filhas`` em JSON; a ainda não registrada tem tudo vazio."""
 
@@ -188,20 +174,23 @@ class Retomada:
         pagina: int,
         tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
         lidos: ItensDaPagina | None,
-        extras: ExtrasDaUnidade | None = None,
+        *,
+        motivo: str | None = None,
+        cursor: object = None,
     ) -> None:
         """Grava atomicamente a(s) tabela(s) da unidade e seus metadados no banco.
 
-        Os ``extras`` são os de :class:`ExtrasDaUnidade`: o ``motivo`` da falha e o ``cursor`` da unidade seguinte.
+        O ``motivo`` é o da falha, quando a tabela é a de uma falha. O ``cursor`` é o da unidade seguinte, na coleta por
+        cursor; no laço de páginas com ``ha_mais``, o número da página seguinte, ou
+        :data:`~juscraper.utils.pagination.fim.SEM_SEGUINTE` na última.
         """
-        extras = extras or ExtrasDaUnidade()
         chave = self._chave
         n_itens, chaves = chaves_canonicas(lidos) or (None, [])
         chaves_json = json.dumps(list(chaves), ensure_ascii=False)
-        cursor_json = None if extras.cursor is None else json.dumps(extras.cursor, ensure_ascii=False)
+        cursor_json = None if cursor is None else json.dumps(cursor, ensure_ascii=False)
         pares = list(tabela.items()) if isinstance(tabela, Mapping) else [("", tabela)]
         registros = [
-            (chave, pagina, nome, idx, n_itens, chaves_json, extras.motivo, cursor_json, _tabelas.em_bytes(df))
+            (chave, pagina, nome, idx, n_itens, chaves_json, motivo, cursor_json, _tabelas.em_bytes(df))
             for idx, (nome, df) in enumerate(pares)
         ]
         conn = self._estado.db()
@@ -217,10 +206,6 @@ class Retomada:
                 )
         except sqlite3.OperationalError as exc:
             raise ErroDeGravacaoError(f"Erro ao gravar na pasta de retomada {self.pasta}: {exc}") from exc
-
-    def gravar_falha(self, pagina: int, tabela: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> None:
-        """Grava a unidade de um item sem chaves lidas, com o ``motivo`` da falha (o laço de itens)."""
-        self.gravar(pagina, tabela, None, ExtrasDaUnidade(motivo=motivo))
 
     def descartar(self, *, incluir_subpartes: bool = False) -> int:
         """Remove as unidades desta parte; com ``incluir_subpartes``, limpa também filhas."""

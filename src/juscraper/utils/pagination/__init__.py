@@ -60,7 +60,6 @@ from .pasta import (
 from .retomada import (
     SEM_CHAMADA,
     Chamada,
-    ExtrasDaUnidade,
     OpcoesDaPasta,
     Retomada,
     baixar_com_retomada,
@@ -74,7 +73,6 @@ __all__ = [
     "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
-    "ExtrasDaUnidade",
     "ImpressaoNaIdentidade",
     "OpcoesDaPasta",
     "PaginaEsperada",

@@ -20,7 +20,6 @@ from ...core.failures import descrever_erro
 from .chaves import ChavesDaDivisao, PaginaGravada, chaves_canonicas
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .fim import FimDaBusca, PaginaAlemDaUltima
-from .retomada import ExtrasDaUnidade
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -177,7 +176,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
                 self.feitas.add(pagina)
             return
         numero = passada * (self.conferencia.n_pags or 0) + pagina
-        self.retomada.gravar(numero, self.ler([conteudo]), lidos, ExtrasDaUnidade(cursor=cursor))
+        self.retomada.gravar(numero, self.ler([conteudo]), lidos, cursor=cursor)
 
     def conferir(self, pagina: int, conteudo: _Pagina) -> ItensDaPagina | None:
         """Os itens da página, com as chaves como a pasta as guarda, já conferidos."""
