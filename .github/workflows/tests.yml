@@ -132,8 +132,8 @@ jobs:
   # docstring mal formatada, notebook sem título) reprovar. Os testes que leem o
   # HTML gerado pulam sem ele, nas pernas acima; aqui, JUSCRAPER_EXIGE_SITE faz
   # a falta dele reprovar. Fica neste workflow, que roda em todo PR, e não no
-  # docs.yml, que só roda em push na main. Sem -j: a leitura em paralelo muda a
-  # ordem das páginas, e o autodoc deixa de publicar campos herdados de schemas.
+  # docs.yml, que só roda em push na main. Sem -j: a leitura em paralelo dá as
+  # mesmas páginas, mas muda a ordem no sitemap.xml e no índice da busca.
   site:
     name: site (Sphinx)
     runs-on: ubuntu-latest

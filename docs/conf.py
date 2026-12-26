@@ -23,6 +23,7 @@ sys.path.insert(0, str(RAIZ))
 
 import _gerar  # noqa: E402 - depende do sys.path acima
 import _otimizacoes_sphinx  # noqa: E402 - depende do sys.path acima
+from sphinxcontrib.autodoc_pydantic.directives.autodocumenters import PydanticFieldDocumenter  # noqa: E402 - idem
 
 # O subprocesso ``llms-markdown`` roda logo depois do HTML com os arquivos já gerados.
 _tags_sphinx = globals().get("tags")
@@ -89,9 +90,12 @@ autodoc_member_order = "bysource"
 autodoc_typehints = "description"
 autodoc_typehints_format = "short"
 autodoc_class_signature = "separated"
-autodoc_default_options = {"members": True, "show-inheritance": True}
+# Sem ``members`` aqui: o valor daqui passaria por cima da lista que o ``_gerar.py`` dá a cada schema.
+autodoc_default_options = {"show-inheritance": True}
 
 # --- schemas pydantic ----------------------------------------------------------------
+# Sem isto, o autodoc-pydantic troca por "todos" a lista de campos que o ``_gerar.py`` põe em ``:members:``.
+autodoc_pydantic_model_members = False
 autodoc_pydantic_model_show_json = False
 autodoc_pydantic_model_show_config_summary = False
 autodoc_pydantic_model_show_validator_summary = False
@@ -210,7 +214,29 @@ def _docstring(*evento: Any) -> None:
         linhas[i] = _LINK_MD.sub(_link_rst, linha)
 
 
+def _campos_dos_schemas() -> None:
+    """Faz a entrada de cada campo depender só do schema, e não do que o processo já documentou.
+
+    A cada campo, o autodoc copia para o schema as anotações das classes de base, para ler tipos escritos
+    em comentário, que os schemas não têm. A cópia muda o schema para as páginas seguintes, e o que sai
+    passa a depender da ordem delas e do ``-j``. Sem ela, o autodoc resolve o tipo, e ``InteiroSemBool``
+    viraria ``Annotated[int, _ValidadorComum(func=...)]``: por isso, o tipo vem da classe que declara o campo.
+    """
+    acrescentar = PydanticFieldDocumenter.add_line
+
+    def com_o_tipo_do_fonte(self: PydanticFieldDocumenter, line: str, source: str, *lineno: int) -> None:
+        if line.startswith("   :type: "):
+            nome = self.pydantic_field_name
+            tipo = next(c.__annotations__[nome] for c in self.parent.__mro__ if nome in c.__annotations__)
+            line = f"   :type: {tipo}" if isinstance(tipo, str) else line
+        acrescentar(self, line, source, *lineno)
+
+    PydanticFieldDocumenter.add_line = com_o_tipo_do_fonte
+    PydanticFieldDocumenter.update_annotations = lambda _documentador, _schema: None
+
+
 def setup(app: Sphinx) -> None:
-    """Liga o ajuste das docstrings antes do napoleon (prioridade 500) e as otimizações de build."""
+    """Liga o ajuste das docstrings antes do napoleon (prioridade 500), a correção dos campos e as otimizações."""
+    _campos_dos_schemas()
     app.connect("autodoc-process-docstring", _docstring, priority=400)
     _otimizacoes_sphinx.ativar(app)
