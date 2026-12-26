@@ -733,6 +733,32 @@ trf3.cjsg("medicamento", base="monocraticas", segundo_grau=False)
 - **TJMT.** A coluna `instancia` traz `"segundo_grau"` e `"turma_recursal"` no
   lugar de `"Segunda"` e `"Recursal"`.
 
+### TJPI `cjsg`: de `data_julgamento_*` para `data_publicacao_*` (depois da 0.7.0)
+
+O portal do TJPI só filtra pela data de publicação, e o juscraper oferecia esse
+filtro com o nome de data de julgamento. A busca é a mesma; só o nome mudou:
+
+| Antes | Agora |
+| --- | --- |
+| `data_julgamento_inicio` | `data_publicacao_inicio` |
+| `data_julgamento_fim` | `data_publicacao_fim` |
+
+```python
+# Antes
+tjpi.cjsg("dano moral", data_julgamento_inicio="01/03/2025", data_julgamento_fim="31/03/2025")
+
+# Depois: a mesma busca
+tjpi.cjsg("dano moral", data_publicacao_inicio="01/03/2025", data_publicacao_fim="31/03/2025")
+```
+
+O nome antigo continua valendo, com `DeprecationWarning`, e sai na 0.9.0. Se
+você usou o filtro para escolher decisões pela data do julgamento, o recorte
+foi feito pela publicação. `jus.cjsg` com `data_julgamento_*` trata o TJPI como
+tribunal sem o filtro: recusa a chamada ou, com `"todos"`, deixa-o de fora com um
+aviso.
+
+A pasta de `retomada` começada com o nome antigo continua com o novo.
+
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
 `TJMTScraper.cjsg_parse(brutos, tipo_consulta=...)` nunca mudou a tabela: a

@@ -44,6 +44,7 @@ from urllib3.exceptions import ProtocolError
 from juscraper import _classe
 from juscraper.common.cnj import cnj_da_entrada
 from juscraper.common.datas import FUSO_DE_BRASILIA
+from juscraper.common.identidade import CAMPOS_RENOMEADOS
 from juscraper.common.texto import traduzir_c1_cp1252
 from juscraper.core import token_no_navegador
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -1231,18 +1232,29 @@ _PUBLICACAO_DATES = {
 _DATE_FILTER_SETS = ({**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DATES, _PUBLICACAO_DATES)
 
 
+def _so_o_nome_antigo(scraper, filtros: dict[str, str]) -> bool:
+    """Se algum dos ``filtros`` é, no ``cjsg`` de ``scraper``, só o nome antigo de outro (TJPI)."""
+    sigla = _sigla(scraper)
+    if sigla is None:
+        return False
+    antigos = CAMPOS_RENOMEADOS.get((sigla.upper(), "cjsg"), {})
+    return any(nome in antigos for nome in filtros)
+
+
 def _conjuntos_de_datas(scraper) -> tuple[dict[str, str], ...]:
     """Os conjuntos de datas do ``cjsg`` de ``scraper``: sem as duas juntas quando o portal tem um intervalo só.
 
     Lê a regra no schema: o que herda :class:`~juscraper.schemas.UmaDataSoMixin`
-    (TJRR, TRF3) recusa as duas datas juntas, e o teste não as pede. O objeto
-    que não é um raspador do registro (o falso dos testes do helper) recebe todos.
+    (TJRR, TRF3) recusa as duas datas juntas, e o teste não as pede, nem o nome
+    antigo de um filtro (:func:`_so_o_nome_antigo`). O objeto que não é um
+    raspador do registro (o falso dos testes do helper) recebe todos.
     """
     sigla = _sigla(scraper)
     if sigla is None:
         return _DATE_FILTER_SETS
     schema = resolve(*INPUT_SCHEMAS[(sigla, "cjsg")])
-    return _DATE_FILTER_SETS[1:] if issubclass(schema, UmaDataSoMixin) else _DATE_FILTER_SETS
+    conjuntos = _DATE_FILTER_SETS[1:] if issubclass(schema, UmaDataSoMixin) else _DATE_FILTER_SETS
+    return tuple(filtros for filtros in conjuntos if not _so_o_nome_antigo(scraper, filtros))
 
 
 def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], list[pd.DataFrame]]:
@@ -1348,6 +1360,8 @@ def run_fim_da_janela(scraper, paginas: range = range(1, 4)) -> dict[str, int]:
     em_utc = _sigla(scraper) in _FILTRO_NO_DIA_EM_UTC
     ultimo_type_error: TypeError | None = None
     for trecho, filtros, dia in _FILTROS_FIM_DA_JANELA:
+        if _so_o_nome_antigo(scraper, filtros):
+            continue
         try:
             df = _call_cjsg_with_fallback(scraper, {**filtros, "paginas": paginas})
         except TypeError as exc:  # schema recusa este filtro
