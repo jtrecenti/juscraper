@@ -270,6 +270,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   | TJSP e TJMS `cjpg` `data_julgamento_inicio` | `data_disponibilizacao_inicio` |
   | TJSP e TJMS `cjpg` `data_julgamento_fim` | `data_disponibilizacao_fim` |
 
+- TJES `cjpg` e `cjpg_download`: `data_julgamento_*` passa a nome antigo de `data_juntada_*`, a data que o portal filtra de fato, a da coluna `dt_juntada` (#1469): faz a mesma busca de antes e emite `DeprecationWarning`. Junto de `data_juntada_*`, levanta `ValueError`. Deprecado na versão seguinte à 0.7.0, com remoção prevista na 0.9.0. A pasta de `retomada=` começada com o nome antigo continua com o novo.
+
+  | Uso antigo | Uso canônico |
+  | --- | --- |
+  | TJES `cjpg` `data_julgamento_inicio` | `data_juntada_inicio` |
+  | TJES `cjpg` `data_julgamento_fim` | `data_juntada_fim` |
+
 - eSAJ `cjsg` e `cjsg_download`: `baixar_sg` (TJSP) e `origem` (TJAC, TJAL, TJAM, TJCE e TJMS) passam a nomes antigos de `segundo_grau` e `turmas_recursais`: fazem a mesma busca de antes e emitem `DeprecationWarning` (parte da #1457). Junto de um dos nomes novos, levantam `ValidationError`. Deprecados na versão seguinte à 0.7.0, com remoção prevista na 0.9.0.
 
   | Uso antigo | Uso canônico |

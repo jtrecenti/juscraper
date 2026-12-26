@@ -139,7 +139,7 @@ def test_toda_data_que_o_pipeline_converte_aceita_date_no_schema():
 
     Sem :data:`DataConvertida`, a assinatura e a docstring ficariam com ``str | None`` e o mypy do
     usuario reprovaria ``date`` que o pipeline aceita. Os campos de data com outro nome
-    (``data_juntada_*``, ``data_ajuizamento_*``) nao entram aqui: ``test_assinatura_anota_o_tipo_do_schema``
+    (``data_ajuizamento_*``) nao entram aqui: ``test_assinatura_anota_o_tipo_do_schema``
     confere o que declaram.
     """
     assert not _datas_canonicas_sem_date({par.schema for par in schemas_mapeados()})

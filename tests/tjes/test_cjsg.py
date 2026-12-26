@@ -272,8 +272,8 @@ class TestCJPGTJES:
         df = scraper_cjpg.cjpg(
             "dano moral",
             busca_exata=True,
-            data_julgamento_inicio="2024-03-01",
-            data_julgamento_fim="2024-03-31",
+            data_juntada_inicio="2024-03-01",
+            data_juntada_fim="2024-03-31",
             paginas=1,
         )
         assert len(df) > 0

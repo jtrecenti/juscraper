@@ -8,6 +8,7 @@ from typing import ClassVar, Literal, Self, get_args
 from pydantic import Field, field_validator, model_validator
 
 from ...schemas import (
+    DataConvertida,
     DataJulgamentoMixin,
     OutputCJPGBase,
     OutputCJSGBase,
@@ -113,8 +114,8 @@ def _por_core(valores: dict[str, tuple[str, ...]]) -> str:
     return "; ".join(f"{_lista(itens)} no {' e no '.join(cores)}" for itens, cores in cores_por_valores.items())
 
 
-class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES; a data de julgamento vale para ``dt_juntada``."""
+class _InputFiltrosTJES(SearchBase, RetomadaMixin):
+    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES; a data de cada um (``FILTRO_DE_DATA``) é a da juntada."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
@@ -135,7 +136,7 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
         return valor.strip() or None if isinstance(valor, str) else valor
 
 
-class InputCJSGTJES(_InputFiltrosTJES, InstanciasMixin):
+class InputCJSGTJES(_InputFiltrosTJES, DataJulgamentoMixin, InstanciasMixin):
     """Filtros de :meth:`TJESScraper.cjsg`; ``segundo_grau`` e ``turmas_recursais`` são dos cores do PJe."""
 
     core: CoreCJSG = Field(
@@ -241,8 +242,12 @@ class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
 
 
 class InputCJPGTJES(_InputFiltrosTJES):
-    """Filtros de :meth:`TJESScraper.cjpg`."""
+    """Filtros de :meth:`TJESScraper.cjpg`; a data é a da juntada, a única que o portal filtra."""
 
+    FILTRO_DE_DATA: ClassVar[str] = "data_juntada"
+
+    data_juntada_inicio: DataConvertida = None
+    data_juntada_fim: DataConvertida = None
     # So no 1o grau: o core ``pje1g`` tem a comarca, e os de 2o grau, a ``jurisdicao``.
     comarca: str | None = Field(default=None, description="Com acento, como na coluna ``comarca``: ``Vitória``.")
     # Opcoes do core ``pje1g`` (ver ORDENACOES_POR_CORE).

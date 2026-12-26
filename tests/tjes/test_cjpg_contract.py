@@ -7,8 +7,10 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.common.identidade import atualizar_busca_gravada, identidade_da_busca
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import InvalidJSONResponseError
+from juscraper.courts.tjes.schemas import InputCJPGTJES
 from tests._helpers import load_sample
 from tests.tjes._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page, _params
 
@@ -138,3 +140,41 @@ def test_cjpg_download_le_a_coleta_parcial_com_as_colunas_do_pje1g(mocker):
 
     ler_parcial = baixar.call_args.args[3].ler_parcial
     assert {"comarca", "id_comarca"} <= set(ler_parcial([]).columns)
+
+
+# --- data_julgamento_*, o nome antigo de data_juntada_* ---
+
+
+@responses.activate
+def test_cjpg_com_o_nome_antigo_da_data_faz_a_mesma_busca_com_aviso(mocker):
+    mocker.patch("time.sleep")
+    _add_page(
+        "obrigacao de fazer", 1, "cjpg/results_normal_page_01.json",
+        core="pje1g", data_inicio="2024-03-01", data_fim="2024-03-31",
+    )
+
+    with pytest.warns(DeprecationWarning, match=r"data_julgamento_\* está deprecado no cjpg.*use data_juntada_\*"):
+        df = jus.scraper("tjes").cjpg(
+            "obrigacao de fazer", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES,
+            data_julgamento_inicio="01/03/2024", data_julgamento_fim="31/03/2024",
+        )
+
+    assert len(df) > 0
+
+
+@responses.activate
+def test_cjpg_recusa_o_nome_antigo_da_data_junto_do_novo():
+    with pytest.raises(ValueError, match="nome antigo"):
+        jus.scraper("tjes").cjpg("x", data_julgamento_inicio="01/03/2024", data_juntada_fim="31/03/2024")
+
+    assert not responses.calls
+
+
+@pytest.mark.parametrize("datas", [{}, {"data_juntada_inicio": "2024-03-01", "data_juntada_fim": "2024-03-31"}])
+def test_cjpg_continua_a_pasta_gravada_com_o_nome_antigo_da_data(datas):
+    atual = identidade_da_busca(InputCJPGTJES(pesquisa="x", **datas), tribunal="TJES", metodo="cjpg")
+    antiga = {campo.replace("data_juntada", "data_julgamento"): valor for campo, valor in atual["busca"].items()}
+    gravada = {**atual, "busca": antiga}
+
+    assert gravada != atual
+    assert atualizar_busca_gravada(gravada) == atual

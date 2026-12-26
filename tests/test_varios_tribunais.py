@@ -304,7 +304,7 @@ def test_cjpg_leva_o_periodo_a_data_que_cada_portal_filtra(mocker):
     filtros = {
         "tjsp": "data_disponibilizacao",
         "tjms": "data_disponibilizacao",
-        "tjes": "data_julgamento",
+        "tjes": "data_juntada",
         "tjto": "data_julgamento",
         "tjmg": "data_publicacao",
     }
@@ -321,7 +321,7 @@ def test_cjpg_recusa_a_data_com_o_nome_do_periodo_que_a_chamada_recebeu():
     with pytest.raises(ValueError, match=r"'data_inicio'.*posterior a 'data_fim'") as erro:
         jus.cjpg(["tjsp", "tjes", "tjto", "tjmg"], "dano", data_inicio="02/01/2025", data_fim="01/01/2025")
 
-    assert not re.search("data_(julgamento|publicacao|disponibilizacao)", str(erro.value))
+    assert not re.search("data_(julgamento|publicacao|disponibilizacao|juntada)", str(erro.value))
 
 
 @pytest.mark.parametrize(

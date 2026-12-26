@@ -195,7 +195,7 @@ Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da dispo
 | --- | --- | --- | --- |
 | TJSP | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP | 10 | À disponibilização, o `data_disponibilizacao_*` do `cjpg` dele |
 | TJMS | Sentenças do eSAJ | 10 | À disponibilização, o `data_disponibilizacao_*` do `cjpg` dele |
-| TJES | Decisões do PJe de 1º grau (core `pje1g`) | 250 | À juntada (`dt_juntada`) |
+| TJES | Decisões do PJe de 1º grau (core `pje1g`) | 250 | À juntada, o `data_juntada_*` do `cjpg` dele |
 | TJMG | Sentenças, quase só antigas (71.112 de "dano moral" publicadas em 2016 e 3 em 2025), sem o texto | 50 | À publicação, o `data_publicacao_*` do `cjpg` dele |
 | TJTO | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO | 100 | À data do julgamento |
 
