@@ -22,10 +22,9 @@ import requests
 
 from juscraper.common.texto import html_para_texto
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
 
 logger = logging.getLogger("juscraper.tjpb")
 
@@ -117,12 +116,4 @@ def html_do_documento(resposta: requests.Response, id_documento: str) -> str:
     return f"{_CABECALHO}{html}"
 
 
-LOTE_ACORDAOS = DownloadEmLote(
-    origem="cjsg",
-    colunas=("id_documento",),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de inteiro teor",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "id_documento"),
-    sinal_nao_encontrado=_SEM_DOCUMENTO,
-)
+LOTE_ACORDAOS = DownloadEmLote(colunas=("id_documento",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

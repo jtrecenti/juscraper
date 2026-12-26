@@ -420,6 +420,20 @@ _COLUNAS_CJSG = [
 DATA_AUSENTE = date(1899, 12, 30)
 
 
+def tabela_de_decisoes(
+    linhas: list[dict], sem_linhas: list[str], colunas_de_data: list[str], colunas: list[str] | None = None
+) -> pd.DataFrame:
+    """A tabela do cjsg ou do cjpg, com as datas em ``date`` e a :data:`DATA_AUSENTE` vazia.
+
+    As ``colunas`` são as das linhas, na ordem em que aparecem, se não vierem; sem nenhuma linha, as ``sem_linhas``.
+    """
+    if not linhas:
+        return pd.DataFrame(columns=sem_linhas)
+    return coerce_br_date_columns(
+        esvaziar_data_ausente(pd.DataFrame(linhas, columns=colunas), colunas_de_data, DATA_AUSENTE), colunas_de_data
+    )
+
+
 def _colunas_da_pagina(linhas: list[dict]) -> list[str]:
     """As colunas que as linhas de uma página trazem, na ordem em que aparecem, com ``ementa`` no fim."""
     colunas = dict.fromkeys(coluna for linha in linhas for coluna in linha)
@@ -429,13 +443,8 @@ def _colunas_da_pagina(linhas: list[dict]) -> list[str]:
 def _tabela_das_paginas(paginas: list[list[dict]]) -> pd.DataFrame:
     """A tabela das linhas de todas as ``paginas``, montada uma vez; com :data:`_COLUNAS_CJSG` sem nenhuma linha."""
     linhas = [linha for pagina in paginas for linha in pagina]
-    if not linhas:
-        return pd.DataFrame(columns=_COLUNAS_CJSG)
     colunas = list(dict.fromkeys(coluna for pagina in paginas for coluna in _colunas_da_pagina(pagina)))
-    colunas_de_data = ["data_julgamento", "data_publicacao"]
-    return coerce_br_date_columns(
-        esvaziar_data_ausente(pd.DataFrame(linhas, columns=colunas), colunas_de_data, DATA_AUSENTE), colunas_de_data
-    )
+    return tabela_de_decisoes(linhas, _COLUNAS_CJSG, ["data_julgamento", "data_publicacao"], colunas)
 
 
 def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:

@@ -39,7 +39,7 @@ def test_auto_chunk_false_long_window_raises(tmp_path, metodo):
 
 def test_auto_chunk_default_short_window_is_noop(tmp_path, mocker, metodo):
     download = _patch_pipeline(mocker, metodo)
-    publico = mocker.spy(TJSPScraper, f"_{metodo}_download")  # a janela única não volta ao pipeline do download
+    publico = mocker.spy(TJSPScraper, "_baixar_busca")  # a janela única não volta ao pipeline do download
 
     df = _consultar(tmp_path, metodo, data_julgamento_inicio="2024-01-01", data_julgamento_fim="2024-12-31")
 

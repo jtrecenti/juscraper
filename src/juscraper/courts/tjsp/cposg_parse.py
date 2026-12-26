@@ -15,7 +15,7 @@ from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.datas import e_data_ausente, ler_data_br
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from .._esaj.cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, split_incident_header
+from .._esaj.cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, pasta_do_grau, split_incident_header
 from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, numero_da_chave
 from .._esaj.parse import DATA_AUSENTE
 from .._esaj.secoes import julgamentos_do_processo, linhas_do_historico_de_classes
@@ -97,10 +97,7 @@ def _tabela(arquivos: list[Path], sem_arquivo: dict[str, str], metodo: str) -> p
 
 def _tabela_da_pasta(raiz: Path, metodo: str, pedidos: list | None) -> pd.DataFrame:
     """A :func:`_tabela` dos arquivos e das falhas registradas na pasta do ``cposg``."""
-    # O download grava em <path>/cposg/; o cpopg, no mesmo download_path, em
-    # <path>/cpopg/, com os mesmos nomes de arquivo. Só a pasta do cposg entra.
-    if (raiz / 'cposg').is_dir():
-        raiz = raiz / 'cposg'
+    raiz = pasta_do_grau(raiz, 'cposg')
     arquivos, sem_arquivo = arquivos_e_falhas(raiz, arquivos_candidatos(raiz), pedidos)
     if not arquivos and not sem_arquivo:
         raise nenhum_arquivo_lido(raiz, 0, [], "CPOSG")

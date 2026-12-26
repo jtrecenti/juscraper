@@ -152,22 +152,10 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
     def _baixar_cjsg(self, inp: InputCJSGTJMG, retomada: Retomada | None) -> list:
         if inp.base != "acordaos":
             return self._baixar_decisoes(Consulta.do_cjsg(inp), retomada)
-        return _cjsg_download(
-            inp,
-            sleep_time=self.sleep_time,
-            request_fn=self._request_with_retry,
-            session=self.session,
-            retomada=retomada,
-        )
+        return self._com_pedidos(_cjsg_download, inp, session=self.session)(retomada)
 
     def _baixar_decisoes(self, consulta: Consulta, retomada: Retomada | None) -> list[str]:
-        return decisoes_download(
-            consulta,
-            sleep_time=self.sleep_time,
-            request_fn=self._request_with_retry,
-            session=self.session,
-            retomada=retomada,
-        )
+        return self._com_pedidos(decisoes_download, consulta, session=self.session)(retomada)
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.

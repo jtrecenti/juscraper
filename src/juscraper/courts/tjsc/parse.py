@@ -18,7 +18,7 @@ from juscraper.core.html import (
     inner_html,
     parse_html,
 )
-from juscraper.core.tabelas import coerce_br_date_columns, esvaziar_data_ausente
+from juscraper.core.tabelas import coerce_br_date_columns, colunas_na_ordem, esvaziar_data_ausente
 
 _FIELD_MAP = {
     "PROCESSO": "processo",
@@ -142,10 +142,9 @@ def _parse_result_item(item: HtmlElement) -> dict:
 
 def _id_e_tipo(item: HtmlElement) -> dict[str, str | None]:
     """O código do documento (``id="resultado<código>"``) e o tipo dele, que vem sem rótulo, acima do processo."""
-    tipo = css_first(item, "div.resValueTipoJurisprudencia")
     return {
         "id_jurisprudencia": (item.get("id") or "").removeprefix("resultado") or None,
-        "tipo_documento": None if tipo is None else element_text(tipo, strip=True) or None,
+        "tipo_documento": element_text(css_first(item, "div.resValueTipoJurisprudencia"), strip=True) or None,
     }
 
 
@@ -178,10 +177,9 @@ DATA_AUSENTE = date(1900, 1, 1)
 
 # Colunas da busca sem resultado, as mesmas da busca com resultados. Com
 # resultados, as colunas saem dos rótulos que cada decisão traz.
-_COLUNAS = [
-    "processo", "classe", "orgao_julgador", "relator", "data_julgamento",
-    "data_publicacao", "ementa", "uf", "decisao", "id_jurisprudencia", "tipo_documento",
-]
+_PRINCIPAIS = ["processo", "classe", "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa"]
+_DO_DOCUMENTO = ["id_jurisprudencia", "tipo_documento"]
+_COLUNAS = [*_PRINCIPAIS, "uf", "decisao", *_DO_DOCUMENTO]
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -206,13 +204,4 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     esvaziar_data_ausente(df, ["data_julgamento", "data_publicacao"], DATA_AUSENTE)
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
-
-    principais = [
-        "processo", "classe", "orgao_julgador", "relator",
-        "data_julgamento", "data_publicacao", "ementa",
-    ]
-    cols_principais = [c for c in principais if c in df.columns]
-    do_documento = ["id_jurisprudencia", "tipo_documento"]
-    cols_restantes = [c for c in df.columns if c not in principais + do_documento]
-    df = df[cols_principais + cols_restantes + do_documento]
-    return df
+    return colunas_na_ordem(df, _PRINCIPAIS, _DO_DOCUMENTO)

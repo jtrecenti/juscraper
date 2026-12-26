@@ -7,15 +7,14 @@ from juscraper.common.sob_demanda import pd
 
 from ...common.caminhos import ler_arquivo_ou_pasta
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
-    DATA_AUSENTE,
     _levantar_sem_contagem,
     _raise_page_error,
     contar_pelo_texto,
     ler_diretorio,
     paginas_da_busca,
+    tabela_de_decisoes,
 )
 
 _CJPG_PAGE_SIZE = 10
@@ -193,14 +192,8 @@ def _linhas_da_pagina(texto: str) -> list[dict]:
 
 def _tabela_das_paginas(paginas: list[list[dict]]) -> pd.DataFrame:
     """A tabela das linhas de todas as ``paginas``, montada uma vez; com :data:`_COLUNAS` sem nenhuma linha."""
-    linhas = [linha for pagina in paginas for linha in pagina]
-    if not linhas:
-        return pd.DataFrame(columns=_COLUNAS)
     # A disponibilização que falta vem como a data do cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`).
-    colunas_de_data = ["data_disponibilizacao"]
-    return coerce_br_date_columns(
-        esvaziar_data_ausente(pd.DataFrame(linhas), colunas_de_data, DATA_AUSENTE), colunas_de_data
-    )
+    return tabela_de_decisoes([linha for pagina in paginas for linha in pagina], _COLUNAS, ["data_disponibilizacao"])
 
 
 def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:

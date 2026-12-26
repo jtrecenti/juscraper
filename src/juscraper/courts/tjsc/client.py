@@ -7,11 +7,10 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
-from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
@@ -21,14 +20,16 @@ from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJSC, InputCJSGTJSC
 
 
-class TJSCScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJSC]):
+class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     """Raspador do Tribunal de Justiça de Santa Catarina (TJSC).
 
     Usa a busca de jurisprudência do eproc em ``eprocwebcon.tjsc.jus.br``.
+    Os perfis de ``politica`` são ``"cjsg"`` e ``"acordao"``.
     """
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJSC"
     INPUT_CJSG = InputCJSGTJSC
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
@@ -42,25 +43,6 @@ class TJSCScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJSC]):
         PERFIL_CJSG: RequestPolicy(timeout=60, retry_on_connection_error=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
-
-    def __init__(
-        self,
-        *,
-        sleep_time: float = 1.0,
-        download_path: str | None = None,
-        politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> None:
-        """Configura o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira e entre dois inteiros teores. Default 1.
-            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
-                diretório temporário.
-            politica: Ajustes dos perfis HTTP ``cjsg`` e ``acordao``.
-        """
-        super().__init__("TJSC", sleep_time=sleep_time, politica=politica)
-        self.set_download_path(download_path)
 
     def cjsg(
         self,
@@ -209,10 +191,4 @@ class TJSCScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJSC]):
             >>> df = tjsc.baixar_acordaos(df, diretorio="tjsc", retomada="tjsc_acordaos")
         """
         inp = InputBaixarAcordaosTJSC(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.id_jurisprudencia, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJSC", "TJSCScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJSC", "TJSCScraper.baixar_acordaos"))
