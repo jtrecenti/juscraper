@@ -40,6 +40,20 @@ apelido de [`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)
 
 apelido de [`InputCJPGTJES`](#juscraper.courts.tjes.schemas.InputCJPGTJES)
 
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa as respostas JSON de [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg), com os mesmos argumentos.
+
+* **Retorna:**
+  Respostas JSON brutas, uma por página; com `retomada`, a pasta,
+  : que [`cjsg_parse()`](#juscraper.courts.tjes.client.TJESScraper.cjsg_parse) lê.
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 #### cjsg_parse(resultados_brutos)
 
 Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjes.client.TJESScraper.cjsg_download) em tabela e avisa das cópias da mesma decisão.
@@ -65,9 +79,12 @@ Busca jurisprudência do 2º grau e das turmas recursais no TJES.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-O TJES aplica o intervalo de `data_julgamento_*` a `dt_juntada`, com
-o dia em UTC, e `dt_juntada` sai no dia de Brasília: a juntada das 21:00
-às 23:59 de Brasília entra na janela do dia seguinte. Para o 1º grau, use
+O portal filtra uma data só em cada core. Nos legados, é a do julgamento,
+`data_julgamento_*`. Nos do PJe (`pje2g` e `pje2g_mono`), é a da
+juntada, `data_juntada_*`, com o dia em UTC, e `dt_juntada` sai no dia
+de Brasília: a juntada das 21:00 às 23:59 de Brasília entra na janela do dia
+seguinte. Neles, `data_julgamento_*` é o nome antigo desse filtro: faz a
+mesma busca, com `DeprecationWarning`, e sai na 0.9.0. Para o 1º grau, use
 [`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.cjpg).
 
 O portal guarda em dobro parte das monocráticas (`pje2g_mono`), com o
@@ -85,10 +102,11 @@ busca que usa um deles.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Nome fora da lista do formulário, quando ela é completa,
-        antes da busca.
+        antes da busca; ou, num core do PJe, `data_julgamento_*`, o nome
+        antigo, junto de `data_juntada_*`.
   * **ValidationError** – Filtro inválido, `core` fora dos de 2º grau,
-        `ordenacao` de outro core ou filtro que o core não tem, que o
-        Solr trataria como busca no texto.
+        `ordenacao` ou data de outro core ou filtro que o core não tem,
+        que o Solr trataria como busca no texto.
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Primeira página sem `total`, ou página
         dentro do total sem `docs`, vazia ou com os de outra.
 * **Retorna:**
@@ -120,7 +138,7 @@ busca que usa um deles.
 >>> import juscraper as jus
 >>> tjes = jus.scraper("tjes")
 >>> df = tjes.cjsg("dano moral", paginas=1,
-...                data_julgamento_inicio="2024-01-01")
+...                data_juntada_inicio="2024-01-01")
 ```
 
 #### cjpg_download(pesquisa=None, paginas=None, tamanho_pagina=250, \*\*kwargs)
@@ -219,33 +237,6 @@ Cria o raspador.
 * **Tipo de retorno:**
   None
 
-#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
-
-Baixa os resultados brutos da pesquisa de jurisprudência.
-
-Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg); veja lá a lista completa.
-
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg).
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
-  * **ValidationError** – Para os demais erros do schema.
-* **Retorna:**
-  Lista de respostas do portal ou, com `retomada`, o caminho da
-  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjes.client.TJESScraper.cjsg_parse) aceita os dois formatos.
-* **Tipo de retorno:**
-  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjba = jus.scraper("tjba")
->>> paginas = tjba.cjsg_download("dano moral", paginas=1)
-```
-
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
@@ -265,7 +256,7 @@ Filtros de `TJESScraper.cjsg()`; `segundo_grau` e `turmas_recursais` são dos co
 
 #### *field* core *: CoreCJSG* *= 'pje2g'*
 
-`pje2g` traz os acórdãos e `pje2g_mono`, as decisões monocráticas; `legado` e `turma_recursal_legado`, as bases antigas do Tribunal e da Turma Recursal. Filtros de cada core: `relator`, `orgao_julgador`, `classe` e `assunto` no `pje2g` e no `pje2g_mono`; `relator` e `orgao_julgador` no `legado`; `relator`, `orgao_julgador` e `classe` no `turma_recursal_legado`.
+`pje2g` traz os acórdãos e `pje2g_mono`, as decisões monocráticas; `legado` e `turma_recursal_legado`, as bases antigas do Tribunal e da Turma Recursal. A data é `data_juntada_*` nos dois primeiros e `data_julgamento_*` nos legados. Outros filtros de cada core: `relator`, `orgao_julgador`, `classe` e `assunto` no `pje2g` e no `pje2g_mono`; `relator` e `orgao_julgador` no `legado`; `relator`, `orgao_julgador` e `classe` no `turma_recursal_legado`.
 
 #### *field* jurisdicao *: Jurisdicao | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -303,22 +294,6 @@ o que divide a coleta do eSAJ e o que `jus.cjpg` preenche.
 
 * **Type:**
   O par de datas do período da busca, sem sufixo
-
-#### *field* data_juntada_inicio *: DataConvertida* *= None*
-
-Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6a9c3b4fe0>
-  - **json_schema_input_type** = str | datetime.date | None
-
-#### *field* data_juntada_fim *: DataConvertida* *= None*
-
-Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-
-* **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6a9c3b4fe0>
-  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* comarca *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

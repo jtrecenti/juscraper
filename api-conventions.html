@@ -917,7 +917,7 @@ filtro e copie o nome da coluna correspondente.</p>
 <td><p>Data final do filtro de disponibilização</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data_juntada_inicio</span></code></p></td>
-<td><p>Data inicial do filtro de juntada (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJES e Falcão)</p></td>
+<td><p>Data inicial do filtro de juntada (TJES, menos nos cores legados, e Falcão)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">data_juntada_fim</span></code></p></td>
 <td><p>Data final do filtro de juntada</p></td>
@@ -944,8 +944,8 @@ preenche essa data nas monocráticas. Para tê-las, use <code class="docutils li
 <li><p>No <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do eSAJ (TJSP e TJMS), o filtro é <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_*</span></code>: a data
 em que a sentença foi disponibilizada, que pode vir dias depois da data em
 que ela foi dada. No eproc do TJSP, é <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>.</p></li>
-<li><p>No <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJES, o filtro é <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code>: a data em que o documento foi
-juntado ao processo.</p></li>
+<li><p>No TJES, o filtro é <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code>: a data em que o documento foi juntado
+ao processo. Nos cores legados do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, é <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>.</p></li>
 <li><p>No PDPJ, <code class="docutils literal notranslate"><span class="pre">data_atualizacao_*</span></code> e <code class="docutils literal notranslate"><span class="pre">data_primeiro_ajuizamento_*</span></code> são data e
 hora (<code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>) enviadas como foram escritas. Para
 cobrir um dia inteiro, escreva a hora final por extenso.</p></li>
@@ -1656,9 +1656,10 @@ cada decisão, e a coluna sai vazia. Para uma turma ou câmara só, use
 <code class="docutils literal notranslate"><span class="pre">id_orgao_julgador</span></code>.</p></li>
 </ul>
 </section>
-<section id="tjes-cjpg-de-data-julgamento-para-data-juntada-depois-da-0-7-0">
-<h3>TJES <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjes-cjpg-de-data-julgamento-para-data-juntada-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
-<p>O portal do TJES só filtra as sentenças pela data em que foram juntadas ao
+<section id="tjes-cjsg-e-cjpg-de-data-julgamento-para-data-juntada-depois-da-0-7-0">
+<h3>TJES <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjes-cjsg-e-cjpg-de-data-julgamento-para-data-juntada-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>Nas bases do PJe (o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e os cores <code class="docutils literal notranslate"><span class="pre">pje2g</span></code> e <code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), o
+portal do TJES só filtra as decisões pela data em que foram juntadas ao
 processo, a da coluna <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>, e o juscraper oferecia esse filtro com o
 nome de data de julgamento. A busca é a mesma; só o nome mudou:</p>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1686,7 +1687,13 @@ nome de data de julgamento. A busca é a mesma; só o nome mudou:</p>
 </pre></div>
 </div>
 <p>O nome antigo continua valendo, com <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>, e sai na 0.9.0. A
-pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> começada com ele continua com o novo. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não muda.</p>
+pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> começada com ele continua com o novo.</p>
+<p>Nos cores <code class="docutils literal notranslate"><span class="pre">legado</span></code> e <code class="docutils literal notranslate"><span class="pre">turma_recursal_legado</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, o portal filtra mesmo a
+data do julgamento: o filtro continua <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, sem aviso, e
+<code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code> é recusado.</p>
+<p><code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> com <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> recusa a chamada com o TJES na lista ou, com
+<code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, deixa-o de fora com um aviso. Para o período da juntada, chame o
+<code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJES.</p>
 </section>
 <section id="tjpi-cjsg-de-data-julgamento-para-data-publicacao-depois-da-0-7-0">
 <h3>TJPI <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjpi-cjsg-de-data-julgamento-para-data-publicacao-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
@@ -4497,7 +4504,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#tjsp-e-tjms-cjpg-de-data-julgamento-para-data-disponibilizacao-depois-da-0-7-0">TJSP e TJMS <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_*</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjpa-tjrj-e-tjto-turmas-recursais-no-cjsg-sentencas-no-cjpg-depois-da-0-7-0">TJPA, TJRJ e TJTO: turmas recursais no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, sentenças no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#trf3-tjgo-tjes-tjmg-e-tjmt-as-turmas-recursais-nos-demais-tribunais-depois-da-0-7-0">TRF3, TJGO, TJES, TJMG e TJMT: as turmas recursais nos demais tribunais (depois da 0.7.0)</a></li>
-<li><a class="reference internal" href="#tjes-cjpg-de-data-julgamento-para-data-juntada-depois-da-0-7-0">TJES <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#tjes-cjsg-e-cjpg-de-data-julgamento-para-data-juntada-depois-da-0-7-0">TJES <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjpi-cjsg-de-data-julgamento-para-data-publicacao-depois-da-0-7-0">TJPI <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjrj-cjsg-todos-os-anos-e-todas-as-competencias-no-padrao-depois-da-0-7-0">TJRJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: todos os anos e todas as competências no padrão (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>

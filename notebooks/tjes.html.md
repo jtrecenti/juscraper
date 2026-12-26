@@ -64,14 +64,14 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 
 ## Filtros
 
-Filtros disponíveis: `relator`, `orgao_julgador`, `classe`, `assunto`, `segundo_grau` e `turmas_recursais` (`False` deixa um dos dois de fora; a coluna `instancia` diz de quem é cada decisão), `data_julgamento_inicio` / `data_julgamento_fim`, `busca_exata` e `ordenacao`.
+Filtros disponíveis: `relator`, `orgao_julgador`, `classe`, `assunto`, `segundo_grau` e `turmas_recursais` (`False` deixa um dos dois de fora; a coluna `instancia` diz de quem é cada decisão), `data_juntada_inicio` / `data_juntada_fim` (nos cores legados, `data_julgamento_inicio` / `data_julgamento_fim`), `busca_exata` e `ordenacao`.
 
 ```ipython3
 # Filter by date range and relator
 dados_filtrados = tjes.cjsg(
     'direito',
-    data_julgamento_inicio='2024-01-01',
-    data_julgamento_fim='2024-06-30',
+    data_juntada_inicio='2024-01-01',
+    data_juntada_fim='2024-06-30',
     relator='HELIMAR PINTO',
     paginas=1,
 )
