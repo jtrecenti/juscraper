@@ -17,6 +17,7 @@ from typing import Literal
 
 import pandas as pd
 
+from ....common.avisos import avisar
 from ....core.exceptions import PaginaInesperadaError
 from ....core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ....core.tabelas import coerce_br_date_columns, sem_repetidos, tabela
@@ -125,10 +126,13 @@ def _valor_do_rotulo(rotulo: HtmlElement) -> HtmlElement | None:
     return escolhidos[0] if escolhidos else None
 
 
-# O sufixo do número diz o eproc em que o processo corre: o do 2º grau ou o do 1º, onde ficam as turmas do Colégio
-# Recursal. O nome do órgão não basta: a "7ª Turma do Núcleo 4.0" é do 2º grau. Em 26/12/2026, as 100 decisões de
-# cada origem do ``cjsg`` tinham o sufixo dela, e as 100 da busca com as duas, um ou outro.
-_INSTANCIA_DO_SUFIXO: dict[str, Instancia] = {"TJSP": "segundo_grau", "SP": "turma_recursal"}
+# O sufixo do número diz o eproc em que o processo corre: o do 2º grau (``TJSP``) ou um dos do 1º, onde ficam as turmas
+# do Colégio Recursal: ``SP`` e, nas da Fazenda Pública, ``EF``. O nome do órgão não basta: a "7ª Turma do Núcleo 4.0"
+# é do 2º grau. Em 26/12/2026, uma origem por vez: 210 decisões do 2º grau, 110 delas do direito público, com ``TJSP``;
+# do Colégio Recursal, 110 com ``SP`` e as 63 das turmas da Fazenda com ``EF``.
+_INSTANCIA_DO_SUFIXO: dict[str, Instancia] = {
+    "TJSP": "segundo_grau", "SP": "turma_recursal", "EF": "turma_recursal",
+}
 
 
 def _processo(valor: HtmlElement, pagina: int | None) -> dict[str, str | None]:
@@ -139,7 +143,7 @@ def _processo(valor: HtmlElement, pagina: int | None) -> dict[str, str | None]:
             f"{TRIBUNAL} eproc: uma decisão da página veio sem o número do processo.",
             tribunal=TRIBUNAL, etapa="eproc", pagina=pagina,
         )
-    # "4000033-53.2026.8.26.0375/TJSP" (2º grau) ou ".../SP" (1º grau); a classe vem "ApCiv - Apelação".
+    # "4000033-53.2026.8.26.0375/TJSP" (2º grau), ".../SP" ou ".../EF" (1º grau); a classe vem "ApCiv - Apelação".
     classe = _texto(css_first(valor, "span"))
     processo, _, sufixo = numero.partition("/")
     return {
@@ -256,9 +260,14 @@ def tabela_do_eproc(endpoint: Endpoint, linhas: pd.DataFrame) -> pd.DataFrame:
 
     ``data_julgamento`` e ``data_publicacao`` saem em ``date`` (``NaT`` a que falta). No ``cjpg``,
     a ementa, o relator para o acórdão e a instância, que o 1º grau não tem, saem, e a decisão vai para
-    ``inteiro_teor``.
+    ``inteiro_teor``. No ``cjsg``, a linha sem instância é avisada.
     """
     linhas = coerce_br_date_columns(sem_repetidos(linhas, "id_jurisprudencia"), ["data_julgamento", "data_publicacao"])
     if endpoint == "cjpg":
         linhas = linhas.drop(columns=_SEM_USO_NO_CJPG, errors="ignore").rename(columns=_TEXTO_NO_CJPG)
+    elif "instancia" in linhas and (sem_instancia := int(linhas["instancia"].isna().sum())):
+        avisar(
+            f"{TRIBUNAL} eproc: {sem_instancia} de {len(linhas)} decisões saem com 'instancia' vazia, porque o número "
+            "do processo na página tem um sufixo desconhecido ou a página foi gravada por uma versão anterior."
+        )
     return com_fonte(linhas, "eproc")

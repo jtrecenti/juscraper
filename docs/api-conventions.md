@@ -642,6 +642,9 @@ tjsp.cjsg("dano moral")
 tjsp.cjsg("dano moral", turmas_recursais=False)
 ```
 
+`jus.cjsg` não recebe os dois parâmetros: nele, filtre a tabela pela coluna
+`instancia`, ou chame o `cjsg` de cada tribunal.
+
 `baixar_sg` e `origem` continuam a fazer a mesma busca de antes, com
 `DeprecationWarning`, e saem na 0.9.0.
 

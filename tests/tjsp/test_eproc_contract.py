@@ -186,6 +186,20 @@ def test_cjsg_no_padrao_pede_as_duas_origens_e_diz_de_qual_e_cada_linha(tjsp):
     assert (df["instancia"] == "turma_recursal").tolist() == da_turma.tolist()
 
 
+def test_o_sufixo_das_turmas_da_fazenda_e_do_colegio_recursal():
+    pagina = _sample("cjsg/eproc_duas_instancias.html").replace(b"/SP", b"/EF")
+    assert {linha["instancia"] for linha in ler_pagina(pagina).linhas} == {"segundo_grau", "turma_recursal"}
+
+
+@responses.activate
+def test_sufixo_desconhecido_deixa_a_instancia_vazia_com_aviso(tjsp):
+    pagina = _sample("cjsg/eproc_duas_instancias.html").replace(b"/SP", b"/XX")
+    responses.add(responses.POST, URL, body=pagina, content_type="text/html; charset=iso-8859-1")
+    with pytest.warns(UserWarning, match="6 de 11 decisões saem com 'instancia' vazia"):
+        df = tjsp.cjsg("overbooking", fonte="eproc", paginas=1, **DATAS_DO_DIA)
+    assert df["instancia"].isna().sum() == 6
+
+
 @responses.activate
 def test_cjpg_usa_os_nomes_do_esaj(tjsp):
     busca = BuscaNoEproc((ORIGEM_PRIMEIRO_GRAU,), "usucapião")
