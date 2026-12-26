@@ -128,7 +128,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJDFT | Acórdãos e monocráticas | 10 | Na ementa, com sinônimos |
 | TJES | Só acórdãos do PJe de 2º grau (`core`) | 20 | Busca do Solr; `busca_exata` põe aspas |
 | TJGO | Todas as instâncias do seletor, com as turmas recursais | 10 | Aspas buscam a frase exata |
-| TJMG | Só acórdãos de 2º grau; as monocráticas, a Vice-Presidência e as turmas recursais, com `base` no `cjsg` do TJMG | 10 | Na ementa |
+| TJMG | Só acórdãos de 2º grau; as monocráticas, a Vice-Presidência e as turmas recursais, com `base` no `cjsg` do TJMG | 50 | Na ementa |
 | TJMT | Só acórdãos | 10 | No documento, sem sinônimos |
 | TJPA | Acórdãos e monocráticas do TJPA, sem turmas recursais | 100 | Palavras soltas: qualquer uma delas; `E` exige todas |
 | TJPB | Só acórdãos, das turmas recursais, do Pleno e das câmaras; `ementa` cortada em 500 caracteres | 10 | Na ementa |
@@ -188,7 +188,7 @@ Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da dispo
 | TJSP | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP | 10 | Ao campo "Data" da busca do eSAJ |
 | TJMS | Sentenças do eSAJ | 10 | Ao campo "Data" da busca do eSAJ |
 | TJES | Decisões do PJe de 1º grau (core `pje1g`) | 20 | À juntada (`dt_juntada`) |
-| TJMG | Sentenças, quase só antigas (71.112 de "dano moral" publicadas em 2016 e 3 em 2025), sem o texto | 10 | À data da publicação |
+| TJMG | Sentenças, quase só antigas (71.112 de "dano moral" publicadas em 2016 e 3 em 2025), sem o texto | 50 | À data da publicação |
 | TJTO | Acórdãos das turmas recursais (`tipo_documento="acordaos"`); as sentenças só com `tipo_documento="sentencas"` no `cjpg` do TJTO | 20 | À data do julgamento |
 
 O padrão do TJTO é o do portal: sem `tipo_documento`, o `cjpg` traz os acórdãos das turmas recursais, com o texto em `ementa`, e não sentenças. Para as sentenças do TJTO, chame `jus.scraper("tjto").cjpg(..., tipo_documento="sentencas")` e junte a tabela com `pd.concat`.

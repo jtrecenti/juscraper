@@ -24,6 +24,8 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 | TJES `cjsg` | 250 | 18,5 MB em 2,3 s | `tamanho_pagina` |
 | TJES `cjpg` | 250 | 12,5 MB em 3,6 s | `tamanho_pagina` |
 | TJGO `cjsg` | 50 | 0,6 MB em 1 s | `tamanho_pagina`, até 50 (o máximo do formulário) |
+| TJMG `cjsg` | 50 | 221 KB em 9,5 s (10 acórdãos levam 9,2 s); nas monocráticas, até 1,1 MB em 4 s | `tamanho_pagina`: 10, 20 ou 50 (o máximo do portal) |
+| TJMG `cjpg` | 50 | 90 KB em 20 s | `tamanho_pagina`: 10, 20 ou 50 (o máximo do portal) |
 | TJRO `cjsg` | 100 | 4,5 MB em 11,6 s | não |
 | TJTO `cjsg` e `cjpg` | 100 | 1,9 MB em 3,8 s | não |
 | TRF1 e TRF3 `cpopg` e `cposg` (partes, movimentações e documentos) | 100 | 18 kB em 0,2 s, com 55 movimentações (26/12/2026) | não |
@@ -44,6 +46,7 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 
 | Tribunal | Página | O que acontece com uma maior |
 | --- | ---: | --- |
+| TJMG, só as turmas recursais | 10 | o portal repete documentos entre as páginas, e a de 50 recupera menos deles (25/12/2026) |
 | TJPB e TJRN | 10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026) |
 | TJPI | 25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026) |
 | TJRR | 10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026) |
