@@ -38,8 +38,8 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
         core="pje2g_mono",
         tamanho_pagina=5,
         busca_exata=True,
-        data_julgamento_inicio="2024-01-01",
-        data_julgamento_fim="2024-03-31",
+        data_juntada_inicio="2024-01-01",
+        data_juntada_fim="2024-03-31",
         relator="BRUNO SILVEIRA DE OLIVEIRA",
         orgao_julgador="Turma Recursal - 1ª Turma",
         classe="Recurso Inominado Cível",
@@ -263,15 +263,13 @@ def test_cjpg_so_data_fim_autopreenche_inicio_com_1990(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-@pytest.mark.parametrize(
-    ("metodo", "core", "data"), [("cjsg", "pje2g", "data_julgamento"), ("cjpg", "pje1g", "data_juntada")]
-)
+@pytest.mark.parametrize(("metodo", "core"), [("cjsg", "pje2g"), ("cjpg", "pje1g")])
 @responses.activate
-def test_datas_brasileiras_chegam_em_iso_ao_solr(metodo, core, data):
+def test_datas_brasileiras_chegam_em_iso_ao_solr(metodo, core):
     _add_page("dano moral", 1, f"{metodo}/no_results.json", core=core, data_inicio="2024-01-01", data_fim="2024-03-31")
     df = getattr(jus.scraper("tjes", sleep_time=0), metodo)(
-        "dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES,
-        **{f"{data}_inicio": "01/01/2024", f"{data}_fim": "31/03/2024"},
+        "dano moral", paginas=1, data_juntada_inicio="01/01/2024", data_juntada_fim="31/03/2024",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
     assert isinstance(df, pd.DataFrame)
 

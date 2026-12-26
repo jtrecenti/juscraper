@@ -44,6 +44,10 @@ ORDENACOES_POR_CORE: dict[str, tuple[str, ...]] = {
     ),
 }
 
+#: As bases antigas, em que o portal filtra a data do julgamento; nas do PJe, a da juntada. Em 26/12/2026, "dano moral"
+#: com março de 2014 trouxe nelas 50 de 50 decisões julgadas no mês, 29 delas publicadas fora dele no ``legado``.
+CORES_LEGADOS = ("legado", "turma_recursal_legado")
+
 CoreCJSG = Literal["pje2g", "pje2g_mono", "legado", "turma_recursal_legado"]
 OrdenacaoCJSG = Literal[
     "dt_juntada desc",
@@ -95,6 +99,11 @@ JURISDICAO_DA_INSTANCIA: dict[Instancia, Jurisdicao] = {
 _FILTROS_DO_CJSG = ("relator", "orgao_julgador", "classe", "assunto")
 
 
+def filtro_de_data(core: str) -> str:
+    """A data que o portal filtra no ``core``, sem o sufixo do limite."""
+    return "data_julgamento" if core in CORES_LEGADOS else "data_juntada"
+
+
 def _lista(itens: tuple[str, ...]) -> str:
     """``a``, ``b`` e ``c``."""
     nomes = [f"``{item}``" for item in itens] or ["nenhum"]
@@ -115,9 +124,13 @@ def _por_core(valores: dict[str, tuple[str, ...]]) -> str:
 
 
 class _InputFiltrosTJES(SearchBase, RetomadaMixin):
-    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES; a data de cada um (``FILTRO_DE_DATA``) é a da juntada."""
+    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+    FILTRO_DE_DATA: ClassVar[str] = "data_juntada"
+
+    data_juntada_inicio: DataConvertida = None
+    data_juntada_fim: DataConvertida = None
 
     busca_exata: bool = Field(default=False, description='Põe o termo entre aspas, como a "Busca Exata" do portal.')
     relator: str | None = Field(default=None, description="Nome exato, em maiúsculas, como na coluna ``relator``.")
@@ -142,7 +155,8 @@ class InputCJSGTJES(_InputFiltrosTJES, DataJulgamentoMixin, InstanciasMixin):
     core: CoreCJSG = Field(
         default="pje2g",
         description="``pje2g`` traz os acórdãos e ``pje2g_mono``, as decisões monocráticas; ``legado`` e "
-        "``turma_recursal_legado``, as bases antigas do Tribunal e da Turma Recursal. Filtros de cada core: "
+        "``turma_recursal_legado``, as bases antigas do Tribunal e da Turma Recursal. A data é ``data_juntada_*`` nos "
+        "dois primeiros e ``data_julgamento_*`` nos legados. Outros filtros de cada core: "
         + _por_core(
             {core: tuple(f for f in _FILTROS_DO_CJSG if f in campos) for core, campos in CAMPOS_POR_CORE.items()}
         )
@@ -185,6 +199,14 @@ class InputCJSGTJES(_InputFiltrosTJES, DataJulgamentoMixin, InstanciasMixin):
                 f"ordenacao={self.ordenacao!r} nao existe no core {self.core!r}. "
                 f"Use uma de: {', '.join(aceitas)}."
             )
+        return self
+
+    @model_validator(mode="after")
+    def _data_do_core(self) -> Self:
+        do_core = filtro_de_data(self.core)
+        do_outro = "data_juntada" if do_core == "data_julgamento" else "data_julgamento"
+        if getattr(self, f"{do_outro}_inicio") or getattr(self, f"{do_outro}_fim"):
+            raise ValueError(f"{do_outro}_* não vale no core {self.core!r}, em que o portal só filtra {do_core}_*.")
         return self
 
     @model_validator(mode="after")
@@ -244,10 +266,6 @@ class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
 class InputCJPGTJES(_InputFiltrosTJES):
     """Filtros de :meth:`TJESScraper.cjpg`; a data é a da juntada, a única que o portal filtra."""
 
-    FILTRO_DE_DATA: ClassVar[str] = "data_juntada"
-
-    data_juntada_inicio: DataConvertida = None
-    data_juntada_fim: DataConvertida = None
     # So no 1o grau: o core ``pje1g`` tem a comarca, e os de 2o grau, a ``jurisdicao``.
     comarca: str | None = Field(default=None, description="Com acento, como na coluna ``comarca``: ``Vitória``.")
     # Opcoes do core ``pje1g`` (ver ORDENACOES_POR_CORE).

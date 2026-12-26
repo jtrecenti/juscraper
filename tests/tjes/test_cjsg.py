@@ -90,8 +90,8 @@ class TestCJSGTJES(CJSGComum):
         """Date filter works."""
         df = scraper.cjsg(
             "direito",
-            data_julgamento_inicio="2024-01-01",
-            data_julgamento_fim="2024-06-30",
+            data_juntada_inicio="2024-01-01",
+            data_juntada_fim="2024-06-30",
             paginas=1,
         )
         assert isinstance(df, pd.DataFrame)
@@ -135,8 +135,8 @@ class TestCJSGTJES(CJSGComum):
         df = scraper.cjsg(
             "dano moral",
             busca_exata=True,
-            data_julgamento_inicio="2024-03-01",
-            data_julgamento_fim="2024-03-31",
+            data_juntada_inicio="2024-03-01",
+            data_juntada_fim="2024-03-31",
             paginas=1,
         )
         assert len(df) > 0
@@ -170,6 +170,13 @@ class TestCJSGTJES(CJSGComum):
         _conferir_filtro(total_da_pagina_1(_RESPOSTA, brutos), com_filtro, scraper.cjsg_parse, "orgao_julgador", orgao)
         assert total_da_pagina_1(_RESPOSTA, com_filtro) == contagem
 
+    @pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
+    def test_filtro_data_julgamento_nos_cores_legados(self, scraper: TJESScraper, core):
+        datas = {"data_julgamento_inicio": "2014-03-01", "data_julgamento_fim": "2014-03-31"}
+        df = scraper.cjsg("dano moral", paginas=1, tamanho_pagina=50, core=core, **datas)
+        assert len(df) > 0
+        assert {(dia.year, dia.month) for dia in df["data_julgamento"]} == {(2014, 3)}
+
     def test_datas_nao_encolhem_o_termo(self, scraper: TJESScraper):
         """Com as datas, "dano moral" traz mais que "moral": o termo vai entre parênteses.
 
@@ -177,7 +184,7 @@ class TestCJSGTJES(CJSGComum):
         moral" virava "moral E datas", e os dois totais saíam iguais (6.634 no
         ``pje2g`` em 20/12/2026, contra 11.415 com os parênteses).
         """
-        datas = {"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-06-30"}
+        datas = {"data_juntada_inicio": "2024-01-01", "data_juntada_fim": "2024-06-30"}
         dano_moral = scraper.cjsg_download("dano moral", paginas=1, tamanho_pagina=1, **datas)
         moral = scraper.cjsg_download("moral", paginas=1, tamanho_pagina=1, **datas)
         assert total_da_pagina_1(_RESPOSTA, dano_moral) > total_da_pagina_1(_RESPOSTA, moral)
