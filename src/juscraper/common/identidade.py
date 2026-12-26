@@ -122,8 +122,6 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJPR", "cjsg"): {"incluir_inteiro_teor": False, "buscar_em": "ementa"},
     # As outras buscas do TJMG, que só tinha a de acórdãos na 0.7.0.
     ("TJMG", "cjsg"): {"base": "acordaos", "modo_busca": "todas", "comarca": None},
-    # O JusBR baixava sempre o arquivo original de cada peça até a 0.7.0.
-    ("JusBR", "download_documents"): {"with_binary": True},
     # O texto dos acórdãos do STF, que entrou depois da 0.7.0 e vem por padrão.
     ("STF", "listar_decisoes"): {"incluir_inteiro_teor": False},
 }
