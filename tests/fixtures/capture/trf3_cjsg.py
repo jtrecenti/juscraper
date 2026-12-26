@@ -51,10 +51,12 @@ import time
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import juscraper as jus
 from juscraper.courts.trf3.acordao import ACORDAOS_URL, LISTA_URL, PERFIL_ACORDAO, url_do_documento
 from juscraper.courts.trf3.cjsg_download import BASES, INDEX_URL, PERFIL_CJSG, build_cjsg_session
+from juscraper.courts.trf3.cjsg_schemas import BASE_DA_INSTANCIA
 
 from ._util import dump, gravacao_conjunta, samples_dir_for
 
@@ -62,11 +64,12 @@ logger = logging.getLogger(__name__)
 
 #: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
 TAMANHO_DA_PAGINA = 10
-SEMESTRE = {"data_julgamento_inicio": "01/01/2026", "data_julgamento_fim": "30/06/2026"}
+SEMESTRE: dict[str, Any] = {"data_julgamento_inicio": "01/01/2026", "data_julgamento_fim": "30/06/2026"}
 
 
-def _capture(scraper, dest: Path, filenames: dict[int, str], **busca) -> None:
+def _capture(scraper, dest: Path, filenames: dict[int, str], *, das_turmas: bool = False, **busca: Any) -> None:
     paginas = sorted(filenames)
+    busca |= {"segundo_grau": not das_turmas, "turmas_recursais": das_turmas}
     htmls = scraper.cjsg_download(paginas=paginas, tamanho_pagina=TAMANHO_DA_PAGINA, **busca)
     for pagina, html in zip(paginas, htmls, strict=True):
         dump(dest / filenames[pagina], html.encode("utf-8"))
@@ -86,8 +89,12 @@ def _capture_aba(scraper, dest: Path, base: str) -> None:
 
 
 def _outras_bases(scraper, dest: Path) -> None:
-    for base in ("turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"):
-        _capture(scraper, dest, {1: f"{base}_page_01.html"}, base=base, pesquisa="medicamento", **SEMESTRE)
+    for base, da_instancia in BASE_DA_INSTANCIA.items():
+        for instancia, nome in da_instancia.items():
+            if nome != "acordaos":  # os samples ``results_normal``
+                filtros = {"pesquisa": "medicamento", "base": base, **SEMESTRE}
+                das_turmas = instancia == "turma_recursal"
+                _capture(scraper, dest, {1: f"{nome}_page_01.html"}, das_turmas=das_turmas, **filtros)
 
 
 #: Sample -> processo e publicação de uma linha dos samples da busca.

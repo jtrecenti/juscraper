@@ -66,7 +66,9 @@ class TJRNScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRN]):
                 ``orgao_julgador``, ``relator`` ou ``colegiado``.
 
         Returns:
-            Uma linha por decisão. ``relator`` é o ``magistrado`` do portal (o juiz,
+            Uma linha por decisão. ``instancia`` diz de quem ela é
+                (``"segundo_grau"``, ``"turma_recursal"`` ou, no 1º grau, vazia).
+                ``relator`` é o ``magistrado`` do portal (o juiz,
                 na sentença); no 2º grau do SAJ, em que esse campo quase nunca é o
                 relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
                 como o texto o traz (``Des. Joao Reboucas``,

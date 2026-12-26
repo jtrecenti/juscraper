@@ -46,6 +46,16 @@ class TestCJSGTJSC(CJSGComum):
         assert set(df["tipo_documento"]) == {tipo}
         assert len(df) == 10
 
+    def test_uma_instancia_por_vez(self, scraper: TJSCScraper, brutos: list) -> None:
+        """As turmas numa busca e o tribunal na outra; a das duas traz também os documentos do primeiro grau."""
+        turmas = scraper.cjsg_download(TERMO, paginas=1, segundo_grau=False)
+        tribunal = scraper.cjsg_download(TERMO, paginas=1, turmas_recursais=False)
+        assert set(scraper.cjsg_parse(turmas)["instancia"]) == {"turma_recursal"}
+        assert set(scraper.cjsg_parse(tribunal)["instancia"]) == {"segundo_grau"}
+        totais = [total_da_pagina_1(_contagem, busca) for busca in (turmas, tribunal)]
+        assert min(totais) > 0
+        assert sum(totais) <= total_da_pagina_1(_contagem, brutos)
+
     def test_baixar_acordaos(self, scraper: TJSCScraper, tmp_path: Path) -> None:
         """O inteiro teor sai pelas duas rotas: o id do eproc, da busca, e o de uma monocrática de 2010."""
         df = scraper.cjsg(TERMO, paginas=1).head(1)[["processo", "id_jurisprudencia"]]

@@ -49,7 +49,7 @@ def test_tjes_cjsg_core_de_segundo_grau_passa(core):
 
 
 @pytest.mark.parametrize("core", sorted(CAMPOS_POR_CORE.keys() - {"pje1g"}))
-@pytest.mark.parametrize("filtro", ["relator", "orgao_julgador", "classe", "assunto", "jurisdicao"])
+@pytest.mark.parametrize("filtro", ["relator", "orgao_julgador", "classe", "assunto"])
 def test_tjes_cjsg_aceita_so_os_filtros_do_core(core, filtro):
     """O filtro que o core não tem viraria busca no texto no Solr; o schema o recusa."""
     if filtro in CAMPOS_POR_CORE[core]:
@@ -60,10 +60,11 @@ def test_tjes_cjsg_aceita_so_os_filtros_do_core(core, filtro):
 
 
 def test_tjes_campos_por_core_sao_campos_do_schema():
-    """Toda chave de ``CAMPOS_POR_CORE`` é campo do schema que consulta o core."""
+    """Toda chave de ``CAMPOS_POR_CORE`` é campo ou propriedade do schema que consulta o core."""
     for core, campos in CAMPOS_POR_CORE.items():
         schema = InputCJPGTJES if core == "pje1g" else InputCJSGTJES
-        assert set(campos) <= set(schema.model_fields), core
+        assert set(campos) - set(schema.model_fields) <= {"jurisdicao_da_instancia"}, core
+        assert all(campo in schema.model_fields or hasattr(schema, campo) for campo in campos), core
 
 
 def test_tjes_cjsg_nome_aparado_e_em_branco_sem_filtro():

@@ -43,7 +43,7 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
         relator="BRUNO SILVEIRA DE OLIVEIRA",
         orgao_julgador="Turma Recursal - 1ª Turma",
         classe="Recurso Inominado Cível",
-        jurisdicao="Turma Recursal",
+        segundo_grau=False,
         assunto="Indenização por Dano Moral",
         ordenacao="dt_juntada desc",
     )

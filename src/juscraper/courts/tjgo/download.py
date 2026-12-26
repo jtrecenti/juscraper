@@ -74,7 +74,7 @@ def build_cjsg_payload(inp: InputCJSGTJGO, page: int, token: str) -> dict[str, b
         "PosicaoPaginaAtual": str(page - 1),
         "Viewstate": "",
         "Texto": inp.pesquisa or "",
-        "Id_Instancia": inp.id_instancia,
+        "Id_Instancia": inp.codigo_da_instancia,
         "Id_Area": inp.id_area,
         "Id_ServentiaSubTipo": inp.id_serventia_subtipo,
         "Serventia": "",

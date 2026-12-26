@@ -5,10 +5,11 @@ from __future__ import annotations
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, texto_em_linhas
 from juscraper.core.tabelas import coerce_iso_date_columns
+from juscraper.schemas.cjsg import instancia_do_orgao
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    "processo", "relator", "orgao_julgador", "classe", "tipo_decisao",
+    "processo", "relator", "orgao_julgador", "instancia", "classe", "tipo_decisao",
     "data_publicacao", "ementa", "hash", "relator_id", "orgao_julgador_id",
     "classe_id", "inteiro_teor",
 ]
@@ -56,6 +57,7 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
                 "relator_id": relator.get("id"),
                 "orgao_julgador": orgao.get("nome"),
                 "orgao_julgador_id": orgao.get("id"),
+                "instancia": instancia_do_orgao(orgao.get("nome")),
                 "classe": classe.get("descricao"),
                 "classe_id": classe.get("id"),
                 "tipo_decisao": d.get("tipoDecisao"),

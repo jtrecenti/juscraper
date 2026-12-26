@@ -57,7 +57,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência de 2º grau do TJES.
+        """Busca jurisprudência do 2º grau e das turmas recursais no TJES.
 
         Args:
             pesquisa: Termo de busca.
@@ -86,8 +86,9 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
                 dentro do total sem ``docs``, vazia ou com os de outra.
 
         Returns:
-            Uma linha por decisão, salvo as cópias acima. O texto sai em
-                ``ementa`` e ``acordao`` no ``pje2g`` e em ``inteiro_teor`` no ``pje2g_mono``. ``dt_juntada``
+            Uma linha por decisão, salvo as cópias acima. ``instancia`` diz de quem ela é,
+                ``"segundo_grau"`` ou ``"turma_recursal"``. O texto sai em ``ementa`` e ``acordao`` no
+                ``pje2g`` e em ``inteiro_teor`` no ``pje2g_mono``. ``dt_juntada``
                 é a juntada do documento, distinta de ``data_julgamento``, e
                 ``data_hora_juntada``, a juntada com a hora de Brasília; nos
                 cores legados, a data vem só em ``data_julgamento`` (e em
