@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable, Mapping
 from typing import Any, ClassVar, Generic, NoReturn, TypeVar
 
+from juscraper.common.opcoes import CatalogosLidos
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import HTTPScraper
@@ -146,6 +148,17 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
 
     def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
         return self._com_pedidos(self._cjsg_download, inp)(retomada)
+
+
+class CjsgComCatalogos(CjsgDownloadScraper[_Entrada]):
+    """Busca que confere filtros nas listas de opções do portal, guardadas nesta instância (``CatalogosLidos``)."""
+
+    @functools.cached_property
+    def _catalogos(self) -> CatalogosLidos:
+        return CatalogosLidos()
+
+    def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
+        return self._com_pedidos(self._cjsg_download, inp, catalogos=self._catalogos)(retomada)
 
 
 class CjsgScraper(CjsgDownloadScraper[_Entrada]):

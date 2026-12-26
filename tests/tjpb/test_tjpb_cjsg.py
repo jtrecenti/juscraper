@@ -40,6 +40,11 @@ class TestCJSGTJPB(CJSGComum):
         com = scraper.cjsg_download(TERMO, paginas=1, id_classe="50")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
 
+    def test_id_que_nao_existe_avisa(self, scraper: TJPBScraper) -> None:
+        """A API devolve zero, sem erro, para o id que não existe (26/12/2026)."""
+        with pytest.warns(UserWarning, match="id_relator '999999' não está na lista do portal"):
+            assert scraper.cjsg(TERMO, paginas=1, id_relator="999999").empty
+
     def test_filtro_id_orgao_julgador(self, scraper: TJPBScraper, brutos: list) -> None:
         """Órgão 6, 1ª Câmara Cível."""
         com = scraper.cjsg_download(TERMO, paginas=1, id_orgao_julgador="6")

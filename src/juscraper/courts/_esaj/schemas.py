@@ -12,11 +12,12 @@ TJCE e TJSP).
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, Field, PrivateAttr, ValidationInfo, model_validator
+from pydantic import AfterValidator, BaseModel, Field, PrivateAttr, ValidationInfo, model_validator
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
@@ -75,19 +76,51 @@ verdade, 33 s: o tempo não prova o zero falso, só o torna possível.
 """
 
 
+def _so_ids(ids: str | None, info: ValidationInfo) -> str | None:
+    """Recusa o que não tem a forma de um id do eSAJ, como o nome da opção.
+
+    Medido em 26/12/2026: no ``cjsg`` do TJAC, "dano moral" em junho de 2025
+    trazia as mesmas 417 decisões sem filtro e com o nome no lugar do id da
+    classe, do assunto, do órgão ou da comarca, sem erro; com o do relator ou
+    do juiz prolator, e com o da classe, do assunto ou do magistrado no ``cjpg``
+    do TJMS, zero. Os 36 mil ids das listas do TJAC, do TJSP e do TJMS são só
+    números, ligados por hífen quando são vários.
+    """
+    if fora := [id_ for id_ in (ids or "").split(",") if id_ and not _ID_DO_ESAJ.fullmatch(id_)]:
+        raise ValueError(
+            f"o eSAJ filtra {info.field_name} pelo id, e não pelo nome (recebido {fora}): use a coluna id de "
+            f"{_LISTA_DOS_IDS[info.field_name or '']}"
+        )
+    return ids
+
+
+_ID_DO_ESAJ = re.compile(r"\d+(-\d+)*", re.ASCII)
+#: O método que lista os ids de cada filtro.
+_LISTA_DOS_IDS = {
+    "classe": 'listar_classes() (no cjpg, listar_classes(grau="1"))',
+    "assunto": 'listar_assuntos() (no cjpg, listar_assuntos(grau="1"))',
+    "relator": 'listar_relatores() (no cjpg, listar_relatores(grau="1"))',
+    "comarca": "listar_comarcas()",
+    "orgao_julgador": "listar_orgaos()",
+    "juiz_prolator": "listar_juizes_prolatores()",
+    "vara": "listar_varas()",
+}
+_IdDoEsaj = Annotated[IdFiltro, AfterValidator(_so_ids)]
+
+
 class FiltrosComunsEsajMixin(BaseModel):
     """Filtros que o ``cjsg`` e o ``cjpg`` do eSAJ declaram iguais: ``classe``, ``assunto`` e ``relator``."""
 
     # Ids de :data:`IdFiltro`; a lista de cada um vem de
     # :mod:`~juscraper.courts._esaj.pessoas` e das árvores do eSAJ.
 
-    classe: IdFiltro = Field(
+    classe: _IdDoEsaj = Field(
         default=None, description="A coluna ``id`` de ``listar_classes()``; com lista, as de qualquer uma."
     )
-    assunto: IdFiltro = Field(
+    assunto: _IdDoEsaj = Field(
         default=None, description="A coluna ``id`` de ``listar_assuntos()``; com lista, os de qualquer um."
     )
-    relator: IdFiltro = Field(
+    relator: _IdDoEsaj = Field(
         default=None, description="A coluna ``id`` de ``listar_relatores()``; com lista, as decisões de qualquer um."
     )
 
@@ -112,13 +145,13 @@ class InputCJSGEsajBase(  # pylint: disable=too-many-ancestors
     numero_recurso: str | None = Field(
         default=None, description="Número do recurso (a coluna ``processo``), com ou sem máscara."
     )
-    comarca: IdFiltro = Field(
+    comarca: _IdDoEsaj = Field(
         default=None, description="A coluna ``id`` de ``listar_comarcas()``; com lista, as de qualquer uma."
     )
-    orgao_julgador: IdFiltro = Field(
+    orgao_julgador: _IdDoEsaj = Field(
         default=None, description="A coluna ``id`` de ``listar_orgaos()``; com lista, os de qualquer um."
     )
-    juiz_prolator: IdFiltro = Field(
+    juiz_prolator: _IdDoEsaj = Field(
         default=None,
         description="Juiz de primeiro grau que deu a decisão recorrida: a coluna ``id`` de "
         "``listar_juizes_prolatores()``; com lista, as de qualquer um.",
@@ -188,18 +221,18 @@ class InputCJPGEsaj(
     pesquisa: str = ""  # o eSAJ busca só pelos filtros, sem termo
     data_disponibilizacao_inicio: DataDoCjpg = None
     data_disponibilizacao_fim: DataDoCjpg = None
-    classe: IdFiltro = Field(
+    classe: _IdDoEsaj = Field(
         default=None, description='A coluna ``id`` de ``listar_classes(grau="1")``; com lista, as de qualquer uma.'
     )
-    assunto: IdFiltro = Field(
+    assunto: _IdDoEsaj = Field(
         default=None, description='A coluna ``id`` de ``listar_assuntos(grau="1")``; com lista, os de qualquer um.'
     )
-    relator: IdFiltro = Field(
+    relator: _IdDoEsaj = Field(
         default=None,
         description='Magistrado que deu a sentença: a coluna ``id`` de ``listar_relatores(grau="1")``; com lista, as '
         "decisões de qualquer um.",
     )
-    vara: IdFiltro = Field(
+    vara: _IdDoEsaj = Field(
         default=None,
         description='A coluna ``id`` de ``listar_varas()`` (ex.: ``"1-1-1"``); com lista, as de qualquer uma.',
     )
