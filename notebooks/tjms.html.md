@@ -107,7 +107,7 @@ Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 2
 
 ## Decisões de primeiro grau (`cjpg`)
 
-`cjpg()` busca as decisões de primeiro grau (sentenças) do TJMS. Diferente do `cjsg`, aqui `pesquisa` pode ficar vazia, para buscar só por filtros (por exemplo `classe`, `vara`, `data_julgamento_inicio`). Cada linha traz o texto da sentença em `inteiro_teor` e os códigos que `baixar_sentencas` usa para baixar o PDF.
+`cjpg()` busca as decisões de primeiro grau (sentenças) do TJMS. Diferente do `cjsg`, aqui `pesquisa` pode ficar vazia, para buscar só por filtros (por exemplo `classe`, `vara`, `data_disponibilizacao_inicio`). O filtro `data_disponibilizacao_*` vale para a data em que a sentença foi disponibilizada, que pode vir dias depois da data em que ela foi dada. Cada linha traz o texto da sentença em `inteiro_teor` e os códigos que `baixar_sentencas` usa para baixar o PDF.
 
 ```ipython3
 sentencas = tjms.cjpg('dano moral', paginas=1)

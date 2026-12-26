@@ -224,6 +224,12 @@ Baixa o PDF da sentença de cada linha do cjpg; ver [`baixar_sentenca()`](#juscr
 
 Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
+`data_disponibilizacao_*` filtra pela data em que a sentença foi
+disponibilizada (a coluna `data_disponibilizacao`), a única que o
+portal dá, e não pela data em que ela foi dada, que pode ser de dias
+antes. `data_julgamento_*`, o nome antigo do mesmo filtro, faz a
+mesma busca, com `DeprecationWarning`, e sai na 0.9.0.
+
 Baixa e lê como [`cjpg_download()`](#juscraper.courts.tjms.client.TJMSScraper.cjpg_download) e [`cjpg_parse()`](#juscraper.courts.tjms.client.TJMSScraper.cjpg_parse) e remove o
 diretório temporário antes de retornar; se a leitura falha, ou o
 download depois de gravar alguma página, o diretório fica, e o erro
@@ -232,8 +238,8 @@ ainda que o portal a liste em mais de uma página. Na busca inteira, se
 ainda faltam decisões depois de `max_passadas`, um `UserWarning`
 diz quantas.
 
-O eSAJ aceita até 1 ano entre `data_julgamento_inicio` e
-`data_julgamento_fim`. Com `auto_chunk` (o default), o intervalo
+O eSAJ aceita até 1 ano entre `data_disponibilizacao_inicio` e
+`data_disponibilizacao_fim`. Com `auto_chunk` (o default), o intervalo
 maior é dividido em janelas; com `count_only=True`, o total é a soma
 das janelas, com as decisões repetidas.
 
@@ -257,8 +263,10 @@ avisa no começo, e `tentativas_no_zero` muda o número de consultas.
   * **ValidationError** – Quando um filtro tem formato inválido, ou sem
         termo nem filtro: o eSAJ recusa a busca com “Preencha ao menos
         um campo de pesquisa.”.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o intervalo de julgamento passa de 1 ano com
-        `paginas` (fora de `count_only`) ou com `auto_chunk=False`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o intervalo de datas passa de 1 ano com
+        `paginas` (fora de `count_only`) ou com `auto_chunk=False`,
+        ou quando vêm `data_julgamento_*`, o nome antigo, e
+        `data_disponibilizacao_*`.
   * [**BuscaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – Quando o eSAJ recusa a busca mesmo assim; a
         mensagem do portal vai no erro.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Quando a coleta para depois de baixar parte
@@ -283,8 +291,8 @@ avisa no começo, e `tentativas_no_zero` muda o número de consultas.
 >>> df = tjms.cjpg("dano moral", paginas=range(1, 3))
 >>> # Só filtros, sem termo:
 >>> df = tjms.cjpg(paginas=1, classe=12728, assunto=[3607, 5885],
-...                data_julgamento_inicio="01/01/2024",
-...                data_julgamento_fim="31/03/2024")
+...                data_disponibilizacao_inicio="01/01/2024",
+...                data_disponibilizacao_fim="31/03/2024")
 >>> n = tjms.cjpg("dano moral", count_only=True)
 ```
 
@@ -306,8 +314,9 @@ numa nota.
   Caminho do diretório onde os HTMLs foram salvos; com `retomada`,
   : a pasta dela, que [`cjpg_parse()`](#juscraper.courts.tjms.client.TJMSScraper.cjpg_parse) lê.
 * **Levanta:**
-  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos, antes de
-      qualquer pedido.
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido, quando `diretorio` e
+      `retomada` vêm juntos, ou `data_julgamento_*`, o nome
+      antigo, com `data_disponibilizacao_*`.
 * **Tipo de retorno:**
   [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -935,7 +944,7 @@ Deprecado, sai na 0.9.0: `"T"` é `turmas_recursais=False`, e `"R"`, `segundo_gr
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f5328face00>
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -943,7 +952,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f5328face00>
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -971,7 +980,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f5328face00>
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -979,7 +988,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f5328face00>
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
@@ -1012,7 +1021,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f5328c34900>
+  - **item** = <function \_sem_celula_vazia at 0x7eff89e38900>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -1034,9 +1043,16 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCJPGEsaj
 
-Base: `SearchBase`, `DataJulgamentoMixin`, `AutoChunkMixin`, `CountOnlyMixin`, `RetomadaMixin`, `FiltrosComunsEsajMixin`
+Base: `SearchBase`, `AutoChunkMixin`, `CountOnlyMixin`, `RetomadaMixin`, `FiltrosComunsEsajMixin`
 
 Filtros de `EsajCjpgScraper.cjpg()` (TJSP e TJMS).
+
+#### FILTRO_DE_DATA *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'data_disponibilizacao'*
+
+o que divide a coleta do eSAJ e o que `jus.cjpg` preenche.
+
+* **Type:**
+  O par de datas do período da busca, sem sufixo
 
 #### model_post_init(context, `/`)
 
@@ -1059,12 +1075,28 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 #### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
+#### *field* data_disponibilizacao_inicio *: DataDoCjpg* *= None*
+
+Data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_disponibilizacao_fim *: DataDoCjpg* *= None*
+
+Data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
+  - **json_schema_input_type** = str | datetime.date | None
+
 #### *field* classe *: IdFiltro* *= None*
 
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f5328fac900>
+  - **func** = <function \_coerce_id_filtro at 0x7eff8a1b0900>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -1072,7 +1104,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f5328fac900>
+  - **func** = <function \_coerce_id_filtro at 0x7eff8a1b0900>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -1080,7 +1112,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f5328fac900>
+  - **func** = <function \_coerce_id_filtro at 0x7eff8a1b0900>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -1088,7 +1120,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7f5328fac900>
+  - **func** = <function \_coerce_id_filtro at 0x7eff8a1b0900>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

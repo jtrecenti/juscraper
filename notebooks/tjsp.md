@@ -43,7 +43,7 @@ O TJSP está trocando o eSAJ pelo eproc, uma área de cada vez, e as decisões d
 
 O processo novo dessas áreas nasce no eproc, e o antigo está sendo levado para lá (o do Juizado desde outubro de 2025, o cível desde fevereiro de 2026); no eSAJ, ele fica só com as decisões de antes da migração. Em novembro de 2026, o eSAJ trazia cerca de 5% das sentenças do Juizado Especial Cível, um terço das do procedimento comum cível e 61% dos acórdãos de segundo grau. A medição está em [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md).
 
-Por isso, toda busca só no eSAJ do `cjpg` ou do `cjsg` cujo intervalo de `data_julgamento_*` chega a 31/03/2025 (no `cjsg` com `turmas_recursais=False`, a 21/07/2025), ou que não tem data final, emite um `DecisoesNoEprocWarning` (subclasse de `UserWarning`), uma vez por chamada. Para silenciá-lo depois de lido:
+Por isso, toda busca só no eSAJ do `cjpg` ou do `cjsg` cujo intervalo de datas chega a 31/03/2025 (no `cjsg` com `turmas_recursais=False`, a 21/07/2025), ou que não tem data final, emite um `DecisoesNoEprocWarning` (subclasse de `UserWarning`), uma vez por chamada. Para silenciá-lo depois de lido:
 
 ```python
 import warnings
@@ -121,9 +121,9 @@ A função `cjpg()` busca decisões e sentenças de primeiro grau. Serve para en
 - `assunto` (int | str | list, opcional): código(s) interno(s) de assuntos.
 - `vara` (int | str | list, opcional): código(s) interno(s) de varas (no formato em árvore do TJSP, ex.: `["1-1-1"]`).
 - `id_processo` (str, opcional): número CNJ formatado, para filtrar um processo específico (ex.: `"1000149-71.2024.8.26.0346"`).
-- `data_julgamento_inicio` / `data_julgamento_fim` (str, opcional): intervalo de julgamento no formato `DD/MM/AAAA`.
+- `data_disponibilizacao_inicio` / `data_disponibilizacao_fim` (str, opcional): intervalo de datas no formato `DD/MM/AAAA`. É a data em que o eSAJ disponibilizou a sentença, que pode vir dias depois da data em que ela foi dada. No eproc (`fonte="eproc"`), o filtro é `data_julgamento_inicio` / `data_julgamento_fim`; com `fonte="ambos"`, passe as duas datas.
 
-Filtros desconhecidos levantam `TypeError`, inclusive os nomes antigos removidos na versão 0.7.0 (`query`/`termo`, `data_inicio`/`data_fim`, `classes`/`assuntos`/`varas`): use `pesquisa`, `data_julgamento_inicio`/`_fim` e `classe`/`assunto`/`vara`.
+Filtros desconhecidos levantam `TypeError`, inclusive os nomes antigos removidos na versão 0.7.0 (`query`/`termo`, `data_inicio`/`data_fim`, `classes`/`assuntos`/`varas`): use `pesquisa`, `data_disponibilizacao_inicio`/`_fim` e `classe`/`assunto`/`vara`.
 
 ### Retorno
 

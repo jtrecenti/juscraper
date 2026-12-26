@@ -183,13 +183,13 @@ Abrem a tabela, nesta ordem:
 
 Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em `data_disponibilizacao`, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em `dt_juntada`. Nos dois, `data_julgamento` fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. O TJMG só dá a da publicação, em `data_publicacao`. Pelo mesmo motivo, o filtro `data_julgamento_*` vale para datas diferentes em cada portal:
 
-| Tribunal   | O que a busca traz por padrão                                                                                            |   Decisões por página | A que data `data_julgamento_*` se aplica   |
-|------------|--------------------------------------------------------------------------------------------------------------------------|-----------------------|--------------------------------------------|
-| TJSP       | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP                                     |                    10 | Ao campo “Data” da busca do eSAJ           |
-| TJMS       | Sentenças do eSAJ                                                                                                        |                    10 | Ao campo “Data” da busca do eSAJ           |
-| TJES       | Decisões do PJe de 1º grau (core `pje1g`)                                                                                |                   250 | À juntada (`dt_juntada`)                   |
-| TJMG       | Sentenças, quase só antigas (71.112 de “dano moral” publicadas em 2016 e 3 em 2025), sem o texto                         |                    50 | À data da publicação                       |
-| TJTO       | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO |                   100 | À data do julgamento                       |
+| Tribunal   | O que a busca traz por padrão                                                                                            |   Decisões por página | A que data `data_julgamento_*` se aplica                       |
+|------------|--------------------------------------------------------------------------------------------------------------------------|-----------------------|----------------------------------------------------------------|
+| TJSP       | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP                                     |                    10 | À disponibilização, o `data_disponibilizacao_*` do `cjpg` dele |
+| TJMS       | Sentenças do eSAJ                                                                                                        |                    10 | À disponibilização, o `data_disponibilizacao_*` do `cjpg` dele |
+| TJES       | Decisões do PJe de 1º grau (core `pje1g`)                                                                                |                   250 | À juntada (`dt_juntada`)                                       |
+| TJMG       | Sentenças, quase só antigas (71.112 de “dano moral” publicadas em 2016 e 3 em 2025), sem o texto                         |                    50 | À data da publicação                                           |
+| TJTO       | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO |                   100 | À data do julgamento                                           |
 
 O portal do TJTO guarda as turmas recursais junto do 1º grau. O `cjpg` tira da tabela as poucas decisões delas que vêm com as sentenças, e por isso uma página pode ter menos de 100 linhas; elas saem no `cjsg` do TJTO, com `segundo_grau=False`.
 

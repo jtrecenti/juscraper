@@ -281,9 +281,17 @@ A pasta com as subpastas `esaj` e `eproc` (de `fonte="eproc"` ou
 
 Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
 
+Cada fonte filtra a sua data. No eSAJ, `data_disponibilizacao_*` vai
+à data em que a sentença foi disponibilizada (a coluna
+`data_disponibilizacao`), a única que ele dá, e que pode vir dias
+depois da data em que ela foi dada. No eproc, `data_julgamento_*` vai
+à do julgamento. Com `fonte="ambos"`, passe as duas. No eSAJ,
+`data_julgamento_*` é o nome antigo do filtro: faz a mesma busca, com
+`DeprecationWarning`, e sai na 0.9.0.
+
 Com `fonte="esaj"` (o default), busca no eSAJ, como
 `EsajCjpgScraper.cjpg`. O eSAJ aceita até 1 ano entre
-`data_julgamento_inicio` e `data_julgamento_fim`; com
+`data_disponibilizacao_inicio` e `data_disponibilizacao_fim`; com
 `auto_chunk` (o default), o intervalo maior é dividido em janelas.
 
 No eSAJ, a busca sem resultados é repetida depois de 10 s, porque o
@@ -332,14 +340,16 @@ contagens: o mesmo tema costuma ter vários.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
   * **ValidationError** – Quando um filtro tem formato inválido, um filtro
         só do eSAJ vem com `fonte="eproc"` ou `"ambos"`, um só do
-        eproc com `fonte="esaj"` ou `"ambos"`, ou sem termo nem
+        eproc com `fonte="esaj"` ou `"ambos"`, a data de uma fonte
+        só com `"ambos"`, ou sem termo nem
         filtro: o eSAJ recusa a busca com “Preencha ao menos um campo
         de pesquisa.”.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – No eSAJ, quando o intervalo de julgamento passa de 1
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – No eSAJ, quando o intervalo de datas passa de 1
         ano com `paginas` (fora de `count_only`) ou com
         `auto_chunk=False`; com `fonte="eproc"` ou `"ambos"`,
         quando `paginas` passa da página 1, ou quando um filtro
-        `*_eproc` não existe na busca.
+        `*_eproc` não existe na busca. No eSAJ, também quando vêm
+        `data_julgamento_*`, o nome antigo, e `data_disponibilizacao_*`.
   * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc recusa o pedido duas
         vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
         de baixada alguma parte, sai como `ColetaParcialError`.
@@ -374,6 +384,8 @@ contagens: o mesmo tema costuma ter vários.
 >>> df = tjsp.cjpg("dano moral", paginas=range(1, 3), vara="1-1-1")
 >>> # As duas fontes, num dia:
 >>> df = tjsp.cjpg("dano moral", fonte="ambos",
+...                data_disponibilizacao_inicio="25/11/2026",
+...                data_disponibilizacao_fim="25/11/2026",
 ...                data_julgamento_inicio="25/11/2026",
 ...                data_julgamento_fim="25/11/2026")
 >>> n = tjsp.cjpg("dano moral", fonte="eproc", count_only=True)
@@ -406,8 +418,9 @@ dia, do qual faltam decisões.
   Caminho do diretório onde os HTMLs foram salvos; com `retomada`,
   : a pasta dela, que [`cjpg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse) lê.
 * **Levanta:**
-  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos, antes de
-      qualquer pedido.
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido, quando `diretorio` e
+      `retomada` vêm juntos ou, no eSAJ, `data_julgamento_*`, o
+      nome antigo, com `data_disponibilizacao_*`.
 * **Tipo de retorno:**
   [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -1336,6 +1349,38 @@ Filtros de `TJSPScraper.cjpg()`: os do eSAJ e os do eproc.
 
 O campo do número do processo, que basta ao eproc como critério.
 
+#### *field* data_disponibilizacao_inicio *: DataDoCjpgTJSP* *= None*
+
+Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_disponibilizacao_fim *: DataDoCjpgTJSP* *= None*
+
+Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_inicio *: JulgamentoNoEproc* *= None*
+
+Só do eproc: a data do julgamento. Com `fonte="esaj"`, é o nome antigo de `data_disponibilizacao_*` e sai na 0.9.0. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_julgamento_fim *: JulgamentoNoEproc* *= None*
+
+Só do eproc: a data do julgamento. Com `fonte="esaj"`, é o nome antigo de `data_disponibilizacao_*` e sai na 0.9.0. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7eff8a1b0e00>
+  - **json_schema_input_type** = str | datetime.date | None
+
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em `txtProcesso`.
@@ -1400,7 +1445,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f5328c34900>
+  - **item** = <function \_sem_celula_vazia at 0x7eff89e38900>
   - **digitos** = (20,)
   - **na_lista** = False
 

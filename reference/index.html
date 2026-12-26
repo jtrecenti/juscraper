@@ -693,8 +693,9 @@ O eSAJ (TJSP e TJMS) recusa a busca sem termo e sem data.</p></li>
 página tem tamanho diferente em cada portal.</p></li>
 <li><p><strong>data_julgamento_inicio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>date</em><em> | </em><em>None</em>) – Início do período. Cada portal o aplica à
 data que tem: a da sentença no TJTO e no eproc do TJSP, a da
-juntada no TJES, a da publicação no TJMG e a do campo “Data” da
-busca no eSAJ.</p></li>
+juntada no TJES, a da publicação no TJMG e a da disponibilização
+no eSAJ, cujos avisos citam <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_*</span></code>, o nome
+do filtro no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> dele.</p></li>
 <li><p><strong>data_julgamento_fim</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>date</em><em> | </em><em>None</em>) – Fim do período.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em> | </em><em>None</em>) – Pasta da coleta retomável. Cada tribunal grava na subpasta
 com a sigla dele (<code class="docutils literal notranslate"><span class="pre">&lt;retomada&gt;/tjsp</span></code>).</p></li>

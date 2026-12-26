@@ -737,6 +737,11 @@ que veio do eproc (<code class="docutils literal notranslate"><span class="pre">
 <dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.cjpg">
 <span class="sig-name descname"><span class="pre">cjpg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.cjpg" title="Link para esta definição">¶</a></dt>
 <dd><p>Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).</p>
+<p><code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_*</span></code> filtra pela data em que a sentença foi
+disponibilizada (a coluna <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code>), a única que o
+portal dá, e não pela data em que ela foi dada, que pode ser de dias
+antes. <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, o nome antigo do mesmo filtro, faz a
+mesma busca, com <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>, e sai na 0.9.0.</p>
 <p>Baixa e lê como <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cjpg_download" title="juscraper.courts.tjms.client.TJMSScraper.cjpg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg_download()</span></code></a> e <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cjpg_parse" title="juscraper.courts.tjms.client.TJMSScraper.cjpg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg_parse()</span></code></a> e remove o
 diretório temporário antes de retornar; se a leitura falha, ou o
 download depois de gravar alguma página, o diretório fica, e o erro
@@ -744,8 +749,8 @@ diz o caminho dele. Cada decisão (<code class="docutils literal notranslate"><s
 ainda que o portal a liste em mais de uma página. Na busca inteira, se
 ainda faltam decisões depois de <code class="docutils literal notranslate"><span class="pre">max_passadas</span></code>, um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>
 diz quantas.</p>
-<p>O eSAJ aceita até 1 ano entre <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> e
-<code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>. Com <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code> (o default), o intervalo
+<p>O eSAJ aceita até 1 ano entre <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_inicio</span></code> e
+<code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_fim</span></code>. Com <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code> (o default), o intervalo
 maior é dividido em janelas; com <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>, o total é a soma
 das janelas, com as decisões repetidas.</p>
 <p>A busca sem resultados é repetida depois de 10 s, porque o portal às
@@ -772,8 +777,10 @@ datas).</p></li>
 <li><p><strong>ValidationError</strong> – Quando um filtro tem formato inválido, ou sem
     termo nem filtro: o eSAJ recusa a busca com “Preencha ao menos
     um campo de pesquisa.”.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando o intervalo de julgamento passa de 1 ano com
-    <code class="docutils literal notranslate"><span class="pre">paginas</span></code> (fora de <code class="docutils literal notranslate"><span class="pre">count_only</span></code>) ou com <code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando o intervalo de datas passa de 1 ano com
+    <code class="docutils literal notranslate"><span class="pre">paginas</span></code> (fora de <code class="docutils literal notranslate"><span class="pre">count_only</span></code>) ou com <code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code>,
+    ou quando vêm <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, o nome antigo, e
+    <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_*</span></code>.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BuscaRecusadaError" title="juscraper.core.exceptions.BuscaRecusadaError"><strong>BuscaRecusadaError</strong></a> – Quando o eSAJ recusa a busca mesmo assim; a
     mensagem do portal vai no erro.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Quando a coleta para depois de baixar parte
@@ -803,8 +810,8 @@ eSAJ grava 30/12/1899, a data que ele põe no lugar da que falta.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjms</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="c1"># Só filtros, sem termo:</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjms</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">classe</span><span class="o">=</span><span class="mi">12728</span><span class="p">,</span> <span class="n">assunto</span><span class="o">=</span><span class="p">[</span><span class="mi">3607</span><span class="p">,</span> <span class="mi">5885</span><span class="p">],</span>
-<span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2024"</span><span class="p">,</span>
-<span class="gp">... </span>               <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2024"</span><span class="p">)</span>
+<span class="gp">... </span>               <span class="n">data_disponibilizacao_inicio</span><span class="o">=</span><span class="s2">"01/01/2024"</span><span class="p">,</span>
+<span class="gp">... </span>               <span class="n">data_disponibilizacao_fim</span><span class="o">=</span><span class="s2">"31/03/2024"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">n</span> <span class="o">=</span> <span class="n">tjms</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">count_only</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -835,8 +842,9 @@ Não combina com <code class="docutils literal notranslate"><span class="pre">re
 </p>
 </dd>
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> e <code class="docutils literal notranslate"><span class="pre">retomada</span></code> vêm juntos, antes de
-    qualquer pedido.</p>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Antes de qualquer pedido, quando <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> e
+    <code class="docutils literal notranslate"><span class="pre">retomada</span></code> vêm juntos, ou <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, o nome
+    antigo, com <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_*</span></code>.</p>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
@@ -1630,7 +1638,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff3124c0fe0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff46bbccfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1644,7 +1652,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff3124c0fe0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff46bbccfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1688,7 +1696,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff3124c0fe0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff46bbccfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1702,7 +1710,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff3124c0fe0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff46bbccfe0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1750,7 +1758,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7ff3124c3f60&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7ff46bbcff60&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1787,8 +1795,19 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts._esaj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJPGEsaj</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataJulgamentoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AutoChunkMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CountOnlyMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">FiltrosComunsEsajMixin</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AutoChunkMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CountOnlyMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">FiltrosComunsEsajMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">EsajCjpgScraper.cjpg()</span></code> (TJSP e TJMS).</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj.FILTRO_DE_DATA">
+<span class="sig-name descname"><span class="pre">FILTRO_DE_DATA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'data_disponibilizacao'</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.FILTRO_DE_DATA" title="Link para esta definição">¶</a></dt>
+<dd><p>o que divide a coleta do eSAJ e o que <code class="docutils literal notranslate"><span class="pre">jus.cjpg</span></code> preenche.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>O par de datas do período da busca, sem sufixo</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj.model_post_init">
 <span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.model_post_init" title="Link para esta definição">¶</a></dt>
@@ -1824,13 +1843,41 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dd></dd></dl>
 
 <dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj.data_disponibilizacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_disponibilizacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataDoCjpg</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.data_disponibilizacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Data da disponibilização da sentença (a coluna <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code>), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff46bbccfe0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj.data_disponibilizacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_disponibilizacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataDoCjpg</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.data_disponibilizacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Data da disponibilização da sentença (a coluna <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code>), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff46bbccfe0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts._esaj.schemas.InputCJPGEsaj.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IdFiltro</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.classe" title="Link para esta definição">¶</a></dt>
 <dd><p>A coluna <code class="docutils literal notranslate"><span class="pre">id</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_classes(grau=&quot;1&quot;)</span></code>; com lista, as de qualquer uma.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7ff3124c0a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7ff46bbcca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1844,7 +1891,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7ff3124c0a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7ff46bbcca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1858,7 +1905,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7ff3124c0a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7ff46bbcca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1872,7 +1919,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7ff3124c0a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7ff46bbcca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -2067,9 +2114,12 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.FILTRO_DE_DATA"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.FILTRO_DE_DATA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.model_post_init()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.primeira_busca_vazia"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.primeira_busca_vazia()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.pesquisa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.data_disponibilizacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.data_disponibilizacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.data_disponibilizacao_fim"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.data_disponibilizacao_fim</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.classe"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.classe</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.assunto"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.assunto</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts._esaj.schemas.InputCJPGEsaj.relator"><code class="docutils literal notranslate"><span class="pre">InputCJPGEsaj.relator</span></code></a></li>
