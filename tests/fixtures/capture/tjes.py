@@ -8,6 +8,7 @@ Run from repo root::
     python -m tests.fixtures.capture.tjes nomes        # só os de nomes com espaço nas pontas
     python -m tests.fixtures.capture.tjes legados      # só a página 1 de cada core legado
     python -m tests.fixtures.capture.tjes legado_numeros  # só a de números juntos ao CNJ no core legado
+    python -m tests.fixtures.capture.tjes opcoes       # só as listas de opções do formulário, uma por core
 """
 import json
 import logging
@@ -17,7 +18,7 @@ import requests
 
 from juscraper.courts.tjes.download import BASE_URL, _build_params
 from juscraper.courts.tjes.parse import CJPG_CORE
-from juscraper.courts.tjes.schemas import InputCJPGTJES, InputCJSGTJES
+from juscraper.courts.tjes.schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES
 
 from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 
@@ -132,6 +133,16 @@ def _capture_legado_numeros(session: requests.Session) -> None:
     _capture_com_textos_cortados(session, inp, "results_legado_numeros_juntos.json")
 
 
+def _capture_opcoes(session: requests.Session) -> None:
+    """As listas de opções de cada core (``/facets``), a do ``pje1g`` na pasta do ``cjpg``."""
+    for core in CAMPOS_POR_CORE:
+        response = session.get(f"{BASE_URL}/facets", params={"core": core}, timeout=30)
+        response.raise_for_status()
+        dest = samples_dir_for("tjes", "cjpg" if core == CJPG_CORE else "cjsg")
+        dump(dest / f"opcoes_{core}.json", response.content)
+        logger.info("[tjes] wrote opcoes_%s.json", core)
+
+
 def main() -> None:
     """Capture cjsg and cjpg JSON samples for TJES."""
     argumentos = sys.argv[1:]
@@ -141,6 +152,7 @@ def main() -> None:
         "turma_recursal": _capture_turma_recursal,
         "legados": _capture_legados,
         "legado_numeros": _capture_legado_numeros,
+        "opcoes": _capture_opcoes,
     }
     if len(argumentos) > 1 or (argumentos and argumentos[0] not in cenarios):
         sys.exit(f"uso: python -m tests.fixtures.capture.tjes [{'|'.join(cenarios)}], não {' '.join(argumentos)!r}")
@@ -159,6 +171,7 @@ def main() -> None:
     _capture_turma_recursal(session)
     _capture_legados(session)
     _capture_legado_numeros(session)
+    _capture_opcoes(session)
 
     cjpg_dest = samples_dir_for("tjes", "cjpg")
     _capture(session, cjpg_dest, InputCJPGTJES(pesquisa="obrigacao de fazer"), 1, "results_normal_page_01.json")

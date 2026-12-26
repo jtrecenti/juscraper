@@ -23,6 +23,7 @@ from typing import Annotated, ClassVar
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
+from ...common.opcoes import SEM_CONFERENCIA
 from ...schemas import (
     AutoChunkMixin,
     DataConvertida,
@@ -67,6 +68,7 @@ TAMANHOS_PERMITIDOS: tuple[int, ...] = (5, 10)
 """Tamanhos de pagina que o backend libera para usuario nao autenticado."""
 
 _LISTA_OU_CSV = "Um valor, uma lista ou valores separados por vírgula."
+_NOMES = f"O texto exato do portal, {SEM_CONFERENCIA}. {_LISTA_OU_CSV}"
 
 
 class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
@@ -89,17 +91,17 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         + ", os tamanhos que o backend libera sem login.",
     )
     tribunais: FiltroCsv = Field(
-        default=None, description=f"Siglas, como ``TST`` ou ``TRT3``. {_LISTA_OU_CSV}"
+        default=None, description=f"Siglas, como ``TST`` ou ``TRT3``, {SEM_CONFERENCIA}. {_LISTA_OU_CSV}"
     )
-    relator: FiltroCsv = Field(default=None, description=_LISTA_OU_CSV)
-    orgao_julgador: FiltroCsv = Field(default=None, description=_LISTA_OU_CSV)
+    relator: FiltroCsv = Field(default=None, description=_NOMES)
+    orgao_julgador: FiltroCsv = Field(default=None, description=_NOMES)
     classe: FiltroCsv = Field(
         default=None,
         description="Siglas da classe, como ``ROT`` ou ``ATOrd``, as da coluna ``classe_sigla``; o nome por extenso "
-        f"não acha nada, sem erro. {_LISTA_OU_CSV}",
+        f"não acha nada, sem erro ({SEM_CONFERENCIA}). {_LISTA_OU_CSV}",
     )
-    fase_processual: FiltroCsv = Field(default=None, description=_LISTA_OU_CSV)
-    prioridade: FiltroCsv = Field(default=None, description=_LISTA_OU_CSV)
+    fase_processual: FiltroCsv = Field(default=None, description=_NOMES)
+    prioridade: FiltroCsv = Field(default=None, description=_NOMES)
     tem_ementa: bool | None = Field(
         default=None, description="``True``, só os documentos com ementa; ``False``, só os sem ementa."
     )

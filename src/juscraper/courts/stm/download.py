@@ -1,14 +1,19 @@
 """Download das páginas da busca de jurisprudência do STM."""
 from __future__ import annotations
 
+import functools
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 import requests
 
 from juscraper.common.avisos import avisar
+from juscraper.common.opcoes import CatalogosLidos, Opcoes
+from juscraper.core.html import css_select, parse_html
 from juscraper.core.http import RequestFn
+from juscraper.utils.catalogo import conferir_nomes, opcoes_do_portal
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
@@ -211,6 +216,70 @@ def baixar_pagina(request_fn: RequestFn, params: dict[str, str], perfil: str, ur
     return resp.text
 
 
+def params_do_catalogo(params: Mapping[str, str]) -> dict[str, str]:
+    """``params`` de uma aba sem filtro, com um documento só: a página traz o menu "Filtrar por" do portal inteiro."""
+    return {**params, "rows": "1"}
+
+
+def _ler_catalogo(request_fn: RequestFn, aba: Aba) -> dict[str, Opcoes[str]]:
+    """As opções do menu "Filtrar por" da ``aba``, que vem em toda página de resultados.
+
+    Medido em 26/12/2026: o menu não tem teto. Na jurisprudência, as 53 classes somam os 26.677 documentos, e nos
+    processos, as 103 classes, os 42 órgãos e as 72 situações somam os 159.705 processos.
+    """
+    doc = parse_html(baixar_pagina(request_fn, params_do_catalogo(aba.params), aba.perfil))
+    links = [link.attrib["href"] for link in css_select(doc, "ul.dropdown-menu a[href]")]
+    # O filtro é o último parâmetro do link, com o valor sem codificação (também o "&").
+    return {
+        filtro: opcoes_do_portal(
+            [link.split(f"&{campo}=", 1)[1] for link in links if f"&{campo}=" in link],
+            rotulo="STM",
+            filtro=filtro,
+            onde='no menu "Filtrar por" do portal',
+        )
+        for filtro, campo in aba.campos.items()
+    }
+
+
+@dataclass(frozen=True)
+class Aba:
+    """Uma aba do portal, para ler o menu "Filtrar por" dela.
+
+    Attributes:
+        perfil: O perfil HTTP da aba.
+        params: A busca sem termo nem filtro, que traz o menu inteiro.
+        campos: O filtro pelo nome e o parâmetro dele no portal.
+    """
+
+    perfil: str
+    params: Mapping[str, str]
+    campos: Mapping[str, str]
+
+
+def conferir_filtros(
+    filtros: Mapping[str, str | None], aba: Aba, request_fn: RequestFn, catalogos: CatalogosLidos | None
+) -> dict[str, str]:
+    """Os ``filtros`` informados, com o valor como o menu "Filtrar por" da aba o escreve.
+
+    O menu custa um pedido, só quando algum filtro vem, e uma vez por aba em cada raspador.
+
+    Args:
+        filtros: O valor de cada filtro de ``aba.campos``; ``None`` ou vazio fica de fora.
+        aba: A aba da busca.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        catalogos: As listas já lidas pela instância do raspador; com ``None``, são lidas nesta busca.
+
+    Raises:
+        ValueError: Valor que não está no menu, com os mais parecidos, ou que casa com mais de uma opção.
+    """
+    lidas = catalogos or CatalogosLidos()
+    nomes = conferir_nomes(
+        {filtro: filtros.get(filtro) for filtro in aba.campos},
+        lambda filtro: lidas.ler_do_conjunto(aba.perfil, filtro, lambda: _ler_catalogo(request_fn, aba)),
+    ).nomes
+    return {filtro: nome for filtro, [nome] in nomes.items()}
+
+
 def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:
     """A contagem de :func:`extract_count_with_cascade` só no trecho que começa em ``ancora``; ``None`` sem ela."""
     inicio = html.find(ancora)
@@ -282,12 +351,15 @@ def cjsg_download_manager(
     """Baixa as páginas de resultados da busca de jurisprudência do STM.
 
     ``busca`` leva os demais argumentos de :func:`build_cjsg_params`:
-    ``buscar_em``, ``datas`` e os filtros da coluna "Filtrar por".
+    ``buscar_em``, ``datas`` e os filtros da coluna "Filtrar por", conferidos
+    antes da busca no menu do portal (:func:`conferir_filtros`), e, em
+    ``catalogos``, os menus já lidos pela instância do raspador.
 
     Raises:
         BotChallengeBlockedError: Quando o WAF recusa a requisição.
         ValueError: Quando há filtro de data e o termo não cabe na consulta
-            avançada (ver :func:`montar_consulta_avancada`).
+            avançada (ver :func:`montar_consulta_avancada`), ou filtro que não
+            está no menu do portal.
         PaginaInesperadaError: Quando a primeira página pedida não traz o
             contador de documentos nem o aviso de busca vazia, ou quando uma
             página dentro do total vem sem documento ou com os documentos de
@@ -297,9 +369,13 @@ def cjsg_download_manager(
         O HTML de cada página, na ordem pedida; vazio com ``retomada``, cujas
             tabelas ficam na pasta.
     """
+    # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+    catalogos: CatalogosLidos | None = busca.pop("catalogos", None)
+    aba = Aba("cjsg", build_cjsg_params("*"), FILTROS_DO_CJSG)
+    conferido = functools.cache(lambda: busca | conferir_filtros(busca, aba, request_fn, catalogos))
     return baixar_paginas_pedidas(
         paginas,
-        lambda pagina: baixar_pagina(request_fn, build_cjsg_params(pesquisa, pagina, **busca), "cjsg"),
+        lambda pagina: baixar_pagina(request_fn, build_cjsg_params(pesquisa, pagina, **conferido()), "cjsg"),
         cjsg_contagem,
         OpcoesDoLaco(
             tribunal="STM",

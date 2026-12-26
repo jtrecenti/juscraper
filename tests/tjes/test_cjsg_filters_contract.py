@@ -8,6 +8,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from tests._helpers import load_sample, params_enviados
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.tjes._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page, _clausula
 
 
@@ -15,6 +16,7 @@ from tests.tjes._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page, _cla
 def test_cjsg_all_supported_filters_land_in_query_params(mocker):
     """All TJES cjsg filters supported by the endpoint must reach query params."""
     mocker.patch("time.sleep")
+    registrar_listas("tjes")
     _add_page(
         "dano moral",
         1,
@@ -55,6 +57,7 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
 def test_cjpg_all_supported_filters_land_in_query_params(mocker):
     """The cjpg search uses the same filter mapping as cjsg, fixed to core pje1g."""
     mocker.patch("time.sleep")
+    registrar_listas("tjes")
     _add_page(
         "obrigacao de fazer",
         1,
@@ -114,15 +117,17 @@ def test_cjsg_ordenacao_do_core_legado_vai_como_sort(mocker):
         ("turma_recursal_legado", "classe", "classe_processo", "Embargos de Declaração"),
     ],
 )
+@pytest.mark.filterwarnings("ignore:TJES. a busca não trouxe nada:UserWarning")
 @responses.activate
 def test_cjsg_filtro_vai_no_campo_do_core(core, filtro, campo, valor):
     """Os cores legados guardam relator e classe em outros campos; nos dos cores novos, viravam busca no texto."""
+    registrar_listas("tjes")
     corpo = load_sample("tjes", "cjsg/no_results.json")
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
 
     jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, **{filtro: valor}, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
-    assert params_enviados(responses.calls[0].request) == {
+    assert params_enviados(buscas_feitas()[0]) == {
         "core": core,
         "q": f"(dano moral) AND {_clausula(campo, valor)}",
         "page": "1",
@@ -138,6 +143,7 @@ def test_orgao_com_espaco_no_indice_vai_na_q_com_e_sem_espaco(orgao):
     Pelo parâmetro ``orgao_julgador``, o órgão dava zero com e sem o espaço
     (20/12/2026); na ``q``, as quatro formas pegam o nome como o índice o guarda.
     """
+    registrar_listas("tjes")
     corpo = load_sample("tjes", "cjsg/no_results.json")
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
 
@@ -145,7 +151,7 @@ def test_orgao_com_espaco_no_indice_vai_na_q_com_e_sem_espaco(orgao):
         "dano moral", paginas=1, core="legado", orgao_julgador=orgao, tamanho_pagina=TAMANHO_DOS_SAMPLES
     )
 
-    assert params_enviados(responses.calls[0].request) == {
+    assert params_enviados(buscas_feitas()[0]) == {
         "core": "legado",
         "q": (
             "(dano moral) AND orgao_julgador:"
@@ -165,21 +171,23 @@ def test_orgao_com_espaco_no_indice_vai_na_q_com_e_sem_espaco(orgao):
         ({"pesquisa": "", "orgao_julgador": "SEGUNDA CÂMARA CÍVEL"},
          _clausula("orgao_julgador", "SEGUNDA CÂMARA CÍVEL")),
         # Aspas e barra invertida no nome vão escapadas dentro das aspas da frase.
-        ({"orgao_julgador": 'A "B" \\ C'}, "(dano moral) AND " + _clausula("orgao_julgador", 'A \\"B\\" \\\\ C')),
+        ({"core": "pje2g", "relator": 'A "B" \\ C'}, "(dano moral) AND " + _clausula("magistrado", 'A \\"B\\" \\\\ C')),
         ({"orgao_julgador": "  "}, "dano moral"),
     ],
     ids=["so-datas", "sem-termo", "aspas-e-barra", "filtro-em-branco"],
 )
+@pytest.mark.filterwarnings("ignore:TJES. a busca não trouxe nada:UserWarning")
 @responses.activate
 def test_composicao_da_q(kwargs, q):
     """Termo entre parênteses só quando algo se junta a ele; filtro sem termo vai sozinho na ``q``."""
+    registrar_listas("tjes")
     corpo = load_sample("tjes", "cjsg/no_results.json")
     responses.add(responses.GET, BASE, body=corpo, status=200, content_type="application/json")
-    kwargs = {"pesquisa": "dano moral", **kwargs}
+    kwargs = {"pesquisa": "dano moral", "core": "legado", **kwargs}
 
-    jus.scraper("tjes").cjsg(paginas=1, core="legado", **kwargs)
+    jus.scraper("tjes").cjsg(paginas=1, **kwargs)
 
-    params = params_enviados(responses.calls[0].request)
+    params = params_enviados(buscas_feitas()[0])
     assert params["q"] == q
     assert "orgao_julgador" not in params
 

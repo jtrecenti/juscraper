@@ -233,6 +233,7 @@ def _cposg_tjsp(arquivo: str) -> pd.DataFrame:
 
 _ESAJ_CJSG = Leitura(_caminho)
 
+_OPCOES = {"opcoes*": "lista de opções do formulário, lida no download para conferir o filtro"}
 _PAGINAS = Leitura()
 
 _MOTIVO_PJE_PIVOT = "o Output cobre só o pivot (id_cnj); o detalhe do PJe vem descrito no docstring"
@@ -333,8 +334,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "limite_paginacao.json": "resposta além das 10.000 decisões; o download não pede página depois do teto",
         },
     ),
-    ("tjes", "cjsg"): _PAGINAS,
-    ("tjes", "cjpg"): _PAGINAS,
+    ("tjes", "cjsg"): Leitura(ignorar=_OPCOES),
+    ("tjes", "cjpg"): Leitura(ignorar=_OPCOES),
     ("tjgo", "cjsg"): Leitura(
         ignorar={
             "recusada.html": "a recusa do token, que o download repete com outro token e não chega ao parser",
@@ -375,9 +376,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "lista de opções do formulário, lida no download para conferir o filtro",
         ),
     ),
-    ("tjpi", "cjsg"): _PAGINAS,
+    ("tjpi", "cjsg"): Leitura(ignorar=_OPCOES),
     ("stm", "cjsg"): Leitura(
-        ignorar={
+        ignorar=_OPCOES | {
             "waf_rejected.html": f"recusa do WAF, {PARSER_LEVANTA}",
             "README.md": "descrição dos samples",
         },
@@ -388,7 +389,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         pasta="modais",
         ignorar={"README.md": "descrição dos samples"},
     ),
-    ("stm", "listar_processos"): Leitura(pasta="processos", ignorar={"README.md": "descrição dos samples"}),
+    ("stm", "listar_processos"): Leitura(
+        pasta="processos", ignorar=_OPCOES | {"README.md": "descrição dos samples"}
+    ),
     ("stm", "movimentacoes"): Leitura(
         _movimentacoes_stm, pasta="movimentacoes", ignorar={"README.md": "descrição dos samples"}
     ),
@@ -417,9 +420,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "postback_*.html": "postback do formulário ASP.NET, lido no download",
         },
     ),
-    ("tjrn", "cjsg"): _PAGINAS,
+    ("tjrn", "cjsg"): Leitura(ignorar=_OPCOES),
     ("tjro", "cjsg"): Leitura(
-        ignorar={
+        ignorar=_OPCOES | {
             "bloqueio_robotizacao.html": (
                 "página de bloqueio do WAF em HTML, que não chega ao parser: o download a levanta "
                 "antes de decodificar o JSON, a única entrada do parser"

@@ -18,6 +18,7 @@ import juscraper as jus
 from juscraper.courts.tjro.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from tests._helpers import corpo_json_enviado, load_sample
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 
 
 @responses.activate
@@ -34,6 +35,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     date filter does not enter the matcher.
     """
     mocker.patch("time.sleep")
+    registrar_listas("tjro")
     filtros = {
         "tipo": ["ACÓRDÃO"],
         "numero_processo": "7003840-67.2024.8.22.0001",
@@ -61,7 +63,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     df = jus.scraper("tjro").cjsg("dano moral", paginas=1, **filtros)
 
     assert isinstance(df, pd.DataFrame)
-    campos = corpo_json_enviado(responses.calls[0].request)["fields"]
+    campos = corpo_json_enviado(buscas_feitas()[0])["fields"]
     assert campos == {
         "tipo.raw": ["ACÓRDÃO"],
         "query": '"dano moral"',

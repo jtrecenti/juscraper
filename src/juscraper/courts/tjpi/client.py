@@ -15,6 +15,7 @@ from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
+from juscraper.utils.pagination.retomada import Retomada
 
 from .acordao import (
     LOTE_ACORDAOS,
@@ -68,7 +69,6 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJPI"
     INPUT_CJSG = InputCJSGTJPI
-    _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
     BASE_URL = PORTAL
@@ -77,6 +77,9 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
         "cjsg": RequestPolicy(timeout=30),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
+
+    def _baixar_cjsg(self, inp: InputCJSGTJPI, retomada: Retomada | None) -> list:
+        return self._com_pedidos(cjsg_download_manager, inp, catalogos=self._catalogos)(retomada)
 
     def cjsg(
         self,
@@ -99,7 +102,8 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido, ou ``pesquisa`` vazia: sem termo,
                 o portal devolve só a moldura da página, também com os filtros.
-            ValueError: A menor página pedida não permite fixar o total de
+            ValueError: ``relator``, ``classe`` ou ``orgao`` fora da lista do
+                formulário, com os mais parecidos, antes da busca. A menor página pedida não permite fixar o total de
                 páginas (casos em :func:`juscraper.utils.pagination.resolve_total_pages`),
                 ou ``data_julgamento_*`` junto de ``data_publicacao_*``.
 

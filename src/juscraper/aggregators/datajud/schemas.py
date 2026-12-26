@@ -16,7 +16,7 @@ from juscraper.common.sob_demanda import np
 
 from ...common.datas import converter_intervalo_usuario
 from ...common.identidade import ImpressaoNaIdentidade
-from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
+from ...common.opcoes import PELO_NOME_DA_OPCAO, SEM_CONFERENCIA, Opcao, Opcoes
 from ...schemas import (
     DataConvertida,
     EntradaEstrita,
@@ -125,7 +125,7 @@ class _InputFiltrosDataJud(EntradaEstrita):
     orgao_julgador: str | None = Field(
         default=None,
         description='Nome do órgão julgador, como ``"Vara Civel de Brasilia"``, buscado como expressão: as palavras '
-        "na ordem dada, sem distinguir maiúsculas.",
+        f"na ordem dada, sem distinguir maiúsculas, {SEM_CONFERENCIA}.",
     )
     query: dict[str, Any] | None = Field(
         default=None,

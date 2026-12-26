@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.utils.pagination.retomada import Retomada
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -24,7 +25,6 @@ class TJRNScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRN]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRN"
     INPUT_CJSG = InputCJSGTJRN
-    _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
     BASE_URL = "https://jurisprudencia.tjrn.jus.br"
@@ -32,6 +32,9 @@ class TJRNScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRN]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
+
+    def _baixar_cjsg(self, inp: InputCJSGTJRN, retomada: Retomada | None) -> list:
+        return self._com_pedidos(cjsg_download_manager, inp, catalogos=self._catalogos)(retomada)
 
     def cjsg(
         self,
@@ -56,6 +59,12 @@ class TJRNScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRN]):
         ``jurisdicoes`` ou ``sistema="PJE"``; nesses casos, busque o termo com
         ``buscar_em="inteiro_teor"``. ``decisoes="Decisão"`` sem esses filtros
         passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.
+
+        ``classe``, ``orgao_julgador``, ``relator`` e ``colegiado`` são conferidos
+        nas listas do formulário, um pedido por filtro na primeira busca que o
+        usa. Elas não têm todos os nomes do SAJ: o nome fora delas vai como foi
+        escrito, e um ``UserWarning`` traz os mais parecidos se a busca não
+        trouxer nada.
 
         Raises:
             InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)

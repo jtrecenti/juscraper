@@ -101,6 +101,17 @@ O PR que descobre, mede ou contorna comportamento de portal que entrega dado inc
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
 
+## Filtro pelo nome da opção
+
+O portal que compara o nome exato responde zero, sem erro, ao nome em outra caixa, sem acento ou que não existe, e quem pesquisa toma o zero por resposta. A regra para o usuário está em "Filtros pelo nome da opção", em `docs/api-conventions.md`. Definição de pronto do filtro que recebe o nome de uma opção:
+
+- [ ] o nome casa sem diferença de caixa, acento e espaços, por `Opcoes` (`juscraper.common.opcoes`), e nunca por comparação própria do raspador (`tests/test_filtros_pelo_nome_gates.py`);
+- [ ] o nome que não existe levanta erro antes da busca, com os mais parecidos (`tests/test_filtros_conferidos_contract.py`, para os que usam `juscraper.utils.catalogo`);
+- [ ] a lista foi medida antes de recusar nome: ela é completa se as contagens somam a base ou se os nomes dos samples estão todos nela. A que não é vai com `completa=False`: o nome fora dela segue como veio, e a busca vazia avisa;
+- [ ] a lista custa no máximo um pedido por raspador, feito na primeira busca que usa o filtro (`CatalogosLidos`), e nenhum na busca sem ele nem na `retomada` completa;
+- [ ] a lista que vem vazia levanta `PaginaInesperadaError`, e não "nome que não existe";
+- [ ] a descrição do campo no schema traz `PELO_NOME_DA_OPCAO`. Sem lista a consultar, traz `SEM_CONFERENCIA`, e a fonte entra na tabela "Filtros sem conferência do nome" de `docs/api-conventions.md`, com o motivo. O campo de texto que não recebe nome de opção vai em `NAO_E_NOME`. O gate reprova o que não tem uma das três (`tests/test_filtros_pelo_nome_gates.py`), mas não confere se a marca é verdadeira: isso é da revisão e do contrato.
+
 ## Pedidos aos portais
 
 O padrão de cada método é o econômico, sem depender de o usuário ajustar. Ao escrever ou revisar uma coleta:

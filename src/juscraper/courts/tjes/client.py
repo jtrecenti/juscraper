@@ -14,7 +14,7 @@ from juscraper.utils.params import apply_input_pipeline_search
 
 from . import parse
 from .download import cjsg_download
-from .parse import CJPG_CORE, conferir_copias
+from .parse import conferir_copias
 from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
 
 
@@ -35,7 +35,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
     }
 
     def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
-        return self._com_pedidos(cjsg_download, inp, core=inp.core)(retomada)
+        return self._com_pedidos(cjsg_download, inp, catalogos=self._catalogos)(retomada)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa das cópias da mesma decisão.
@@ -77,8 +77,14 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         diz quantas são. A tabela do ``ColetaParcialError`` as traz, sem o
         aviso. Os cores legados não têm ``id_bin`` e saem como vêm.
 
+        ``relator``, ``orgao_julgador``, ``classe`` e ``assunto`` são conferidos
+        nas listas do formulário, lidas num pedido só por ``core``, na primeira
+        busca que usa um deles.
+
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
+            ValueError: Nome fora da lista do formulário, quando ela é completa,
+                ou que casa com mais de uma opção, antes da busca.
             ValidationError: Filtro inválido, ``core`` fora dos de 2º grau,
                 ``ordenacao`` de outro core ou filtro que o core não tem, que o
                 Solr trataria como busca no texto.
@@ -136,7 +142,10 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             tamanho_pagina=tamanho_pagina,
         )
         return baixar_com_retomada(
-            inp, tribunal="TJES", metodo="cjpg", baixar=self._com_pedidos(cjsg_download, inp, core=CJPG_CORE)
+            inp,
+            tribunal="TJES",
+            metodo="cjpg",
+            baixar=self._com_pedidos(cjsg_download, inp, catalogos=self._catalogos),
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
@@ -187,6 +196,8 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``,
                 ``core`` e ``jurisdicao``.
+            ValueError: Nome fora da lista do formulário, quando ela é completa,
+                ou que casa com mais de uma opção, antes da busca.
             ValidationError: Filtro inválido.
             PaginaInesperadaError: Primeira página sem ``total``, ou página
                 dentro do total sem ``docs``, vazia ou com os de outra.

@@ -37,7 +37,7 @@ def test_cjsg_duas_paginas_ao_vivo(stm, desercao):
 
 
 def test_cjsg_filtros_ao_vivo(stm):
-    df = stm.cjsg("deserção", paginas=1, classe="APELAÇÃO", buscar_em="inteiro_teor")
+    df = stm.cjsg("deserção", paginas=1, classe="apelacao", buscar_em="inteiro_teor")
 
     assert len(df) > 0
     assert set(df["classe"]) == {"APELAÇÃO"}
@@ -58,7 +58,7 @@ def total_desercao(desercao) -> int:
 
 
 def test_cjsg_filtro_relator_ao_vivo(stm, total_desercao):
-    brutos = stm.cjsg_download("deserção", paginas=1, relator=MINISTRO)
+    brutos = stm.cjsg_download("deserção", paginas=1, relator=MINISTRO.lower())
 
     assert 0 < total_da_pagina(brutos[0]) < total_desercao
     assert set(stm.cjsg_parse(brutos)["relator"]) == {MINISTRO}
@@ -72,7 +72,7 @@ def test_cjsg_filtro_relator_acordao_ao_vivo(stm, total_desercao):
 
 
 def test_cjsg_filtro_revisor_ao_vivo(stm, total_desercao):
-    brutos = stm.cjsg_download("deserção", paginas=1, revisor=MINISTRO)
+    brutos = stm.cjsg_download("deserção", paginas=1, revisor=MINISTRO.title())
 
     assert 0 < total_da_pagina(brutos[0]) < total_desercao
     assert set(stm.cjsg_parse(brutos)["revisor"]) == {MINISTRO}
@@ -80,7 +80,7 @@ def test_cjsg_filtro_revisor_ao_vivo(stm, total_desercao):
 
 def test_cjsg_assunto_com_aspas_ao_vivo(stm):
     """O assunto com aspas, como a faceta o mostra, filtra (cru, a busca voltava vazia)."""
-    df = stm.cjsg("lavagem", paginas=1, assunto='"LAVAGEM" OU OCULTAÇÃO DE BENS')
+    df = stm.cjsg("lavagem", paginas=1, assunto='"lavagem" ou ocultacao de bens')
 
     assert len(df) > 0
     assert df["assunto"].str.contains("LAVAGEM", case=False).all()

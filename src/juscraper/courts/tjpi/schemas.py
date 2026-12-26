@@ -6,6 +6,7 @@ from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
@@ -25,9 +26,9 @@ class InputCJSGTJPI(SearchBase, DataPublicacaoMixin, RetomadaMixin):
     tipo: TipoTJPI | None = Field(
         default=None, description="Valor do formulário, com acento; vazio ou ``None`` busca todos."
     )
-    relator: str | None = Field(default=None, description="Nome exato, como na lista do formulário.")
-    classe: str | None = Field(default=None, description="Nome exato, como na lista do formulário.")
-    orgao: str | None = Field(default=None, description="Órgão julgador, com o nome exato da lista do formulário.")
+    relator: str | None = Field(default=None, description=f"Nome, {PELO_NOME_DA_OPCAO} do formulário.")
+    classe: str | None = Field(default=None, description=f"Nome, {PELO_NOME_DA_OPCAO} do formulário.")
+    orgao: str | None = Field(default=None, description=f"Órgão julgador, {PELO_NOME_DA_OPCAO} do formulário.")
 
     @field_validator("tipo", mode="before")
     @classmethod

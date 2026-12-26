@@ -7,9 +7,11 @@ from typing import Annotated, ClassVar
 from pydantic import Field, field_validator
 
 from ...common.cnj import clean_cnj
+from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     AutoChunkMixin,
     DataJulgamentoMixin,
+    NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -20,6 +22,11 @@ from ...schemas import (
 
 # Preenchido no schema, e não no pedido, para entrar na identidade da ``retomada`` (``test_cjsg_schema.py``).
 TIPO_PADRAO = ("EMENTA", "ACÓRDÃO")
+#: Os tipos do seletor do JURIS; em 26/12/2026, o índice não tinha documento dos dois últimos.
+TIPOS = ("EMENTA", "ACÓRDÃO", "DECISÃO", "SENTENÇA", "VOTO", "RELATÓRIO", "VOTO VENCEDOR")
+_OPCOES_DE_TIPO = Opcoes(
+    [Opcao(tipo, tipo) for tipo in TIPOS], rotulo="TJRO cjsg", filtro="tipo", onde="entre os tipos do portal"
+)
 
 
 class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
@@ -27,25 +34,34 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    tipo: Annotated[list | None, SemItemVazio] = Field(
+    tipo: NomeOuLista = Field(
         default_factory=lambda: list(TIPO_PADRAO),
-        description="Tipos de documento, em maiúsculas e com acento: ``EMENTA``, ``ACÓRDÃO``, ``DECISÃO``, "
-        "``SENTENÇA`` e ``VOTO``; sem valor, ``[\"EMENTA\", \"ACÓRDÃO\"]``. ``ACORDAO`` ou ``ementa`` devolvem zero "
-        "resultados. Os tipos que não são ``EMENTA`` trazem o documento inteiro, na coluna ``inteiro_teor``; só as "
+        description=f"Tipos de documento, {PELO_NOME_DA_OPCAO}: ``EMENTA``, ``ACÓRDÃO``, ``DECISÃO``, "
+        "``SENTENÇA`` e ``VOTO``; sem valor, ``[\"EMENTA\", \"ACÓRDÃO\"]``. Os "
+        "tipos que não são ``EMENTA`` trazem o documento inteiro, na coluna ``inteiro_teor``; só as "
         "ementas, ``[\"EMENTA\"]``.",
     )
     numero_processo: str | None = Field(default=None, description="Número CNJ, com ou sem a máscara.")
     relator: str | None = Field(
         default=None,
-        description="Nome inteiro, como na coluna ``relator``, como ``ROBERTO GIL DE OLIVEIRA``; caixa não "
-        "importa. O índice guarda os nomes medidos sem acento, como ``JOSE TORRES FERREIRA``.",
+        description=f"Nome inteiro, como na coluna ``relator`` (``ROBERTO GIL DE OLIVEIRA``), {PELO_NOME_DA_OPCAO}.",
     )
-    orgao_julgador: int | str | None = Field(default=None, description="ID do órgão julgador.")
-    orgao_julgador_colegiado: int | str | None = Field(default=None, description="ID do órgão colegiado.")
+    orgao_julgador: int | str | None = Field(
+        default=None,
+        description="Nome, como na coluna ``orgao_julgador`` (``1ª Turma Recursal - Gabinete 02``), "
+        f"{PELO_NOME_DA_OPCAO}, ou ID do órgão julgador, também conferido.",
+    )
+    orgao_julgador_colegiado: int | str | None = Field(
+        default=None,
+        description="Nome, como na coluna ``orgao_julgador_colegiado`` (``1ª Câmara Cível``), "
+        f"{PELO_NOME_DA_OPCAO}, ou ID do órgão colegiado. O portal não publica a lista dos IDs: o que não existe "
+        "devolve zero resultados, sem erro.",
+    )
     classe: str | None = Field(
         default=None,
-        description="Nome inteiro e com acento, como na coluna ``classe``, como ``APELAÇÃO CÍVEL``; caixa não "
-        "importa.",
+        description=f"Nome inteiro, como na coluna ``classe``, como ``APELAÇÃO CÍVEL``, {PELO_NOME_DA_OPCAO}. A lista "
+        "do portal traz as 300 classes de mais documentos: a que está fora dela vai como veio, com aviso se a busca "
+        "não trouxer nada.",
     )
     instancia: Annotated[list | None, SemItemVazio] = Field(
         default=None,
@@ -58,8 +74,16 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
     @field_validator("tipo")
     @classmethod
-    def _tipo_padrao(cls, valor: list | None) -> list:
-        return list(TIPO_PADRAO) if valor is None else valor
+    def _tipo_padrao(cls, valor: list[str] | None) -> list[str]:
+        return list(TIPO_PADRAO) if valor is None else _OPCOES_DE_TIPO.valores(valor)
+
+    @field_validator("instancia")
+    @classmethod
+    def _instancia_que_existe(cls, valor: list | None) -> list | None:
+        # Confere sem converter: o ``"2"`` da pasta de uma ``retomada`` antiga continua sendo a mesma busca.
+        if fora := [item for item in valor or [] if str(item).strip() not in {"1", "2"}]:
+            raise ValueError(f"instancia é 1 ou 2, e veio {', '.join(map(repr, fora))}.")
+        return valor
 
     @field_validator("numero_processo")
     @classmethod

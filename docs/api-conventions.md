@@ -243,7 +243,8 @@ números de processo a consultar, que têm regra própria:
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores` do TJBA, a classe do
 TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
-da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
+da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud, o relator, a classe e o órgão do
+TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -264,8 +265,17 @@ da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos segu
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
   erro com essas opções.
+- Algumas listas de opções não têm todos os nomes que o portal conhece: as do
+  TJRN não trazem a maior parte dos nomes do SAJ, o sistema antigo; no TJES,
+  a lista de cada filtro para nos 100 nomes com mais decisões; no TJRO, a de classes para nas 300
+  com mais documentos. Nelas, o nome desconhecido não levanta erro: vai ao portal como foi
+  escrito, e um `UserWarning` com os nomes mais parecidos sai se a busca não
+  trouxer nada. O nome que está na lista com outra grafia vai nas duas: no TJRN,
+  `classe="Apelação Cível"` traz as decisões do SAJ, que grava a classe
+  assim, e as do PJe, que grava `APELAÇÃO CÍVEL`. Escrito como na lista, vai só ele.
 - A lista de opções que o portal publica à parte (os relatores do TJBA, as
-  listas do formulário do TJPE, o catálogo de filtros do TJPA) é lida na
+  listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
+  TJPA, o menu "Filtrar por" do STM) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
@@ -306,6 +316,24 @@ um `sleep_time` maior e `retomada=`.
 Onde o portal filtra um só intervalo de datas e um seletor diz a que data
 ele se aplica (TJRR, TRF3), passar `data_julgamento_*` e `data_publicacao_*`
 juntos levanta `ValidationError`.
+
+(filtros-sem-conferencia-do-nome)=
+### Filtros sem conferência do nome
+
+Nos filtros abaixo, o juscraper não tem lista em que conferir o nome, e ele vai
+ao portal como foi escrito. O nome que não existe volta como zero resultados,
+sem erro. Antes de tomar o zero por resposta, faça a busca sem o
+filtro e copie o nome da coluna correspondente.
+
+| Fonte | Filtros | Por que não há conferência |
+|-------|---------|----------------------------|
+| TJMT | `relator`, `orgao_julgador`, `classe` | não medido: o portal e a API estavam em manutenção em 26/12/2026 (HTTP 503) |
+| TJPA | `assunto` | o catálogo do portal só traz os 250 primeiros em ordem alfabética |
+| TRF3 | `relator`, `classe` | o portal procura as palavras do nome, e um nome parcial também vale |
+| Falcão | `tribunais`, `relator`, `orgao_julgador`, `classe`, `fase_processual`, `prioridade` | não medido |
+| DataJud | `orgao_julgador` | a API procura a expressão no nome do órgão |
+| ComunicaCNJ | `sigla_tribunal` | não medido |
+| PDPJ | os filtros de texto que não são id, número nem nome de pessoa | não medido |
 
 ### Filtros de data
 

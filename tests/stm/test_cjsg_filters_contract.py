@@ -8,12 +8,14 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, montar_consulta_avancada
 from tests._helpers import load_sample, params_enviados
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.stm._cjsg import add_page
 
 
 @responses.activate
 def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     add_page()
 
     jus.scraper("stm").cjsg(
@@ -27,7 +29,7 @@ def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
         assunto="PECULATO",
     )
 
-    assert params_enviados(responses.calls[0].request) == {
+    assert params_enviados(buscas_feitas()[0]) == {
         "search_filter_option": "jurisprudencia",
         "search_filter": "inteiro_teor",
         "search_input": "peculato OU furto",
@@ -47,11 +49,12 @@ def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
 def test_cjsg_aspas_do_valor_vao_escapadas(mocker):
     """As aspas do valor, como a faceta as mostra, vão escapadas; cruas, a busca voltava vazia."""
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     add_page()
 
     jus.scraper("stm").cjsg("lavagem", paginas=1, assunto='"LAVAGEM" OU OCULTAÇÃO DE BENS')
 
-    assert params_enviados(responses.calls[0].request)["fq_assunto_pesquisa"] == '\\"LAVAGEM\\" OU OCULTAÇÃO DE BENS'
+    assert params_enviados(buscas_feitas()[0])["fq_assunto_pesquisa"] == '\\"LAVAGEM\\" OU OCULTAÇÃO DE BENS'
 
 
 @responses.activate
@@ -89,6 +92,7 @@ PUBLICACAO = "(data_publicacao:[2021-10-01T00:00:00.000Z TO 2021-10-31T23:59:59.
 def test_cjsg_intervalo_de_julgamento_sem_termo(mocker):
     """A busca do sample: pesquisa avançada só com o intervalo e um filtro da coluna lateral."""
     mocker.patch("time.sleep")
+    registrar_listas("stm")
     _add_avancada()
 
     df = jus.scraper("stm").cjsg(
@@ -98,7 +102,7 @@ def test_cjsg_intervalo_de_julgamento_sem_termo(mocker):
         relator="CLAUDIO PORTUGAL DE VIVEIROS",
     )
 
-    assert params_enviados(responses.calls[0].request) == {
+    assert params_enviados(buscas_feitas()[0]) == {
         "search_filter_option": "jurisprudencia",
         "search_filter": "busca_avancada",
         "q": JULGAMENTO,

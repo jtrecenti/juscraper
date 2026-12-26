@@ -17,6 +17,7 @@ from juscraper.common.identidade import atualizar_busca_gravada, identidade_da_b
 from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 from tests._helpers import gravar_meta_da_retomada, load_sample, meta_da_retomada, params_enviados
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 
 
 @responses.activate
@@ -27,6 +28,7 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
     already ISO from the schema: the portal has no judgment date filter (#1454).
     """
     mocker.patch("time.sleep")
+    registrar_listas("tjpi")
     responses.add(
         responses.GET,
         BASE_URL,
@@ -60,7 +62,7 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
 
     assert isinstance(df, pd.DataFrame)
     # O matcher deriva do builder; os nomes de parâmetro do backend ficam pinados aqui.
-    assert params_enviados(responses.calls[0].request) == {
+    assert params_enviados(buscas_feitas()[0]) == {
         "q": "dano moral",
         "page": "1",
         "tipo": "Acórdão",

@@ -58,7 +58,7 @@ def total_do_portal(stm) -> int:
 
 def test_listar_processos_filtro_cjm_ao_vivo(stm, total_do_portal):
     """A tabela não tem a coluna da circunscrição: a conferência é pelo total e pelo órgão, que leva a CJM."""
-    brutos = stm.listar_processos_download("", paginas=1, cjm="10ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - CE")
+    brutos = stm.listar_processos_download("", paginas=1, cjm="10ª circunscricao judiciaria militar - ce")
 
     assert 0 < total_da_pagina(brutos[0]) < total_do_portal
     orgaos = stm.listar_processos_parse(brutos)["orgao"]
@@ -67,14 +67,14 @@ def test_listar_processos_filtro_cjm_ao_vivo(stm, total_do_portal):
 
 
 def test_listar_processos_filtro_conselho_ao_vivo(stm, total_do_portal):
-    brutos = stm.listar_processos_download("", paginas=1, conselho="CONSELHO DE JUSTIÇA U - EXÉRCITO")
+    brutos = stm.listar_processos_download("", paginas=1, conselho="conselho de justiça u - exército")
 
     assert 0 < total_da_pagina(brutos[0]) < total_do_portal
     assert set(stm.listar_processos_parse(brutos)["conselho"]) == {"CONSELHO DE JUSTIÇA U - EXÉRCITO"}
 
 
 def test_listar_processos_filtro_classe_ao_vivo(stm, total_do_portal):
-    brutos = stm.listar_processos_download("", paginas=1, classe="ACORDO DE NÃO PERSECUÇÃO PENAL")
+    brutos = stm.listar_processos_download("", paginas=1, classe="acordo de nao persecucao penal")
 
     assert 0 < total_da_pagina(brutos[0]) < total_do_portal
     assert set(stm.listar_processos_parse(brutos)["classe"]) == {"ACORDO DE NÃO PERSECUÇÃO PENAL"}
@@ -82,7 +82,7 @@ def test_listar_processos_filtro_classe_ao_vivo(stm, total_do_portal):
 
 def test_listar_processos_filtro_assunto_ao_vivo(stm, total_do_portal):
     """A coluna ``assunto`` é a lista dos assuntos do processo, cada um com o caminho na tabela de assuntos."""
-    brutos = stm.listar_processos_download("", paginas=1, assunto="CRIMES CONTRA O PATRIMÔNIO")
+    brutos = stm.listar_processos_download("", paginas=1, assunto="crimes contra o patrimonio")
 
     assert 0 < total_da_pagina(brutos[0]) < total_do_portal
     assuntos = stm.listar_processos_parse(brutos)["assunto"]
@@ -91,7 +91,7 @@ def test_listar_processos_filtro_assunto_ao_vivo(stm, total_do_portal):
 
 
 def test_listar_processos_filtro_situacao_ao_vivo(stm, total_do_portal):
-    brutos = stm.listar_processos_download("", paginas=1, situacao="AGUARDANDO BAIXA")
+    brutos = stm.listar_processos_download("", paginas=1, situacao="aguardando baixa")
 
     assert 0 < total_da_pagina(brutos[0]) < total_do_portal
     assert set(stm.listar_processos_parse(brutos)["situacao"]) == {"AGUARDANDO BAIXA"}

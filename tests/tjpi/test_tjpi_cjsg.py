@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from juscraper.common.cnj import CNJ_FORMATADO
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import html_para_texto, sem_acento
 from juscraper.courts.tjpi.client import TJPIScraper
 from juscraper.courts.tjpi.download import _contagem
 from tests._cjsg_integracao import TERMO, CJSGComum
@@ -43,7 +43,8 @@ class TestCJSGTJPI(CJSGComum):
 
     @staticmethod
     def _confere(scraper: TJPIScraper, brutos: list, coluna: str, filtro: str, valor: str) -> None:
-        com = scraper.cjsg_download(TERMO, paginas=1, **{filtro: valor})
+        # Em minúsculas e sem acento, que o portal responde com zero: o raspador confere o nome na lista dele.
+        com = scraper.cjsg_download(TERMO, paginas=1, **{filtro: sem_acento(valor).lower()})
         assert 0 < total_da_pagina_1(_contagem, com) < total_da_pagina_1(_contagem, brutos)
         assert set(scraper.cjsg_parse(com)[coluna].str.upper()) == {valor.upper()}
 

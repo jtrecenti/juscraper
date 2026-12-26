@@ -1,14 +1,29 @@
 """Baixa a pesquisa de jurisprudência do TJRN, na API JSON sobre Elasticsearch."""
 
+import functools
+from collections.abc import Mapping
+
+from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
+from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, opcoes_do_portal
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRN
 
-BASE_URL = "https://jurisprudencia.tjrn.jus.br/api/pesquisar"
+API_URL = "https://jurisprudencia.tjrn.jus.br/api"
+BASE_URL = f"{API_URL}/pesquisar"
+#: A lista de opções de cada filtro, a que o formulário lê ao abrir. Medido em 26/12/2026: todos os nomes das
+#: decisões do PJe nos samples estão nelas, e a maior parte dos do SAJ, não ("1ª Câmara Cível", "Agravo Interno em
+#: Apelação Cível"): elas não recusam nome. A de ``magistrado`` contém a de ``relator``, que só tem 82 nomes.
+CATALOGOS_URL = {
+    "classe": f"{API_URL}/classes_judiciais",
+    "orgao_julgador": f"{API_URL}/orgaos_julgadores",
+    "relator": f"{API_URL}/magistrado",
+    "colegiado": f"{API_URL}/colegiado",
+}
 RESULTS_PER_PAGE = 10
 
 
@@ -16,15 +31,27 @@ RESULTS_PER_PAGE = 10
 _RESPOSTA = RespostaJson(("hits", "total"), ("hits", "hits"), "_id")
 
 
-def _lista_de_nomes(valor: str | None) -> list[str] | str:
+def _ler_catalogo(request_fn: RequestFn, filtro: str) -> Opcoes[str]:
+    """A lista de opções de ``filtro`` (:data:`CATALOGOS_URL`), que não tem todos os nomes do SAJ."""
+    dados = exigir_json(request_fn("GET", CATALOGOS_URL[filtro], perfil="cjsg"), dict)
+    return opcoes_do_portal(
+        [str(item["_source"].get("nome") or "") for item in _RESPOSTA.lista(dados) or []],
+        rotulo="TJRN cjsg",
+        filtro=filtro,
+        onde=f"na lista do formulário ({CATALOGOS_URL[filtro]})",
+        completa=False,
+    )
+
+
+def _lista_de_nomes(nomes: list[str] | None) -> list[str] | str:
     # O formulário manda a seleção de classe, órgão, relator e colegiado como
     # lista de nomes (``converterListas`` do ``index.js`` devolve o ``label`` de
     # cada opção). O texto solto, nome ou ``_id``, o servidor ignora e devolve a
     # busca sem o filtro; a lista com o ``_id`` dá 0 (17/12/2026).
-    return [valor] if valor else ""
+    return nomes or ""
 
 
-def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
+def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1, nomes: Mapping[str, list[str]] | None = None) -> dict:
     """Monta o corpo JSON da busca.
 
     ``classe``, ``orgao_julgador``, ``relator`` e ``colegiado`` vão aos campos
@@ -34,18 +61,22 @@ def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
     Args:
         inp: Busca validada, com as datas já em ``DD-MM-AAAA``.
         page: Página pedida (1-based).
+        nomes: Os nomes de cada filtro como o portal os escreve (:func:`~juscraper.utils.catalogo.conferir_nomes`);
+            sem eles, os de ``inp``.
     """
     pesquisa = inp.pesquisa
+    if nomes is None:
+        nomes = {filtro: [valor] for filtro in CATALOGOS_URL if (valor := getattr(inp, filtro))}
 
     return {
         "jurisprudencia": {
             "ementa": pesquisa if inp.buscar_em == "ementa" else "",
             "inteiro_teor": pesquisa if inp.buscar_em == "inteiro_teor" else "",
             "nr_processo": inp.numero_processo or "",
-            "id_classe_judicial": _lista_de_nomes(inp.classe),
-            "id_orgao_julgador": _lista_de_nomes(inp.orgao_julgador),
-            "id_relator": _lista_de_nomes(inp.relator),
-            "id_colegiado": _lista_de_nomes(inp.colegiado),
+            "id_classe_judicial": _lista_de_nomes(nomes.get("classe")),
+            "id_orgao_julgador": _lista_de_nomes(nomes.get("orgao_julgador")),
+            "id_relator": _lista_de_nomes(nomes.get("relator")),
+            "id_colegiado": _lista_de_nomes(nomes.get("colegiado")),
             "id_juiz": "",
             "id_vara": "",
             "dt_inicio": inp.data_julgamento_inicio or "",
@@ -67,6 +98,7 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list:
     """Baixa as páginas pedidas, uma resposta JSON por página.
 
@@ -76,18 +108,30 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
+        catalogos: As listas do formulário já lidas pela instância do raspador; com ``None``, são lidas nesta busca.
 
     Raises:
         PaginaInesperadaError: Primeira página sem ``hits.total``, ou página
             dentro do total sem ``hits.hits``, vazia ou repetida.
     """
+    @functools.cache
+    def _conferido() -> NomesConferidos:
+        # Lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+        lidas = catalogos or CatalogosLidos()
+        return conferir_nomes(
+            {filtro: getattr(inp, filtro) for filtro in CATALOGOS_URL},
+            lambda filtro: lidas.ler(filtro, lambda: _ler_catalogo(request_fn, filtro)),
+        )
+
     def _get_page(pagina_1based: int) -> dict:
-        payload = build_cjsg_payload(inp, page=pagina_1based)
+        payload = build_cjsg_payload(inp, pagina_1based, _conferido().nomes)
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg")
         return exigir_json(resp, dict)
 
     def _contagem(first: dict) -> Contagem:
-        return _RESPOSTA.contagem(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
+        lida = _RESPOSTA.contagem(first, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRN")
+        _conferido().avisar_se_vazia(lida.n_resultados)
+        return lida
 
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,

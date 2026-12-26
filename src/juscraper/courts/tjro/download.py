@@ -1,22 +1,42 @@
 """Baixa a pesquisa de jurisprudência do TJRO, no backend do JURIS sobre Elasticsearch."""
+import functools
 import re
+from collections.abc import Mapping
 
 import requests
 
 from juscraper.common.cnj import clean_cnj
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE
+from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.anti_bot import BROWSER_HEADERS, conferir_desafio_f5
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
+from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, opcoes_do_portal
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada
 
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJRO
+from .schemas import TIPOS, InputCJSGTJRO
 
 BASE_URL = "https://juris-back.tjro.jus.br/search/varios_parametros/"
+#: As contagens por nome com que a página do JURIS monta as listas do formulário.
+AGREGACOES_URL = "https://juris-back.tjro.jus.br/search/agregacoes"
+#: Filtro pelo nome -> (campo exato do índice, lista das agregações).
+CAMPOS_PELO_NOME = {
+    "relator": ("ds_nome.raw", "juizes"),
+    "classe": ("ds_classe_judicial.raw", "classes_judiciais"),
+    "orgao_julgador": ("ds_orgao_julgador.raw", "orgaos_julgadores"),
+    "orgao_julgador_colegiado": ("ds_orgao_julgador_colegiado.raw", "orgaos_julgadores_colegiados"),
+}
+#: Os filtros de órgão, que aceitam também o ID -> campo do ID.
+CAMPOS_PELO_ID = {
+    "orgao_julgador": "id_orgao_julgador",
+    "orgao_julgador_colegiado": "id_orgao_julgador_colegiado",
+}
+#: A chave da lista dos IDs de ``orgao_julgador``; o portal não publica a dos IDs de ``orgao_julgador_colegiado``.
+_IDS_DO_ORGAO = "id de orgao_julgador"
 # Medido em 25/12/2026, em "recurso" (332.802 decisões): a página de 100 veio em
 # 11,6 s, com 4,5 MB. O portal bloqueia o IP que manda muitos pedidos seguidos.
 RESULTS_PER_PAGE = 100
@@ -107,7 +127,79 @@ def conferir_bloqueio(resp: requests.Response) -> None:
     )
 
 
-def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
+def corpo_das_agregacoes() -> dict:
+    """O corpo do pedido das listas do formulário, com os documentos de todos os tipos."""
+    return {"fields": {"tipo.raw": list(TIPOS), "query": ""}}
+
+
+def _ler_catalogo(request_fn: RequestFn) -> dict[str, Opcoes[str]]:
+    """As listas de opções do formulário, numa resposta só (:data:`AGREGACOES_URL`).
+
+    Medido em 26/12/2026, em 3.189.961 documentos: a lista dos magistrados (235), a dos órgãos (186) e a dos
+    colegiados (15) são completas, e a das classes para em 300, com 39 documentos fora dela. O
+    ``sum_other_doc_count`` da resposta diz quantos ficaram fora de cada uma.
+    """
+    resp = request_fn(
+        "POST", AGREGACOES_URL, json=corpo_das_agregacoes(), perfil="cjsg", on_response=conferir_bloqueio
+    )
+    agregacoes = exigir_json(resp, dict).get("aggregations") or {}
+
+    def _opcoes(filtro: str, lista: str) -> Opcoes[str]:
+        agregacao = agregacoes.get(lista) or {}
+        return opcoes_do_portal(
+            [str(balde["key"]) for balde in agregacao.get("buckets", [])],
+            rotulo="TJRO cjsg",
+            filtro=filtro,
+            onde="na lista do formulário",
+            completa=not agregacao.get("sum_other_doc_count"),
+        )
+
+    pelo_nome = {filtro: _opcoes(filtro, lista) for filtro, (_, lista) in CAMPOS_PELO_NOME.items()}
+    return {**pelo_nome, _IDS_DO_ORGAO: _opcoes(_IDS_DO_ORGAO, "ids_orgaos_julgadores")}
+
+
+def _e_id(valor: int | str | None) -> bool:
+    return valor is not None and str(valor).strip().isdigit()
+
+
+def _conferir_filtros(inp: InputCJSGTJRO, request_fn: RequestFn, catalogos: CatalogosLidos) -> NomesConferidos:
+    """Leva os filtros pelo nome ao que está nas listas do formulário e confere o ID de ``orgao_julgador``.
+
+    Raises:
+        ValueError: O nome ou o ID fora de uma lista completa, ou o nome que casa com mais de uma opção.
+    """
+    def _ler(filtro: str) -> Opcoes[str]:
+        return catalogos.ler_do_conjunto("agregacoes", filtro, lambda: _ler_catalogo(request_fn))
+
+    if _e_id(inp.orgao_julgador):
+        _ler(_IDS_DO_ORGAO).valor(str(inp.orgao_julgador))
+    valores = {filtro: getattr(inp, filtro) for filtro in CAMPOS_PELO_NOME}
+    return conferir_nomes(
+        {filtro: None if valor is None or _e_id(valor) else str(valor) for filtro, valor in valores.items()}, _ler
+    )
+
+
+def _campos_de_nome(inp: InputCJSGTJRO, nomes: Mapping[str, list[str]]) -> dict[str, str | list[str]]:
+    """Os filtros de :data:`CAMPOS_PELO_NOME` informados, no campo do nome ou, com um número, no do ID.
+
+    O campo do nome é o exato (``.raw``): em ``ds_nome`` e ``ds_classe_judicial`` a busca casava cada palavra
+    (19/12/2026: "ROBERTO GIL DE OLIVEIRA" trazia 221 resultados, com outro "OLIVEIRA", contra 207 no ``.raw``).
+    """
+    campos: dict[str, str | list[str]] = {}
+    for filtro, (campo, _) in CAMPOS_PELO_NOME.items():
+        valor = getattr(inp, filtro)
+        texto = "" if valor is None else str(valor).strip()
+        if texto.isdigit() and filtro in CAMPOS_PELO_ID:
+            campos[CAMPOS_PELO_ID[filtro]] = texto
+        elif texto:
+            conferidos = nomes.get(filtro, [texto])
+            campos[campo] = conferidos[0] if len(conferidos) == 1 else conferidos
+    return campos
+
+
+def build_cjsg_payload(
+    inp: InputCJSGTJRO, offset: int = 0, nomes: Mapping[str, list[str]] | None = None
+) -> dict:
     """Monta o corpo JSON da busca.
 
     Os filtros vazios ficam fora de ``fields``; o ``tipo`` sempre vai, e o schema
@@ -116,6 +208,7 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
     Args:
         inp: Entrada validada, com as datas já em ``AAAA-MM-DD``.
         offset: Posição do primeiro resultado (``from`` do Elasticsearch).
+        nomes: Os nomes de cada filtro como o portal os escreve; o que falta vai como em ``inp``.
     """
     pesquisa = inp.pesquisa
     # A busca exata é o termo entre aspas. O campo ``termoExato`` que o juscraper mandava zerava qualquer busca
@@ -129,20 +222,7 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
         # O índice guarda o número só com os dígitos: com a máscara, 0 resultados
         # sem erro (17/12/2026).
         fields["nr_processo"] = clean_cnj(inp.numero_processo)
-    if inp.relator:
-        # O campo exato: em ``ds_nome`` a busca casava cada palavra do nome
-        # (19/12/2026: "ROBERTO GIL DE OLIVEIRA" trazia 221 resultados, com
-        # outro "OLIVEIRA", contra 207 no ``.raw``). O schema já o deixou como
-        # o índice o guarda.
-        fields["ds_nome.raw"] = inp.relator
-    if inp.orgao_julgador is not None and (orgao := str(inp.orgao_julgador).strip()):
-        fields["id_orgao_julgador"] = orgao
-    if inp.orgao_julgador_colegiado is not None and (colegiado := str(inp.orgao_julgador_colegiado).strip()):
-        fields["id_orgao_julgador_colegiado"] = colegiado
-    if inp.classe:
-        # O campo exato: em ``ds_classe_judicial`` a busca casava cada palavra da classe.
-        # O schema já a deixou como o índice a guarda.
-        fields["ds_classe_judicial.raw"] = inp.classe
+    fields |= _campos_de_nome(inp, nomes or {})
     if inp.data_julgamento_inicio:
         fields["dtjulgamento_inicio"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:
@@ -179,6 +259,7 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list:
     """Baixa as páginas, divididas por data de julgamento quando a busca passa de :data:`MAX_RESULTS`.
 
@@ -188,19 +269,31 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
+        catalogos: As listas de opções já lidas pela instância do raspador; com ``None``, são lidas nesta busca.
 
     Raises:
+        ValueError: Filtro fora da lista do formulário ou que casa com mais de uma opção, quando ela é completa,
+            antes da busca.
         BotChallengeBlockedError: A "Página Bloqueada" ou o desafio do F5
             (``DesafioF5Error``) no lugar do JSON; sem nova tentativa.
         PaginaInesperadaError: Primeira página (da busca ou da janela) sem
             ``hits.total``, ou página dentro do total sem ``hits.hits``, vazia
             ou repetida.
     """
+    @functools.cache
+    def _conferido() -> NomesConferidos:
+        # A lista é lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+        return _conferir_filtros(inp, request_fn, catalogos or CatalogosLidos())
+
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
-        payload = build_cjsg_payload(janela, offset=(pagina_1based - 1) * RESULTS_PER_PAGE)
+        payload = build_cjsg_payload(janela, (pagina_1based - 1) * RESULTS_PER_PAGE, _conferido().nomes)
         resp = request_fn("POST", BASE_URL, json=payload, perfil="cjsg", on_response=conferir_bloqueio)
-        return exigir_json(resp, dict)
+        dados = exigir_json(resp, dict)
+        # Só na busca inteira: a janela da divisão por data pode vir vazia com o nome certo.
+        if (inicio, fim) == (inp.data_julgamento_inicio, inp.data_julgamento_fim):
+            _conferido().avisar_se_vazia(_RESPOSTA.n_resultados(dados))
+        return dados
 
     busca: BuscaComTeto[dict] = BuscaComTeto(
         tribunal="TJRO",
