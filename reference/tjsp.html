@@ -630,8 +630,10 @@ Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quo
 <code class="docutils literal notranslate"><span class="pre">fonte</span></code> dizendo de onde veio cada linha; <code class="docutils literal notranslate"><span class="pre">int</span></code> com o
 total de resultados quando <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>. Nas linhas do
 eSAJ, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> separam o <code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code>
-quando ele tem uma barra só, e ficam vazios com duas ou mais
-(a classe e o assunto também podem ter barra). Nas linhas do
+pela lista de classes do portal (a classe e o assunto também
+podem ter barra); onde ela não diz onde a classe termina, os
+dois ficam vazios, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> diz em quantas linhas.
+Nas linhas do
 eproc, <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o CNJ sem o sufixo <code class="docutils literal notranslate"><span class="pre">/TJSP</span></code>,
 <code class="docutils literal notranslate"><span class="pre">classe</span></code>, o nome da classe sem a sigla, e
 <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;Decisão</span> <span class="pre">monocrática&quot;</span></code>.
@@ -2173,7 +2175,7 @@ vez; o citado nas duas, uma em cada. As falhas saem também num
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f2bd4bc7b00&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fd10a6e7b00&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

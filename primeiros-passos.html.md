@@ -74,7 +74,7 @@ O que cada linha faz:
 3. `tjsp.cjsg(...)` faz a **busca de jurisprudência** (acórdãos) pelo termo “golpe do pix”. `paginas=1` pede só a primeira página de resultados, para o teste ser rápido. Sem esse parâmetro, o juscraper baixa todas as páginas.
 4. `acordaos` mostra o resultado.
 
-O resultado é uma **tabela** (no Python, um *DataFrame* do pacote pandas), com uma linha por decisão e colunas como `processo`, `classe_assunto` (com `classe` e `assunto` separados quando o texto tem uma barra só), `relator`, `comarca`, `orgao_julgador`, `data_julgamento` e `ementa`.
+O resultado é uma **tabela** (no Python, um *DataFrame* do pacote pandas), com uma linha por decisão e colunas como `processo`, `classe_assunto` (com `classe` e `assunto` também em colunas separadas), `relator`, `comarca`, `orgao_julgador`, `data_julgamento` e `ementa`.
 
 ## 5. Salve em Excel
 

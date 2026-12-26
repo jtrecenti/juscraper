@@ -150,8 +150,10 @@ Os filtros `assunto_eproc`, `classe_eproc`,
     `fonte` dizendo de onde veio cada linha; `int` com o
     total de resultados quando `count_only=True`. Nas linhas do
     eSAJ, `classe` e `assunto` separam o `classe_assunto`
-    quando ele tem uma barra só, e ficam vazios com duas ou mais
-    (a classe e o assunto também podem ter barra). Nas linhas do
+    pela lista de classes do portal (a classe e o assunto também
+    podem ter barra); onde ela não diz onde a classe termina, os
+    dois ficam vazios, e um `UserWarning` diz em quantas linhas.
+    Nas linhas do
     eproc, `processo` é o CNJ sem o sufixo `/TJSP`,
     `classe`, o nome da classe sem a sigla, e
     `tipo_documento`, `"Acórdão"` ou `"Decisão monocrática"`.
@@ -1383,7 +1385,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f265422c2c0>
+  - **item** = <function \_sem_celula_vazia at 0x7fde27d482c0>
   - **digitos** = (20,)
   - **na_lista** = False
 

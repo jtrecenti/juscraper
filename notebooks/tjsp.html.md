@@ -189,7 +189,7 @@ A função devolve um `pandas.DataFrame` com estas colunas principais:
 - `cd_acordao`: código interno do acórdão
 - `cd_foro`: código do foro
 - `classe_assunto`: o texto “Classe/Assunto” do portal, como `Apelação Cível / Condomínio`
-- `classe` e `assunto`: o `classe_assunto` separado, quando ele tem uma barra só; com duas barras ou mais, vazios, porque a classe e o assunto também podem ter barra
+- `classe` e `assunto`: o `classe_assunto` separado pela lista de classes do portal, porque a classe e o assunto também podem ter barra; vazios, com aviso, onde a lista não diz onde a classe termina
 - `relator`: nome do relator
 - `comarca`: comarca de origem
 - `orgao_julgador`: órgão julgador (ex.: “13ª Câmara de Direito Privado”)

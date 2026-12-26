@@ -929,7 +929,10 @@ use <code class="docutils literal notranslate"><span class="pre">ementa</span></
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> vêm em <code class="docutils literal notranslate"><span class="pre">date</span></code>, como
 nos demais tribunais, e saem vazias (<code class="docutils literal notranslate"><span class="pre">NaT</span></code>) quando falta a
 data ou o eSAJ grava 30/12/1899, a data que ele põe no lugar
-da que falta.</p>
+da que falta. <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> separam o
+<code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code> pela lista de classes do portal; onde ela
+não diz onde a classe termina, os dois ficam vazios, e um
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> diz em quantas linhas.</p>
 </dd>
 </dl>
 </p>
@@ -1620,7 +1623,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f2bd4bc4b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd10a6e4b80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1634,7 +1637,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f2bd4bc4b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd10a6e4b80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1678,7 +1681,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f2bd4bc4b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd10a6e4b80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1692,7 +1695,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f2bd4bc4b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd10a6e4b80&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1740,7 +1743,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f2bd4bc7b00&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fd10a6e7b00&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1809,7 +1812,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f2bd4bc45e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fd10a6e45e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1823,7 +1826,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f2bd4bc45e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fd10a6e45e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1837,7 +1840,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f2bd4bc45e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fd10a6e45e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>
@@ -1851,7 +1854,7 @@ que diz o sentido. As falhas saem também num <code class="docutils literal notr
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7f2bd4bc45e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _coerce_id_filtro at 0x7fd10a6e45e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str | list[int | str] | None</p></li>
 </ul>
 </dd>

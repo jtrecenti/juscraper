@@ -210,7 +210,10 @@ parecem erros”, na página Convenções da API da documentação.
     `data_julgamento` e `data_publicacao` vêm em `date`, como
     nos demais tribunais, e saem vazias (`NaT`) quando falta a
     data ou o eSAJ grava 30/12/1899, a data que ele põe no lugar
-    da que falta.
+    da que falta. `classe` e `assunto` separam o
+    `classe_assunto` pela lista de classes do portal; onde ela
+    não diz onde a classe termina, os dois ficam vazios, e um
+    `UserWarning` diz em quantas linhas.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | [int](https://docs.python.org/3/builtins/functions.html#int)
 
@@ -725,7 +728,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f265422c2c0>
+  - **item** = <function \_sem_celula_vazia at 0x7fde27d482c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
