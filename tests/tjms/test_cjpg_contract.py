@@ -93,8 +93,8 @@ _FILTROS_CJPG: dict[str, Any] = {
     "assunto": [10433, 7779],
     "vara": "1-2-3",
     "id_processo": "0800123-45.2023.8.12.0001",
-    "data_julgamento_inicio": "01/01/2024",
-    "data_julgamento_fim": "31/03/2024",
+    "data_disponibilizacao_inicio": "01/01/2024",
+    "data_disponibilizacao_fim": "31/03/2024",
 }
 
 
@@ -148,12 +148,12 @@ def test_cjpg_count_only_sem_auto_chunk_recusa_janela_longa(tmp_path):
     scraper = jus.scraper("tjms", download_path=str(tmp_path))
 
     with pytest.raises(
-        ValueError, match=r"no máximo 1 ano.* 'data_julgamento_inicio' e 'data_julgamento_fim'",
+        ValueError, match=r"no máximo 1 ano.* 'data_disponibilizacao_inicio' e 'data_disponibilizacao_fim'",
     ):
         scraper.cjpg(
             "dano moral",
-            data_julgamento_inicio="01/01/2020",
-            data_julgamento_fim="01/01/2022",
+            data_disponibilizacao_inicio="01/01/2020",
+            data_disponibilizacao_fim="01/01/2022",
             auto_chunk=False,
             count_only=True,
         )

@@ -38,7 +38,8 @@ def test_linha_da_turma_recursal():
     df = jus.scraper("tjro").cjsg_parse([_pagina("single_page.json")])
 
     assert list(df.columns) == [
-        "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado", "relator", "assunto",
+        "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado", "instancia",
+        "relator", "assunto",
         "data_julgamento", "data_publicacao", "ementa", "inteiro_teor", "grau_jurisdicao", "sistema_origem",
         "id_processo", "id_processo_documento", "id_documento_principal", "id_documento",
     ]
@@ -48,6 +49,7 @@ def test_linha_da_turma_recursal():
         "classe": "MANDADO DE SEGURANÇA CÍVEL",
         "orgao_julgador": "2ª Turma Recursal - Gabinete 01",
         "orgao_julgador_colegiado": "2ª Turma Recursal",
+        "instancia": "turma_recursal",
         "relator": "ENIO SALVADOR VAZ",
         "assunto": "Turismo",
         "data_julgamento": date(2025, 12, 13),
@@ -73,6 +75,7 @@ def test_linha_da_camara_civel_na_segunda_pagina_lida():
         "classe": "APELAÇÃO CÍVEL",
         "orgao_julgador": "Gabinete Des. Torres Ferreira",
         "orgao_julgador_colegiado": "2ª Câmara Cível",
+        "instancia": "segundo_grau",
         "relator": "JOSE TORRES FERREIRA",
         "assunto": "Perdas e Danos",
         "data_julgamento": date(2025, 3, 27),
@@ -123,6 +126,7 @@ def test_data_de_publicacao_so_no_acordao_do_sistema_antigo():
         "classe": "APELAÇÃO",
         "orgao_julgador": "",
         "orgao_julgador_colegiado": "2ª Câmara Cível",
+        "instancia": "segundo_grau",
         "relator": "MARCOS ALAOR DINIZ GRANGEIA",
         "assunto": "",
         "data_julgamento": date(2017, 12, 14),

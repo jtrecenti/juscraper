@@ -113,24 +113,36 @@ def baixar_entrada(busca: BuscaDoEsaj, inp: BaseModel, *, tribunal: str, diretor
     )
 
 
+def _campos_do_periodo(inp: BaseModel) -> tuple[str, str]:
+    """O início e o fim que dividem a busca: o par ``FILTRO_DE_DATA`` do schema."""
+    rotulo = getattr(type(inp), "FILTRO_DE_DATA", "data_julgamento")
+    return f"{rotulo}_inicio", f"{rotulo}_fim"
+
+
+def _janela_da_busca(inp: BaseModel, inicio: str | None, fim: str | None, **outros: object) -> BaseModel:
+    """A cópia de ``inp`` com as datas de uma janela."""
+    campo_inicio, campo_fim = _campos_do_periodo(inp)
+    return inp.model_copy(update={campo_inicio: inicio, campo_fim: fim, **outros})
+
+
 def validar_intervalo_do_esaj(inp: BaseModel, *, dividir: bool) -> list[Janela]:
     """Confere o limite de 1 ano do eSAJ na entrada validada e devolve as janelas.
 
     ``data_publicacao`` não se divide e passa sempre pelo limite de 1 ano.
-    ``data_julgamento`` divide em janelas com ``dividir`` (o ``auto_chunk`` da
+    O período da busca (``FILTRO_DE_DATA`` do schema) divide em janelas com ``dividir`` (o ``auto_chunk`` da
     chamada); sem ele, passa pelo mesmo limite, como no ``*_download``. Com mais
     de uma janela (fora de ``count_only``), ``paginas`` explícito é recusado:
     por janela ou no total, seria ambíguo.
     """
     date_format = getattr(type(inp), "BACKEND_DATE_FORMAT", FORMATO_DATA_BR)
     limite = OpcoesDoIntervalo(max_anos=ESAJ_JANELA_ANOS, formato=date_format, origem="O eSAJ")
-    di = getattr(inp, "data_julgamento_inicio", None)
-    df_ = getattr(inp, "data_julgamento_fim", None)
+    campo_inicio, campo_fim = _campos_do_periodo(inp)
+    di, df_ = getattr(inp, campo_inicio, None), getattr(inp, campo_fim, None)
     dp_i = getattr(inp, "data_publicacao_inicio", None)
     dp_f = getattr(inp, "data_publicacao_fim", None)
     validate_intervalo_datas(dp_i, dp_f, dataclasses.replace(limite, rotulo="data_publicacao"))
     if not dividir:
-        validate_intervalo_datas(di, df_, dataclasses.replace(limite, rotulo="data_julgamento"))
+        validate_intervalo_datas(di, df_, dataclasses.replace(limite, rotulo=campo_inicio.removesuffix("_inicio")))
         return [(di, df_)]
     janelas = list(iter_date_windows(di, df_, max_anos=ESAJ_JANELA_ANOS, formato=date_format))
     if len(janelas) > 1 and not getattr(inp, "count_only", False) and getattr(inp, "paginas", None) is not None:
@@ -184,7 +196,7 @@ def somar_contagens_por_janela(busca: BuscaDoEsaj, inp: BaseModel, janelas: list
         return busca.contar(inp)
     total = 0
     for win_i, win_f in janelas:
-        janela = inp.model_copy(update={"data_julgamento_inicio": win_i, "data_julgamento_fim": win_f})
+        janela = _janela_da_busca(inp, win_i, win_f)
         try:
             total += busca.contar(janela)
         except Exception as exc:
@@ -224,8 +236,7 @@ def baixar_janelas(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela], *,
     """
 
     def baixar_janela(inicio: str | None, fim: str | None, retomada: Retomada | None) -> str:
-        janela = inp.model_copy(update={"paginas": None, "data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
-        return busca.baixar(janela, retomada)
+        return busca.baixar(_janela_da_busca(inp, inicio, fim, paginas=None), retomada)
 
     if getattr(inp, "retomada", None) is None:
         return juntar_janelas(

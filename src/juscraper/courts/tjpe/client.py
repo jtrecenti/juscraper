@@ -325,7 +325,9 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
                 ``ementa`` é ``None`` quando a API não a tem. As datas saem em ``date``, e a
                 hora, quando a API a grava junto da data (em parte das
                 decisões), em ``data_hora_julgamento`` e
-                ``data_hora_publicacao`` (``datetime``).
+                ``data_hora_publicacao`` (``datetime``). ``instancia``, do nome
+                do órgão, diz de quem é a decisão: ``"segundo_grau"`` ou
+                ``"turma_recursal"``.
 
         Examples: Exemplo
             >>> import juscraper as jus

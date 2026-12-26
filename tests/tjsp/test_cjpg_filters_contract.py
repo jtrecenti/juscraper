@@ -53,8 +53,8 @@ def test_cjpg_all_filters_land_in_query_params(tmp_path, mocker):
         assunto=_ASSUNTOS,
         vara=_VARAS,
         id_processo=_ID_PROCESSO,
-        data_julgamento_inicio=_DATA_INI,
-        data_julgamento_fim=_DATA_FIM,
+        data_disponibilizacao_inicio=_DATA_INI,
+        data_disponibilizacao_fim=_DATA_FIM,
     )
     assert isinstance(df, pd.DataFrame)
 

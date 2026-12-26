@@ -33,7 +33,9 @@ def test_cjpg_pagina_duas_paginas(cjpg_direito):
 
 def test_cjpg_com_intervalo_de_julgamento(tjsp: TJSPScraper):
     df = sem_zero_falso(
-        tjsp.cjpg("direito", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023", paginas=1),
+        tjsp.cjpg(
+            "direito", data_disponibilizacao_inicio="01/01/2023", data_disponibilizacao_fim="31/12/2023", paginas=1,
+        ),
         "cjpg('direito') em 2023",
     )
     assert len(df) <= 10  # a sentença que a página repete sai

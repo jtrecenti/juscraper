@@ -6,10 +6,11 @@ from juscraper.common.cnj import format_cnj
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_columns
+from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado",
+    "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado", "instancia",
     "relator", "assunto", "data_julgamento", "data_publicacao", "ementa", "inteiro_teor",
     "grau_jurisdicao", "sistema_origem",
     "id_processo", "id_processo_documento", "id_documento_principal", "id_documento",
@@ -18,6 +19,16 @@ _COLUNAS = [
 # voto): inteiros com valor ausente, e não ``float``, para servirem de chave na junção. Cada ``sistema_origem``
 # numera os seus: o ``_id`` do portal (``id_documento``) leva o sistema no fim.
 _IDS = ["id_processo", "id_processo_documento", "id_documento_principal"]
+
+
+def _instancia(source: dict) -> Instancia | None:
+    """De quem é a decisão, pelo órgão colegiado; ``None`` no 1º grau.
+
+    O ``grau_jurisdicao`` separa só o 1º grau: em 26/12/2026, valia 2 também nas turmas recursais, e 1 nas sentenças,
+    que vêm sem o órgão colegiado e com a vara ou o juizado em ``ds_orgao_julgador``.
+    """
+    instancia = instancia_do_orgao(source.get("ds_orgao_julgador_colegiado") or source.get("ds_orgao_julgador"))
+    return instancia if instancia == "turma_recursal" or str(source.get("grau_jurisdicao")) == "2" else None
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -41,6 +52,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "classe": source.get("ds_classe_judicial"),
                 "orgao_julgador": source.get("ds_orgao_julgador"),
                 "orgao_julgador_colegiado": source.get("ds_orgao_julgador_colegiado"),
+                "instancia": _instancia(source),
                 "relator": source.get("ds_nome"),
                 "assunto": source.get("ds_assunto_trf"),
                 "data_julgamento": source.get("dtjulgamento"),

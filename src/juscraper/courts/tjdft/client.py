@@ -86,7 +86,10 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
                 marca com ``possuiInteiroTeor=False``.
                 No acórdão, ``ementa`` é a ementa, e ``decisao``, só a linha do
                 resultado ("NEGAR PROVIMENTO. UNÂNIME."); na monocrática, ``ementa``
-                repete o texto inteiro, numa linha só.
+                repete o texto inteiro, numa linha só. ``instancia``, do nome do
+                órgão, diz de quem é a decisão: ``"segundo_grau"`` ou
+                ``"turma_recursal"``. O ``turmaRecursal`` da API falta nas
+                monocráticas e vem falso nas Turmas Recursais Reunidas.
 
         Examples: Exemplo
             >>> import juscraper as jus

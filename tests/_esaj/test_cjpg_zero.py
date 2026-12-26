@@ -125,7 +125,7 @@ def test_auto_chunk_nao_soma_o_zero_falso_de_uma_janela():
     url = _pesquisar("tjsp", "results_normal_page_01", "no_results", "single_page")
 
     n = jus.scraper("tjsp").cjpg(
-        "tráfico", data_julgamento_inicio="02/01/2020", data_julgamento_fim="01/01/2022", count_only=True,
+        "tráfico", data_disponibilizacao_inicio="02/01/2020", data_disponibilizacao_fim="01/01/2022", count_only=True,
     )
 
     assert n == 3565472 + 2
@@ -140,7 +140,7 @@ def test_aviso_do_zero_demorado_diz_qual_janela_do_auto_chunk_zerou(mocker):
 
     with pytest.warns(UserWarning, match=r"a busca de 02/01/2021 a 01/01/2022 voltou sem resultados em 2 consultas"):
         n = jus.scraper("tjsp").cjpg(
-            "tráfico", data_julgamento_inicio="02/01/2020", data_julgamento_fim="01/01/2022",
+            "tráfico", data_disponibilizacao_inicio="02/01/2020", data_disponibilizacao_fim="01/01/2022",
             count_only=True, tentativas_no_zero=2,
         )
 
@@ -301,7 +301,7 @@ def test_aviso_da_repeticao_sai_uma_vez_por_chamada(count_only, tmp_path):
         warnings.simplefilter("default")
         for termo in ("roubo", "furto"):
             tjsp.cjpg(
-                termo, data_julgamento_inicio="01/01/2015", data_julgamento_fim="31/12/2017",
+                termo, data_disponibilizacao_inicio="01/01/2015", data_disponibilizacao_fim="31/12/2017",
                 count_only=count_only, tentativas_no_zero=2,
             )
 

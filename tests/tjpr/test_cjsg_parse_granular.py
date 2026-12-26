@@ -19,7 +19,7 @@ from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL
 from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse, ementas_cortadas
 from tests._helpers import load_sample, trocar
 
-EXPECTED_COLUMNS = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
+EXPECTED_COLUMNS = ["processo", "orgao_julgador", "instancia", "relator", "data_julgamento", "ementa"]
 TRUNCATED_WITH_ID = "Resumo truncado. Leia mais..."
 TRUNCATED_WITHOUT_INPUT = "Resumo sem id documental. Leia mais..."
 TRUNCATED_WITHOUT_VALUE = "Resumo com id sem valor. Leia mais..."
@@ -102,10 +102,11 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
     assert result["id_documento"].tolist() == ["link-id", "222", None, None, None]
     assert result[["tipo_decisao", "url_documento"]].isna().all().all()
     result = result[EXPECTED_COLUMNS]
-    assert result.shape == (5, 5)
+    assert result.shape == (5, 6)
     assert result.loc[0].to_dict() == {
         "processo": "0000001-11.2024.8.16.0001",
         "orgao_julgador": "Câmara Inline",
+        "instancia": "segundo_grau",
         "relator": "Relator Inline",
         "data_julgamento": date(2024, 2, 1),
         "ementa": "Ementa curta sem expansão.",
@@ -113,6 +114,7 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
     assert result.loc[1].to_dict() == {
         "processo": "0000002-22.2024.8.16.0002",
         "orgao_julgador": "Câmara Irmã",
+        "instancia": "segundo_grau",
         "relator": "Relator Irmão",
         "data_julgamento": date(2024, 4, 3),
         "ementa": TRUNCATED_WITH_ID,
@@ -123,6 +125,7 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
     assert result.loc[3].to_dict() == {
         "processo": "0000003-33.2024.8.16.0003",
         "orgao_julgador": "Câmara Sem Id",
+        "instancia": "segundo_grau",
         "relator": "Relator Sem Id",
         "data_julgamento": date(2024, 6, 5),
         "ementa": TRUNCATED_WITHOUT_INPUT,
@@ -130,6 +133,7 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
     assert result.loc[4].to_dict() == {
         "processo": "0000004-44.2024.8.16.0004",
         "orgao_julgador": "Câmara Id Vazio",
+        "instancia": "segundo_grau",
         "relator": "Relator Id Vazio",
         "data_julgamento": date(2024, 8, 7),
         "ementa": TRUNCATED_WITHOUT_VALUE,
