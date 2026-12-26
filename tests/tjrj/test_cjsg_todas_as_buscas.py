@@ -258,6 +258,20 @@ def test_pasta_completa_repete_o_aviso_dos_anos_cortados_sem_rede(tmp_path: Path
         assert len(portal.pedidos) == esperados
 
 
+@pytest.mark.usefixtures("teto_de_duas_paginas")
+def test_falha_num_ano_avisa_do_anterior_cortado():
+    portal = PortalFalso({CRIMINAL: {2026: 40, 2025: 5}}, falhar_em=("2:2025-2025", 1), status=503)
+
+    with (
+        pytest.warns(UserWarning, match=r"passam do limite do portal \(2026\)"),
+        pytest.warns(UserWarning, match="Ela será dividida por ano"),
+        pytest.raises(ColetaParcialError, match="a coleta parou na busca 2025") as erro,
+    ):
+        _buscar(portal, competencia=CRIMINAL, ano_inicio=2025)
+
+    assert len(erro.value.resultado) == 20
+
+
 def test_retomada_nao_sonda_de_novo_a_pagina_do_teto(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(download, "TETO_PAGINAS", 4)
     filtros = {"competencia": CRIMINAL, "retomada": tmp_path}
@@ -297,10 +311,10 @@ def test_pasta_que_a_versao_anterior_cortou_no_teto_recomeca_dividida(tmp_path: 
 
     filtros = {"competencia": CRIMINAL, "ano_inicio": 2024, "retomada": tmp_path}
     with monkeypatch.context() as antes:  # a versão sem divisão
-        antes.setattr(download.Coleta, "_passa_do_teto", lambda *_: False)
+        antes.setattr(download.ColetaDoCjsg, "_passa_do_teto", lambda *_: False)
         antes.setattr(download, "_cortada_na_pasta", lambda _: False)
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
+            warnings.simplefilter("ignore", UserWarning)  # os da versão sem divisão não são o assunto
             assert len(_buscar(portal(), **filtros)) == 20
     with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as conn, conn:
         conn.execute("UPDATE partes SET concluida = 0")

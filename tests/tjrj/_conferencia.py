@@ -11,7 +11,7 @@ def _baixar(*respostas, paginas):
     """O XHR de resultados com ``responder``; o formulário que registra a busca fica de fora."""
     with sem_formulario():
         inp = InputCJSGTJRJ(pesquisa="dano moral", competencia="1", paginas=paginas)
-        return download.Coleta(inp, "1", str, responder(*respostas), sleep_time=0).baixar(None)
+        return download.ColetaDoCjsg(inp, "1", str, responder(*respostas), sleep_time=0).baixar(None)
 
 
 _PAGINA_1 = json_do_sample("tjrj", "cjsg/xhr_page_01.json")

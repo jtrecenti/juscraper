@@ -28,7 +28,9 @@ def tjrj() -> TJRJScraper:
 
 @pytest.fixture(scope="module")
 def pagina_1(tjrj: TJRJScraper) -> pd.DataFrame:
-    return tjrj.cjsg(**BUSCA_2025, paginas=1)
+    return tjrj.cjsg(
+        "dano moral", competencia=1, ano_inicio=2025, ano_fim=2025, turmas_recursais=False, paginas=1
+    )
 
 
 @pytest.fixture(scope="module")
@@ -109,7 +111,9 @@ def test_cjsg_instancias(tjrj: TJRJScraper, brutos_1_e_2: list, brutos_das_duas_
 
 @pytest.mark.integration
 def test_cjsg_so_a_turma_recursal(tjrj: TJRJScraper, brutos_das_duas_instancias: list):
-    com = tjrj.cjsg_download(**BUSCA_2025 | {"segundo_grau": False, "turmas_recursais": True}, paginas=1)
+    com = tjrj.cjsg_download(
+        "dano moral", competencia=1, ano_inicio=2025, ano_fim=2025, segundo_grau=False, paginas=1
+    )
     assert total_da_pagina_1(_RESPOSTA, com) == total_da_pagina_1(_RESPOSTA, brutos_das_duas_instancias[1:])
 
 

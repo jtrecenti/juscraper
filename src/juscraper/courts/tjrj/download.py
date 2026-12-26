@@ -59,9 +59,8 @@ _SELECTED_OPTION_RE = re.compile(
 # Os combos que a busca preenche com uma opção do formulário: o servidor responde HTTP 500 ao valor vazio (#278) e ao
 # que a origem não oferece.
 _COMBOS = ("cmbAnoInicio", "cmbAnoFim", "cmbCompetencia")
-# O valor de ``cmbCompetencia`` ("Selecione...") da origem sem competência, o Conselho da Magistratura.
-_SEM_COMPETENCIA = "0"
 # Os nomes de ``cmbCompetencia``. Ficam aqui, e não na leitura do formulário, que a pasta completa não pede.
+# O Conselho da Magistratura, que não tem competência, só oferece a "0" ("Selecione...").
 _NOME_DA_COMPETENCIA = {"1": "Cível", "2": "Criminal", "3": "Fazendária"}
 
 
@@ -376,7 +375,7 @@ class _PaginasDaBusca:
     como fim da busca se o portal ainda responde à última que o total garante.
     """
 
-    def __init__(self, coleta: Coleta, page_seq: str, recorte: _Recorte, retomada: Retomada | None) -> None:
+    def __init__(self, coleta: ColetaDoCjsg, page_seq: str, recorte: _Recorte, retomada: Retomada | None) -> None:
         self._request_fn = coleta.request_fn
         self.page_seq = page_seq
         self._sleep_time = coleta.sleep_time
@@ -388,6 +387,11 @@ class _PaginasDaBusca:
         self.cortada = False
         """Se a página do teto veio e a busca continua depois dela."""
         gravadas = {} if retomada is None else retomada.gravadas()
+        if retomada is not None and retomada.mudanca_de_total(self.contagem.n_pags, self.total) is None:
+            # Sem eles, a sessão seguinte não saberia que os processos já vieram todos, e iria até a última página.
+            # A página da versão anterior, sem ``cursor``, não conta: ela não diz onde a busca parou.
+            for numero in (n for n, gravada in gravadas.items() if gravada.cursor is not None):
+                self.processos.update(retomada.valores_gravados(numero, "cod_documento"))
         self._existem_ate = max(
             [self.contagem.n_pags, *(g.cursor for g in gravadas.values() if isinstance(g.cursor, int))]
         )
@@ -482,7 +486,7 @@ def _cortada_na_pasta(retomada: Retomada) -> bool:
 
 
 @dataclass
-class Coleta:
+class ColetaDoCjsg:
     """As buscas numa origem: uma por competência e, na que passa do teto do portal, uma por ano.
 
     Cada página é o objeto ``d`` do JSON, com a competência buscada a mais, em :data:`CAMPO_COMPETENCIA`.
@@ -551,17 +555,18 @@ class Coleta:
                 _descartar_a_sem_divisao(retomada)
                 retomada.registrar_filhas(anos)
         cortados: list[str] = []
-        paginas = _em_sequencia(
-            {ano: ano for ano in anos if ano}, partial(self._baixar_ano, competencia, cortados), retomada
-        )
-        if cortados:
-            avisar(
-                f"TJRJ: na divisão por ano (origem={self.origem!r}, competencia={competencia!r}), {len(cortados)} "
-                f"ano(s) sozinho(s) passam do limite do portal ({', '.join(cortados)}): vieram só as {TETO_PAGINAS} "
-                "primeiras páginas de cada um. Restrinja a busca (órgão julgador, magistrado, tipo de decisão ou "
-                "termo) para alcançar os demais processos."
+        try:
+            return _em_sequencia(
+                {ano: ano for ano in anos if ano}, partial(self._baixar_ano, competencia, cortados), retomada
             )
-        return paginas
+        finally:  # a falha num ano também entrega os anteriores, e o cortado entre eles tem de ser dito
+            if cortados:
+                avisar(
+                    f"TJRJ: na divisão por ano (origem={self.origem!r}, competencia={competencia!r}), {len(cortados)} "
+                    f"ano(s) sozinho(s) passam do limite do portal ({', '.join(cortados)}): vieram só as "
+                    f"{TETO_PAGINAS} primeiras páginas de cada um. Restrinja a busca (órgão julgador, magistrado, "
+                    "tipo de decisão ou termo) para alcançar os demais processos."
+                )
 
     def _baixar_sem_dividir(self, competencia: str, retomada: Retomada | None) -> list[dict[str, Any]] | None:
         """As páginas da busca numa vez só; ``None`` se ela passa do teto e tem de ser dividida por ano.

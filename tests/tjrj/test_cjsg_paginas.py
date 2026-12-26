@@ -292,6 +292,20 @@ def test_retomada_continua_ate_a_ultima_pagina_e_completa_nao_pede_nada(tmp_path
     assert terceira.pedidas == []
 
 
+def test_retomada_conta_os_processos_ja_gravados_para_parar(tmp_path: Path):
+    """40 processos nas 4 primeiras páginas, e as 2 últimas só os repetem: a retomada também para na 4."""
+    achadas = [10 * p + 1 for p in range(1, 41)] + [10 * p + 2 for p in range(1, 21)]
+    interrompida = PortalFalso(achadas, falhar_na=4)
+    with pytest.raises(ColetaParcialError):
+        _buscar(interrompida, retomada=tmp_path)
+
+    segunda = PortalFalso(achadas)
+    df = _buscar(segunda, retomada=tmp_path)
+
+    assert segunda.pedidas == [1, 4]
+    assert len(df) == 40
+
+
 def _como_a_versao_anterior(pasta: Path, n_pags: int) -> None:
     """A pasta que a versão anterior dava por completa: só as ``n_pags`` do total, sem dizer se vem outra página."""
     with contextlib.closing(sqlite3.connect(pasta / BANCO)) as conn, conn:

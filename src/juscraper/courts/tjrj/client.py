@@ -19,7 +19,7 @@ from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
 
 from .acordao import INTEIRO_TEOR_URL, LOTE_ACORDAOS, arq_ged_da_linha, conteudo_do_pdf
-from .download import Coleta, abrir_formulario
+from .download import ColetaDoCjsg, abrir_formulario
 from .parse import cjsg_parse as _cjsg_parse
 from .parse import sem_processos_repetidos
 from .schemas import InputBaixarAcordaosTJRJ, InputCJSGTJRJ
@@ -81,7 +81,7 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
             # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
-                coleta = Coleta(inp, origem, formulario, self._request_with_retry, self.sleep_time)
+                coleta = ColetaDoCjsg(inp, origem, formulario, self._request_with_retry, self.sleep_time)
                 return coleta.baixar(da_busca)
 
         try:
