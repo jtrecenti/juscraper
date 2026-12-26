@@ -212,7 +212,8 @@ def _avisar_repeticao(tribunal: str, inp: InputCJPGEsaj) -> None:
     """Diz, antes da primeira pausa, por que a busca vazia demora, quanto, e como mudar (#1468)."""
     pausas = sum(_pausa_antes_da_consulta(consulta) for consulta in range(2, inp.tentativas_no_zero + 1))
     # O termo, o processo e as datas distinguem as chamadas de um laço: o filtro padrão do Python cala o texto repetido.
-    busca = f"a busca {inp.id_processo or inp.pesquisa!r}{_datas(inp)}"
+    alvo = inp.id_processo or inp.pesquisa
+    busca = f"a busca{f' {alvo!r}' if alvo else ''}{_datas(inp)}"
     avisar(
         f"{tribunal} cjpg: {busca} voltou sem resultados e será repetida enquanto voltar vazia, até "
         f"{inp.tentativas_no_zero} consultas no total, porque o portal às vezes responde zero a uma busca que tem "
