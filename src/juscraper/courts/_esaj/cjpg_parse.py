@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pandas as pd
 
+from ...common.caminhos import ler_arquivo_ou_pasta
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.tabelas import juntar_tabelas
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
     _levantar_sem_contagem,
     _raise_page_error,
     contar_pelo_texto,
-    ler_arquivo_ou_diretorio,
+    ler_diretorio,
     paginas_da_busca,
     tabela_de_decisoes,
 )
@@ -154,15 +154,20 @@ def _extrair_dados_processo(tabela_dados: HtmlElement) -> dict:
 
 def cjpg_parse_single(path: str | Path) -> pd.DataFrame:
     """Parseia um HTML baixado por :func:`~juscraper.courts._esaj.cjpg_download.cjpg_download`."""
-    return _parse_html(Path(path).read_text(encoding='utf-8'))
+    return _tabela_das_paginas([cjpg_linhas_do_arquivo(path)])
+
+
+def cjpg_linhas_do_arquivo(path: str | Path) -> list[dict]:
+    """As sentenças da página gravada em ``path``, uma por dicionário."""
+    return _linhas_da_pagina(Path(path).read_text(encoding='utf-8'))
 
 
 def cjpg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
     """As páginas do cjpg como chegam do portal, lidas como o arquivo gravado: a tabela que a retomada grava."""
-    return juntar_tabelas([_parse_html(pagina) for pagina in paginas], pd.DataFrame(columns=_COLUNAS))
+    return _tabela_das_paginas([_linhas_da_pagina(pagina) for pagina in paginas])
 
 
-def _parse_html(texto: str) -> pd.DataFrame:
+def _linhas_da_pagina(texto: str) -> list[dict]:
     doc = parse_html(texto)
     # Página de erro do eSAJ (captcha, por exemplo) não traz resultados, mas
     # não é página sem resultados: levanta, para não sair como página lida.
@@ -182,8 +187,13 @@ def _parse_html(texto: str) -> pd.DataFrame:
         # menos um campo de pesquisa."), o formulário ou outra página de
         # erro, que o download também levanta.
         _levantar_sem_contagem(doc, tribunal="eSAJ")
+    return processos
+
+
+def _tabela_das_paginas(paginas: list[list[dict]]) -> pd.DataFrame:
+    """A tabela das linhas de todas as ``paginas``, montada uma vez; com :data:`_COLUNAS` sem nenhuma linha."""
     # A disponibilização que falta vem como a data do cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`).
-    return tabela_de_decisoes(processos, _COLUNAS, ["data_disponibilizacao"])
+    return tabela_de_decisoes([linha for pagina in paginas for linha in pagina], _COLUNAS, ["data_disponibilizacao"])
 
 
 def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
@@ -213,4 +223,8 @@ def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:
             ``(None, None, excecao)`` por página perdida, nomeada na mensagem.
         OSError: Quando um arquivo passado diretamente não pôde ser lido.
     """
-    return ler_arquivo_ou_diretorio(path, cjpg_parse_single, _COLUNAS, endpoint="cjpg")
+    return ler_arquivo_ou_pasta(
+        path,
+        cjpg_parse_single,
+        lambda pasta: ler_diretorio(pasta, cjpg_linhas_do_arquivo, _tabela_das_paginas, endpoint="cjpg"),
+    )

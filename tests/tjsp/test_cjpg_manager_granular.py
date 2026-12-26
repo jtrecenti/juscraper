@@ -22,7 +22,7 @@ _COM_RESULTADO = (
     '<tr class="fonte"><td><strong>Classe:</strong> {classe}</td></tr>'
     '</table></tr></div>'
 )
-# Rótulo sem dois-pontos: ``cjpg_parse_single`` levanta ``ValueError``.
+# Rótulo sem dois-pontos: ``cjpg_linhas_do_arquivo`` levanta ``ValueError``.
 _COM_ERRO = (
     '<div id="divDadosResultado"><tr class="fundocinza1"><table>'
     '<tr class="fonte"><td><strong>Classe sem separador</strong></td></tr>'
@@ -84,14 +84,14 @@ def test_diretorio_com_marcacao_ilegivel_levanta_coleta_parcial(tmp_path, monkey
     """
     _gravar(tmp_path / "pagina_1.html", _COM_RESULTADO.format(classe="A"))
     _gravar(tmp_path / "ruim.html", _COM_RESULTADO.format(classe="B"))
-    ler = cjpg_parse.cjpg_parse_single
+    ler = cjpg_parse.cjpg_linhas_do_arquivo
 
     def ler_ou_falhar(caminho):
         if Path(caminho).name == "ruim.html":
             raise AttributeError("'NoneType' object has no attribute 'find'")
         return ler(caminho)
 
-    monkeypatch.setattr(cjpg_parse, "cjpg_parse_single", ler_ou_falhar)
+    monkeypatch.setattr(cjpg_parse, "cjpg_linhas_do_arquivo", ler_ou_falhar)
 
     with pytest.raises(ColetaParcialError, match=r"ruim\.html") as excecao:
         cjpg_parse_manager(tmp_path)
