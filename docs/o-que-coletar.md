@@ -145,6 +145,8 @@ Nesses quatro, `situacao` nunca sai `sem_vinculo`. O campo "Processo referência
 
 A busca do PJe não tem segunda página: mostra no máximo 30 processos no TJPE e um no TRF5. Quando há mais, `vinculos` a repete por períodos da data de autuação, com até 30 buscas a mais por número, e junta os resultados. Se ainda assim faltar algum (a data não separa os autuados no mesmo dia, o que é comum no TRF5), o número sai com os vínculos encontrados e mais uma linha `nao_informado`, e um aviso diz quais números ficaram incompletos.
 
+Para números de tribunais diferentes, `jus.vinculos` manda cada um ao `vinculos` do tribunal dele e junta tudo numa tabela só; a página [Achar os recursos e cumprimentos de sentença de um processo](vinculos.md) compara o que cada tribunal mostra.
+
 O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame `vinculos` de novo com o número dele.
 
 No TJMG, `vinculos` lê só a consulta de 2º grau (`fonte` é `cposg`). Ele traz os recursos e, quando o número pedido é o de um agravo de instrumento, o processo de onde o agravo saiu:
@@ -237,3 +239,4 @@ Com as páginas originais guardadas, você pode ler de novo sem acessar o site o
 - [Filtros](filtros.md): os filtros de cada busca.
 - [Buscar em vários tribunais](varios-tribunais.md): a mesma busca em vários tribunais, numa tabela só.
 - [Consultar processos de vários tribunais](processos-varios-tribunais.md): uma lista de números, cada um no tribunal dele.
+- [Achar os recursos e cumprimentos de sentença de um processo](vinculos.md): os processos ligados a cada número, em vários tribunais.

@@ -1,4 +1,6 @@
-"""Interface pública do juscraper: ``jus.scraper``, ``jus.cjsg``, ``jus.cjpg``, ``jus.cpopg`` e ``jus.cposg``.
+"""Interface pública do juscraper: ``jus.scraper`` e as buscas e consultas em vários tribunais.
+
+São ``jus.cjsg``, ``jus.cjpg``, ``jus.cpopg``, ``jus.cposg`` e ``jus.vinculos``.
 
 A implementação de cada raspador fica em:
 
@@ -671,6 +673,63 @@ def cposg(
     return _consultar("cposg", processos, retomada=retomada, download_pecas=download_pecas, diretorio=diretorio)
 
 
+def vinculos(processos: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
+    """Lista os recursos, cumprimentos de sentença e outros processos ligados a cada número, de vários tribunais.
+
+    Cada número vai ao ``vinculos`` do raspador do tribunal dele, que sai do
+    próprio número, como em :func:`cpopg`, um tribunal por vez, e as tabelas,
+    que têm as mesmas colunas em todos, viram uma só. O que cada portal
+    mostra, e o que fica de fora, está na página
+    [Processos ligados](../vinculos.md).
+
+    Têm ``vinculos`` o TJAC, o TJAL, o TJAM, o TJCE, o TJMS e o TJSP (eSAJ), o
+    TJMG, o TJPE, o TRF1, o TRF3 e o TRF5 (PJe) e o TRF6 (eproc). O número de
+    outro tribunal, e o inválido, não é pedido: sai com ``motivo_falha``
+    ``sem_consulta`` ou ``entrada_invalida``, e um ``UserWarning`` os lista.
+
+    A busca segue um nível só: para ver os embargos de um agravo, chame de
+    novo com o número do agravo. O cumprimento de sentença nos mesmos autos
+    não aparece, porque o número do processo não muda.
+
+    Args:
+        processos: Número CNJ ou coleção deles (lista, tupla, a coluna de um
+            DataFrame), de tribunais quaisquer, com ou sem máscara.
+        retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
+            com a sigla dele (``<retomada>/tjsp``); repetida a mesma chamada
+            com a mesma pasta, cada tribunal consulta só o que falta. Não use
+            a pasta de :func:`cpopg` nem de :func:`cposg`.
+
+    Returns:
+        Uma linha por vínculo ou, sem nenhum, uma por fonte consultada, na
+            ordem dos pedidos: todo número pedido aparece. As colunas são
+            ``id_cnj`` (o número pedido, com máscara), ``tribunal``, ``fonte``
+            (``cpopg`` ou ``cposg``), ``situacao`` (``vinculado``,
+            ``sem_vinculo``, que só diz que aquela fonte declara não haver, ou
+            ``nao_informado``), ``sentido`` (o que o outro processo é:
+            ``derivado``, ``principal`` ou ``relacionado``), ``tipo``
+            (``cumprimento``, ``recurso`` ou ``outro``),
+            ``processo_vinculado``, ``id_vinculado``, ``classe``, ``relacao``,
+            ``data`` e ``motivo_falha``. ``fonte`` fica vazia no número que
+            não chegou a ser consultado, e ``tribunal``, no inválido.
+
+    Raises:
+        TypeError: ``processos`` não é texto nem coleção de textos.
+        ColetaParcialError: Algum tribunal falhou. Os demais são consultados
+            mesmo assim; ``.resultado`` traz a tabela, com os números do
+            tribunal que falhou como ``nao_informado``, com o motivo, e
+            ``.falhas`` traz o erro de cada tribunal, com a sigla numa nota.
+
+    Examples: Exemplo
+        >>> import juscraper as jus
+        >>> df = jus.vinculos(["1000149-71.2024.8.26.0346", "1008828-35.2021.4.01.3502"])
+        >>> df[["id_cnj", "tribunal", "fonte", "situacao", "sentido", "tipo", "processo_vinculado"]]
+    """
+    # Importado só aqui: o ``import juscraper`` não leva o pandas.
+    vinculos_em_varios = import_module("juscraper.utils.processos_em_varios").vinculos_em_varios
+    tabela: pd.DataFrame = vinculos_em_varios(scraper, processos, retomada)
+    return tabela
+
+
 if TYPE_CHECKING:
     from importlib import metadata
 
@@ -692,4 +751,4 @@ def __dir__() -> list[str]:
     return sorted({*globals(), "__version__", "version"})
 
 
-__all__ = ["cjpg", "cjsg", "cpopg", "cposg", "scraper"]
+__all__ = ["cjpg", "cjsg", "cpopg", "cposg", "scraper", "vinculos"]
