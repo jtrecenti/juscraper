@@ -204,6 +204,14 @@ def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
     return {str(chave): str(valor) for chave, valor in fins.items()} if isinstance(fins, dict) else {}
 
 
+def anotacao_da_pasta(pasta: PastaDeRetomada) -> object:
+    """A anotação da ``pasta`` fechada (:meth:`~juscraper.utils.pagination.Retomada.anotar`, sem janela).
+
+    ``None`` sem anotação ou sem banco legível.
+    """
+    return _meta_da_pasta(pasta, "anotacao:")
+
+
 # ---------------------------------------------------------------------- pasta aberta
 
 
