@@ -53,7 +53,7 @@ def _gerar_site(raiz: Path, *, otimizado: bool) -> dict[str, bytes]:
         (fonte / nome).write_text(texto, encoding="utf-8")
     (fonte / "conf.py").write_text(CONF.format(docs=str(RAIZ / "docs"), otimizado=otimizado), encoding="utf-8")
     comando = [sys.executable, "-m", "sphinx", "-q", "-b", "html", "-d", str(raiz / "doctrees"), str(fonte), str(saida)]
-    rodada = subprocess.run(comando, capture_output=True, text=True, check=False)
+    rodada = subprocess.run(comando, capture_output=True, encoding="utf-8", check=False)
     assert rodada.returncode == 0, rodada.stderr
     # O .buildinfo é o hash da configuração, e não conteúdo do site.
     return {
