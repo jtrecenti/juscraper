@@ -44,7 +44,7 @@ def test_q_sem_termo_nem_filtro_busca_tudo():
 
 @pytest.mark.parametrize(
     "datas",
-    [{"data_julgamento_inicio": "01/01/2024"}, {"data_julgamento_fim": "31/12/2024"}],
+    [{"data_juntada_inicio": "01/01/2024"}, {"data_juntada_fim": "31/12/2024"}],
     ids=["so_inicio", "so_fim"],
 )
 def test_q_com_uma_data_so_poe_o_termo_entre_parenteses(datas):
