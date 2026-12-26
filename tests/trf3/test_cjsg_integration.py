@@ -27,7 +27,7 @@ SEMESTRE = {"data_julgamento_inicio": "2026-01-01", "data_julgamento_fim": "2026
 def test_cjsg_acordaos_duas_paginas() -> None:
     df = jus.scraper("trf3", sleep_time=1.0).cjsg("medicamento", paginas=range(1, 3), **SEMESTRE)
     assert isinstance(df, pd.DataFrame)
-    assert len(df) == 20
+    assert len(df) == 100
     assert df["processo"].is_unique
     assert (df["base"] == "acordaos").all()
     assert df["ementa"].notna().all()
@@ -38,7 +38,7 @@ def test_cjsg_acordaos_duas_paginas() -> None:
 @pytest.mark.parametrize("base", ["turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"])
 def test_cjsg_outras_bases(base: str) -> None:
     df = jus.scraper("trf3", sleep_time=1.0).cjsg("medicamento", base=base, paginas=1, **SEMESTRE)
-    assert len(df) == 10
+    assert len(df) == 50
     assert (df["base"] == base).all()
     assert df["ementa"].notna().all()
     assert df["relator"].notna().any()

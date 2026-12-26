@@ -84,7 +84,7 @@ def test_listar_comunicacoes_aceita_data_em_formato_brasileiro(mocker):
     params = _params(
         pesquisa="resolucao",
         pagina=1,
-        itens_por_pagina=100,
+        itens_por_pagina=1000,
         data_disponibilizacao_inicio="2024-01-01",
         data_disponibilizacao_fim="2024-01-31",
     )
@@ -135,14 +135,14 @@ def test_listar_comunicacoes_data_inicio_e_kwarg_desconhecido():
 
 
 def test_listar_comunicacoes_itens_por_pagina_acima_do_cap():
-    """``itens_por_pagina`` acima de 100 e rejeitado pelo schema antes da requisicao.
+    """``itens_por_pagina`` acima de 1000 e rejeitado pelo schema antes da requisicao.
 
-    100 e o limite documentado da API.
+    A API atendeu 1000 em 25/12/2026, com 19,5 MB; acima disso nao foi medido.
     """
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="less than or equal to 1000"):
         jus.scraper("comunica_cnj").listar_comunicacoes(
             pesquisa="resolucao",
-            itens_por_pagina=500,
+            itens_por_pagina=1001,
         )
 
 
@@ -198,7 +198,7 @@ def _mock_pagina_unica(params: dict) -> None:
 def test_numero_processo_sozinho_vai_como_numeroProcesso_sem_texto(mocker):
     """O termo livre não acha o processo pelo número; a API filtra por ``numeroProcesso``."""
     mocker.patch("time.sleep")
-    _mock_pagina_unica({"itensPorPagina": 100, "pagina": 1, "numeroProcesso": CNJ_DIGITOS})
+    _mock_pagina_unica({"itensPorPagina": 1000, "pagina": 1, "numeroProcesso": CNJ_DIGITOS})
 
     df = jus.scraper("comunica_cnj").listar_comunicacoes(numero_processo=CNJ_FORMATADO)
 
@@ -210,7 +210,7 @@ def test_numero_processo_sozinho_vai_como_numeroProcesso_sem_texto(mocker):
 def test_numero_processo_e_pesquisa_juntos(mocker):
     mocker.patch("time.sleep")
     _mock_pagina_unica({
-        "itensPorPagina": 100, "pagina": 1, "texto": "liminar", "numeroProcesso": CNJ_DIGITOS,
+        "itensPorPagina": 1000, "pagina": 1, "texto": "liminar", "numeroProcesso": CNJ_DIGITOS,
     })
 
     jus.scraper("comunica_cnj").listar_comunicacoes("liminar", numero_processo=CNJ_DIGITOS)
@@ -222,7 +222,7 @@ def test_numero_processo_e_pesquisa_juntos(mocker):
 def test_sigla_tribunal_vai_como_siglaTribunal(mocker):
     """Conferido ao vivo em 22/12/2026: ``siglaTribunal=TRT2`` só traz itens do TRT2."""
     mocker.patch("time.sleep")
-    _mock_pagina_unica({"itensPorPagina": 100, "pagina": 1, "texto": "liminar", "siglaTribunal": "TRT2"})
+    _mock_pagina_unica({"itensPorPagina": 1000, "pagina": 1, "texto": "liminar", "siglaTribunal": "TRT2"})
 
     jus.scraper("comunica_cnj").listar_comunicacoes("liminar", sigla_tribunal=" TRT2 ")
 
@@ -247,7 +247,7 @@ def test_build_params_omite_sigla_tribunal_ausente():
 def test_build_params_omite_texto_sem_pesquisa():
     params = _params(pagina=2, numero_processo=CNJ_FORMATADO)
 
-    assert params == {"itensPorPagina": 100, "pagina": 2, "numeroProcesso": CNJ_DIGITOS}
+    assert params == {"itensPorPagina": 1000, "pagina": 2, "numeroProcesso": CNJ_DIGITOS}
 
 
 @pytest.mark.parametrize(
@@ -261,7 +261,7 @@ def test_build_params_omite_texto_sem_pesquisa():
 def test_limite_de_data_sozinho_vai_sem_o_outro(mocker, filtro, parametro):
     """A API aceita cada limite sozinho (integração): o client não preenche o outro nem avisa."""
     mocker.patch("time.sleep")
-    _mock_pagina_unica({"itensPorPagina": 100, "pagina": 1, "texto": "liminar", parametro: "2024-06-03"})
+    _mock_pagina_unica({"itensPorPagina": 1000, "pagina": 1, "texto": "liminar", parametro: "2024-06-03"})
 
     filtros: dict[str, Any] = {filtro: "03/06/2024"}
     with warnings.catch_warnings():

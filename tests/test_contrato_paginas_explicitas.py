@@ -222,7 +222,7 @@ def test_tjes_cjpg_segue_o_mesmo_contrato(mocker, caplog):
     )
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjes"):
-        brutos = jus.scraper("tjes").cjpg_download("dano moral", paginas=[3, 2, 3, 10**6])
+        brutos = jus.scraper("tjes").cjpg_download("dano moral", paginas=[3, 2, 3, 10**6], **ARGUMENTOS["tjes"])
 
     assert _paginas_pedidas("tjes") == [2, 3]
     assert len(brutos) == 2

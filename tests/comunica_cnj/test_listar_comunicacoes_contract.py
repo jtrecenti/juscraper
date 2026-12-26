@@ -147,7 +147,7 @@ def test_listar_comunicacoes_single_page(mocker):
         "listar_comunicacoes/single_page.json",
         pesquisa="embargos infringentes",
         pagina=1,
-        itens_por_pagina=100,
+        itens_por_pagina=1000,
         data_disponibilizacao_inicio="2024-06-03",
         data_disponibilizacao_fim="2024-06-03",
     )
@@ -174,7 +174,7 @@ def test_listar_comunicacoes_no_results(mocker):
         "listar_comunicacoes/no_results.json",
         pesquisa="juscraper_probe_zero_hits_xyzqwe",
         pagina=1,
-        itens_por_pagina=100,
+        itens_por_pagina=1000,
     )
 
     df = jus.scraper("comunica_cnj").listar_comunicacoes(
@@ -236,7 +236,7 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
             }
         ],
     }
-    params = _params(pesquisa="legacy", pagina=1, itens_por_pagina=100)
+    params = _params(pesquisa="legacy", pagina=1, itens_por_pagina=1000)
     responses.add(
         responses.GET,
         BASE_URL,
@@ -273,7 +273,7 @@ def test_concat_com_o_cjsg_pela_coluna_processo(mocker):
 def test_resposta_de_erro_com_200_levanta(mocker):
     """O corpo de erro da API (sample real, servido com 200) não vira busca vazia."""
     mocker.patch("time.sleep")
-    _add_page("listar_comunicacoes/erro_api.json", pesquisa="resolucao", pagina=1, itens_por_pagina=100)
+    _add_page("listar_comunicacoes/erro_api.json", pesquisa="resolucao", pagina=1, itens_por_pagina=1000)
 
     with pytest.raises(PaginaInesperadaError, match="não é a lista de comunicações") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao")
@@ -288,7 +288,7 @@ def test_resposta_de_erro_com_200_levanta(mocker):
 @responses.activate
 def test_corpo_que_nao_e_json_levanta(mocker):
     mocker.patch("time.sleep")
-    _add_corpo("<html>manutenção</html>", pesquisa="resolucao", pagina=1, itens_por_pagina=100)
+    _add_corpo("<html>manutenção</html>", pesquisa="resolucao", pagina=1, itens_por_pagina=1000)
 
     with pytest.raises(PaginaInesperadaError, match="não é a lista de comunicações"):
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao")
@@ -300,7 +300,7 @@ def test_contagem_ausente_levanta(mocker):
     mocker.patch("time.sleep")
     sample = json.loads(load_sample("comunica_cnj", "listar_comunicacoes/single_page.json"))
     del sample["count"]
-    _add_corpo(json.dumps(sample), pesquisa="embargos infringentes", pagina=1, itens_por_pagina=100)
+    _add_corpo(json.dumps(sample), pesquisa="embargos infringentes", pagina=1, itens_por_pagina=1000)
 
     with pytest.raises(PaginaInesperadaError, match=r"^ComunicaCNJ: .*não traz a contagem") as erro:
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="embargos infringentes")

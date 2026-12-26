@@ -20,7 +20,9 @@ from tests._helpers import load_sample
 from tests.tjba._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJBA
 from tests.tjba._cjsg_contract import _add_page as pagina_tjba
 from tests.tjdft._cjsg_contract import CJSG_MIN_COLUMNS as COLUNAS_TJDFT
+from tests.tjdft._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJDFT
 from tests.tjdft._cjsg_contract import _add_page as pagina_tjdft
+from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJES
 from tests.tjes._cjsg_contract import _add_page as pagina_tjes
 from tests.tjmg._cjsg_contract import _add_search as busca_tjmg
 from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES as TAMANHO_TJMG
@@ -55,7 +57,8 @@ class Portal:
     o que vem antes dela (sessão, formulário). ``linhas`` são as do cenário de
     duas páginas e as do de página única, buscado com ``unica``. ``pausas``
     conta as da busca de duas páginas; ``argumentos`` vai ao ``cjsg`` (a
-    janela de anos do TJRJ, o tamanho de página dos samples do TJBA).
+    janela de anos do TJRJ, o tamanho de página dos samples do TJBA, do TJDFT
+    e do TJES).
     """
 
     pagina: Registro
@@ -130,9 +133,13 @@ PORTAIS: dict[str, Portal] = {
         pagina_tjdft,
         COLUNAS_TJDFT,
         (20, 10),
+        argumentos={"tamanho_pagina": TAMANHO_TJDFT},
     ),
     "tjes": Portal(
-        pagina_tjes, {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}, (40, 20)
+        pagina_tjes,
+        {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"},
+        (40, 20),
+        argumentos={"tamanho_pagina": TAMANHO_TJES},
     ),
     "tjmg": Portal(
         lambda _pesquisa, numero, sample: busca_tjmg(sample, {"numeroRegistro": str(10 * numero - 9)}),

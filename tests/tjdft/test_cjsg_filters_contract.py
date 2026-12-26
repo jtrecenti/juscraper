@@ -8,7 +8,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 from tests._helpers import load_sample
-from tests.tjdft._cjsg_contract import BASE, _add_page, _payload
+from tests.tjdft._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page, _payload
 
 
 @responses.activate
@@ -50,11 +50,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
 @responses.activate
 @pytest.mark.parametrize(
     ("kwargs", "tamanho"),
-    [({}, 10), ({"tamanho_pagina": 10}, 10), ({"tamanho_pagina": 25}, 25), ({"tamanho_pagina": None}, 10)],
-    ids=["nenhum", "so_canonico_default", "so_canonico", "none_usa_o_padrao"],
+    [({}, 40), ({"tamanho_pagina": 10}, 10), ({"tamanho_pagina": 25}, 25), ({"tamanho_pagina": None}, 40)],
+    ids=["nenhum", "dez", "vinte_e_cinco", "none_usa_o_padrao"],
 )
 def test_cjsg_tamanho_pagina_vai_ao_payload(mocker, kwargs, tamanho):
-    """``tamanho_pagina`` (ou o default 10) vai direto ao payload."""
+    """``tamanho_pagina`` (ou o padrão, o máximo da API) vai direto ao payload."""
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/no_results.json", tamanho_pagina=tamanho)
 
@@ -113,6 +113,7 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
         paginas=1,
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="31/03/2024",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
 
     assert isinstance(df, pd.DataFrame)
@@ -132,6 +133,7 @@ def test_cjsg_data_publicacao_vai_em_termos_acessorios(mocker):
         paginas=1,
         data_publicacao_inicio="2024-01-01",
         data_publicacao_fim="2024-03-31",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
 
     assert isinstance(df, pd.DataFrame)
@@ -143,7 +145,7 @@ def test_cjsg_data_publicacao_vai_em_termos_acessorios(mocker):
 def test_cjsg_buscar_em_vai_ao_corpo_como_inteiro_teor(mocker, metodo, buscar_em, inteiro_teor):
     """``buscar_em="inteiro_teor"``/``"ementa"`` chega ao corpo como ``inteiroTeor`` ``True``/``False``."""
     mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/no_results.json", inteiro_teor=inteiro_teor)
+    _add_page("dano moral", 1, "cjsg/no_results.json", inteiro_teor=inteiro_teor, tamanho_pagina=40)
 
     getattr(jus.scraper("tjdft"), metodo)("dano moral", paginas=1, buscar_em=buscar_em)
 

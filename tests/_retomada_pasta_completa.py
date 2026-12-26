@@ -392,7 +392,9 @@ def _tjes_cjpg(_mocker) -> Chamada:
     """O ``cjpg`` do TJES usa o download do ``cjsg``, com ``core=pje1g``."""
     corpo = load_sample("tjes", "cjpg/results_normal_page_02.json")
     portais.registrar_busca("tjes", corpo_de=partial(corpo_da_pagina, corpo))
-    return lambda pasta: jus.scraper("tjes", sleep_time=0).cjpg_download("dano moral", paginas=[3, 2], retomada=pasta)
+    return lambda pasta: jus.scraper("tjes", sleep_time=0).cjpg_download(
+        "dano moral", paginas=[3, 2], retomada=pasta, **portais.ARGUMENTOS["tjes"]
+    )
 
 
 def _esaj_cjpg(sigla: str) -> Callable[[Any], Chamada]:

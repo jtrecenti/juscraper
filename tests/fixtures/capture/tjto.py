@@ -121,11 +121,15 @@ def _conferir_waf(resp: requests.Response, *_args: object, **_kwargs: object) ->
         )
 
 
+#: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
+TAMANHO_DA_PAGINA = 20
+
+
 def _post(session: requests.Session, query: str, *, start: int, instancia: str,
           tipo_documento: str) -> requests.Response:
     # O cjsg e o cjpg têm os mesmos filtros; só ``instancia`` muda.
     inp = InputCJSGTJTO.model_validate({"pesquisa": query, "tipo_documento": tipo_documento})
-    payload = build_cjsg_payload(inp, start=start, instancia=instancia)
+    payload = {**build_cjsg_payload(inp, start=start, instancia=instancia), "rows": str(TAMANHO_DA_PAGINA)}
     response = session.post(BASE_URL, data=payload, timeout=60)
     response.raise_for_status()
     return response
