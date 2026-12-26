@@ -17,9 +17,8 @@ from urllib.parse import urlencode
 from juscraper.common.sob_demanda import pd
 
 from ...core.download import COLUNA_CAMINHO_SENTENCA, baixar_arquivo
-from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
-from ...utils.pagination import Chamada
-from .acordao import codigo_da_linha, so_do_esaj
+from ...utils.lote import DownloadEmLote, rotulo_da_linha
+from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
 from .pasta import pdf_pela_pasta
 from .schemas import InputBaixarSentencasEsaj
@@ -168,15 +167,12 @@ class EsajSentencaScraper(EsajSearchScraper):
             >>> cjpg = tjsp.baixar_sentencas(cjpg, diretorio="sentencas")
         """
         inp = InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            self._tabela_do_lote(inp.cjpg, _LOTE_SENTENCA.colunas),
-            so_do_esaj(
-                lambda linha: self.baixar_sentenca(
-                    linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
-                ),
-                self.FONTES_FORA_DO_ESAJ,
+        return self._baixar_lote(
+            inp.cjpg,
+            lambda linha: self.baixar_sentenca(
+                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
             ),
             _LOTE_SENTENCA,
-            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_sentencas"),
-            inp=inp,
+            "baixar_sentencas",
+            inp,
         )

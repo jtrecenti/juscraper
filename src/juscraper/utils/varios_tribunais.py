@@ -8,7 +8,7 @@ orquestração não conhece o registro dos raspadores, que mora na fachada. O la
 from __future__ import annotations
 
 import warnings
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 
@@ -205,9 +205,9 @@ def _schema(metodo: Metodo, classe: type) -> type[BaseModel]:
     return schema
 
 
-def _recusar_ou_tirar(metodo: Metodo, classes: dict[str, type], recusa: _Recusa | None, *, todos: bool) -> None:
+def _recusar_ou_tirar(metodo: Metodo, classes: dict[str, type], recusa: _Recusa, *, todos: bool) -> None:
     """``ValueError`` com a recusa; com ``"todos"``, os tribunais que recusam saem, com aviso, se algum aceita."""
-    if recusa is None:
+    if not recusa.siglas:
         return
     if not todos or recusa.siglas == set(classes):
         raise ValueError(f"jus.{metodo}(): {recusa.erro}")
@@ -216,18 +216,18 @@ def _recusar_ou_tirar(metodo: Metodo, classes: dict[str, type], recusa: _Recusa 
     avisar(f"jus.{metodo}('{TODOS}'): ficam de fora {recusa.aviso}")
 
 
-def _filtros_que_faltam(metodo: Metodo, classes: dict[str, type], filtros: dict[str, object]) -> _Recusa | None:
+def faltas(nomes: Iterable[str], aceitos: Mapping[str, Container[str]]) -> tuple[set[str], str]:
+    """As siglas que não aceitam algum dos ``nomes``, e a descrição delas agrupadas pelo nome que falta."""
+    sem = {nome: [sigla for sigla, do_tribunal in aceitos.items() if nome not in do_tribunal] for nome in nomes}
+    descricao = "; ".join(f"{nome} ({', '.join(siglas)})" for nome, siglas in sem.items() if siglas)
+    return {sigla for siglas in sem.values() for sigla in siglas}, descricao
+
+
+def _filtros_que_faltam(metodo: Metodo, classes: dict[str, type], filtros: dict[str, object]) -> _Recusa:
     """Os tribunais cujo schema não tem algum dos ``filtros``, agrupados pelo filtro."""
-    faltas: dict[str, list[str]] = {}
-    for nome in filtros:
-        for sigla, classe in classes.items():
-            if nome not in _schema(metodo, classe).model_fields:
-                faltas.setdefault(nome, []).append(sigla)
-    if not faltas:
-        return None
-    descricao = "; ".join(f"{nome} ({', '.join(siglas)})" for nome, siglas in faltas.items())
+    siglas, descricao = faltas(filtros, {s: _schema(metodo, classe).model_fields for s, classe in classes.items()})
     return _Recusa(
-        {sigla for siglas in faltas.values() for sigla in siglas},
+        siglas,
         f"filtro que algum tribunal pedido não tem: {descricao}. "
         "Tire o filtro ou esses tribunais da lista; nenhum pedido foi feito.",
         f"os tribunais sem o filtro: {descricao}.",
@@ -240,7 +240,7 @@ def _conferir_nos_schemas(
     pesquisa: str,
     retomada: str | Path | None,
     filtros: dict[str, object],
-) -> _Recusa | None:
+) -> _Recusa:
     """Valida a chamada pelo schema do ``metodo`` de cada tribunal e junta as recusas.
 
     Os avisos do schema ficam para a chamada de cada tribunal, que os repete.
@@ -261,8 +261,6 @@ def _conferir_nos_schemas(
                 )
             except (TypeError, ValueError) as erro:
                 recusas[sigla] = f"- {sigla}: {erro}"
-    if not recusas:
-        return None
     lista = "\n".join(recusas.values())
     return _Recusa(
         set(recusas),

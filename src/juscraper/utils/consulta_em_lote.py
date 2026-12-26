@@ -35,7 +35,8 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 if TYPE_CHECKING:
     import pandas as pd
 
-    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
+    from juscraper.utils.pagination.chaves import PaginaGravada
+    from juscraper.utils.pagination.retomada import Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -203,7 +204,7 @@ class _PastaDoLote(Generic[_Item, _Consulta]):
             if gravada is not None and not lote.sem_dados(gravada):
                 self.mantidos.append(f"{rotulo_da_celula(item)}: {motivo or 'não achado'}")
                 return
-        self.retomada.gravar_falha(posicao, tabela, motivo)
+        self.retomada.gravar(posicao, tabela, None, motivo=motivo)
 
     @contextlib.contextmanager
     def avisar_mantidos(self, descricao: str | None) -> Iterator[None]:

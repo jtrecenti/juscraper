@@ -586,6 +586,21 @@ def test_parse_pesquisa_response_lida_com_none():
     assert total is None
 
 
+@pytest.mark.parametrize(
+    ("ler", "chave"),
+    [
+        (build_movimento_rows, "movimentos"),
+        (build_parte_rows, "partes"),
+        (lambda resposta, _cnj: parse_pesquisa_response(resposta)[0], "content"),
+    ],
+)
+def test_lista_da_resposta_pula_o_que_nao_e_objeto(ler, chave):
+    assert [linha["_raw"] for linha in ler({chave: [None, "x", {"id": 1}, [2]]}, CNJ)] == [{"id": 1}]
+    vazias: tuple[dict | None, ...] = (None, {}, {chave: None}, {chave: []})
+    for vazia in vazias:
+        assert ler(vazia, CNJ) == []
+
+
 def test_query_param_map_cobre_todos_os_filtros():
     """Filtro fora do mapa iria a API em snake_case, que ela ignora sem erro."""
     # InputContarPdpj aceita um subconjunto destes campos.

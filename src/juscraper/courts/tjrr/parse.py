@@ -11,7 +11,7 @@ from juscraper.common.cnj import format_cnj
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, ler_json_anexado, parse_html
-from juscraper.core.tabelas import coerce_br_date_columns
+from juscraper.core.tabelas import coerce_br_date_columns, colunas_na_ordem
 
 # A página de resultados tem duas tabelas: ``dataTablePesquisa`` (acórdãos) e
 # ``dataTablePesquisa2`` (decisões monocráticas). Nas páginas 2+ o download
@@ -202,7 +202,4 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
-    cols_principais = [c for c in _COLUNAS if c in df.columns]
-    cols_restantes = [c for c in df.columns if c not in _COLUNAS]
-    df = df[cols_principais + cols_restantes]
-    return df
+    return colunas_na_ordem(df, _COLUNAS)

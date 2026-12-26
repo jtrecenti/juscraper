@@ -27,39 +27,26 @@ SUGESTOES = 5
 SEMELHANCA_MINIMA = 0.6
 
 
-def _semelhanca(
-    chave: str,
-    outra: str,
-    *,
-    comparar: difflib.SequenceMatcher[str] | None = None,
-    cache: dict[str, float] | None = None,
-) -> float:
+def _semelhanca(chave: str, outra: str, comparar: difflib.SequenceMatcher[str], notas: dict[str, float]) -> float:
     """A maior semelhança de ``chave`` com ``outra`` inteira ou com um trecho dela de tantas palavras quantas ``chave``.
 
-    Abaixo de :data:`SEMELHANCA_MINIMA`, devolve ``0.0``: o nome não é sugerido.
+    Abaixo de :data:`SEMELHANCA_MINIMA`, devolve ``0.0``: o nome não é sugerido. ``comparar`` tem ``chave`` como a
+    segunda sequência, e ``notas`` guarda a semelhança dos trechos já comparados com ela.
 
     O trecho acha ``"CORTE IDH - CASO LA CANTUTA VS. PERU"`` para ``"cantuta vs peru"``,
     que contra o nome inteiro fica abaixo de :data:`SEMELHANCA_MINIMA`.
     """
     n, palavras = len(chave.split()), outra.split()
     trechos = (" ".join(palavras[i : i + n]) for i in range(len(palavras) - n + 1)) if len(palavras) > n else ()
-    comparar = comparar or difflib.SequenceMatcher(None, b=chave)
-    notas = {} if cache is None else cache
     melhor = 0.0
     for trecho in (outra, *trechos):
-        if (guardada := notas.get(trecho)) is not None:
-            melhor = max(melhor, guardada)
-            continue
-        comparar.set_seq1(trecho)
-        # As cotas rápidas descartam o trecho distante sem o ratio, que é caro
-        # nos 4 mil caminhos do assunto do TJMG.
-        limite = max(melhor, SEMELHANCA_MINIMA)
-        if comparar.real_quick_ratio() >= limite and comparar.quick_ratio() >= limite:
-            nota = comparar.ratio()
-            notas[trecho] = nota
-            melhor = max(melhor, nota)
-        elif limite == SEMELHANCA_MINIMA:
-            notas[trecho] = 0.0
+        if trecho not in notas:
+            comparar.set_seq1(trecho)
+            # As cotas rápidas descartam o trecho distante sem o ratio, que é caro
+            # nos 4 mil caminhos do assunto do TJMG.
+            perto = comparar.real_quick_ratio() >= SEMELHANCA_MINIMA and comparar.quick_ratio() >= SEMELHANCA_MINIMA
+            notas[trecho] = comparar.ratio() if perto else 0.0
+        melhor = max(melhor, notas[trecho])
     return melhor
 
 
@@ -197,9 +184,9 @@ class Opcoes(Generic[_V]):
         if not (chave := self.chave(nome)):
             return []
         comparar = difflib.SequenceMatcher(None, b=chave)
-        cache: dict[str, float] = {}
+        dos_trechos: dict[str, float] = {}
         notas = sorted(
-            (-_semelhanca(chave, c, comparar=comparar, cache=cache), c)
+            (-_semelhanca(chave, c, comparar, dos_trechos), c)
             for c in dict.fromkeys((*self._por_nome, *self._por_atalho))
         )
         parecidas = [c for nota, c in notas if -nota >= SEMELHANCA_MINIMA]

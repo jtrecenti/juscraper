@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from types import FunctionType, GenericAlias
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
+from pydantic import BaseModel, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
 
@@ -148,8 +148,6 @@ class InputBaixarDoCjsgBase(DiretorioMixin, RetomadaMixin):
     """Filtros do download em lote sobre a tabela do ``cjsg`` (``baixar_acordaos``, ``baixar_inteiros_teores``)."""
 
     cjsg: TabelaDeEntrada
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
 
 class OutputBaixarAcordaosBase(BaseModel):
