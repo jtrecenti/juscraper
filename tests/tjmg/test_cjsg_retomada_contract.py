@@ -21,7 +21,7 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmg import download
 from juscraper.courts.tjmg.client import TJMGScraper
 from tests.tjmg import _cjsg_auto_chunk_contract as auto_chunk
-from tests.tjmg._helpers import SEARCH_URL, TAMANHO_DOS_SAMPLES
+from tests.tjmg._helpers import SEARCH_URL
 
 pytestmark = [
     # O aviso da divisão sai da função comum, testada em tests/utils/test_divisao_por_data.py; aqui é esperado.
@@ -36,10 +36,7 @@ portal = auto_chunk.portal
 
 def _categorizada(tjmg: TJMGScraper, **kwargs: Any) -> pd.DataFrame:
     """A busca de janeiro e fevereiro de 2025, que cabe no teto e vem categorizada."""
-    return tjmg.cjsg(
-        "dano moral", data_julgamento_inicio="2025-01-01", data_julgamento_fim="2025-02-28",
-        **{"tamanho_pagina": TAMANHO_DOS_SAMPLES, **kwargs},
-    )
+    return tjmg.cjsg("dano moral", data_julgamento_inicio="2025-01-01", data_julgamento_fim="2025-02-28", **kwargs)
 
 
 def _pedido(consulta: dict) -> tuple:
@@ -77,19 +74,19 @@ def test_busca_categorizada_interrompida_retoma_sem_pedir_a_lista_completa(porta
 
 def test_divisao_interrompida_retoma_sem_pedir_janela_nem_lista_completas(portal, tmp_path):
     tjmg = jus.scraper("tjmg")
-    sem_retomada = tjmg.cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    sem_retomada = tjmg.cjsg("dano moral")
     portal.pedidos.clear()
 
     # A janela categorizada cai na página 2 da lista dos demais, depois de outras janelas já gravadas.
     portal.falhar = lambda consulta: "excluirRepetitivos" in consulta and consulta["paginaNumero"] == "2"
     with pytest.raises(ColetaParcialError, match=r"mesma retomada=.*Parou na janela") as erro:
-        tjmg.cjsg("dano moral", retomada=tmp_path, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        tjmg.cjsg("dano moral", retomada=tmp_path)
     assert 0 < len(erro.value.resultado) < len(sem_retomada)
     primeira_sessao = [_pedido(consulta) for consulta in portal.pedidos]
     portal.pedidos.clear()
 
     portal.falhar = None
-    df = tjmg.cjsg("dano moral", retomada=tmp_path, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    df = tjmg.cjsg("dano moral", retomada=tmp_path)
 
     pd.testing.assert_frame_equal(df, sem_retomada)
     retomados = [_pedido(consulta) for consulta in portal.pedidos]
@@ -104,13 +101,13 @@ def test_divisao_interrompida_retoma_sem_pedir_janela_nem_lista_completas(portal
 
 def test_coleta_completa_volta_sem_requisicao_e_nao_repete_o_aviso_da_primeira_divisao(portal, tmp_path):
     tjmg = jus.scraper("tjmg")
-    primeira = tjmg.cjsg("dano moral", retomada=tmp_path, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    primeira = tjmg.cjsg("dano moral", retomada=tmp_path)
     portal.pedidos.clear()
     chamadas, capturas = len(responses.calls), _n_capturas()
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
-        segunda = tjmg.cjsg("dano moral", retomada=tmp_path, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        segunda = tjmg.cjsg("dano moral", retomada=tmp_path)
 
     # Nem a página 1, nem o formulário, nem o captcha: a sessão abre no primeiro pedido de página.
     assert not portal.pedidos

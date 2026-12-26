@@ -70,7 +70,6 @@ from tests._amostras_de_falha import (
     sobe_ou,
 )
 from tests._helpers import load_sample, resposta_falsa
-from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 
@@ -249,9 +248,7 @@ def _turmas_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeyp
     monkeypatch.setattr(tjmg_decisoes, "validar_captcha", Mock())
     monkeypatch.setattr(tjmg_decisoes, "fetch_page_revalidating", Mock(side_effect=[html, exc]))
     scraper = jus.scraper("tjmg", sleep_time=0)
-    return sobe_ou(exc, lambda: scraper.cjsg_download(
-        "dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES,
-    )) or LINHA
+    return sobe_ou(exc, lambda: scraper.cjsg_download("dano moral", base="turmas_recursais")) or LINHA
 
 
 def _lista_de_pecas_do_stf(

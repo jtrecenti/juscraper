@@ -70,7 +70,6 @@ from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
 from tests.tjmg._helpers import MULTI as TJMG_MULTI
 from tests.tjmg._helpers import RESULTADO_URL as TJMG_RESULTADO_URL
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
-from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES as TAMANHO_TJMG
 from tests.tjmg._helpers import add_captcha, add_cposg, add_dwr
 from tests.tjms import _cjpg_contract as tjms_cjpg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
@@ -356,9 +355,7 @@ def _tjmg(mocker) -> Chamada:
     add_captcha()
     add_dwr()
     responses.add_callback(responses.GET, TJMG_SEARCH_URL, callback=estado.responder)
-    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjsg(
-        "dano moral", tamanho_pagina=TAMANHO_TJMG, retomada=pasta
-    )
+    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", retomada=pasta)
 
 
 def _tjmg_vinculos(_mocker) -> Chamada:
@@ -621,9 +618,7 @@ def _tjmg_cjpg(_mocker) -> Chamada:
     add_dwr()
     tjmg_decisoes.add_pagina("sentencas", 1, "cjpg/sentencas_page_01.html")
     tjmg_decisoes.add_pagina("sentencas", 2, "cjpg/sentencas_page_02.html")
-    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjpg(
-        "dano moral", tamanho_pagina=TAMANHO_TJMG, retomada=pasta
-    )
+    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjpg("dano moral", retomada=pasta)
 
 
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {

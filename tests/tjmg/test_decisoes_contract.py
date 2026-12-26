@@ -18,7 +18,7 @@ from juscraper.courts.tjmg.decisoes_parse import decisoes_parse, sentencas_parse
 from juscraper.courts.tjmg.schemas import InputCJPGTJMG, InputCJSGTJMG
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
 from tests.tjmg._decisoes_contract import ID_PJE, ID_SENTENCA, add_pagina
-from tests.tjmg._helpers import BASE, TAMANHO_DOS_SAMPLES, add_captcha, add_dwr, add_sessao
+from tests.tjmg._helpers import BASE, add_captcha, add_dwr, add_sessao
 
 pytestmark = pytest.mark.usefixtures("txtcaptcha_falso", "pausas")
 
@@ -139,10 +139,7 @@ def test_monocraticas_manda_os_filtros_e_abre_uma_sessao_so():
     add_sessao()
     add_pagina("monocraticas", 1, "cjsg/monocraticas.html")
 
-    df = _tjmg().cjsg(
-        "conflito de competência", base="monocraticas", modo_busca="frase", **PUBLICACAO,
-        tamanho_pagina=TAMANHO_DOS_SAMPLES,
-    )
+    df = _tjmg().cjsg("conflito de competência", base="monocraticas", modo_busca="frase", **PUBLICACAO)
 
     assert len(df) == 2
     enviados = _busca()
@@ -159,7 +156,7 @@ def test_busca_sem_resultado_sai_com_as_colunas_da_base():
     add_sessao()
     add_pagina("monocraticas", 1, "cjsg/decisoes_vazia.html")
 
-    df = _tjmg().cjsg("xyz", base="monocraticas", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    df = _tjmg().cjsg("xyz", base="monocraticas")
 
     assert df.empty
     assert list(df.columns) == COLUNAS
@@ -173,19 +170,15 @@ def test_turmas_vao_ate_a_pagina_vazia_e_tiram_os_repetidos(tmp_path):
         add_pagina("turmas_recursais", numero, sample)
 
     with pytest.warns(UserWarning, match="a coleta pode não trazer todas as decisões"):
-        em_memoria = _tjmg().cjsg("dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        em_memoria = _tjmg().cjsg("dano moral", base="turmas_recursais")
     with pytest.warns(UserWarning, match="a coleta pode não trazer todas as decisões"):
-        na_pasta = _tjmg().cjsg(
-            "dano moral", base="turmas_recursais", retomada=tmp_path / "p", tamanho_pagina=TAMANHO_DOS_SAMPLES
-        )
+        na_pasta = _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=tmp_path / "p")
 
     assert len(em_memoria) == 2
     assert em_memoria["id_acordao"].tolist() == na_pasta["id_acordao"].tolist()
     antes = len(responses.calls)
     with pytest.warns(UserWarning, match="a coleta pode não trazer todas as decisões"):
-        assert len(_tjmg().cjsg(
-            "dano moral", base="turmas_recursais", retomada=tmp_path / "p", tamanho_pagina=TAMANHO_DOS_SAMPLES
-        )) == 2
+        assert len(_tjmg().cjsg("dano moral", base="turmas_recursais", retomada=tmp_path / "p")) == 2
     assert len(responses.calls) == antes
 
 
@@ -194,7 +187,7 @@ def test_turmas_so_pedem_as_paginas_da_selecao(recwarn):
     add_sessao()
     add_pagina("turmas_recursais", 2, TURMA_2)
 
-    assert len(_tjmg().cjsg("dano moral", [2], base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES)) == 2
+    assert len(_tjmg().cjsg("dano moral", [2], base="turmas_recursais")) == 2
     assert _busca()["pg"] == "1"
     assert not [aviso for aviso in recwarn if "TJMG" in str(aviso.message)]
 
@@ -206,7 +199,7 @@ def test_turmas_levantam_se_o_portal_ignora_o_pedido_de_pagina():
     add_pagina("turmas_recursais", 2, TURMA_1)
 
     with pytest.raises(ColetaParcialError, match="página 2") as erro:
-        _tjmg().cjsg("dano moral", base="turmas_recursais", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        _tjmg().cjsg("dano moral", base="turmas_recursais")
 
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
     assert len(erro.value.resultado) == 2
@@ -221,13 +214,13 @@ def test_turmas_continuam_da_pagina_que_falhou(tmp_path):
         add_pagina("turmas_recursais", 2, TURMA_2, status=503)
 
     with pytest.raises(ColetaParcialError) as erro:
-        _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=pasta, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=pasta)
     assert len(erro.value.resultado) == 2
     add_pagina("turmas_recursais", 2, TURMA_2)
     add_pagina("turmas_recursais", 3, TURMA_FIM)
     responses.calls.reset()
     with pytest.warns(UserWarning, match="pode não trazer todas"):
-        df = _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=pasta, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        df = _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=pasta)
 
     assert len(df) == 2
     assert _busca(0)["pg"] == "1"
@@ -240,7 +233,7 @@ def test_pje_manda_o_dia_seguinte_ao_fim():
     add_pagina("turmas_recursais_pje", 1, "cjsg/turmas_recursais_pje_page_01.html")
 
     _tjmg().cjsg("dano moral", 1, base="turmas_recursais_pje", data_publicacao_inicio="01/12/2023",
-                 data_publicacao_fim="31/12/2023", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+                 data_publicacao_fim="31/12/2023")
 
     assert (_busca()["dataInicial"], _busca()["dataFinal"]) == ("01/12/2023", "01/01/2024")
 
@@ -252,7 +245,7 @@ def test_captcha_que_expira_no_meio_e_validado_de_novo():
     add_pagina("sentencas", 2, "", status=401)
     add_pagina("sentencas", 2, "cjpg/sentencas_page_02.html")
 
-    assert len(_tjmg().cjpg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)) == 17
+    assert len(_tjmg().cjpg("dano moral")) == 17
     assert sum("isCaptchaValid" in str(c.request.url) for c in responses.calls) == 2
 
 
@@ -261,10 +254,7 @@ def test_cjpg_manda_a_data_de_julgamento_como_a_de_publicacao():
     add_sessao()
     add_pagina("sentencas", 1, "cjpg/sentencas_page_01.html")
 
-    _tjmg().cjpg(
-        "dano moral", 1, data_julgamento_inicio="2023-03-01", data_julgamento_fim="2023-06-30",
-        tamanho_pagina=TAMANHO_DOS_SAMPLES,
-    )
+    _tjmg().cjpg("dano moral", 1, data_julgamento_inicio="2023-03-01", data_julgamento_fim="2023-06-30")
 
     assert (_busca()["dataInicial"], _busca()["dataFinal"]) == ("01/03/2023", "30/06/2023")
 
@@ -275,7 +265,7 @@ def test_recusa_do_formulario_levanta_com_a_mensagem_do_portal():
     add_pagina("monocraticas", 1, "cjsg/sem_palavras.html")
 
     with pytest.raises(BuscaRecusadaError, match="Informe o"):
-        _tjmg().cjsg("a", 1, base="monocraticas", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        _tjmg().cjsg("a", 1, base="monocraticas")
 
 
 @responses.activate
@@ -286,7 +276,7 @@ def test_falha_de_rede_na_segunda_pagina_guarda_a_primeira():
         responses.add(responses.GET, f"{BASE}/sentenca.do", body=requests.ConnectionError("reset"))
 
     with pytest.raises(ColetaParcialError) as erro:
-        _tjmg().cjpg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        _tjmg().cjpg("dano moral")
 
     assert len(erro.value.resultado) == 10
 
@@ -299,10 +289,7 @@ def test_nome_de_juiz_com_dois_codigos_levanta_com_os_dois_antes_do_captcha():
     _add_formulario()
 
     with pytest.raises(ValueError, match=r"ABILIO LEITE BARBOSA FILHO \(20887596\)") as erro:
-        _tjmg().cjsg(
-            "dano moral", 1, base="turmas_recursais", relator="abilio leite barbosa filho",
-            tamanho_pagina=TAMANHO_DOS_SAMPLES,
-        )
+        _tjmg().cjsg("dano moral", 1, base="turmas_recursais", relator="abilio leite barbosa filho")
 
     assert "ABILIO LEITE BARBOSA FILHO (2887596)" in str(erro.value)
     assert not [c for c in responses.calls if "captcha.svl" in str(c.request.url)]
@@ -316,7 +303,7 @@ def test_relator_e_comarca_viram_os_codigos_do_formulario():
     responses.add(responses.GET, FORMULARIO, body=load_sample_bytes("tjmg", TURMA_1))
 
     _tjmg().cjsg("dano moral", 1, base="turmas_recursais", comarca="uberlandia",
-                 relator="ABILIO LEITE BARBOSA FILHO (2887596)", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+                 relator="ABILIO LEITE BARBOSA FILHO (2887596)")
 
     assert (_busca()["codigoComarca"], _busca()["codigoCompostoRelator"]) == ("702", "2887596")
 
@@ -330,9 +317,7 @@ def test_orgao_sai_da_lista_da_comarca():
     responses.add(responses.POST, VARAS, body=load_sample_bytes("tjmg", "cjpg/dwr_varas.txt"))
     responses.add(responses.GET, f"{BASE}/sentenca.do", body=load_sample_bytes("tjmg", "cjpg/sentencas_page_01.html"))
 
-    _tjmg().cjpg(
-        "dano moral", 1, comarca="Uberlândia", orgao_julgador="1ª vara cível", tamanho_pagina=TAMANHO_DOS_SAMPLES
-    )
+    _tjmg().cjpg("dano moral", 1, comarca="Uberlândia", orgao_julgador="1ª vara cível")
 
     assert _busca()["codigoOrgaoJulgador"].startswith("702-")
     [varas] = [c.request for c in responses.calls if c.request.url == VARAS]
@@ -348,7 +333,7 @@ def test_parcial_da_pasta_sai_sem_o_documento_repetido(tmp_path):
         add_pagina("turmas_recursais", 3, TURMA_FIM, status=503)
 
     with pytest.raises(ColetaParcialError) as erro:
-        _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=tmp_path / "p", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        _tjmg().cjsg("dano moral", base="turmas_recursais", retomada=tmp_path / "p")
 
     assert len(erro.value.resultado) == 2
 
@@ -370,9 +355,7 @@ def test_lista_de_orgaos_vazia_e_falha_do_portal():
     responses.add(responses.POST, VARAS, body=b"dwr.engine._remoteHandleException('0','0',{});")
 
     with pytest.raises(PaginaInesperadaError, match="lista de órgãos"):
-        _tjmg().cjpg(
-            "dano moral", 1, comarca="Uberlândia", orgao_julgador="1ª vara cível", tamanho_pagina=TAMANHO_DOS_SAMPLES
-        )
+        _tjmg().cjpg("dano moral", 1, comarca="Uberlândia", orgao_julgador="1ª vara cível")
 
 
 @responses.activate
@@ -380,7 +363,7 @@ def test_formulario_sem_a_lista_de_relatores_levanta():
     responses.add(responses.GET, f"{BASE}/decisao.do", body=b"<html>em manuten\xe7\xe3o</html>")
 
     with pytest.raises(PaginaInesperadaError, match="sem a lista de relator"):
-        _tjmg().cjsg("dano moral", 1, base="monocraticas", relator="Fulano", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        _tjmg().cjsg("dano moral", 1, base="monocraticas", relator="Fulano")
 
 
 @responses.activate
@@ -389,7 +372,7 @@ def test_pagina_no_lugar_da_imagem_do_captcha_levanta():
     responses.add(responses.GET, f"{BASE}/captcha.svl", body=b"\r\n<html>em manuten\xe7\xe3o</html>")
 
     with pytest.raises(PaginaInesperadaError, match="não é a imagem do captcha"):
-        _tjmg().cjsg("dano moral", 1, base="monocraticas", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        _tjmg().cjsg("dano moral", 1, base="monocraticas")
 
 
 # --- entrada
@@ -420,9 +403,7 @@ def test_filtro_que_a_base_nao_tem_e_recusado(filtros, mensagem):
 
 @pytest.mark.parametrize("order_by", [2, "2"])
 def test_valor_padrao_dos_filtros_dos_acordaos_passa_nas_outras_bases(order_by):
-    assert InputCJSGTJMG(
-        pesquisa="x", base="monocraticas", order_by=order_by, pesquisar_por="ementa", tamanho_pagina=TAMANHO_DOS_SAMPLES
-    )
+    assert InputCJSGTJMG(pesquisa="x", base="monocraticas", order_by=order_by, pesquisar_por="ementa")
 
 
 @pytest.mark.parametrize("base", ["monocraticas", "vice_presidencia", "turmas_recursais", "turmas_recursais_pje"])

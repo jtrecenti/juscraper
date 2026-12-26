@@ -8,8 +8,6 @@ páginas do ``www4`` vêm de ``add_cposg``.
 """
 from __future__ import annotations
 
-from typing import Final
-
 import pytest
 import requests
 import responses
@@ -45,9 +43,6 @@ FALHAS_DE_REDE = [
     pytest.param(requests.ReadTimeout("read timeout=60"), id="read-timeout"),
 ]
 """Falhas de rede observadas no TJMG (#440), que os perfis HTTP retentam."""
-
-#: Os samples têm 10 decisões por página, e não as 50 do padrão.
-TAMANHO_DOS_SAMPLES: Final = 10
 
 
 def add_form() -> None:
