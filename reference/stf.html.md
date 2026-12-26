@@ -27,7 +27,10 @@ Cria o raspador.
 
 #### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
 
-Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.
+Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas.
+
+Cada chamada traz uma das duas bases. Para saber quantos documentos há em
+cada uma, use [`contar_decisoes()`](#juscraper.courts.stf.client.STFScraper.contar_decisoes).
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termos na sintaxe do portal: `$` como curinga
@@ -89,20 +92,63 @@ se a contagem mudou, recomeça na página 1 com `UserWarning`.
 ```pycon
 >>> import juscraper as jus
 >>> stf = jus.scraper("stf")
->>> df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=1,
-...                          data_publicacao_fim="20/08/2023")
->>> acordaos = stf.listar_decisoes("pejotização", base="acordaos", paginas=1,
-...                                tamanho_pagina=50)
+>>> acordaos = stf.listar_decisoes("pejotização", paginas=1, tamanho_pagina=50)
+>>> monocraticas = stf.listar_decisoes("pejotização", base="decisoes", classe="Rcl",
+...                                    paginas=1, data_publicacao_fim="20/08/2023")
 ```
 
 #### contar_decisoes(pesquisa=None, \*\*kwargs)
 
-Conta os resultados de uma busca e devolve as facetas do portal, numa requisição só.
+Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termos na sintaxe do portal, como em [`listar_decisoes()`](#juscraper.courts.stf.client.STFScraper.listar_decisoes).
     `None` conta tudo o que os filtros selecionam.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcontardecisoesstf) de `InputContarDecisoesSTF`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `base`, porque a contagem traz
+        todas.
+  * **ValidationError** – Filtro inválido.
+  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Corpo da busca sem JSON (manutenção ou
+        proxy) depois das tentativas do perfil `cjsg`, ou JSON que não
+        é objeto.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Objeto JSON da busca sem `result` (corpo de
+        erro) ou sem a contagem de algum tipo.
+  * [**BuscaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – A API recusa a busca (403 com `detail`).
+  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Resposta parcial por timeout ou shards falhos.
+  * [**WafChallengeError**](excecoes.html.md#juscraper.core.exceptions.WafChallengeError) – O WAF desafia de novo logo depois da renovação do
+        cookie `aws-waf-token`, ou o cookie não pôde ser obtido.
+  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafia e o Playwright não está instalado.
+* **Retorna:**
+  *Quantos documentos há de cada tipo* –
+
+  `acordaos`, `decisoes` (as
+  : monocráticas), `sumulas` e `informativos`. Os dois primeiros
+    nomes são os valores de `base` em [`listar_decisoes()`](#juscraper.courts.stf.client.STFScraper.listar_decisoes), que
+    não lista súmulas nem informativos. As súmulas não têm classe, nem
+    os informativos, data de publicação: com esses filtros, saem `0`.
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int)]
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> n = stf.contar_decisoes("pejotização")
+>>> n["acordaos"], n["decisoes"]
+```
+
+#### listar_facetas(pesquisa=None, \*\*kwargs)
+
+Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.
+
+São os números que o portal mostra ao lado dos filtros.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termos na sintaxe do portal, como em [`listar_decisoes()`](#juscraper.courts.stf.client.STFScraper.listar_decisoes).
+    `None` conta tudo o que os filtros selecionam.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistarfacetasstf) de `InputListarFacetasSTF`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.
@@ -131,7 +177,8 @@ Conta os resultados de uma busca e devolve as facetas do portal, numa requisiç�
 ```pycon
 >>> import juscraper as jus
 >>> stf = jus.scraper("stf")
->>> df = stf.contar_decisoes("pejotização", base="acordaos")
+>>> facetas = stf.listar_facetas("pejotização")
+>>> facetas[facetas["faceta"] == "ministro_facet"]
 ```
 
 #### listar_pecas(processos, `*`, retomada=None)
@@ -288,7 +335,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.stf.schemas.InputListarDecisoesSTF
 
-Base: `PaginasMixin`, `RetomadaMixin`, `_InputFiltrosSTF`
+Base: `PaginasMixin`, `RetomadaMixin`, `_InputBaseSTF`
 
 Filtros de `STFScraper.listar_decisoes()`.
 
@@ -299,7 +346,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f80866f5940>
+  - **func** = <function \_reject_bool at 0x7f16f73e1940>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* incluir_inteiro_teor *: StrictBool* *= True*
@@ -325,7 +372,13 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 Base: `_InputFiltrosSTF`
 
-Filtros de `STFScraper.contar_decisoes()`: os da listagem, sem paginação nem `retomada`.
+Filtros de `STFScraper.contar_decisoes()`: os da listagem, sem `base`, paginação nem `retomada`.
+
+### *pydantic model* juscraper.courts.stf.schemas.InputListarFacetasSTF
+
+Base: `_InputBaseSTF`
+
+Filtros de `STFScraper.listar_facetas()`: os da listagem, sem paginação nem `retomada`.
 
 ### *pydantic model* juscraper.courts.stf.schemas.InputListarPecasSTF
 
@@ -337,7 +390,7 @@ Filtros de `STFScraper.listar_pecas()`.
 
 * **Constraints:**
   - **tipo_do_item** = str | int | None
-  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f8085934f40>)
+  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f16f66253a0>)
   - **id_solto** = True
 
 #### model_post_init(context, `/`)

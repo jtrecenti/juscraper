@@ -1,6 +1,6 @@
 # STF: Supremo Tribunal Federal
 
-O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,13 +14,14 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                  | O que faz                                                                                |
-|-------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`baixar_peca`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_peca)         | Baixa o PDF de uma peça dos autos, a de uma linha do `listar_pecas`.                     |
-| [`baixar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_pecas)       | Baixa o PDF de cada linha do `listar_pecas`; ver `baixar_peca`.                          |
-| [`contar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.contar_decisoes) | Conta os resultados de uma busca e devolve as facetas do portal, numa requisição só.     |
-| [`listar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes) | Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.               |
-| [`listar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_pecas)       | Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas. |
+| Método                                                                                                                  | O que faz                                                                                                |
+|-------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`baixar_peca`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_peca)         | Baixa o PDF de uma peça dos autos, a de uma linha do `listar_pecas`.                                     |
+| [`baixar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_pecas)       | Baixa o PDF de cada linha do `listar_pecas`; ver `baixar_peca`.                                          |
+| [`contar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.contar_decisoes) | Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.                   |
+| [`listar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes) | Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas. |
+| [`listar_facetas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_facetas)   | Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.  |
+| [`listar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_pecas)       | Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.                 |
 
 ## O site que o juscraper consulta
 
@@ -42,9 +43,9 @@ Visualizador de autos do STF: o método baixar_pecas baixa em PDF as peças esco
 
 ### `contar_decisoes`: Quantas decisões
 
-![Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantas decisões a busca encontra, sem baixar a lista](_static/prints/stf-listar_decisoes.jpg)
+![Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantos acórdãos e quantas monocráticas a busca encontra, sem baixar a lista](_static/prints/stf-listar_decisoes.jpg)
 ```rst
-Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantas decisões a busca encontra, sem baixar a lista. Captura de 2026-12-22. [Abrir o site](https://jurisprudencia.stf.jus.br/pages/search)
+Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantos acórdãos e quantas monocráticas a busca encontra, sem baixar a lista. Captura de 2026-12-22. [Abrir o site](https://jurisprudencia.stf.jus.br/pages/search)
 ```
 
 ### `listar_decisoes`: Decisões
@@ -52,6 +53,13 @@ Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantas de
 ![Pesquisa de jurisprudência do STF, que o método listar_decisoes faz por você, página a página](_static/prints/stf-listar_decisoes.jpg)
 ```rst
 Pesquisa de jurisprudência do STF, que o método listar_decisoes faz por você, página a página. Captura de 2026-12-22. [Abrir o site](https://jurisprudencia.stf.jus.br/pages/search)
+```
+
+### `listar_facetas`: Quantas por classe, ministro e UF
+
+![Pesquisa de jurisprudência do STF: o método listar_facetas devolve os números que o portal mostra ao lado dos filtros, por classe, ministro, UF e órgão](_static/prints/stf-listar_decisoes.jpg)
+```rst
+Pesquisa de jurisprudência do STF: o método listar_facetas devolve os números que o portal mostra ao lado dos filtros, por classe, ministro, UF e órgão. Captura de 2026-12-22. [Abrir o site](https://jurisprudencia.stf.jus.br/pages/search)
 ```
 
 ### `listar_pecas`: Lista de peças dos autos

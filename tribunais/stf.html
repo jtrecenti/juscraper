@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/stf.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Co..." />
-<meta name="description" content="O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Co..." />
+<meta property="og:description" content="O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e..." />
+<meta name="description" content="O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e..." />
 
 <link rel="alternate" type="text/markdown" href="stf.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="Coleta no STF e retomada" href="../stf.html"><link rel="prev" title="Tribunais e agregadores" href="../tribunais.html">
@@ -463,7 +463,7 @@
         <article role="main" id="furo-main-content">
           <section id="stf-supremo-tribunal-federal">
 <h1>STF: Supremo Tribunal Federal<a class="headerlink" href="#stf-supremo-tribunal-federal" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
@@ -490,9 +490,10 @@
   subgraph G_contagem[&quot;Contar resultados&quot;]
     direction LR
     M_contar_decisoes[&quot;&lt;b&gt;contar_decisoes&lt;/b&gt;&lt;br/&gt;Quantas decisões&quot;]
+    M_listar_facetas[&quot;&lt;b&gt;listar_facetas&lt;/b&gt;&lt;br/&gt;Quantas por classe, ministro e UF&quot;]
   end
   S --&gt; G_contagem
-  G_contagem --&gt; O_contagem[/&quot;Um número&quot;/]
+  G_contagem --&gt; O_contagem[/&quot;Contagens, sem a lista&quot;/]
   subgraph G_arquivo[&quot;Baixar arquivos&quot;]
     direction LR
     M_baixar_peca[&quot;&lt;b&gt;baixar_peca&lt;/b&gt;&lt;br/&gt;PDF de uma peça&quot;]
@@ -503,6 +504,7 @@
   click M_listar_decisoes &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_decisoes&quot; &quot;Abrir listar_decisoes na referência&quot;
   click M_listar_pecas &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_pecas&quot; &quot;Abrir listar_pecas na referência&quot;
   click M_contar_decisoes &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.contar_decisoes&quot; &quot;Abrir contar_decisoes na referência&quot;
+  click M_listar_facetas &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_facetas&quot; &quot;Abrir listar_facetas na referência&quot;
   click M_baixar_peca &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.baixar_peca&quot; &quot;Abrir baixar_peca na referência&quot;
   click M_baixar_pecas &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.baixar_pecas&quot; &quot;Abrir baixar_pecas na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
@@ -520,12 +522,15 @@
 <td><p>Baixa o PDF de cada linha do <code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>; ver <code class="docutils literal notranslate"><span class="pre">baixar_peca</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.contar_decisoes" title="juscraper.courts.stf.client.STFScraper.contar_decisoes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">contar_decisoes</span></code></a></p></td>
-<td><p>Conta os resultados de uma busca e devolve as facetas do portal, numa requisição só.</p></td>
+<td><p>Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_decisoes" title="juscraper.courts.stf.client.STFScraper.listar_decisoes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_decisoes</span></code></a></p></td>
-<td><p>Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.</p></td>
+<td><p>Lista os acórdãos da busca de jurisprudência do STF ou, com <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>, as decisões monocráticas.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_facetas" title="juscraper.courts.stf.client.STFScraper.listar_facetas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_facetas</span></code></a></p></td>
+<td><p>Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas</span></code></a></p></td>
 <td><p>Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.</p></td>
 </tr>
 </tbody>
@@ -558,10 +563,10 @@
 <section id="contar-decisoes-quantas-decisoes">
 <h3><code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code>: Quantas decisões<a class="headerlink" href="#contar-decisoes-quantas-decisoes" title="Link para este cabeçalho">¶</a></h3>
 <figure class="align-default" id="id3">
-<a class="reference internal image-reference" href="../_images/stf-listar_decisoes.jpg"><img alt="Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantas decisões a busca encontra, sem baixar a lista" src="../_images/stf-listar_decisoes.jpg" style="width: 100%;" />
+<a class="reference internal image-reference" href="../_images/stf-listar_decisoes.jpg"><img alt="Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantos acórdãos e quantas monocráticas a busca encontra, sem baixar a lista" src="../_images/stf-listar_decisoes.jpg" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantas decisões a busca encontra, sem baixar a lista. Captura de 2026-12-22. <a class="reference external" href="https://jurisprudencia.stf.jus.br/pages/search">Abrir o site</a></span><a class="headerlink" href="#id3" title="Link para esta imagem">¶</a></p>
+<p><span class="caption-text">Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantos acórdãos e quantas monocráticas a busca encontra, sem baixar a lista. Captura de 2026-12-22. <a class="reference external" href="https://jurisprudencia.stf.jus.br/pages/search">Abrir o site</a></span><a class="headerlink" href="#id3" title="Link para esta imagem">¶</a></p>
 </figcaption>
 </figure>
 </section>
@@ -575,13 +580,23 @@
 </figcaption>
 </figure>
 </section>
+<section id="listar-facetas-quantas-por-classe-ministro-e-uf">
+<h3><code class="docutils literal notranslate"><span class="pre">listar_facetas</span></code>: Quantas por classe, ministro e UF<a class="headerlink" href="#listar-facetas-quantas-por-classe-ministro-e-uf" title="Link para este cabeçalho">¶</a></h3>
+<figure class="align-default" id="id5">
+<a class="reference internal image-reference" href="../_images/stf-listar_decisoes.jpg"><img alt="Pesquisa de jurisprudência do STF: o método listar_facetas devolve os números que o portal mostra ao lado dos filtros, por classe, ministro, UF e órgão" src="../_images/stf-listar_decisoes.jpg" style="width: 100%;" />
+</a>
+<figcaption>
+<p><span class="caption-text">Pesquisa de jurisprudência do STF: o método listar_facetas devolve os números que o portal mostra ao lado dos filtros, por classe, ministro, UF e órgão. Captura de 2026-12-22. <a class="reference external" href="https://jurisprudencia.stf.jus.br/pages/search">Abrir o site</a></span><a class="headerlink" href="#id5" title="Link para esta imagem">¶</a></p>
+</figcaption>
+</figure>
+</section>
 <section id="listar-pecas-lista-de-pecas-dos-autos">
 <h3><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>: Lista de peças dos autos<a class="headerlink" href="#listar-pecas-lista-de-pecas-dos-autos" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id5">
+<figure class="align-default" id="id6">
 <a class="reference internal image-reference" href="../_images/stf-listar_pecas.jpg"><img alt="Visualizador de autos do STF, com a árvore de peças do processo que o método listar_pecas organiza numa tabela" src="../_images/stf-listar_pecas.jpg" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Visualizador de autos do STF, com a árvore de peças do processo que o método listar_pecas organiza numa tabela. Captura de 2026-12-23. <a class="reference external" href="https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694">Abrir o site</a></span><a class="headerlink" href="#id5" title="Link para esta imagem">¶</a></p>
+<p><span class="caption-text">Visualizador de autos do STF, com a árvore de peças do processo que o método listar_pecas organiza numa tabela. Captura de 2026-12-23. <a class="reference external" href="https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694">Abrir o site</a></span><a class="headerlink" href="#id6" title="Link para esta imagem">¶</a></p>
 </figcaption>
 </figure>
 </section>
@@ -664,6 +679,7 @@
 <li><a class="reference internal" href="#baixar-pecas-pdfs-das-pecas"><code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code>: PDFs das peças</a></li>
 <li><a class="reference internal" href="#contar-decisoes-quantas-decisoes"><code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code>: Quantas decisões</a></li>
 <li><a class="reference internal" href="#listar-decisoes-decisoes"><code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>: Decisões</a></li>
+<li><a class="reference internal" href="#listar-facetas-quantas-por-classe-ministro-e-uf"><code class="docutils literal notranslate"><span class="pre">listar_facetas</span></code>: Quantas por classe, ministro e UF</a></li>
 <li><a class="reference internal" href="#listar-pecas-lista-de-pecas-dos-autos"><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>: Lista de peças dos autos</a></li>
 </ul>
 </li>

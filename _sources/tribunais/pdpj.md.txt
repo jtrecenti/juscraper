@@ -36,7 +36,7 @@ flowchart LR
     M_contar["<b>contar</b><br/>Quantos processos"]
   end
   S --> G_contagem
-  G_contagem --> O_contagem[/"Um número"/]
+  G_contagem --> O_contagem[/"Contagens, sem a lista"/]
   subgraph G_arquivo["Baixar arquivos"]
     direction LR
     M_download_documents["<b>download_documents</b><br/>Documentos dos processos"]

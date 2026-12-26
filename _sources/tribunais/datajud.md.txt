@@ -26,7 +26,7 @@ flowchart LR
     M_contar_processos["<b>contar_processos</b><br/>Quantos processos"]
   end
   S --> G_contagem
-  G_contagem --> O_contagem[/"Um número"/]
+  G_contagem --> O_contagem[/"Contagens, sem a lista"/]
   click M_listar_processos "../reference/datajud.html#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos" "Abrir listar_processos na referência"
   click M_contar_processos "../reference/datajud.html#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos" "Abrir contar_processos na referência"
 ```

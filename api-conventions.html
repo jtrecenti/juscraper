@@ -576,7 +576,7 @@ e as sentenças:</p>
 </div>
 <p>Todo raspador que deixa escolher o campo usa <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code>: o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do STM,
 do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
-<code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>/<code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code> do STF.</p>
+<code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>/<code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code>/<code class="docutils literal notranslate"><span class="pre">listar_facetas</span></code> do STF.</p>
 <ul class="simple">
 <li><p>O STM aceita também <code class="docutils literal notranslate"><span class="pre">&quot;numero&quot;</span></code> (o número do processo), que só o portal
 dele oferece.</p></li>
@@ -1918,6 +1918,27 @@ abaixo). Um valor antigo passado a <code class="docutils literal notranslate"><s
 <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">buscar_em</span><span class="o">=</span><span class="s2">"inteiro_teor"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 </pre></div>
 </div>
+</section>
+<section id="stf-acordaos-por-padrao-e-a-contagem-separada-por-tipo-depois-da-0-7-0">
+<h3>STF: acórdãos por padrão, e a contagem separada por tipo (depois da 0.7.0)<a class="headerlink" href="#stf-acordaos-por-padrao-e-a-contagem-separada-por-tipo-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> sem <code class="docutils literal notranslate"><span class="pre">base</span></code> traz os acórdãos, e não mais as monocráticas.
+<code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code> devolve um dicionário com a contagem de cada tipo e não
+recebe mais <code class="docutils literal notranslate"><span class="pre">base</span></code>. A tabela com o total e as facetas, que era o retorno dele,
+vem de <code class="docutils literal notranslate"><span class="pre">listar_facetas</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
+<span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>       <span class="c1"># monocráticas</span>
+<span class="n">facetas</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">contar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">)</span>        <span class="c1"># tabela, só das monocráticas</span>
+
+<span class="c1"># Depois</span>
+<span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"decisoes"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">facetas</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_facetas</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"decisoes"</span><span class="p">)</span>
+<span class="n">stf</span><span class="o">.</span><span class="n">contar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">)</span>
+<span class="c1"># {'acordaos': 441, 'decisoes': 3491, 'sumulas': 0, 'informativos': 0}</span>
+</pre></div>
+</div>
+<p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> começada sem <code class="docutils literal notranslate"><span class="pre">base</span></code> até a 0.7.0 guarda monocráticas. A
+mesma chamada agora pede acórdãos e é recusada com <code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code>, em vez
+de juntar as duas bases. Para continuá-la, passe <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>.</p>
 </section>
 <section id="filtros-por-nome-em-cjsg-e-cjsg-download">
 <h3>Filtros por nome em <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code><a class="headerlink" href="#filtros-por-nome-em-cjsg-e-cjsg-download" title="Link para este cabeçalho">¶</a></h3>
@@ -3680,8 +3701,9 @@ também <code class="docutils literal notranslate"><span class="pre">ementa</spa
 <section id="stf-listar-decisoes">
 <h3>STF <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code><a class="headerlink" href="#stf-listar-decisoes" title="Link para este cabeçalho">¶</a></h3>
 <ul class="simple">
-<li><p><strong>O texto dos acórdãos vem por padrão.</strong> Com <code class="docutils literal notranslate"><span class="pre">base=&quot;acordaos&quot;</span></code>, a coluna
-<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro. <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=False</span></code> o deixa de
+<li><p><strong>O padrão são os acórdãos.</strong> As monocráticas vêm com <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>.
+<code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code> conta as duas bases num pedido só.</p></li>
+<li><p><strong>O texto dos acórdãos vem por padrão.</strong> A coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro. <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=False</span></code> o deixa de
 fora, com os mesmos pedidos e respostas cerca de seis vezes menores. Quase
 todos os julgados até 2011 vêm sem ele, com <code class="docutils literal notranslate"><span class="pre">None</span></code>. O das monocráticas já vem
 em <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code>, e com <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code> o parâmetro não muda nada (ver a
@@ -3999,6 +4021,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#mudanca-no-padrao-de-paginacao">Mudança no padrão de paginação</a></li>
 <li><a class="reference internal" href="#trf1-e-trf3-passam-de-htmls-para-brutos-em-cpopg-parse">TRF1 e TRF3 passam de <code class="docutils literal notranslate"><span class="pre">htmls</span></code> para <code class="docutils literal notranslate"><span class="pre">brutos</span></code> em <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code></a></li>
 <li><a class="reference internal" href="#de-campo-query-scope-e-inteiro-teor-para-buscar-em">De <code class="docutils literal notranslate"><span class="pre">campo</span></code>, <code class="docutils literal notranslate"><span class="pre">query_scope</span></code> e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> para <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code></a></li>
+<li><a class="reference internal" href="#stf-acordaos-por-padrao-e-a-contagem-separada-por-tipo-depois-da-0-7-0">STF: acórdãos por padrão, e a contagem separada por tipo (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#filtros-por-nome-em-cjsg-e-cjsg-download">Filtros por nome em <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code></a></li>
 <li><a class="reference internal" href="#filtros-booleanos-so-por-nome">Filtros booleanos só por nome</a></li>
 <li><a class="reference internal" href="#esaj-cjsg-esaj-cjpg-e-trf6-cpopg-de-relatora-magistrado-para-relator">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, eSAJ <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e TRF6 <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>: de <code class="docutils literal notranslate"><span class="pre">relatora</span></code>/<code class="docutils literal notranslate"><span class="pre">magistrado</span></code> para <code class="docutils literal notranslate"><span class="pre">relator</span></code></a></li>

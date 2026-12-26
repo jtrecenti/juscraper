@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/stf.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="STFScraper.listar_decisoes devolve um DataFrame do pandas (uma tabela) com uma linha por documento. O método mantém as colunas que vêm da fonte e converte data_julgamento e data_publicacao em datas..." />
-<meta name="description" content="STFScraper.listar_decisoes devolve um DataFrame do pandas (uma tabela) com uma linha por documento. O método mantém as colunas que vêm da fonte e converte data_julgamento e data_publicacao em datas..." />
+<meta property="og:description" content="STFScraper.listar_decisoes devolve um DataFrame do pandas (uma tabela) com uma linha por documento. O padrão são os acórdãos; base=&quot;decisoes&quot; traz as decisões monocráticas. O método manté..." />
+<meta name="description" content="STFScraper.listar_decisoes devolve um DataFrame do pandas (uma tabela) com uma linha por documento. O padrão são os acórdãos; base=&quot;decisoes&quot; traz as decisões monocráticas. O método manté..." />
 
 <link rel="alternate" type="text/markdown" href="stf.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="TSE: Tribunal Superior Eleitoral" href="tribunais/tse.html"><link rel="prev" title="STF: Supremo Tribunal Federal" href="tribunais/stf.html">
@@ -464,10 +464,46 @@
           <section id="coleta-no-stf-e-retomada">
 <h1>Coleta no STF e retomada<a class="headerlink" href="#coleta-no-stf-e-retomada" title="Link para este cabeçalho">¶</a></h1>
 <p><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_decisoes</span></code> devolve um DataFrame do pandas (uma tabela) com
-uma linha por documento. O método mantém as colunas que vêm da fonte e converte
+uma linha por documento. O padrão são os acórdãos; <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code> traz as
+decisões monocráticas. O método mantém as colunas que vêm da fonte e converte
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> em datas. Com <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, ele coleta
 a busca inteira ou levanta uma exceção (um erro). Antes, ele emitia um aviso e
 devolvia só os 10.000 primeiros documentos; isso não acontece mais.</p>
+<section id="contar-antes-de-coletar">
+<h2>Contar antes de coletar<a class="headerlink" href="#contar-antes-de-coletar" title="Link para este cabeçalho">¶</a></h2>
+<p>O STF guarda acórdãos e monocráticas em bases separadas, e <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>
+traz uma por vez. <code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code> conta as duas num pedido só, sem baixar
+documentos:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+
+<span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="n">stf</span><span class="o">.</span><span class="n">contar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">)</span>
+<span class="c1"># {'acordaos': 441, 'decisoes': 3491, 'sumulas': 0, 'informativos': 0}  (26/12/2026)</span>
+
+<span class="n">acordaos</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">)</span>
+<span class="n">monocraticas</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"decisoes"</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Os nomes.</strong> <code class="docutils literal notranslate"><span class="pre">decisoes</span></code> é o nome que o STF dá às monocráticas. <code class="docutils literal notranslate"><span class="pre">acordaos</span></code> e
+<code class="docutils literal notranslate"><span class="pre">decisoes</span></code> são também os valores de <code class="docutils literal notranslate"><span class="pre">base</span></code>. As súmulas e os informativos só são
+contados: <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> não os traz. As súmulas não têm classe no índice, e os
+informativos não têm data de publicação: com esses filtros, a contagem deles sai <code class="docutils literal notranslate"><span class="pre">0</span></code>
+(conferido em 26/12/2026 com “aposentadoria”: 15 súmulas sem filtro, e nenhuma com
+<code class="docutils literal notranslate"><span class="pre">classe=&quot;RE&quot;</span></code>).</p></li>
+<li><p><strong>As duas numa tabela.</strong> Colete cada base e junte com
+<code class="docutils literal notranslate"><span class="pre">pd.concat([acordaos,</span> <span class="pre">monocraticas])</span></code>. A coluna <code class="docutils literal notranslate"><span class="pre">base</span></code> diz de onde veio cada
+linha. As colunas próprias de uma base ficam vazias na outra: <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> só há nos acórdãos, e <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code>, nas monocráticas.</p></li>
+<li><p><strong>Por classe, ministro, UF e órgão.</strong> <code class="docutils literal notranslate"><span class="pre">listar_facetas</span></code> devolve as contagens que
+o portal mostra ao lado dos filtros, de uma base por vez, numa tabela com
+<code class="docutils literal notranslate"><span class="pre">faceta</span></code>, <code class="docutils literal notranslate"><span class="pre">valor</span></code> e <code class="docutils literal notranslate"><span class="pre">n</span></code>:</p></li>
+</ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">facetas</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_facetas</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">)</span>
+<span class="n">facetas</span><span class="p">[</span><span class="n">facetas</span><span class="p">[</span><span class="s2">"faceta"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ministro_facet"</span><span class="p">]</span>
+</pre></div>
+</div>
+</section>
 <section id="coletar-e-retomar">
 <h2>Coletar e retomar<a class="headerlink" href="#coletar-e-retomar" title="Link para este cabeçalho">¶</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
@@ -476,6 +512,7 @@ devolvia só os 10.000 primeiros documentos; isso não acontece mais.</p>
 <span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
 <span class="n">pasta</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"stf-coleta"</span><span class="p">)</span>
 <span class="n">filtros</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"base"</span><span class="p">:</span> <span class="s2">"decisoes"</span><span class="p">,</span>
     <span class="s2">"classe"</span><span class="p">:</span> <span class="s2">"Rcl"</span><span class="p">,</span>
     <span class="s2">"data_publicacao_fim"</span><span class="p">:</span> <span class="s2">"2023-08-20"</span><span class="p">,</span>
     <span class="s2">"tamanho_pagina"</span><span class="p">:</span> <span class="mi">250</span><span class="p">,</span>
@@ -510,7 +547,8 @@ outra busca, quando o banco está corrompido, quando tem arquivos que não são 
 uma coleta retomável ou quando as janelas concluídas têm identificadores de
 documento repetidos. A recusa acontece antes de qualquer pedido e antes de
 obter o token do WAF (o filtro de acesso que protege o portal), e nada na pasta
-é apagado. Uma segunda execução na mesma pasta, ao mesmo tempo, levanta o mesmo
+é apagado. Até a 0.7.0, a busca sem <code class="docutils literal notranslate"><span class="pre">base</span></code> trazia as monocráticas: para continuar
+uma pasta daquelas, repita a chamada com <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>. Uma segunda execução na mesma pasta, ao mesmo tempo, levanta o mesmo
 erro.</p>
 <p>A pasta guarda dados dos documentos e informações sobre a busca, mas não
 guarda cabeçalhos dos pedidos, cookies nem tokens do WAF. Proteja esses
@@ -537,13 +575,13 @@ fonte de novo. Para observar a base de novo, use uma pasta nova.</p>
 </section>
 <section id="o-texto-inteiro-das-decisoes">
 <h2>O texto inteiro das decisões<a class="headerlink" href="#o-texto-inteiro-das-decisoes" title="Link para este cabeçalho">¶</a></h2>
-<p>Nas monocráticas (<code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>, o padrão), a coluna <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code> já traz
+<p>Nas monocráticas (<code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>), a coluna <code class="docutils literal notranslate"><span class="pre">decisao_texto</span></code> já traz
 a decisão inteira, até a assinatura, sem o cabeçalho com as partes, que saem em
 <code class="docutils literal notranslate"><span class="pre">partes_lista_texto</span></code>.</p>
-<p>Nos acórdãos (<code class="docutils literal notranslate"><span class="pre">base=&quot;acordaos&quot;</span></code>), a busca traz a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e a ata
+<p>Nos acórdãos (o padrão), a busca traz a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e a ata
 (<code class="docutils literal notranslate"><span class="pre">acordao_ata</span></code>). O texto inteiro, com a ementa, o relatório, os votos e o extrato
 de ata, vem na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"acordaos"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"stf-acordaos"</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"pejotização"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"stf-acordaos"</span><span class="p">)</span>
 </pre></div>
 </div>
 <ul class="simple">
@@ -726,6 +764,7 @@ cada um. <code class="docutils literal notranslate"><span class="pre">sleep_time
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Coleta no STF e retomada</a><ul>
+<li><a class="reference internal" href="#contar-antes-de-coletar">Contar antes de coletar</a></li>
 <li><a class="reference internal" href="#coletar-e-retomar">Coletar e retomar</a></li>
 <li><a class="reference internal" href="#o-texto-inteiro-das-decisoes">O texto inteiro das decisões</a></li>
 <li><a class="reference internal" href="#buscas-acima-do-limite-da-api">Buscas acima do limite da API</a></li>
