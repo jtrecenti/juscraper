@@ -36,6 +36,7 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     resolve_total_pages,
 )
+from .classes import com_classe_e_assunto
 from .processo import mensagem_do_esaj
 from .schemas import TipoDecisao
 
@@ -359,28 +360,6 @@ def _extract_detail(detail_row: HtmlElement, data: dict) -> None:
         data[key] = value
 
 
-_BARRA = " / "
-
-
-def _com_classe_e_assunto(data: dict) -> dict:
-    """A linha com ``classe`` e ``assunto`` logo depois de ``classe_assunto``, separados na barra se ela é uma só.
-
-    A classe e o assunto podem ter barra ("Apelação / Remessa Necessária"): com duas
-    ou mais, não há como saber onde a classe termina, e os dois ficam vazios. A
-    classe de rótulo próprio ("Classe:") não muda.
-    """
-    if data.get("classe_assunto") is None:
-        return data
-    partes = data["classe_assunto"].split(_BARRA)
-    separados = dict(zip(("classe", "assunto"), partes if len(partes) == 2 else (None, None), strict=True))
-    linha: dict = {}
-    for chave, valor in data.items():
-        linha[chave] = valor
-        if chave == "classe_assunto":
-            linha.update({k: v for k, v in separados.items() if k not in data})
-    return linha
-
-
 def _parse_result_row(result_row: HtmlElement) -> dict | None:
     cells = [c for c in result_row if c.tag == "td"]
     if len(cells) < 2:
@@ -399,7 +378,7 @@ def _parse_result_row(result_row: HtmlElement) -> dict | None:
     for detail_row in details_table.iter("tr"):
         if "ementaClass2" in (detail_row.get("class") or ""):
             _extract_detail(detail_row, data)
-    return _com_classe_e_assunto(data)
+    return data
 
 
 # Colunas da busca sem resultado, as mesmas que a página com resultados traz
@@ -444,7 +423,9 @@ def _tabela_das_paginas(paginas: list[list[dict]]) -> pd.DataFrame:
     """A tabela das linhas de todas as ``paginas``, montada uma vez; com :data:`_COLUNAS_CJSG` sem nenhuma linha."""
     linhas = [linha for pagina in paginas for linha in pagina]
     colunas = list(dict.fromkeys(coluna for pagina in paginas for coluna in _colunas_da_pagina(pagina)))
-    return tabela_de_decisoes(linhas, _COLUNAS_CJSG, ["data_julgamento", "data_publicacao"], colunas)
+    return com_classe_e_assunto(
+        tabela_de_decisoes(linhas, _COLUNAS_CJSG, ["data_julgamento", "data_publicacao"], colunas)
+    )
 
 
 def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
