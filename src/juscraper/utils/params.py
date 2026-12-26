@@ -29,7 +29,7 @@ from ..common.datas import (
     ler_limite,
     validate_intervalo_datas,
 )
-from ..common.identidade import CAMPOS_RENOMEADOS
+from ..common.identidade import CAMPOS_RENOMEADOS, CORES_SEM_RENOMEAR
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from .janelas import juntar_janelas
 from .pagination import fins_abertos_da_pasta
@@ -98,7 +98,8 @@ def normalize_datas(**kwargs: Any) -> dict[str, Any]:
 def trocar_datas_renomeadas(kwargs: dict[str, Any], tribunal: str, metodo: str, motivo: str) -> None:
     """Passa a data de nome antigo (:data:`~juscraper.common.identidade.CAMPOS_RENOMEADOS`) ao nome novo, com aviso.
 
-    Para o filtro que nunca foi o da data do nome antigo. O nome antigo fica fora do schema, e sai na 0.9.0.
+    Para o filtro que nunca foi o da data do nome antigo. O nome antigo sai na 0.9.0, e fica como veio nos ``core`` em
+    que é o certo (:data:`~juscraper.common.identidade.CORES_SEM_RENOMEAR`).
 
     Args:
         kwargs: Os filtros da chamada, alterados no lugar.
@@ -109,6 +110,8 @@ def trocar_datas_renomeadas(kwargs: dict[str, Any], tribunal: str, metodo: str, 
     Raises:
         ValueError: Os dois nomes na mesma chamada.
     """
+    if kwargs.get("core") in CORES_SEM_RENOMEAR.get((tribunal, metodo), ()):
+        return
     nomes = CAMPOS_RENOMEADOS[tribunal, metodo]
     antigas = [nome for nome in nomes if kwargs.get(nome) is not None]
     if not antigas:
@@ -255,7 +258,8 @@ def raise_on_extra_kwargs(
     parts = []
     for err in erros:
         name = str(err["loc"][-1])
-        close = difflib.get_close_matches(name, valid_fields, n=1, cutoff=0.7)
+        # Uma data de busca não é erro de digitação de outra: quem pede a publicação não quer a juntada.
+        close = [] if name in DATE_CANONICAL else difflib.get_close_matches(name, valid_fields, n=1, cutoff=0.7)
         if close:
             parts.append(f"'{name}' (você quis dizer '{close[0]}'?)")
         elif name == "diretorio" and "retomada" in valid_fields:

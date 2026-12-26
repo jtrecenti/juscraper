@@ -395,7 +395,8 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
             página tem tamanho diferente em cada portal.
         data_julgamento_inicio: Início do período de julgamento. O TJBA, o
-            TJGO, o TJMT, o TJPI e o TJRJ não têm o filtro.
+            TJES, o TJGO, o TJMT, o TJPI e o TJRJ não têm o filtro (o TJES só o
+            tem nas bases antigas, pelo ``cjsg`` dele).
         data_julgamento_fim: Fim do período de julgamento.
         data_publicacao_inicio: Início do período de publicação; o TJSP e
             outros não têm o filtro.

@@ -116,6 +116,10 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJSP", "cjpg_eproc"): _FILTROS_DO_EPROC_1G,
     ("TJSP", "cjsg"): _FILTROS_DO_EPROC_2G,
     ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
+    # No TJES, cada core tem uma das duas datas, e a pasta de antes só trazia uma (:data:`CAMPOS_RENOMEADOS`).
+    ("TJES", "cjsg"): dict.fromkeys(
+        ("data_julgamento_inicio", "data_julgamento_fim", "data_juntada_inicio", "data_juntada_fim")
+    ),
     # O ``diretorio`` dos PDFs das monocráticas do TJRR, que entrou depois da 0.7.0.
     ("TJRR", "cjsg"): {"diretorio": None},
     # O texto das decisões do TJPR e a busca nele, que entraram depois da 0.7.0: só se procurava na ementa.
@@ -178,11 +182,20 @@ CAMPOS_RENOMEADOS: Mapping[tuple[str, str], Mapping[str, str]] = {
         }
         for tribunal in ("TJSP", "TJMS")
     },
-    # O do cjpg do TJES, que sempre foi o da juntada.
-    ("TJES", "cjpg"): {
-        "data_julgamento_inicio": "data_juntada_inicio",
-        "data_julgamento_fim": "data_juntada_fim",
+    # O do TJES nos cores do PJe, que sempre foi o da juntada.
+    **{
+        ("TJES", metodo): {
+            "data_julgamento_inicio": "data_juntada_inicio",
+            "data_julgamento_fim": "data_juntada_fim",
+        }
+        for metodo in ("cjsg", "cjpg")
     },
+}
+
+#: ``(tribunal, método)`` -> os ``core`` em que o nome antigo de :data:`CAMPOS_RENOMEADOS` continua sendo o certo.
+CORES_SEM_RENOMEAR: Mapping[tuple[str, str], tuple[str, ...]] = {
+    # As bases antigas do TJES filtram a data do julgamento.
+    ("TJES", "cjsg"): ("legado", "turma_recursal_legado"),
 }
 
 
@@ -191,8 +204,10 @@ def renomear_campos(gravada: Mapping[str, Any], campos: Mapping[str, Any]) -> di
 
     A pasta que já traz o nome novo fica como está: no TJSP, o nome antigo continua no filtro do eproc.
     """
-    nomes = CAMPOS_RENOMEADOS.get((gravada.get("tribunal", ""), gravada.get("metodo", "")), {})
-    if any(novo in campos for novo in nomes.values()):
+    chave = (gravada.get("tribunal", ""), gravada.get("metodo", ""))
+    nomes = CAMPOS_RENOMEADOS.get(chave, {})
+    core = (gravada.get("busca") or {}).get("core")
+    if core in CORES_SEM_RENOMEAR.get(chave, ()) or any(novo in campos for novo in nomes.values()):
         return dict(campos)
     return {nomes.get(campo, campo): valor for campo, valor in campos.items()}
 
