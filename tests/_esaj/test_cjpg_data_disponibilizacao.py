@@ -85,18 +85,10 @@ def test_varios_tribunais_levam_o_periodo_a_disponibilizacao_sem_aviso(tribunal)
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)
-        df = jus.cjpg([tribunal], "dano moral", **ANTIGO)
+        df = jus.cjpg([tribunal], "dano moral", data_inicio=MARCO["inicio"], data_fim=MARCO["fim"])
 
     assert len(df) == 2
     assert _datas_enviadas() == [("01/03/2024", "31/03/2024")]
-
-
-@responses.activate
-def test_recusa_em_varios_tribunais_cita_o_filtro_que_a_chamada_recebeu():
-    with pytest.raises(ValueError, match=r"'data_julgamento_inicio'.*posterior") as erro:
-        jus.cjpg(["tjms"], "x", data_julgamento_inicio="02/01/2025", data_julgamento_fim="01/01/2025")
-    assert "data_disponibilizacao" not in str(erro.value)
-    assert not responses.calls
 
 
 @pytest.mark.parametrize("datas", [{}, NOVO], ids=["sem-data", "com-data"])

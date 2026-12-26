@@ -428,8 +428,7 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 sentença; o acento não faz diferença.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJPGTJMG) de :class:`InputCJPGTJMG`.
-                O portal só filtra a data de publicação: ``data_julgamento_*``
-                vale como ``data_publicacao_*``, e as duas juntas são recusadas.
+                O portal só filtra a data de publicação, ``data_publicacao_*``.
 
         O captcha é o do :meth:`cjsg`. ``comarca``, ``orgao_julgador`` e
         ``relator`` seguem a regra dos

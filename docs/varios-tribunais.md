@@ -168,12 +168,12 @@ O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o
 df = jus.cjpg(
     ["tjsp", "tjes", "tjto"],
     "dano moral",
-    data_julgamento_inicio="01/01/2025",
-    data_julgamento_fim="31/01/2025",
+    data_inicio="01/01/2025",
+    data_fim="31/01/2025",
 )
 ```
 
-Aceita `pesquisa`, `paginas`, `data_julgamento_inicio`, `data_julgamento_fim` e `retomada`. Só o `cjpg` do TJMG tem filtro de data de publicação, e por isso ele não está aqui. Os filtros próprios de cada portal (`classe`, `vara` e `assunto` com os ids do eSAJ, `comarca` no TJES e no TJMG, `tipo_documento` no TJTO, `fonte="eproc"` no TJSP) ficam no `cjpg` de cada tribunal, cuja tabela se junta às outras com `pd.concat`.
+Aceita `pesquisa`, `paginas`, `data_inicio`, `data_fim` e `retomada`. O período tem nome neutro porque cada portal filtra uma data diferente (ver a tabela abaixo). Os filtros próprios de cada portal (`classe`, `vara` e `assunto` com os ids do eSAJ, `comarca` no TJES e no TJMG, `tipo_documento` no TJTO, `fonte="eproc"` no TJSP) ficam no `cjpg` de cada tribunal, cuja tabela se junta às outras com `pd.concat`.
 
 Abrem a tabela, nesta ordem:
 
@@ -189,14 +189,14 @@ Abrem a tabela, nesta ordem:
 | `comarca` | A comarca, no eSAJ e no TJES |
 | `inteiro_teor` | A sentença inteira, do cabeçalho à assinatura; vazia no TJMG |
 
-Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em `data_disponibilizacao`, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em `dt_juntada`. Nos dois, `data_julgamento` fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. O TJMG só dá a da publicação, em `data_publicacao`. Pelo mesmo motivo, o filtro `data_julgamento_*` vale para datas diferentes em cada portal:
+Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em `data_disponibilizacao`, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em `dt_juntada`. Nos dois, `data_julgamento` fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. O TJMG só dá a da publicação, em `data_publicacao`. Pelo mesmo motivo, `data_inicio` e `data_fim` valem para datas diferentes em cada portal:
 
-| Tribunal | O que a busca traz por padrão | Decisões por página | A que data `data_julgamento_*` se aplica |
+| Tribunal | O que a busca traz por padrão | Decisões por página | A que data `data_inicio` e `data_fim` se aplicam |
 | --- | --- | --- | --- |
 | TJSP | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP | 10 | À disponibilização, o `data_disponibilizacao_*` do `cjpg` dele |
 | TJMS | Sentenças do eSAJ | 10 | À disponibilização, o `data_disponibilizacao_*` do `cjpg` dele |
 | TJES | Decisões do PJe de 1º grau (core `pje1g`) | 250 | À juntada (`dt_juntada`) |
-| TJMG | Sentenças, quase só antigas (71.112 de "dano moral" publicadas em 2016 e 3 em 2025), sem o texto | 50 | À data da publicação |
+| TJMG | Sentenças, quase só antigas (71.112 de "dano moral" publicadas em 2016 e 3 em 2025), sem o texto | 50 | À publicação, o `data_publicacao_*` do `cjpg` dele |
 | TJTO | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO | 100 | À data do julgamento |
 
 O portal do TJTO guarda as turmas recursais junto do 1º grau. O `cjpg` tira da tabela as poucas decisões delas que vêm com as sentenças, e por isso uma página pode ter menos de 100 linhas; elas saem no `cjsg` do TJTO, com `segundo_grau=False`.
