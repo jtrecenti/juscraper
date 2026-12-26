@@ -98,17 +98,12 @@ class PaginasMixin(BaseModel):
             if paginas <= 0:
                 raise ValueError("'paginas' deve ser um inteiro positivo.")
             return paginas
-        if isinstance(paginas, range):
-            if not paginas:
-                raise ValueError("'paginas' não pode ser uma seleção vazia.")
-            if paginas.step <= 0:
-                raise ValueError("'paginas' não aceita range descendente.")
-            if paginas.start <= 0:
-                raise ValueError("'paginas' aceita somente páginas 1-based positivas.")
-            return paginas
         if not paginas:
             raise ValueError("'paginas' não pode ser uma seleção vazia.")
-        if any(pagina <= 0 for pagina in paginas):
+        if isinstance(paginas, range) and paginas.step <= 0:
+            raise ValueError("'paginas' não aceita range descendente.")
+        menor = paginas.start if isinstance(paginas, range) else min(paginas)
+        if menor <= 0:
             raise ValueError("'paginas' aceita somente páginas 1-based positivas.")
         return paginas
 

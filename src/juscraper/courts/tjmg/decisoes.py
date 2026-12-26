@@ -105,14 +105,14 @@ class Consulta:
 
     @classmethod
     def do_cjpg(cls, inp: InputCJPGTJMG) -> Consulta:
-        """A busca de sentenças; o par de datas informado, de qualquer nome, filtra a publicação."""
+        """A busca de sentenças."""
         return cls(
             base=SENTENCAS,
             pesquisa=inp.pesquisa,
             modo_busca=inp.modo_busca,
             tamanho_pagina=inp.tamanho_pagina,
-            inicio=inp.data_publicacao_inicio or inp.data_julgamento_inicio,
-            fim=inp.data_publicacao_fim or inp.data_julgamento_fim,
+            inicio=inp.data_publicacao_inicio,
+            fim=inp.data_publicacao_fim,
             relator=inp.relator,
             comarca=inp.comarca,
             orgao_julgador=inp.orgao_julgador,
