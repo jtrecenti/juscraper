@@ -112,16 +112,15 @@ def test_restricoes_publicadas_sao_os_limites_do_campo():
     for par in schemas_mapeados():
         da_sigla = esperadas.setdefault(par.sigla, {})
         for nome, campo in par.schema.model_fields.items():
-            restricoes = [f"{k} = {getattr(m, k)}" for m in campo.metadata for k in limites if hasattr(m, k)]
-            if restricoes:
-                da_sigla[par.schema.__name__, nome] = sorted(restricoes)
+            pares = [(k, getattr(m, k, None)) for m in campo.metadata for k in limites]
+            if restricoes := sorted(f"{k} = {valor}" for k, valor in pares if valor is not None):
+                da_sigla[par.schema.__name__, nome] = restricoes
     assert any(esperadas.values()), "nenhum schema com limite: o teste não confere nada"
     for sigla, da_sigla in esperadas.items():
         pagina = BeautifulSoup((SITE / "reference" / f"{sigla}.html").read_text(encoding="utf-8"), "html.parser")
         publicadas = {}
         for entrada in pagina.select("dl.pydantic_field"):
-            itens = entrada.select('dl.field-list > dt:-soup-contains("Constraints") + dd li')
-            if itens:
+            if itens := entrada.select('dl.field-list > dt:-soup-contains("Constraints") + dd li'):
                 _, schema, nome = str(entrada.select("dt")[0]["id"]).rsplit(".", 2)
                 publicadas[schema, nome] = sorted(item.get_text().strip() for item in itens)
         assert publicadas == da_sigla, sigla
