@@ -664,10 +664,16 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 processo gravado; ``.resultado`` traz a tabela da pasta.
 
         Returns:
-            Uma linha por processo pedido, e só por ele, com o número em
-                ``processo`` (``None`` na célula vazia) e o pedido em ``id_cnj``
-                (o mesmo, salvo no incidente cujo cabeçalho não traz o
-                número), os dados do processo
+            Uma linha por processo que a busca de cada número lista: a
+                apelação e cada incidente dela (embargos de declaração,
+                agravo interno) saem em linhas próprias, com o mesmo
+                ``id_cnj``, o número pedido. ``cd_processo``, o código do
+                processo no eSAJ, distingue as linhas; antes de um ``merge``
+                pelo número, escolha a linha de cada um, pela ``classe``, por
+                exemplo. Todo número pedido aparece, e só ele. ``processo`` é
+                o número da página (``None`` na célula vazia), igual ao
+                pedido salvo no incidente cujo cabeçalho não o traz e no
+                recurso de número próprio. Vêm ainda os dados do processo
                 (``data`` em ``date`` nas listas ``movimentacoes`` e
                 ``decisoes``) e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
@@ -777,9 +783,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
-            Uma linha por processo, com ``processo``, ``id_cnj`` (o número da
-                pasta do arquivo, ``None`` no arquivo fora dela), os dados do
-                processo e ``motivo_falha``.
+            Uma linha por arquivo, com ``processo``, ``id_cnj`` (o número da
+                pasta do arquivo, ``None`` no arquivo fora dela),
+                ``cd_processo`` (o código do nome do arquivo, ``None`` no
+                arquivo com outro nome e na pasta de ``retomada`` gravada
+                antes desta coluna), os dados do processo e
+                ``motivo_falha``.
 
         Raises:
             FileNotFoundError: Quando ``path`` não existe.
@@ -792,7 +801,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             lambda pasta: cposg_parse_manager(str(pasta)),
             tribunal=self.TRIBUNAL_NAME,
             metodo="cposg",
-        )
+        ).reindex(columns=tabela_vazia().columns)  # a pasta gravada antes de uma coluna existir a traz vazia
 
     # --- vinculos -------------------------------------------------------
 
