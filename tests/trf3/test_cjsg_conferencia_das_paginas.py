@@ -20,7 +20,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.trf3.cjsg_download import BASE_URL, INDEX_URL, PAGE_URL, SEARCH_URL
-from tests._helpers import AKAMAI_ACCESS_DENIED, load_sample_bytes
+from tests._helpers import AKAMAI_ACCESS_DENIED, load_sample_bytes, trocar, trocar_todas
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, TAMANHO_DOS_SAMPLES, add_page, add_search, corpo_busca, sample
 
 pytestmark = pytest.mark.usefixtures("pausas")
@@ -70,8 +70,8 @@ def test_outras_decisoes_dos_mesmos_processos_nao_sao_repeticao() -> None:
     pagina_2 = re.sub(
         r'(<span class="contagem">\s*)(\d+)/591\)',
         lambda m: f"{m.group(1)}{int(m.group(2)) + 10}/591)",
-        pagina_1,
-    ).replace("07/07/2026", "08/07/2026")
+        trocar_todas(pagina_1, "07/07/2026", "08/07/2026"),
+    )
     assert pagina_2 != pagina_1
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "results_normal_page_01.html")
     add_page(2, corpo=pagina_2.encode("utf-8"))
@@ -152,8 +152,7 @@ def _duas_paginas_com_uma_decisao_em_comum() -> None:
     da_2 = re.search(decisao, pagina_2, re.DOTALL)
     assert da_1 is not None
     assert da_2 is not None
-    repetida = da_1.group().replace("1/20)", "11/20)")
-    assert repetida != da_1.group()
+    repetida = trocar(da_1.group(), "1/20)", "11/20)")
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), pagina_1.encode("utf-8"))
     add_page(2, corpo=pagina_2.replace(da_2.group(), repetida).encode("utf-8"))
 

@@ -8,11 +8,10 @@ ementa e o inteiro teor de cada documento.
 """
 from __future__ import annotations
 
-import hashlib
 import logging
 import math
 import re
-from collections.abc import Iterator
+from collections.abc import Hashable, Iterator
 from contextlib import contextmanager
 from functools import partial
 
@@ -38,6 +37,7 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
+from ...utils.pagination.chaves import chave_canonica
 from ...utils.pagination.conferencia import ItensDaPagina
 from ...utils.pagination.laco import OpcoesDoLaco
 from .._pje_api.download import guarda_anti_bot
@@ -371,14 +371,14 @@ def _itens(documentos: list[HtmlElement]) -> ItensDaPagina:
     return len(documentos), [_chave_sem_a_posicao(documento) for documento in documentos]
 
 
-def _chave_sem_a_posicao(documento: HtmlElement) -> str | None:
+def _chave_sem_a_posicao(documento: HtmlElement) -> Hashable:
     if css_first(documento, "div.processo > span.info") is None:
         return None
     texto = _texto(documento) or ""
     contador = _texto(css_first(documento, ".contagem"))
     if contador:
         texto = texto.replace(contador, "", 1)
-    return hashlib.sha256(" ".join(texto.split()).encode()).hexdigest()
+    return chave_canonica(" ".join(texto.split()))
 
 
 def cjsg_n_results(html: str | HtmlElement) -> int | None:
