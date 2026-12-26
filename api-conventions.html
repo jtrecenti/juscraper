@@ -782,9 +782,13 @@ chamada só com o período inteiro, que o raspador já divide.
 <p>Vários nomes no mesmo filtro trazem as decisões de qualquer um; filtros
 diferentes se combinam. Confira que <code class="docutils literal notranslate"><span class="pre">nomes</span></code> não está vazia: como nos demais
 filtros, a lista vazia é o mesmo que não filtrar, e a busca vem inteira.</p>
-<p>O portal bloqueia por horas o IP que pede depressa. Os pedidos ao eproc têm
-ao menos 3 s entre eles, mesmo com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> menor; numa coleta grande, use
-um <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> maior e <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>.</p>
+<p>O firewall do portal bloqueia por horas o IP que pede demais. Os pedidos ao
+eproc têm ao menos 3 s entre eles, mesmo com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> menor. O pedido
+recusado (HTTP 403) se repete uma vez, 5 minutos depois, e a segunda recusa
+seguida para a coleta, com <code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code> ou, se algo já foi
+baixado, <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>. Numa coleta grande, use um
+<code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> maior e <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> (ver
+<a class="reference internal" href="pedidos-aos-portais.html#coletas-grandes-no-eproc-do-tjsp"><span class="std std-ref">Coletas grandes no eproc do TJSP</span></a>).</p>
 <p>Onde o portal filtra um só intervalo de datas e um seletor diz a que data
 ele se aplica (TJRR, TRF3), passar <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>
 juntos levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
@@ -3299,7 +3303,8 @@ votos, a ementa, o acórdão e, quando há, o extrato da ata.
 <code class="docutils literal notranslate"><span class="pre">juscraper.common.texto.html_para_texto</span></code> tira o texto dela.</p></li>
 <li><p><strong>Um documento só.</strong> <code class="docutils literal notranslate"><span class="pre">baixar_acordao_eproc(id_jurisprudencia)</span></code>.</p></li>
 <li><p><strong>Pausa.</strong> 3 s ou mais entre dois pedidos ao eproc, mesmo com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code>
-menor. O bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
+menor. O pedido que o firewall recusa se repete uma vez, 5 minutos depois. O
+bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
 o outro, passe só as linhas dele.</p></li>
 <li><p><strong>Tabela lida de CSV.</strong> Use <code class="docutils literal notranslate"><span class="pre">dtype={&quot;id_jurisprudencia&quot;:</span> <span class="pre">str}</span></code>: o id tem 30
 dígitos, e como número perde os últimos (<code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>).</p></li>

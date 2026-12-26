@@ -566,6 +566,44 @@
 <p>Se a sua conexão for lenta e a página não chegar a tempo, aumente o prazo com <code class="docutils literal notranslate"><span class="pre">politica</span></code> (por exemplo, <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjes&quot;,</span> <span class="pre">politica={&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">180}})</span></code>) ou, onde dá, peça páginas menores.</p>
 <p>Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e não com resultados a menos: o raspador confere se a primeira página veio cheia e se o total bate. Nesse caso, <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues">abra uma issue</a>.</p>
 </section>
+<section id="coletas-grandes-no-eproc-do-tjsp">
+<h2>Coletas grandes no eproc do TJSP<a class="headerlink" href="#coletas-grandes-no-eproc-do-tjsp" title="Link para este cabeçalho">¶</a></h2>
+<p>O buscador do eproc do TJSP entrega até 100 decisões por pedido, da mais recente para a mais antiga. Quando a busca passa de 100, o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> guardam os dias que vieram inteiros e pedem só o resto. Numa coleta real de 2.919 sentenças, de setembro de 2025 a janeiro de 2026, refeita em simulação, isso dá 35 pedidos; antes, em que a resposta acima de 100 era descartada e o período cortado, eram 67. O ganho é grande até umas 40 decisões por dia e quase some a partir de 150, porque aí cada dia precisa ser dividido por órgão, classe ou assunto.</p>
+<p>O firewall do portal recusa pedidos (HTTP 403) de dois jeitos: uma recusa isolada, que passa em minutos, e um bloqueio do endereço de internet (IP), que dura horas. O juscraper espera 5 minutos e repete o pedido uma vez. Se for recusado de novo, a coleta para: com <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, que diz a causa e traz em <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> o que já foi baixado, ou com <code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code>, se nada tiver sido. O que se mediu até agora, sempre de uma conexão residencial:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Data</p></th>
+<th class="head"><p>Ritmo</p></th>
+<th class="head"><p>O que aconteceu</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>23/12/2026</p></td>
+<td><p>cerca de 1 pedido por segundo</p></td>
+<td><p>recusas isoladas desde os primeiros segundos; uns 6 minutos depois, todos os pedidos recusados, ainda 5 horas mais tarde</p></td>
+</tr>
+<tr class="row-odd"><td><p>26/12/2026</p></td>
+<td><p>1 a cada 20 segundos</p></td>
+<td><p>duas recusas isoladas, que passaram em uns 5 minutos; depois de cerca de 90 pedidos em pouco mais de meia hora, bloqueio de pelo menos uma hora e meia</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Não se sabe qual é o limite, nem se ele conta a velocidade ou a quantidade de pedidos. O intervalo mínimo do juscraper, de 3 segundos, é um piso, e não um ritmo seguro. Numa coleta que passe de umas 100 respostas (de 4 a 8 mil decisões):</p>
+<ul class="simple">
+<li><p>restrinja a busca antes, com os filtros pelo nome (<code class="docutils literal notranslate"><span class="pre">assunto_eproc</span></code>, <code class="docutils literal notranslate"><span class="pre">classe_eproc</span></code>), e veja o tamanho dela com <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>;</p></li>
+<li><p>faça uma chamada só com o período inteiro, em vez de uma por mês: o raspador divide melhor;</p></li>
+<li><p>use <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> e um <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> alto, como 60;</p></li>
+<li><p>se o portal bloquear, deixe para o dia seguinte e repita a mesma chamada: ela continua de onde parou.</p></li>
+</ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tjsp</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="n">sleep_time</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">fonte</span><span class="o">=</span><span class="s2">"eproc"</span><span class="p">,</span> <span class="n">assunto_eproc</span><span class="o">=</span><span class="s2">"Protesto Indevido de Título"</span><span class="p">,</span>
+               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/09/2025"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"30/11/2026"</span><span class="p">,</span>
+               <span class="n">retomada</span><span class="o">=</span><span class="s2">"coleta_protesto"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
 <section id="o-que-so-vem-se-voce-pedir">
 <h2>O que só vem se você pedir<a class="headerlink" href="#o-que-so-vem-se-voce-pedir" title="Link para este cabeçalho">¶</a></h2>
 <p>Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com <code class="docutils literal notranslate"><span class="pre">with_binary=True</span></code>.</p>
@@ -625,7 +663,7 @@
 <li><p><strong>A primeira página pedida de novo no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dos tribunais do eSAJ (TJAC, TJAM e TJMS).</strong> A resposta da busca já traz a primeira página, e o raspador a pede outra vez. Aproveitá-la pouparia um pedido por busca. No TJAL, a resposta da busca deixou de trazer decisões; no TJMS, o total de decisões monocráticas nela é outro (38.264, contra 38.161 na página).</p></li>
 <li><p><strong>A busca sem resultados repetida no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJSP e do TJMS.</strong> O portal às vezes responde zero a uma busca que tem decisões, e por isso o zero só é aceito depois de até cinco consultas (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1089">#1089</a>).</p></li>
 <li><p><strong>O CAPTCHA de cada processo no TRF6.</strong> O portal não aceita o segundo processo com o CAPTCHA do primeiro.</p></li>
-<li><p><strong>As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes na divisão das buscas do eproc do TJSP.</strong> Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.</p></li>
+<li><p><strong>As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes no corte por data das buscas do eproc do TJSP.</strong> Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.</p></li>
 <li><p><strong>Um pedido por chamada em alguns portais:</strong> o código da sessão do CAPTCHA no TJMS, o código de segurança do formulário no TJPB, a página inicial no TJPR e a lista de acórdãos do processo que o <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TRF3 às vezes repete.</p></li>
 <li><p><strong>A segunda rodada do STM nos processos que não vieram na primeira.</strong> Só repete o que faltou.</p></li>
 </ul>
@@ -692,6 +730,7 @@
             <ul>
 <li><a class="reference internal" href="#">Menos pedidos aos portais</a><ul>
 <li><a class="reference internal" href="#quantos-resultados-vem-em-cada-pagina">Quantos resultados vêm em cada página</a></li>
+<li><a class="reference internal" href="#coletas-grandes-no-eproc-do-tjsp">Coletas grandes no eproc do TJSP</a></li>
 <li><a class="reference internal" href="#o-que-so-vem-se-voce-pedir">O que só vem se você pedir</a></li>
 <li><a class="reference internal" href="#onde-a-pagina-nao-pode-ser-maior">Onde a página não pode ser maior</a></li>
 <li><a class="reference internal" href="#pedidos-que-parecem-sobrar-mas-ficam">Pedidos que parecem sobrar, mas ficam</a></li>

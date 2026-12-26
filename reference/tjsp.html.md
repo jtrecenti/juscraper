@@ -38,8 +38,9 @@ Cria o raspador.
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
     temporária é criada no primeiro uso.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 0,5. No eproc, o mínimo é de 3 s, porque o
-    portal bloqueia por horas o IP que pede depressa.
+    primeira. Default 0,5. No eproc, o mínimo é de 3 s, um
+    piso, e não um ritmo seguro: o portal bloqueia o IP por horas
+    (ver “Coletas grandes no eproc do TJSP” na documentação).
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Demais opções de `HTTPScraper`,
     como `politica`; nome desconhecido levanta `TypeError`.
 * **Tipo de retorno:**
@@ -129,8 +130,9 @@ Os filtros `assunto_eproc`, `classe_eproc`,
         `auto_chunk=False`; com `fonte="eproc"` ou `"ambos"`,
         quando `paginas` passa da página 1, ou quando um filtro
         `*_eproc` não existe na busca.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc bloqueia o IP, depois de
-        muitos pedidos seguidos.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc recusa o pedido duas
+        vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
+        de baixada alguma parte, sai como `ColetaParcialError`.
   * **QueryTooLongError** – Quando `pesquisa` passa de 120 caracteres.
   * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Com `fonte="eproc"` ou `"ambos"`, quando
         `retomada` é a pasta de uma coleta só do eSAJ.
@@ -236,6 +238,8 @@ Recebe os parâmetros de [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cj
 `eproc` e `esaj`, que [`cjsg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg_parse) lê; no eproc, uma
 resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões
 que só o eproc tem sai só de [`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg).
+O download do eproc que para no meio pode deixar na pasta parte de um
+dia, do qual faltam decisões.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo livre. Default `""`. Até 120 caracteres.
@@ -328,8 +332,9 @@ contagens: o mesmo tema costuma ter vários.
         `auto_chunk=False`; com `fonte="eproc"` ou `"ambos"`,
         quando `paginas` passa da página 1, ou quando um filtro
         `*_eproc` não existe na busca.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc bloqueia o IP, depois de
-        muitos pedidos seguidos.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc recusa o pedido duas
+        vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
+        de baixada alguma parte, sai como `ColetaParcialError`.
   * [**BuscaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – Quando o eSAJ recusa a busca mesmo assim; a
         mensagem do portal vai no erro.
   * **QueryTooLongError** – Quando `pesquisa` passa de 120 caracteres.
@@ -380,6 +385,8 @@ Recebe os parâmetros de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cj
 `eproc` e `esaj`, que [`cjpg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse) lê; no eproc, uma
 resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões
 que só o eproc tem sai só de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg).
+O download do eproc que para no meio pode deixar na pasta parte de um
+dia, do qual faltam decisões.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo livre. Default `""`. Até 120 caracteres.
@@ -477,7 +484,7 @@ maior). O arquivo que já está no destino volta sem pedido.
         dígitos; antes do pedido. Subclasse de `ValueError`.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu com outra página, como a
         de erro, que ele dá ao id que não conhece; nada é gravado.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O portal bloqueou o IP.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O portal recusou o pedido duas vezes, com 5 minutos entre elas.
 * **Retorna:**
   Caminho do HTML gravado.
 * **Tipo de retorno:**
@@ -1033,7 +1040,7 @@ filtra por um só perde as decisões dos outros.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `grau` não é `"1"` nem `"2"`, quando
         falta o termo, o número e a data, ou quando um filtro pelo
         nome não existe na busca.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o portal bloqueia o IP.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o portal recusa o pedido duas vezes, com 5 minutos entre elas.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -1385,7 +1392,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f5c76f40900>
+  - **item** = <function \_sem_celula_vazia at 0x7fa2d502c900>
   - **digitos** = (20,)
   - **na_lista** = False
 
