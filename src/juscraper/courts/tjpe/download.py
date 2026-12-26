@@ -50,9 +50,9 @@ from juscraper.common.avisos import avisar
 from juscraper.common.datas import data_usuario_iso
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
+from juscraper.core.exceptions import RetryExhaustedError
 from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import ler_lista_avulsa
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson
 
@@ -114,11 +114,11 @@ _PULADAS = "puladas"
 # ``relator.equals``, que conta o mesmo que ``relator.in`` (2709 decisões do
 # Eurico, 19/12/2026) e não parte o valor na vírgula: ``relator.in`` lê
 # "Nome,Outro" como dois nomes, e a lista tem "Ivanhoé Holanda Félix,".
-_CATALOGOS = (
-    ("relator", RELATORES_URL, "nomeRelator", "relatores"),
-    ("classe", CLASSES_URL, "codigo", "classes"),
-    ("assunto", ASSUNTOS_URL, "codigo", "assuntos"),
-)
+CATALOGOS = {
+    "relator": (RELATORES_URL, "nomeRelator", "relatores"),
+    "classe": (CLASSES_URL, "codigo", "classes"),
+    "assunto": (ASSUNTOS_URL, "codigo", "assuntos"),
+}
 
 
 def build_cjsg_params(inp: InputCJSGTJPE, *, pagina: int, tamanho: int = RESULTS_PER_PAGE) -> dict[str, str]:
@@ -169,7 +169,6 @@ def remontar_pagina(
     pagina: int,
     falha: RetryExhaustedError,
     *,
-    sleep_time: float,
     janela: str = "",
 ) -> dict:
     """A página de :data:`RESULTS_PER_PAGE` que deu HTTP 500, pedida uma decisão por vez, sem a que a API não serve.
@@ -187,10 +186,9 @@ def remontar_pagina(
 
     Args:
         pedir_decisao: Pede a decisão da posição (1-based) na busca e devolve
-            a página de :func:`pagina_da_resposta`.
+            a página de :func:`pagina_da_resposta`; a pausa entre os pedidos é dela.
         pagina: A página que falhou, 1-based.
         falha: O erro da página.
-        sleep_time: Pausa mínima, em segundos, entre os pedidos.
         janela: A janela de datas da busca, para o aviso.
 
     Returns:
@@ -203,13 +201,10 @@ def remontar_pagina(
     """
     remontada: dict = {"jurisprudencias": []}
     pulada: int | None = None
-    intervalo = IntervaloEntrePedidos()
-    intervalo.marcar_pedido()
     inicio = (pagina - 1) * RESULTS_PER_PAGE + 1
     for posicao in range(inicio, inicio + RESULTS_PER_PAGE):
         try:
-            with intervalo.pedido(sleep_time):
-                avulsa = pedir_decisao(posicao)
+            avulsa = pedir_decisao(posicao)
         except RetryExhaustedError as exc:
             if exc.status_code != 500 or pulada is not None:
                 raise
@@ -255,28 +250,11 @@ class _BuscaTJPE(BuscaComTeto[dict]):
         return None if lidos is None else (lidos[0] + len(pagina.get(_PULADAS, ())), lidos[1])
 
 
-def _ler_catalogo(request_fn: RequestFn, filtro: str, url: str, campo: str, nome: str) -> Opcoes[str]:
-    """A lista de opções de ``filtro`` no formulário, com o valor de ``campo`` de cada opção.
-
-    Raises:
-        PaginaInesperadaError: Uma lista que não é de objetos ou que não traz
-            opção nenhuma.
-    """
-    opcoes = exigir_json(request_fn("GET", url, perfil="cjsg"), list)
-    if not all(isinstance(opcao, dict) for opcao in opcoes):
-        raise PaginaInesperadaError(
-            f"TJPE cjsg: a lista de {nome} do formulário ({url}) não é uma lista de opções.",
-            tribunal="TJPE",
-            etapa=f"lista de {nome}",
-        )
-    rotulos = [str(opcao[campo]) for opcao in opcoes if opcao.get(campo) is not None]
-    # Sem opção nenhuma, a resposta é outra, e não vai para o cache da instância.
-    if not rotulos:
-        raise PaginaInesperadaError(
-            f"TJPE cjsg: a lista de {nome} do formulário ({url}) veio sem opções.",
-            tribunal="TJPE",
-            etapa=f"lista de {nome}",
-        )
+def _ler_catalogo(request_fn: RequestFn, filtro: str) -> Opcoes[str]:
+    """A lista de opções de ``filtro`` no formulário (:data:`CATALOGOS`), com o valor que vai na busca."""
+    url, campo, nome = CATALOGOS[filtro]
+    itens = exigir_json(request_fn("GET", url, perfil="cjsg"), list)
+    rotulos = [str(item[campo]) for item in itens if isinstance(item, dict) and item.get(campo) is not None]
     return Opcoes(
         [Opcao(rotulo, rotulo) for rotulo in rotulos],
         rotulo="TJPE cjsg",
@@ -292,7 +270,7 @@ def conferir_filtros_no_catalogo(
 ) -> InputCJSGTJPE:
     """Troca ``relator``, ``classe`` e ``assunto`` pelo valor da lista de opções do formulário.
 
-    Cada filtro informado custa o ``GET`` da sua lista (:data:`_CATALOGOS`), só
+    Cada filtro informado custa o ``GET`` da sua lista (:data:`CATALOGOS`), só
     na primeira busca que a usa: a lista fica em ``catalogos``, da instância do
     raspador. O valor casa com a opção pela regra de
     :class:`~juscraper.common.opcoes.Opcoes` e vai à busca como a lista o
@@ -302,16 +280,15 @@ def conferir_filtros_no_catalogo(
         ValueError: Um valor fora da lista, com que a API responderia zero
             decisões sem erro (com os mais parecidos), ou que casa com mais de
             uma opção dela.
-        PaginaInesperadaError: Uma lista que não é de objetos ou que não traz
-            opção nenhuma.
+        PaginaInesperadaError: Uma lista que não traz opção nenhuma.
     """
-    da_lista: dict[str, str] = {}
-    for filtro, url, campo, nome in _CATALOGOS:
-        valor = getattr(inp, filtro)
-        if valor is None:
-            continue
-        opcoes = catalogos.ler(filtro, functools.partial(_ler_catalogo, request_fn, filtro, url, campo, nome))
-        da_lista[filtro] = opcoes.valor(str(valor))
+    da_lista = {
+        filtro: ler_lista_avulsa(catalogos, filtro, functools.partial(_ler_catalogo, request_fn, filtro)).valor(
+            str(valor)
+        )
+        for filtro in CATALOGOS
+        if (valor := getattr(inp, filtro)) is not None
+    }
     return inp.model_copy(update=da_lista)
 
 
@@ -327,7 +304,8 @@ def cjsg_download(
 
     Args:
         inp: Filtros validados da busca.
-        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``, já com a
+            pausa entre os pedidos (``CjsgComCatalogos``).
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
@@ -356,7 +334,6 @@ def cjsg_download(
                 lambda posicao: pedir(posicao, 1),
                 pagina,
                 falha,
-                sleep_time=sleep_time,
                 janela=f" na janela de {inicio or 'início aberto'} a {fim or 'fim aberto'}" if inicio or fim else "",
             )
 

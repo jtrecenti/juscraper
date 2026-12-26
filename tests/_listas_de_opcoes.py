@@ -4,22 +4,32 @@ O raspador as lê na primeira busca com filtro pelo nome (:mod:`juscraper.utils.
 """
 from __future__ import annotations
 
+import requests
 import responses
-from responses.matchers import query_param_matcher
+from responses.matchers import json_params_matcher, query_param_matcher
 
 from juscraper.aggregators.comunica_cnj.download import TRIBUNAIS_URL as URL_DO_COMUNICA
 from juscraper.aggregators.falcao.download import FILTROS_URL as URL_DO_FALCAO
 from juscraper.courts.stm.download import BASE_URL as URL_DO_STM
 from juscraper.courts.stm.download import build_cjsg_params, params_do_catalogo
 from juscraper.courts.stm.listar_processos_download import build_processos_params
+from juscraper.courts.tjba.download import GRAPHQL_URL as URL_DO_TJBA
+from juscraper.courts.tjba.download import LISTAS as LISTAS_DO_TJBA
 from juscraper.courts.tjes.download import BASE_URL as URL_DO_TJES
 from juscraper.courts.tjes.parse import CJPG_CORE
 from juscraper.courts.tjes.schemas import CAMPOS_POR_CORE
+from juscraper.courts.tjpa.download import FILTROS_URL as URL_DO_TJPA
+from juscraper.courts.tjpb.schemas import LISTAS_DE_IDS as LISTAS_DO_TJPB
+from juscraper.courts.tjpe.download import CATALOGOS as LISTAS_DO_TJPE
 from juscraper.courts.tjpi.download import BASE_URL as URL_DO_TJPI
 from juscraper.courts.tjpi.download import TERMO_DO_CATALOGO
 from juscraper.courts.tjrn.download import CATALOGOS_URL as URLS_DO_TJRN
 from juscraper.courts.tjro.download import AGREGACOES_URL as URL_DO_TJRO
-from tests._helpers import load_sample
+from juscraper.courts.tjrs.download import BASE_URL as URL_DO_TJRS
+from tests._helpers import corpo_enviado, load_sample
+from tests.tjpb._helpers import add_get_classes, add_get_lista
+from tests.tjpe._helpers import registrar_catalogo
+from tests.tjrs._cjsg_contract import _add_listas as _tjrs
 
 _JSON = "application/json"
 _HTML = "text/html; charset=utf-8"
@@ -75,9 +85,39 @@ def _comunica_cnj() -> None:
     )
 
 
+def _tjba() -> None:
+    for filtro, (consulta, *_) in LISTAS_DO_TJBA.items():
+        nome = "classes" if filtro == "classe" else filtro
+        responses.add(
+            responses.POST, URL_DO_TJBA, body=load_sample("tjba", f"cjsg/{nome}.json"), content_type=_JSON,
+            match=[json_params_matcher({"query": consulta})],
+        )
+
+
+def _tjpa() -> None:
+    responses.add(responses.GET, URL_DO_TJPA, body=load_sample("tjpa", "cjsg/filtros.json"), content_type=_JSON)
+
+
+def _tjpb() -> None:
+    add_get_classes()
+    add_get_lista("id_orgao_julgador")
+    add_get_lista("id_relator")
+
+
+def _tjpe() -> None:
+    for url, *_ in LISTAS_DO_TJPE.values():
+        registrar_catalogo(url)
+
+
 _REGISTRAR = {
     "falcao": _falcao, "comunica_cnj": _comunica_cnj,
     "tjrn": _tjrn, "tjes": _tjes, "tjro": _tjro, "tjpi": _tjpi, "stm": _stm,
+    "tjba": _tjba, "tjpa": _tjpa, "tjpb": _tjpb, "tjpe": _tjpe, "tjrs": _tjrs,
+}
+
+_URLS = {
+    *URLS_DO_TJRN.values(), URL_DO_TJRO, URL_DO_TJPA, URL_DO_COMUNICA,
+    *(url for url, *_ in LISTAS_DO_TJPE.values()), *(url for url, _ in LISTAS_DO_TJPB.values()),
 }
 
 
@@ -86,19 +126,21 @@ def registrar_listas(tribunal: str) -> None:
     _REGISTRAR[tribunal]()
 
 
-def e_lista(url: str | None) -> bool:
+def e_lista(pedido: requests.PreparedRequest) -> bool:
     """Se o pedido foi o de uma lista de opções, e não o de uma busca."""
-    url = url or ""
+    url = pedido.url or ""
     return (
-        url in URLS_DO_TJRN.values()
+        url in _URLS
         or "/facets?" in url
-        or url in (URL_DO_TJRO, URL_DO_COMUNICA)
         or url.startswith(URL_DO_FALCAO)
         or f"q={TERMO_DO_CATALOGO}" in url
         or (url.startswith(URL_DO_STM) and url.endswith("rows=1"))
+        # O TJBA e o TJRS dão as listas no endereço da busca: quem diz é o corpo.
+        or (url == URL_DO_TJBA and "findAll" in corpo_enviado(pedido))
+        or (url == URL_DO_TJRS and "metodo=listar" in corpo_enviado(pedido))
     )
 
 
 def buscas_feitas() -> list:
     """Os pedidos de busca já feitos, sem os das listas de opções."""
-    return [chamada.request for chamada in responses.calls if not e_lista(chamada.request.url)]
+    return [chamada.request for chamada in responses.calls if not e_lista(chamada.request)]

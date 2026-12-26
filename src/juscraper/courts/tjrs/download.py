@@ -8,8 +8,8 @@ from juscraper.common.datas import ler_data_usuario
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.common.texto import e_codigo
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
+from juscraper.utils.catalogo import ler_lista_avulsa
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco
@@ -113,27 +113,23 @@ LISTAS: dict[str, tuple[tuple[str, str], ...]] = {
 }
 
 
-def _ler_lista(request_fn: RequestFn, filtro: str, campo: str = "id") -> Opcoes[str]:
-    """As opções de ``filtro`` no formulário; ``campo`` é o que vai à busca, o código ou o próprio nome (``label``).
-
-    Raises:
-        PaginaInesperadaError: Uma resposta que não traz opção nenhuma.
-    """
-    opcoes = []
+def _ler_opcoes(request_fn: RequestFn, filtro: str, campo: str) -> Opcoes[str]:
+    """As opções de ``filtro`` no formulário; ``campo`` é o que vai à busca, o código (``id``) ou o nome (``label``)."""
+    partes = []
     for metodo, id_tribunal in LISTAS[filtro]:
         data = {"action": "consultas_solr_ajax", "metodo": metodo, "id_tribunal": id_tribunal}
-        lista = exigir_json(request_fn("POST", BASE_URL, data=data, perfil=PERFIL_CJSG), dict)
+        parte = exigir_json(request_fn("POST", BASE_URL, data=data, perfil=PERFIL_CJSG), dict)
         # Um objeto por opção, com a posição na chave, ao lado de ``url`` (texto).
-        itens = [item for item in lista.values() if isinstance(item, dict) and item.get("id") and item.get("label")]
-        if not itens:
-            raise PaginaInesperadaError(
-                f"TJRS cjsg: a lista de {filtro} do formulário ({metodo}) veio sem opções: {str(lista)[:300]}",
-                tribunal="TJRS",
-                etapa=f"lista de {filtro}",
-            )
-        opcoes += [Opcao(item["label"], item[campo]) for item in itens]
+        partes.append(
+            [
+                Opcao(item["label"], item[campo])
+                for item in parte.values()
+                if isinstance(item, dict) and item.get("id") and item.get("label")
+            ]
+        )
     return Opcoes(
-        opcoes,
+        # Com uma parte vazia, a lista toda sai vazia, e a busca levanta: sem ela, recusaria nomes que existem.
+        [opcao for parte in partes for opcao in parte] if all(partes) else [],
         rotulo="TJRS cjsg",
         filtro=filtro,
         onde="na lista do formulário",
@@ -156,14 +152,16 @@ def conferir_opcoes(inp: InputCJSGTJRS, request_fn: RequestFn, catalogos: Catalo
             para mais de um código, com eles.
         PaginaInesperadaError: Uma lista que veio sem opções.
     """
+    def _opcoes(filtro: str, campo: str = "id") -> Opcoes[str]:
+        return ler_lista_avulsa(catalogos, filtro, lambda: _ler_opcoes(request_fn, filtro, campo))
+
     da_lista: dict[str, str] = {}
     for filtro in ("classe", "orgao_julgador", "relator"):
         valor = getattr(inp, filtro)
         if valor and not e_codigo(valor):
-            da_lista[filtro] = catalogos.ler(filtro, functools.partial(_ler_lista, request_fn, filtro)).valor(valor)
+            da_lista[filtro] = _opcoes(filtro).valor(valor)
     if inp.tipo_processo:
-        tipos = catalogos.ler("tipo_processo", lambda: _ler_lista(request_fn, "tipo_processo", "label"))
-        if (tipo := tipos.procurar(inp.tipo_processo)) is not None:
+        if (tipo := _opcoes("tipo_processo", "label").procurar(inp.tipo_processo)) is not None:
             da_lista["tipo_processo"] = tipo
         else:
             avisar(

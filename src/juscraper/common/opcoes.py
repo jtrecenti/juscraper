@@ -290,15 +290,9 @@ class CatalogosLidos:
 
     def __init__(self) -> None:
         """Começa sem nenhuma lista lida."""
-        self._lidas: dict[str | tuple[str, str], Opcoes] = {}
+        self._lidas: dict[tuple[str, str], Opcoes] = {}
 
-    def ler(self, chave: str, ler: Callable[[], Opcoes[_V]]) -> Opcoes[_V]:
-        """A lista guardada em ``chave``; na primeira vez, a que ``ler()`` devolve, guardada com a dica dela."""
-        if chave not in self._lidas:
-            self._guardar(chave, ler())
-        return self._lidas[chave]
-
-    def ler_do_conjunto(self, conjunto: str, filtro: str, ler: Callable[[], Mapping[str, Opcoes]]) -> Opcoes:
+    def ler_do_conjunto(self, conjunto: str, filtro: str, ler: Callable[[], Mapping[str, Opcoes[_V]]]) -> Opcoes[_V]:
         """A lista de ``filtro`` no ``conjunto`` que o portal manda numa resposta só.
 
         Na primeira vez, ``ler()`` devolve as listas de todos os filtros, e todas ficam guardadas: a busca seguinte
@@ -314,5 +308,5 @@ class CatalogosLidos:
                 return listas[filtro]
         return self._lidas[conjunto, filtro]
 
-    def _guardar(self, chave: str | tuple[str, str], opcoes: Opcoes) -> None:
+    def _guardar(self, chave: tuple[str, str], opcoes: Opcoes) -> None:
         self._lidas[chave] = dataclasses.replace(opcoes, dica=f"{opcoes.dica} {_DICA_DA_LISTA_GUARDADA}".strip())

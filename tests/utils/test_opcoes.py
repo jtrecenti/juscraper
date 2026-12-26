@@ -141,21 +141,21 @@ def test_nome_vazio_nao_sugere_nada():
 def test_catalogos_lidos_le_cada_lista_uma_vez_e_nao_guarda_a_falha():
     lidas: list[str] = []
 
-    def ler(nome: str) -> Opcoes[str]:
+    def ler(nome: str) -> dict[str, Opcoes[str]]:
         lidas.append(nome)
         if len(lidas) == 1:
             raise ConnectionError("portal fora")
-        return Opcoes([Opcao(nome, nome)], rotulo="X", filtro=nome, onde="na lista")
+        return {nome: Opcoes([Opcao(nome, nome)], rotulo="X", filtro=nome, onde="na lista")}
 
     catalogos = CatalogosLidos()
     with pytest.raises(ConnectionError):
-        catalogos.ler("relator", lambda: ler("relator"))
-    relatores = catalogos.ler("relator", lambda: ler("relator"))
+        catalogos.ler_do_conjunto("listas", "relator", lambda: ler("relator"))
+    relatores = catalogos.ler_do_conjunto("listas", "relator", lambda: ler("relator"))
 
-    assert catalogos.ler("relator", lambda: ler("relator")) is relatores
+    assert catalogos.ler_do_conjunto("listas", "relator", lambda: ler("relator")) is relatores
     with pytest.raises(ValueError, match="crie outro raspador"):  # a lista guardada pode estar velha
         relatores.valor("Novo Relator")
-    assert catalogos.ler("classe", lambda: ler("classe")).valor("classe") == "classe"
+    assert catalogos.ler_do_conjunto("listas", "classe", lambda: ler("classe")).valor("classe") == "classe"
     assert lidas == ["relator", "relator", "classe"]
 
 

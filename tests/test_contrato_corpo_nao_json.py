@@ -95,6 +95,7 @@ _SEM_EXPECT_JSON = [
 ]
 
 
+@pytest.mark.usefixtures("pausas")
 @pytest.mark.parametrize(("sigla", "metodo", "url", "chamar"), _SEM_EXPECT_JSON)
 @responses.activate
 def test_sem_expect_json_levanta_com_a_url_na_primeira(sigla, metodo, url, chamar):
@@ -112,6 +113,7 @@ def test_sem_expect_json_levanta_com_a_url_na_primeira(sigla, metodo, url, chama
     info.match(SEM_JSON)
 
 
+@pytest.mark.usefixtures("pausas")
 @pytest.mark.parametrize(("sigla", "metodo", "url", "chamar"), _SEM_EXPECT_JSON)
 @responses.activate
 def test_json_que_nao_e_objeto_levanta_com_a_url(sigla, metodo, url, chamar):

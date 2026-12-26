@@ -314,7 +314,8 @@ def test_relator_e_comarca_viram_os_codigos_do_formulario():
 
 
 @responses.activate
-def test_orgao_sai_da_lista_da_comarca():
+def test_orgao_sai_da_lista_da_comarca(pausas):
+    """O formulário, a lista de órgãos e o captcha, com o ``sleep_time`` entre eles."""
     add_captcha()
     add_dwr()
     formulario = load_sample_bytes("tjmg", "cjsg/form_turmas_recursais.html")  # as mesmas caixas das sentenças
@@ -322,9 +323,12 @@ def test_orgao_sai_da_lista_da_comarca():
     responses.add(responses.POST, VARAS, body=load_sample_bytes("tjmg", "cjpg/dwr_varas.txt"))
     responses.add(responses.GET, f"{BASE}/sentenca.do", body=load_sample_bytes("tjmg", "cjpg/sentencas_page_01.html"))
 
-    _tjmg().cjpg("dano moral", 1, comarca="Uberlândia", orgao_julgador="1ª vara cível")
+    jus.scraper("tjmg", sleep_time=7).cjpg(
+        "dano moral", 1, comarca="Uberlândia", orgao_julgador="1ª vara cível"
+    )
 
     assert _busca()["codigoOrgaoJulgador"].startswith("702-")
+    assert pausas == [7, 7]
     [varas] = [c.request for c in responses.calls if c.request.url == VARAS]
     assert "c0-e1=string:702\n" in str(varas.body)
 

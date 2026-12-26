@@ -1,6 +1,6 @@
-"""Os filtros pelo nome conferidos na lista de opções do portal antes da busca, nos tribunais e agregadores.
+"""Os filtros pelo nome, conferidos na lista de opções do portal antes da busca, nos tribunais e agregadores.
 
-As listas são as dos portais (samples ``opcoes*``, de 26/12/2026). A regra está em "Filtros pelo nome da opção",
+As listas são as dos portais (samples de 26/12/2026 e anteriores). A regra está em "Filtros pelo nome da opção",
 em ``docs/api-conventions.md``.
 """
 from __future__ import annotations
@@ -9,6 +9,7 @@ import warnings
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import parse_qsl
 
 import pytest
 import requests
@@ -16,22 +17,29 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper import _SCRAPERS
 from juscraper.aggregators.comunica_cnj.download import BASE_URL as URL_DO_COMUNICA
 from juscraper.aggregators.falcao.download import SEARCH_URL as URL_DO_FALCAO
 from juscraper.common.identidade import identidade_da_busca
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.stm.download import BASE_URL as URL_DO_STM
+from juscraper.courts.tjba.download import GRAPHQL_URL as URL_DO_TJBA
 from juscraper.courts.tjes.download import BASE_URL as URL_DO_TJES
+from juscraper.courts.tjpa.download import BASE_URL as URL_DO_TJPA
+from juscraper.courts.tjpb.download import SEARCH_URL as URL_DO_TJPB
+from juscraper.courts.tjpe.download import SEARCH_URL as URL_DO_TJPE
 from juscraper.courts.tjpi.download import BASE_URL as URL_DO_TJPI
 from juscraper.courts.tjpi.download import TERMO_DO_CATALOGO
 from juscraper.courts.tjrn.download import BASE_URL as URL_DO_TJRN
 from juscraper.courts.tjro.download import BASE_URL as URL_DO_TJRO
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
+from juscraper.courts.tjrs.download import BASE_URL as URL_DO_TJRS
 from juscraper.utils.catalogo import conferir_nomes, opcoes_do_portal
-from tests._helpers import corpo_json_enviado, load_sample, params_enviados
+from tests._helpers import corpo_form_enviado, corpo_json_enviado, load_sample, params_enviados
 from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.tjes._cjsg_contract import _clausula
+from tests.tjpe._helpers import registrar_busca, sample
 
 
 @dataclass(frozen=True)
@@ -48,6 +56,9 @@ class Busca:
 
     def registrar(self) -> None:
         registrar_listas(self.tribunal)
+        if self.tribunal == "tjpe":  # o sample dele guarda também o cabeçalho, que traz a contagem
+            registrar_busca(sample("no_results"))
+            return
         tipo = "application/json" if self.vazia.endswith("json") else "text/html; charset=utf-8"
         responses.add(self.verbo, self.url, body=load_sample(self.tribunal, self.vazia), content_type=tipo)
 
@@ -80,6 +91,23 @@ _FALCAO = Busca(
 _COMUNICA = Busca(
     "comunica_cnj", URL_DO_COMUNICA, "listar_comunicacoes/no_results.json", params_enviados, "listar_comunicacoes",
     argumentos={"pesquisa": "liminar"},
+)
+_TJBA = Busca(
+    "tjba", URL_DO_TJBA, "cjsg/no_results.json", lambda r: corpo_json_enviado(r)["variables"]["decisaoFilter"],
+    verbo=responses.POST, argumentos={"pesquisa": "dano moral"},
+)
+_TJPA = Busca(
+    "tjpa", URL_DO_TJPA, "cjsg/no_results.json", corpo_json_enviado,
+    verbo=responses.POST, argumentos={"pesquisa": "dano moral"},
+)
+_TJPB = Busca(
+    "tjpb", URL_DO_TJPB, "cjsg/no_results.json", lambda r: corpo_json_enviado(r)["jurisprudencia"],
+    verbo=responses.POST, argumentos={"pesquisa": "dano moral"},
+)
+_TJPE = Busca("tjpe", URL_DO_TJPE, "cjsg/no_results.json", params_enviados, argumentos={"pesquisa": "dano moral"})
+_TJRS = Busca(
+    "tjrs", URL_DO_TJRS, "cjsg/no_results.json", lambda r: dict(parse_qsl(corpo_form_enviado(r)["parametros"])),
+    verbo=responses.POST, argumentos={"pesquisa": "dano moral"},
 )
 
 #: Busca, filtro, nome digitado em outra caixa, sem acento ou com espaço a mais, campo do pedido e o que ele leva.
@@ -131,6 +159,10 @@ _CASOS = [
     (_FALCAO, "prioridade", "assedio moral ou sexual", "prioridade",
      "assedio moral ou sexual,Assédio Moral ou Sexual"),
     (_COMUNICA, "sigla_tribunal", "tre-sp", "siglaTribunal", "TRE-SP"),
+    (_TJBA, "relatores", "Vera  Lúcia Freire de Carvalho", "relatores", ["VERA LUCIA FREIRE DE CARVALHO"]),
+    (_TJPA, "relator", "ezilda pastana mutran", "relator", "EZILDA PASTANA MUTRAN"),
+    (_TJPE, "relator", "EURICO  BRANDAO DE BARROS CORREIA", "relator.equals", "Eurico Brandão de Barros Correia"),
+    (_TJRS, "relator", "eduardo delgado", "filtroRelator", "510"),
 ]
 
 
@@ -156,7 +188,7 @@ _COMPLETAS = [
     if not isinstance(esperado, list) and (busca, filtro) not in (
         (_TJES, "relator"), (_TJES, "assunto"), (_FALCAO, "relator"), (_FALCAO, "prioridade")
     )
-] + [(_TJRO, "tipo")]
+] + [(_TJRO, "tipo"), (_TJBA, "relatores"), (_TJBA, "orgaos"), (_TJBA, "classe"), (_TJPE, "classe")]
 
 
 @pytest.mark.parametrize(("busca", "filtro"), _COMPLETAS, ids=[f"{_id(c[0])}-{c[1]}" for c in _COMPLETAS])
@@ -230,6 +262,10 @@ _UM_POR_TRIBUNAL = [
     (_STM_PROCESSOS, {"classe": "ACORDO DE NÃO PERSECUÇÃO PENAL"}),
     (_FALCAO, {"classe": "ROT"}),
     (_COMUNICA, {"sigla_tribunal": "TJSP"}),
+    (_TJBA, {"relatores": "VERA LUCIA FREIRE DE CARVALHO"}),
+    (_TJPA, {"relator": "EZILDA PASTANA MUTRAN"}),
+    (_TJPE, {"relator": "Eurico Brandão de Barros Correia"}),
+    (_TJRS, {"relator": "Eduardo Delgado"}),
 ]
 _IDS = [_id(busca) for busca, _ in _UM_POR_TRIBUNAL]
 
@@ -244,6 +280,10 @@ def test_a_lista_e_lida_uma_vez_por_raspador(busca, filtros):
 
     assert len(buscas_feitas()) == 2
     assert len(responses.calls) == 3
+
+    busca.registrar()
+    busca.fazer(**filtros)
+    assert len(responses.calls) == 5  # outro raspador a lê de novo
 
 
 @pytest.mark.parametrize("busca", [busca for busca, _ in _UM_POR_TRIBUNAL], ids=_IDS)
@@ -268,13 +308,18 @@ def test_retomada_completa_nao_pede_a_lista(busca, filtros, tmp_path):
     assert len(responses.calls) == feitos == 2
 
 
+@pytest.mark.parametrize(
+    ("busca", "classe", "relator"),
+    [(_TJPI, "APELAÇÃO CÍVEL", "agrimar rodrigues de araujo"), (_TJPA, "ação rescisória", "ezilda pastana mutran")],
+    ids=["tjpi", "tjpa"],
+)
 @responses.activate
-def test_as_listas_do_mesmo_pedido_servem_ao_outro_filtro():
-    """O TJPI manda relator, classe e órgão juntos: a busca seguinte, com outro filtro, não pede de novo."""
-    raspador = jus.scraper("tjpi", sleep_time=0)
-    _TJPI.registrar()
-    _TJPI.fazer(raspador, classe="APELAÇÃO CÍVEL")
-    _TJPI.fazer(raspador, relator="agrimar rodrigues de araujo")
+def test_as_listas_do_mesmo_pedido_servem_ao_outro_filtro(busca, classe, relator):
+    """O portal manda relator, classe e órgão juntos: a busca seguinte, com outro filtro, não pede de novo."""
+    raspador = jus.scraper(busca.tribunal, sleep_time=0)
+    busca.registrar()
+    busca.fazer(raspador, classe=classe)
+    busca.fazer(raspador, relator=relator)
 
     assert len(responses.calls) == 3
 
@@ -442,16 +487,32 @@ def test_lista_vazia_de_outro_filtro_nao_derruba_a_busca():
     assert params_enviados(pedido)["classe"] == "APELAÇÃO CÍVEL"
 
 
-@pytest.mark.parametrize(("busca", "filtros"), _UM_POR_TRIBUNAL, ids=_IDS)
+_COM_PAUSA: list[tuple[Busca, dict[str, Any]]] = [
+    *_UM_POR_TRIBUNAL,
+    # Várias listas numa busca só; no TJPB, a das classes vem no pedido do token, que toda busca faz.
+    (_TJBA, {"relatores": "VERA LUCIA FREIRE DE CARVALHO", "orgaos": 6, "classe": 198}),
+    (_TJPE, {"relator": "Eurico Brandão de Barros Correia", "classe": "198", "assunto": "6226"}),
+    (_TJRS, {"orgao_julgador": "Primeira Turma Recursal Cível", "tipo_processo": "Apelação Cível"}),
+    (_TJPB, {"id_relator": "18"}),
+]
+
+
+@pytest.mark.parametrize(("busca", "filtros"), _COM_PAUSA, ids=[f"{_id(b)}-{len(f)}" for b, f in _COM_PAUSA])
 @responses.activate
 def test_a_lista_e_a_busca_respeitam_a_pausa(busca, filtros, pausas):
-    """Entre o pedido da lista e o da busca passa o ``sleep_time``, como entre duas páginas."""
+    """Entre dois pedidos, de lista ou de busca, passa o ``sleep_time``, como entre duas páginas."""
     busca.registrar()
 
     busca.fazer(jus.scraper(busca.tribunal, sleep_time=7), **filtros)
 
-    assert len(responses.calls) == 2
-    assert pausas == [7]
+    assert len(responses.calls) > len(buscas_feitas()) == 1
+    assert pausas == [7] * (len(responses.calls) - 1)
+
+
+def test_todo_raspador_que_guarda_listas_tem_a_pausa_conferida():
+    com_listas = {sigla for sigla in _SCRAPERS if hasattr(jus.scraper(sigla), "_catalogos")}
+
+    assert com_listas == {busca.tribunal for busca, _ in _COM_PAUSA}
 
 
 @responses.activate

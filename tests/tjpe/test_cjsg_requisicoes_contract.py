@@ -144,7 +144,7 @@ def test_erro_da_lista_do_formulario_diz_o_tribunal_e_a_lista(corpo):
         jus.scraper("tjpe", sleep_time=0).cjsg("dano moral", paginas=1, classe="198")
 
     assert erro.value.tribunal == "TJPE"
-    assert erro.value.etapa == "lista de classes"
+    assert erro.value.etapa == "lista de classe"
 
 
 @responses.activate

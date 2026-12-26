@@ -61,7 +61,7 @@ from .download import (
     fetch_page_revalidating,
     jsessionid,
     pares_da_caixa,
-    validar_captcha,
+    resolver_nomes_e_captcha,
 )
 from .parse import levantar_se_sem_lista
 from .schemas import InputCJPGTJMG, InputCJSGTJMG
@@ -183,6 +183,7 @@ class _Portal:
     consulta: Consulta
     request_fn: RequestFn
     session: requests.Session
+    sleep_time: float
 
     def _codigo(self, form: HtmlElement, caixa: str, filtro: str, nome: str) -> str:
         """O código de ``nome`` na ``caixa`` do formulário; o nome do relator, com ou sem ``Des.(a)``."""
@@ -195,9 +196,9 @@ class _Portal:
         opcoes = _opcoes(pares, filtro, self.consulta.rotulo, "no formulário")
         return opcoes.valor(PREFIXO_DO_RELATOR.sub("", nome))
 
-    def _codigo_do_orgao(self, comarca: str, nome: str) -> str:
+    def _codigo_do_orgao(self, pedir: RequestFn, comarca: str, nome: str) -> str:
         acao = self.consulta.acervo.acao_dwr
-        resposta = self.request_fn(
+        resposta = pedir(
             "POST",
             f"{BASE}/dwr/call/plaincall/{acao}.obtemVaras.dwr",
             data=corpo_dwr2(
@@ -218,12 +219,12 @@ class _Portal:
         opcoes = Opcoes(varas, rotulo=self.consulta.rotulo, filtro="orgao_julgador", onde=onde)
         return opcoes.valor(nome)
 
-    def _filtros(self) -> dict[str, str]:
+    def _filtros(self, pedir: RequestFn) -> dict[str, str]:
         """Os códigos do relator, da comarca e do órgão, lidos no formulário da base."""
         consulta, acervo = self.consulta, self.consulta.acervo
         if not (consulta.relator or consulta.comarca):
             return {}
-        resposta = self.request_fn("GET", f"{BASE}/{acervo.formulario}", perfil=PERFIL_CJSG)
+        resposta = pedir("GET", f"{BASE}/{acervo.formulario}", perfil=PERFIL_CJSG)
         resposta.encoding = CODIFICACAO
         form = parse_html(resposta.text)
         filtros = {}
@@ -232,15 +233,17 @@ class _Portal:
         if consulta.comarca:
             filtros["codigoComarca"] = self._codigo(form, "codigoComarca", "comarca", consulta.comarca)
         if consulta.orgao_julgador:
-            filtros["codigoOrgaoJulgador"] = self._codigo_do_orgao(filtros["codigoComarca"], consulta.orgao_julgador)
+            filtros["codigoOrgaoJulgador"] = self._codigo_do_orgao(
+                pedir, filtros["codigoComarca"], consulta.orgao_julgador
+            )
         return filtros
 
     @functools.cached_property
     def filtros(self) -> dict[str, str]:
         """Resolve os nomes e só então valida o captcha: o nome errado não o gasta."""
-        filtros = self._filtros()
-        validar_captcha(self.request_fn, self.session)
-        return filtros
+        return resolver_nomes_e_captcha(
+            self._filtros, request_fn=self.request_fn, session=self.session, sleep_time=self.sleep_time
+        )
 
     def pagina(self, numero: int) -> str:
         """O HTML da página ``numero``, conferido que é a lista ou o aviso de nenhum registro."""
@@ -275,7 +278,7 @@ def _itens_da_pagina(html: str, numero: int, consulta: Consulta) -> int:
     )
 
 
-def _baixar_ate_a_vazia(portal: _Portal, *, sleep_time: float, retomada: Retomada | None) -> list[str]:
+def _baixar_ate_a_vazia(portal: _Portal, *, retomada: Retomada | None) -> list[str]:
     """As páginas das turmas recursais, até a vazia ou a última pedida.
 
     O total não serve de limite, porque muda de uma página para outra: a
@@ -295,7 +298,7 @@ def _baixar_ate_a_vazia(portal: _Portal, *, sleep_time: float, retomada: Retomad
             coleta.guardar(None, numero + 1)
             continue
         try:
-            with intervalo.pedido(sleep_time):
+            with intervalo.pedido(portal.sleep_time):
                 html = portal.pagina(numero)
             n_itens = _itens_da_pagina(html, numero, portal.consulta)
         except Exception as exc:
@@ -332,9 +335,9 @@ def decisoes_download(
     retomada: Retomada | None = None,
 ) -> list[str]:
     """Baixa as páginas de uma base; com ``retomada``, grava cada uma na pasta e o retorno é vazio."""
-    portal = _Portal(consulta, request_fn, session)
+    portal = _Portal(consulta, request_fn, session, sleep_time)
     if consulta.acervo.repete:
-        return _baixar_ate_a_vazia(portal, sleep_time=sleep_time, retomada=retomada)
+        return _baixar_ate_a_vazia(portal, retomada=retomada)
 
     def contar(html: str) -> Contagem:
         return contagem_pelos_resultados(
