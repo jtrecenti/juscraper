@@ -171,20 +171,21 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
         porque o portal segue indexando. O dia que sozinho passa do teto vem até
         10.000 resultados, com ``UserWarning``.
 
-        ``relatores`` é conferido na lista de relatores do portal, lida na
-        primeira busca que a usa e guardada na instância do raspador, sem
-        validade: para a lista nova, crie outro raspador.
+        ``relatores``, ``orgaos`` e ``classe`` são conferidos nas listas do
+        portal, cada uma lida na primeira busca que a usa e guardada na
+        instância do raspador, sem validade: para a lista nova, crie outro
+        raspador.
 
         Raises:
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
             ValueError: Página além do teto de 10.000 resultados, antes da
-                requisição; nome de ``relatores`` fora da lista de relatores do
+                requisição; ``relatores``, ``orgaos`` ou ``classe`` fora da lista do
                 portal, antes da busca; ou erro na resposta da API GraphQL.
             InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
-            PaginaInesperadaError: Lista de relatores do portal que não vem,
-                lida antes da busca com ``relatores``; primeira página sem
+            PaginaInesperadaError: Lista do portal que não vem, lida antes da
+                busca com ``relatores``, ``orgaos`` ou ``classe``; primeira página sem
                 ``itemCount``; ou página dentro do total vazia ou com as
                 decisões de outra.
             ColetaParcialError: Falha depois de outra página baixada, também na

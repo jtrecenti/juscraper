@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import BeforeValidator, Field, StrictInt, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
@@ -25,24 +25,43 @@ from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
 
+def _solto_vira_lista(valor: object) -> object:
+    return [valor] if isinstance(valor, (int, str)) else valor
+
+
+# O id ou o nome, solto ou em lista. Fica como o usuário o deu, e a pasta de ``retomada`` começada com os ids continua:
+# o download leva cada um ao id da lista do portal (``download.conferir_opcoes``).
+_IdOuNome = Annotated[
+    list[StrictInt | str] | None,  # sem StrictInt, ``classe=True`` viraria o id 1
+    BeforeValidator(_solto_vira_lista, json_schema_input_type=int | str | list[int | str] | None),
+    SemItemVazio,
+]
+
+
 class InputCJSGTJBA(SearchBase, InstanciasMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
     """Filtros de :meth:`TJBAScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     numero_recurso: str | None = Field(default=None, description="Número do processo ou do recurso.")
-    orgaos: Annotated[list | None, SemItemVazio] = Field(
-        default=None, description="Ids de órgão julgador, como na coluna ``orgao_julgador_id``."
+    orgaos: _IdOuNome = Field(
+        default=None,
+        description=f"Id do órgão julgador, como na coluna ``orgao_julgador_id``, ou nome, {PELO_NOME_DA_OPCAO}, como "
+        "na coluna ``orgao_julgador``; um ou vários, conferidos na lista do portal antes da busca. O nome que o portal "
+        "repete no 2º grau e nas turmas recursais leva os dois.",
     )
     # O GraphQL compara ``relatores`` com o nome exato; o id devolve 0 resultados sem erro (17/12/2026). O
-    # download leva cada nome ao da lista de relatores do portal (``download.conferir_relatores``).
+    # download leva cada nome ao da lista de relatores do portal (``download.conferir_opcoes``).
     relatores: NomeOuLista = Field(
         default=None,
         description=f"Nome do relator, como na coluna ``relator``, {PELO_NOME_DA_OPCAO} na lista de relatores do "
         "portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta ``ValidationError``.",
     )
-    classe: Annotated[list | None, SemItemVazio] = Field(
-        default=None, description="Ids de classe, como na coluna ``classe_id``."
+    classe: _IdOuNome = Field(
+        default=None,
+        description=f"Id da classe, como na coluna ``classe_id``, ou nome, {PELO_NOME_DA_OPCAO}, como na coluna "
+        "``classe``; uma ou várias, conferidas na lista do portal antes da busca. ``Apelação`` leva a cível (198) e a "
+        "criminal (417), que têm o mesmo nome.",
     )
     tipo_acordaos: bool = Field(
         default=True,

@@ -1,17 +1,20 @@
 """Baixa a pesquisa de jurisprudência do TJRS, na busca AJAX sobre Solr."""
+import functools
 from datetime import date
 from urllib.parse import urlencode
 
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import ler_data_usuario
+from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco
 from .exceptions import SemInteiroTeorDoEprocWarning
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
-from .schemas import InputCJSGTJRS
+from .schemas import InputCJSGTJRS, e_codigo
 
 # ``TJRSBuscaError`` mora em ``parse``; este módulo é o caminho documentado dele.
 __all__ = [
@@ -95,6 +98,82 @@ def build_cjsg_inner_payload(inp: InputCJSGTJRS, pagina_1based: int) -> dict:
     return payload
 
 
+#: Os pedidos que dão a lista de cada filtro, como o formulário os faz: o ``metodo`` e o ``id_tribunal``. O tribunal
+#: ``-1`` são todos, menos nos órgãos, que o recusam: ali, ``0`` traz o TJRS e o Tribunal de Alçada, e ``6``, as Turmas
+#: Recursais. Medido em 26/12/2026, contra as facetas de "recurso" (5.632.656 decisões), por nome: a dos relatores
+#: cobre os 656 da busca; a dos órgãos não traz a "Turma Recursal da Fazenda Pública" (204.593 decisões); a das
+#: classes não traz 24 de 97, entre elas o Recurso Inominado (774.845) e o Recurso Especial (178.296); e a dos tipos
+#: de processo, 9 de 168 (121 decisões). Por isso o código vai à busca sem conferência.
+LISTAS: dict[str, tuple[tuple[str, str], ...]] = {
+    "classe": (("listarClassesCNJ", "-1"),),
+    "orgao_julgador": (("listarOrgaosJulgadores", "0"), ("listarOrgaosJulgadores", "6")),
+    "relator": (("listarRelatores", "-1"),),
+    "tipo_processo": (("listarTiposDeProcessos", "-1"),),
+}
+
+
+def _ler_lista(request_fn: RequestFn, filtro: str) -> Opcoes[str]:
+    """As opções de ``filtro`` no formulário: o valor é o código ou, no tipo de processo, o próprio nome.
+
+    Raises:
+        PaginaInesperadaError: Uma resposta que não traz opção nenhuma.
+    """
+    opcoes = []
+    for metodo, id_tribunal in LISTAS[filtro]:
+        data = {"action": "consultas_solr_ajax", "metodo": metodo, "id_tribunal": id_tribunal}
+        lista = exigir_json(request_fn("POST", BASE_URL, data=data, perfil=PERFIL_CJSG), dict)
+        # Um objeto por opção, com a posição na chave, ao lado de ``url`` (texto).
+        itens = [item for item in lista.values() if isinstance(item, dict) and item.get("id") and item.get("label")]
+        if not itens:
+            raise PaginaInesperadaError(
+                f"TJRS cjsg: a lista de {filtro} do formulário ({metodo}) veio sem opções: {str(lista)[:300]}",
+                tribunal="TJRS",
+                etapa=f"lista de {filtro}",
+            )
+        opcoes += [Opcao(item["label"], item["label" if filtro == "tipo_processo" else "id"]) for item in itens]
+    return Opcoes(
+        opcoes,
+        rotulo="TJRS cjsg",
+        filtro=filtro,
+        onde="na lista do formulário",
+        dica="A lista do portal não traz todos os nomes: o código, das colunas cod_* do cjsg, também vale.",
+        com_valor=filtro != "tipo_processo",
+    )
+
+
+def conferir_opcoes(inp: InputCJSGTJRS, request_fn: RequestFn, catalogos: CatalogosLidos) -> InputCJSGTJRS:
+    """Leva o nome em ``classe``, ``orgao_julgador``, ``relator`` e ``tipo_processo`` ao valor da lista do portal.
+
+    O código vai como veio, sem pedido. O tipo de processo o Solr compara pelo
+    texto exato: em 26/12/2026, "apelacao civel" dava 0, sem erro, e "Apelação
+    Cível", 2.972. O tipo fora da lista também vai como veio, com aviso, porque
+    ela tem falhas (:data:`LISTAS`). Cada lista só é pedida na primeira busca
+    que a usa, e fica em ``catalogos``, da instância do raspador.
+
+    Raises:
+        ValueError: Um nome fora da lista, com os mais parecidos, ou que vale
+            para mais de um código, com eles.
+        PaginaInesperadaError: Uma lista que veio sem opções.
+    """
+    da_lista: dict[str, str] = {}
+    for filtro in LISTAS:
+        valor = getattr(inp, filtro)
+        if not valor or (filtro != "tipo_processo" and e_codigo(valor)):
+            continue
+        opcoes = catalogos.ler(filtro, functools.partial(_ler_lista, request_fn, filtro))
+        if filtro != "tipo_processo":
+            da_lista[filtro] = opcoes.valor(valor)
+        elif (tipo := opcoes.procurar(valor)) is not None:
+            da_lista[filtro] = tipo
+        else:
+            avisar(
+                f"TJRS: tipo_processo {valor!r} não está na lista do formulário. A busca segue com ele, porque a lista "
+                "não traz todos, mas o portal devolve zero decisões, sem erro, para o tipo que não existe ou que não "
+                "está escrito como na coluna tipo_processo."
+            )
+    return inp.model_copy(update=da_lista)
+
+
 def _avisar_do_eproc(inp: InputCJSGTJRS) -> None:
     """Avisa que a busca no inteiro teor deixa de fora as decisões do eproc, se o período pedido as alcança."""
     if inp.buscar_em != "inteiro_teor":
@@ -117,6 +196,7 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list:
     """Baixa as páginas pedidas, uma resposta JSON por página.
 
@@ -127,18 +207,25 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
+        catalogos: As listas do formulário já lidas pela instância do raspador;
+            com ``None``, são lidas nesta busca.
 
     Raises:
+        ValueError: Um nome fora da lista do formulário, ou de mais de um
+            código, antes da busca (:func:`conferir_opcoes`).
         TJRSBuscaError: Erro do Solr na primeira página pedida.
-        PaginaInesperadaError: Primeira página sem ``response.numFound``, ou sem
+        PaginaInesperadaError: Lista do formulário sem opções, ou primeira página sem ``response.numFound``, ou sem
             ``response.docs`` ou ementa dentro do total.
         ColetaParcialError: Falha numa página seguinte; ``.resultado`` traz as
             anteriores.
     """
     _avisar_do_eproc(inp)
 
+    # As listas são lidas antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+    conferido = functools.cache(lambda: conferir_opcoes(inp, request_fn, catalogos or CatalogosLidos()))
+
     def _fetch_page(pagina_1based: int) -> dict:
-        payload = build_cjsg_inner_payload(inp, pagina_1based)
+        payload = build_cjsg_inner_payload(conferido(), pagina_1based)
         parametros_str = urlencode(payload, doseq=True)
         data = {
             'action': 'consultas_solr_ajax',

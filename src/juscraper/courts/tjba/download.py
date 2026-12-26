@@ -9,7 +9,7 @@ para defeito ou para mudar esta lista. Entre parênteses, o que confere cada um.
 * Com ``paginas=``, a tabela fica como o portal a entrega, e o aviso separa a cópia da mesma página da repetição entre
   páginas (``tests/tjba/test_cjsg_contract.py``).
 * Combinação de filtros que o portal ignora é recusada antes do pedido: os dois tipos e as duas instâncias desligados, o
-  relator pelo id ou fora da lista (``tests/tjba/test_cjsg_filters_contract.py``).
+  relator pelo id, e o relator, o órgão ou a classe fora da lista (``tests/tjba/test_cjsg_filters_contract.py``).
 * A tabela diz só o que a API sustenta: ``inteiro_teor`` vazio onde o texto vem pela metade, ``tipo_decisao`` com o
   rótulo do portal e aviso quando ele tira os acórdãos do SAJ (``tests/tjba/test_inteiro_teor_parse.py``).
 * Duas decisões que só diferem no texto são duas, com ou sem ``hash`` (``tests/tjba/test_cjsg_contract.py``), e a pasta
@@ -105,6 +105,16 @@ query filter(
 #: dá uma id por instância e os mesmos 216 nomes.
 RELATORES_QUERY = "query relatores { findAllRelatores { nome } }"
 
+#: As listas dos filtros que vão pelo id: o filtro, a consulta, o campo do nome e o nome da lista no GraphQL. Em
+#: 26/12/2026, traziam 38 órgãos e 263 classes, e cobriam os 36 órgãos e as 110 classes das 3.152.524 decisões da
+#: faceta da busca sem termo.
+ORGAOS_QUERY = "query orgaos { findAllOrgaosJulgadores { id nome } }"
+CLASSES_QUERY = "query classes { findAllClasses { id descricao } }"
+_LISTAS_DE_IDS = (
+    ("orgaos", ORGAOS_QUERY, "nome", "findAllOrgaosJulgadores"),
+    ("classe", CLASSES_QUERY, "descricao", "findAllClasses"),
+)
+
 
 def _post_graphql(request_fn: RequestFn, payload: dict) -> dict:
     """O ``POST`` de ``payload`` ao GraphQL, com o JSON da resposta.
@@ -118,27 +128,32 @@ def _post_graphql(request_fn: RequestFn, payload: dict) -> dict:
     return data
 
 
-def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
-    """A lista de relatores do portal (``findAllRelatores``), com o nome como a lista o escreve em cada opção.
+def _ler_lista(request_fn: RequestFn, consulta: str, campo: str, filtro: str, nome: str) -> list[dict]:
+    """Os itens de uma lista de opções do portal que trazem o texto ``campo``, o nome de cada uma.
 
     Raises:
         ValueError: A API responde com ``errors``.
         PaginaInesperadaError: Uma resposta que não traz a lista dos nomes.
     """
-    resposta = _post_graphql(request_fn, {"query": RELATORES_QUERY})
-    relatores = (resposta.get("data") or {}).get("findAllRelatores")
-    relatores = relatores if isinstance(relatores, list) else []
-    lista = [r["nome"] for r in relatores if isinstance(r, dict) and isinstance(r.get("nome"), str)]
+    resposta = _post_graphql(request_fn, {"query": consulta})
+    itens = (resposta.get("data") or {}).get(nome)
+    itens = itens if isinstance(itens, list) else []
+    lista = [item for item in itens if isinstance(item, dict) and isinstance(item.get(campo), str)]
     # O item sem nome não tem o que casar e fica de fora; a lista sem nome nenhum é outra resposta.
     if not lista:
         raise PaginaInesperadaError(
-            f"TJBA cjsg: a lista de relatores do portal ({GRAPHQL_URL}, findAllRelatores) não veio: "
-            f"{str(resposta)[:300]}",
+            f"TJBA cjsg: a lista de {filtro} do portal ({GRAPHQL_URL}, {nome}) não veio: {str(resposta)[:300]}",
             tribunal="TJBA",
-            etapa="lista de relatores",
+            etapa=f"lista de {filtro}",
         )
+    return lista
+
+
+def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
+    """A lista de relatores do portal, com o nome como a lista o escreve em cada opção (ver :func:`_ler_lista`)."""
+    lista = _ler_lista(request_fn, RELATORES_QUERY, "nome", "relatores", "findAllRelatores")
     return Opcoes(
-        [Opcao(nome, nome) for nome in dict.fromkeys(lista)],
+        [Opcao(nome, nome) for nome in dict.fromkeys(relator["nome"] for relator in lista)],
         rotulo="TJBA cjsg",
         filtro="relatores",
         onde="na lista de relatores do portal",
@@ -146,28 +161,48 @@ def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
     )
 
 
-def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn, catalogos: CatalogosLidos) -> InputCJSGTJBA:
-    """Leva cada nome de ``relatores`` ao nome da lista de relatores do portal, antes da busca.
+def _ler_ids(request_fn: RequestFn, filtro: str, consulta: str, campo: str, nome: str) -> Opcoes[int]:
+    """A lista de ``filtro`` do portal, com o id de cada opção, que também vale como entrada."""
+    lista = _ler_lista(request_fn, consulta, campo, filtro, nome)
+    return Opcoes(
+        [Opcao(item[campo], int(item["id"]), apelidos=(str(item["id"]),)) for item in lista],
+        rotulo="TJBA cjsg",
+        filtro=filtro,
+        onde=f"na lista de {filtro} do portal",
+        dica="O portal devolve 0 resultados, sem erro, para id fora dela.",
+        com_valor=True,
+    )
 
-    O GraphQL compara o nome exato: em 20/12/2026, o nome em minúsculas, com
-    acento, com espaço no fim ou cortado devolvia 0 resultados, sem erro. O nome
-    casa com a lista pela regra de :class:`~juscraper.common.opcoes.Opcoes` (sem
-    diferença de acento, de caixa e de espaços) e vai à busca como a lista o
-    escreve. A lista custa um pedido, só quando ``relatores`` vem, e só na
-    primeira busca que a usa: ela fica em ``catalogos``, da instância do raspador.
+
+def conferir_opcoes(inp: InputCJSGTJBA, request_fn: RequestFn, catalogos: CatalogosLidos) -> InputCJSGTJBA:
+    """Leva ``relatores``, ``orgaos`` e ``classe`` ao valor das listas do portal, antes da busca.
+
+    O GraphQL compara o nome exato do relator: em 20/12/2026, o nome em
+    minúsculas, com acento, com espaço no fim ou cortado devolvia 0 resultados,
+    sem erro. O órgão e a classe vão pelo id: em 26/12/2026, o id inexistente
+    devolvia 0, sem erro, e o nome, "Internal Server Error(s)". O nome casa com
+    a lista pela regra de :class:`~juscraper.common.opcoes.Opcoes` (sem
+    diferença de acento, de caixa e de espaços). Cada lista custa um pedido, só
+    quando o filtro vem, e só na primeira busca que a usa: ela fica em
+    ``catalogos``, da instância do raspador.
 
     Returns:
-        ``inp`` com ``relatores`` trocado pelos nomes da lista.
+        ``inp`` com ``relatores`` trocado pelos nomes da lista, e ``orgaos`` e
+        ``classe``, pelos ids.
 
     Raises:
-        ValueError: Um nome fora da lista, com os mais parecidos, ou a API
-            responde com ``errors``.
-        PaginaInesperadaError: Uma resposta que não traz a lista dos nomes.
+        ValueError: Um nome ou id fora da lista, com os mais parecidos, ou a
+            API responde com ``errors``.
+        PaginaInesperadaError: Uma resposta que não traz a lista.
     """
-    if not inp.relatores:
-        return inp
-    nomes = catalogos.ler("relatores", lambda: _ler_relatores(request_fn)).valores(inp.relatores)
-    return inp.model_copy(update={"relatores": nomes})
+    da_lista: dict[str, list] = {}
+    if inp.relatores:
+        da_lista["relatores"] = catalogos.ler("relatores", lambda: _ler_relatores(request_fn)).valores(inp.relatores)
+    for filtro, consulta, campo, nome in _LISTAS_DE_IDS:
+        if pedidos := getattr(inp, filtro):
+            opcoes = catalogos.ler(filtro, functools.partial(_ler_ids, request_fn, filtro, consulta, campo, nome))
+            da_lista[filtro] = opcoes.valores([str(pedido) for pedido in pedidos])
+    return inp.model_copy(update=da_lista)
 
 
 def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> dict:
@@ -289,16 +324,16 @@ def cjsg_download(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
-        catalogos: A lista de relatores já lida pela instância do raspador;
-            com ``None``, a lista é lida nesta busca.
+        catalogos: As listas do portal já lidas pela instância do raspador;
+            com ``None``, são lidas nesta busca.
 
     Returns:
         As respostas GraphQL, uma por página.
 
     Raises:
-        ValueError: Um nome de ``relatores`` fora da lista de relatores do
-            portal, antes da busca (:func:`conferir_relatores`).
-        PaginaInesperadaError: Quando a lista de relatores não vem, quando a
+        ValueError: ``relatores``, ``orgaos`` ou ``classe`` fora da lista do
+            portal, antes da busca (:func:`conferir_opcoes`).
+        PaginaInesperadaError: Quando a lista do portal não vem, quando a
             primeira página pedida não traz o ``itemCount``, ou quando uma
             página dentro do total vem sem a lista de decisões, sem decisão ou
             com as decisões de outra.
@@ -306,7 +341,7 @@ def cjsg_download(
     _avisar_do_saj(inp)
 
     # A lista é lida antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
-    conferido = functools.cache(lambda: conferir_relatores(inp, request_fn, catalogos or CatalogosLidos()))
+    conferido = functools.cache(lambda: conferir_opcoes(inp, request_fn, catalogos or CatalogosLidos()))
 
     def _fetch_page(page_number: int, inicio: str | None, fim: str | None) -> dict:
         payload = {

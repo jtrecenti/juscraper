@@ -12,6 +12,10 @@ in the search: it comes from ``/api/jurisprudencia/view/<_id>``, one request per
 decision, and goes to ``documento_*.json``::
 
     python -m tests.fixtures.capture.tjpb --documentos
+
+As listas dos filtros por id vão para ``lista_*.json``::
+
+    python -m tests.fixtures.capture.tjpb --listas
 """
 import json
 import logging
@@ -22,7 +26,7 @@ import requests
 
 from juscraper.courts.tjpb.acordao import url_do_documento
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload, fetch_csrf_token
-from juscraper.courts.tjpb.schemas import InputCJSGTJPB
+from juscraper.courts.tjpb.schemas import LISTAS_DE_IDS, InputCJSGTJPB
 
 from ._util import dump, dump_juntos, request_fn_da_sessao, samples_dir_for, sessao_de_captura
 
@@ -72,6 +76,15 @@ def capturar_documentos(session: requests.Session, dest) -> None:
     dump_juntos(dest, respostas)
 
 
+def capturar_listas(session: requests.Session, dest) -> None:
+    """Grava ``lista_<filtro>.json``, a lista do portal que confere cada filtro por id."""
+    for filtro, (url, _) in LISTAS_DE_IDS.items():
+        response = session.get(url, timeout=60)
+        response.raise_for_status()
+        dump(dest / f"lista_{filtro}.json", _minify(response.content))
+        time.sleep(1)
+
+
 def main() -> None:
     """Capture cjsg JSON samples for TJPB."""
     dest = samples_dir_for("tjpb", "cjsg")
@@ -89,11 +102,14 @@ def main() -> None:
     _capture(session, dest, xsrf_token, "juscraper_probe_zero_hits_xyzqwe",
              1, "no_results.json")
     capturar_documentos(session, dest)
+    capturar_listas(session, dest)
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if "--documentos" in sys.argv[1:]:
         capturar_documentos(sessao_de_captura(), samples_dir_for("tjpb", "cjsg"))
+    elif "--listas" in sys.argv[1:]:
+        capturar_listas(sessao_de_captura(), samples_dir_for("tjpb", "cjsg"))
     else:
         main()

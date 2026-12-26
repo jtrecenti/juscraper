@@ -29,9 +29,8 @@ from juscraper.utils.pagination import (
 from ...utils.pagination.fim import SEM_SEGUINTE, PaginaAlemDaUltima
 from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import CAMPO_COMPETENCIA, cjsg_parse
-from .schemas import InputCJSGTJRJ
+from .schemas import COMBO_DO_CODIGO, FORM_URL, InputCJSGTJRJ, codigos_de
 
-FORM_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
 RESULT_URL = (
     "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
     "/ExecutarConsultarJurisprudencia"
@@ -509,6 +508,9 @@ class ColetaDoCjsg:
     request_fn: RequestFn
     sleep_time: float
     _entre_pedidos: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
+    _veio_vazia: bool = False
+    _totais: dict[str, int] = field(default_factory=dict)
+    """O total da busca aberta em cada competência."""
 
     @cached_property
     def _formulario(self) -> _Formulario:
@@ -519,7 +521,20 @@ class ColetaDoCjsg:
         """Baixa cada competência; o retorno é vazio com ``retomada``, que fica com as tabelas."""
         baixar = self._baixar_inteira if self.inp.paginas_normalizadas is None else self._baixar_paginas
         competencias = {_NOME_DA_COMPETENCIA.get(c, c): c for c in self._competencias(retomada)}
-        return _em_sequencia(competencias, baixar, retomada)
+        paginas = _em_sequencia(competencias, baixar, retomada)
+        self._veio_vazia = all(self._totais.get(competencia) == 0 for competencia in competencias.values())
+        return paginas
+
+    def codigos_desconhecidos(self, filtro: str) -> set[str] | None:
+        """Os códigos de ``filtro`` fora do formulário, se a origem não trouxe nada; ``None`` se trouxe.
+
+        Também é ``None`` quando alguma competência veio da pasta da retomada, sem abrir a busca.
+        """
+        if not self._veio_vazia:
+            return None
+        return set(codigos_de(getattr(self.inp, filtro))) - set(
+            extract_select_options(self._formulario.html, COMBO_DO_CODIGO[filtro])
+        )
 
     def _competencias(self, retomada: Retomada | None) -> list[str]:
         if self.inp.competencia:
@@ -633,7 +648,9 @@ class ColetaDoCjsg:
         recorte = _Recorte(self.origem, _NOME_DA_COMPETENCIA.get(competencia), anos)
         with self._entre_pedidos.pedido(self.sleep_time):
             page_seq = _registrar_busca(self.request_fn, self._formulario, competencia, anos)
-            return _PaginasDaBusca(self, page_seq, recorte, retomada)
+            busca = _PaginasDaBusca(self, page_seq, recorte, retomada)
+        self._totais[competencia] = busca.total
+        return busca
 
     def _baixar_ate_o_teto(
         self, busca: _PaginasDaBusca, retomada: Retomada | None, *, avisar_do_corte: bool = True
@@ -667,6 +684,30 @@ class ColetaDoCjsg:
                 ha_mais=busca.falta_processo if self.inp.paginas_normalizadas is None else _ha_mais,
             ),
         )
+
+
+def avisar_de_codigo_sem_decisao(coletas: Sequence[ColetaDoCjsg]) -> None:
+    """Avisa do código que não está em nenhum formulário aberto, quando a pesquisa inteira voltou sem decisão.
+
+    O portal devolve zero, sem erro, para o código que não existe (26/12/2026: ``999999``, no órgão e no magistrado).
+    A conferência não vem antes da busca, nem recusa, porque a lista de órgãos muda com a competência: a do formulário
+    aberto é a da cível, e as 16 opções próprias da criminal só vêm num postback a mais. Em 690 decisões de "recurso"
+    de vários anos, os 8 órgãos fora da lista eram todos câmaras criminais, e nenhum magistrado estava fora dela.
+    """
+    for filtro, combo in COMBO_DO_CODIGO.items():
+        por_origem = [coleta.codigos_desconhecidos(filtro) for coleta in coletas]
+        if fora := set.intersection(set(por_origem[0] or ()), *(codigos or () for codigos in por_origem)):
+            avisar(
+                f"TJRJ: a busca não trouxe decisão, e {filtro} {', '.join(sorted(fora))} não está no combo "
+                f"{combo} do formulário aberto ({FORM_URL}). O portal devolve zero, sem erro, para o "
+                "código que não existe."
+                + (
+                    " A lista muda com a competência, e a conferida é a da cível: confira os órgãos criminais "
+                    "escolhendo a competência criminal no formulário."
+                    if filtro == "orgao_codigo"
+                    else ""
+                )
+            )
 
 
 def _em_sequencia(

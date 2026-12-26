@@ -146,6 +146,22 @@ def test_filtro_tipo_processo(scraper: TJRSScraper, total_sem_filtro: int) -> No
     _confere_restricao("tipo_processo", com, total_sem_filtro, ("tipo_processo",), _igual_a("Apelação Cível"))
 
 
+@pytest.mark.parametrize(
+    ("filtro", "campo", "valor"),
+    [
+        ({"classe": "apelacao"}, "cod_classe_cnj", "198"),
+        ({"orgao_julgador": "terceira camara civel"}, "cod_org_julg", "3"),
+        ({"tipo_processo": "apelacao civel"}, "tipo_processo", "Apelação Cível"),
+    ],
+)
+def test_filtro_pelo_nome(
+    scraper: TJRSScraper, total_sem_filtro: int, filtro: dict[str, Any], campo: str, valor: str
+) -> None:
+    """O nome sem acento vai como o portal o espera: o código ou, no tipo de processo, o texto exato."""
+    com = scraper.cjsg_download(PESQUISA, paginas=1, **filtro)
+    _confere_restricao(campo, com, total_sem_filtro, (campo,), _igual_a(valor))
+
+
 @pytest.mark.parametrize("nome", list(FILTROS))
 def test_filtro_restringe_o_resultado(scraper: TJRSScraper, total_sem_filtro: int, nome: str) -> None:
     filtro, campos = FILTROS[nome]

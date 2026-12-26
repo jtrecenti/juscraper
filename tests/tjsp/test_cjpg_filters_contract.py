@@ -13,8 +13,8 @@ BASE = "https://esaj.tjsp.jus.br/cjpg"
 # Fully populated filter set. ``id_processo`` is a CNJ — the scraper
 # normalizes it via ``clean_cnj`` before sending, so we pass the raw
 # formatted value here and let production decide the params.
-_CLASSES: list[str] = ["cls-value"]
-_ASSUNTOS: list[str] = ["subj-value"]
+_CLASSES: list[str] = ["9001"]
+_ASSUNTOS: list[str] = ["9002"]
 _VARAS: list[str] = ["vara-value"]
 _ID_PROCESSO = "1000123-45.2023.8.26.0100"
 _DATA_INI = "01/01/2024"

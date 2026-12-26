@@ -10,13 +10,15 @@ tipo aos campos dos schemas fica em :class:`TestWiringNosSchemas`.
 """
 from __future__ import annotations
 
+from itertools import product
+
 import numpy as np
 import pandas as pd
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
 import juscraper.schemas
-from juscraper.courts._esaj.schemas import InputCJPGEsaj
+from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
 from juscraper.courts.tjsp.schemas import InputCJSGTJSP
 from juscraper.schemas import IdFiltro
 
@@ -173,3 +175,26 @@ class TestJsonSchemaIdFiltro:
 
     def test_saida_e_str_ou_none(self):
         assert ID_FILTRO.json_schema(mode="serialization")["anyOf"] == [{"type": "string"}, {"type": "null"}]
+
+
+class TestIdDoEsaj:
+    """O nome no lugar do id: o eSAJ ignorava o filtro e devolvia a busca inteira, ou zero (TJAC e TJMS, 26/12/2026)."""
+
+    @pytest.mark.parametrize(
+        ("schema", "campo"),
+        [
+            *product(
+                (InputCJSGEsajPuro, InputCJSGTJSP),
+                ("classe", "assunto", "comarca", "orgao_julgador", "relator", "juiz_prolator"),
+            ),
+            *product((InputCJPGEsaj,), ("classe", "assunto", "relator", "vara")),
+        ],
+    )
+    @pytest.mark.parametrize("valor", ["Apelação Cível", ["417", "Apelação"], "1ª Câmara", "417-", "４１７"])
+    def test_recusa_o_que_nao_e_id(self, schema, campo, valor):
+        with pytest.raises(ValidationError, match=rf"filtra {campo} pelo id.*coluna id de listar_"):
+            schema.model_validate({"pesquisa": "x", campo: valor})
+
+    @pytest.mark.parametrize("valor", ["417", "0-434", "1-1-1", "14876-12181,31745", "", None])
+    def test_aceita_a_forma_das_listas(self, valor):
+        assert InputCJSGEsajPuro.model_validate({"pesquisa": "x", "relator": valor}).relator == (valor or None)
