@@ -151,8 +151,8 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     relator: FiltroCsv = Field(default=None, description=_NOMES)
     orgao_julgador: FiltroCsv = Field(
         default=None,
-        description=f"{_NOMES} ``5ª Turma`` traz a de todos os tribunais, inclusive a ``05ª Turma`` do TRT3; para a de "
-        "um só, some ``tribunais``. O tribunal que a escreve por extenso, como ``Quinta Turma``, fica de fora.",
+        description=f"{_NOMES} ``5ª Turma`` leva também a ``05ª Turma`` do TRT3, se a lista do site a traz; para a "
+        "de um tribunal só, some ``tribunais``. O tribunal que a escreve por extenso (``Quinta Turma``) fica de fora.",
     )
     classe: FiltroCsv = Field(
         default=None,

@@ -121,6 +121,8 @@ def test_lista_que_nao_soma_a_colecao_nao_e_completa():
         ("5ª Turma", ["5ª Turma", "05ª Turma"]),
         ("5ª turma", ["5ª Turma", "05ª Turma"]),
         ("05ª Turma", ["05ª Turma"]),
+        # A caixa do TRT18, que é o nome exato de uma opção.
+        ("1ª TURMA", ["1ª TURMA", "01ª Turma"]),
         ("10ª Turma", ["10ª Turma"]),
     ],
 )

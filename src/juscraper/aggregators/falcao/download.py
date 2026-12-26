@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 import requests
 
-from ...common.opcoes import Opcoes
+from ...common.opcoes import Opcao, Opcoes
 from ...core.corpo_json import corpo_json_objeto
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
@@ -184,15 +184,23 @@ def _contagem_dos_itens(itens: Iterable[Mapping[str, Any]]) -> int:
 
 
 def _com_o_apelido_sem_o_zero(orgaos: Opcoes[str]) -> Opcoes[str]:
-    """Os órgãos, com o nome sem o zero à esquerda como apelido do que o tem.
+    """Os órgãos, com os nomes sem o zero à esquerda como apelidos do que o tem.
 
     O TRT3 numera as nove primeiras turmas com zero (``"05ª Turma"``), e os outros tribunais, sem ele:
     ``"5ª Turma"`` passa a levar as duas grafias, e ``"05ª Turma"``, só a do TRT3.
+    O apelido vai em cada caixa que a lista traz: o TRT18 escreve ``"1ª TURMA"``, que também leva a ``"01ª Turma"``.
     """
-    return replace(orgaos, opcoes=[
-        replace(orgao, apelidos=(orgao.nome.lstrip("0"),)) if orgao.nome.startswith("0") else orgao
-        for orgao in orgaos.opcoes
-    ])
+    grafias: dict[str, list[str]] = {}
+    for orgao in orgaos.opcoes:
+        grafias.setdefault(orgaos.chave(orgao.nome), []).append(orgao.nome)
+
+    def _com_apelidos(orgao: Opcao[str]) -> Opcao[str]:
+        if not orgao.nome.startswith("0"):
+            return orgao
+        sem_o_zero = orgao.nome.lstrip("0")
+        return replace(orgao, apelidos=(sem_o_zero, *grafias.get(orgaos.chave(sem_o_zero), [])))
+
+    return replace(orgaos, opcoes=[_com_apelidos(orgao) for orgao in orgaos.opcoes])
 
 
 def ler_listas(dados: Mapping[str, Any], colecao: str) -> dict[str, Opcoes[str]]:
