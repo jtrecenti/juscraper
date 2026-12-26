@@ -5,9 +5,8 @@ import logging
 from typing import Any, ClassVar
 
 import requests
-from pydantic import ValidationError
 
-from ...utils.params import raise_on_extra_kwargs
+from ...utils.params import validar_entrada
 from .cache import carregar_credencial_cache, carregar_credencial_padrao, salvar_credencial
 from .credencial import CredencialPdpj
 from .login import obter_credencial_govbr
@@ -118,12 +117,11 @@ class PdpjSsoMixin:
         See Also:
             :class:`InputAuthGovbrJusBR` e :class:`InputAuthGovbrPdpj`.
         """
-        nome = f"{type(self).__name__}.auth_govbr()"
-        try:
-            inp = self.INPUT_AUTH_GOVBR(timeout=timeout, salvar=salvar, navegador=navegador, **kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, nome, schema_cls=self.INPUT_AUTH_GOVBR)
-            raise
+        inp = validar_entrada(
+            self.INPUT_AUTH_GOVBR,
+            f"{type(self).__name__}.auth_govbr()",
+            {"timeout": timeout, "salvar": salvar, "navegador": navegador, **kwargs},
+        )
         credencial = obter_credencial_govbr(timeout=inp.timeout, navegador=inp.navegador)
         self.auth(credencial.access_token)
         auth = self._instalar_credencial(credencial, salvar_renovacao=inp.salvar)

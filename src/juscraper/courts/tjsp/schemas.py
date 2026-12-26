@@ -2,8 +2,8 @@
 
 A API pública do TJSP diverge da dos cinco eSAJ-puros:
 
-- ``cjsg``: usa ``baixar_sg: bool`` no lugar de ``origem: Literal["T","R"]`` e
-  não tem ``data_publicacao_*``.
+- ``cjsg``: não tem ``data_publicacao_*``, e o nome antigo de ``segundo_grau`` e
+  ``turmas_recursais`` é ``baixar_sg: bool``, em vez de ``origem: Literal["T","R"]``.
 - ``cjpg``: schemas comuns com o TJMS, em :mod:`juscraper.courts._esaj.schemas`
   (``InputCJPGEsaj``/``OutputCJPGEsaj``); ``InputCJPGTJSP`` acrescenta o
   limite de ``pesquisa``.
@@ -23,15 +23,16 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...common.cnj import clean_cnj
+from ...schemas import SaidaAberta
 from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.lote import OutputBaixarAcordaosBase
 from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
     InputCJPGEsaj,
     InputCJSGEsajBase,
-    OutputBaixarAcordaosBase,
     OutputBaixarSentencasEsaj,
     OutputCJPGEsaj,
     OutputCJSGEsajBase,
@@ -145,11 +146,18 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     )
     FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = tuple(CAMPOS_DOS_FILTROS["cjsg"])
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
+    NOME_ANTIGO: ClassVar = ("baixar_sg", {True: "turmas_recursais", False: "segundo_grau"})
 
     numero_recurso: str | None = Field(
         default=None,
         description="Número do recurso (a coluna ``processo``), com ou sem máscara. No eproc, vai em "
         "``txtProcesso``, em que o recurso guarda o número do processo de origem.",
+    )
+    baixar_sg: bool | None = Field(
+        default=None,
+        exclude=True,
+        description="Deprecado, sai na 0.9.0: ``True`` é ``turmas_recursais=False``, e ``False``, "
+        "``segundo_grau=False``.",
     )
 
 
@@ -197,9 +205,9 @@ class InputCPOSGTJSP(ConsultaPorCnjEsaj):
     """Filtros de :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`."""
 
 
-class OutputCPOSGTJSP(BaseModel):
-    """Colunas de :meth:`TJSPScraper.cposg`: o número do processo; as demais estão no ``Returns`` dele."""
+class OutputCPOSGTJSP(SaidaAberta):
+    """Colunas de :meth:`TJSPScraper.cposg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
 
+    id_cnj: str | None = None
+    cd_processo: str | None = None
     processo: str | None  # None na linha entrada_invalida da célula vazia
-
-    model_config = ConfigDict(extra="allow")

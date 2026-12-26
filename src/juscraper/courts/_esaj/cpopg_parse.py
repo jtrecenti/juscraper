@@ -1,12 +1,16 @@
 """Leitura dos arquivos baixados da consulta de primeiro grau (CPOPG) do eSAJ."""
+
+from __future__ import annotations
+
 import re
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import TypeVar
 from urllib.parse import parse_qs, urlparse
 
-import pandas as pd
 from tqdm import tqdm
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta
@@ -14,11 +18,17 @@ from ...common.cnj import CNJ_FORMATADO_RE
 from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.tabelas import coerce_br_date_and_datetime_columns, coerce_br_date_columns, esvaziar_data_ausente
+from ...core.tabelas import (
+    coerce_br_date_and_datetime_columns,
+    coerce_br_date_columns,
+    colunas_na_ordem,
+    esvaziar_data_ausente,
+)
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
     cnj_da_pasta,
+    codigo_do_arquivo,
     com_linhas_de_falha,
     numero_da_chave,
 )
@@ -34,6 +44,9 @@ from .secoes import (
 )
 
 _T = TypeVar('_T')
+
+_LinhasDoArquivo = dict[str, list[dict]]
+"""As linhas que um arquivo dá a cada tabela do ``cpopg``, pelo nome dela."""
 
 # Mapping from normalized dt/dd labels to canonical dados keys
 _CANONICAL_KEYS = {
@@ -58,8 +71,10 @@ _BASIC_SELECTORS = (
     ('data_distribuicao', 'div', 'dataHoraDistribuicaoProcesso'),
     ('valor_acao', 'div', 'valorAcaoProcesso'),
 )
+_IDENTIDADE = ('id_cnj', 'cd_processo')
 _BASIC_COLUMNS = (
     'file_path',
+    *_IDENTIDADE,
     *(field for field, _, _ in _BASIC_SELECTORS),
     'data_hora_distribuicao',
     'situacao',
@@ -86,6 +101,10 @@ _TABELAS_DO_PROCESSO = {
     'historico_classes': _CLASS_HISTORY_COLUMNS,
     'incidentes': _INCIDENT_COLUMNS,
     'delegacia': _POLICE_COLUMNS,
+}
+# Fora das tuplas acima, que dizem também os rótulos esperados na página (``registros_da_tabela``).
+_COLUNAS_NA_SAIDA = {
+    nome: ('file_path', *_IDENTIDADE, *colunas[1:]) for nome, colunas in _TABELAS_DO_PROCESSO.items()
 }
 # Label written as bare text, without the span the eSAJ uses (legacy samples).
 _BARE_LAWYER_LABEL = re.compile(r'Advogad[oa]:')
@@ -144,13 +163,10 @@ def _ler_um_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
 
 def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.DataFrame]:
     """As tabelas da pasta passada ao :func:`cpopg_parse_manager`, com as linhas de falha e o aviso delas."""
-    # O download grava em <path>/cpopg/; o cposg, no mesmo download_path, em
-    # <path>/cposg/, com os mesmos nomes de pasta. Só a pasta do cpopg entra.
-    if (root / 'cpopg').is_dir():
-        root = root / 'cpopg'
+    root = pasta_do_grau(root, 'cpopg')
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
     with tqdm(files, desc="Processando documentos") as barra:
-        parsed, falhas = ler_arquivos(barra, _tabelas_do_arquivo)
+        parsed, falhas = ler_arquivos(barra, linhas_do_html)
     if not parsed and not sem_arquivo:
         raise nenhum_arquivo_lido(root, len(files), falhas)
     result = _com_falhas(parsed, falhas, sem_arquivo)
@@ -170,25 +186,21 @@ def tabelas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> di
     arquivo que o parser recusa vira a linha ``resposta_inesperada`` de
     ``basicos``, como em :func:`cpopg_parse_manager`.
     """
-    return _com_falhas(*ler_arquivos(arquivos, _tabelas_do_arquivo), sem_arquivo)
+    return _com_falhas(*ler_arquivos(arquivos, linhas_do_html), sem_arquivo)
 
 
 def _com_falhas(
-    parsed: list[dict], falhas: list[tuple[Path, Exception]], sem_arquivo: dict[str, str],
+    parsed: list[_LinhasDoArquivo], falhas: list[tuple[Path, Exception]], sem_arquivo: dict[str, str],
 ) -> dict[str, pd.DataFrame]:
     """As tabelas dos arquivos lidos, com a linha de cada falha (de leitura e de download) em ``basicos``."""
-    if parsed:
-        result = {
-            key: pd.concat([result[key] for result in parsed], ignore_index=True)
-            for key in parsed[0]
-        }
-    else:
-        # Nenhum processo lido: as linhas de falha vão em tabelas vazias.
-        result = tabelas_vazias()
+    # Nenhum processo lido: as linhas de falha vão em tabelas vazias.
+    result = _montar_tabelas(parsed) if parsed else tabelas_vazias()
     result['basicos'] = com_linhas_de_falha(result['basicos'], [
-        *({'file_path': str(file), 'processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
+        *({'file_path': str(file), **_identidade(file), 'processo': cnj_da_pasta(file),
+           COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
           for file, _ in falhas),
-        *({'processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
+        *({'id_cnj': numero_da_chave(cnj), 'processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo}
+          for cnj, motivo in sem_arquivo.items()),
     ])
     result['basicos'] = ordenar_basicos(result['basicos'])
     return result
@@ -210,8 +222,14 @@ def ler_arquivos(files: Iterable[Path], ler: Callable[[Path], _T]) -> tuple[list
     return lidos, falhas
 
 
-def _tabelas_do_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
-    return cpopg_parse_single(str(arquivo))
+def pasta_do_grau(raiz: Path, grau: str) -> Path:
+    """A pasta do ``grau`` (``"cpopg"`` ou ``"cposg"``) em ``raiz``, ou a própria ``raiz``, se ela não existe.
+
+    O download de cada grau grava em ``<path>/<grau>/``, com os mesmos nomes no mesmo ``download_path``: havendo a
+    pasta do grau, só ela entra.
+    """
+    do_grau = raiz / grau
+    return do_grau if do_grau.is_dir() else raiz
 
 
 def arquivos_candidatos(root: Path) -> list[Path]:
@@ -243,8 +261,33 @@ def tabelas_vazias() -> dict[str, pd.DataFrame]:
     """As tabelas do ``cpopg`` sem linhas, para o lote em que nenhum processo foi baixado."""
     return {
         'basicos': pd.DataFrame(columns=[*_BASIC_COLUMNS, COLUNA_MOTIVO_FALHA]),
-        **{nome: pd.DataFrame(columns=list(colunas)) for nome, colunas in _TABELAS_DO_PROCESSO.items()},
+        **{nome: pd.DataFrame(columns=list(colunas)) for nome, colunas in _COLUNAS_NA_SAIDA.items()},
     }
+
+
+def _identidade(arquivo: Path) -> dict[str, str | None]:
+    """O número pedido e o código do eSAJ, do caminho que o download deu ao arquivo; ``None`` fora dele."""
+    return {'id_cnj': cnj_da_pasta(arquivo), 'cd_processo': codigo_do_arquivo(arquivo)}
+
+
+def com_identidade(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A ``tabela`` gravada na ``retomada`` com ``id_cnj`` e ``cd_processo``, que a pasta antiga não tem.
+
+    Os dois saem do ``file_path`` gravado; na linha sem arquivo (o processo que não foi baixado), ``id_cnj`` é o
+    ``processo``. O valor já gravado fica.
+    """
+    do_arquivo = {arquivo: _identidade(Path(arquivo)) for arquivo in tabela['file_path'].dropna().unique()}
+    sem_arquivo = tabela.reindex(columns=['processo'])['processo'].where(tabela['file_path'].isna(), None)
+    tabela = tabela.copy()
+    for nome in _IDENTIDADE:
+        lidos = [do_arquivo.get(arquivo, {}).get(nome) for arquivo in tabela['file_path']]
+        coluna = pd.Series(lidos, index=tabela.index, dtype=object)
+        if nome == 'id_cnj':
+            coluna = coluna.where(coluna.notna(), sem_arquivo)
+        if nome in tabela:
+            coluna = tabela[nome].astype(object).where(tabela[nome].notna(), coluna)
+        tabela[nome] = coluna
+    return colunas_na_ordem(tabela, ['file_path', *_IDENTIDADE])
 
 
 def nenhum_arquivo_lido(
@@ -608,11 +651,15 @@ def dados_da_pagina(doc: HtmlElement, path: str) -> dict:
 
 def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     """Lê um HTML baixado da consulta CPOPG do eSAJ."""
+    return _montar_tabelas([linhas_do_html(path)])
+
+
+def linhas_do_html(arquivo: str | Path) -> _LinhasDoArquivo:
+    """As linhas de cada tabela que o HTML em ``arquivo`` traz, como :func:`_montar_tabelas` as junta."""
+    path = str(arquivo)
     doc = parse_html(Path(path).read_text(encoding='utf-8'))
-
-    basic_data = dados_da_pagina(doc, path)
-
-    rows = {
+    lidas = {
+        'basicos': [dados_da_pagina(doc, path)],
         'partes': _extract_parties(doc, path),
         'movimentacoes': _extract_movements(doc, path),
         'peticoes_diversas': _records(tabela_da_secao(doc, 'Petições diversas'), path, 'peticoes_diversas'),
@@ -621,10 +668,15 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
         'incidentes': incidentes_da_pagina(doc, path),
         'delegacia': _records(tabela_da_delegacia(doc), path, 'delegacia'),
     }
-    tabelas = {
-        'basicos': pd.DataFrame([basic_data]),
-        **{name: pd.DataFrame(rows[name], columns=columns) for name, columns in _TABELAS_DO_PROCESSO.items()},
-    }
+    identidade = _identidade(Path(path))
+    return {nome: [{**linha, **identidade} for linha in linhas] for nome, linhas in lidas.items()}
+
+
+def _montar_tabelas(lidos: list[_LinhasDoArquivo]) -> dict[str, pd.DataFrame]:
+    """As tabelas dos arquivos ``lidos``, cada uma montada uma vez: uma por arquivo custava mais que ler o HTML."""
+    tabelas = {'basicos': pd.DataFrame([linha for lido in lidos for linha in lido['basicos']])}
+    for nome, colunas in _COLUNAS_NA_SAIDA.items():
+        tabelas[nome] = pd.DataFrame([linha for lido in lidos for linha in lido[nome]], columns=colunas)
     # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`, com a medição).
     for tabela in tabelas.values():
         esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)

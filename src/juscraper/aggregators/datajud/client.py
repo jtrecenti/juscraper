@@ -6,11 +6,10 @@ import logging
 from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
-from pydantic import ValidationError
 from tqdm.auto import tqdm
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError
 from ...core.failures import capturar_falha_do_item, repetir_resolve, texto_do_erro
@@ -30,7 +29,7 @@ from ...utils.pagination import (
     tabela_da_retomada,
 )
 from ...utils.pagination.retomada import OpcoesDaPasta
-from ...utils.params import normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import normalize_paginas, validar_entrada
 from .chave import aliases_nao_consultados, anotar_chave_recusada
 from .contagem import linha_da_contagem, linha_de_falha
 from .download import (
@@ -41,6 +40,7 @@ from .download import (
 )
 from .mappings import ALIAS_TO_TRIBUNAL, AliasSelection, aliases_da_busca
 from .paginacao import (
+    _avisar_coleta_grande,
     _base_e_folga,
     _conferir_busca,
     _descrever_resposta_parcial,
@@ -242,11 +242,7 @@ class DatajudScraper(HTTPScraper):
               tribunal             alias  count relation error
             0     TJSP  api_publica_tjsp  12345       eq   None
         """
-        try:
-            inp = InputContarProcessosDataJud(**kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "DatajudScraper.contar_processos()")
-            raise
+        inp = validar_entrada(InputContarProcessosDataJud, "DatajudScraper.contar_processos()", kwargs)
 
         # Como em ``listar_processos``, o ``numero_processo`` que cruza tribunais vai a cada um só com os seus.
         target_aliases = aliases_da_busca(inp.tribunal, inp.numero_processo)
@@ -298,6 +294,14 @@ class DatajudScraper(HTTPScraper):
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Lista processos do DataJud via API pública do CNJ.
+
+        Os processos vêm na ordem do identificador interno do DataJud, que começa
+        pelo tribunal, pela classe e pelo grau. As primeiras páginas trazem, em
+        geral, processos de uma classe só, e ``paginas=1`` não serve de amostra. Sem
+        ``paginas``, a coleta baixa todos os processos da busca, e o tribunal inteiro
+        se não houver filtro; acima de 100 pedidos por tribunal, sai um
+        ``UserWarning`` com o total e o número de pedidos. :meth:`contar_processos`
+        dá o total antes.
 
         O índice sai de ``tribunal`` ou dos dígitos de ``numero_processo``, que
         pode cruzar tribunais. As datas vão a ``dataAjuizamento`` nas duas formas
@@ -356,12 +360,11 @@ class DatajudScraper(HTTPScraper):
             ...     paginas=1,
             ... )
         """
-        paginas_norm = normalize_paginas(paginas)
-        try:
-            inp = InputListarProcessosDataJud(paginas=paginas_norm, **kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "DatajudScraper.listar_processos()")
-            raise
+        inp = validar_entrada(
+            InputListarProcessosDataJud,
+            "DatajudScraper.listar_processos()",
+            {"paginas": normalize_paginas(paginas), **kwargs},
+        )
         aliases = aliases_da_busca(inp.tribunal, inp.numero_processo)
         coletado = baixar_com_retomada(
             inp,
@@ -543,10 +546,12 @@ class DatajudScraper(HTTPScraper):
                 api_response = self._buscar_pedaco(alias, query_payload, diagnostico)
             hits = _hits_da_pagina(api_response, alias, current_page, recebidos, total_info)
             _verificar_avanco(search_after, hits, current_page, diagnostico)
+            effective_size = query_payload["size"]  # o do fallback de 504/timeout, se houve
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
                 total_base, folga = _base_e_folga(total_base, total_info.value)
-            effective_size = query_payload["size"]
+                pedidos = -(-(total_info.value - percorridos) // effective_size)
+                _avisar_coleta_grande(api_response, alias, total_info, pedidos, last_page)
             size_maximo = _teto_apos_busca(size_maximo, size_pedido, effective_size)
             percorridos += len(hits)
             next_search_after = _next_search_after(hits, alias=alias, effective_size=effective_size)

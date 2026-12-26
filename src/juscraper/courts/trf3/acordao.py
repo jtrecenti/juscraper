@@ -28,11 +28,11 @@ from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj, numero_de_processo_valido
 from ...common.datas import ler_data_br, ler_data_usuario
 from ...common.texto import html_para_texto
-from ...core.download import COLUNA_CAMINHO_ACORDAO, tem_cabecalho_pdf
+from ...core.download import tem_cabecalho_pdf
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_ACORDAO, EntradaInvalidaError, ErroComMotivo
 from ...core.html import css_first, css_select, element_text, parse_html
-from ...utils.lote import DownloadEmLote, rotulo_da_linha
+from ...utils.lote import DownloadEmLote
 from ...utils.pagination import AvisoVazio
 from .cjsg_download import PORTAL_URL
 
@@ -162,11 +162,8 @@ def extensao_do_documento(resposta: requests.Response, url: str, numero: str) ->
 
 
 LOTE_ACORDAOS = DownloadEmLote(
-    origem="cjsg",
     colunas=("processo", "data_publicacao"),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de acórdão",
     logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo"),
+    descricao="download(s) de acórdão",
     sinal_nao_encontrado=_SEM_PROCESSO,
 )

@@ -1,14 +1,15 @@
 """Raspador do Tribunal de Justiça de Roraima (TJRR)."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 from requests.cookies import remove_cookie_by_name
 
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import cjsg_download_manager
@@ -16,14 +17,16 @@ from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRR
 
 
-class TJRRScraper(CjsgScraper[InputCJSGTJRR]):
+class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
     """Raspador do Tribunal de Justiça de Roraima (TJRR).
 
     Usa a busca de jurisprudência em JSF/PrimeFaces de ``jurisprudencia.tjrr.jus.br``.
+    Os perfis de ``politica`` são ``"formulario"`` e ``"cjsg"``.
     """
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJRR"
     INPUT_CJSG = InputCJSGTJRR
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
@@ -34,16 +37,6 @@ class TJRRScraper(CjsgScraper[InputCJSGTJRR]):
         "formulario": RequestPolicy(timeout=30),
         "cjsg": RequestPolicy(timeout=60),
     }
-
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
-        """Configura o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
-            politica: Ajustes dos perfis HTTP ``formulario`` e ``cjsg``.
-        """
-        super().__init__("TJRR", sleep_time=sleep_time, politica=politica)
 
     def cjsg(
         self,
@@ -61,9 +54,10 @@ class TJRRScraper(CjsgScraper[InputCJSGTJRR]):
                 ``None`` vai até o fim da mais longa.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRR) de :class:`InputCJSGTJRR`.
 
-        ``relator`` e ``classe`` seguem a regra dos [filtros pelo nome da
-        opção](../api-conventions.md#filtros-pelo-nome-da-opcao), nas opções
-        do formulário; o portal tem um intervalo de datas só.
+        ``relator``, ``classe`` e ``orgao_julgador`` seguem a regra dos
+        [filtros pelo nome da opção](../api-conventions.md#filtros-pelo-nome-da-opcao),
+        nas opções do formulário; ``orgao_julgador`` aceita também o código. O
+        portal tem um intervalo de datas só.
 
         Com ``diretorio``, o PDF do inteiro teor de cada decisão monocrática
         é baixado durante a busca para ``<diretorio>/inteiro_teor/``. O
@@ -76,8 +70,8 @@ class TJRRScraper(CjsgScraper[InputCJSGTJRR]):
 
         Raises:
             TypeError: Filtro desconhecido.
-            ValueError: ``relator`` ou ``classe`` fora do formulário, ou ``classe``
-                que casa com mais de uma opção.
+            ValueError: ``relator``, ``classe`` ou ``orgao_julgador`` fora do
+                formulário, ou ``classe`` que casa com mais de uma opção.
             PaginaInesperadaError: O servidor não confirma os relatores, a busca
                 não volta a página de resultados, ou, além da página 1, a tabela
                 ou o paginador faltam, a sessão JSF expirou ou a página vem

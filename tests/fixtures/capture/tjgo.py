@@ -6,6 +6,7 @@ Run from repo root, on a machine with a screen and the ``navegador`` extra::
     python -m tests.fixtures.capture.tjgo inteiro_teor    # só o inteiro teor
     python -m tests.fixtures.capture.tjgo com_ponto       # só cjsg/processo_com_ponto.html
     python -m tests.fixtures.capture.tjgo sem_lista       # só cjsg/total_sem_lista.html
+    python -m tests.fixtures.capture.tjgo faltando        # só cjsg/faltando_na_lista.html
 
 Saves raw HTML responses (Projudi) under ``tests/tjgo/samples/cjsg/``. The
 search checks a Cloudflare Turnstile token, minted in the local Chrome by the
@@ -21,6 +22,8 @@ script, whose ``tipos`` list is the source of the ``id_serventia_subtipo`` value
 instead of the hyphen (``5447441.46.2017.8.09.0051``).
 ``total_sem_lista.html`` is a search in the period whose decisions the portal
 counts but does not list (25/12/2026): the total and the pagination, no result.
+``faltando_na_lista.html`` is a whole search, in one page, that counts 4
+decisions and lists 3 (26/12/2026).
 
 ``tests/tjgo/samples/inteiro_teor/`` has the answers of the "Baixar Inteiro
 teor" button: the PDF (replaced by a fictitious one in ``dump``, since it names
@@ -52,11 +55,12 @@ from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, recusou
 from juscraper.utils.pagination import exigir_pagina
 
-from ._util import dump, dump_por_processo, samples_dir_for
+from ._util import dump, dump_juntos, samples_dir_for
 
 logger = logging.getLogger("tests.fixtures.capture.tjgo")
 
 SEM_TOKEN = ""
+TAMANHO_MAXIMO = 50
 # Um resultado em 23/12/2026; o termo tem acento e aspas, que vão em ISO-8859-1.
 PESQUISA_DE_UM_RESULTADO = '"usucapião extraordinária" "imóvel rural" familiar herdeiros'
 
@@ -69,7 +73,8 @@ BUSCAS = (
     ("single_page.html", PESQUISA_DE_UM_RESULTADO, 1, True, "um resultado"),
     ("no_results.html", "juscraper_probe_zero_hits_xyzqwe", 1, True, "vazia"),
 )
-# Pedido -> (arquivo, filtros, o que a página tem de ser). Cada busca, por "recurso", vai numa sessão nova.
+# Pedido -> (arquivo, filtros, o que a página tem de ser). Cada busca, por "recurso" se os filtros não trazem outra
+# ``pesquisa``, vai numa sessão nova.
 BUSCAS_COM_FILTROS = {
     "com_ponto": (
         "processo_com_ponto.html",
@@ -80,6 +85,11 @@ BUSCAS_COM_FILTROS = {
         "total_sem_lista.html",
         {"id_area": "1", "data_publicacao_inicio": "01/05/2021", "data_publicacao_fim": "31/05/2021"},
         "com total e sem lista",
+    ),
+    "faltando": (
+        "faltando_na_lista.html",
+        {"pesquisa": "divórcio", "data_publicacao_inicio": "01/08/2024", "data_publicacao_fim": "31/08/2024"},
+        "página única faltando decisão",
     ),
 }
 _TITULO_COM_PONTO = re.compile(r"<h4>\s*\d{7}\.\d{2}\.\d{4}\.8\.09\.\d{4}")
@@ -96,6 +106,7 @@ def _conferir(filename: str, html: str, esperado: str) -> None:
         "vazia": n_itens == 0 and not recusou(html),
         "com ponto no número": n_itens > 0 and len(_TITULO_COM_PONTO.findall(html)) == n_itens,
         "com total e sem lista": n_itens == 0 and bool(total),
+        "página única faltando decisão": 0 < n_itens < (total or 0) <= TAMANHO_MAXIMO,
         "recusada": n_itens == 0 and recusou(html),
     }[esperado]
     if not ok:
@@ -200,8 +211,7 @@ def main() -> None:
                 arquivos |= capturar_com_filtros(chrome, pedido)
     for nome, conteudo in inteiro_teor.items():
         dump(samples_dir_for("tjgo", "inteiro_teor") / nome, conteudo)
-    # Cada página cita as partes de decisões diferentes: um lote por arquivo.
-    dump_por_processo(samples_dir_for("tjgo", "cjsg"), arquivos, [])
+    dump_juntos(samples_dir_for("tjgo", "cjsg"), arquivos)
 
 
 if __name__ == "__main__":

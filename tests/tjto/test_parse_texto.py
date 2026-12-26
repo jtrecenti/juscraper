@@ -17,14 +17,19 @@ from juscraper.courts.tjto.parse import cjsg_parse_manager
 from tests._helpers import load_sample, trocar
 
 _ACORDAOS = [
-    "cjpg/results_normal_page_01.html",
-    "cjpg/results_normal_page_02.html",
-    "cjpg/single_page.html",
+    "cjsg/duas_instancias.html",
     "cjsg/results_normal_page_01.html",
     "cjsg/results_normal_page_02.html",
     "cjsg/single_page.html",
 ]
-_DECISOES_INTEIRAS = ["cjsg/decisoes_single_page.html", "cjpg/sentencas_page_01.html"]
+_DECISOES_INTEIRAS = [
+    "cjsg/decisoes_single_page.html",
+    "cjsg/decisoes_turmas_recursais.html",
+    "cjpg/results_normal_page_01.html",
+    "cjpg/results_normal_page_02.html",
+    "cjpg/sentencas_page_01.html",
+    "cjpg/single_page.html",
+]
 
 
 @pytest.mark.parametrize("uuid", ["f4b3440350bb6c8e6bdd708d78c43e85", "a9a493e88b4575de7c18f6411c49348b"])

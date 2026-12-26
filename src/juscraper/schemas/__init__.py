@@ -15,10 +15,12 @@ from .mixins import (
     DataPublicacaoMixin,
     DiretorioMixin,
     DownloadPecasMixin,
+    EntradaEstrita,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     PaginasMixin,
     RetomadaMixin,
+    SaidaAberta,
     UmaDataSoMixin,
 )
 from .types import (
@@ -31,6 +33,7 @@ from .types import (
     NoneUsaOPadrao,
     PaginasNormalizadas,
     SemItemVazio,
+    TabelaDeEntrada,
     TamanhoPagina,
 )
 
@@ -44,6 +47,7 @@ __all__ = [
     "DataPublicacaoMixin",
     "DiretorioMixin",
     "DownloadPecasMixin",
+    "EntradaEstrita",
     "IdCnjDoLote",
     "IdFiltro",
     "InputVinculos",
@@ -61,8 +65,10 @@ __all__ = [
     "PaginasMixin",
     "PaginasNormalizadas",
     "RetomadaMixin",
+    "SaidaAberta",
     "SearchBase",
     "SemItemVazio",
+    "TabelaDeEntrada",
     "TamanhoPagina",
     "UmaDataSoMixin",
 ]

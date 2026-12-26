@@ -10,17 +10,18 @@ import logging
 import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, TypeVar
 
-import numpy as np
-import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from juscraper.common.sob_demanda import np, pd
+
 from ...common.avisos import avisar
-from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido, split_cnj
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.failures import (
@@ -38,11 +39,13 @@ from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixa
 from ...core.tabelas import coerce_br_date_columns
 from ...schemas import InputVinculos
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
-from ...utils.consulta_padrao import Padronizar, padronizar_pje
+from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero, padronizar_pje
+from ...utils.divisao.coleta import hoje
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from ...utils.vinculos import FonteDeVinculos, VinculosLidos, avisar_falhas_dos_vinculos, coletar_vinculos
+from .derivados import PaginaDeDerivados, dividir_por_data
 from .download import (
     DETALHE,
     DOCUMENTOS,
@@ -63,7 +66,7 @@ from .download import (
 )
 from .parse import COLUNAS_DETALHE, parse_detail
 from .schemas import InputCpopgTRF
-from .vinculos_parse import LIMITE_DA_BUSCA, derivados_da_busca, principal_do_detalhe
+from .vinculos_parse import derivados_da_busca, principal_do_detalhe
 
 logger = logging.getLogger("juscraper._trf")
 
@@ -258,10 +261,12 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             detail = com_paginas_extras(self, detail, tabela, ca)
         return detail
 
-    def _buscar(self, *, numero: str = "", referencia: str = "") -> str:
-        """A busca pelo número do processo ou pelo do processo referência, na sessão atual."""
+    def _buscar(
+        self, *, numero: str = "", referencia: str = "", autuacao: tuple[date | None, date | None] = (None, None),
+    ) -> str:
+        """A busca pelo número do processo ou pelo do processo referência, no período, na sessão atual."""
         ids = self._ensure_field_ids()
-        payload = build_search_payload(numero, ids, self._classe_payload_fields(ids), referencia)
+        payload = build_search_payload(numero, ids, self._classe_payload_fields(ids), referencia, autuacao)
         return submit_search(self, self.BASE_URL, payload)
 
     def _baixar(
@@ -300,6 +305,12 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             metodo="cpopg",
             opcoes=OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: self._baixar(cnjs, pecas_dir, retomada),
+        ))
+
+    def _ler_pasta(self, pasta: PastaDeRetomada, *, pecas: bool = False) -> pd.DataFrame:
+        """A tabela da pasta; o processo ausente que a versão 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
+        return nao_encontrado_na_linha_so_com_numero(tabela_da_retomada(
+            pasta, lambda _: self._tabela([], [], pecas=pecas), tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
         ))
 
     def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
@@ -343,8 +354,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou
-                ``None`` (processo ausente, sob sigilo ou consulta que falhou);
-                com ``retomada``, a pasta, que :meth:`cpopg_parse` lê.
+                ``None`` (processo ausente, sob sigilo ou consulta que falhou,
+                com o motivo num ``UserWarning``); com ``retomada``, a pasta,
+                que :meth:`cpopg_parse` lê.
 
         Raises:
             TypeError: ``download_pecas=True`` ou ``diretorio``, que só valem no :meth:`cpopg`.
@@ -385,9 +397,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             ValueError: ``htmls`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         if isinstance(htmls, (str, os.PathLike)):
-            return tabela_da_retomada(
-                htmls, lambda _: self._tabela([], [], pecas=False), tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
-            )
+            return self._ler_pasta(htmls)
         if id_cnj_list is None:
             raise TypeError(f"{self._rotulo('cpopg_parse')} exige id_cnj_list com a lista de htmls")
         if len(htmls) != len(id_cnj_list):
@@ -441,9 +451,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
                 ``motivo_falha``; com ``download_pecas=True``, também ``pecas``
                 (caminhos gravados) e ``pecas_falhas`` (``{"id", "motivo_falha"}``
-                das que faltam). ``motivo_falha`` é ``None`` quando a consulta
-                respondeu, mesmo para processo ausente ou sob sigilo (linha só
-                com ``id_cnj``). As falhas saem num ``UserWarning`` ao fim. O
+                das que faltam). ``motivo_falha`` é ``None`` no processo
+                lido; o ausente ou sob sigilo sai numa linha só com ``id_cnj``
+                e ``nao_encontrado``. As falhas saem num ``UserWarning`` ao fim. O
                 bloqueio anti-bot, o erro ao gravar uma peça e
                 ``max_renovacoes_falhas_seguidas`` sessões renovadas que voltam
                 expiradas encerram o lote, sem novos pedidos.
@@ -469,13 +479,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         if inp.retomada is None:
             df = self._tabela(self._baixar(cnjs, pecas_dir), cnjs, pecas=download_pecas)
         else:
-            pasta = self._baixar_na_pasta(inp, cnjs, pecas_dir)
-            df = tabela_da_retomada(
-                pasta,
-                lambda _: self._tabela([], [], pecas=download_pecas),
-                tribunal=self.TRIBUNAL_NAME,
-                metodo="cpopg",
-            )
+            df = self._ler_pasta(self._baixar_na_pasta(inp, cnjs, pecas_dir), pecas=download_pecas)
         avisar_falhas_da_tabela(df, self._rotulo("cpopg"))
         return df
 
@@ -487,7 +491,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         derivados do número pedido. Só o 1º grau é consultado: a apelação e o
         agravo de instrumento não aparecem. Nada é inferido por partes ou
         assunto. São os pedidos do :meth:`cpopg` sem as páginas extras das
-        tabelas, e mais um por número.
+        tabelas, e mais um por número; com muitos derivados, até mais 30, com a
+        busca dividida por data de autuação.
 
         Args:
             processos: Número CNJ ou coleção deles, com ou sem máscara.
@@ -521,9 +526,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 vazia. As falhas saem também num ``UserWarning``.
 
         Avisos:
-            ``UserWarning``: a busca não mostrou todos os derivados. Ela para em
-                30 processos, sem paginador, e às vezes conta mais do que
-                mostra. O número sai com os derivados mostrados e mais uma
+            ``UserWarning``: a busca não mostrou todos os derivados, nem
+                dividida por data de autuação. Cada página mostra até 30
+                processos no TJPE e um no TRF5, e a data não separa os
+                autuados no mesmo dia. O número sai com os derivados mostrados e mais uma
                 linha ``nao_informado``, sem ``motivo_falha``.
 
         Examples: Exemplo
@@ -559,13 +565,11 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         if motivo in MOTIVOS_QUE_ENCERRAM or self._renovacoes_falhas:
             return VinculosLidos([], motivo=motivo)
         self.intervalo_entre_pedidos.marcar_pedido()
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            derivados, motivo_da_busca = self._consultar_vinculos(self._derivados_na_sessao, numero)
-        principal, lidos = do_detalhe or VinculosLidos([]), derivados or VinculosLidos([])
+        principal, lidos = do_detalhe or VinculosLidos([]), self._ler_derivados(numero)
         return VinculosLidos(
             [*principal.vinculos, *lidos.vinculos],
             lidos.incompletos,
-            motivo_de_varios_pedidos(motivo, principal.motivo, motivo_da_busca),
+            motivo_de_varios_pedidos(motivo, principal.motivo, lidos.motivo),
         )
 
     def _consultar_vinculos(self, consultar: Callable[[str], _T], numero: str) -> tuple[_T | None, str | None]:
@@ -580,8 +584,37 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             return VinculosLidos([], motivo=MOTIVO_NAO_ENCONTRADO)
         return VinculosLidos(principal_do_detalhe(fetch_detail(self, self.BASE_URL, ca), numero))
 
-    def _derivados_na_sessao(self, numero: str) -> VinculosLidos:
-        return derivados_da_busca(self._buscar(referencia=numero), numero, self.TRIBUNAL_NAME)
+    def _ler_derivados(self, numero: str) -> VinculosLidos:
+        """Os derivados de ``numero``, com a busca dividida por data quando a página não mostra todos.
+
+        A falha no meio da divisão mantém os que já vieram.
+        """
+        motivos: list[str | None] = []
+
+        def buscar(inicio: date | None, fim: date | None) -> PaginaDeDerivados | None:
+            def na_sessao(referencia: str) -> PaginaDeDerivados:
+                pagina = self._buscar(referencia=referencia, autuacao=(inicio, fim))
+                return derivados_da_busca(pagina, self.TRIBUNAL_NAME)
+
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                pagina, motivo = self._consultar_vinculos(na_sessao, numero)
+            motivos.append(motivo)
+            return pagina
+
+        inteira = buscar(None, None)
+        if inteira is None:
+            return VinculosLidos([], motivo=motivos[-1])
+        fim = hoje()
+        # O derivado é autuado depois do principal; os lados abertos da divisão cobrem a exceção.
+        inicio = date(min(max(int(split_cnj(numero)["ano"]), 1900), fim.year), 1, 1)
+        achados, completos = dividir_por_data(inteira, buscar, inicio, fim)
+        em_ordem = (achados[codigo] for codigo in sorted(achados, key=int))
+        return VinculosLidos(
+            [derivado for derivado in em_ordem if derivado["processo_vinculado"] != numero],
+            # Com a falha, o motivo já diz por que faltam.
+            incompletos=not completos and motivos[-1] is None,
+            motivo=motivos[-1],
+        )
 
     def _avisar_derivados_incompletos(self, tabela: pd.DataFrame, lidos: list[str]) -> None:
         """Um ``UserWarning`` com os números cuja busca não mostrou todos os derivados.
@@ -596,8 +629,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         if incompletos:
             avisar(
                 f"{self._rotulo('vinculos')}: a busca do PJe não mostrou todos os derivados de {len(incompletos)} "
-                f"processo(s): {'; '.join(exemplos_do_aviso(incompletos))}. Ela para em {LIMITE_DA_BUSCA} e às vezes "
-                "conta mais do que mostra. Eles saem com os derivados mostrados, se houver, e uma linha nao_informado."
+                f"processo(s): {'; '.join(exemplos_do_aviso(incompletos))}. A divisão por data de autuação "
+                "não trouxe os que faltam. Eles saem com os derivados mostrados, se houver, e uma linha nao_informado."
             )
 
     def _pecas_do_processo(

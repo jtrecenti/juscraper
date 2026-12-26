@@ -18,7 +18,6 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
-    _com_classe_e_assunto,
     _extract_detail,
     _extract_ementa,
     _extract_labeled_value,
@@ -49,6 +48,7 @@ ESAJ_COLUMNS = (
     "orgao_julgador",
     "data_julgamento",
     "data_publicacao",
+    "instancia",
     "tipo_decisao",
     "ementa",
 )
@@ -178,7 +178,7 @@ class TestCJSGNResults:
     """Tests do helper :func:`cjsg_n_results` (issue #92)."""
 
     def test_ementa_com_resultados_nao_vira_paginacao(self):
-        """Ementa curta com "resultados" na 1a página ("direito", baixar_sg=False, 14/11/2026)."""
+        """Ementa curta com "resultados" na 1a página ("direito", só o Colégio Recursal, 14/11/2026)."""
         html = load_sample("tjsp", "cjsg/ementa_com_resultados.html")
         assert cjsg_n_results(html) == 1178964
 
@@ -488,6 +488,7 @@ class TestCJSGParseSinglePage:
             "orgao_julgador": "8ª Câmara de Direito Privado",
             "data_julgamento": date(2026, 4, 15),
             "data_publicacao": date(2026, 4, 15),
+            "instancia": "segundo_grau",
             "tipo_decisao": "acordao",
         }
         assert df["ementa"].notna().all()
@@ -558,6 +559,7 @@ class TestCJSGParseSinglePage:
             "campo_especial",
             "data_publicacao",
             "orgao_julgador",
+            "instancia",
             "tipo_decisao",
             "ementa",
         )
@@ -572,6 +574,7 @@ class TestCJSGParseSinglePage:
             "campo_especial": "valor dinamico",
             "data_publicacao": date(2024, 2, 1),
             "orgao_julgador": "Camara Especial",
+            "instancia": "turma_recursal",
             "tipo_decisao": None,  # a página sem o input do total não diz a aba
             "ementa": "texto oculto.",
         }
@@ -646,7 +649,7 @@ class TestCJSGParseManager:
     @staticmethod
     def _falhar_em(monkeypatch, *ruins):
         """Faz o parser de um arquivo levantar o ``AttributeError`` da marcação ilegível nos arquivos ``ruins``."""
-        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
+        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_linhas_do_arquivo", *ruins)
 
     def test_diretorio_com_arquivo_ilegivel_levanta_coleta_parcial(self, tmp_path, monkeypatch):
         """Página perdida não some do resultado: o erro sobe com as lidas em ``.resultado``, como no cjpg.
@@ -698,7 +701,7 @@ class TestCJSGParseManager:
         html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
         (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
         (tmp_path / "ruim.html").write_text(html, encoding="utf-8")
-        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", "ruim.html", erro=erro)
+        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_linhas_do_arquivo", "ruim.html", erro=erro)
 
         esperado = r"ruim\.html: AttributeError\(.+\) cjsg_parse: é o item 3\. As 1 "
         with pytest.raises(ColetaParcialError, match=esperado):
@@ -882,10 +885,3 @@ class TestItensEChavesDaPaginaDoCjsg:
     def test_resposta_do_post_nao_e_pagina_de_resultados(self, sigla):
         """O ``resultadoCompleta.do`` (sem o input de total) não passa por página do ``trocaDePagina.do``."""
         assert cjsg_n_itens(load_sample(sigla, "cjsg/post_initial.html")) is None
-
-
-def test_classe_de_rotulo_proprio_nao_e_trocada_pelo_texto_classe_assunto():
-    """A linha com rótulo ``Classe:`` mantém a classe dele; ``assunto`` sai do texto ``Classe/Assunto:`` (#12)."""
-    linha = _com_classe_e_assunto({"classe": "Apelação", "classe_assunto": "Apelação Cível / Condomínio"})
-
-    assert linha == {"classe": "Apelação", "classe_assunto": "Apelação Cível / Condomínio", "assunto": "Condomínio"}

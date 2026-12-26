@@ -86,8 +86,6 @@ _FILTROS_DO_EPROC_2G = dict.fromkeys(("assunto_eproc", "classe_eproc", "orgao_ju
 #: gravada antes da entrada não os traz: :func:`atualizar_busca_gravada` os completa antes da comparação.
 #: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
-    # A 0.7.0 não tinha o filtro no TJBA e mandava sempre as monocráticas ligadas.
-    ("TJBA", "cjsg"): {"tipo_decisoes_monocraticas": True},
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
     # O TJSC não tinha filtro de tipo até a #1332: vinham todos.
@@ -108,28 +106,87 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
     # O ``diretorio`` dos PDFs das monocráticas do TJRR, que entrou depois da 0.7.0.
     ("TJRR", "cjsg"): {"diretorio": None},
-    # O texto das decisões do TJPR, que entrou depois da 0.7.0.
-    ("TJPR", "cjsg"): {"incluir_inteiro_teor": False},
+    # O texto das decisões do TJPR e a busca nele, que entraram depois da 0.7.0: só se procurava na ementa.
+    ("TJPR", "cjsg"): {"incluir_inteiro_teor": False, "buscar_em": "ementa"},
     # As outras buscas do TJMG, que só tinha a de acórdãos na 0.7.0.
     ("TJMG", "cjsg"): {"base": "acordaos", "modo_busca": "todas", "comarca": None},
+    # O JusBR baixava sempre o arquivo original de cada peça até a 0.7.0.
+    ("JusBR", "download_documents"): {"with_binary": True},
     # O texto dos acórdãos do STF, que entrou depois da 0.7.0 e vem por padrão.
     ("STF", "listar_decisoes"): {"incluir_inteiro_teor": False},
 }
 
 
+_SO_SEGUNDO_GRAU = {"segundo_grau": True, "turmas_recursais": False}
+_SO_TURMAS_RECURSAIS = {"segundo_grau": False, "turmas_recursais": True}
+
+#: ``(tribunal, método)`` -> parâmetro trocado por outros -> os novos que repetem a busca de cada valor gravado.
+#: A pasta gravada com o nome antigo continua a mesma busca com os nomes novos, e recusa a que os muda.
+#: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
+CAMPOS_TROCADOS: Mapping[tuple[str, str], Mapping[str, Mapping[Any, Mapping[str, Any]]]] = {
+    # Até a 0.7.0, o cjsg do eSAJ buscava no 2º grau ou no Colégio Recursal, e o padrão era só o 2º grau.
+    **{
+        ("TJSP", metodo): {"baixar_sg": {True: _SO_SEGUNDO_GRAU, False: _SO_TURMAS_RECURSAIS}}
+        for metodo in ("cjsg", "cjsg_eproc")
+    },
+    **{
+        (tribunal, "cjsg"): {"origem": {"T": _SO_SEGUNDO_GRAU, "R": _SO_TURMAS_RECURSAIS}}
+        for tribunal in ("TJAC", "TJAL", "TJAM", "TJCE", "TJMS")
+    },
+    # A ``origem`` do TJRJ, com o padrão "1", escolhe ainda os Tribunais de Alçada e o Conselho da Magistratura.
+    ("TJRJ", "cjsg"): {
+        "origem": {
+            "1": {"origem": None, **_SO_SEGUNDO_GRAU},
+            "4": {"origem": None, **_SO_TURMAS_RECURSAIS},
+            **{origem: {"origem": origem, "segundo_grau": False, "turmas_recursais": False} for origem in "235"},
+        }
+    },
+}
+
+
+def _trocar_campos(busca: dict[str, Any], trocas: Mapping[str, Mapping[Any, Mapping[str, Any]]]) -> dict[str, Any]:
+    trocada = dict(busca)
+    for campo, valores in trocas.items():
+        if campo in trocada and trocada[campo] in valores:
+            trocada.update(valores[trocada.pop(campo)])
+    return trocada
+
+
 def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
     """A identidade ``gravada`` na pasta com os parâmetros de hoje.
 
-    Saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes, e entram os
-    :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
+    Os :data:`CAMPOS_TROCADOS` passam aos nomes novos, saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes,
+    e entram os :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
     """
     busca = gravada.get("busca")
     if not isinstance(busca, dict):
         return gravada
     chave = (gravada.get("tribunal", ""), gravada.get("metodo", ""))
+    busca = _trocar_campos(busca, CAMPOS_TROCADOS.get(chave, {}))
     retirados = CAMPOS_RETIRADOS.get(chave, {})
     mantidos = {campo: valor for campo, valor in busca.items() if campo not in retirados or valor != retirados[campo]}
     return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}
+
+
+#: Abaixo dos 64 caracteres do sha256 com que a lista de ids entra na identidade.
+_MAIOR_VALOR_MOSTRADO = 40
+
+
+def _mostravel(valor: object) -> bool:
+    """O número, o booleano, o ``None`` ou a palavra solta (``"decisoes"``), gravados como foram passados.
+
+    A data, a frase e a lista entram na busca normalizadas, e o valor delas não serviria na chamada.
+    """
+    if isinstance(valor, str):
+        return valor.isidentifier() and len(valor) <= _MAIOR_VALOR_MOSTRADO
+    return isinstance(valor, int | None)
+
+
+def _parametro_que_difere(campo: str, gravada: dict[str, Any], atual: dict[str, Any]) -> str:
+    """O nome do parâmetro e, quando os dois valores são mostráveis, o que passar para continuar a pasta."""
+    if campo in gravada and campo in atual and _mostravel(gravada[campo]) and _mostravel(atual[campo]):
+        return f"{campo} ({gravada[campo]!r} na pasta, {atual[campo]!r} agora)"
+    return campo
 
 
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
@@ -138,10 +195,11 @@ def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str |
         return None
     campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
     busca_gravada, busca_atual = gravada.get("busca", {}), atual.get("busca", {})
-    campos += sorted(
-        chave for chave in busca_gravada.keys() | busca_atual.keys()
+    campos += [
+        _parametro_que_difere(chave, busca_gravada, busca_atual)
+        for chave in sorted(busca_gravada.keys() | busca_atual.keys())
         if busca_gravada.get(chave) != busca_atual.get(chave)
-    )
+    ]
     return "parâmetros que diferem: " + ", ".join(campos) if campos else "formato diferente"
 
 

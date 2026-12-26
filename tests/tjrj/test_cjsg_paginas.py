@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -17,7 +18,7 @@ import requests
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError
-from juscraper.courts.tjrj import download
+from juscraper.courts.tjrj import client, download
 from juscraper.utils.pagination.pasta import BANCO
 from tests._conferencia import resposta_do_portal
 
@@ -66,12 +67,15 @@ def _intercaladas(n: int) -> list[int]:
     return [10 * p + 2 for p in range(1, n + 1)] + [10 * p + 1 for p in range(1, n + 1)]
 
 
-def _buscar(portal: PortalFalso, paginas: list | range | None = None, **kwargs) -> pd.DataFrame:
+def _buscar(portal: Callable[..., requests.Response], paginas: list | range | None = None, **kwargs) -> pd.DataFrame:
     with (
-        mock.patch.object(download, "_init_session", return_value="0"),
+        mock.patch.object(client, "abrir_formulario", return_value=""),
+        mock.patch.object(client, "iniciar_busca", return_value="0"),
         mock.patch("juscraper.courts.tjrj.client.TJRJScraper._request_with_retry", side_effect=portal),
     ):
-        return jus.scraper("tjrj", sleep_time=0).cjsg("dano moral", paginas=paginas, **kwargs)
+        return jus.scraper("tjrj", sleep_time=0).cjsg(
+            "dano moral", paginas=paginas, turmas_recursais=False, **kwargs
+        )
 
 
 # 16 processos em 32 decisões: o total dá 2 páginas, e a busca tem 4. A janela da página 3 (21 a 32) já traz as 12
@@ -182,6 +186,13 @@ def test_pagina_alem_da_ultima_nao_impede_a_menor_pedida_depois():
     assert len(df) == 10
 
 
+def test_pagina_alem_da_ultima_pedida_antes_da_1_nao_troca_a_ordem():
+    with pytest.warns(UserWarning, match="à página 50 com HTTP 500"):
+        df = _buscar(PortalFalso(_achadas_que_o_total_corta()), paginas=[50, 1, 2])
+
+    assert list(df["processo"]) == list(_buscar(PortalFalso(_achadas_que_o_total_corta()), paginas=[1, 2])["processo"])
+
+
 def test_falha_da_pagina_que_a_minima_anuncia_sobe():
     with pytest.raises(RetryExhaustedError):
         _buscar(PortalFalso(_ACHADAS, falhar_na=3), paginas=[3])
@@ -245,6 +256,22 @@ def test_falha_no_meio_devolve_o_que_veio_sem_repetidos():
     assert erro.value.resultado["cod_documento"].is_unique
     assert "faltam as páginas range(3, 2000)" in str(erro.value)
     assert "O portal não diz quantas páginas a busca tem" in str(erro.value)
+
+
+def test_falha_depois_de_pagina_vazia_alem_da_ultima_diz_as_que_faltam():
+    """5 páginas de uma decisão por processo; a 7, pedida primeiro, vem vazia em vez de responder HTTP 500."""
+    portal = PortalFalso([10 * p for p in range(1, 51)], falhar_na=4)
+
+    def pagina_7_vazia(metodo: str, url: str, **kwargs) -> requests.Response:
+        return resposta_do_portal({"d": portal.pagina(7)}) if kwargs["json"]["numPagina"] == 6 else portal(
+            metodo, url, **kwargs
+        )
+
+    with pytest.raises(ColetaParcialError) as erro:
+        _buscar(pagina_7_vazia, paginas=[7, 5, 1, 4, 2])
+
+    assert "a página 4 falhou" in str(erro.value)
+    assert "faltam as páginas [4, 2]" in str(erro.value)
 
 
 # ---------------------------------------------------------------------- retomada

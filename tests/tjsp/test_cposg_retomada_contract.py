@@ -18,7 +18,7 @@ from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts._esaj.falhas_processo import com_linhas_de_falha
 from juscraper.courts.tjsp import client as cliente_tjsp
 from juscraper.utils.pagination import _tabelas
-from tests.tjsp._cposg_contract import CNJ, CNJ_SEM_INFORMACOES
+from tests.tjsp._cposg_contract import CNJ, CNJ_SEM_INFORMACOES, CPOSG_COLUNAS_ORDENADAS
 from tests.tjsp._cposg_retomada_contract import INVALIDO, _registrar
 
 
@@ -87,3 +87,17 @@ def test_consulta_refeita_mantem_o_processo_lido_em_parte(tjsp, tmp_path, mocker
 
     assert len(responses.calls) > 0
     pd.testing.assert_frame_equal(mantida, primeira)
+
+
+@responses.activate
+def test_pasta_gravada_antes_de_cd_processo_traz_a_coluna_vazia(tjsp, tmp_path, mocker):
+    """A pasta guarda as linhas já lidas, sem o código do processo: a coluna sai, vazia, e as outras ficam."""
+    _registrar(CNJ)
+    ler = cliente_tjsp.linhas_do_processo
+    mocker.patch.object(cliente_tjsp, "linhas_do_processo", lambda *args: ler(*args).drop(columns="cd_processo"))
+
+    df = tjsp.cposg([CNJ], retomada=tmp_path / "retomada")
+
+    assert list(df.columns) == CPOSG_COLUNAS_ORDENADAS
+    assert df["cd_processo"].isna().all()
+    assert df["id_cnj"].tolist() == [CNJ]

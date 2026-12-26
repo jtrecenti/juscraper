@@ -13,14 +13,14 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple, TypeVar
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import CNJ_FORMATADO_RE
 from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos
 from .cpopg_parse import codigo_do_link, dados_da_pagina, incidentes_da_pagina, ler_arquivos, registros_da_tabela
-from .falhas_processo import cnj_da_pasta, numero_da_chave
+from .falhas_processo import cnj_da_pasta, codigo_do_arquivo, numero_da_chave
 from .parse import DATA_AUSENTE
 from .secoes import linhas_da_tabela, tabela_da_secao
 
@@ -113,8 +113,7 @@ def _outro_processo(
     return {
         "sentido": "derivado" if id_cnj in principais else "relacionado",
         "processo_vinculado": numero,
-        # O nome do arquivo é ``<cnj limpo>_<processo.codigo>.html``.
-        "id_vinculado": arquivo.stem.partition("_")[2] or None,
+        "id_vinculado": codigo_do_arquivo(arquivo),
         "classe": dados["classe"],
         "relacao": RESULTADO_DA_BUSCA,
     }

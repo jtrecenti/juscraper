@@ -45,14 +45,13 @@ from juscraper.courts._trf.download import (
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 
-from ._pje_vinculos import PROCESSOS_DO_VINCULOS_PJE, capturar_vinculos
+from ._pje_vinculos import capturar_vinculos
 from ._util import (
-    PROCESSOS_DO_CPOPG_PJE,
     capturar_busca_sem_resultado,
     capturar_paginado,
     capturar_paginas_de_erro,
     capturar_pecas,
-    dump_por_processo,
+    dump_juntos,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -164,14 +163,14 @@ def _main_cpopg() -> None:
     arquivos |= capturar_paginas_de_erro(scraper, busca, detail_normal, paginador, eh_desafio_waf)
     arquivos |= desafio
     dest = samples_dir_for("tjpe", "cpopg")
-    dump_por_processo(dest, arquivos, PROCESSOS_DO_CPOPG_PJE)
+    dump_juntos(dest, arquivos)
 
 
 def _main_vinculos() -> None:
     """Grava os samples do ``vinculos`` do TJPE, só depois de conferir todas as respostas."""
     scraper = TJPEConsultaPublicaScraper(sleep_time=3)
     arquivos = capturar_vinculos(scraper, PRINCIPAL_CNJ, DERIVADO_CNJ, eh_desafio_waf)
-    dump_por_processo(samples_dir_for("tjpe", "cpopg"), arquivos, PROCESSOS_DO_VINCULOS_PJE)
+    dump_juntos(samples_dir_for("tjpe", "cpopg"), arquivos)
 
 
 CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos}

@@ -28,7 +28,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
 from ...core.tabelas import juntar_tabelas
@@ -47,7 +47,7 @@ from ...utils.pagination import (
 from ...utils.vinculos import tabela_de_vinculos
 from .base import EsajSearchScraper
 from .cpopg_download import baixar_cpopg, caminho_do_documento
-from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
+from .cpopg_parse import com_identidade, cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
 from .download import pasta_da_chamada
 from .falhas_processo import (
     NaRetomada,
@@ -250,8 +250,16 @@ class EsajCpopgScraper(EsajSearchScraper):
             Tabelas ``basicos``, ``partes``, ``movimentacoes``,
                 ``peticoes_diversas``, ``audiencias``, ``historico_classes``,
                 ``incidentes`` e ``delegacia``, ligadas a ``basicos`` por
-                ``file_path``; o bloco que a página não tem sai como tabela
-                vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
+                ``id_cnj``, o número pedido, e ``cd_processo``, o código do
+                processo no eSAJ, que não muda entre chamadas; use as duas
+                colunas, porque a busca de dois números pedidos pode listar
+                o mesmo processo. ``file_path`` é o arquivo lido, que o
+                ``cpopg`` apaga ao terminar. O bloco que a página não tem sai
+                como tabela vazia, com as colunas. ``basicos`` tem uma linha por
+                processo que a busca do número lista, e ela pode listar
+                mais de um (o processo e um incidente, por exemplo): as
+                linhas têm o mesmo ``id_cnj`` e ``cd_processo`` diferentes,
+                e o ``processo`` é o número que cada página traz. Todo CNJ pedido, e só ele, aparece em
                 ``basicos``, com o número em ``processo`` (``None`` na
                 célula vazia) e ``motivo_falha`` ``None`` quando lido; o que
                 falhou tem só ``processo`` e o motivo (``nao_encontrado``,
@@ -585,7 +593,10 @@ class EsajCpopgScraper(EsajSearchScraper):
             Um DataFrame por tabela, nas chaves ``basicos``, ``partes``,
                 ``movimentacoes``, ``peticoes_diversas``, ``audiencias``,
                 ``historico_classes``, ``incidentes`` e ``delegacia``, como em
-                :meth:`cpopg`.
+                :meth:`cpopg`. ``id_cnj`` sai da pasta do arquivo, e
+                ``cd_processo``, do nome que o download lhe deu: no arquivo
+                movido ou renomeado, os dois saem ``None``, e ``file_path``
+                liga as tabelas.
 
         Raises:
             ValueError: Quando ``path`` é um diretório sem falha de download
@@ -598,7 +609,8 @@ class EsajCpopgScraper(EsajSearchScraper):
             vazias = {
                 nome: functools.partial(pd.DataFrame, columns=vazia.columns) for nome, vazia in tabelas_vazias().items()
             }
-            tabelas = tabelas_da_retomada(path, vazias, tribunal=self.TRIBUNAL_NAME, metodo="cpopg")
+            gravadas = tabelas_da_retomada(path, vazias, tribunal=self.TRIBUNAL_NAME, metodo="cpopg")
+            tabelas = {nome: com_identidade(gravada) for nome, gravada in gravadas.items()}
             # A junção põe as colunas na ordem em que aparecem; a ordem fixa é a de sem retomada.
             tabelas["basicos"] = ordenar_basicos(tabelas["basicos"])
             return tabelas

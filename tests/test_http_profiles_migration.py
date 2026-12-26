@@ -86,7 +86,8 @@ def test_tjpe_repassa_politica_ao_cliente_cpopg():
     registrar_form()
     registrar_busca("cpopg/search_no_results.html")
 
-    TJPEScraper(sleep_time=0, politica={"cpopg": {"timeout": 7}}).cpopg(CNJ)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        TJPEScraper(sleep_time=0, politica={"cpopg": {"timeout": 7}}).cpopg(CNJ)
     assert {timeout_enviado(chamada.request) for chamada in responses.calls} == {7}
 
 

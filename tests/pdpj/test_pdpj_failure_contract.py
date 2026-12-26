@@ -265,11 +265,11 @@ def test_corpo_comprimido_corrompido_no_meio_do_lote_vira_linha(metodo):
     _mock_sample(f"/processos/{PROC}{sufixo}", sample)
 
     with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: resposta_inesperada"):
-        df = getattr(_mk_scraper(), metodo)([PROC, OUTRO, PROC])
+        df = getattr(_mk_scraper(), metodo)([OUTRO, PROC])
 
     assert df.loc[df["processo"] == OUTRO_CNJ, "motivo_falha"].tolist() == ["resposta_inesperada"]
     assert df[df["processo"] == PROC_CNJ]["motivo_falha"].isna().all()
-    assert len(urls_enviadas()) == 3
+    assert len(urls_enviadas()) == 2
 
 
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))

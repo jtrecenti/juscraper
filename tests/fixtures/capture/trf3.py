@@ -26,7 +26,7 @@ import logging
 import juscraper as jus
 from juscraper.courts.trf3.client import APLICACAO_1G, APLICACAO_2G
 from tests.fixtures.capture._pje_api import capturar_endpoint, capturar_peca
-from tests.fixtures.capture._pseudonimizar import REPO_ROOT
+from tests.fixtures.capture._util import REPO_ROOT
 
 logger = logging.getLogger(__name__)
 

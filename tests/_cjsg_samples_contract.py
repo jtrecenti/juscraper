@@ -25,6 +25,7 @@ from tests.tjdft._cjsg_contract import _add_page as pagina_tjdft
 from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJES
 from tests.tjes._cjsg_contract import _add_page as pagina_tjes
 from tests.tjmg._cjsg_contract import _add_search as busca_tjmg
+from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES as TAMANHO_TJMG
 from tests.tjmg._helpers import add_sessao
 from tests.tjpa._cjsg_contract import _add_page as pagina_tjpa
 from tests.tjpb._cjsg_contract import _add_post as pagina_tjpb
@@ -56,7 +57,7 @@ class Portal:
     o que vem antes dela (sessão, formulário). ``linhas`` são as do cenário de
     duas páginas e as do de página única, buscado com ``unica``. ``pausas``
     conta as da busca de duas páginas; ``argumentos`` vai ao ``cjsg`` (a
-    janela de anos do TJRJ, o tamanho de página dos samples do TJBA, do TJDFT
+    janela de anos e a instância do TJRJ, o tamanho de página dos samples do TJBA, do TJDFT
     e do TJES).
     """
 
@@ -146,6 +147,7 @@ PORTAIS: dict[str, Portal] = {
         (20, 10),
         unica="homicidio qualificado dolo eventual",
         inicio=_inicio_tjmg,
+        argumentos={"tamanho_pagina": TAMANHO_TJMG},
         extensao="html",
     ),
     "tjpa": Portal(
@@ -201,7 +203,7 @@ PORTAIS: dict[str, Portal] = {
         (20, 2),
         unica="usucapiao extraordinario predio rural familia",
         inicio=_inicio_tjrj,
-        argumentos={"ano_inicio": 2024, "ano_fim": 2024},
+        argumentos={"ano_inicio": 2024, "ano_fim": 2024, "turmas_recursais": False},
     ),
     "tjrn": Portal(
         _pagina_tjrn,

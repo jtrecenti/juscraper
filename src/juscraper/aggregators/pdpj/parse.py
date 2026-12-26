@@ -34,6 +34,11 @@ def build_processo_row(
     }
 
 
+def _objetos(json_data: dict[str, Any], chave: str) -> list[dict[str, Any]]:
+    """Os objetos da lista ``chave`` da resposta; ``null``, lista ausente e item que não é objeto ficam de fora."""
+    return [item for item in json_data.get(chave) or [] if isinstance(item, dict)]
+
+
 def build_documento_rows(
     json_data: dict[str, Any] | None,
     cnj_pesquisado: str,
@@ -55,13 +60,10 @@ def build_movimento_rows(
     cnj_pesquisado: str,
 ) -> list[dict[str, Any]]:
     """Cada movimento da resposta vira uma linha do DataFrame."""
-    if not json_data:
-        return []
+    json_data = json_data or {}
     numero_processo = json_data.get("numeroProcesso")
     rows: list[dict[str, Any]] = []
-    for mov in json_data.get("movimentos", []) or []:
-        if not isinstance(mov, dict):
-            continue
+    for mov in _objetos(json_data, "movimentos"):
         tipo = mov.get("tipo") or {}
         classe = mov.get("classe") or {}
         data, data_hora = ler_data_e_hora_iso(mov.get("dataHora"))
@@ -89,13 +91,10 @@ def build_parte_rows(
     cnj_pesquisado: str,
 ) -> list[dict[str, Any]]:
     """Cada parte da resposta vira uma linha do DataFrame."""
-    if not json_data:
-        return []
+    json_data = json_data or {}
     numero_processo = json_data.get("numeroProcesso")
     rows: list[dict[str, Any]] = []
-    for parte in json_data.get("partes", []) or []:
-        if not isinstance(parte, dict):
-            continue
+    for parte in _objetos(json_data, "partes"):
         documentos = parte.get("documentosPrincipais") or []
         doc_principal = documentos[0] if documentos else {}
         rows.append({
@@ -119,11 +118,8 @@ def parse_pesquisa_response(
     """Devolve uma linha por objeto de ``content``, o cursor ``searchAfter`` e o total informado."""
     if not json_data:
         return [], None, None
-    content = json_data.get("content") or []
     rows: list[dict[str, Any]] = []
-    for item in content:
-        if not isinstance(item, dict):
-            continue
+    for item in _objetos(json_data, "content"):
         atualizacao, hora_da_atualizacao = ler_data_e_hora_iso(item.get("dataHoraAtualizacao"))
         ultimo_movimento, hora_do_ultimo_movimento = ler_data_e_hora_iso(item.get("dataHoraUltimoMovimento"))
         primeiro_ajuizamento, hora_do_primeiro_ajuizamento = ler_data_e_hora_iso(

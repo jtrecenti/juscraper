@@ -29,6 +29,8 @@ O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; `jus
 
 No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc.
 
+Para os recursos e cumprimentos de sentença ligados a cada número, use [`jus.vinculos`](vinculos.md).
+
 ## O que vem
 
 Um dicionário de tabelas, ligadas pelas colunas `tribunal`, `id_cnj` (o número pedido, com a máscara), `processo` (o número que o tribunal devolveu) e `pagina`. Elas abrem todas as tabelas.
@@ -51,7 +53,7 @@ Os números pedidos, e só eles, uma linha por página, na ordem da lista (sem r
 | `orgao_julgador` | Vara, câmara ou turma |
 | `data_distribuicao` | Data da distribuição (`datetime.date`) |
 
-Seguem as demais colunas de cada tribunal, vazias nas linhas dos outros: `foro`, `juiz`, `valor_acao`, `situacao` no eSAJ; `jurisdicao` e `endereco_orgao` no PJe; `relator` e `data_autuacao` no TRF6, e assim por diante. Nada do que o raspador devolve se perde.
+Seguem as demais colunas de cada tribunal, vazias nas linhas dos outros: `foro`, `juiz`, `valor_acao`, `situacao` e `cd_processo` (o código do processo no portal, que distingue as páginas do mesmo número) no eSAJ; `jurisdicao` e `endereco_orgao` no PJe; `relator` e `data_autuacao` no TRF6, e assim por diante. Nada do que o raspador devolve se perde.
 
 No `cposg` do TJMG, o número pedido traz todos os recursos dele: uma página por recurso, com o número pedido em `id_cnj` e o do recurso em `processo`.
 

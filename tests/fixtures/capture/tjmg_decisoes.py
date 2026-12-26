@@ -35,7 +35,6 @@ from collections.abc import Callable
 import juscraper as jus
 from juscraper.courts.tjmg.download import BASE
 
-from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, respostas_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -43,10 +42,6 @@ logger = logging.getLogger(__name__)
 _OPCAO = re.compile(rb'<option value="[^"]*"[^>]*>([^<]*)</option>\s*', re.IGNORECASE)
 _SELECT = re.compile(rb"<select\b.*?</select>", re.DOTALL | re.IGNORECASE)
 _PRIMEIRAS = 3
-_RECORRENTES = (
-    "0973e8f9dafd505d55b9005ae37f2edbfa7401afd071407a7c3a785200beaf3a",
-    "c3101b86cf9b369098cbb28f87202167231724805c69c80d63be0d633fb27c93",
-)
 
 
 def _reduzir_opcoes(corpo: bytes, manter: tuple[str, ...] = ()) -> bytes:
@@ -83,16 +78,12 @@ def capture_textos() -> None:
         "cjsg", "conflito de competência município prejudicado", base="monocraticas",
         data_publicacao_inicio="03/04/2023", data_publicacao_fim="05/04/2023",
     )
-    with lote_pseudonimizado(ignorar=("HORIZONTE",)):  # de "Belo Horizonte", no nome de uma empresa municipal
-        _gravar("cjsg", "monocraticas.html", pagina)
+    _gravar("cjsg", "monocraticas.html", pagina)
     [pagina] = _buscar(
         "cjsg", "desistência recurso homologo", base="vice_presidencia",
         data_publicacao_inicio="01/06/2023", data_publicacao_fim="30/06/2023",
     )
-    # "PRIMEIRO", de "PRIMEIRO(A)(S)" depois do agravante; os hashes são de recorrentes na segunda e na terceira
-    # linhas de uma lista sem numeração, que o extrator não acha.
-    with lote_pseudonimizado(ignorar=("PRIMEIRO",), partes_hash=_RECORRENTES):
-        _gravar("cjsg", "vice_presidencia.html", pagina)
+    _gravar("cjsg", "vice_presidencia.html", pagina)
     [pagina] = _buscar("cjsg", "juscraper_probe_zero_hits_xyzqwe", base="monocraticas")
     _gravar("cjsg", "decisoes_vazia.html", pagina)
 

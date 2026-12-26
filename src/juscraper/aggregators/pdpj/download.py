@@ -13,8 +13,9 @@ from functools import partial
 from itertools import chain
 from typing import TYPE_CHECKING, Any, cast
 
-import pandas as pd
 import requests
+
+from juscraper.common.sob_demanda import pd
 
 from ...core.corpo_json import exigir_json
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError

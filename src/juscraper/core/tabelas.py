@@ -12,7 +12,7 @@ import re
 from collections.abc import Callable, Iterable
 from datetime import date, datetime
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ..common.datas import e_data_ausente, ler_data_br, ler_data_e_hora_br, ler_data_e_hora_iso, ler_data_iso
 from ..common.texto import normalizar_texto
@@ -215,13 +215,20 @@ def tabela(linhas: list[dict], colunas: Iterable[str]) -> pd.DataFrame:
     return pd.DataFrame(linhas) if linhas else pd.DataFrame(columns=list(colunas))
 
 
+def colunas_na_ordem(df: pd.DataFrame, primeiras: Iterable[str], ultimas: Iterable[str] = ()) -> pd.DataFrame:
+    """``df`` com as ``primeiras`` na frente e as ``ultimas`` no fim, as que ele tem; as demais ficam como vieram."""
+    fim = [coluna for coluna in ultimas if coluna in df.columns]
+    inicio = [coluna for coluna in primeiras if coluna in df.columns and coluna not in fim]
+    return df[[*inicio, *(coluna for coluna in df.columns if coluna not in {*inicio, *fim}), *fim]]
+
+
 def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.DataFrame:
     """Junta as tabelas com linhas (a vazia mudaria tipo e ordem das colunas); sem nenhuma, devolve ``vazia``."""
     cheias = [tabela for tabela in tabelas if not tabela.empty]
     return pd.concat(cheias, ignore_index=True) if cheias else vazia
 
 
-def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
+def sem_repetidos(tabela: pd.DataFrame, chave: str | tuple[str, ...]) -> pd.DataFrame:
     """A tabela das janelas sem a linha repetida pela ``chave`` (fica a primeira); sem a coluna, como veio.
 
     A regra da divisão em janelas do eSAJ, com e sem ``retomada``
@@ -229,10 +236,14 @@ def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
     das passadas do ``cjpg`` do eSAJ. A linha sem a chave (vazia ou ausente)
     fica: sem o identificador, nada diz que ela repete outra, como na
     conferência de páginas (``ConferenciaDePaginas``).
+
+    Com uma tupla, repete a linha igual em todas as colunas dela que a tabela traz: a primeira é o identificador, e
+    as outras dizem de que numeração ele é (o ``cd_foro`` do ``cd_acordao``).
     """
-    if chave not in tabela.columns:
+    colunas = [chave] if isinstance(chave, str) else list(chave)
+    if colunas[0] not in tabela.columns:
         return tabela
-    valores = tabela[chave]
+    valores = tabela[colunas[0]]
     com_chave = valores.notna() & (valores.astype(str).str.strip() != "")
-    repetida = com_chave & valores.where(com_chave).duplicated(keep="first")
+    repetida = com_chave & tabela.duplicated([coluna for coluna in colunas if coluna in tabela.columns])
     return tabela[~repetida].reset_index(drop=True)

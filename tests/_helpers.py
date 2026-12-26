@@ -128,6 +128,27 @@ def classe_da_sigla(sigla: str) -> type:
     return _classe(sigla)
 
 
+def _efeito_do_metodo(resposta: object) -> object:
+    """O ``side_effect`` do método falso: a exceção, ou a função chamada com os números, sem o ``self``."""
+    if isinstance(resposta, Exception) or not callable(resposta):
+        return resposta
+
+    def efeito(_self: object, cnjs: list[str], **kwargs: object) -> object:
+        return resposta(cnjs, **kwargs)
+
+    return efeito
+
+
+def falsificar_metodo(mocker, metodo: str, respostas: dict[str, object]) -> dict[str, Any]:
+    """Troca o ``metodo`` de cada sigla pela função (ou exceção) e devolve os mocks, pela sigla."""
+    return {
+        sigla: mocker.patch.object(
+            classe_da_sigla(sigla), metodo, autospec=True, side_effect=_efeito_do_metodo(resposta)
+        )
+        for sigla, resposta in respostas.items()
+    }
+
+
 def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
     """Caminho de ``tests/<tribunal>/samples/<relative_path>``, sem conferir se existe."""
     return _SAMPLES_ROOT / tribunal / "samples" / relative_path
@@ -454,6 +475,26 @@ def urlencoded_body_subset_matcher(expected: Mapping[str, str | list[str]]):
     return matcher
 
 
+def corpo_form_exato_matcher(esperado: Mapping[str, str | list[str]]):
+    """Matcher do ``responses`` para o corpo urlencoded inteiro, com o campo repetido como lista.
+
+    O ``urlencoded_params_matcher`` guarda só o último valor do campo repetido,
+    como o ``dados.origensSelecionadas`` do eSAJ com as duas origens.
+    """
+    pares = sorted(
+        (nome, valor) for nome, valores in esperado.items()
+        for valor in ([valores] if isinstance(valores, str) else valores)
+    )
+
+    def matcher(request: PreparedRequest) -> tuple[bool, str]:
+        enviados = sorted(parse_qsl(corpo_enviado(request), keep_blank_values=True))
+        faltam = [par for par in pares if par not in enviados]
+        sobram = [par for par in enviados if par not in pares]
+        return enviados == pares, f"corpo diferente: faltam {faltam}, sobram {sobram}"
+
+    return matcher
+
+
 def corpo_form_parcial_matcher(esperado: Mapping[str, str]):
     """Matcher do ``responses`` que confere só alguns campos de um corpo de formulário.
 
@@ -746,6 +787,14 @@ def gravar_meta_da_retomada(pasta: Path, chave: str, valor: Any) -> None:
     """Grava ``valor`` em ``chave`` na tabela ``meta`` do banco da pasta, como uma versão anterior gravaria."""
     with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
         con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
+
+
+def gravar_instancia_como_a_0_7_0(pasta: Path, *, nome: str, valor: object) -> None:
+    """Troca, na busca gravada na pasta, ``segundo_grau`` e ``turmas_recursais`` pelo ``nome`` antigo."""
+    identidade = meta_da_retomada(pasta, "identidade")
+    assert identidade["busca"].get(nome) is None
+    busca = {k: v for k, v in identidade["busca"].items() if k not in ("segundo_grau", "turmas_recursais")}
+    gravar_meta_da_retomada(pasta, "identidade", {**identidade, "busca": {**busca, nome: valor}})
 
 
 def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:

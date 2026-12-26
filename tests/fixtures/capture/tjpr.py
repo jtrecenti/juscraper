@@ -31,12 +31,19 @@ classifies each response by URL/scenario. Files produced:
 - ``inteiro_teor_completo.html`` — the POST that ``cjsg`` sends with
   ``incluir_inteiro_teor=True``, for the four decisions of
   ``DECISOES_DO_INTEIRO_TEOR``, without any cut in the texts.
+- ``busca_no_inteiro_teor.html`` and ``selecionadas_do_inteiro_teor.html`` — the
+  search with ``buscar_em="inteiro_teor"`` ("quilombola", decided in the first
+  half of 2025) and the POST that completes its rows. One of them is a
+  monocratic decision without ementa, in whose place the list shows the
+  beginning of the text.
 - ``decisao_com_arquivo.html`` and ``decisao_em_segredo.html`` — the decision
   page that ``baixar_acordao`` opens to find the link of the file.
 
-``python -m tests.fixtures.capture.tjpr inteiro_teor`` captures only the last
-three (3 requests), and ``... tjpr ementas`` only ``ementas_das_selecionadas.html``
-(1 request, for the rows of the saved ``single_page.html``).
+``python -m tests.fixtures.capture.tjpr inteiro_teor`` captures only
+``inteiro_teor_completo.html`` and the two ``decisao_*.html`` (3 requests),
+``... tjpr ementas`` only ``ementas_das_selecionadas.html`` (1 request, for the
+rows of the saved ``single_page.html``), and ``... tjpr busca_no_inteiro_teor``
+only the two of that search (3 requests).
 
 Not captured here: ``ementa_completa_cidh.html`` (Corte IDH case 120,
 ``actionType=exibirTextoCompletoCidh``), ``parser_edge_cases.html``
@@ -50,6 +57,7 @@ import logging
 import re
 import sys
 import time
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import juscraper as jus
@@ -62,7 +70,7 @@ from juscraper.courts.tjpr.inteiro_teor import (
 )
 from juscraper.courts.tjpr.parse import ementas_cortadas
 
-from ._util import dump, samples_dir_for
+from ._util import dump, respostas_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +80,14 @@ DECISOES_DO_INTEIRO_TEOR = {
     "monocratica": "4100000004794252",
     "em_segredo": "4100000006705582",
     "texto_vazio": "173958",  # de 1998: o portal publica sem o texto; a ementa não cita as partes
+}
+
+#: Busca pequena que traz acórdãos e uma monocrática sem ementa (5 decisões em 26/12/2026; na ementa, nenhuma).
+BUSCA_NO_INTEIRO_TEOR: dict[str, Any] = {
+    "pesquisa": "quilombola",
+    "buscar_em": "inteiro_teor",
+    "data_julgamento_inicio": "01/01/2025",
+    "data_julgamento_fim": "30/06/2025",
 }
 
 
@@ -111,6 +127,17 @@ def capturar_ementas() -> None:
     sem_o_texto = re.sub(r'(<div id="texto\d+">).*?(</div>\s*</td>)', r"\1\2", html, flags=re.DOTALL)
     dump(dest / "ementas_das_selecionadas.html", sem_o_texto.encode())
     logger.info("[tjpr/ementas] -> ementas_das_selecionadas.html")
+
+
+def capturar_busca_no_inteiro_teor() -> None:
+    """Capture a busca de ``BUSCA_NO_INTEIRO_TEOR`` e a página que completa as linhas dela."""
+    dest = samples_dir_for("tjpr", "cjsg")
+    scraper = jus.scraper("tjpr", sleep_time=3)
+    with respostas_da_sessao(scraper.session) as respostas:
+        scraper.cjsg(paginas=1, **BUSCA_NO_INTEIRO_TEOR)
+    _home, busca, selecionadas = respostas
+    dump(dest / "busca_no_inteiro_teor.html", busca.content)
+    dump(dest / "selecionadas_do_inteiro_teor.html", selecionadas.content)
 
 
 def capturar_ementa_individual() -> None:
@@ -202,8 +229,11 @@ if __name__ == "__main__":
         capturar_inteiro_teor()
     elif sys.argv[1:] == ["ementas"]:
         capturar_ementas()
+    elif sys.argv[1:] == ["busca_no_inteiro_teor"]:
+        capturar_busca_no_inteiro_teor()
     else:
         main()
         capturar_ementa_individual()
         capturar_ementas()
         capturar_inteiro_teor()
+        capturar_busca_no_inteiro_teor()

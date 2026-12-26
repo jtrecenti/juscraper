@@ -7,7 +7,10 @@ module). Fixtures are kept here so pytest picks them up automatically.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import functools
+import gc
+import importlib
 import ipaddress
 import itertools
 import os
@@ -35,6 +38,7 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import ChromeDoCaptcha
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
+from tests._saidas_guardadas import VARIAVEL_DAS_SAIDAS, VARIAVEL_DO_MUTMUT
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 
 # Habilita a fixture ``pytester`` (sessões pytest isoladas) usada por
@@ -58,6 +62,36 @@ if any(nome.startswith("GIT_") for nome in os.environ):
 # O Python que um teste abre num subprocesso escreve em UTF-8, como o teste o lê
 # (``encoding="utf-8"``); no Windows, o padrão do pipe é a página de código.
 os.environ["PYTHONIOENCODING"] = "utf-8"
+
+
+def _importar_a_fatia(raiz: Path, posicao: int, total: int) -> None:
+    """Importa a fatia ``posicao`` de ``total`` dos ``test_*.py`` de ``raiz``.
+
+    Sem os ``.pyc`` do pytest (o CI, a worktree nova), os workers do xdist coletavam os mesmos arquivos na mesma
+    ordem, e cada um reescrevia os ``assert`` de todos. Com a fatia, cada um acha prontos os ``.pyc`` das outras. A
+    coleta segue igual: o módulo que falha ou avisa aqui sai do ``sys.modules``, e ela o importa de novo e relata.
+    """
+    arquivos = sorted(raiz.rglob("test_*.py"))
+    fatia = arquivos[len(arquivos) * posicao // total : len(arquivos) * (posicao + 1) // total]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for arquivo in fatia:
+            with contextlib.suppress(Exception, SystemExit, pytest.skip.Exception, pytest.fail.Exception):
+                importlib.import_module(".".join(arquivo.relative_to(raiz.parent).with_suffix("").parts))
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection(session: pytest.Session) -> Iterator[None]:
+    """Coleta sem o coletor de lixo: os 17 mil testes e os módulos ficam vivos, e cada passada os percorria de novo."""
+    gc.disable()
+    try:
+        # Só na suíte inteira: quem pede alguns arquivos não espera a importação dos outros.
+        worker = getattr(session.config, "workerinput", None)
+        if worker and session.config.args_source is pytest.Config.ArgsSource.TESTPATHS:
+            _importar_a_fatia(Path(__file__).parent, int(worker["workerid"].removeprefix("gw")), worker["workercount"])
+        return (yield)
+    finally:
+        gc.enable()
 
 
 def pytest_collection_modifyitems(config, items):
@@ -233,6 +267,10 @@ def pytest_configure(config: pytest.Config) -> None:
     tmp = pytest.MonkeyPatch()
     _apontar_tmp(tmp, pasta)
     config.stash[_TMP_DO_SISTEMA] = pasta
+    if VARIAVEL_DO_MUTMUT not in os.environ:
+        saidas = base / "saidas_dos_samples"
+        saidas.mkdir()
+        tmp.setenv(VARIAVEL_DAS_SAIDAS, str(saidas))  # os workers a herdam do controlador
     config.stash[_TMP_ORIGINAL] = tmp
 
 

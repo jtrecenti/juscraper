@@ -1,21 +1,21 @@
 """Raspador do Tribunal de Justiça do Estado da Bahia (TJBA)."""
 
+from __future__ import annotations
+
 import functools
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NoReturn
 
-import numpy as np
-import pandas as pd
-
 from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
-from juscraper.utils.pagination import Chamada, PastaDeRetomada
+from juscraper.utils.lote import baixar_do_cjsg
+from juscraper.utils.pagination import Chamada, OpcoesDaPasta, PastaDeRetomada
 
 from . import parse
 from .acordao import (
@@ -27,7 +27,7 @@ from .acordao import (
     extensao_do_arquivo,
     hash_da_linha,
 )
-from .download import COLUNAS_DA_DECISAO, cjsg_download, copias_na_mesma_pagina
+from .download import COLUNAS_DA_DECISAO, IDENTIDADE_DA_CHAVE, cjsg_download, copias_na_mesma_pagina
 from .exceptions import DecisoesRepetidasWarning
 from .schemas import InputBaixarAcordaosTJBA, InputCJSGTJBA
 
@@ -39,6 +39,7 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
     INPUT_CJSG = InputCJSGTJBA
     _cjsg_download = staticmethod(cjsg_download)
     _cjsg_parse = staticmethod(parse.cjsg_parse)
+    _opcoes_da_pasta = OpcoesDaPasta(identidade=IDENTIDADE_DA_CHAVE)
 
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
@@ -80,8 +81,8 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
         outra decisão: a ordem do portal entre as da mesma data de publicação
         muda de um pedido para outro (``docs/condutas-dos-sistemas.md``).
         A coleta completa de :meth:`cjsg_download` (``paginas=None``) já a evita (ver :meth:`cjsg`).
-        Só as linhas com ``hash`` entram na conta: duas decisões sem ``hash`` do mesmo processo, dia e órgão
-        ficam na tabela, porque a coleta completa as distingue pelo texto, e não pelas colunas do aviso.
+        Só as linhas com ``hash`` entram na conta: sem ele, a coleta completa olha também o relator, a classe
+        e o tipo, que não estão nas colunas do aviso.
 
         Args:
             resultados_brutos: Lista devolvida por :meth:`cjsg_download` ou
@@ -91,8 +92,7 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
             Uma linha por decisão entregue, com as colunas descritas em :meth:`cjsg`.
         """
         tabela = super().cjsg_parse(resultados_brutos)
-        # Sem o ``hash``, duas decisões do mesmo processo, dia e órgão empatam nas colunas de ``COLUNAS_DA_DECISAO``:
-        # a coleta completa as distingue pelo texto (``_chave_da_decisao``), mas a tabela não tem coluna para isso.
+        # Sem o ``hash``, a chave (``_chave_da_decisao``) tem mais campos que ``COLUNAS_DA_DECISAO``.
         n_repetidas = int((tabela.duplicated(COLUNAS_DA_DECISAO) & tabela["hash"].notna()).sum())
         if n_repetidas:
             quantas = "1 decisão veio repetida" if n_repetidas == 1 else f"{n_repetidas} decisões vieram repetidas"
@@ -312,10 +312,4 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
             >>> df = tjba.baixar_acordaos(df, diretorio="tjba", retomada="tjba_acordaos")
         """
         inp = InputBaixarAcordaosTJBA(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.hash, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJBA", "TJBAScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJBA", "TJBAScraper.baixar_acordaos"))

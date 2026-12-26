@@ -1,8 +1,6 @@
 """Schemas pydantic do ``cpopg`` e do ``cposg`` do TRF3 (campos de :mod:`juscraper.courts._pje_api.schemas`)."""
 from __future__ import annotations
 
-from pydantic import ConfigDict
-
 from ...schemas import OutputCnjConsultaBase
 from .._pje_api.schemas import CamposProcessoPJe, CnjInputPJe
 
@@ -18,10 +16,6 @@ class InputCposgTRF3(CnjInputPJe):
 class OutputCpopgTRF3(OutputCnjConsultaBase, CamposProcessoPJe):
     """Colunas de :meth:`TRF3Scraper.cpopg`; a linha só com ``id_cnj`` fica fora."""
 
-    model_config = ConfigDict(extra="allow")
-
 
 class OutputCposgTRF3(OutputCnjConsultaBase, CamposProcessoPJe):
     """Colunas de :meth:`TRF3Scraper.cposg`; a linha só com ``id_cnj`` fica fora."""
-
-    model_config = ConfigDict(extra="allow")

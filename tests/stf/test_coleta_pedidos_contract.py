@@ -19,6 +19,7 @@ from juscraper.courts.stf._coleta import _bound
 from juscraper.courts.stf._tls import _STFTLSAdapter
 from juscraper.courts.stf.client import PAGINA_BUSCA
 from juscraper.courts.stf.download import BASE_URL
+from juscraper.utils.pagination import Retomada
 from tests._helpers import SEM_TZSET, fuso_local, load_sample, relogio_do_intervalo
 from tests.stf._collection_helpers import Source, make_rows
 
@@ -54,7 +55,7 @@ def _origem(corpo: dict) -> Any:
 @pytest.mark.usefixtures("teto_de_dois")
 def test_pedido_de_limites_pede_minimo_maximo_e_residual_do_eixo(stf):
     """A agregação dos limites pede o menor e o maior dia e a contagem sem data no eixo, filtrada pela base e classe."""
-    source = Source(make_rows(3, start="2020-01-01", days=3)).install()
+    source = Source(make_rows(3, start="2020-01-01", days=3, base="decisoes")).install()
 
     stf.listar_decisoes(base="decisoes", classe="Rcl")
 
@@ -174,7 +175,7 @@ def test_coleta_integral_fixa_o_instante_do_score_em_utc_e_paginas_explicitas_na
     stf.listar_decisoes(tamanho_pagina=2)
     origens = {_origem(corpo) for corpo in source.payloads}
 
-    assert len(source.payloads) >= 3
+    assert len(source.payloads) == 2
     assert len(origens) == 1
     origem = origens.pop()
     assert origem.endswith("+00:00")
@@ -185,6 +186,37 @@ def test_coleta_integral_fixa_o_instante_do_score_em_utc_e_paginas_explicitas_na
     assert {_origem(corpo) for corpo in source.payloads} == {"now"}
 
 
+@pytest.mark.parametrize(("documentos", "pedidos"), [(0, 1), (2, 1), (5, 3)])
+@responses.activate
+def test_coleta_pede_so_as_paginas(stf, documentos, pedidos):
+    """O total sai da resposta das páginas: nenhum pedido só de contagem, nem antes nem depois delas."""
+    source = Source(make_rows(documentos)).install()
+
+    assert len(stf.listar_decisoes(tamanho_pagina=2)) == documentos
+
+    assert len(source.payloads) == pedidos
+    assert all(corpo["size"] for corpo in source.payloads)
+
+
+@responses.activate
+def test_coleta_interrompida_depois_da_ultima_pagina_so_conta(stf, tmp_path, monkeypatch):
+    """Com todas as páginas na pasta e a janela por concluir, a retomada confere o total numa contagem."""
+    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 4)
+    source = Source(make_rows(4)).install()
+
+    def cair(*_args):
+        raise ConnectionError("queda simulada antes de concluir")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Retomada, "concluir", cair)
+        with pytest.raises(ColetaParcialError):
+            stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
+    source.payloads.clear()
+
+    assert len(stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)) == 4
+    assert [corpo["size"] for corpo in source.payloads] == [0]
+
+
 @responses.activate
 def test_buscas_da_coleta_esperam_o_sleep_time_entre_si(mocker):
     pausas = relogio_do_intervalo(mocker)
@@ -192,8 +224,8 @@ def test_buscas_da_coleta_esperam_o_sleep_time_entre_si(mocker):
 
     jus.scraper("stf", waf_token="token-de-teste", sleep_time=3).listar_decisoes(tamanho_pagina=2)
 
-    assert len(source.payloads) == 4
-    assert pausas == [3, 3, 3]
+    assert len(source.payloads) == 2
+    assert pausas == [3]
 
 
 @responses.activate
@@ -212,8 +244,7 @@ def test_pedido_vai_com_os_cabecalhos_do_navegador_e_o_tls_do_portal(stf):
 
 @responses.activate
 def test_recusa_da_api_numa_pagina_diz_a_pagina_e_o_endereco(stf):
-    """O 403 de limite na página pedida (e não na contagem) leva a página e o endereço no erro."""
-    responses.add(responses.POST, BASE_URL, json=json.loads(load_sample("stf", "listar_decisoes/single_page.json")))
+    """O 403 de limite na página pedida leva a página e o endereço no erro."""
     responses.add(
         responses.POST,
         BASE_URL,
@@ -225,5 +256,5 @@ def test_recusa_da_api_numa_pagina_diz_a_pagina_e_o_endereco(stf):
     with pytest.raises(BuscaRecusadaError) as erro:
         stf.listar_decisoes("pejotização", paginas=1)
 
-    assert len(responses.calls) == 2
+    assert len(responses.calls) == 1
     assert (erro.value.pagina, erro.value.url) == (1, BASE_URL)

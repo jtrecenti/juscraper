@@ -1,11 +1,11 @@
 """Offline contract tests for TJSP cposg.
 
-HTML flow: GET ``cposg/open.do`` → GET ``cposg/search.do``, which returns
-the process page itself or a modal/listing whose processes each come from
-``show.do``. The CNJ used here gets the process page from the search, and the
-scraper saves it under its ``cdProcesso`` value. The page leaves the
-movements to ``carregarMovimentacoesAjax.do`` (five rows per page, next page
-by ``cursor``), which the scraper follows and writes into the saved HTML.
+HTML flow: GET ``cposg/search.do``, which returns the process page itself or
+a modal/listing whose processes each come from ``show.do``. The CNJ used here
+gets the process page from the search, and the scraper saves it under its
+``cdProcesso`` value. The page leaves the movements to
+``carregarMovimentacoesAjax.do`` (five rows per page, next page by
+``cursor``), which the scraper follows and writes into the saved HTML.
 """
 import warnings
 from contextlib import nullcontext
@@ -42,6 +42,7 @@ from tests.tjsp._cposg_contract import (
     _registrar_busca,
     _registrar_busca_sem_informacoes,
     _registrar_movimentacoes,
+    registrar_busca_do_cposg,
 )
 from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pastas_da_chamada
 
@@ -279,7 +280,7 @@ def test_cposg_movimentacoes_saem_pelo_cd_processo_conferido(tmp_path, mocker):
 
 @responses.activate
 def test_todo_pedido_do_cposg_tem_timeout(tmp_path, mocker):
-    """open.do, busca, show.do (listagem e incidentes) e movimentações saem com prazo (#484)."""
+    """Busca, show.do (listagem e incidentes) e movimentações saem com prazo (#484)."""
     mocker.patch("time.sleep")
     _registrar_busca()
     _registrar_movimentacoes()
@@ -310,7 +311,7 @@ def test_todo_pedido_do_cposg_tem_timeout(tmp_path, mocker):
     jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download([CNJ, cnj_listagem, cnj_incidentes])
 
     rotas = rotas_enviadas()
-    assert set(rotas) == {"open.do", "search.do", "show.do", "carregarMovimentacoesAjax.do"}
+    assert set(rotas) == {"search.do", "show.do", "carregarMovimentacoesAjax.do"}
     assert rotas.count("show.do") == 2
     sem_timeout = [url_enviada(c.request) for c in responses.calls if timeout_enviado(c.request) is None]
     assert sem_timeout == []
@@ -356,8 +357,8 @@ def test_cposg_parse_arquivo_ilegivel_vira_linha_com_motivo_falha(tmp_path):
     with pytest.warns(UserWarning, match=r"cposg_parse: 1 leitura\(s\) de arquivo falharam"):
         df = scraper.cposg_parse(str(tmp_path))
 
-    assert df[["processo", "motivo_falha"]].to_dict("records") == [
-        {"processo": CNJ, "motivo_falha": "resposta_inesperada"},
+    assert df[["id_cnj", "cd_processo", "processo", "motivo_falha"]].to_dict("records") == [
+        {"id_cnj": CNJ, "cd_processo": "X", "processo": CNJ, "motivo_falha": "resposta_inesperada"},
     ]
 
 
@@ -370,7 +371,6 @@ def test_cposg_incidente_que_falha_nao_deixa_os_outros_como_processo_completo(tm
     """
     mocker.patch("time.sleep")
     cnj_modal = "1502870-48.2020.8.26.0161"
-    responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body=load_sample_bytes("tjsp", "cposg/open.html"))
     responses.add(
         responses.GET,
         f"{ESAJ}/cposg/search.do",
@@ -398,6 +398,36 @@ def test_cposg_incidente_que_falha_nao_deixa_os_outros_como_processo_completo(tm
 
     assert falhas == {cnj_modal: "http_500"}
     assert not list(tmp_path.rglob("*.html"))
+
+
+@responses.activate
+def test_cposg_recursos_do_mesmo_numero_se_distinguem_por_cd_processo(tmp_path, mocker):
+    """A apelação e os dois embargos dela saem em três linhas de mesmo número, cada uma com o seu código (#1467)."""
+    mocker.patch("time.sleep")
+    cnj_modal = "1502870-48.2020.8.26.0161"
+    codigos = ["RI009HVDD0000", "RI009HVDD12KW", "RI009HVDD12KX"]
+    registrar_busca_do_cposg(cnj_modal, load_sample_bytes("tjsp", "acordao/modal_incidentes/search.html"))
+    for codigo in codigos:
+        for rota, sample, parametro in (
+            ("show.do", f"show_{codigo}", "processo.codigo"),
+            ("carregarMovimentacoesAjax.do", f"movimentacoes_{codigo}_0", "cdProcesso"),
+        ):
+            # Só a primeira página das movimentações: o cursor sai, e a lista acaba nela.
+            corpo = load_sample("tjsp", f"acordao/modal_incidentes/{sample}.html")
+            cursor = parse_cursor(corpo) if rota != "show.do" else None
+            responses.add(
+                responses.GET,
+                f"{ESAJ}/cposg/{rota}",
+                body=corpo.replace(cursor, "") if cursor else corpo,
+                content_type="text/html;charset=UTF-8",
+                match=[query_param_matcher({parametro: codigo}, strict_match=False)],
+            )
+
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(cnj_modal)
+
+    assert df["id_cnj"].tolist() == [cnj_modal] * 3
+    assert df["processo"].tolist() == [cnj_modal] * 3
+    assert df["cd_processo"].tolist() == codigos
 
 
 @responses.activate
@@ -429,12 +459,7 @@ def test_cposg_pausa_entre_processos_tambem_depois_de_um_erro(tmp_path, mocker):
     """
     pausas = relogio_do_intervalo(mocker)  # o relógio parado; as tentativas também caem em ``pausas``
     sem_conexao = "1000000-00.2024.8.26.0001"
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cposg/open.do",
-        body=requests.ConnectionError("recusada"),
-        match=[query_param_matcher({"gateway": "true"})],
-    )
+    responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=requests.ConnectionError("recusada"))
 
     with pytest.warns(UserWarning, match=f"{sem_conexao}: conexao"):
         jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.7).cposg_download([sem_conexao, sem_conexao])

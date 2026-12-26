@@ -1,12 +1,13 @@
 """Raspador do Tribunal de Justiça do Estado do Pará (TJPA)."""
+
+from __future__ import annotations
+
 import functools
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
-
 from juscraper.common.opcoes import CatalogosLidos
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
@@ -51,7 +52,7 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJPA.
+        """Busca jurisprudência do 2º grau e das turmas recursais no TJPA.
 
         Args:
             pesquisa: Termo livre, procurado na ementa e no inteiro teor; o portal
@@ -71,7 +72,7 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
         ``paginas=None`` e ``auto_chunk``, a busca que chega a ele é dividida
         por data de julgamento a partir do ano 1 (o índice tem datas como 0015);
         ``sort_by`` vale dentro de cada janela. O dia que sozinho fica no teto,
-        como 01/01/1970, é baixado em pedaços por origem, relator, órgão
+        como 01/01/1970, é baixado em pedaços por instância, relator, órgão
         colegiado e classe, com as contagens da resposta; o pedaço que nenhum
         deles parte vem até 10.000 decisões, e as classes fora das 10 que a
         contagem traz ficam de fora. A decisão sem data de julgamento ou datada
@@ -81,7 +82,7 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
             InvalidJSONResponseError: Resposta sem JSON depois das tentativas do
                 perfil ``"cjsg"``, ou JSON que não é objeto.
             TypeError: Filtro desconhecido.
-            ValidationError: Filtro inválido, ``tipo`` ou ``origem`` fora do
+            ValidationError: Filtro inválido, ``tipo`` fora do
                 catálogo do portal, ou só monocráticas com
                 ``data_julgamento_inicio`` de 2023 em diante.
             ValueError: Página além da 100, antes da requisição; ``relator``,
@@ -103,7 +104,8 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
             que fica no teto e classes que nenhum pedaço alcança.
 
         Returns:
-            Uma linha por decisão. ``ementa`` é ``None`` na decisão monocrática,
+            Uma linha por decisão; ``instancia`` diz de quem ela é:
+                ``"segundo_grau"`` ou ``"turma_recursal"``. ``ementa`` é ``None`` na decisão monocrática,
                 que o portal manda sem ela, e ``assunto`` junta os assuntos com
                 ``"; "``. ``data_julgamento`` e ``data_publicacao`` vêm vazias
                 (``NaT``) quando o índice não tem a data, que ele grava como

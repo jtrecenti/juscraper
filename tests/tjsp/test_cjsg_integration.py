@@ -2,7 +2,7 @@
 
 These tests actually hit the TJSP website and may be slow.
 
-A página 1 de ``'direito'`` com os defaults (``baixar_sg=True``,
+A página 1 de ``'direito'`` com os defaults (``segundo_grau=True``,
 ``tipo_decisao='acordao'``) e as páginas 1 a 3 são buscadas uma vez por
 módulo, nas fixtures ``direito_pagina_1`` e ``direito_tres_paginas``; cada
 teste com outro termo ou filtro faz a sua busca.
@@ -29,8 +29,8 @@ NUMERO_RECURSO = '1507541-25.2025.8.26.0425'
 
 @pytest.fixture(scope="module")
 def direito_pagina_1(tjsp: TJSPScraper) -> pd.DataFrame:
-    """Página 1 de ``'direito'``, com ``baixar_sg`` e ``tipo_decisao`` explícitos nos valores default."""
-    return tjsp.cjsg('direito', tipo_decisao='acordao', baixar_sg=True, paginas=range(1, 2))
+    """Página 1 de ``'direito'`` no segundo grau, com ``tipo_decisao`` explícito no valor default."""
+    return tjsp.cjsg('direito', tipo_decisao='acordao', turmas_recursais=False, paginas=range(1, 2))
 
 
 @pytest.fixture(scope="module")
@@ -83,12 +83,9 @@ class TestCJSGIntegration:
         if len(results) > 0:
             assert 'ementa' in results.columns or len(results.columns) > 0
 
-    def test_cjsg_baixar_sg(self, direito_pagina_1):
-        """``baixar_sg=False`` traz só o colégio recursal, e ``True`` (o default, na fixture), nenhum órgão dele."""
-        conferir_colegio_recursal(
-            self.scraper.cjsg('direito', baixar_sg=False, paginas=1)['orgao_julgador'],
-            direito_pagina_1['orgao_julgador'],
-        )
+    def test_cjsg_instancias(self, direito_pagina_1):
+        """``segundo_grau=False`` traz só o colégio recursal, e ``turmas_recursais=False``, nenhum órgão dele."""
+        conferir_colegio_recursal(self.scraper.cjsg('direito', segundo_grau=False, paginas=1), direito_pagina_1)
 
     def test_cjsg_date_filters(self):
         """Test CJSG with date filters."""

@@ -7,9 +7,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
-
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
@@ -102,7 +100,7 @@ def _com_as_sem_pdf(tabela: pd.DataFrame, sem_pdf: np.ndarray, baixadas: pd.Data
     motivos[~sem_pdf] = baixadas[COLUNA_MOTIVO_FALHA]
     lote = _LOTE_INTEIRO_TEOR
     avisar_falhas(
-        [f"{lote.rotulo(linha)}: {MOTIVO_NAO_ENCONTRADO}" for linha in tabela[sem_pdf].itertuples(index=False)],
+        [f"{lote.rotular(linha)}: {MOTIVO_NAO_ENCONTRADO}" for linha in tabela[sem_pdf].itertuples(index=False)],
         metodo,
         lote.descricao,
         sinal_nao_encontrado="a busca marca a decisão como sem PDF (temInteiroTeorPDF falso)",

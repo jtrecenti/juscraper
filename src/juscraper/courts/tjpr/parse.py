@@ -1,12 +1,13 @@
 """Lê o HTML da pesquisa de jurisprudência do TJPR."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from typing import NamedTuple
 from urllib.parse import quote, urljoin
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.html import HtmlElement, css_first, element_text, ler_json_anexado, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
@@ -129,13 +130,14 @@ def _extract_ementa(
 
     A decisão sem ementa (monocrática, em geral) vem com o ``div`` vazio e sai
     ``None``, como a decisão cuja ementa o portal ainda não liberou, que vem
-    com o aviso :data:`EMENTA_PENDENTE` no lugar do texto.
+    com o aviso :data:`EMENTA_PENDENTE` no lugar do texto, e como a que o
+    download anotou com ``""``: a lista mostra o texto dela no lugar da ementa.
     """
     ementa, cortada = _ementa_da_lista(ementa_td, id_registro)
     if _ementa_pendente(ementa):
         return None
     completa = completas.get(_chave_da_ementa(id_registro, corte_idh=corte_idh)) if cortada else None
-    return completa or ementa or None
+    return None if completa == "" else completa or ementa or None
 
 
 def _input_value(td: HtmlElement, name: str) -> str:

@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import re
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import format_cnj
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
@@ -45,10 +45,7 @@ COLUNAS_PRINCIPAIS = [
 
 
 def _texto(tag: HtmlElement | None, sep: str = " ") -> str | None:
-    if tag is None:
-        return None
-    texto = element_text(tag, sep, strip=True)
-    return texto or None
+    return element_text(tag, sep, strip=True) or None
 
 
 def _juntar_linhas(bruto: str) -> str | None:

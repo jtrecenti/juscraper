@@ -45,14 +45,15 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
-import pandas as pd
 import requests
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.caminhos import safe_path_component
 from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, format_cnj
 from ...common.datas import ler_data_br, ler_data_usuario
-from ...core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
+from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
     MOTIVO_NAO_ENCONTRADO,
@@ -63,8 +64,7 @@ from ...core.failures import (
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.html import HtmlElement, css_first, element_text
-from ...utils.lote import DownloadEmLote, baixar_em_lote, codigo_da_celula, rotulo_da_linha
-from ...utils.pagination import Chamada
+from ...utils.lote import DownloadEmLote, codigo_da_celula
 from .base import EsajSearchScraper
 from .escolha_da_decisao import TIPOS_DECISAO, DecisaoDaLinha, por_que_nao_e_o_acordao
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
@@ -274,35 +274,27 @@ def _como_cnj(valor: object) -> str:
     return format_cnj(str(valor))
 
 
-def so_do_esaj(baixar: Callable[[Any], str], fontes: frozenset[str]) -> Callable[[Any], str]:
-    """``baixar`` da linha do download em lote, com a linha cuja ``fonte`` está em ``fontes`` recusada sem pedido.
-
-    É o ``FONTES_FORA_DO_ESAJ`` do raspador (a linha do eproc no TJSP): o
-    documento dela não está no eSAJ. A célula ``fonte`` se lê por
-    :func:`~juscraper.common.celula.texto_da_celula`; a tabela sem a coluna vai
-    toda a ``baixar``.
+def _sem_turma_recursal(baixar: Callable[[Any], str], *, na_consulta: bool) -> Callable[[Any], str]:
+    """``baixar`` com a linha de turma recursal (coluna ``instancia``) recusada sem pedido, se não está ``na_consulta``.
 
     Raises:
-        EntradaInvalidaError: A ``fonte`` da linha está em ``fontes``.
+        EntradaInvalidaError: A decisão é de turma recursal.
     """
 
-    def baixar_do_esaj(linha: object) -> str:
-        if (fonte := texto_da_celula(getattr(linha, "fonte", None))) in fontes:
-            raise EntradaInvalidaError(f"decisão do {fonte}, cujo documento não está no eSAJ.")
+    def baixar_do_tribunal(linha: object) -> str:
+        if not na_consulta and texto_da_celula(getattr(linha, "instancia", None)) == "turma_recursal":
+            raise EntradaInvalidaError("decisão de turma recursal, que não está na consulta de 2º grau.")
         return baixar(linha)
 
-    return baixar_do_esaj
+    return baixar_do_tribunal
 
 
 # O que a checagem de empate entre incidentes engole: ela roda depois do PDF gravado.
 _LOTE_ACORDAO = DownloadEmLote(
-    origem="cjsg",
     colunas=("processo", "data_julgamento"),
     opcionais=("data_publicacao", "tipo_decisao"),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de acórdão",
     logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo"),
+    descricao="download(s) de acórdão",
     sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
 )
 
@@ -452,7 +444,8 @@ class EsajAcordaoScraper(EsajSearchScraper):
         é consultado, para achar o documento. O arquivo que não começa com
         ``%PDF-`` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
         decisão do eproc (``fonte="eproc"`` no cjsg) não está na consulta de
-        2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.
+        2º grau do eSAJ, nem a do Colégio Recursal: o processo sai não
+        encontrado ou sem acórdão. A do Colégio se baixa por ``baixar_acordaos``.
 
         Args:
             processo: Número CNJ, como na coluna ``processo`` do cjsg.
@@ -596,7 +589,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 que veio do eproc (``fonte="eproc"``) sai com
                 ``entrada_invalida``, sem pedido: o acórdão dela não está no
                 eSAJ. A conferência lê a coluna ``fonte``; sem ela, a linha
-                do eproc vai ao eSAJ.
+                do eproc vai ao eSAJ. A do Colégio Recursal
+                (``instancia="turma_recursal"``) também sai com
+                ``entrada_invalida``, sem pedido: baixe-a por
+                ``baixar_acordaos``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -605,9 +601,9 @@ class EsajAcordaoScraper(EsajSearchScraper):
             >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
+        return self._baixar_lote(
             inp.cjsg,
-            so_do_esaj(
+            _sem_turma_recursal(
                 lambda linha: self.baixar_acordao_por_processo(
                     linha.processo,
                     linha.data_julgamento,
@@ -616,11 +612,11 @@ class EsajAcordaoScraper(EsajSearchScraper):
                     data_publicacao=getattr(linha, "data_publicacao", None),
                     tipo_decisao=getattr(linha, "tipo_decisao", None),
                 ),
-                self.FONTES_FORA_DO_ESAJ,
+                na_consulta=self.TURMAS_RECURSAIS_NO_CPOSG,
             ),
             _LOTE_ACORDAO,
-            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos_por_processo"),
-            inp=inp,
+            "baixar_acordaos_por_processo",
+            inp,
         )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:
@@ -701,27 +697,21 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 continue
             parametros = self._parametros_da_pasta(cnj, mov)
             if parametros is None:
-                logger.warning(
-                    "%s: o incidente %s tem documento com senha em %s (documento %s), que pode ser outro "
-                    "acórdão do dia; devolvido o do incidente %s (documento %s), listado antes na busca.",
-                    cnj,
-                    mov.cd_processo,
-                    f"{mov.data:%d/%m/%Y}",
-                    mov.cd_documento,
-                    escolhido.cd_processo,
-                    escolhido.cd_documento,
-                )
+                achado = "tem documento com senha em %s (documento %s), que pode ser outro acórdão do dia"
             elif tipo_documento(parametros) in self.TIPOS_DOCUMENTO_ACORDAO:
-                logger.warning(
-                    "%s: o incidente %s também tem acórdão em %s (documento %s); devolvido o do incidente %s "
-                    "(documento %s), listado antes na busca.",
-                    cnj,
-                    mov.cd_processo,
-                    f"{mov.data:%d/%m/%Y}",
-                    mov.cd_documento,
-                    escolhido.cd_processo,
-                    escolhido.cd_documento,
-                )
+                achado = "também tem acórdão em %s (documento %s)"
+            else:
+                continue
+            aviso = f"%s: o incidente %s {achado}; devolvido o do incidente %s (documento %s), listado antes na busca."
+            logger.warning(
+                aviso,
+                cnj,
+                mov.cd_processo,
+                f"{mov.data:%d/%m/%Y}",
+                mov.cd_documento,
+                escolhido.cd_processo,
+                escolhido.cd_documento,
+            )
 
     def _url_da_pasta(self, cnj: str, mov: Movimentacao) -> str | None:
         """URL da pasta digital do documento, ou ``None`` quando ele não abre sem senha."""

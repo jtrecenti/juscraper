@@ -57,8 +57,8 @@ def _form_and_postback(
     get_resp.raise_for_status()
     default_year = extract_default_year(exigir_pagina(get_resp.text, _FORMULARIO, url=FORM_URL))
     body = build_cjsg_payload(
-        extract_viewstate_fields(get_resp.text), InputCJSGTJRJ.model_validate({"pesquisa": pesquisa, "origem": origem}),
-        ano_inicio=ano or default_year, ano_fim=ano or default_year,
+        extract_viewstate_fields(get_resp.text), InputCJSGTJRJ(pesquisa=pesquisa), origem=origem,
+        ano=ano or default_year,
     )
     postback_resp = None
     if origem != "1":
@@ -152,7 +152,7 @@ CENARIOS_INTEIRO_TEOR: list[tuple[str, str]] = [
 
 
 def _capture_inteiro_teor() -> None:
-    """Save the ``gedcacheweb`` answers; ``dump`` troca o PDF, que cita as partes, por um fictício."""
+    """Save the ``gedcacheweb`` answers; ``dump`` troca o PDF por um fictício."""
     for arquivo, arq_ged in CENARIOS_INTEIRO_TEOR:
         time.sleep(1)
         resposta = requests.get(

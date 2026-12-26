@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from juscraper.core.base import _tabela_normalizada
-from juscraper.courts.stf.parse import parse_contagem, parse_decisoes, tabela_de_decisoes, validate_search_response
+from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes, validate_search_response
 from tests._helpers import load_sample
 
 
@@ -56,8 +56,8 @@ def test_ata_do_acordao_sai_sem_cr():
     )
 
 
-def test_contagem_comeca_pelo_total_sem_valor():
-    linhas = parse_contagem(_resposta("contar_decisoes/results_normal.json"))
+def test_facetas_comecam_pelo_total_sem_valor():
+    linhas = parse_facetas(_resposta("listar_facetas/results_normal.json"))
 
     assert linhas[:2] == [
         {"faceta": "total", "valor": None, "n": 3369},

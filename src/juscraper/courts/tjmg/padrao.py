@@ -1,7 +1,7 @@
 """O ``cposg`` do TJMG no formato comum de ``jus.cposg`` (:mod:`juscraper.utils.consulta_padrao`)."""
 from __future__ import annotations
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...utils.consulta_padrao import (
     CHAVE,

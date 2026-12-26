@@ -22,8 +22,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
-import pandas as pd
 from pydantic import BaseModel
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.avisos import avisar
 from ...common.datas import (
@@ -66,7 +67,8 @@ class BuscaDoEsaj:
     Attributes:
         endpoint: ``"cjsg"`` ou ``"cjpg"``, o método gravado na pasta de ``retomada``.
         input_cls: Schema do endpoint (``INPUT_CJSG`` / ``INPUT_CJPG``).
-        dedup_key: Coluna das linhas repetidas entre janelas (``cd_acordao``, ``cd_documento``).
+        dedup_key: Coluna ou colunas das linhas repetidas entre janelas (``cd_acordao`` com ``cd_foro``,
+            ``cd_documento``).
         baixar: O download com a entrada já validada e a ``retomada`` (ou ``None``), e ``diretorio`` opcional.
         parse: O ``*_parse`` privado, que lê a pasta.
         contar: O probe ``count_only`` de uma janela, com a entrada já validada.
@@ -76,7 +78,7 @@ class BuscaDoEsaj:
 
     endpoint: Literal["cjsg", "cjpg"]
     input_cls: type[BaseModel]
-    dedup_key: str
+    dedup_key: str | tuple[str, ...]
     baixar: Callable[..., str]
     parse: Callable[[str], pd.DataFrame]
     contar: Callable[[Any], int]

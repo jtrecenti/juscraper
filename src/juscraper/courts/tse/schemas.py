@@ -8,9 +8,9 @@ from __future__ import annotations
 import numbers
 from typing import Annotated, Any, ClassVar
 
-import numpy as np
-import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
@@ -22,11 +22,12 @@ from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
+    SaidaAberta,
     SearchBase,
     TamanhoPagina,
 )
 from ...schemas.cjsg import exigir_algum_criterio
-from ...schemas.lote import NAO_SAO_COLECAO, IdsDoLote, Recusa
+from ...schemas.lote import IdsDoLote, Recusa, nao_e_colecao
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
 
 TRIBUNAIS = (
@@ -133,7 +134,8 @@ class OutputCJSGTSE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMi
 
 def _dica_do_codigo_solto(valor: object) -> str:
     """A dica do código solto (texto, bytes ou número), que tem método próprio."""
-    solto = isinstance(valor, (str, numbers.Real, *NAO_SAO_COLECAO))  # a tabela e o dicionário têm a dica da coluna
+    # A tabela e o dicionário têm a dica da coluna.
+    solto = isinstance(valor, (str, numbers.Real)) or nao_e_colecao(valor)
     return "; para um código só, use baixar_inteiro_teor()" if solto else ""
 
 
@@ -154,7 +156,7 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
         list[Any],
         # O float de valor inteiro é o código lido de CSV com célula vazia.
         IdsDoLote(
-            int | np.integer | float | str,
+            lambda: int | np.integer | float | str,  # sob demanda: o numpy só carrega na leitura da assinatura
             recusa=Recusa(
                 "codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos",
                 coluna="codigo_decisao",
@@ -165,14 +167,10 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
         ),
     ] = Field(exclude=True)
 
-    model_config = ConfigDict(extra="forbid")
 
-
-class OutputBaixarInteirosTeoresTSE(BaseModel):
+class OutputBaixarInteirosTeoresTSE(SaidaAberta):
     """Colunas de :meth:`TSEScraper.baixar_inteiros_teores`; com o DataFrame do ``cjsg``, também as dele."""
 
     codigo_decisao: Any
     caminho_inteiro_teor: str | None = None
     motivo_falha: str | None = None
-
-    model_config = ConfigDict(extra="allow")

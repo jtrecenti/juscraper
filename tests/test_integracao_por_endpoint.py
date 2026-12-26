@@ -53,6 +53,7 @@ import pytest
 from pydantic import BaseModel
 
 from juscraper.schemas import DataJulgamentoMixin, SearchBase
+from juscraper.schemas.cjsg import InstanciasMixin
 from tests._ast_do_pacote import Funcao, arvore_do_teste, nome_chamado, nome_de, textos_dos_testes
 from tests._tooling import carregar_script
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
@@ -449,6 +450,10 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         ("datajud.contar_processos.query", "datajud.listar_processos.query"),
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
     ),
+    **dict.fromkeys(
+        ("tjsp.cjsg.baixar_sg", *(f"{nome}.cjsg.origem" for nome in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjpa"))),
+        "nome antigo de segundo_grau e turmas_recursais, que têm teste ao vivo; o teste offline confere o mesmo corpo",
+    ),
 }
 """Filtros de seleção sem teste ao vivo, com o motivo, por ``"<nome>.<método>.<filtro>"``.
 
@@ -462,11 +467,15 @@ def _e_busca(metodo: str, schema: type[BaseModel]) -> bool:
 
 
 def _campos_de_selecao(schema: type[BaseModel]) -> list[str]:
-    """Campos do schema fora das classes compartilhadas de ``juscraper.schemas`` (busca, datas, paginação)."""
+    """Campos do schema fora das classes compartilhadas de ``juscraper.schemas`` (busca, datas, paginação).
+
+    O ``InstanciasMixin`` é compartilhado e escolhe resultados: os campos dele contam.
+    """
     compartilhados = {
         campo
         for base in schema.__mro__[1:]
         if base.__module__.startswith("juscraper.schemas") and issubclass(base, BaseModel)
+        and base is not InstanciasMixin
         for campo in base.model_fields
     }
     return [campo for campo in schema.model_fields if campo not in compartilhados and campo not in _NAO_SELECAO]

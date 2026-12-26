@@ -5,12 +5,14 @@ import copy
 import functools
 import json
 import sqlite3
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
 import responses
 
 from juscraper.courts.stf.download import BASE_URL, build_payload
-from juscraper.courts.stf.schemas import InputContarDecisoesSTF
+from juscraper.courts.stf.parse import TIPOS
+from juscraper.courts.stf.schemas import InputListarFacetasSTF
 from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import load_sample
 
@@ -19,9 +21,11 @@ def filtros(pesquisa=None, **kwargs):
     """Os filtros de ``build_payload`` como o client os entrega, com as datas já em ``ddMMyyyy``.
 
     ``model_construct`` não valida: ``pesquisa=None`` é a busca por tudo, e os
-    demais campos ficam com o default do schema.
+    demais campos ficam com o default do schema. A ``classe`` solta vira lista, como no schema.
     """
-    return InputContarDecisoesSTF.model_construct(pesquisa=pesquisa, **kwargs)
+    if isinstance(classe := kwargs.get("classe"), str):
+        kwargs["classe"] = [classe]
+    return InputListarFacetasSTF.model_construct(pesquisa=pesquisa, **kwargs)
 
 
 def payload_esperado(
@@ -97,13 +101,18 @@ def _limites_template():
     return json.loads(load_sample("stf", "collection/limites.json"))
 
 
-def make_rows(count, start="1988-01-01", days=2, *, compacto=False):
-    """``count`` linhas do sample, de ``id`` próprio; ``compacto`` encurta os textos (lotes de 10.000 linhas)."""
+def make_rows(count, start="1988-01-01", days=2, *, base="acordaos", compacto=False):
+    """``count`` linhas do sample, de ``id`` próprio; ``compacto`` encurta os textos (lotes de 10.000 linhas).
+
+    O sample é de monocráticas: nos acórdãos, só a ``base`` e o campo do texto mudam.
+    """
     source = _sample_row_compacto() if compacto else _sample_row_source()
     datas = [(date.fromisoformat(start) + timedelta(days=i)).isoformat() for i in range(days)]
     return [
         dict(
             source,
+            **({"inteiro_teor_texto": None} if base == "acordaos" else {}),
+            base=base,
             id=f"doc-{i}",
             julgamento_data=datas[i % days],
             publicacao_data=datas[i % days],
@@ -153,6 +162,9 @@ class Source:
                         "value": datetime.fromisoformat(value).replace(tzinfo=timezone.utc).timestamp() * 1000,
                         "value_as_string": value,
                     }
+        elif "base_agg" in body["aggs"]:
+            por_base = Counter(row["base"] for row in rows)
+            result["aggregations"] = {"base_agg": {"buckets": {tipo: {"doc_count": por_base[tipo]} for tipo in TIPOS}}}
         else:
             result.pop("aggregations")
         return 200, {}, json.dumps(response)
@@ -189,11 +201,15 @@ def ler_meta(directory):
 
 
 def add_sample(sample, *, integral=False, **kwargs):
-    """Registra a resposta para o payload esperado; ``integral`` é a coleta com ``paginas=None``."""
+    """Registra a resposta para o payload esperado; ``integral`` é a coleta com ``paginas=None``.
+
+    Nos acórdãos, a listagem pede o texto inteiro por padrão.
+    """
+    kwargs.setdefault("incluir_inteiro_teor", kwargs.get("base", "acordaos") == "acordaos")
     response = json.loads(load_sample("stf", f"listar_decisoes/{sample}"))
     if kwargs.get("classe"):
         value = kwargs["classe"]
-        kwargs["classe"] = sorted(set([value] if isinstance(value, str) else value))
+        kwargs["classe"] = sorted([value] if isinstance(value, str) else value)
     expected = payload_esperado(**kwargs)
     expected["aggs"] = {}
     expected["track_total_hits"] = True

@@ -1,18 +1,17 @@
 """Raspador do Tribunal de Justiça do Piauí (TJPI)."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
-
-from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
 
 from .acordao import (
@@ -28,15 +27,17 @@ from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJPI, InputCJSGTJPI
 
 
-class TJPIScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJPI]):
+class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
     """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
     Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
     em HTML montado no servidor, lido com ``lxml.html``.
+    Os perfis de ``politica`` são ``"cjsg"`` e ``"acordao"``.
     """
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJPI"
     INPUT_CJSG = InputCJSGTJPI
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
@@ -47,25 +48,6 @@ class TJPIScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJPI]):
         "cjsg": RequestPolicy(timeout=30),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
-
-    def __init__(
-        self,
-        *,
-        sleep_time: float = 1.0,
-        download_path: str | None = None,
-        politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> None:
-        """Configura o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira e entre dois inteiros teores. Default 1.
-            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
-                diretório temporário.
-            politica: Ajustes dos perfis HTTP ``cjsg`` e ``acordao``.
-        """
-        super().__init__("TJPI", sleep_time=sleep_time, politica=politica)
-        self.set_download_path(download_path)
 
     def cjsg(
         self,
@@ -201,10 +183,4 @@ class TJPIScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJPI]):
             >>> df = tjpi.baixar_acordaos(df, diretorio="tjpi", retomada="tjpi_acordaos")
         """
         inp = InputBaixarAcordaosTJPI(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.id_documento, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJPI", "TJPIScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJPI", "TJPIScraper.baixar_acordaos"))

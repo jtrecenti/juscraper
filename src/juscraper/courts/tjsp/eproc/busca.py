@@ -69,14 +69,15 @@ class BuscaNoEproc:
     """Os critérios da busca que valem para todos os pedidos de uma coleta.
 
     Attributes:
-        origem: ``selOrigem[]``: 1º grau, 2º grau ou Colégio Recursal.
+        origens: ``selOrigem[]``: 1º grau, 2º grau ou Colégio Recursal; com mais de uma, o portal soma
+            ("dano moral" em 02/12/2026: 297 no 2º grau, 122 no Colégio Recursal e 419 nos dois).
         pesquisa: Termo livre (``txtPesquisa``), buscado em todo o documento.
         processo: Número CNJ, com ou sem máscara (``txtProcesso``).
         tipo_documento: ``selTipoDocumento[]``; ``None`` busca todos os tipos.
         filtro: O filtro de faceta pedido, que vai em todos os pedidos da coleta.
     """
 
-    origem: str
+    origens: tuple[str, ...]
     pesquisa: str = ""
     processo: str = ""
     tipo_documento: str | None = None
@@ -120,7 +121,7 @@ def corpo_da_busca(
     corpo = [
         ("txtPesquisa", busca.pesquisa),
         ("rdoCampo", "I"),
-        ("selOrigem[]", busca.origem),
+        *(("selOrigem[]", origem) for origem in busca.origens),
         ("dtDecisaoInicio", _data(periodo.inicio)),
         ("hdnDecisaoInicio", _data(periodo.inicio)),
         ("dtDecisaoFim", _data(periodo.fim)),

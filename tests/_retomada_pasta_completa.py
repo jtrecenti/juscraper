@@ -21,6 +21,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.courts.tjmg import download as tjmg_download
+from juscraper.courts.tjto.download import PRIMEIRO_GRAU
 from juscraper.courts.trf1.client import APLICACAO_1G as TRF1_APLICACAO_1G
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
@@ -61,6 +62,7 @@ from tests.tjam._acordao_contract import APELACAO as TJAM_PROCESSO
 from tests.tjam._acordao_contract import JULGAMENTO as TJAM_JULGAMENTO
 from tests.tjba import _acordao_contract as tjba_acordao
 from tests.tjgo import _acordao_contract as tjgo_acordao
+from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES as TAMANHO_TJGO
 from tests.tjgo._helpers import responder as tjgo_responder
 from tests.tjmg import _acordao_contract as tjmg_acordao
 from tests.tjmg import _decisoes_contract as tjmg_decisoes
@@ -69,6 +71,7 @@ from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
 from tests.tjmg._helpers import MULTI as TJMG_MULTI
 from tests.tjmg._helpers import RESULTADO_URL as TJMG_RESULTADO_URL
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
+from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES as TAMANHO_TJMG
 from tests.tjmg._helpers import add_captcha, add_cposg, add_dwr
 from tests.tjms import _cjpg_contract as tjms_cjpg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
@@ -332,7 +335,9 @@ def _tjgo(mocker) -> Chamada:
     """O token sai de um Chrome falso: com a pasta completa, a busca não abre nem o Chrome."""
     trocar_o_chrome_dos_tokens(mocker)
     tjgo_responder("results_normal_page_01.html", "results_normal_page_02.html")
-    return lambda pasta: jus.scraper("tjgo", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
+    return lambda pasta: jus.scraper("tjgo", sleep_time=0).cjsg(
+        "dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_TJGO, retomada=pasta
+    )
 
 
 def _tjrj(_mocker) -> Chamada:
@@ -342,7 +347,7 @@ def _tjrj(_mocker) -> Chamada:
     tjrj.add_xhr(0, "xhr_page_01.json", page_seq=1)
     tjrj.add_xhr(1, "xhr_page_02.json", page_seq=1)
     return lambda pasta: jus.scraper("tjrj", sleep_time=0).cjsg(
-        "dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), retomada=pasta
+        "dano moral", ano_inicio=2024, ano_fim=2024, turmas_recursais=False, paginas=range(1, 3), retomada=pasta
     )
 
 
@@ -352,7 +357,9 @@ def _tjmg(mocker) -> Chamada:
     add_captcha()
     add_dwr()
     responses.add_callback(responses.GET, TJMG_SEARCH_URL, callback=estado.responder)
-    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", retomada=pasta)
+    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjsg(
+        "dano moral", tamanho_pagina=TAMANHO_TJMG, retomada=pasta
+    )
 
 
 def _tjmg_vinculos(_mocker) -> Chamada:
@@ -408,11 +415,13 @@ def _tjto(metodo: str) -> Callable[[Any], Chamada]:
     """O ``cjsg`` e o ``cjpg`` do TJTO: o POST de ``consulta.php`` de cada página (``start`` 0 e 20)."""
 
     def registrar(_mocker) -> Chamada:
-        instancia = {"cjsg": "2", "cjpg": "1"}[metodo]
+        filtros: dict[str, Any] = {
+            "cjsg": {}, "cjpg": {"escopo": PRIMEIRO_GRAU, "tipo_documento": "sentencas"},
+        }[metodo]
         for start in (0, 20):
             tjto_add_post(
                 "dano moral", start=start, sample_path=f"{metodo}/results_normal_page_0{start // 20 + 1}.html",
-                instancia=instancia,
+                **filtros,
             )
         return lambda pasta: getattr(jus.scraper("tjto", sleep_time=0), metodo)(
             "dano moral", paginas=range(1, 3), retomada=pasta
@@ -615,7 +624,9 @@ def _tjmg_cjpg(_mocker) -> Chamada:
     add_dwr()
     tjmg_decisoes.add_pagina("sentencas", 1, "cjpg/sentencas_page_01.html")
     tjmg_decisoes.add_pagina("sentencas", 2, "cjpg/sentencas_page_02.html")
-    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjpg("dano moral", retomada=pasta)
+    return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjpg(
+        "dano moral", tamanho_pagina=TAMANHO_TJMG, retomada=pasta
+    )
 
 
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {

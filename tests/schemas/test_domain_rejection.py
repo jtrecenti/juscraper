@@ -34,6 +34,7 @@ from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
+from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
@@ -76,15 +77,19 @@ _LITERAL_CASES = [
     _literal(InputCJSGTJTO, "ordenacao", ["ASC", "DESC", "RELEV"], ["RANDOM"]),
     _literal(InputCJSGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
     _literal(InputCJPGTJTO, "ordenacao", ["ASC", "DESC", "RELEV"], ["random"]),
-    _literal(InputCJPGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
+    _literal(InputCJPGTJTO, "tipo_documento", ["decisoes", "sentencas"], ["acordaos", "liminares"]),
     _literal(InputCJSGTJBA, "ordenado_por", ["dataPublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     _literal(InputCJSGTJMT, "tipo_consulta", ["Acordao", "DecisaoMonocratica"], ["Decisao", "acordao"]),
-    _literal(InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9]),
+    # A competência 3 com as duas instâncias avisa (``tests/tjrj/test_instancias_contract.py``).
+    _literal(
+        InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9], base={**_COM_TERMO, "segundo_grau": False}
+    ),
     _literal(InputCJSGTJRJ, "origem", ["1", "5", 4], ["6", 0]),
     _literal(InputCJSGTJPA, "sort_by", ["datajulgamento", "datapublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os valores
     # antigos (``"I"``, ``True``) saíram na 0.7.0.
     _literal(InputCJSGTJSC, "buscar_em", ["ementa", "inteiro_teor"], ["E", "I", "numero"]),
+    _literal(InputCJSGTJPR, "buscar_em", ["ementa", "inteiro_teor"], ["ambas", "99", "numero"]),
     _literal(InputCJSGSTM, "buscar_em", ["ementa", "inteiro_teor", "numero"], ["inteiroTeor", "tudo"]),
     _literal(InputListarDecisoesSTF, "buscar_em", ["ementa", "inteiro_teor"], [True, "numero"]),
     _literal(InputCJSGTJDFT, "buscar_em", ["ementa", "inteiro_teor"], [True, "numero"]),

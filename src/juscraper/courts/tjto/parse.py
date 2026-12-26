@@ -1,9 +1,11 @@
 """Lê o HTML da pesquisa de jurisprudência do TJTO."""
+
+from __future__ import annotations
+
 import re
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto
 from juscraper.core.html import (
     HtmlElement,
@@ -15,6 +17,7 @@ from juscraper.core.html import (
     remover_elemento,
 )
 from juscraper.core.tabelas import coerce_br_date_columns
+from juscraper.schemas.cjsg import Instancia
 
 
 def _extract_uuid(container: HtmlElement) -> str:
@@ -108,8 +111,11 @@ def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "uuid", "classe", "tipo_julgamento", "assunto", "competencia",
-    "relator", "data_autuacao", "data_julgamento", "processo_link", "ementa", "inteiro_teor",
+    "instancia", "relator", "data_autuacao", "data_julgamento", "processo_link", "ementa", "inteiro_teor",
 ]
+
+#: A competência das decisões das turmas recursais, que o portal guarda junto das de 1º grau.
+COMPETENCIA_DAS_TURMAS = "TURMAS RECURSAIS"
 
 
 #: Rótulo da tabela de cada documento -> coluna. No 2º grau o magistrado vem
@@ -141,6 +147,13 @@ def _aba_ativa(doc: HtmlElement) -> str | None:
     return pai.get("type_minuta") if pai is not None else None
 
 
+def _instancia(linha: dict[str, str | None]) -> Instancia | None:
+    """Turma recursal pela competência; ``None`` nas demais do 1º grau, que o link do processo no eproc mostra."""
+    if linha["competencia"] == COMPETENCIA_DAS_TURMAS:
+        return "turma_recursal"
+    return None if "/1G/" in (linha["processo_link"] or "") else "segundo_grau"
+
+
 def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
     """Os resultados de uma página, um dicionário por documento.
 
@@ -164,6 +177,7 @@ def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
             uuid=_extract_uuid(container),
             processo_link=_extract_processo_link(container),
         )
+        resultado["instancia"] = _instancia(resultado)
         # Nos acórdãos, o texto é a ementa; nas outras abas, a decisão inteira.
         # Sem a aba ativa, o rodapé de citação, que só os acórdãos têm, decide.
         conteudo = css_first(container, ".content_ementa")
@@ -200,3 +214,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     df = pd.DataFrame(all_results, columns=_COLUNAS)
     return coerce_br_date_columns(df, ["data_julgamento", "data_autuacao"])
+
+
+def cjpg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
+    """As linhas de :func:`cjsg_parse_manager` sem as das turmas recursais, que o portal guarda junto do 1º grau."""
+    df = cjsg_parse_manager(resultados_brutos)
+    return df[df["instancia"] != "turma_recursal"].drop(columns="instancia").reset_index(drop=True)

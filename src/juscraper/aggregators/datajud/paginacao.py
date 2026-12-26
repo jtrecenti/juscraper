@@ -12,11 +12,14 @@ import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn, cast
 
-import pandas as pd
 import requests
 
+from juscraper.common.sob_demanda import pd
+
+from ...common.avisos import avisar
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError
 from ...core.failures import descrever_erro, exemplos_do_aviso, status_http
+from ...utils.divisao.avisos import REQUISICOES_SEM_AVISO
 from ...utils.pagination import exigir_avanco_do_cursor
 from .parse import TotalDaConsulta, contagem_da_resposta, tabela_vazia
 
@@ -88,6 +91,11 @@ def _teto_apos_busca(teto: int, pedido: int, efetivo: int) -> int:
     return efetivo if efetivo < pedido else teto
 
 
+def _total_em_texto(total: TotalDaConsulta) -> str:
+    """O total da consulta, com "pelo menos" quando o Elasticsearch parou de contar."""
+    return str(total.value) if total.relation == "eq" else f"pelo menos {total.value}"
+
+
 def _mensagem_falha_parcial(
     alias: str,
     pagina: int,
@@ -103,9 +111,7 @@ def _mensagem_falha_parcial(
     if total_info is None:
         return f"{inicio} Resultados parciais em erro.resultado: nenhum registro recebido."
     recebidos_txt = f"{inicio} Resultados parciais em erro.resultado: {recebidos} registro(s) recebido(s)"
-    total = total_info.value
-    total_txt = str(total) if total_info.relation == "eq" else f"pelo menos {total}"
-    return f"{recebidos_txt} de {total_txt} encontrado(s) pela consulta."
+    return f"{recebidos_txt} de {_total_em_texto(total_info)} encontrado(s) pela consulta."
 
 
 def _falha_pagina(mensagem: str, causa: Exception) -> NoReturn:
@@ -130,6 +136,23 @@ def _total_primeira_pagina(api_response: dict[str, Any], alias: str, pagina: int
         _falha_pagina(" ".join(filter(None, partes)), causa)
     logger.info("Total de processos encontrados para %s: %s (%s)", alias, total.value, total.relation)
     return total
+
+
+def _avisar_coleta_grande(
+    api_response: dict[str, Any], alias: str, total: TotalDaConsulta, pedidos: int, last_page: int | None
+) -> None:
+    """Avisa, na primeira busca sem ``paginas``, que a coleta passa de :data:`REQUISICOES_SEM_AVISO` pedidos.
+
+    ``pedidos`` já desconta o que a pasta da retomada tem e conta pelo ``size`` efetivo, que o fallback de 504
+    reduz. A resposta parcial não avisa: o total dela não vale, e a coleta para nela.
+    """
+    if last_page is not None or pedidos <= REQUISICOES_SEM_AVISO or _descrever_resposta_parcial(api_response):
+        return
+    avisar(
+        f"DataJud: a consulta em {alias} achou {_total_em_texto(total)} processos, e esta coleta faz {pedidos} "
+        "pedidos. Para limitá-la, interrompa e use filtros ou 'paginas' (contar_processos dá o total sem baixar "
+        "nada); para poder continuá-la depois, use 'retomada'.",
+    )
 
 
 def _hits_da_pagina(

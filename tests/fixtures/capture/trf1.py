@@ -38,7 +38,7 @@ import juscraper as jus
 from juscraper.courts._pje_api.download import baixar_dados_do_numero
 from juscraper.courts.trf1.client import APLICACAO_1G, APLICACAO_2G, TRF1Scraper
 from tests.fixtures.capture._pje_api import capturar_endpoint, capturar_peca, gravador
-from tests.fixtures.capture._pseudonimizar import REPO_ROOT, lote_pseudonimizado
+from tests.fixtures.capture._util import REPO_ROOT, gravacao_conjunta
 
 logger = logging.getLogger("juscraper.capture.trf1")
 
@@ -77,7 +77,7 @@ def capturar_derivado(scraper: TRF1Scraper) -> None:
     Raises:
         RuntimeError: O processo não aponta mais outro em ``numeroProcessoReferencia``.
     """
-    with lote_pseudonimizado():
+    with gravacao_conjunta():
         request_fn = gravador(scraper, "derivado", SAMPLES / "cpopg", logger)
         (bruto,) = baixar_dados_do_numero(request_fn, APLICACAO_1G, DERIVADO_CNJ, sleep_time=3)
         if bruto["dados"]["result"]["numeroProcessoReferencia"] in (None, DERIVADO_CNJ):

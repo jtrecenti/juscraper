@@ -69,12 +69,40 @@ uv add 'juscraper[navegador,captcha]'
 |-------|---------------|--------------|
 | `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `cjsg` do TSE e do TJGO e o `cpopg` do TJMS, que usam o navegador já instalado no computador (ver [TSE](#tse), [TJGO](#tjgo) e [TJMS](#tjms)). |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
-| `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` e `vinculos` do TRF6. Ainda não instala no Python 3.15, porque o txtcaptcha depende do PyTorch. |
+| `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` e `vinculos` do TRF6. |
 
 Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
 falta instalar. A versão 0.7.0 trocou o nome de alguns extras; veja o
 [guia de migração](api-conventions.md#extras-opcionais-renomeados-na-0-7-0).
+
+### Extra `captcha` sem os pacotes de placa de vídeo
+
+No Linux, o PyTorch do PyPI traz junto os pacotes da NVIDIA (CUDA), e o extra
+`captcha` ocupa cerca de 6 GB instalado, em vez de 1,1 GB. O juscraper lê o CAPTCHA no
+processador, então quem não usa a placa de vídeo para outra coisa pode instalar a
+versão do PyTorch só para CPU. Declare o índice dela no `pyproject.toml` do seu
+projeto:
+
+```toml
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+```
+
+E instale:
+
+```bash
+uv add 'juscraper[captcha]' torch torchvision
+```
+
+Num ambiente virtual sem projeto, basta
+`uv pip install --torch-backend cpu 'juscraper[captcha]'`.
 
 ## Login no JusBR e no PDPJ
 

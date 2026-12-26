@@ -1,15 +1,14 @@
 """Raspador do Tribunal de Justiça de Pernambuco (TJPE)."""
 
+from __future__ import annotations
 
 import functools
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
-
 from juscraper.common.opcoes import CatalogosLidos
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg
@@ -243,8 +242,8 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
             ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
 
         Avisos:
-            ``UserWarning``: a busca não mostrou todos os derivados. Ela para em
-                30 processos, sem paginador; o número sai também com uma linha
+            ``UserWarning``: a busca não mostrou todos os derivados, nem
+                dividida por data de autuação; o número sai também com uma linha
                 ``nao_informado``, sem ``motivo_falha``.
 
         Examples: Exemplo

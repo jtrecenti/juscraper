@@ -5,16 +5,15 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, Retomada
 
 from .acordao import LOTE_ACORDAOS, baixar_inteiro_teor, id_da_linha
@@ -80,13 +79,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
     def _baixar_cjsg(self, inp: InputCJSGTJGO, retomada: Retomada | None) -> list:
         # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return cjsg_download(
-                inp,
-                request_fn=self._request_with_retry,
-                gerar_token=self._gerador_de_token(TURNSTILE_DO_TJGO),
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            )
+            gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
+            return self._com_pedidos(cjsg_download, inp, gerar_token=gerar_token)(retomada)
 
     def cjsg(
         self,
@@ -114,7 +108,13 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         período até 21/03/2021 e o que começa em 28/10/2022 em buscas
         separadas. Fora dele, as páginas também trazem um pouco menos
         decisões que o tamanho pedido, e a tabela fica menor que o total do
-        portal, sem aviso.
+        portal: na coleta completa (``paginas=None``), um
+        :class:`~juscraper.courts.tjgo.exceptions.DecisoesNaoListadasWarning`
+        diz as linhas trazidas e o total.
+
+        O portal só entrega os 10.000 primeiros resultados de uma busca (200
+        páginas de 50). A coleta completa para neles, com ``UserWarning``:
+        divida a busca por ``data_publicacao_*`` para trazer os demais.
 
         Args:
             pesquisa: Termo de busca livre; aspas duplas buscam a frase exata.
@@ -123,6 +123,7 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*``.
+            ValueError: Página além dos 10.000 primeiros resultados; nada é pedido.
             ValidationError: Filtro inválido, inclusive código que os seletores
                 do formulário não oferecem para ``id_instancia``, ``id_area`` e
                 ``id_serventia_subtipo``, ou combinação deles que o formulário não monta.
@@ -251,10 +252,4 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
             ...     df = tjgo.baixar_acordaos(df, diretorio="tjgo")
         """
         inp = InputBaixarAcordaosTJGO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.id_arquivo, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJGO", "TJGOScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJGO", "TJGOScraper.baixar_acordaos"))

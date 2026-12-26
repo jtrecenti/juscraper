@@ -14,6 +14,7 @@ CNJ = "1000149-71.2024.8.26.0346"
 # teste importasse a constante do módulo testado, uma reordenação dela passaria.
 CPOSG_COLUNAS_ORDENADAS = [
     "id_cnj",
+    "cd_processo",
     "id_original",
     "processo",
     "status",
@@ -41,15 +42,7 @@ PAGINAS_MOVIMENTACOES = 5
 
 
 def _registrar_busca():
-    """``open.do`` e ``search.do`` gravados; a busca devolve a página do processo."""
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cposg/open.do",
-        body=load_sample_bytes("tjsp", "cposg/open.html"),
-        status=200,
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher({"gateway": "true"})],
-    )
+    """O ``search.do`` gravado, que devolve a página do processo."""
     search_params = {
         "conversationId": "",
         "paginaConsulta": "1",
@@ -98,8 +91,7 @@ def _registrar_busca_sem_informacoes():
 
 
 def registrar_busca_do_cposg(cnj: str, corpo: str | bytes) -> None:
-    """A página inicial e o ``search.do`` de ``cnj`` no 2º grau respondendo com ``corpo``."""
-    responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body="", status=200)
+    """O ``search.do`` de ``cnj`` no 2º grau respondendo com ``corpo``."""
     _registrar_search(cnj, corpo)
 
 

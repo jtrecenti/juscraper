@@ -9,25 +9,24 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar, Literal, cast, overload
 
-import numpy as np
-import pandas as pd
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.celula import texto_da_celula
-from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...schemas import InputVinculos
 from ...utils.consulta_padrao import Padronizar
 from ...utils.lote import baixar_em_lote
-from ...utils.pagination import Chamada, e_pasta_de_retomada, tabela_da_retomada
+from ...utils.pagination import Chamada
 from ...utils.pagination.retomada import (
     Retomada,
     recusar_diretorio_com_retomada,
 )
-from ...utils.vinculos import tabela_de_vinculos
+from ...utils.vinculos import avisar_falhas_dos_vinculos, coletar_nos_graus
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
+from .._esaj.classes import avisar_classe_sem_separar
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
 from .._esaj.falhas_processo import (
@@ -36,13 +35,12 @@ from .._esaj.falhas_processo import (
     avisar_falhas_de_processo,
     motivos_da_pasta,
 )
-from .._esaj.forms import campos_comuns_cjsg
+from .._esaj.forms import campos_comuns_cjsg, origens_selecionadas
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputBaixarAcordaosEsaj, InputCJSGEsajBase
 from .._esaj.vinculos_parse import vinculos_do_processo
 from .cposg_download import baixar_cposg
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
-from .duas_consultas import somar_a_segunda, subpasta
 from .eproc.acordao import LOTE_COM_EPROC
 from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
 from .eproc.parse import Endpoint
@@ -50,7 +48,7 @@ from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
 from .padrao import padronizar_cposg
 from .schemas import InputCJPGTJSP, InputCJSGTJSP, InputCPOSGTJSP
-from .vinculos_cposg import GRAUS, falhas_dos_graus, juntar_graus, linhas_das_paginas
+from .vinculos_cposg import linhas_das_paginas
 
 HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
     **HEADERS_DO_ESAJ,
@@ -85,6 +83,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     TRIBUNAL_NAME = "TJSP"
     CPOSG_PATH = "cposg/"
     FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
+    # Em 26/12/2026, oito decisões de quatro turmas, de três foros, de 2012 e 2025: nenhuma na consulta de 2º grau.
+    TURMAS_RECURSAIS_NO_CPOSG = False
     #: Leva a saída do ``cpopg`` (do eSAJ) e do ``cposg`` ao formato comum de ``jus.cpopg`` e ``jus.cposg``.
     PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {
         **EsajCpopgScraper.PADRAO_DA_CONSULTA, "cposg": padronizar_cposg,
@@ -202,7 +202,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
         ``EsajSearchScraper.cjsg``, mas ``pesquisa`` aceita string vazia,
-        para buscar só por filtros. O eSAJ aceita até 1 ano entre
+        para buscar só por filtros. Vêm as decisões do tribunal e as do
+        Colégio Recursal (as turmas recursais dos juizados), na mesma busca, e
+        a coluna ``instancia`` diz de quem é cada uma;
+        ``turmas_recursais=False`` traz só as do tribunal, e
+        ``segundo_grau=False``, só as das turmas. O eSAJ aceita até 1 ano entre
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas, e
         o acórdão (``cd_acordao``) que aparece em duas sai uma vez.
@@ -215,7 +219,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``fonte="eproc"`` busca só no eproc, e ``fonte="ambos"``, nos dois
         (em 144 decisões do eproc sorteadas, nenhuma estava no eSAJ). Com
         ``fonte="esaj"``, a busca cujo intervalo de julgamento chega a
-        21/07/2025 (a 31/03/2025, com ``baixar_sg=False``), ou que não tem
+        31/03/2025 (a 21/07/2025, com ``turmas_recursais=False``), ou que não tem
         fim, emite :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
         (subclasse de ``UserWarning``), uma vez por chamada. A medição está em
         ``docs/condutas-dos-sistemas.md``.
@@ -267,15 +271,18 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Uma linha por decisão (colunas de
                 :class:`OutputCJSGTJSP` — ``processo``, ``ementa``,
                 ``data_julgamento``, ``relator``, ``orgao_julgador``,
-                ``classe``, mais ``cd_acordao``, ``classe_assunto`` e
+                ``classe`` e ``instancia`` (``"segundo_grau"`` ou
+                ``"turma_recursal"``), mais ``cd_acordao``, ``classe_assunto`` e
                 ``assunto`` nas linhas do eSAJ e
                 ``id_jurisprudencia``, ``tipo_documento``,
                 ``relator_para_acordao`` e ``decisao`` nas do eproc), com
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
                 total de resultados quando ``count_only=True``. Nas linhas do
                 eSAJ, ``classe`` e ``assunto`` separam o ``classe_assunto``
-                quando ele tem uma barra só, e ficam vazios com duas ou mais
-                (a classe e o assunto também podem ter barra). Nas linhas do
+                pela lista de classes do portal (a classe e o assunto também
+                podem ter barra); onde ela não diz onde a classe termina, os
+                dois ficam vazios, e um ``UserWarning`` diz em quantas linhas.
+                Nas linhas do
                 eproc, ``processo`` é o CNJ sem o sufixo ``/TJSP``,
                 ``classe``, o nome da classe sem a sigla, e
                 ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.
@@ -403,7 +410,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 qualquer pedido.
         """
         chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
-        return self._baixar_por_fonte(self._busca_cjsg(), chamada, self._cjsg_download)
+        return self._baixar_por_fonte(self._busca_cjsg(), chamada, super().cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -418,13 +425,15 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por decisão, com ``fonte``.
         """
-        return self._ler_por_fonte("cjsg", path, self._cjsg_parse)
+        tabela = self._ler_por_fonte("cjsg", path, self._cjsg_parse)
+        avisar_classe_sem_separar(tabela, self.tribunal_name)
+        return tabela
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Corpo do POST de ``cjsg/resultadoCompleta.do`` no TJSP.
 
         Diverge do corpo do eSAJ-puro
-        (:func:`juscraper.courts._esaj.forms.build_cjsg_form_body`) em três
+        (:func:`juscraper.courts._esaj.forms.build_cjsg_form_body`) em dois
         pontos:
 
         - Não envia ``conversationId``: o formulário do TJSP traz o input vazio, e a
@@ -432,9 +441,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
           na paginação (conferido ao vivo em 16/11/2026).
         - Não envia ``dados.dtPublicacaoInicio/Fim``: o formulário do TJSP só
           filtra por julgamento.
-        - Mapeia ``baixar_sg`` em ``dados.origensSelecionadas`` (``"T"`` com
-          ``True``, ``"R"`` com ``False``): a API pública do TJSP sempre expôs o
-          toggle booleano, e não ``origem``.
 
         ``tests/fixtures/capture/_util.py::make_tjsp_cjsg_body`` espelha esta
         saída para os contratos offline conferirem o payload.
@@ -443,7 +449,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         return {
             **campos_comuns_cjsg(tjsp),
             "dados.ordenacao": "dtPublicacao",
-            "dados.origensSelecionadas": "T" if tjsp.baixar_sg else "R",
+            "dados.origensSelecionadas": origens_selecionadas(tjsp),
             "tipoDecisaoSelecionados": "A" if tjsp.tipo_decisao == "acordao" else "D",
         }
 
@@ -621,7 +627,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 qualquer pedido.
         """
         chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
-        return self._baixar_por_fonte(self._busca_cjpg(), chamada, self._cjpg_download)
+        return self._baixar_por_fonte(self._busca_cjpg(), chamada, super().cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
@@ -663,10 +669,16 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 processo gravado; ``.resultado`` traz a tabela da pasta.
 
         Returns:
-            Uma linha por processo pedido, e só por ele, com o número em
-                ``processo`` (``None`` na célula vazia) e o pedido em ``id_cnj``
-                (o mesmo, salvo no incidente cujo cabeçalho não traz o
-                número), os dados do processo
+            Uma linha por processo que a busca de cada número lista: a
+                apelação e cada incidente dela (embargos de declaração,
+                agravo interno) saem em linhas próprias, com o mesmo
+                ``id_cnj``, o número pedido. ``cd_processo``, o código do
+                processo no eSAJ, distingue as linhas; antes de um ``merge``
+                pelo número, escolha a linha de cada um, pela ``classe``, por
+                exemplo. Todo número pedido aparece, e só ele. ``processo`` é
+                o número da página (``None`` na célula vazia), igual ao
+                pedido salvo no incidente cujo cabeçalho não o traz e no
+                recurso de número próprio. Vêm ainda os dados do processo
                 (``data`` em ``date`` nas listas ``movimentacoes`` e
                 ``decisoes``) e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
@@ -776,9 +788,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
-            Uma linha por processo, com ``processo``, ``id_cnj`` (o número da
-                pasta do arquivo, ``None`` no arquivo fora dela), os dados do
-                processo e ``motivo_falha``.
+            Uma linha por arquivo, com ``processo``, ``id_cnj`` (o número da
+                pasta do arquivo, ``None`` no arquivo fora dela),
+                ``cd_processo`` (o código do nome do arquivo, ``None`` no
+                arquivo com outro nome e na pasta de ``retomada`` gravada
+                antes desta coluna), os dados do processo e
+                ``motivo_falha``.
 
         Raises:
             FileNotFoundError: Quando ``path`` não existe.
@@ -791,7 +806,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             lambda pasta: cposg_parse_manager(str(pasta)),
             tribunal=self.TRIBUNAL_NAME,
             metodo="cposg",
-        )
+        ).reindex(columns=tabela_vazia().columns)  # a pasta gravada antes de uma coluna existir a traz vazia
 
     # --- vinculos -------------------------------------------------------
 
@@ -825,9 +840,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
                 corrompida, tem arquivos alheios ou é usada por outra
                 execução. Subclasse de ``ValueError``.
-            ColetaParcialError: Com ``retomada``, quando a coleta para com
-                processo gravado, ou quando a consulta de 2º grau para depois
-                da de 1º; ``.resultado`` traz as linhas dos dois graus já lidas.
+            ColetaParcialError: Com ``retomada``, quando o lote de um grau para
+                com números sem consulta, ou, com ou sem ela, quando a segunda
+                consulta para por um erro inesperado; ``.resultado`` traz as
+                linhas dos dois graus já lidas.
 
         Returns:
             Uma linha por vínculo em cada ``fonte``, na ordem de ``processos``;
@@ -863,29 +879,13 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             >>> df[["fonte", "situacao", "processo_vinculado", "classe"]]
         """
         inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
-        if inp.retomada is not None and e_pasta_de_retomada(inp.retomada):
-            raise PastaRecusadaError(
-                f"A pasta de retomada {inp.retomada} guarda outra coleta. O vinculos do TJSP usa as subpastas 'cpopg' "
-                "e 'cposg'; use outra pasta. Nada foi apagado."
-            )
-        tabela = self._vinculos_dos_graus(inp)
-        avisar_falhas_de_processo(
-            falhas_dos_graus(tabela), [], self._rotulo("vinculos"), "Eles saem com situacao nao_informado",
-        )
+        tabela = coletar_nos_graus(inp, self._vinculos_da_consulta)
+        avisar_falhas_dos_vinculos(tabela, self._rotulo("vinculos"))
         return tabela
 
-    def _vinculos_dos_graus(self, inp: InputVinculos) -> pd.DataFrame:
-        """A tabela do 1º grau e depois a do 2º, juntas; o erro que para uma delas leva em ``.resultado`` a outra."""
-        cpopg_inp, cposg_inp = (inp.model_copy(update={"retomada": subpasta(inp.retomada, grau)}) for grau in GRAUS)
-        try:
-            cpopg = self._vinculos_do_cpopg(cpopg_inp)
-        except ColetaParcialError as erro:
-            erro.ajustar_resultado(lambda linhas: juntar_graus(inp.processos, linhas, self._gravados(cposg_inp)))
-            raise
-        return somar_a_segunda(
-            cpopg, lambda: self._vinculos_do_cposg(cposg_inp), lambda cposg: juntar_graus(inp.processos, cpopg, cposg),
-            "a consulta de 1º grau do vinculos terminou, e a de 2º parou", "1º grau",
-        )
+    def _vinculos_da_consulta(self, inp: InputVinculos, grau: str) -> pd.DataFrame:
+        """A tabela do :meth:`vinculos` com o que a consulta de ``grau`` traz, sem o aviso das falhas."""
+        return self._vinculos_do_cpopg(inp) if grau == "cpopg" else self._vinculos_do_cposg(inp)
 
     def _vinculos_do_cposg(self, inp: InputVinculos) -> pd.DataFrame:
         """A tabela do :meth:`vinculos` com o que a consulta de 2º grau traz."""
@@ -897,14 +897,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             lambda pasta, na_retomada: self._baixar_cposg(
                 inp.processos, pasta, na_retomada=na_retomada, baixar_movimentacoes=False,
             ),
-        )
-
-    def _gravados(self, inp: InputVinculos) -> pd.DataFrame:
-        """As linhas que uma chamada anterior deixou na pasta de um grau; vazia sem ela."""
-        if inp.retomada is None or not e_pasta_de_retomada(inp.retomada):
-            return tabela_de_vinculos([])
-        return tabela_da_retomada(
-            str(inp.retomada), lambda _: tabela_de_vinculos([]), tribunal=self.TRIBUNAL_NAME, metodo="vinculos",
         )
 
 

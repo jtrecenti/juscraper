@@ -5,12 +5,11 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 from pydantic import ValidationError
 
 from juscraper.common.cnj import cnj_da_entrada
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo, baixar_com_extensao
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
@@ -153,22 +152,10 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
     def _baixar_cjsg(self, inp: InputCJSGTJMG, retomada: Retomada | None) -> list:
         if inp.base != "acordaos":
             return self._baixar_decisoes(Consulta.do_cjsg(inp), retomada)
-        return _cjsg_download(
-            inp,
-            sleep_time=self.sleep_time,
-            request_fn=self._request_with_retry,
-            session=self.session,
-            retomada=retomada,
-        )
+        return self._com_pedidos(_cjsg_download, inp, session=self.session)(retomada)
 
     def _baixar_decisoes(self, consulta: Consulta, retomada: Retomada | None) -> list[str]:
-        return decisoes_download(
-            consulta,
-            sleep_time=self.sleep_time,
-            request_fn=self._request_with_retry,
-            session=self.session,
-            retomada=retomada,
-        )
+        return self._com_pedidos(decisoes_download, consulta, session=self.session)(retomada)
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.
@@ -206,11 +193,12 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         filtro; o nome de juiz com mais de um código no formulário levanta
         ``ValueError`` com as opções. Nas turmas recursais, ele repete documentos
         entre as páginas e muda o total durante a busca: a coleta vai até a
-        página vazia, tira os repetidos e avisa que pode faltar decisão. A
-        página de 10 resultados (o padrão) recuperou mais documentos que a de
-        50. Nenhuma delas tem o teto de 5.000 dos acórdãos, e ``auto_chunk=False``
-        é recusado. A busca das turmas no PJe diferencia o acento do termo, ao
-        contrário das outras.
+        página vazia, tira os repetidos e avisa que pode faltar decisão. No PJe,
+        parte dos processos tem o voto ou a ementa também em arquivo separado, com
+        o texto que já está no acórdão; a página menor traz mais desses arquivos, e
+        não mais processos. Nenhuma delas tem o teto de 5.000 dos acórdãos, e
+        ``auto_chunk=False`` é recusado. A busca das turmas no PJe diferencia o
+        acento do termo, ao contrário das outras.
 
         ``orgao_julgador``, ``relator``, ``classe`` e ``assunto`` seguem a regra
         dos [filtros pelo nome da opção](../api-conventions.md#filtros-pelo-nome-da-opcao),

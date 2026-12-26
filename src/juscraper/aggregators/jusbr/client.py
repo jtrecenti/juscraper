@@ -1,14 +1,16 @@
 """Cliente público do JusBR para a Plataforma Digital do Poder Judiciário."""
 
+from __future__ import annotations
+
 import logging
 from collections.abc import Callable, Hashable, Iterable, Mapping
 from functools import partial
 from itertools import groupby
 from typing import Any, ClassVar, Literal
 
-import pandas as pd
 import requests
-from pydantic import ValidationError
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import clean_cnj, cnj_da_entrada, cnj_formatado, numero_de_processo_valido
 from ...core.auth import validar_jwt
@@ -26,7 +28,7 @@ from ...core.http import STATUS_PASSAGEIROS, HTTPScraper, RequestPolicy
 from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import Chamada
-from ...utils.params import raise_on_extra_kwargs
+from ...utils.params import validar_entrada
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.ausencia import motivo_do_documento
 from .download import (
@@ -177,11 +179,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> jusbr = jus.scraper("jusbr")
             >>> jusbr.auth("eyJhbGciOi...")
         """
-        try:
-            inp = self.INPUT_AUTH(token=token, **kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "JusbrScraper.auth()", schema_cls=self.INPUT_AUTH)
-            raise
+        inp = validar_entrada(self.INPUT_AUTH, "JusbrScraper.auth()", {"token": token, **kwargs})
         token = inp.token
         claims = validar_jwt(token)
         # Só depois da validação: um ``auth()`` que falha mantém o token anterior.
@@ -256,11 +254,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> jusbr.auth_govbr()
             >>> df = jusbr.cpopg("0000000-00.0000.0.00.0000")
         """
-        try:
-            inp = self.INPUT_CPOPG.model_validate({"id_cnj": id_cnj, **kwargs})
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "JusbrScraper.cpopg()", schema_cls=self.INPUT_CPOPG)
-            raise
+        inp = validar_entrada(self.INPUT_CPOPG, "JusbrScraper.cpopg()", {"id_cnj": id_cnj, **kwargs})
         self._check_auth()
 
         falhas: list[str] = []
@@ -374,8 +368,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         document_metadata: dict[str, Any],
         numero_processo: str,
         falhas: list[str],
+        *,
+        com_binario: bool,
     ) -> dict[str, Any]:
-        """A linha de um documento com uuid (``documentos_da_linha``), com o texto e o binário baixados.
+        """A linha de um documento com uuid (``documentos_da_linha``), com o texto e, a pedido, o binário baixados.
 
         O texto e o binário são pedidos de forma independente, e o motivo é o de
         ``motivo_de_varios_pedidos``. As duas falhas entram em ``falhas``, e o
@@ -394,7 +390,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             )
             raw_binary, motivo_binario = self._baixar_conteudo(
                 'binario', numero_processo, document_metadata.get('hrefBinario'), falhas,
-            )
+            ) if com_binario else (None, None)
         return linha_documento(
             document_metadata, numero_processo, raw_text=raw_text, raw_binary=raw_binary,
             motivo=motivo_de_varios_pedidos(motivo_texto, motivo_binario),
@@ -408,12 +404,16 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     ) -> pd.DataFrame:
         """Baixa e limpa os documentos dos processos de um DataFrame.
 
+        De cada documento vem o texto que a API extraiu dele. O arquivo original (em geral, o PDF)
+        só vem com ``with_binary=True``, porque é um pedido a mais por documento; sem ele, a coluna
+        ``_raw_binary_api`` sai ``None``, e a peça que só tem o arquivo (sem ``hrefTexto``) sai sem conteúdo.
+
         O limite é aplicado ao ``numeroProcesso`` em todo o DataFrame, inclusive
         quando o mesmo processo aparece em mais de uma linha.
 
         Um download que falha não interrompe o lote: o conteúdo sai ``None`` e a
         coluna ``motivo_falha`` traz o motivo, o do texto quando o texto falha,
-        senão o do binário. O ``UserWarning`` agregado cita as duas falhas.
+        senão o do binário pedido. O ``UserWarning`` agregado cita as duas falhas.
 
         O documento que a API diz não existir (404 com "Não foram encontrados
         registros") sai ``nao_encontrado``, e o de id fora do formato (400 com
@@ -472,16 +472,13 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> jusbr.auth_govbr()
             >>> processos = jusbr.cpopg("0000000-00.0000.0.00.0000")
             >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
+            >>> com_pdf = jusbr.download_documents(processos, with_binary=True)
         """
-        try:
-            inp = self.INPUT_DOWNLOAD_DOCUMENTS(
-                base_df=base_df, max_docs_per_process=max_docs_per_process, **kwargs
-            )
-        except ValidationError as exc:
-            raise_on_extra_kwargs(
-                exc, "JusbrScraper.download_documents()", schema_cls=self.INPUT_DOWNLOAD_DOCUMENTS
-            )
-            raise
+        inp = validar_entrada(
+            self.INPUT_DOWNLOAD_DOCUMENTS,
+            "JusbrScraper.download_documents()",
+            {"base_df": base_df, "max_docs_per_process": max_docs_per_process, **kwargs},
+        )
         base_df = inp.base_df
         max_docs_per_process = inp.max_docs_per_process
         self._check_auth()
@@ -496,7 +493,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             linhas: list[dict[str, Any]] = []
             for index, row in grupo:
                 numero_processo, documentos = documentos_da_linha(index, row, max_docs_per_process, baixados)
-                linhas += [self._process_single_document(meta, numero_processo, falhas) for meta in documentos]
+                linhas += [
+                    self._process_single_document(meta, numero_processo, falhas, com_binario=inp.with_binary)
+                    for meta in documentos
+                ]
             return LinhasDoItem.das_linhas(linhas)
 
         with anotando_falhas_anteriores(falhas, _DESCRICAO_FALHAS_DOCUMENTOS):

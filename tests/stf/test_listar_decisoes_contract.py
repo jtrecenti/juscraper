@@ -1,5 +1,4 @@
 """Offline contract tests for STF listar_decisoes."""
-import json
 from datetime import date
 
 import pandas as pd
@@ -38,10 +37,11 @@ def stf():
 @responses.activate
 def test_listar_decisoes_com_paginacao(stf):
     """Páginas explícitas preservam a seleção e as colunas canônicas."""
-    _add("results_normal_page_01.json", pesquisa="pejotização", classe="Rcl", pagina=1, tamanho_pagina=5)
-    _add("results_normal_page_02.json", pesquisa="pejotização", classe="Rcl", pagina=2, tamanho_pagina=5)
+    busca = {"pesquisa": "pejotização", "base": "decisoes", "classe": "Rcl", "tamanho_pagina": 5}
+    _add("results_normal_page_01.json", pagina=1, **busca)
+    _add("results_normal_page_02.json", pagina=2, **busca)
 
-    df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=range(1, 3), tamanho_pagina=5)
+    df = stf.listar_decisoes(paginas=range(1, 3), **busca)
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= MIN_COLUMNS
@@ -57,6 +57,7 @@ def test_listar_decisoes_todas_as_paginas_com_datas(stf):
         "single_page.json",
         integral=True,
         pesquisa="pejotização",
+        base="decisoes",
         pagina=1,
         tamanho_pagina=250,
         data_julgamento_inicio="01012020",
@@ -64,10 +65,10 @@ def test_listar_decisoes_todas_as_paginas_com_datas(stf):
     )
 
     df = stf.listar_decisoes(
-        "pejotização", data_julgamento_inicio="01/01/2020", data_julgamento_fim="2020-12-31"
+        "pejotização", base="decisoes", data_julgamento_inicio="01/01/2020", data_julgamento_fim="2020-12-31"
     )
 
-    assert len(responses.calls) == 3
+    assert len(responses.calls) == 1
     assert set(df.columns) >= MIN_COLUMNS
     assert len(df) == 2
 
@@ -134,7 +135,7 @@ def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker, desafio):
 
     assert df.empty
     obter.assert_called_once_with(PAGINA_BUSCA, tribunal="STF", alternativa=mocker.ANY)
-    assert len(responses.calls) == 3  # desafio, contagem e página
+    assert len(responses.calls) == 2  # desafio e página
     assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-novo"
 
 
@@ -148,23 +149,20 @@ def test_json_sem_result_levanta_com_a_url(stf, metodo):
         getattr(stf, metodo)("pejotização")
 
     assert info.value.url == BASE_URL
-    assert info.value.pagina is None  # a contagem não é página da busca
+    assert info.value.pagina is None  # sem ``paginas``, a página é da janela de datas, não a da busca
     assert len(responses.calls) == 1
 
 
 @responses.activate
 def test_pagina_pedida_que_vem_sem_result_levanta_com_a_pagina(stf):
     """A página explícita que volta sem ``result`` vai para ``PaginaInesperadaError.pagina``."""
-    contagem = json.loads(load_sample("stf", "listar_decisoes/results_normal_page_01.json"))
-    contagem["result"]["hits"]["total"]["value"] = 15
-    responses.add(responses.POST, BASE_URL, json=contagem)
     responses.add(responses.POST, BASE_URL, json={"message": "erro"})
 
     with pytest.raises(PaginaInesperadaError) as info:
         stf.listar_decisoes("pejotização", paginas=[2], tamanho_pagina=5)
 
     assert info.value.pagina == 2
-    assert len(responses.calls) == 2
+    assert len(responses.calls) == 1
 
 
 @responses.activate
@@ -227,7 +225,7 @@ def test_paginas_none_busca_as_paginas_seguintes(stf):
     Source(make_rows(10)).install()
     df = stf.listar_decisoes("pejotização", classe="Rcl", tamanho_pagina=5)
 
-    assert len(responses.calls) == 4
+    assert len(responses.calls) == 2
     assert len(df) == 10
 
 
@@ -244,10 +242,10 @@ def test_paginas_none_acima_do_teto_fatia_sem_truncar(stf):
 
 @responses.activate
 def test_acordaos_preserve_canonical_fields_and_auxiliary_data(stf):
-    _add("acordaos.json", pesquisa="Rcl 53688", base="acordaos", tamanho_pagina=2)
+    _add("acordaos.json", pesquisa="Rcl 53688", tamanho_pagina=2, incluir_inteiro_teor=False)
 
     df = stf.listar_decisoes(
-        "Rcl 53688", base="acordaos", paginas=1, tamanho_pagina=2, incluir_inteiro_teor=False
+        "Rcl 53688", paginas=1, tamanho_pagina=2, incluir_inteiro_teor=False
     )
 
     assert (MIN_COLUMNS - {"decisao_texto"}) | {"ementa"} <= set(df.columns)

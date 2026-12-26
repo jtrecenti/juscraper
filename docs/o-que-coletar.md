@@ -89,7 +89,7 @@ Quando você já sabe o número do processo (por exemplo, da coluna `processo` d
 A consulta processual de 1º grau do TJSP. O `cpopg` faz a mesma consulta para cada número da lista.
 :::
 
-**O que volta:** como um processo tem várias partes e várias movimentações, a resposta vem em mais de uma tabela. No TJSP, por exemplo, são `basicos` (uma linha por processo), `partes`, `movimentacoes`, `audiencias` e outras, que se ligam pela coluna do processo. O número que não foi achado aparece em `basicos` com o motivo na coluna `motivo_falha`, para nada sumir em silêncio.
+**O que volta:** como um processo tem várias partes e várias movimentações, a resposta vem em mais de uma tabela. No TJSP, por exemplo, são `basicos` (uma linha por processo encontrado), `partes`, `movimentacoes`, `audiencias` e outras, que se ligam por duas colunas, `id_cnj` (o número pedido) e `cd_processo` (o código do processo no portal). A busca de um número pode encontrar mais de um processo, como o principal e um incidente: todos trazem o mesmo `id_cnj`, e é o código que os separa. O número que não foi achado aparece em `basicos` com o motivo na coluna `motivo_falha`, para nada sumir em silêncio.
 
 ```python
 processos = tjsp.cpopg(["1000149-71.2024.8.26.0346"])
@@ -143,7 +143,9 @@ No TRF1 e no TRF3, `vinculos` consulta os dois graus, e cada número sai com pel
 
 Nesses quatro, `situacao` nunca sai `sem_vinculo`. O campo "Processo referência" fica vazio em parte dos processos que têm um principal, e o sistema não diz que não há. O número sem nada a mostrar sai `nao_informado`: com `motivo_falha` vazio, a consulta tem o processo e não mostra vínculo; com `nao_encontrado`, ela não tem o número, que pode não existir ou estar em segredo de justiça. No TRF1 e no TRF3, `nao_encontrado` numa só das duas linhas é comum e não gera aviso: o processo sem recurso não está no 2º grau, nem o agravo de instrumento, no 1º.
 
-No TRF5 e no TJPE, a busca do PJe mostra no máximo 30 processos, sem segunda página. Quando ela chega a esse limite, ou conta mais do que mostra, o número sai com os vínculos encontrados e mais uma linha `nao_informado`, e um aviso diz quais números ficaram incompletos.
+A busca do PJe não tem segunda página: mostra no máximo 30 processos no TJPE e um no TRF5. Quando há mais, `vinculos` a repete por períodos da data de autuação, com até 30 buscas a mais por número, e junta os resultados. Se ainda assim faltar algum (a data não separa os autuados no mesmo dia, o que é comum no TRF5), o número sai com os vínculos encontrados e mais uma linha `nao_informado`, e um aviso diz quais números ficaram incompletos.
+
+Para números de tribunais diferentes, `jus.vinculos` manda cada um ao `vinculos` do tribunal dele e junta tudo numa tabela só; a página [Achar os recursos e cumprimentos de sentença de um processo](vinculos.md) compara o que cada tribunal mostra.
 
 O cumprimento de sentença que corre nos mesmos autos não aparece, porque o número não muda. A busca segue um nível só: para ver o que saiu de um cumprimento, ou os embargos de declaração de um agravo, chame `vinculos` de novo com o número dele.
 
@@ -237,3 +239,4 @@ Com as páginas originais guardadas, você pode ler de novo sem acessar o site o
 - [Filtros](filtros.md): os filtros de cada busca.
 - [Buscar em vários tribunais](varios-tribunais.md): a mesma busca em vários tribunais, numa tabela só.
 - [Consultar processos de vários tribunais](processos-varios-tribunais.md): uma lista de números, cada um no tribunal dele.
+- [Achar os recursos e cumprimentos de sentença de um processo](vinculos.md): os processos ligados a cada número, em vários tribunais.

@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
+from juscraper.courts.tjdft.exceptions import MonocraticasSemDataDeJulgamentoWarning
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 from tests._helpers import load_sample
 from tests.tjdft._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page, _payload
@@ -162,3 +163,27 @@ def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(valor):
 def test_buscar_em_none_usa_o_padrao():
     """``buscar_em=None`` vale como o padrão, ``"ementa"``, e não como erro."""
     assert InputCJSGTJDFT.model_validate({"pesquisa": "x", "buscar_em": None}).buscar_em == "ementa"
+
+
+@pytest.mark.parametrize("filtro", ["data_julgamento_inicio", "data_julgamento_fim"])
+def test_filtro_de_julgamento_avisa_das_monocraticas(filtro):
+    """A API não preenche a data de julgamento das monocráticas, e o filtro as elimina (#1453)."""
+    with pytest.warns(MonocraticasSemDataDeJulgamentoWarning, match="data_publicacao_inicio"):
+        InputCJSGTJDFT.model_validate({"pesquisa": "dano moral", filtro: "2025-03-10"})
+
+
+@responses.activate
+@pytest.mark.usefixtures("pausas")
+def test_so_a_busca_por_julgamento_avisa(recwarn):
+    """O aviso sai uma vez, atribuído a quem chamou; por publicação, a página real traz os dois tipos, sem aviso."""
+    responses.add(responses.POST, BASE, body=load_sample("tjdft", "cjsg/com_decisoes_monocraticas.json"))
+    tjdft = jus.scraper("tjdft")
+
+    df = tjdft.cjsg("x", paginas=1, data_publicacao_inicio="20/11/2026", data_publicacao_fim="20/11/2026")
+    assert set(df["base"]) == {"acordaos", "decisoes"}
+    assert not recwarn.list
+
+    tjdft.cjsg("x", paginas=1, data_julgamento_inicio="20/11/2026", data_julgamento_fim="20/11/2026")
+    [aviso] = recwarn.list
+    assert aviso.category is MonocraticasSemDataDeJulgamentoWarning
+    assert aviso.filename == __file__

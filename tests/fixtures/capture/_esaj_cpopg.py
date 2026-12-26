@@ -18,8 +18,6 @@ Para os testes da tabela ``partes``, :func:`capture_cpopg_partes` grava a
 página de um processo escolhido pelo que ela traz (a lista completa de partes,
 a marca "Réu Preso"), sem as movimentações.
 
-Os nomes das partes e dos advogados saem trocados por fictícios em todos os
-arquivos do processo (:func:`~tests.fixtures.capture._pseudonimizar.lote_pseudonimizado`).
 O PDF não é gravado: os contratos só precisam de um corpo que comece com ``%PDF``.
 
 No TJMS, a busca fica em ``cpopg5/`` e leva o token do reCAPTCHA, gerado no
@@ -50,8 +48,7 @@ from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
 from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg
 
-from ._pseudonimizar import lote_pseudonimizado
-from ._util import dump, samples_dir_for
+from ._util import dump, gravacao_conjunta, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -173,8 +170,7 @@ def _capture_cpopg_samples(busca_do_tribunal: _Busca, tribunal: str, cnj: str, c
         pastas[documento.cd_documento] = _get(session, local).text
 
     documentos = samples_dir_for(tribunal, "documentos")
-    # As pastas citam os nomes da tabela de partes de search.html.
-    with lote_pseudonimizado():
+    with gravacao_conjunta():
         dump(dest / "search.html", busca_do_tribunal.sem_captcha(busca.text).encode("utf-8"))
         for cd_documento, pasta in pastas.items():
             dump(documentos / f"pasta_{cd_documento}.html", pasta.encode("utf-8"))
@@ -231,16 +227,13 @@ def capture_cpopg_partes(
 
     A página é a da busca pelo CNJ, como em :func:`capture_cpopg_samples`, ou,
     com ``codigo``, a do ``processo.codigo`` (``show.do``), quando a busca do
-    número lista mais de um processo (a ação penal e a execução da pena), com
-    os nomes trocados (``dump`` passa por ``_pseudonimizar``) e sem as linhas
-    das movimentações, que citam pessoas fora da tabela de partes. ``conferir``
-    recebe a página e levanta ``RuntimeError`` quando ela não traz o que o
+    número lista mais de um processo (a ação penal e a execução da pena), sem
+    as linhas das movimentações. ``conferir`` recebe a página e levanta ``RuntimeError`` quando ela não traz o que o
     sample precisa (:func:`com_mais_partes`, :func:`com_reu_preso`).
 
     Raises:
         RuntimeError: A busca não cai na página do processo, ``conferir``
-            recusa a página, ou sobra no sample uma palavra de nome trocado;
-            nada é gravado.
+            recusa a página; nada é gravado.
     """
     with busca_do_cpopg(tribunal) as busca_do_tribunal:
         session = busca_do_tribunal.scraper.session

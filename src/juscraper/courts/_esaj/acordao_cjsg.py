@@ -29,13 +29,14 @@ import re
 from functools import partial
 from pathlib import Path
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
-from ...core.download import COLUNA_CAMINHO_ACORDAO, baixar_arquivo
-from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...core.download import baixar_arquivo
+from ...utils.lote import DownloadEmLote, baixar_do_cjsg
 from ...utils.pagination import Chamada
 from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
+from .parse import chave_da_decisao
 from .pasta import DocumentoNaoPdfError, conteudo_pdf
 from .schemas import InputBaixarAcordaosEsaj
 
@@ -45,12 +46,7 @@ _CODIGO = re.compile(r"[0-9]+")
 
 
 _LOTE_ACORDAO_CJSG = DownloadEmLote(
-    origem="cjsg",
-    colunas=("cd_acordao", "cd_foro"),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de acórdão",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "cd_acordao"),
+    colunas=("cd_acordao", "cd_foro"), logger=logger, descricao="download(s) de acórdão"
 )
 
 
@@ -75,7 +71,9 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
                 ``float`` inteiro.
             diretorio: Pasta de destino. Default
                 :attr:`download_path`. O PDF vai para
-                ``<diretorio>/acordaos/<cd_acordao>.pdf``.
+                ``<diretorio>/acordaos/<cd_acordao>.pdf`` ou, na decisão de turma
+                recursal, ``<cd_acordao>_<cd_foro>.pdf``: no TJSP, o mesmo
+                ``cd_acordao`` é de decisões diferentes em foros diferentes.
 
         Raises:
             EntradaInvalidaError: Código vazio ou que não é só dígitos. Herda
@@ -96,7 +94,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         acordao = codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
         foro = codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
         params = {"cdAcordao": acordao, "cdForo": foro, "casChecked": "true"}
-        destino = Path(diretorio or self.download_path) / "acordaos" / f"{acordao}.pdf"
+        destino = Path(diretorio or self.download_path) / "acordaos" / f"{chave_da_decisao(acordao, foro)}.pdf"
 
         def pedir() -> bytes:
             resposta = self._get_espacado(f"{self.BASE_URL}cjsg/getArquivo.do", params=params)
@@ -144,10 +142,5 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             >>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
-            _LOTE_ACORDAO_CJSG,
-            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos"),
-            inp=inp,
-        )
+        chamada = Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos")
+        return baixar_do_cjsg(self.baixar_acordao, inp, _LOTE_ACORDAO_CJSG, chamada)

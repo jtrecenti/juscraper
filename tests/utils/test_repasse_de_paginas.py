@@ -180,6 +180,18 @@ def test_decisao_que_nenhuma_replica_devolve_fica_de_fora_com_aviso():
     assert len(ids) == len(set(ids)) == 19
 
 
+@pytest.mark.filterwarnings("error:.*trouxeram 19 distintos:UserWarning")
+def test_aviso_do_que_faltou_virado_erro_nao_diz_que_uma_pagina_falhou():
+    portal = _PortalInstavel(_um_por_dia(20), teto=100)
+    portal.sempre_sem = 7
+
+    with pytest.raises(ColetaParcialError, match="as passadas pelas páginas acabaram") as erro:
+        _em_memoria(portal)
+
+    assert "parou na página" not in str(erro.value)
+    assert len(erro.value.resultado) == 19
+
+
 def test_pagina_pedida_explicitamente_nao_repassa():
     portal = _PortalInstavel(_um_por_dia(20), teto=100)
     busca = _busca_repassando(portal)

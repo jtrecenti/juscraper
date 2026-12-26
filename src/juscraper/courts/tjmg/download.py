@@ -60,8 +60,6 @@ Parametro = str | list[str]
 PERFIL_CJSG = "cjsg"
 """Perfil HTTP de todas as requisicoes do ``cjsg`` (formulario, captcha e busca)."""
 
-RESULTS_PER_PAGE = 10
-
 # A busca comum (não a categorizada) com mais resultados que isto não é
 # listada: o portal responde "Sua pesquisa encontrou muitos resultados (N) e
 # não pode ser exibida", só com a contagem. Medido em 30/11/2026, em "dano

@@ -29,8 +29,10 @@ from juscraper.courts._pje_api.download import (
     buscar_processo,
 )
 
-from ._pseudonimizar import lote_pseudonimizado
-from ._util import dump
+from ._util import dump, gravacao_conjunta
+
+#: Os samples têm páginas de 15 itens, o tamanho que a API usa sem ``size``: o cenário ``paginado`` tem várias.
+TAMANHO_DA_PAGINA = 15
 
 
 def nome_arquivo(cenario: str, url: str, params: dict[str, Any] | None) -> str:
@@ -48,6 +50,8 @@ def gravador(scraper: Any, cenario: str, dest: Path, logger: logging.Logger) -> 
     """``request_fn`` que delega ao retry do scraper e grava a resposta JSON."""
 
     def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
+        if "size" in (kwargs.get("params") or {}):
+            kwargs["params"] = {**kwargs["params"], "size": TAMANHO_DA_PAGINA}
         # A captura passa pelo retry do próprio raspador, que não é público.
         resp: requests.Response = scraper._request_with_retry(method, url, **kwargs)  # noqa: SLF001 - ver acima
         nome = nome_arquivo(cenario, url, kwargs.get("params"))
@@ -89,8 +93,7 @@ def capturar_endpoint(
             if buscar_processo(request_fn, app, cnj)["result"]:
                 raise RuntimeError(f"{tag}: {cnj} deveria não ter resultado")
             continue
-        # Os polos, a busca e as movimentações do cenário citam os mesmos nomes.
-        with lote_pseudonimizado():
+        with gravacao_conjunta():
             bruto = baixar_processo(request_fn, app, cnj)
         if bruto is None:
             raise RuntimeError(f"{tag}: {cnj} sem resultado; escolha outro CNJ")
@@ -108,5 +111,5 @@ def capturar_peca(
     id_documento = bruto["documentos"][0]["result"][0]["id"]
     # Passa pelo retry do próprio raspador, que não é público.
     pdf = baixar_documento(scraper._request_with_retry, app, id_documento, bruto["busca"]["idProcesso"])  # noqa: SLF001 - ver acima
-    dump(destino, pdf)  # grava o PDF fictício, com o cabeçalho do original
+    dump(destino, pdf)  # o dump grava o PDF fictício, com o cabeçalho do original
     logger.info("[%s] %s (%d bytes)", app.tribunal.lower(), destino.relative_to(destino.parents[1]), len(pdf))

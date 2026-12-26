@@ -5,18 +5,16 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, ClassVar, TypeVar
-
-import numpy as np
-import pandas as pd
-from pydantic import BaseModel, ValidationError
+from typing import Any, ClassVar
 
 from juscraper.common.datas import DATE_CANONICAL
-from juscraper.core.base import PastaDeDownloadMixin, rotulo_do_metodo_chamado
+from juscraper.common.sob_demanda import np, pd
+from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
-from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.http import RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.courts._cjsg import CjsgDownloadScraper
+from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
     PastaDeRetomada,
@@ -24,11 +22,17 @@ from juscraper.utils.pagination import (
     impressao_dos_itens,
     tabela_da_retomada,
 )
-from juscraper.utils.params import apply_input_pipeline_search, normalize_paginas, raise_on_extra_kwargs
+from juscraper.utils.params import apply_input_pipeline_search, normalize_paginas, validar_entrada
 
-from ...utils.pagination.retomada import OpcoesDaPasta
+from ...utils.pagination.retomada import OpcoesDaPasta, Retomada
 from . import modais
-from .download import RESULTS_PER_PAGE, avisar_expressao_exata, cjsg_download_manager, conferir_bloqueio
+from .download import (
+    FILTROS_DO_CJSG,
+    RESULTS_PER_PAGE,
+    avisar_expressao_exata,
+    cjsg_download_manager,
+    conferir_bloqueio,
+)
 from .inteiro_teor import endereco_e_nome, pdf_da_resposta
 from .listar_processos_download import processos_download_manager
 from .listar_processos_parse import processos_parse_manager
@@ -52,28 +56,11 @@ from .sessoes_download import RESULTADOS_POR_PAGINA, pautas_download_manager, se
 logger = logging.getLogger("juscraper.stm")
 
 _LOTE_INTEIRO_TEOR = DownloadEmLote(
-    origem="cjsg",
-    colunas=("url_inteiro_teor",),
-    coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR,
-    descricao="download(s) de inteiro teor",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "url_inteiro_teor"),
+    colunas=("url_inteiro_teor",), logger=logger, coluna_caminho=COLUNA_CAMINHO_INTEIRO_TEOR
 )
 
 
-_Schema = TypeVar("_Schema", bound=BaseModel)
-
-
-def _validar(schema: type[_Schema], metodo: str, dados: dict[str, Any]) -> _Schema:
-    """``schema`` validado com ``dados``; o kwarg desconhecido sai ``TypeError``, com a sugestão do nome certo."""
-    try:
-        return schema.model_validate(dados)
-    except ValidationError as exc:
-        raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(metodo), schema_cls=schema)
-        raise
-
-
-class STMScraper(PastaDeDownloadMixin, HTTPScraper):
+class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
     """Raspador do Superior Tribunal Militar.
 
     Usa a Consulta Judicial Unificada da Justiça Militar da União
@@ -101,7 +88,8 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             :class:`~juscraper.core.http.RequestPolicy`.
     """
 
-    INPUT_CJSG: type[InputCJSGSTM] = InputCJSGSTM
+    INPUT_CJSG = InputCJSGSTM
+    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
     # A Consulta Judicial Unificada fecha a conexão ociosa perto de 5 s, e o pedido que sai nesse instante pela
     # conexão reaproveitada cai com ``ConnectionError`` (a 4,9 s, em 07/12/2026), como pode acontecer com um
@@ -187,49 +175,15 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             **kwargs,
         ))
 
-    def cjsg_download(
-        self,
-        pesquisa: str | None = None,
-        paginas: int | np.integer | list | range | None = None,
-        **kwargs: Any,
-    ) -> list[str] | str:
-        """Baixa as páginas da busca de jurisprudência, com os argumentos de :meth:`cjsg`.
-
-        Returns:
-            O HTML de cada página, na ordem pedida; com ``retomada``, a pasta,
-                que :meth:`cjsg_parse` lê.
-        """
-        inp = apply_input_pipeline_search(
-            self.INPUT_CJSG,
-            "STMScraper.cjsg_download()",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
-        )
+    def _baixar_cjsg(self, inp: InputCJSGSTM, retomada: Retomada | None) -> list:
         datas = inp.model_dump(include=set(DATE_CANONICAL))
         if any(datas.values()):
             avisar_expressao_exata(inp.pesquisa, inp.buscar_em)
-        return baixar_com_retomada(
-            inp,
-            tribunal="STM",
-            metodo="cjsg",
-            baixar=lambda retomada: cjsg_download_manager(
-                inp.pesquisa,
-                inp.paginas_normalizadas,
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-                buscar_em=inp.buscar_em,
-                datas=datas,
-                classe=inp.classe,
-                relator=inp.relator,
-                relator_acordao=inp.relator_acordao,
-                revisor=inp.revisor,
-                assunto=inp.assunto,
-            ),
-            opcoes=OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE}),
+        filtros = inp.model_dump(include={"buscar_em", *FILTROS_DO_CJSG})
+        baixar = self._com_pedidos(
+            cjsg_download_manager, inp.pesquisa, inp.paginas_normalizadas, datas=datas, **filtros
         )
+        return baixar(retomada)
 
     def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.
@@ -325,12 +279,8 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> df = stm.baixar_inteiros_teores(df, diretorio="stm", retomada="stm_inteiro_teor")
         """
         inp = InputBaixarInteirosTeoresSTM(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_inteiro_teor(linha.url_inteiro_teor, inp.diretorio),
-            _LOTE_INTEIRO_TEOR,
-            Chamada("STM", "STMScraper.baixar_inteiros_teores"),
-            inp=inp,
+        return baixar_do_cjsg(
+            self.baixar_inteiro_teor, inp, _LOTE_INTEIRO_TEOR, Chamada("STM", "STMScraper.baixar_inteiros_teores")
         )
 
     def baixar_modais(
@@ -388,12 +338,10 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             inp,
             tribunal="STM",
             metodo="baixar_modais",
+            baixar=self._com_pedidos(modais.baixar_modais, pedidos),
             opcoes=OpcoesDaPasta(
                 unidade="item",
                 identidade={"acordaos": impressao_dos_itens([a.id_documento, a.modais] for a in inp.acordaos)},
-            ),
-            baixar=lambda pasta: modais.baixar_modais(
-                pedidos, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=pasta
             ),
         )
         # A pasta sem item gravado é a do lote sem pedido, e ``tabela_de_modais([], [])`` é a tabela vazia.
@@ -477,19 +425,10 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             kwargs=kwargs,
         )
         filtros = inp.model_dump(exclude={"pesquisa", "paginas", "retomada"})
-        return baixar_com_retomada(
-            inp,
-            tribunal="STM",
-            metodo="listar_processos",
-            baixar=lambda retomada: processos_download_manager(
-                inp.pesquisa.strip(),
-                inp.paginas_normalizadas,
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-                **filtros,
-            ),
+        baixar = self._com_pedidos(
+            processos_download_manager, inp.pesquisa.strip(), inp.paginas_normalizadas, **filtros
         )
+        return baixar_com_retomada(inp, tribunal="STM", metodo="listar_processos", baixar=baixar)
 
     def listar_processos_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`listar_processos_download`.
@@ -554,20 +493,12 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             Uma consulta por id, na ordem, com o fragmento ou o motivo da falha;
                 com ``retomada``, a pasta, que :meth:`movimentacoes_parse` lê.
         """
-        inp = _validar(
+        inp = validar_entrada(
             InputMovimentacoesSTM, "STMScraper.movimentacoes_download()", {"id_processo": id_processo, **kwargs}
         )
+        baixar = self._com_pedidos(movimentacoes_download_manager, inp.id_processo)
         return baixar_com_retomada(
-            inp,
-            tribunal="STM",
-            metodo="movimentacoes",
-            opcoes=OpcoesDaPasta(unidade="item"),
-            baixar=lambda retomada: movimentacoes_download_manager(
-                inp.id_processo,
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            ),
+            inp, tribunal="STM", metodo="movimentacoes", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar
         )
 
     def movimentacoes_parse(
@@ -637,22 +568,21 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             O JSON de cada página, na ordem pedida; com ``retomada``, a pasta,
                 que :meth:`listar_sessoes_parse` lê.
         """
-        inp = _validar(
+        inp = validar_entrada(
             InputListarSessoesSTM,
             "STMScraper.listar_sessoes_download()",
             {"paginas": normalize_paginas(paginas), **kwargs},
+        )
+        baixar = self._com_pedidos(
+            sessoes_download_manager,
+            inp.paginas_normalizadas,
+            intervalo=(inp.data_julgamento_inicio, inp.data_julgamento_fim),
         )
         return baixar_com_retomada(
             inp,
             tribunal="STM",
             metodo="listar_sessoes",
-            baixar=lambda retomada: sessoes_download_manager(
-                inp.paginas_normalizadas,
-                intervalo=(inp.data_julgamento_inicio, inp.data_julgamento_fim),
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            ),
+            baixar=baixar,
             opcoes=OpcoesDaPasta(identidade={"tamanho_pagina": RESULTADOS_POR_PAGINA}),
         )
 
@@ -711,18 +641,10 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             Uma consulta por id, na ordem, com as páginas da pauta ou o motivo da
                 falha; com ``retomada``, a pasta, que :meth:`pautas_parse` lê.
         """
-        inp = _validar(InputPautasSTM, "STMScraper.pautas_download()", {"id_sessao": id_sessao, **kwargs})
+        inp = validar_entrada(InputPautasSTM, "STMScraper.pautas_download()", {"id_sessao": id_sessao, **kwargs})
+        baixar = self._com_pedidos(pautas_download_manager, inp.id_sessao)
         return baixar_com_retomada(
-            inp,
-            tribunal="STM",
-            metodo="pautas",
-            opcoes=OpcoesDaPasta(unidade="item"),
-            baixar=lambda retomada: pautas_download_manager(
-                inp.id_sessao,
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            ),
+            inp, tribunal="STM", metodo="pautas", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar
         )
 
     def pautas_parse(self, resultados_brutos: list[ConsultaDePauta] | PastaDeRetomada) -> pd.DataFrame:

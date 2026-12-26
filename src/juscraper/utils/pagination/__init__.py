@@ -51,6 +51,7 @@ from .laco import (
 from .parcial import levantar_coleta_parcial, mensagem_de_coleta_parcial
 from .pasta import (
     PastaDeRetomada,
+    anotacao_da_pasta,
     e_pasta_de_retomada,
     fins_abertos_da_pasta,
     metodo_da_pasta,
@@ -60,12 +61,12 @@ from .pasta import (
 from .retomada import (
     SEM_CHAMADA,
     Chamada,
-    ExtrasDaUnidade,
     OpcoesDaPasta,
     Retomada,
     baixar_com_retomada,
     recusar_diretorio_com_retomada,
 )
+from .sequencia import baixar_em_sequencia
 
 __all__ = [
     "SEM_CHAMADA",
@@ -74,7 +75,6 @@ __all__ = [
     "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
-    "ExtrasDaUnidade",
     "ImpressaoNaIdentidade",
     "OpcoesDaPasta",
     "PaginaEsperada",
@@ -83,7 +83,9 @@ __all__ = [
     "RespostaJson",
     "Retomada",
     "SelecaoBruta",
+    "anotacao_da_pasta",
     "baixar_com_retomada",
+    "baixar_em_sequencia",
     "baixar_paginas_pedidas",
     "coleta_completa",
     "coleta_completa_ate_o_fim",

@@ -22,17 +22,20 @@ _Pagina = TypeVar("_Pagina")
 
 
 @dataclass(frozen=True)
-class ListaEmCurso:
-    """Uma lista entre várias do índice, para o texto do ``ColetaParcialError`` da falha nela.
+class Lista(Generic[_Pagina]):
+    """Uma lista do índice de uma janela: o pedido, a chave na pasta e o que o texto da falha nela diz.
 
     ``nome`` é o da :class:`ListaDoIndice`, ou a posição dela no índice, e ``seguintes``, o das listas que
-    não foram pedidas. A lista única da busca ou da janela tem o texto do
-    laço comum (``mensagem_de_coleta_parcial``).
+    não foram pedidas. A ``unica`` da busca ou da janela tem o texto do laço comum (``mensagem_de_coleta_parcial``);
+    a janela que já é a lista não tem chave nem nome.
     """
 
+    buscar: Callable[[int], _Pagina]
     tribunal: str
-    nome: str
-    seguintes: list[str]
+    chave: str = ""
+    nome: str = ""
+    seguintes: list[str] = field(default_factory=list)
+    unica: bool = True
 
     def mensagem(self, falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
         """O texto da falha na página ``falhou`` de uma lista entre várias; ``faltando=None`` é a lista inteira.
@@ -49,15 +52,6 @@ class ListaEmCurso:
         if not self.seguintes:
             return texto + "."
         return texto + f", e as listas seguintes, {', '.join(self.seguintes)}, não foram baixadas."
-
-
-@dataclass(frozen=True)
-class Lista(Generic[_Pagina]):
-    """Uma lista do índice de uma janela: o pedido, a chave na pasta e o contexto da falha."""
-
-    buscar: Callable[[int], _Pagina]
-    chave: str
-    contexto: ListaEmCurso
 
 
 @dataclass(frozen=True)
@@ -81,59 +75,43 @@ class Anotacao:
         return SubdivisaoAnotada([self.descricoes[chave] for chave in self.ordem], list(self.fora))
 
     @classmethod
-    def ler(cls, retomada: Retomada | None, chave: str) -> Anotacao:
-        """A anotação gravada na pasta para a janela ``chave``; vazia sem pasta ou sem anotação."""
-        if retomada is None or not isinstance(valor := retomada.anotacao(chave), dict):
+    def ler(cls, parte: Retomada | None) -> Anotacao:
+        """A anotação gravada na ``parte`` da janela na pasta; vazia sem pasta ou sem anotação."""
+        if parte is None or not isinstance(valor := parte.anotacao(), dict):
             return cls()
         return cls(
             dict(valor.get("rotulos", {})),
             dict(valor.get("descricoes", {})),
             [ForaDasListas(nome, n) for nome, n in valor.get("fora", [])],
-            [filha for filha in retomada.filhas(chave) or [] if filha is not None],
+            [filha for filha in parte.filhas() or [] if filha is not None],
         )
 
     @staticmethod
-    def gravar(retomada: Retomada, chave: str, indice: list[Lista[_Pagina]], listas: ListasDaJanela[_Pagina]) -> None:
-        """Anota na pasta o rótulo e a descrição de cada lista do ``indice`` e o que ficou ``fora`` delas."""
+    def gravar(parte: Retomada, indice: list[Lista[_Pagina]], listas: ListasDaJanela[_Pagina]) -> None:
+        """Anota na ``parte`` da janela o rótulo e a descrição das listas do ``indice`` e o que ficou ``fora`` delas."""
         descricoes = {
             lista.chave: lista.buscar.descricao
             for lista in indice
             if isinstance(lista.buscar, ListaDoIndice) and lista.buscar.descricao is not None
         }
-        retomada.anotar(
-            {
-                "rotulos": {lista.chave: lista.contexto.nome for lista in indice},
-                "descricoes": descricoes,
-                "fora": [(item.nome, item.n) for item in listas.fora],
-            },
-            janela=chave,
-        )
+        parte.anotar({
+            "rotulos": {lista.chave: lista.nome for lista in indice},
+            "descricoes": descricoes,
+            "fora": [(item.nome, item.n) for item in listas.fora],
+        })
 
 
 def listas_do_indice(
-    busca: BuscaComTeto[_Pagina], listas: Sequence[Callable[[int], _Pagina]], retomada: Retomada | None,
-    janela: str | None = None,
+    busca: BuscaComTeto[_Pagina], listas: Sequence[Callable[[int], _Pagina]], retomada: Retomada | None
 ) -> Iterator[Lista[_Pagina]]:
     """Registra o índice e associa cada pedido à sua chave na pasta e ao texto da coleta parcial."""
-    chaves = chaves_das_listas([
-        lista.nome if isinstance(lista, ListaDoIndice) else str(i + 1) for i, lista in enumerate(listas)
-    ])
+    nomeadas = [lista.nome if isinstance(lista, ListaDoIndice) else None for lista in listas]
+    chaves = chaves_das_listas([str(i) if nome is None else nome for i, nome in enumerate(nomeadas, 1)])
     if retomada is not None:
-        _descartar_listas_antigas(retomada, chaves, janela)
-        retomada.registrar_filhas(list(chaves), janela=janela)
-    nomes = [
-        repr(lista.nome) if isinstance(lista, ListaDoIndice) else f"{i + 1} de {len(listas)}"
-        for i, lista in enumerate(listas)
-    ]
+        # O índice mudou entre as sessões: as páginas da lista que saiu dele repetiriam as das listas de agora.
+        for antiga in filter(None, set(retomada.filhas() or ()) - set(chaves)):
+            retomada.parte(antiga).descartar(incluir_subpartes=True)
+        retomada.registrar_filhas(list(chaves))
+    nomes = [f"{i} de {len(listas)}" if nome is None else repr(nome) for i, nome in enumerate(nomeadas, 1)]
     for i, lista in enumerate(listas):
-        yield Lista(lista, chaves[i], ListaEmCurso(busca.tribunal, nomes[i], nomes[i + 1:]))
-
-
-def _descartar_listas_antigas(retomada: Retomada, chaves: list[str], janela: str | None) -> None:
-    """Descarta as páginas gravadas das listas que a sessão anterior registrou e que o índice não traz mais.
-
-    O índice mudou entre as sessões: elas repetiriam as das listas de agora no resultado.
-    """
-    for antiga in retomada.filhas(janela) or []:
-        if antiga is not None and antiga not in chaves:
-            retomada.descartar(antiga if janela is None else f"{janela}/{antiga}", incluir_subpartes=True)
+        yield Lista(lista, busca.tribunal, chaves[i], nomes[i], nomes[i + 1:], unica=len(listas) == 1)

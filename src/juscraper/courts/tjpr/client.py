@@ -1,20 +1,20 @@
 """Raspador do Tribunal de Justiça do Paraná (TJPR)."""
 
+from __future__ import annotations
+
 import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 
-from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
     PastaDeRetomada,
@@ -38,11 +38,19 @@ from .parse import PAGINA_DE_RESULTADOS, ajustar_tabela_gravada, cjsg_parse
 from .schemas import InputBaixarAcordaosTJPR, InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
-class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
-    """Raspador do Tribunal de Justiça do Paraná."""
+class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
+    """Raspador do Tribunal de Justiça do Paraná.
+
+    ``sleep_time`` é a pausa entre um pedido e outro ao portal, dois por página
+    de resultados; o padrão, 1 s, trouxe 300 páginas seguidas sem bloqueio em
+    24/12/2026. Os perfis de ``politica`` são ``"cjsg"`` (home e busca),
+    ``"inteiro_teor"`` (ementas completas, texto e arquivo da decisão) e
+    ``"ementa"`` (a ementa pedida sozinha).
+    """
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJPR"
     INPUT_CJSG = InputCJSGTJPR
 
     USER_AGENT = (
@@ -55,28 +63,6 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         "ementa": RequestPolicy(timeout=30),
         "inteiro_teor": RequestPolicy(timeout=60),
     }
-
-    def __init__(
-        self,
-        *,
-        sleep_time: float = 1.0,
-        download_path: str | None = None,
-        politica: Mapping[str, Mapping[str, Any]] | None = None,
-    ) -> None:
-        """Cria o raspador do TJPR.
-
-        Args:
-            sleep_time: Pausa, em segundos, entre um pedido e outro ao
-                portal. São 2 por página de resultados. O padrão, 1 s, trouxe
-                300 páginas seguidas sem bloqueio em 24/12/2026.
-            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
-                diretório temporário.
-            politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca),
-                ``"inteiro_teor"`` (ementas completas, texto e arquivo da
-                decisão) e ``"ementa"`` (a ementa pedida sozinha), como ``{"cjsg": {"timeout": 120}}``.
-        """
-        super().__init__("TJPR", sleep_time=sleep_time, politica=politica)
-        self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         """O portal recusa pedidos sem o User-Agent do Chrome."""
@@ -225,9 +211,14 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         """Pesquisa jurisprudência do TJPR.
 
         Args:
-            pesquisa: Termo de busca livre.
+            pesquisa: Termo de busca livre, procurado no campo de ``buscar_em``.
             paginas: Páginas 1-based; ``None`` busca todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPR) de :class:`InputCJSGTJPR`.
+
+        Por padrão o termo é procurado só na ementa, como no site, e ficam de
+        fora as monocráticas que o portal publica sem ementa e os acórdãos que
+        só trazem o termo no voto. ``buscar_em="inteiro_teor"`` procura no
+        texto e na ementa. A busca sem termo traz todas.
 
         O portal mistura à tabela até 10 precedentes da Corte IDH por página.
         Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
@@ -239,10 +230,10 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         página que traz todas elas inteiras. As da Corte IDH vêm uma por
         pedido, até 10 por página.
 
-        A busca não traz o texto das decisões. Com ``incluir_inteiro_teor``,
+        O texto das decisões é opcional. Com ``incluir_inteiro_teor``,
         ele vem na coluna ``inteiro_teor``, em texto puro e um parágrafo por
         linha, no mesmo pedido das ementas (cerca de 1 MB por página), também
-        nas monocráticas, que o portal publica sem ementa. É a
+        nas monocráticas sem ementa. É a
         transcrição que o portal mostra, sem as imagens e sem o voto vencido;
         o documento original é o de :meth:`baixar_acordaos`. Na busca de
         muitas páginas, use ``retomada``, que não guarda as páginas na memória.
@@ -275,8 +266,8 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
                 ``caso`` com ``incluir_corte_idh=True``; nas linhas da Corte IDH, ``processo``,
                 ``orgao_julgador``, ``relator``, ``id_documento``,
                 ``tipo_decisao`` e ``url_documento`` vêm vazios. ``ementa`` é ``None``
-                na decisão monocrática, que o portal publica sem ementa, e na que
-                tem a ementa pendente. ``tipo_decisao`` é ``"Acórdão"`` ou
+                na decisão que o portal publica sem ementa, em geral
+                monocrática, e na que tem a ementa pendente. ``tipo_decisao`` é ``"Acórdão"`` ou
                 ``"Decisão monocrática"``, ``id_documento`` serve a
                 :meth:`baixar_acordaos` e ``url_documento`` abre a decisão no
                 portal. ``inteiro_teor``, só com ``incluir_inteiro_teor=True``,
@@ -289,6 +280,7 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_corte_idh=True)
             >>> corte_idh = df[df["fonte"] == "Corte IDH"]
             >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_inteiro_teor=True)
+            >>> df = tjpr.cjsg("dano moral", paginas=1, buscar_em="inteiro_teor")
         """
         pesquisa = normalize_pesquisa(pesquisa)
         brutos = super().cjsg_download(pesquisa, paginas, **kwargs)
@@ -385,10 +377,4 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             >>> df = tjpr.baixar_acordaos(df.head(5), diretorio="tjpr")
         """
         inp = InputBaixarAcordaosTJPR(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.id_documento, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJPR", "TJPRScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJPR", "TJPRScraper.baixar_acordaos"))

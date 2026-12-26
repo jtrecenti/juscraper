@@ -7,10 +7,9 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
-from pydantic import ValidationError
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.datas import converter_intervalo_usuario, ler_data_iso
 from ...core.http import HTTPScraper, RequestPolicy
@@ -26,7 +25,7 @@ from ...utils.pagination import (
     tabela_da_retomada,
 )
 from ...utils.pagination.laco import OpcoesDoLaco
-from ...utils.params import normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import normalize_paginas, validar_entrada
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import RESPOSTA, ler_resposta, tabela_de_comunicacoes
 from .schemas import InputListarComunicacoesComunicaCNJ
@@ -146,19 +145,11 @@ class ComunicaCNJScraper(HTTPScraper):
             kwargs, "data_disponibilizacao", InputListarComunicacoesComunicaCNJ.BACKEND_DATE_FORMAT
         )
 
-        try:
-            inp = InputListarComunicacoesComunicaCNJ(
-                pesquisa=pesquisa or "",
-                paginas=normalize_paginas(paginas),
-                **kwargs,
-            )
-        except ValidationError as exc:
-            raise_on_extra_kwargs(
-                exc,
-                "ComunicaCNJScraper.listar_comunicacoes()",
-                schema_cls=InputListarComunicacoesComunicaCNJ,
-            )
-            raise
+        inp = validar_entrada(
+            InputListarComunicacoesComunicaCNJ,
+            "ComunicaCNJScraper.listar_comunicacoes()",
+            {"pesquisa": pesquisa or "", "paginas": normalize_paginas(paginas), **kwargs},
+        )
 
         def baixar(retomada: Retomada | None) -> list:
             # A busca inteira vai ao ponto de entrada comum, que decide entre a divisão e o laço pela página 1; a

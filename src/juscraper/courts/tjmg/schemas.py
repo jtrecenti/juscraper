@@ -4,8 +4,7 @@ from __future__ import annotations
 import datetime
 from typing import Annotated, Any, Literal
 
-import pandas as pd
-from pydantic import AfterValidator, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, Field, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
@@ -22,6 +21,7 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
     UmaDataSoMixin,
 )
 from ...schemas.cjsg import exigir_algum_criterio, informado
@@ -83,7 +83,13 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     order_by: Literal[0, 1, 2, "0", "1", "2"] = Field(
         default=2, description="``2`` data de julgamento, ``1`` data de publicação, ``0`` precisão."
     )
-    tamanho_pagina: Literal[10, 20, 50] = 10
+    # Medido em 25/12/2026: nos acórdãos, 10 por página são 58 KB em 9,2 s, e 50, 221 KB em 9,5 s; nas
+    # monocráticas, que trazem o texto inteiro, 50 são até 1,1 MB em 2 a 4 s.
+    tamanho_pagina: Literal[10, 20, 50] = Field(
+        default=50,
+        description="Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra "
+        "pequena, use ``10`` com ``paginas=1``.",
+    )
     orgao_julgador: NomeOuLista = Field(
         default=None,
         description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um. "
@@ -176,7 +182,9 @@ class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):
         default="todas", description="``todas`` as palavras, ``qualquer`` uma delas ou a ``frase`` exata."
     )
     tamanho_pagina: Literal[10, 20, 50] = Field(
-        default=10, description="``50`` pede menos páginas, e menos captchas, numa busca grande."
+        default=50,
+        description="Sentenças por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra "
+        "pequena, use ``10`` com ``paginas=1``.",
     )
     comarca: UmNome = Field(default=None, description="Nome como no formulário, como ``Uberlândia``.")
     orgao_julgador: UmNome = Field(
@@ -202,9 +210,7 @@ class OutputCJPGTJMG(OutputCJPGBase, OutputDataPublicacaoMixin):
 class InputBaixarSentencasTJMG(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJMGScraper.baixar_sentencas`."""
 
-    cjpg: pd.DataFrame
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+    cjpg: TabelaDeEntrada
 
 
 class OutputBaixarSentencasTJMG(OutputCJPGTJMG):

@@ -16,10 +16,11 @@ import re
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, TypeVar
 
-import pandas as pd
 from tqdm import tqdm
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.texto import normalizar_texto, para_ascii
@@ -27,6 +28,7 @@ from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaIne
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
 from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
+from ...schemas.cjsg import Instancia
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -34,6 +36,7 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     resolve_total_pages,
 )
+from .classes import com_classe_e_assunto
 from .processo import mensagem_do_esaj
 from .schemas import TipoDecisao
 
@@ -263,14 +266,19 @@ def cjsg_n_itens(pagina: str | bytes | HtmlElement) -> int | None:
     return len(css_select(doc, SELETOR_LINHAS_CJSG))
 
 
+def chave_da_decisao(cd_acordao: str, cd_foro: str | None) -> str:
+    """O ``cd_acordao`` da decisão do tribunal; na da turma recursal, com o foro, que no TJSP numera à parte."""
+    return cd_acordao if _instancia(cd_foro) != "turma_recursal" else f"{cd_acordao}_{cd_foro}"
+
+
 def cjsg_chaves(pagina: str | bytes | HtmlElement) -> list[str]:
-    """``cdacordao`` de cada linha de uma página do cjsg, para conferir a repetição de páginas.
+    """A chave da decisão de cada linha de uma página do cjsg, para conferir a repetição de páginas.
 
     A linha traz o link da ementa duas vezes; vale o primeiro.
     """
     linhas = css_select(parse_html(pagina), SELETOR_LINHAS_CJSG)
     links = (css_first(linha, "a.downloadEmenta[cdacordao]") for linha in linhas)
-    return [str(link.get("cdacordao")) for link in links if link is not None]
+    return [chave_da_decisao(str(link.get("cdacordao")), link.get("cdforo")) for link in links if link is not None]
 
 
 @functools.cache
@@ -282,6 +290,25 @@ def _normalize_key(label: str) -> str:
     key = key.replace("_de_", "_").replace("_do_", "_")
     key = re.sub(r"_+", "_", key).strip("_")
     return _TYPO_FIXES.get(key, key)
+
+
+def _instancia(cd_foro: str | None) -> Instancia | None:
+    """De quem é a decisão, pelo ``cdforo`` do link dela: ``0`` é o tribunal, e outro código, o foro da turma recursal.
+
+    Em 26/12/2026, com uma origem por vez no TJSP, TJAC, TJAL e TJMS, as 160 linhas da ``T`` tinham ``0``, e as 130 da
+    ``R``, ``9000`` ou ``9061``; no TJSP, também as de 2010 (``T``) e as de 2012 (``R``: ``9001`` e ``9006``).
+    """
+    if not cd_foro:
+        return None
+    return "segundo_grau" if cd_foro == "0" else "turma_recursal"
+
+
+def com_instancia(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela com ``instancia`` também nas páginas que a pasta de ``retomada`` da 0.7.0 guardou sem ela."""
+    if "cd_foro" not in tabela or ("instancia" in tabela and tabela["instancia"].notna().all()):
+        return tabela
+    foros = tabela["cd_foro"].astype(object).where(tabela["cd_foro"].notna(), None)
+    return tabela.assign(instancia=pd.Series([_instancia(foro) for foro in foros], index=tabela.index, dtype=object))
 
 
 def _extract_process_metadata(details_table: HtmlElement, data: dict) -> None:
@@ -333,28 +360,6 @@ def _extract_detail(detail_row: HtmlElement, data: dict) -> None:
         data[key] = value
 
 
-_BARRA = " / "
-
-
-def _com_classe_e_assunto(data: dict) -> dict:
-    """A linha com ``classe`` e ``assunto`` logo depois de ``classe_assunto``, separados na barra se ela é uma só.
-
-    A classe e o assunto podem ter barra ("Apelação / Remessa Necessária"): com duas
-    ou mais, não há como saber onde a classe termina, e os dois ficam vazios. A
-    classe de rótulo próprio ("Classe:") não muda.
-    """
-    if data.get("classe_assunto") is None:
-        return data
-    partes = data["classe_assunto"].split(_BARRA)
-    separados = dict(zip(("classe", "assunto"), partes if len(partes) == 2 else (None, None), strict=True))
-    linha: dict = {}
-    for chave, valor in data.items():
-        linha[chave] = valor
-        if chave == "classe_assunto":
-            linha.update({k: v for k, v in separados.items() if k not in data})
-    return linha
-
-
 def _parse_result_row(result_row: HtmlElement) -> dict | None:
     cells = [c for c in result_row if c.tag == "td"]
     if len(cells) < 2:
@@ -373,14 +378,14 @@ def _parse_result_row(result_row: HtmlElement) -> dict | None:
     for detail_row in details_table.iter("tr"):
         if "ementaClass2" in (detail_row.get("class") or ""):
             _extract_detail(detail_row, data)
-    return _com_classe_e_assunto(data)
+    return data
 
 
 # Colunas da busca sem resultado, as mesmas que a página com resultados traz
 # nos tribunais do eSAJ. Com resultados, as colunas saem dos rótulos do HTML.
 _COLUNAS_CJSG = [
     "processo", "cd_acordao", "cd_foro", "classe_assunto", "classe", "assunto", "relator", "comarca",
-    "orgao_julgador", "data_julgamento", "data_publicacao", "tipo_decisao", "ementa",
+    "orgao_julgador", "data_julgamento", "data_publicacao", "instancia", "tipo_decisao", "ementa",
 ]
 
 
@@ -394,21 +399,42 @@ _COLUNAS_CJSG = [
 DATA_AUSENTE = date(1899, 12, 30)
 
 
-def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
-    if not processes:
-        return pd.DataFrame(columns=_COLUNAS_CJSG)
-    colunas_de_data = ["data_julgamento", "data_publicacao"]
-    dataframe = coerce_br_date_columns(
-        esvaziar_data_ausente(pd.DataFrame(processes), colunas_de_data, DATA_AUSENTE), colunas_de_data
+def tabela_de_decisoes(
+    linhas: list[dict], sem_linhas: list[str], colunas_de_data: list[str], colunas: list[str] | None = None
+) -> pd.DataFrame:
+    """A tabela do cjsg ou do cjpg, com as datas em ``date`` e a :data:`DATA_AUSENTE` vazia.
+
+    As ``colunas`` são as das linhas, na ordem em que aparecem, se não vierem; sem nenhuma linha, as ``sem_linhas``.
+    """
+    if not linhas:
+        return pd.DataFrame(columns=sem_linhas)
+    return coerce_br_date_columns(
+        esvaziar_data_ausente(pd.DataFrame(linhas, columns=colunas), colunas_de_data, DATA_AUSENTE), colunas_de_data
     )
-    if "ementa" not in dataframe.columns:
-        return dataframe
-    columns = [column for column in dataframe.columns if column != "ementa"]
-    return dataframe[[*columns, "ementa"]]
+
+
+def _colunas_da_pagina(linhas: list[dict]) -> list[str]:
+    """As colunas que as linhas de uma página trazem, na ordem em que aparecem, com ``ementa`` no fim."""
+    colunas = dict.fromkeys(coluna for linha in linhas for coluna in linha)
+    return sorted(colunas, key=lambda coluna: coluna == "ementa")
+
+
+def _tabela_das_paginas(paginas: list[list[dict]]) -> pd.DataFrame:
+    """A tabela das linhas de todas as ``paginas``, montada uma vez; com :data:`_COLUNAS_CJSG` sem nenhuma linha."""
+    linhas = [linha for pagina in paginas for linha in pagina]
+    colunas = list(dict.fromkeys(coluna for pagina in paginas for coluna in _colunas_da_pagina(pagina)))
+    return com_classe_e_assunto(
+        tabela_de_decisoes(linhas, _COLUNAS_CJSG, ["data_julgamento", "data_publicacao"], colunas)
+    )
 
 
 def cjsg_parse_single_page(path: str | Path) -> pd.DataFrame:
-    return _parse_html(Path(path).read_bytes())
+    return _tabela_das_paginas([cjsg_linhas_do_arquivo(path)])
+
+
+def cjsg_linhas_do_arquivo(path: str | Path) -> list[dict]:
+    """As decisões da página gravada em ``path``, uma por dicionário."""
+    return _linhas_da_pagina(Path(path).read_bytes())
 
 
 def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
@@ -418,8 +444,7 @@ def cjsg_ler_paginas(paginas: list[str]) -> pd.DataFrame:
     :meth:`~juscraper.courts._esaj.base.EsajSearchScraper.cjsg_parse` da
     página salva em disco, que é o texto em latin1.
     """
-    tabelas = [_parse_html(pagina.encode("latin1")) for pagina in paginas]
-    return juntar_tabelas(tabelas, pd.DataFrame(columns=_COLUNAS_CJSG))
+    return _tabela_das_paginas([_linhas_da_pagina(pagina.encode("latin1")) for pagina in paginas])
 
 
 def _tipo_decisao(doc: HtmlElement) -> TipoDecisao | None:
@@ -428,7 +453,7 @@ def _tipo_decisao(doc: HtmlElement) -> TipoDecisao | None:
     return _TIPO_POR_ABA.get(abas.pop()) if len(abas) == 1 else None
 
 
-def _parse_html(content: bytes) -> pd.DataFrame:
+def _linhas_da_pagina(content: bytes) -> list[dict]:
     doc = parse_html(content)
     tipo_decisao = _tipo_decisao(doc)
     processos: list[dict] = []
@@ -436,9 +461,10 @@ def _parse_html(content: bytes) -> pd.DataFrame:
     for result_row in css_select(doc, SELETOR_LINHAS_CJSG):
         process = _parse_result_row(result_row)
         if process is not None:
-            processos.append({**process, "tipo_decisao": tipo_decisao})
+            instancia = _instancia(process.get("cd_foro"))
+            processos.append({**process, "instancia": instancia, "tipo_decisao": tipo_decisao})
 
-    return _to_dataframe(processos)
+    return processos
 
 
 _ARVORE_COLUNAS = ["id", "nome", "id_pai", "nivel", "selecionavel", "caminho"]
@@ -515,10 +541,13 @@ def parse_arvore(html: str) -> pd.DataFrame:
     return pd.DataFrame(linhas, columns=_ARVORE_COLUNAS)
 
 
+_T = TypeVar("_T")
+
+
 def ler_diretorio(
     diretorio: Path,
-    ler_pagina: Callable[[Path], pd.DataFrame],
-    colunas: list[str],
+    ler_pagina: Callable[[Path], _T],
+    montar: Callable[[list[_T]], pd.DataFrame],
     *,
     endpoint: str,
 ) -> pd.DataFrame:
@@ -535,11 +564,12 @@ def ler_diretorio(
         ler_pagina: Parser de um arquivo; o erro que vira linha na matriz de falhas
             (:func:`~juscraper.core.failures.falha_vira_linha`)
             perde só aquele arquivo, e o resto propaga.
-        colunas: Colunas da tabela sem linhas do endpoint.
+        montar: Faz a tabela com o que ``ler_pagina`` leu de cada arquivo; da lista
+            vazia, a tabela sem linhas do endpoint.
         endpoint: Nome do método na mensagem do erro (``"cjsg"``, ``"cjpg"``).
 
     Returns:
-        As páginas lidas, juntas; sem linhas, com ``colunas``, quando o
+        As páginas lidas, juntas; a tabela sem linhas quando o
             diretório não tem HTML.
 
     Raises:
@@ -564,7 +594,7 @@ def ler_diretorio(
             falhas.append((arquivo, e))
     for arquivo_falho, erro_falho in falhas:
         logger.error("Erro ao processar %s: %s", arquivo_falho, erro_falho)
-    resultado = juntar_tabelas(resultados, pd.DataFrame(columns=colunas))
+    resultado = montar(resultados)
     if not falhas:
         return resultado
     # O caminho relativo, e não só o nome: o auto-chunk grava uma pasta por
@@ -606,10 +636,18 @@ def ler_arquivo_ou_diretorio(
             diretório acessível.
     """
     return ler_arquivo_ou_pasta(
-        path, ler_pagina, lambda pasta: ler_diretorio(pasta, ler_pagina, colunas, endpoint=endpoint),
+        path,
+        ler_pagina,
+        lambda pasta: ler_diretorio(
+            pasta, ler_pagina, lambda lidas: juntar_tabelas(lidas, pd.DataFrame(columns=colunas)), endpoint=endpoint
+        ),
     )
 
 
 def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
     """Lê os HTMLs baixados pelo ``cjsg``; ver :func:`ler_diretorio`."""
-    return ler_arquivo_ou_diretorio(path, cjsg_parse_single_page, _COLUNAS_CJSG, endpoint="cjsg")
+    return ler_arquivo_ou_pasta(
+        path,
+        cjsg_parse_single_page,
+        lambda pasta: ler_diretorio(pasta, cjsg_linhas_do_arquivo, _tabela_das_paginas, endpoint="cjsg"),
+    )

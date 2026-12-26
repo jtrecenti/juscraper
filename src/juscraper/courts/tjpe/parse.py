@@ -4,9 +4,8 @@ from __future__ import annotations
 import html
 from datetime import date
 
-import pandas as pd
-
 from juscraper.common.datas import ler_data_e_hora_iso, ler_data_iso
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import clean_document_text
 from juscraper.core.exceptions import PaginaInesperadaError
 

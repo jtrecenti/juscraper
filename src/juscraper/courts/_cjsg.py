@@ -1,11 +1,12 @@
 """Busca de jurisprudência dos tribunais com download por páginas e retomada."""
 
-from collections.abc import Callable
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
 from typing import Any, ClassVar, Generic, NoReturn, TypeVar
 
-import numpy as np
-import pandas as pd
-
+from juscraper.common.sob_demanda import np, pd
+from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import HTTPScraper
 from juscraper.schemas import SearchBase
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
@@ -31,6 +32,51 @@ def sem_cposg(self: HTTPScraper, id_cnj: str | list[str]) -> NoReturn:
         NotImplementedError: Sempre, pois este raspador não oferece a consulta.
     """
     raise NotImplementedError(f"Consulta de processos de 2º grau não implementada para {self.tribunal_name}.")
+
+
+class ConstrutorMixin(HTTPScraper):
+    """Construtor do raspador que só acrescenta a sigla, declarada em ``TRIBUNAL_NAME``."""
+
+    TRIBUNAL_NAME: str
+
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes por campo dos perfis HTTP do raspador, os de
+                ``perfis_http`` (ver :class:`~juscraper.core.http.RequestPolicy`),
+                por exemplo ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
+        super().__init__(self.TRIBUNAL_NAME, sleep_time=sleep_time, politica=politica)
+
+
+class ConstrutorComPastaMixin(PastaDeDownloadMixin, HTTPScraper):
+    """O construtor de :class:`ConstrutorMixin`, com a pasta dos inteiros teores."""
+
+    TRIBUNAL_NAME: str
+
+    def __init__(
+        self,
+        *,
+        sleep_time: float = 1.0,
+        download_path: str | None = None,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
+        """Cria o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira e entre dois inteiros teores. Default 1.
+            download_path: Pasta de ``baixar_acordaos``. ``None`` usa um
+                diretório temporário.
+            politica: Ajustes por campo dos perfis HTTP do raspador, os de
+                ``perfis_http`` (ver :class:`~juscraper.core.http.RequestPolicy`),
+                por exemplo ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
+        """
+        super().__init__(self.TRIBUNAL_NAME, sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
 
 
 class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
@@ -90,10 +136,16 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             opcoes=self._opcoes_da_pasta,
         )
 
-    def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
-        return self._cjsg_download(
-            inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
+    def _com_pedidos(
+        self, baixar: Callable[..., list], *args: Any, **kwargs: Any
+    ) -> Callable[[Retomada | None], list]:
+        """``baixar`` com ``args``, ``kwargs``, o pedido HTTP e a pausa do raspador; falta só a ``retomada``."""
+        return lambda retomada: baixar(
+            *args, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada, **kwargs
         )
+
+    def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
+        return self._com_pedidos(self._cjsg_download, inp)(retomada)
 
 
 class CjsgScraper(CjsgDownloadScraper[_Entrada]):

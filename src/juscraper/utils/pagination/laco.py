@@ -8,9 +8,8 @@ desconhecido (ComunicaCNJ, TJPA, TJPE, e o Falcão, que entrega 200 e conta até
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Iterable, Iterator
-from contextlib import closing
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Generic, TypeVar
 
@@ -19,18 +18,17 @@ from tqdm import tqdm
 from ...common.avisos import avisar
 from ...common.selecao import Paginas, maior_pagina, menor_pagina, paginas_no_intervalo
 from ...core.intervalo import IntervaloEntrePedidos
-from .chaves import chaves_canonicas
+from .chaves import PaginaGravada
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .contagem import Contagem
 from .fim import FimDaBusca, PaginaAlemDaUltima, com_a_seguinte_conhecida, ultima_gravada
 from .parcial import levantar_coleta_parcial, mensagem_de_coleta_parcial
-from .repasse import PlanoDeRepasse, Repasse, TarefaDePagina, repasse_pendente
-from .retomada import ExtrasDaUnidade
+from .repasse import PassadasPelasPaginas, Repasse, repasse_pendente
 
 if TYPE_CHECKING:
     import pandas as pd
 
-    from .retomada import PaginaGravada, Retomada
+    from .retomada import Retomada
 
 _Pagina = TypeVar("_Pagina")
 
@@ -40,20 +38,20 @@ def _as_primeiras_paginas(teto: int) -> str:
     return "a primeira página" if teto == 1 else f"as {teto} primeiras páginas"
 
 
-def recusar_alem_do_teto(paginas: Paginas | None, teto: int, *, tribunal: str) -> None:
+def recusar_alem_do_teto(paginas: Paginas | None, teto: int | None, *, tribunal: str) -> None:
     """Levanta se alguma página pedida passa de ``teto``, a última que o portal entrega.
 
     É o significado único de "página além do teto do portal" (TJBA, TJMT,
     TJPA, TJPB, TJPE, TJRO e Falcão): erro antes de qualquer requisição, porque o portal
     responde com erro ou repete a última página. ``range`` crescente não é
-    percorrido. Com ``paginas=None``, quem baixa avisa e para no teto (ver o
+    percorrido. ``teto=None`` é o portal sem teto. Com ``paginas=None``, quem baixa avisa e para no teto (ver o
     ``teto`` de :func:`baixar_paginas_pedidas`). No portal cujo total não dá o número de páginas (TJRJ), só passa
     por aqui a página que o total diz existir, depois de lida a página 1 (``ha_mais``, nas :class:`OpcoesDoLaco`).
 
     Raises:
         ValueError: Quando a maior página pedida passa de ``teto``.
     """
-    if paginas is not None and (maior := maior_pagina(paginas)) > teto:
+    if paginas is not None and teto is not None and (maior := maior_pagina(paginas)) > teto:
         raise ValueError(
             f"{tribunal}: o portal só entrega {_as_primeiras_paginas(teto)} de uma busca, e foi pedida "
             f"a página {maior}. Restrinja a busca para alcançar os demais resultados."
@@ -72,84 +70,38 @@ def _limitar_ao_teto(paginas: Paginas | None, n_pags: int, teto: int | None, *, 
     return teto
 
 
-def _espacado(
-    buscar: Callable[[int], _Pagina], intervalo: IntervaloEntrePedidos, sleep_time: float
-) -> Callable[[int], _Pagina]:
-    def pedir(pagina: int) -> _Pagina:
-        with intervalo.pedido(sleep_time):
-            return buscar(pagina)
+def _na_pasta(
+    retomada: Retomada | None, paginas: Paginas | None, teto: int | None, repassadas: int,
+    refazer: Callable[[Retomada, int], bool] | None,
+) -> tuple[dict[int, PaginaGravada], int | None]:
+    """As páginas gravadas e, se nenhuma das pedidas falta pelos totais gravados, quantas páginas a busca entrega.
 
-    return pedir
-
-
-def _recusar_argumentos(
-    paginas: Paginas | None, contagem: object, pagina_1: object, teto: int | None, *, tribunal: str
-) -> None:
-    if isinstance(contagem, Contagem) and pagina_1 is None:
-        raise TypeError("baixar_paginas_pedidas: a Contagem já lida exige 'pagina_1', a página em que foi lida.")
-    if teto is not None:
-        recusar_alem_do_teto(paginas, teto, tribunal=tribunal)
-
-
-def _ler_contagem(contagem: Contagem | Callable[[_Pagina], Contagem], first: _Pagina) -> Contagem:
-    return contagem if isinstance(contagem, Contagem) else contagem(first)
-
-
-def _nova_conferencia(tribunal: str, lida: Contagem, n_pags: int, itens: str) -> ConferenciaDePaginas:
-    return ConferenciaDePaginas(
-        tribunal,
-        n_pags=n_pags,
-        n_resultados=lida.n_resultados,
-        itens=itens,
-        resultados_por_pagina=lida.resultados_por_pagina,
-    )
-
-
-@dataclass(frozen=True)
-class _Previstas:
-    """O que a pasta prevê da busca pelos totais gravados: ``n_pags`` (no teto) e as páginas pedidas nele."""
-
-    totais: tuple[int, int | None]
-    n_pags: int
-    paginas: list[int]
-
-
-def _previstas(
-    retomada: Retomada, paginas: Paginas | None, teto: int | None, *, avisar_fora: bool = True
-) -> _Previstas | None:
-    if (totais := retomada.totais) is None:
-        return None
-    n_pags = totais[0] if teto is None else min(totais[0], teto)
-    pedidas = paginas_no_intervalo(paginas, n_pags, tribunal=retomada.tribunal, avisar=avisar_fora)
-    return _Previstas(totais, n_pags, pedidas)
-
-
-def _completa(previstas: _Previstas | None, gravadas: dict[int, PaginaGravada], repassadas: int) -> bool:
-    """Se a pasta tem as páginas previstas e, na busca inteira com ``repassadas``, as passadas extras que faltavam.
-
-    A busca cortada no teto não tem passada extra.
+    As que ``refazer`` manda pedir de novo ficam de fora, e seguem na pasta até a troca. A busca cortada no teto não
+    tem passada extra.
     """
-    if previstas is None or any(pagina not in gravadas for pagina in previstas.paginas):
-        return False
-    n_pags, total = previstas.totais
-    if not repassadas or not total or not n_pags or previstas.n_pags < n_pags:
-        return True
-    return not repasse_pendente(gravadas, n_pags, total, repassadas)
+    if retomada is None:
+        return {}, None
+    gravadas = {n: gravada for n, gravada in retomada.gravadas().items() if refazer is None or not refazer(retomada, n)}
+    if (totais := retomada.totais) is None:
+        return gravadas, None
+    n_pags, total = totais
+    no_teto = n_pags if teto is None else min(n_pags, teto)
+    if not gravadas.keys() >= set(paginas_no_intervalo(paginas, no_teto, tribunal=retomada.tribunal, avisar=False)):
+        return gravadas, None
+    repassa = repassadas and total and n_pags and paginas is None and no_teto == n_pags
+    if repassa and repasse_pendente(gravadas, n_pags, total or 0, repassadas):
+        return gravadas, None
+    return gravadas, no_teto
 
 
-def _passadas_extras(
-    repasse: Repasse | None, paginas: Paginas | None, itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
-) -> int:
-    """As passadas extras que valem: só na busca inteira, e com os itens da página para contar os distintos."""
-    return repasse.passadas if repasse is not None and paginas is None and itens_da_pagina is not None else 0
-
-
-def _que_valem(retomada: Retomada, refazer: Callable[[Retomada, int], bool] | None) -> dict[int, PaginaGravada]:
-    """As páginas gravadas, menos as que ``refazer`` manda pedir de novo, que seguem na pasta até a troca."""
-    gravadas = retomada.gravadas()
-    if refazer is None:
-        return gravadas
-    return {numero: gravada for numero, gravada in gravadas.items() if not refazer(retomada, numero)}
+def _antes_de_abrir(
+    opcoes: OpcoesDoLaco[_Pagina], paginas: Paginas | None, repassadas: int
+) -> tuple[dict[int, PaginaGravada], int | None]:
+    """:func:`_na_pasta`, depois de recusar a página além do teto; com ``ha_mais``, as duas esperam a página 1."""
+    if opcoes.ha_mais is not None:
+        return ({} if opcoes.retomada is None else opcoes.retomada.gravadas()), None
+    recusar_alem_do_teto(paginas, opcoes.teto, tribunal=opcoes.tribunal)
+    return _na_pasta(opcoes.retomada, paginas, opcoes.teto, repassadas, opcoes.refazer)
 
 
 def coleta_completa(
@@ -167,10 +119,7 @@ def coleta_completa(
     a busca inteira (``paginas=None``) só está completa depois das passadas de :func:`baixar_paginas_pedidas`
     (``repasse``). ``refazer`` é o das :class:`OpcoesDoLaco`: a página que ele manda refazer conta como falta.
     """
-    if retomada is None:
-        return False
-    previstas = _previstas(retomada, paginas, teto, avisar_fora=False)
-    return _completa(previstas, _que_valem(retomada, refazer), repassadas if paginas is None else 0)
+    return _na_pasta(retomada, paginas, teto, repassadas, refazer)[1] is not None
 
 
 def coleta_completa_ate_o_fim(retomada: Retomada | None, paginas: Paginas | None, teto: int) -> bool:
@@ -190,17 +139,10 @@ def coleta_completa_ate_o_fim(retomada: Retomada | None, paginas: Paginas | None
     return all(pagina in gravadas for pagina in pedidas)
 
 
-def _avisar_da_completa(retomada: Retomada, lida: Contagem) -> None:
-    texto = retomada.mudanca_de_total(lida.n_pags, lida.n_resultados)
-    if texto is not None:
-        avisar(
-            f"{texto} A coleta em {retomada.pasta} está completa e fica como a sessão que a concluiu; "
-            "para a busca de agora, use outra pasta."
-        )
-
-
-def _observar(retomada: Retomada, lida: Contagem) -> bool:
-    """Registra os totais lidos na pasta; se mudaram, descarta as páginas gravadas com ``UserWarning`` e diz que sim."""
+def _observar(
+    retomada: Retomada, lida: Contagem, gravadas: dict[int, PaginaGravada]
+) -> dict[int, PaginaGravada]:
+    """Registra os totais lidos na pasta e devolve as ``gravadas``; se mudaram, descarta-as com ``UserWarning``."""
     texto = retomada.mudanca_de_total(lida.n_pags, lida.n_resultados)
     _, n_unidades = retomada.atualizar_total(lida.n_resultados, n_pags=lida.n_pags)
     if texto is not None and n_unidades:
@@ -208,70 +150,16 @@ def _observar(retomada: Retomada, lida: Contagem) -> bool:
             f"{texto} As {n_unidades} página(s) gravadas em {retomada.pasta} saem do resultado, "
             "e a busca é baixada de novo desde a primeira página pedida."
         )
-    return bool(n_unidades)
+    return {} if n_unidades else gravadas
 
 
-def _pedir_com_retomada(
-    pedir: Callable[[int], _Pagina],
-    pagina: int,
-    retomada: Retomada | None,
-    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
-) -> _Pagina:
-    try:
-        return pedir(pagina)
-    except PaginaAlemDaUltima:
-        raise
-    except Exception as exc:
-        if retomada is not None:
-            retomada.levantar_parcial(exc, lambda: ler_parcial([]))
-        raise
-
-
-def _registrar_gravadas(
-    conferencia: ConferenciaDePaginas, validas: list[int], gravadas: dict[int, PaginaGravada]
-) -> None:
-    for pagina in validas:
-        if pagina in gravadas:
-            conferencia.registrar(pagina, gravadas[pagina].chaves)
-
-
-def _preparar_intervalo(intervalo: IntervaloEntrePedidos | None, pagina_1: object) -> IntervaloEntrePedidos:
-    if intervalo is not None:
-        return intervalo
-    novo = IntervaloEntrePedidos()
-    if pagina_1 is not None:
-        novo.marcar_pedido()
-    return novo
-
-
-def _paginas_validas(
-    paginas: Paginas | None,
-    n_pags: int,
-    previstas: _Previstas | None,
-    *,
-    tribunal: str,
-    retomada: Retomada | None,
-) -> list[int]:
-    if previstas is not None and previstas.n_pags == n_pags:
-        validas = previstas.paginas
-    else:
-        validas = paginas_no_intervalo(paginas, n_pags, tribunal=tribunal)
-    if retomada is not None:
-        retomada.ordenar(validas)
-    return validas
-
-
-def _conferir_pagina_1_fora_das_pedidas(
-    conferencia: ConferenciaDePaginas,
-    pagina_1: _Pagina | None,
-    validas: list[int],
-    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None,
-    retomada: Retomada | None,
-) -> None:
-    if pagina_1 is None or 1 in validas or itens_da_pagina is None:
-        return
-    lidos = itens_da_pagina(pagina_1)
-    conferencia.conferir_itens(1, chaves_canonicas(lidos) if retomada is not None else lidos)
+def _avisar_da_completa(retomada: Retomada, lida: Contagem) -> None:
+    texto = retomada.mudanca_de_total(lida.n_pags, lida.n_resultados)
+    if texto is not None:
+        avisar(
+            f"{texto} A coleta em {retomada.pasta} está completa e fica como a sessão que a concluiu; "
+            "para a busca de agora, use outra pasta."
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -318,6 +206,15 @@ class OpcoesDoLaco(Generic[_Pagina]):
     refazer: Callable[[Retomada, int], bool] | None = None
     ha_mais: Callable[[_Pagina], bool] | None = None
 
+    def __post_init__(self) -> None:
+        """Recusa o ``ha_mais`` sem as opções de que ele depende, ou com as que não valem com ele."""
+        if self.ha_mais is None:
+            return
+        if self.teto is None or self.pagina_1 is None or self.itens_da_pagina is None:
+            raise TypeError("baixar_paginas_pedidas: 'ha_mais' exige 'teto', 'pagina_1' e 'itens_da_pagina'.")
+        if self.repasse is not None or self.refazer is not None:
+            raise TypeError("baixar_paginas_pedidas: 'ha_mais' não vale com 'repasse' nem com 'refazer'.")
+
 
 def baixar_paginas_pedidas(
     paginas: Paginas | None,
@@ -339,88 +236,120 @@ def baixar_paginas_pedidas(
     ``lista`` lê a lista mutável dos itens de uma página. Na pasta, as páginas da passada ``k`` ficam numeradas
     depois das da anterior (``k * n_pags + pagina``); a retomada continua da passada em curso.
     """
-    tribunal, ler_parcial, teto, pagina_1 = opcoes.tribunal, opcoes.ler_parcial, opcoes.teto, opcoes.pagina_1
-    itens_da_pagina, retomada, repasse = opcoes.itens_da_pagina, opcoes.retomada, opcoes.repasse
-    if opcoes.ha_mais is not None:
-        return _baixar_ate_o_fim(paginas, buscar, contagem, opcoes)
-    _recusar_argumentos(paginas, contagem, pagina_1, teto, tribunal=tribunal)
-    pedir = _espacado(buscar, _preparar_intervalo(opcoes.intervalo, pagina_1), opcoes.sleep_time)
-
-    gravadas: dict[int, PaginaGravada] = {} if retomada is None else _que_valem(retomada, opcoes.refazer)
-    previstas = None if retomada is None else _previstas(retomada, paginas, teto)
-    repassadas = _passadas_extras(repasse, paginas, itens_da_pagina)
-    completa = _completa(previstas, gravadas, repassadas)
-    if completa and pagina_1 is None:
+    pagina_1, retomada, teto = opcoes.pagina_1, opcoes.retomada, opcoes.teto
+    if isinstance(contagem, Contagem) and pagina_1 is None:
+        raise TypeError("baixar_paginas_pedidas: a Contagem já lida exige 'pagina_1', a página em que foi lida.")
+    repasse = opcoes.repasse if paginas is None and opcoes.itens_da_pagina is not None else None
+    gravadas, completa = _antes_de_abrir(opcoes, paginas, repasse.passadas if repasse else 0)
+    if retomada is not None and completa is not None:
+        paginas_no_intervalo(paginas, completa, tribunal=opcoes.tribunal)  # avisa das pedidas fora do intervalo
+        if pagina_1 is not None:
+            _avisar_da_completa(retomada, _ler_contagem(contagem, pagina_1))
         return []
 
-    inicial = 1 if pagina_1 is not None else menor_pagina(paginas)
-    first = pagina_1 if pagina_1 is not None else _pedir_com_retomada(pedir, inicial, retomada, ler_parcial)
-    lida = _ler_contagem(contagem, first)
-    if completa and retomada is not None:
-        _avisar_da_completa(retomada, lida)
-        return []
-
-    if retomada is not None and _observar(retomada, lida):
-        gravadas = {}
-
-    n_pags = _limitar_ao_teto(paginas, lida.n_pags, teto, tribunal=tribunal)
-    validas = _paginas_validas(paginas, n_pags, previstas, tribunal=tribunal, retomada=retomada)
-    itens = opcoes.itens
-    conferencia = _nova_conferencia(tribunal, lida, n_pags, itens)
-    _registrar_gravadas(conferencia, validas, gravadas)
-    _conferir_pagina_1_fora_das_pedidas(conferencia, pagina_1, validas, itens_da_pagina, retomada)
-    plano = _plano_do_repasse(
-        repasse if repassadas else None, validas, lida, n_pags, lambda: _nova_conferencia(tribunal, lida, n_pags, itens)
-    )
-    laco = _Laco(validas, inicial, first, pedir, conferencia, itens_da_pagina, tribunal, plano)
-    return _executar(laco, gravadas, opcoes)
+    intervalo = opcoes.intervalo or IntervaloEntrePedidos.depois_de(pagina_1)
+    laco = _Laco(opcoes, paginas, partial(intervalo.pedir, opcoes.sleep_time, buscar), repasse)
+    try:
+        laco.baixar(contagem, gravadas)
+    except PaginaAlemDaUltima as exc:
+        raise TypeError("baixar_paginas_pedidas: 'PaginaAlemDaUltima' só vale com 'ha_mais'.") from exc
+    except Exception as exc:
+        laco.levantar_parcial(exc)
+        raise
+    if laco.fim is not None:  # só pelo aviso das páginas de fora: a última só é conhecida depois de lida
+        paginas_no_intervalo(paginas, laco.fim.ultima or teto or 0, tribunal=opcoes.tribunal)
+    return laco.baixadas
 
 
-def _baixar_ate_o_fim(
-    paginas: Paginas | None,
-    buscar: Callable[[int], _Pagina],
-    contagem: Contagem | Callable[[_Pagina], Contagem],
-    opcoes: OpcoesDoLaco[_Pagina],
-) -> list[_Pagina]:
-    """O laço de :func:`baixar_paginas_pedidas` com ``ha_mais``: o total é o mínimo de páginas, e elas dizem o fim."""
-    tribunal, retomada, teto, first = opcoes.tribunal, opcoes.retomada, opcoes.teto, opcoes.pagina_1
-    if opcoes.ha_mais is None or teto is None or first is None or opcoes.itens_da_pagina is None:
-        raise TypeError("baixar_paginas_pedidas: 'ha_mais' exige 'teto', 'pagina_1' e 'itens_da_pagina'.")
-    if opcoes.repasse is not None or opcoes.refazer is not None:
-        raise TypeError("baixar_paginas_pedidas: 'ha_mais' não vale com 'repasse' nem com 'refazer'.")
-    lida = _ler_contagem(contagem, first)
-    existentes = paginas_no_intervalo(paginas, lida.n_pags, tribunal=tribunal, avisar=False)
-    if paginas is not None and existentes:
-        recusar_alem_do_teto(Paginas(tuple(existentes)), teto, tribunal=tribunal)
-    n_pags = _limitar_ao_teto(paginas, lida.n_pags, teto, tribunal=tribunal)
-    gravadas: dict[int, PaginaGravada] = {}
-    if retomada is not None and not _observar(retomada, lida):
-        gravadas = com_a_seguinte_conhecida(retomada.gravadas(), lida.n_pags)
-    fim = FimDaBusca(opcoes.ha_mais, ultima_gravada(gravadas))
-    fim.ler(1, first)
-    validas = paginas_no_intervalo(paginas, fim.ultima or teto, tribunal=tribunal, avisar=False)
-    if retomada is not None:
-        retomada.ordenar(validas)
-    conferencia = _nova_conferencia(tribunal, lida, n_pags, opcoes.itens)
-    _registrar_gravadas(conferencia, validas, gravadas)
-    _conferir_pagina_1_fora_das_pedidas(conferencia, first, validas, opcoes.itens_da_pagina, retomada)
-    pedir = _espacado(buscar, _preparar_intervalo(opcoes.intervalo, first), opcoes.sleep_time)
-    laco = _Laco(validas, 1, first, pedir, conferencia, opcoes.itens_da_pagina, tribunal, fim=fim)
-    resultados = _executar(laco, gravadas, opcoes)
-    # Só pelo aviso das páginas de fora: a última só é conhecida depois de lida.
-    paginas_no_intervalo(paginas, fim.ultima or teto, tribunal=tribunal)
-    return resultados
+def _ler_contagem(contagem: Contagem | Callable[[_Pagina], Contagem], aberta: _Pagina) -> Contagem:
+    return contagem if isinstance(contagem, Contagem) else contagem(aberta)
 
 
-def _executar(
-    laco: _Laco[_Pagina], gravadas: dict[int, PaginaGravada], opcoes: OpcoesDoLaco[_Pagina]
-) -> list[_Pagina]:
-    """Percorre o ``laco`` na memória ou, com ``retomada``, na pasta, e aí devolve a lista vazia."""
-    if opcoes.retomada is None:
-        msg = opcoes.mensagem_parcial or partial(mensagem_de_coleta_parcial, laco.tribunal)
-        return _executar_em_memoria(laco, _Parcial(msg, opcoes.ler_parcial, laco.inicial, laco.first))
-    _executar_na_retomada(laco, gravadas, opcoes.retomada, opcoes.ler_parcial)
-    return []
+@dataclass
+class _Laco(Generic[_Pagina]):
+    """Uma chamada de :func:`baixar_paginas_pedidas`: as páginas que faltam, na ordem do pedido, e as baixadas."""
+
+    opcoes: OpcoesDoLaco[_Pagina]
+    paginas: Paginas | None
+    pedir: Callable[[int], _Pagina]
+    repasse: Repasse | None
+    faltam: list[int] = field(default_factory=list)
+    baixadas: list[_Pagina] = field(default_factory=list)
+    passadas: PassadasPelasPaginas[_Pagina] | None = None
+    fim: FimDaBusca[_Pagina] | None = None
+
+    def baixar(
+        self, contagem: Contagem | Callable[[_Pagina], Contagem], gravadas: dict[int, PaginaGravada]
+    ) -> None:
+        """Abre a busca, lê os totais e baixa o que falta, a começar pela página que a abriu."""
+        opcoes, retomada = self.opcoes, self.opcoes.retomada
+        inicial, aberta = 1, opcoes.pagina_1
+        if aberta is None:
+            inicial = menor_pagina(self.paginas)
+            aberta = self.pedir(inicial)
+        lida = _ler_contagem(contagem, aberta)
+        if opcoes.ha_mais is not None:
+            self._recusar_as_garantidas_alem_do_teto(lida)
+        n_pags = _limitar_ao_teto(self.paginas, lida.n_pags, opcoes.teto, tribunal=opcoes.tribunal)
+        # Com ``ha_mais``, as páginas de fora só se conhecem no fim, e o aviso delas sai lá.
+        validas = paginas_no_intervalo(self.paginas, n_pags, tribunal=opcoes.tribunal, avisar=opcoes.ha_mais is None)
+        if retomada is not None:
+            gravadas = _observar(retomada, lida, gravadas)
+        if opcoes.ha_mais is not None:
+            gravadas = com_a_seguinte_conhecida(gravadas, lida.n_pags)
+            self.fim = FimDaBusca(opcoes.ha_mais, ultima_gravada(gravadas))
+            validas = self._validas_ate_o_fim(self.fim, aberta)
+        if retomada is not None:
+            retomada.ordenar(validas)
+        self.passadas = PassadasPelasPaginas(
+            pedir=self.pedir,
+            conferencia=ConferenciaDePaginas(
+                opcoes.tribunal, n_pags, lida.n_resultados, opcoes.itens, lida.resultados_por_pagina
+            ),
+            itens_da_pagina=opcoes.itens_da_pagina,
+            ler=opcoes.ler_parcial,
+            baixadas=self.baixadas,
+            retomada=retomada,
+            gravadas=gravadas,
+            # O repasse só vale na busca inteira, sem corte no teto, e com o total que o portal informa.
+            repasse=self.repasse if lida.n_resultados and n_pags == lida.n_pags else None,
+            fim=self.fim,
+        )
+        if inicial not in validas and opcoes.pagina_1 is not None:
+            self.passadas.conferir(1, aberta)
+        self.faltam = sorted((p for p in validas if p not in gravadas), key=lambda pagina: pagina != inicial)
+        try:
+            self.passadas.baixar(self.faltam, {inicial: aberta})
+        finally:
+            if self.baixadas and inicial in validas:  # a que abriu a busca foi conferida antes, e volta ao lugar dela
+                antes = self.passadas.feitas.intersection(validas[:validas.index(inicial)])
+                self.baixadas.insert(len(antes), self.baixadas.pop(0))
+
+    def _recusar_as_garantidas_alem_do_teto(self, lida: Contagem) -> None:
+        """Com ``ha_mais``, só é recusada a página além do ``teto`` que o total diz existir."""
+        tribunal = self.opcoes.tribunal
+        garantidas = paginas_no_intervalo(self.paginas, lida.n_pags, tribunal=tribunal, avisar=False)
+        if self.paginas is not None and garantidas:
+            recusar_alem_do_teto(Paginas(tuple(garantidas)), self.opcoes.teto, tribunal=tribunal)
+
+    def _validas_ate_o_fim(self, fim: FimDaBusca[_Pagina], aberta: _Pagina) -> list[int]:
+        """As páginas pedidas até a última, se a página 1 ou a pasta a dizem, ou até o ``teto``."""
+        fim.ler(1, aberta)
+        limite = fim.ultima or self.opcoes.teto or 0
+        return paginas_no_intervalo(self.paginas, limite, tribunal=self.opcoes.tribunal, avisar=False)
+
+    def levantar_parcial(self, exc: Exception) -> None:
+        """O ``ColetaParcialError`` da falha ``exc``, com o que está na pasta ou as páginas baixadas antes dela."""
+        opcoes = self.opcoes
+        if opcoes.retomada is not None:
+            opcoes.retomada.levantar_parcial(exc, lambda: opcoes.ler_parcial([]))
+        if self.passadas is None:
+            return
+        n, fim, feitas = len(self.baixadas), self.fim, self.passadas.feitas
+        faltando = [p for p in self.faltam if p not in feitas and (fim is None or not fim.passou(p))]
+        mensagem = opcoes.mensagem_parcial or partial(mensagem_de_coleta_parcial, opcoes.tribunal)
+        texto = partial(mensagem, faltando, n, exc) if faltando else partial(self.passadas.mensagem_da_falha, n, exc)
+        levantar_coleta_parcial(opcoes.ler_parcial, self.baixadas, exc, texto)
 
 
 def paginas_restantes(
@@ -437,160 +366,3 @@ def paginas_restantes(
     restantes = (pagina for pagina in validas if pagina != inicial)
     with tqdm(restantes, desc=descricao, total=len(validas), initial=feitas, disable=descricao is None) as barra:
         yield from barra
-
-
-@dataclass(frozen=True)
-class _Laco(Generic[_Pagina]):
-    """O que o laço de :func:`baixar_paginas_pedidas` percorre: as páginas válidas e como pedir e conferir cada uma."""
-
-    validas: list[int]
-    inicial: int
-    first: _Pagina
-    pedir: Callable[[int], _Pagina]
-    conferencia: ConferenciaDePaginas
-    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
-    tribunal: str
-    plano: PlanoDeRepasse | None = None
-    fim: FimDaBusca[_Pagina] | None = None
-
-
-def _executar_em_memoria(laco: _Laco[_Pagina], parcial: _Parcial[_Pagina]) -> list[_Pagina]:
-    validas, inicial, itens_da_pagina, plano = laco.validas, laco.inicial, laco.itens_da_pagina, laco.plano
-    if inicial in validas and itens_da_pagina is not None:
-        laco.conferencia.conferir_itens(inicial, itens_da_pagina(laco.first))
-    resultados: list[_Pagina] = []
-    with closing(_tarefas(laco, validas, {})) as tarefas:
-        for posicao, tarefa in enumerate(tarefas):
-            try:
-                conteudo = _pagina_em_memoria(laco, tarefa)
-            except PaginaAlemDaUltima:
-                _parar_antes_de(laco, tarefa.pagina)
-                continue
-            except Exception as exc:
-                parcial.levantar(resultados, validas[posicao:] if tarefa.passada == 0 else [], exc, plano)
-                raise
-            if laco.fim is not None:
-                laco.fim.ler(tarefa.pagina, conteudo)
-            resultados.append(conteudo)
-    return resultados
-
-
-def _parar_antes_de(laco: _Laco[_Pagina], pagina: int) -> None:
-    if laco.fim is None:
-        raise TypeError("baixar_paginas_pedidas: 'PaginaAlemDaUltima' só vale com 'ha_mais'.")
-    laco.fim.parar_antes_de(pagina)
-
-
-def _tarefas(
-    laco: _Laco[_Pagina], paginas: list[int], gravadas: dict[int, PaginaGravada]
-) -> Generator[TarefaDePagina, None, None]:
-    """As tarefas da primeira passada (``paginas``) e as das passadas extras.
-
-    Quem percorre fecha o gerador na saída (``closing``), e com ele as barras, também quando uma falha sobe
-    (ver ``tests/test_barras_de_progresso.py``).
-    """
-    fim, total = laco.fim, len(paginas) or None
-    percorridas: Iterable[int] = paginas
-    if fim is not None:
-        # As garantidas pelo total: o número certo só se sabe na última.
-        total = sum(pagina <= (laco.conferencia.n_pags or 0) for pagina in paginas) or None
-        percorridas = (pagina for pagina in paginas if not fim.passou(pagina))
-    with tqdm(percorridas, desc=f"Baixando páginas {laco.tribunal}", total=total, disable=len(paginas) <= 1) as barra:
-        for pagina in barra:
-            yield TarefaDePagina(pagina, 0, laco.conferencia, pagina)
-    if laco.plano is not None:
-        yield from laco.plano.tarefas(gravadas, laco.tribunal)
-
-
-def _pagina_em_memoria(laco: _Laco[_Pagina], tarefa: TarefaDePagina) -> _Pagina:
-    """Pede e confere a página (a inicial já está em ``first`` e conferida) e tira os itens que já vieram."""
-    itens_da_pagina, plano = laco.itens_da_pagina, laco.plano
-    primeira = tarefa.passada == 0 and tarefa.pagina == laco.inicial
-    conteudo = laco.first if primeira else laco.pedir(tarefa.pagina)
-    lidos = None if itens_da_pagina is None or (primeira and plano is None) else itens_da_pagina(conteudo)
-    _conferir_e_tirar_repetidos(laco, tarefa, conteudo, lidos, conferir=not primeira)
-    return conteudo
-
-
-def _conferir_e_tirar_repetidos(
-    laco: _Laco[_Pagina], tarefa: TarefaDePagina, conteudo: _Pagina, lidos: ItensDaPagina | None, *, conferir: bool
-) -> None:
-    """Confere os itens ``lidos`` da página (se ``conferir``) e tira dela os que uma passada anterior já trouxe."""
-    if laco.itens_da_pagina is not None and conferir:
-        tarefa.conferencia.conferir_itens(tarefa.pagina, lidos)
-    if laco.plano is not None:
-        laco.plano.tirar_repetidos(conteudo, lidos)
-
-
-def _gravar_pagina(
-    laco: _Laco[_Pagina],
-    retomada: Retomada,
-    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
-    tarefa: TarefaDePagina,
-    conteudo: _Pagina,
-) -> None:
-    itens_da_pagina = laco.itens_da_pagina
-    lidos = None if itens_da_pagina is None else chaves_canonicas(itens_da_pagina(conteudo))
-    _conferir_e_tirar_repetidos(laco, tarefa, conteudo, lidos, conferir=True)
-    extras = None if laco.fim is None else ExtrasDaUnidade(cursor=laco.fim.ler(tarefa.pagina, conteudo))
-    retomada.gravar(tarefa.numero, ler_parcial([conteudo]), lidos, extras)
-
-
-def _executar_na_retomada(
-    laco: _Laco[_Pagina],
-    gravadas: dict[int, PaginaGravada],
-    retomada: Retomada,
-    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
-) -> None:
-    plano = laco.plano
-    faltam = [pagina for pagina in laco.validas if pagina not in gravadas]
-    if plano is not None:
-        plano.semear(gravadas)
-    with closing(_tarefas(laco, faltam, gravadas)) as tarefas:
-        for tarefa in tarefas:
-            if tarefa.passada == 0 and tarefa.pagina == laco.inicial:
-                conteudo = laco.first
-            else:
-                try:
-                    conteudo = _pedir_com_retomada(laco.pedir, tarefa.pagina, retomada, ler_parcial)
-                except PaginaAlemDaUltima:
-                    _parar_antes_de(laco, tarefa.pagina)
-                    continue
-            try:
-                _gravar_pagina(laco, retomada, ler_parcial, tarefa, conteudo)
-            except Exception as exc:
-                retomada.levantar_parcial(exc, lambda: ler_parcial([]))
-                raise
-
-
-def _plano_do_repasse(
-    repasse: Repasse | None,
-    validas: list[int],
-    lida: Contagem,
-    n_pags: int,
-    nova_conferencia: Callable[[], ConferenciaDePaginas],
-) -> PlanoDeRepasse | None:
-    """O repasse só vale na busca inteira, sem corte no teto, e com o total que o portal informa."""
-    if repasse is None or not repasse.passadas or not lida.n_resultados or not n_pags:
-        return None
-    if n_pags != lida.n_pags or validas != list(range(1, n_pags + 1)):
-        return None
-    return PlanoDeRepasse(repasse.passadas, n_pags, lida.n_resultados, repasse.lista, repasse.aviso, nova_conferencia)
-
-
-@dataclass(frozen=True)
-class _Parcial(Generic[_Pagina]):
-    """A coleta parcial em memória de :func:`baixar_paginas_pedidas`."""
-
-    mensagem: Callable[[list[int], int, Exception], str]
-    ler: Callable[[list[_Pagina]], pd.DataFrame]
-    inicial: int
-    first: _Pagina
-
-    def levantar(
-        self, resultados: list[_Pagina], restantes: list[int], exc: Exception, plano: PlanoDeRepasse | None = None
-    ) -> None:
-        baixadas = [*resultados, self.first] if self.inicial in restantes else resultados
-        faltando = [pagina for pagina in restantes if pagina != self.inicial]
-        texto = plano.mensagem_da_falha(len(baixadas), exc) if plano is not None and not restantes else None
-        levantar_coleta_parcial(self.ler, baixadas, exc, lambda: texto or self.mensagem(faltando, len(baixadas), exc))

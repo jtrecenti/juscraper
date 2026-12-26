@@ -78,7 +78,7 @@ def test_bloqueio_no_meio_da_paginacao_guarda_as_paginas_baixadas(tjto, metodo, 
     with pytest.raises(ColetaParcialError, match=falha) as erro:
         getattr(tjto, metodo)("dano moral", paginas=range(1, 5))
 
-    pd.testing.assert_frame_equal(erro.value.resultado, tjto.cjsg_parse(brutos))
+    pd.testing.assert_frame_equal(erro.value.resultado, getattr(tjto, f"{pasta}_parse")(brutos))
     assert isinstance(erro.value.__cause__, BotChallengeBlockedError)
     assert len(responses.calls) == 3
 

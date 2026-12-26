@@ -253,6 +253,18 @@ def test_cposg_do_tjsp_advogado_fica_na_parte_da_pagina_dele():
     ]
 
 
+def test_so_a_linha_sem_dado_nenhum_vira_nao_encontrado():
+    """A linha com dados e sem o ``processo`` fica como veio; a que já tem motivo também."""
+    saida = pd.DataFrame([
+        {"id_cnj": "50211226520184036100", "processo": None, "classe": None, "motivo_falha": None},
+        {"id_cnj": "50262427520264030000", "processo": None, "classe": "APELAÇÃO CÍVEL", "motivo_falha": None},
+        {"id_cnj": "50035362120254036342", "processo": None, "classe": None, "motivo_falha": "conexao"},
+    ])
+
+    motivos = padronizar_pje(saida)["processos"]["motivo_falha"]
+    assert motivos.fillna("").tolist() == ["nao_encontrado", "", "conexao"]
+
+
 def test_pecas_do_pje_viram_tabelas():
     saida = pd.DataFrame(
         {"id_cnj": ["08001234520234058300"], "processo": ["0800123-45.2023.4.05.8300"],

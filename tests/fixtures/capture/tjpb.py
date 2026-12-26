@@ -15,7 +15,6 @@ decision, and goes to ``documento_*.json``::
 """
 import json
 import logging
-import re
 import sys
 import time
 
@@ -25,8 +24,7 @@ from juscraper.courts.tjpb.acordao import url_do_documento
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload, fetch_csrf_token
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 
-from ._pseudonimizar import hash_do_nome, lote_pseudonimizado
-from ._util import dump, request_fn_da_sessao, samples_dir_for, sessao_de_captura
+from ._util import dump, dump_juntos, request_fn_da_sessao, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +37,6 @@ DOCUMENTOS = {
     # A resposta ao id que o portal não conhece.
     "documento_inexistente.json": "AZYsPDrYEuDQsCBjfIGx",
 }
-
-_PRENOME = re.compile(r"RECORRENTE:(?:&nbsp;|\s)*([A-ZÀ-Ý]{3,})")
 
 
 def _minify(raw: bytes) -> bytes:
@@ -66,20 +62,14 @@ def _capture(session: requests.Session, dest, xsrf_token: str, pesquisa: str,  #
 
 
 def capturar_documentos(session: requests.Session, dest) -> None:
-    """Grava os inteiros teores de :data:`DOCUMENTOS`, sem corte, num lote só: são do mesmo processo."""
+    """Grava os inteiros teores de :data:`DOCUMENTOS`, sem corte."""
     respostas = {}
     for filename, id_documento in DOCUMENTOS.items():
         time.sleep(1)
         response = session.get(url_do_documento(id_documento), timeout=60)
         response.raise_for_status()
         respostas[filename] = _minify(response.content)
-    # O voto cita a parte também só pelo prenome, que o extrator não acha. Sai da resposta, porque o hash
-    # de uma palavra só, escrito aqui, deixaria descobrir o nome.
-    prenomes = {hash_do_nome(nome) for corpo in respostas.values() for nome in _PRENOME.findall(corpo.decode())}
-    with lote_pseudonimizado(partes_hash=sorted(prenomes)):
-        for filename, corpo in respostas.items():
-            dump(dest / filename, corpo)
-            logger.info("[tjpb] wrote %s (bytes=%s)", filename, len(corpo))
+    dump_juntos(dest, respostas)
 
 
 def main() -> None:

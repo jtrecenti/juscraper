@@ -20,10 +20,10 @@ import re
 
 import requests
 
-from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, tem_cabecalho_pdf
+from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
 
 logger = logging.getLogger("juscraper.tjba")
 
@@ -102,12 +102,4 @@ def extensao_do_arquivo(resposta: requests.Response, hash_: str) -> str:
     )
 
 
-LOTE_ACORDAOS = DownloadEmLote(
-    origem="cjsg",
-    colunas=("hash",),
-    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
-    descricao="download(s) de inteiro teor",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "hash"),
-    sinal_nao_encontrado=_SEM_DOCUMENTO,
-)
+LOTE_ACORDAOS = DownloadEmLote(colunas=("hash",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

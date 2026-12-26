@@ -1,7 +1,7 @@
 """Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS), ``cjpg`` (TJSP/TJMS), ``cpopg`` e downloads em lote.
 
-O ``cjsg`` do TJSP diverge (``baixar_sg`` em vez de ``origem``, sem
-``data_publicacao_*``) e tem schema próprio em
+O ``cjsg`` do TJSP diverge (sem ``data_publicacao_*``, e com ``baixar_sg`` como nome
+antigo da instância, em vez de ``origem``) e tem schema próprio em
 ``juscraper.courts.tjsp.schemas``. Os schemas do ``cjpg`` servem a todo
 tribunal construído sobre :class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`.
 Os de ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` servem às bases de
@@ -14,10 +14,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
-import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
@@ -33,9 +32,11 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
+    SaidaAberta,
     SearchBase,
+    TabelaDeEntrada,
 )
-from ...schemas.cjsg import OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
+from ...schemas.cjsg import Instancia, InstanciasMixin, OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
@@ -89,10 +90,15 @@ class FiltrosComunsEsajMixin(BaseModel):
     )
 
 
-class InputCJSGEsajBase(
+# Os filtros vêm por mixins, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+class InputCJSGEsajBase(  # pylint: disable=too-many-ancestors
     SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
+    InstanciasMixin,
 ):
     """Filtros do ``cjsg`` comuns ao eSAJ, que o código compartilhado lê; base do schema de cada tribunal."""
+
+    NOME_ANTIGO: ClassVar[tuple[str, dict[Any, str]]]
+    """O parâmetro deprecado da instância (``origem`` ou ``baixar_sg``) e o que cada valor dele desliga."""
 
     # Ao vivo em 22/12/2026, nos seis eSAJ, as duas buscas dão totais e decisões diferentes.
     tipo_decisao: TipoDecisao = Field(
@@ -116,22 +122,38 @@ class InputCJSGEsajBase(
         "``listar_juizes_prolatores()``; com lista, as de qualquer um.",
     )
 
+    @model_validator(mode="after")
+    def _ler_nome_antigo(self) -> Self:
+        nome, desligar = self.NOME_ANTIGO
+        if (valor := getattr(self, nome)) is not None:
+            self.ler_nome_antigo(nome, valor, desligar[valor])
+        return self
 
-# Os filtros vêm por mixins, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+
+# Como a base: os filtros vêm por mixins.
 class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors
     """Filtros de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
 
-    origem: Literal["T", "R"] = Field(default="T", description='``"T"``, segundo grau; ``"R"``, colégio recursal.')
+    NOME_ANTIGO: ClassVar = ("origem", {"T": "turmas_recursais", "R": "segundo_grau"})
+
+    origem: Literal["T", "R"] | None = Field(
+        default=None,
+        exclude=True,
+        description='Deprecado, sai na 0.9.0: ``"T"`` é ``turmas_recursais=False``, e ``"R"``, ``segundo_grau=False``.',
+    )
 
 
 class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
     """Colunas do ``cjsg`` comuns ao eSAJ, que o parser compartilhado entrega em todo tribunal."""
 
     cd_acordao: str | None = None
+    # ``"0"`` nas decisões do tribunal; nas do Colégio Recursal, o código do foro dele (``"9000"``, ``"9061"``).
     cd_foro: str | None = None
+    # Pelo ``cd_foro`` da linha.
+    instancia: Instancia | None = None
     # Rótulos do HTML de resultado: "Classe/Assunto:" e "Comarca:"; "Relator(a):" sai em ``relator``.
     classe_assunto: str | None = None
-    # O ``classe_assunto`` separado, quando ele tem uma barra só (#12); algumas páginas do TJSP e do
+    # O ``classe_assunto`` separado, pela lista de classes do portal (#12, #1466); algumas páginas do TJSP e do
     # TJMS trazem o rótulo "Classe:" sozinho, em vez de "Classe/Assunto:", e só ``classe``.
     classe: str | None = None
     assunto: str | None = None
@@ -252,8 +274,6 @@ class OutputCJPGEsaj(OutputCJPGBase):
     nm_alias: str | None = None
     cd_documento: str | None = None
 
-    model_config = ConfigDict(extra="allow")
-
 
 class InputBaixarAcordaosEsaj(InputBaixarDoCjsgBase):
     """Filtros de :meth:`EsajAcordaoCjsgScraper.baixar_acordaos` e :meth:`baixar_acordaos_por_processo`."""
@@ -266,9 +286,7 @@ class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
 class InputBaixarSentencasEsaj(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`EsajSentencaScraper.baixar_sentencas` (TJSP e TJMS)."""
 
-    cjpg: pd.DataFrame
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+    cjpg: TabelaDeEntrada
 
 
 class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
@@ -323,9 +341,9 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
         return self
 
 
-class OutputCPOPGEsaj(BaseModel):
-    """Colunas de :meth:`EsajCpopgScraper.cpopg`: o número, em ``basicos``; as demais estão no ``Returns`` dele."""
+class OutputCPOPGEsaj(SaidaAberta):
+    """Colunas de :meth:`EsajCpopgScraper.cpopg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
 
+    id_cnj: str | None = None
+    cd_processo: str | None = None
     processo: str | None  # None na linha entrada_invalida da célula vazia
-
-    model_config = ConfigDict(extra="allow")

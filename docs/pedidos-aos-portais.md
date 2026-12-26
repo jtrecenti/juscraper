@@ -23,14 +23,22 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 | TJDFT `cjsg` | 40 | 1,6 MB em 0,7 s | `tamanho_pagina`, até 40 (o máximo do portal) |
 | TJES `cjsg` | 250 | 18,5 MB em 2,3 s | `tamanho_pagina` |
 | TJES `cjpg` | 250 | 12,5 MB em 3,6 s | `tamanho_pagina` |
+| TJGO `cjsg` | 50 | 0,6 MB em 1 s | `tamanho_pagina`, até 50 (o máximo do formulário) |
+| TJMG `cjsg` | 50 | 221 KB em 9,5 s (10 acórdãos levam 9,2 s); nas monocráticas, até 1,1 MB em 4 s | `tamanho_pagina`: 10, 20 ou 50 (o máximo do portal) |
+| TJMG `cjpg` | 50 | 90 KB em 20 s | `tamanho_pagina`: 10, 20 ou 50 (o máximo do portal) |
 | TJRO `cjsg` | 100 | 4,5 MB em 11,6 s | não |
 | TJTO `cjsg` e `cjpg` | 100 | 1,9 MB em 3,8 s | não |
+| TRF1 e TRF3 `cpopg` e `cposg` (partes, movimentações e documentos) | 100 | 18 kB em 0,2 s, com 55 movimentações (26/12/2026) | não |
 | TRF3 `cjsg` | 50 | 2,7 MB em 1,1 s | `tamanho_pagina`: 10, 30 ou 50 (o máximo do formulário) |
 | TSE `cjsg` | 250 | 2,5 MB em 2,5 s | `tamanho_pagina`, até 250 (o máximo do formulário) |
 
 Se a sua conexão for lenta e a página não chegar a tempo, aumente o prazo com `politica` (por exemplo, `jus.scraper("tjes", politica={"cjsg": {"timeout": 180}})`) ou, onde dá, peça páginas menores.
 
 Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e não com resultados a menos: o raspador confere se a primeira página veio cheia e se o total bate. Nesse caso, [abra uma issue](https://github.com/jtrecenti/juscraper/issues).
+
+## O que só vem se você pedir
+
+Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
 
 ## Onde a página não pode ser maior
 

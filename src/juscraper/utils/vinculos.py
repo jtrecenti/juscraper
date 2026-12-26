@@ -10,29 +10,31 @@ import logging
 import re
 from collections.abc import Callable
 from datetime import date
+from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
-import pandas as pd
-
 from juscraper.common.celula import celula_vazia
 from juscraper.common.cnj import cnj_formatado, numero_de_processo_valido
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import chave_de_comparacao
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError, causa_original
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     avisar_falhas,
+    descrever_erro,
     falha_de_processo,
     linha_com_colunas,
+    motivo_falha_ou_inesperada,
 )
 from juscraper.core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
 from juscraper.schemas.consulta import InputVinculos, OutputVinculos
 
 from .consulta_em_lote import LoteDeItens, consultar_processo
 from .lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
-from .pagination import Chamada, e_pasta_de_retomada
+from .pagination import Chamada, e_pasta_de_retomada, levantar_coleta_parcial
 
 COLUNAS_VINCULOS: tuple[str, ...] = tuple(OutputVinculos.model_fields)
 
@@ -277,11 +279,14 @@ def coletar_nos_graus(inp: InputVinculos, coletar: Callable[[InputVinculos, str]
     """As linhas de ``coletar(inp, grau)`` nos dois graus, juntas por número, na ordem da entrada.
 
     A ``retomada`` tem uma subpasta por grau. O lote que para num grau não impede a consulta do outro: o
-    ``ColetaParcialError`` sobe depois dela, com as linhas dos dois em ``resultado``.
+    ``ColetaParcialError`` sobe depois dela, com as linhas dos dois em ``resultado``. O erro inesperado na
+    primeira consulta (a de 2º grau) sobe como veio; na segunda, vira ``ColetaParcialError`` com as linhas da
+    primeira.
 
     Raises:
         PastaRecusadaError: A pasta de ``inp.retomada`` guarda outra coleta.
-        ColetaParcialError: O lote de um grau parou com números sem consulta.
+        ColetaParcialError: O lote de um grau parou com números sem consulta, ou a segunda consulta parou.
+        Exception: O erro inesperado da primeira consulta, como veio.
     """
     if inp.retomada is not None and e_pasta_de_retomada(inp.retomada):
         raise PastaRecusadaError(
@@ -290,23 +295,61 @@ def coletar_nos_graus(inp: InputVinculos, coletar: Callable[[InputVinculos, str]
         )
     tabelas: dict[str, pd.DataFrame] = {}
     parciais = []
+    motivos: dict[str, str] = {}
     # O 2º grau antes: no TRF1 só ele exige o extra ``tls``, e a falta dele aparece no primeiro pedido.
     for grau in reversed(GRAUS):
         pasta = None if inp.retomada is None else Path(inp.retomada) / grau
         try:
             tabelas[grau] = coletar(inp.model_copy(update={"retomada": pasta}), grau)
         except ColetaParcialError as erro:
+            motivos[grau] = motivo_falha_ou_inesperada(causa_original(erro))
             tabelas[grau] = erro.resultado
             parciais.append(erro)
+        except Exception as exc:
+            motivos[grau] = motivo_falha_ou_inesperada(exc)
+            try:
+                levantar_coleta_parcial(
+                    lambda lidas: _por_numero(lidas, inp.processos), list(tabelas.values()), exc,
+                    partial(_grau_que_parou, grau, exc),
+                    [*(falha for parcial in parciais for falha in parcial.falhas), (None, None, exc)],
+                )
+            except ColetaParcialError as erro:
+                vars(erro)[_MOTIVOS_DOS_GRAUS] = motivos
+                raise
+            raise
     tabela = _por_numero([tabelas[grau] for grau in GRAUS], inp.processos)
     if parciais:
-        primeiro, *outros = parciais
-        primeiro.ajustar_resultado(lambda _: tabela)
-        for outro in outros:
-            primeiro.falhas.extend(outro.falhas)
-            primeiro.add_note(str(outro))
-        raise primeiro
+        parcial = _num_so(parciais, tabela)
+        vars(parcial)[_MOTIVOS_DOS_GRAUS] = motivos
+        raise parcial
     return tabela
+
+
+def _num_so(parciais: list[ColetaParcialError], tabela: pd.DataFrame) -> ColetaParcialError:
+    """O erro do primeiro grau que parou, com a ``tabela`` dos dois e as falhas e a mensagem do outro."""
+    primeiro, *outros = parciais
+    primeiro.ajustar_resultado(lambda _: tabela)
+    for outro in outros:
+        primeiro.falhas.extend(outro.falhas)
+        primeiro.add_note(str(outro))
+    return primeiro
+
+
+_MOTIVOS_DOS_GRAUS = "_motivos_dos_graus"
+
+
+def motivos_dos_graus_parados(erro: ColetaParcialError) -> dict[str, str]:
+    """O motivo de cada grau que parou no :func:`coletar_nos_graus` que levantou ``erro``; vazio no erro de outro."""
+    motivos: dict[str, str] = vars(erro).get(_MOTIVOS_DOS_GRAUS, {})
+    return motivos
+
+
+def _grau_que_parou(grau: str, exc: Exception) -> str:
+    """A mensagem do ``ColetaParcialError`` da segunda consulta que parou."""
+    return (
+        f"vinculos: a consulta do {grau} parou ({descrever_erro(exc)}). As linhas do outro grau vão no "
+        "atributo .resultado; com retomada=, a repetição consulta só o que falta."
+    )
 
 
 def _por_numero(tabelas: list[pd.DataFrame], numeros: list[Any]) -> pd.DataFrame:
@@ -315,7 +358,7 @@ def _por_numero(tabelas: list[pd.DataFrame], numeros: list[Any]) -> pd.DataFrame
     # O número vazio da entrada volta ``None`` ou ``NaN``, conforme a tabela.
 
     def chave(numero: object) -> object:
-        return None if celula_vazia(numero) else numero
+        return None if celula_vazia(numero) else str(numero)
 
     ordem = {numero: posicao for posicao, numero in enumerate(dict.fromkeys(map(chave, map(cnj_formatado, numeros))))}
     posicoes = tabela["id_cnj"].map(lambda numero: ordem[chave(numero)])

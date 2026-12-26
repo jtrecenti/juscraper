@@ -9,12 +9,13 @@ import logging
 from collections.abc import Hashable, Mapping, Sequence
 from typing import Any
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj, cnj_formatado
 from ...common.texto import clean_document_text
 from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos
+from ...core.tabelas import colunas_na_ordem
 from .parse import documentos_do_detalhe, uuid_do_documento
 
 logger = logging.getLogger(__name__)
@@ -52,10 +53,7 @@ def tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
     if len(linhas) == 0:
         # As colunas que toda linha traz, de sucesso ou de fallback.
         return pd.DataFrame(columns=['processo', COLUNA_MOTIVO_FALHA])
-    df = pd.DataFrame(linhas)
-    if 'processo_pesquisado' in df.columns:
-        df = df[['processo_pesquisado', *(col for col in df.columns if col != 'processo_pesquisado')]]
-    return df
+    return colunas_na_ordem(pd.DataFrame(linhas), ['processo_pesquisado'])
 
 
 def tabela_documentos(rows: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:

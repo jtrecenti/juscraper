@@ -12,14 +12,14 @@ that powers ``cjsg_ementa(uuid)``, and one ``documento_<uuid>.html`` from the
 ``documento.php`` that ``baixar_acordao(uuid)`` saves (the first of the two
 UUIDs, whose ementa the tests compare with the document).
 
-A captura completa faz 11 buscas, 2 GETs de ementa e 1 de documento. O AWS WAF do TJTO
+A captura completa faz 13 buscas, 2 GETs de ementa e 1 de documento. O AWS WAF do TJTO
 desafia (HTTP 202) quando o mesmo IP faz 6 ou 7 requisições (buscas ou GETs de
 ementa) em uns 10 minutos, e só volta a responder depois de uns 15 minutos
 (de IP residencial, em 16/11/2026, três comandos seguidos passaram com 600 s e 900 s entre eles, e com 300 s o
 primeiro POST do seguinte já recebeu o desafio; o workflow `Integração` espera `PAUSA_TJTO`). Por isso o script
 espera ``--pausa``
 segundos (padrão: 120) entre o fim de uma requisição e o início da seguinte, e
-a captura completa leva uns 24 minutos. A pausa não conta as requisições de
+a captura completa leva uns 30 minutos. A pausa não conta as requisições de
 antes do script: comece com o IP 15 minutos sem buscar no TJTO.
 
 Medido de IP residencial em 27/11/2026: com 90 s entre as buscas, a 7ª recebeu
@@ -41,7 +41,7 @@ import argparse
 import fnmatch
 import logging
 import re
-from typing import Any
+from typing import Any, NamedTuple
 
 import requests
 from bs4 import BeautifulSoup
@@ -49,34 +49,58 @@ from bs4 import BeautifulSoup
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.waf import USER_AGENT
 from juscraper.courts.tjto.acordao import DOCUMENTO_URL, conteudo_do_documento
-from juscraper.courts.tjto.download import BASE_URL, EMENTA_URL, build_cjsg_payload, eh_bloqueio_waf
+from juscraper.courts.tjto.download import (
+    BASE_URL,
+    EMENTA_URL,
+    ESCOPO_DA_INSTANCIA,
+    PRIMEIRO_GRAU,
+    TODAS_AS_INSTANCIAS,
+    Escopo,
+    build_cjsg_payload,
+    eh_bloqueio_waf,
+)
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
 
-from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
 _UUID_RE = re.compile(r'data-id="([a-f0-9-]{30,})"')
 
-# Cada item é ``(termo, páginas, arquivos[, tipo_documento])``.
-CJSG_QUERIES: list[tuple] = [
-    ("dano moral", (1, 2),
-     ("results_normal_page_01.html", "results_normal_page_02.html")),
-    ("\"alimentos avoengos\"", (1, 3), ("single_page.html", "pagina_alem_do_total.html")),
-    ("juscraper_probe_zero_hits_xyzqwe", (1,), ("no_results.html",)),
-    # Aba que não é a de acórdãos: o total sai da aba do tipo pedido.
-    ("\"alimentos avoengos\"", (1,), ("decisoes_single_page.html",), "decisoes"),
-]
-CJPG_QUERIES: list[tuple] = [
-    ("\"dano moral\"", (1, 2),
-     ("results_normal_page_01.html", "results_normal_page_02.html")),
-    ("\"despejo\"", (1,), ("single_page.html",)),
-    ("juscraper_probe_zero_hits_xyzqwe", (1,), ("no_results.html",)),
-    ("\"despejo\"", (1,), ("sentencas_page_01.html",), "sentencas"),
-]
-# Instância do ``tip_criterio_inst`` de cada endpoint.
-ENDPOINTS = {"cjsg": ("2", CJSG_QUERIES), "cjpg": ("1", CJPG_QUERIES)}
+
+class Consulta(NamedTuple):
+    """Uma busca da captura: as páginas dela e o arquivo de cada uma."""
+
+    termo: str
+    paginas: tuple[int, ...]
+    arquivos: tuple[str, ...]
+    tipo_documento: str
+    escopo: Escopo
+
+
+_TRIBUNAL = ESCOPO_DA_INSTANCIA["segundo_grau"]
+CONSULTAS: dict[str, list[Consulta]] = {
+    "cjsg": [
+        Consulta("dano moral", (1, 2), ("results_normal_page_01.html", "results_normal_page_02.html"), "acordaos",
+                 _TRIBUNAL),
+        Consulta('"alimentos avoengos"', (1, 3), ("single_page.html", "pagina_alem_do_total.html"), "acordaos",
+                 _TRIBUNAL),
+        Consulta("juscraper_probe_zero_hits_xyzqwe", (1,), ("no_results.html",), "acordaos", _TRIBUNAL),
+        # Aba que não é a de acórdãos: o total sai da aba do tipo pedido.
+        Consulta('"alimentos avoengos"', (1,), ("decisoes_single_page.html",), "decisoes", _TRIBUNAL),
+        # Tribunal e turmas recursais na mesma página, e as monocráticas só das turmas.
+        Consulta('"cancelamento de voo"', (1,), ("duas_instancias.html",), "acordaos", TODAS_AS_INSTANCIAS),
+        Consulta('"cancelamento de voo"', (1,), ("decisoes_turmas_recursais.html",), "decisoes",
+                 ESCOPO_DA_INSTANCIA["turma_recursal"]),
+    ],
+    "cjpg": [
+        Consulta('"dano moral"', (1, 2), ("results_normal_page_01.html", "results_normal_page_02.html"), "sentencas",
+                 PRIMEIRO_GRAU),
+        Consulta('"alimentos avoengos"', (1,), ("single_page.html",), "sentencas", PRIMEIRO_GRAU),
+        Consulta("juscraper_probe_zero_hits_xyzqwe", (1,), ("no_results.html",), "sentencas", PRIMEIRO_GRAU),
+        Consulta('"despejo"', (1,), ("sentencas_page_01.html",), "sentencas", PRIMEIRO_GRAU),
+    ],
+}
 PAUSA_PADRAO = 120.0  # segundos entre requisições (docstring do módulo)
 
 
@@ -125,11 +149,10 @@ def _conferir_waf(resp: requests.Response, *_args: object, **_kwargs: object) ->
 TAMANHO_DA_PAGINA = 20
 
 
-def _post(session: requests.Session, query: str, *, start: int, instancia: str,
-          tipo_documento: str) -> requests.Response:
-    # O cjsg e o cjpg têm os mesmos filtros; só ``instancia`` muda.
-    inp = InputCJSGTJTO.model_validate({"pesquisa": query, "tipo_documento": tipo_documento})
-    payload = {**build_cjsg_payload(inp, start=start, instancia=instancia), "rows": str(TAMANHO_DA_PAGINA)}
+def _post(session: requests.Session, consulta: Consulta, *, start: int) -> requests.Response:
+    # O cjsg e o cjpg têm os mesmos campos; só o escopo muda.
+    inp = InputCJSGTJTO.model_validate({"pesquisa": consulta.termo, "tipo_documento": consulta.tipo_documento})
+    payload = {**build_cjsg_payload(inp, start=start, escopo=consulta.escopo), "rows": str(TAMANHO_DA_PAGINA)}
     response = session.post(BASE_URL, data=payload, timeout=60)
     response.raise_for_status()
     return response
@@ -137,15 +160,12 @@ def _post(session: requests.Session, query: str, *, start: int, instancia: str,
 
 def _capture_endpoint(session: requests.Session, endpoint: str, padroes: list[str] | None) -> None:
     """Grava as páginas de ``endpoint`` cujo ``<endpoint>/<arquivo>`` casa com ``padroes``."""
-    instancia, queries = ENDPOINTS[endpoint]
     out = samples_dir_for("tjto", endpoint)
-    for query, pages, files, *tipo in queries:
-        tipo_documento = tipo[0] if tipo else "acordaos"
-        for page, filename in zip(pages, files, strict=True):
+    for consulta in CONSULTAS[endpoint]:
+        for page, filename in zip(consulta.paginas, consulta.arquivos, strict=True):
             if not _selecionado(f"{endpoint}/{filename}", padroes):
                 continue
-            start = (page - 1) * 20
-            response = _post(session, query, start=start, instancia=instancia, tipo_documento=tipo_documento)
+            response = _post(session, consulta, start=(page - 1) * TAMANHO_DA_PAGINA)
             stripped = _minify(response.content)
             dump(out / filename, stripped)
             logger.info(
@@ -181,9 +201,6 @@ def _capture_ementas(session: requests.Session, uuids: list[str], padroes: list[
         logger.info("[tjto/cjsg] wrote %s (bytes=%s)", filename, len(response.content))
 
 
-_ENTES_DO_DOCUMENTO = ("IGEPREV", "TOCANTINS")
-
-
 def _capture_documento(session: requests.Session, uuids: list[str], padroes: list[str] | None) -> None:
     """Capture o inteiro teor (``documento.php``) do primeiro de ``uuids``, como ``baixar_acordao`` o grava."""
     out = samples_dir_for("tjto", "cjsg")
@@ -196,10 +213,7 @@ def _capture_documento(session: requests.Session, uuids: list[str], padroes: lis
     response = session.get(DOCUMENTO_URL, params={"uuid": uuid}, timeout=60)
     response.raise_for_status()
     conteudo = conteudo_do_documento(response, uuid)  # a mesma conferência de baixar_acordao
-    # O extrator lê como parte o IGEPREV (Instituto de Gestão Previdenciária do
-    # Estado do Tocantins), um ente público, que o documento cita também por extenso.
-    with lote_pseudonimizado(ignorar=_ENTES_DO_DOCUMENTO):
-        dump(out / filename, conteudo)
+    dump(out / filename, conteudo)
     logger.info("[tjto/cjsg] wrote %s (bytes=%s)", filename, len(conteudo))
 
 
@@ -207,9 +221,9 @@ def _alvos(ementa_uuids: list[str]) -> list[str]:
     """Todos os ``<endpoint>/<arquivo>`` que a captura completa grava."""
     alvos = [
         f"{endpoint}/{filename}"
-        for endpoint, (_, queries) in ENDPOINTS.items()
-        for _query, _pages, files, *_tipo in queries
-        for filename in files
+        for endpoint, consultas in CONSULTAS.items()
+        for consulta in consultas
+        for filename in consulta.arquivos
     ]
     return (
         alvos
@@ -246,7 +260,7 @@ def main(argv: list[str] | None = None) -> None:
     session.headers.update({"User-Agent": USER_AGENT})
     session.hooks["response"].append(_conferir_waf)
 
-    for endpoint in ENDPOINTS:
+    for endpoint in CONSULTAS:
         _capture_endpoint(session, endpoint, padroes)
     _capture_ementas(session, ementa_uuids, padroes)
     _capture_documento(session, ementa_uuids, padroes)

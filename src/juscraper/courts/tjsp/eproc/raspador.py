@@ -17,7 +17,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ....common.avisos import avisar
 from ....common.datas import ler_data_usuario
@@ -178,10 +178,11 @@ class EprocTJSPMixin(EsajSearchScraper):
         if isinstance(inp, InputCJPGEprocTJSP):
             tipos = {None: None, "sentenca": TIPO_SENTENCA, "monocratica": TIPO_MONOCRATICA}
             return BuscaNoEproc(
-                ORIGEM_PRIMEIRO_GRAU, inp.pesquisa, (inp.id_processo or "").strip(), tipos[inp.tipo_decisao]
+                (ORIGEM_PRIMEIRO_GRAU,), inp.pesquisa, (inp.id_processo or "").strip(), tipos[inp.tipo_decisao]
             )
+        origens = {"segundo_grau": ORIGEM_SEGUNDO_GRAU, "turma_recursal": ORIGEM_COLEGIO_RECURSAL}
         return BuscaNoEproc(
-            ORIGEM_SEGUNDO_GRAU if inp.baixar_sg else ORIGEM_COLEGIO_RECURSAL,
+            tuple(origens[instancia] for instancia in inp.instancias),
             inp.pesquisa,
             (inp.numero_recurso or "").strip(),
             TIPO_ACORDAO if inp.tipo_decisao == "acordao" else TIPO_MONOCRATICA,
@@ -217,12 +218,12 @@ class EprocTJSPMixin(EsajSearchScraper):
         if not pedidos:
             return busca
         contada = retomada is not None and retomada.total() is not None
-        gravado = retomada.anotacao(_FILTRO_NA_PASTA) if retomada is not None and contada else None
+        gravado = retomada.parte(_FILTRO_NA_PASTA).anotacao() if retomada is not None and contada else None
         if isinstance(gravado, dict):
             return replace(busca, filtro=FiltroDeFacetas({campo: tuple(nomes) for campo, nomes in gravado.items()}))
         filtro = resolver_filtro(endpoint, pedidos, self._primeiras_do_eproc(busca, periodo))
         if retomada is not None:
-            retomada.anotar(dict(filtro.valores), janela=_FILTRO_NA_PASTA)
+            retomada.parte(_FILTRO_NA_PASTA).anotar(dict(filtro.valores))
         return replace(busca, filtro=filtro)
 
     def _resposta_leve(
@@ -255,8 +256,8 @@ class EprocTJSPMixin(EsajSearchScraper):
         Args:
             pesquisa: Termo livre, como no :meth:`cjpg` e no :meth:`cjsg`.
             grau: ``"1"``, as decisões do :meth:`cjpg`; ``"2"``, as do
-                :meth:`cjsg` (com ``baixar_sg=False``, as do Colégio
-                Recursal).
+                :meth:`cjsg`, do tribunal e do Colégio Recursal (só as de um,
+                com ``turmas_recursais=False`` ou ``segundo_grau=False``).
             **kwargs: Os filtros do eproc de :meth:`cjpg` ou de :meth:`cjsg`,
                 como ``data_julgamento_inicio`` e ``tipo_decisao``. Com um
                 filtro pelo nome, as listas dos outros campos contam só as

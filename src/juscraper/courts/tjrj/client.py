@@ -1,25 +1,25 @@
 """Raspador do Tribunal de Justiça do Rio de Janeiro (TJRJ)."""
 from __future__ import annotations
 
+import functools
 import logging
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
-from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, tabela_da_retomada
+from juscraper.utils.lote import baixar_do_cjsg
+from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
 
 from .acordao import INTEIRO_TEOR_URL, LOTE_ACORDAOS, arq_ged_da_linha, conteudo_do_pdf
-from .download import cjsg_download as _cjsg_download
+from .download import abrir_formulario, cjsg_download, iniciar_busca
 from .parse import cjsg_parse as _cjsg_parse
 from .parse import sem_processos_repetidos
 from .schemas import InputBaixarAcordaosTJRJ, InputCJSGTJRJ
@@ -37,7 +37,6 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
     cpopg = sem_cpopg
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJRJ
-    _cjsg_download = staticmethod(_cjsg_download)
 
     BASE_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
     USER_AGENT = (
@@ -76,13 +75,24 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         session.headers["User-Agent"] = self.USER_AGENT
 
     def _baixar_cjsg(self, inp: InputCJSGTJRJ, retomada: Retomada | None) -> list:
-        # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            try:
-                return super()._baixar_cjsg(inp, retomada)
-            except ColetaParcialError as erro:
-                erro.ajustar_resultado(sem_processos_repetidos)  # a pasta guarda cada página como veio
-                raise
+        formulario = functools.cache(lambda: abrir_formulario(self._request_with_retry))
+
+        def buscar(origem: str, da_busca: Retomada | None) -> list:
+            # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                return self._com_pedidos(
+                    cjsg_download, inp,
+                    # Adiado: a coleta que a pasta já tem inteira não abre nem o formulário.
+                    iniciar=lambda: iniciar_busca(self._request_with_retry, inp, origem, formulario()),
+                )(da_busca)
+
+        try:
+            return baixar_em_sequencia(
+                inp.origens, buscar, _cjsg_parse, tribunal=self.tribunal_name, retomada=retomada
+            )
+        except ColetaParcialError as erro:
+            erro.ajustar_resultado(sem_processos_repetidos)  # a pasta guarda cada página como veio
+            raise
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.
@@ -101,12 +111,19 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca acórdãos e decisões monocráticas no TJRJ.
+        """Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ.
+
+        O portal busca uma origem por vez: a pesquisa faz uma busca na 2ª
+        instância e outra na Turma Recursal, e a tabela traz primeiro as linhas
+        de uma, e depois as da outra. ``turmas_recursais=False`` economiza a
+        segunda. O órgão ou o magistrado que só uma delas tem dá zero na outra.
 
         Args:
             pesquisa: Termo de busca livre; obrigatório.
             paginas: Páginas 1-based; ``None`` baixa todas, até a 1.999, a
-                última que o portal entrega. Elas andam pelas decisões
+                última que o portal entrega. Valem para cada busca:
+                ``paginas=1`` traz a primeira da 2ª instância e a da Turma
+                Recursal. Elas andam pelas decisões
                 encontradas, e não pelos processos: um processo pode estar em
                 mais de uma (na tabela, sai uma vez), e a busca pode ter mais
                 páginas que o total dividido por 10.
@@ -119,7 +136,7 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
                 ``ano_fim`` (o portal devolveria zero documentos), ou
                 ``pesquisa`` vazia, que o formulário não deixa buscar.
             ValueError: ``ano_inicio``, ``ano_fim`` ou ``competencia`` que o
-                formulário da ``origem`` não oferece (como ``ano_inicio=2020``
+                formulário da origem não oferece (como ``ano_inicio=2020``
                 com ``origem="2"``), que o portal responderia com HTTP 500.
             PaginaInesperadaError: Formulário sem ``__VIEWSTATE``, página sem
                 ``DocumentosConsulta`` ou ``ResultConsulta``, primeira sem
@@ -128,6 +145,8 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
 
         Returns:
             Uma linha por processo, com a primeira decisão dele;
+                ``instancia`` diz de quem é (``"segundo_grau"`` ou
+                ``"turma_recursal"``);
                 ``cod_documento`` é a chave dela no portal, e
                 ``numero_antigo``, o número anterior ao CNJ. ``ementa`` não é o
                 texto inteiro, que :meth:`baixar_acordaos` baixa em PDF pela
@@ -243,10 +262,4 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
             >>> df = tjrj.baixar_acordaos(df, diretorio="tjrj")
         """
         inp = InputBaixarAcordaosTJRJ(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.arq_ged, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJRJ", "TJRJScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJRJ", "TJRJScraper.baixar_acordaos"))

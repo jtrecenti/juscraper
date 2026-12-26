@@ -23,7 +23,7 @@ from juscraper.utils.pagination import Retomada, paginas_declaradas_json
 
 from .parse import RESPOSTA as _RESPOSTA
 from .parse import cjsg_parse_manager
-from .schemas import ORIGENS, TIPOS, InputCJSGTJPA
+from .schemas import TIPOS, InputCJSGTJPA
 from .subdivisao import subdivisor
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
@@ -65,7 +65,6 @@ def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
     Returns:
         O corpo JSON do ``POST`` de :data:`BASE_URL`.
     """
-    origem = inp.origem if inp.origem is not None else [ORIGENS[0]]
     tipo = inp.tipo if inp.tipo is not None else list(TIPOS)
 
     payload = {
@@ -75,7 +74,7 @@ def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
         # teor (26/11 e 17/12/2026). Vão com os valores padrão do front.
         "queryType": "free",
         "queryScope": "ementa",
-        "origem": origem,
+        "origem": inp.origens,
         "tipo": tipo,
         "page": pagina_0based,
         "size": RESULTS_PER_PAGE,

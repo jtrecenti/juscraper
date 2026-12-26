@@ -21,7 +21,6 @@ from juscraper.courts.tjpa.client import TJPAScraper
 from juscraper.courts.tjpa.download import CJSG_HEADERS, FILTROS_URL, RESULTS_PER_PAGE, build_cjsg_payload, post_cjsg
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 
-from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -63,9 +62,10 @@ def _minify(raw: bytes, *, facetas: bool = False) -> bytes:
 
 def _capture(  # noqa: PLR0913 - os filtros da busca vão em **filtros
     scraper: TJPAScraper, dest, pesquisa: str, pagina_1based: int, filename: str, *, facetas: bool = False,
-    tamanho: int = RESULTS_PER_PAGE, **filtros: Any,
+    tamanho: int = RESULTS_PER_PAGE, turmas_recursais: bool = False, **filtros: Any,
 ) -> None:
-    payload = build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa, **filtros), pagina_0based=pagina_1based - 1)
+    inp = InputCJSGTJPA(pesquisa=pesquisa, turmas_recursais=turmas_recursais, **filtros)
+    payload = build_cjsg_payload(inp, pagina_0based=pagina_1based - 1)
     payload["size"] = tamanho
     response = post_cjsg(requisitar_pelo_raspador(scraper), payload)
     response.encoding = "utf-8"
@@ -78,22 +78,9 @@ def main() -> None:
     dest = samples_dir_for("tjpa", "cjsg")
     scraper = TJPAScraper()
 
-    # Em ``ignorar``, palavras de falsos nomes ("Tema Repetitivo") usadas em outro sentido e os magistrados citados;
-    # em ``partes_hash``, as partes que só o texto livre cita (22/12/2026), pelo hash do nome.
-    with lote_pseudonimizado(
-        ignorar=("Direitos", "EXTENSÃO", "NESSA", "PARÁ", "PORTAL", "Tema", "Mauro"),
-        partes_hash=(
-            "6dd7a644534b9c8589e742edbf9a362b67947135f2e77b64542789f613ebf96a",
-            "cb2513ca35e5982bc4f87e6d3a2344a89945b74d23d96905915012374cd5ca1d",
-            "ad03a816798082582d02c5b8d9a2e5ff05ff7ecfe81640792db685ceb4b14c08",
-        ),
-    ):
-        _capture(scraper, dest, "dano moral", 1, "results_normal_page_01.json")
-    # "Código de Processo Penal Brasileiro" e "Conselho de Sentença".
-    with lote_pseudonimizado(ignorar=("Brasileiro", "Conselho")):
-        _capture(scraper, dest, "dano moral", 2, "results_normal_page_02.json")
-    with lote_pseudonimizado(ignorar=("CONDUTA", "EXTENSÃO", "Misto", "NESSA", "SOCIAL", "Transtorno")):
-        _capture(scraper, dest, "mandado de seguranca", 1, "single_page.json")
+    _capture(scraper, dest, "dano moral", 1, "results_normal_page_01.json")
+    _capture(scraper, dest, "dano moral", 2, "results_normal_page_02.json")
+    _capture(scraper, dest, "mandado de seguranca", 1, "single_page.json")
     _capture(scraper, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     capturar_divisao(scraper, dest)
     capturar_dia_1970(scraper, dest)
@@ -120,20 +107,9 @@ def capturar_divisao(scraper: TJPAScraper, dest) -> None:
     espalham as datas de julgamento pelo ano, para o portal de mentira de
     ``tests/tjpa/test_cjsg_auto_chunk_contract.py`` filtrar por data.
     """
-    with lote_pseudonimizado(ignorar=("CONDUTA", "EXTENSÃO", "PARÁ", "SOCIAL")):
-        _capture(scraper, dest, "", 1, "teto_sem_termo.json")
+    _capture(scraper, dest, "", 1, "teto_sem_termo.json")
     tres_dias: dict[str, Any] = {"data_julgamento_inicio": "2024-03-04", "data_julgamento_fim": "2024-03-06"}
-    # Ficam o juiz convocado Sérgio Augusto e a procuradora de justiça; "SEAP", "JULGAR" e "PREJUDICADO"
-    # são da secretaria e do dispositivo; o paciente e o advogado réu só aparecem no texto livre.
-    with lote_pseudonimizado(
-        ignorar=("AUGUSTO", "JULGAR", "LOBATO", "PREJUDICADO", "SEAP"),
-        partes_hash=(
-            "6b5560b2993984fab092bec94efd1b6461a6f5f036333269662d8d3f0a64248c",
-            "87f113c3f66096bef262d6fc6fcbc4c71bca44dc8f006a65586b9989bdc338bc",
-        ),
-        representantes_hash=("dcbdbe85138384f867046496cf08bd665e29d5a07515d6c7baba65567bc8cf28",),
-    ):
-        _capture(scraper, dest, "", 1, "janela_abaixo_do_teto.json", **tres_dias)
+    _capture(scraper, dest, "", 1, "janela_abaixo_do_teto.json", **tres_dias)
     ano: dict[str, Any] = {
         "data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-12-31", "sort_by": "relevancia",
     }
@@ -155,7 +131,7 @@ def capturar_dia_1970(scraper: TJPAScraper, dest) -> None:
     dia: dict[str, Any] = {
         "data_julgamento_inicio": "1970-01-01",
         "data_julgamento_fim": "1970-01-01",
-        "origem": ["tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"],
+        "turmas_recursais": True,
         "facetas": True,
     }
     _capture(scraper, dest, "", 1, "dia_1970_julgamento_texto.json", sort_by="relevancia", tamanho=_RESERVA, **dia)

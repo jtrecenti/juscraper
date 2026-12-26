@@ -48,7 +48,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
                 orgao_julgador_colegiado="2ª Turma de Direito Privado",
                 classe="agravo de instrumento",
                 assunto="Perdas e Danos",
-                origem=["turmas recursais dos juizados especiais"],
+                segundo_grau=False,
                 tipo=["acórdão"],
                 data_julgamento_inicio="2024-01-01",
                 data_julgamento_fim="2024-03-31",
@@ -68,7 +68,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         orgao_julgador_colegiado="2a turma de direito privado",
         classe="Agravo de Instrumento",
         assunto="Perdas e Danos",
-        origem=["turmas recursais dos juizados especiais"],
+        segundo_grau=False,
         tipo=["acórdão"],
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
@@ -159,11 +159,10 @@ def _responder_vazio() -> None:
     [
         ("tipo", ["acordao"], "acórdão"),
         ("tipo", "decisao monocratica", "decisão monocrática"),
-        ("origem", ["tribunal de justica do estado do para"], "tribunal de justiça do estado do pará"),
     ],
 )
 @responses.activate
-def test_cjsg_tipo_e_origem_sem_acento_vao_com_o_valor_do_catalogo(mocker, campo, valor, com_acento):
+def test_cjsg_tipo_sem_acento_vai_com_o_valor_do_catalogo(mocker, campo, valor, com_acento):
     """O portal não reconhece o valor sem acento (0 resultados, 18/12/2026): ele vai como o catálogo o escreve."""
     mocker.patch("time.sleep")
     _responder_vazio()
@@ -174,18 +173,14 @@ def test_cjsg_tipo_e_origem_sem_acento_vao_com_o_valor_do_catalogo(mocker, campo
 
 
 @responses.activate
-def test_cjsg_tipo_e_origem_com_maiusculas_passam_sem_aviso(mocker):
+def test_cjsg_tipo_com_maiusculas_passa_sem_aviso(mocker):
     """O portal ignora maiúsculas; o valor vai como o catálogo o escreve, sem aviso."""
     mocker.patch("time.sleep")
     _responder_vazio()
 
-    jus.scraper("tjpa").cjsg(
-        "dano moral", paginas=1, tipo=["Decisão Monocrática"], origem=["Turmas Recursais dos Juizados Especiais"],
-    )
+    jus.scraper("tjpa").cjsg("dano moral", paginas=1, tipo=["Decisão Monocrática"])
 
-    corpo = corpo_json_enviado(responses.calls[0].request)
-    assert corpo["tipo"] == ["decisão monocrática"]
-    assert corpo["origem"] == ["turmas recursais dos juizados especiais"]
+    assert corpo_json_enviado(responses.calls[0].request)["tipo"] == ["decisão monocrática"]
 
 
 @pytest.mark.parametrize(("campo", "valor"), [("tipo", ["sentença"]), ("origem", ["turmas recursais"])])
