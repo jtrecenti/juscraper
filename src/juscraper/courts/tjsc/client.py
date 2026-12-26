@@ -38,9 +38,10 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     BASE_URL = "https://eprocwebcon.tjsc.jus.br"
 
     #: O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o ``HTTPScraper`` não
-    #: repete sozinho nessa queda (#440); o perfil liga a nova tentativa.
+    #: repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
+    #: 2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        PERFIL_CJSG: RequestPolicy(timeout=60, retry_on_connection_error=True),
+        PERFIL_CJSG: RequestPolicy(timeout=60, retry_on_timeout=True, retry_on_connection_error=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
 
@@ -55,9 +56,11 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
         entre um pedido e outro: uma página pode repetir uma decisão de outra e
         deixar de fora uma terceira. A busca inteira (``paginas=None``) tira as
-        repetidas e, se faltam decisões para o total, pede todas as páginas de
-        novo, até quatro vezes. Numa busca grande isso custa muitos pedidos:
-        divida-a por ``data_julgamento_*``, e só o período com falta se repete.
+        repetidas e, se faltam decisões para o total, pede as páginas de novo, até
+        completá-lo ou até quatro vezes. A busca de mais de 500 decisões é
+        dividida por data de julgamento, e só o período com falta se repete; as
+        decisões sem essa data, que o filtro ``data_julgamento_*`` não alcança,
+        vêm das últimas páginas da busca sem datas.
         Com ``paginas``, a tabela sai como o portal a entrega; para achar as
         repetidas, compare ``id_jurisprudencia``.
 
@@ -74,11 +77,15 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
             RuntimeError: O portal redireciona a busca (mudança de endereço).
             requests.ConnectionError: O portal derruba a conexão em todas as
                 tentativas do perfil ``"cjsg"`` (ajustável com ``politica=``).
+            requests.Timeout: O portal não responde em nenhuma delas.
+            ColetaParcialError: A coleta para depois de alguma página baixada;
+                ``resultado`` traz as que vieram.
 
         Avisos:
             ``UserWarning``: Registro sem número de processo (nem link nem texto
             ``<numero>/TJSC``), que sai com ``processo`` vazio; ou a busca
-            inteira que, depois de repassar as páginas, ainda não soma o total.
+            inteira que, depois de repassar as páginas, ainda não soma o total; ou
+            a coleta dividida de mais de 100 pedidos, com a dica da ``retomada``.
 
         Returns:
             Uma linha por decisão. O item só com a ``decisao`` a repete em

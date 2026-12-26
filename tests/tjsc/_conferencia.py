@@ -1,7 +1,7 @@
 """Casos de TJSC no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
-from juscraper.courts.tjsc.download import _contagem, cjsg_download_manager
+from juscraper.courts.tjsc.download import cjsg_download_manager
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._conferencia import CasoDeConferencia, bytes_do_sample, mutacao_que_troca, responder, trocar_o_ultimo
 
@@ -13,7 +13,9 @@ CASOS = (
         "sem \"N documentos encontrados\"",
         bytes_do_sample("tjsc", _PAGINA_1),
         mutacao_que_troca(b"documentos encontrados", b"documentos"),
-        lambda html: _contagem(html.decode("latin-1")),
+        lambda html: cjsg_download_manager(
+            InputCJSGTJSC(pesquisa="dano moral", paginas=[1]), request_fn=responder(html), sleep_time=0
+        ),
     ),
     CasoDeConferencia(
         "página 2 sem documentos",

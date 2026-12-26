@@ -295,7 +295,7 @@ def test_sem_lista_acima_do_teto_o_dia_cheio_fica_de_fora_com_avisos():
     portal = _PortalSemListaAcimaDoTeto([{"id": i, "data": cheio} for i in range(100, 109)] + _um_por_dia(4), teto=6)
 
     with pytest.warns(UserWarning, match="^TJXX: ") as avisos:
-        paginas = baixar_dividindo_por_data(replace(_busca(portal), lista_acima_do_teto=False), None, None)
+        paginas = baixar_dividindo_por_data(replace(_busca(portal), acima_do_teto="nada"), None, None)
 
     assert [str(aviso.message) for aviso in avisos] == [
         ("TJXX: a busca tem 13 resultados, e o portal não lista a busca com mais de 6. Ela será dividida por "
@@ -316,7 +316,7 @@ def test_sem_lista_acima_do_teto_o_dia_cheio_fica_de_fora_com_avisos():
 def test_sem_lista_acima_do_teto_a_busca_de_um_dia_cheio_volta_vazia():
     cheio = PISO + timedelta(days=40)
     portal = _PortalSemListaAcimaDoTeto([{"id": i, "data": cheio} for i in range(9)], teto=6)
-    busca = replace(_busca(portal), lista_acima_do_teto=False)
+    busca = replace(_busca(portal), acima_do_teto="nada")
 
     with pytest.warns(UserWarning, match=rf"em 1 dia, .*: {cheio} \(9\)") as avisos:
         assert baixar_dividindo_por_data(busca, cheio.isoformat(), cheio.isoformat()) == []
@@ -1120,7 +1120,7 @@ def test_laco_comum_sem_lista_acima_do_teto_nao_tem_teto_de_paginas():
     portal = _PortalComIndice(_itens_em_listas(10, em_b=5), teto=4)
 
     paginas = baixar_com_teto(
-        replace(portal.busca(), lista_acima_do_teto=False), selecao_de_paginas(range(1, 4)), None, None,
+        replace(portal.busca(), acima_do_teto="nada"), selecao_de_paginas(range(1, 4)), None, None,
             _COM_DIVISAO
     )
 

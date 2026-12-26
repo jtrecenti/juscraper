@@ -74,7 +74,7 @@ def baixar_com_teto(
     :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`,
     com os ganchos da ``busca``. Com a contagem que para no teto (``busca.teto_da_contagem`` igual a ``busca.teto``),
     a contagem no teto não diz se a busca passa dele: com ``paginas=None``, o aviso sai quando ela chega ao teto
-    (:meth:`BuscaComTeto.avisar_contagem_no_teto`). Sem ``busca.lista_acima_do_teto``, o portal lista tudo ou nada.
+    (:meth:`BuscaComTeto.avisar_contagem_no_teto`). Com ``busca.acima_do_teto="nada"``, o portal lista tudo ou nada.
 
     Com ``busca.listas_da_janela``, o gancho lê a página 1 que quem chamou abriu (``primeira``), que a decisão da
     divisão pediu ou que as ``paginas`` pedem; com a seleção sem a página 1 e sem ``primeira``, as ``paginas`` saem
@@ -123,12 +123,17 @@ def _divide(
 ) -> bool:
     """Se a busca vai à divisão: passa do alcance, ou é dividida em dias (``busca.por_dia``).
 
-    A pasta que já tem páginas da busca sem divisão segue sem ela: os dias não valem baixá-la de novo.
+    A pasta que já tem páginas da busca sem divisão segue sem ela, salvo se o portal corta a busca: a divisão que só
+    poupa pedidos ou diz a data não vale baixá-la de novo.
     """
+    if busca.corta(total):
+        return True
+    if retomada is not None and retomada.gravadas():
+        return False
     if busca.passa_do_alcance(total):
         return True
     inicio, fim = janela
-    if not (inicio and fim) or (retomada is not None and retomada.gravadas()):
+    if not (inicio and fim):
         return False
     return busca.divide_em_dias(total, date.fromisoformat(inicio), date.fromisoformat(fim))
 
@@ -246,7 +251,7 @@ class _LacoComum(Generic[_Pagina]):
         busca, total = self.busca, self.total_do_indice or 0
         if listas.fora:
             raise ValueError(f"{busca.tribunal}: listas_da_janela devolveu 'fora' sem dia subdividido.")
-        if not listas.listas and busca.passa_do_alcance(total):  # as listas podem ter sido cortadas no teto
+        if not listas.listas and busca.corta(total):  # as listas podem ter sido cortadas no teto
             avisar(
                 f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e o portal só entrega os "
                 f"{busca.alcance} primeiros; nenhum deles está nas listas pedidas, e o resultado sai vazio. Com "

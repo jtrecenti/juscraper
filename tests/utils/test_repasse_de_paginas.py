@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import random
+from collections import Counter
 from dataclasses import replace
+from datetime import date, timedelta
 
 import pandas as pd
 import pytest
@@ -12,6 +14,8 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto
 from juscraper.utils.pagination import selecao_de_paginas
 from tests.utils._divisao_por_data import (  # noqa: F401 - a fixture autouse do relógio da divisão
+    HOJE,
+    PISO,
     _busca,
     _hoje,
     _na_pasta,
@@ -59,6 +63,16 @@ def _na_pasta_repassando(portal: _Portal, pasta, repassadas: int = 4) -> pd.Data
         return baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True, retomada=retomada))
 
     return _na_pasta(pasta, busca, baixar)
+
+
+class _PortalQueErraUmaVez(_Portal):
+    """A página 2 traz, só no primeiro pedido, um item da 1 no lugar de um dela."""
+
+    def buscar(self, inicio, fim, pagina):
+        resposta = super().buscar(inicio, fim, pagina)
+        if pagina == 2 and len(self.pedidos) == 2:
+            resposta["itens"][0] = self._na_janela((inicio, fim))[0]
+        return {**resposta, "itens": [dict(item) for item in resposta["itens"]]}
 
 
 def _barras_abertas() -> set[tqdm]:
@@ -270,6 +284,195 @@ def test_retomada_depois_de_passadas_ganhas_continua_as_que_faltam(tmp_path, mon
     df = _na_pasta_repassando(portal, tmp_path)
 
     _sem_repeticao_e_completo(df["id"].tolist(), 60)
+
+
+def test_a_passada_extra_para_quando_o_total_se_completa():
+    """A falta está na página 2 de 10: a passada extra a pede e não segue até a última."""
+    portal = _PortalQueErraUmaVez(_um_por_dia(20), teto=100)
+
+    ids = _em_memoria(portal)
+
+    _sem_repeticao_e_completo(ids, 20)
+    assert [pagina for _, _, pagina in portal.pedidos] == [*range(1, 11), 1, 2]
+
+
+def test_pasta_com_a_passada_extra_interrompida_pelo_total_esta_completa(tmp_path):
+    _na_pasta_repassando(_PortalQueErraUmaVez(_um_por_dia(20), teto=100), tmp_path)
+    portal = _Portal(_um_por_dia(20), teto=100)
+
+    df = _na_pasta_repassando(portal, tmp_path)
+
+    assert portal.pedidos == []
+    _sem_repeticao_e_completo(df["id"].tolist(), 20)
+
+
+class _PortalQueNaoCorta(_Portal):
+    """Lista a busca inteira, do mais recente ao mais antigo, com os sem data no fim, como o TJSC."""
+
+    def __init__(self, itens: list[dict]):
+        super().__init__(itens, teto=10_000)
+        self.erra_em: list[tuple[date, int]] = []  # o início da janela e a página que repete a anterior, uma vez cada
+
+    def buscar(self, inicio, fim, pagina):
+        resposta = super().buscar(inicio, fim, pagina)
+        chave = (date.fromisoformat(inicio) if inicio else date.min, pagina)
+        if chave in self.erra_em:
+            self.erra_em.remove(chave)
+            anterior = self._na_janela((inicio, fim))[(pagina - 1) * 2 - 1]
+            resposta["itens"][0] = anterior
+        return {**resposta, "itens": [dict(item) for item in resposta["itens"]]}
+
+
+def _busca_que_nao_corta(portal: _PortalQueNaoCorta):
+    return replace(_busca_repassando(portal), teto=8, acima_do_teto="tudo")
+
+
+def _dividida(portal: _PortalQueNaoCorta, *, pasta=None, paginas=None) -> list[int]:
+    busca = _busca_que_nao_corta(portal)
+
+    def baixar(retomada=None):
+        return baixar_com_teto(busca, paginas, None, None, OpcoesDaColeta(auto_chunk=True, retomada=retomada))
+
+    if pasta is not None:
+        return _na_pasta(pasta, busca, baixar)["id"].tolist()
+    return [item["id"] for pagina in baixar() for item in pagina["itens"]]
+
+
+def _sem_data(n: int, a_partir: int) -> list[dict]:
+    return [{"id": a_partir + i, "data": None} for i in range(n)]
+
+
+@pytest.mark.parametrize("na_pasta", [False, True], ids=["memoria", "pasta"])
+def test_a_falta_numa_janela_nao_repete_as_outras(tmp_path, na_pasta):
+    itens = _um_por_dia(20)
+    sem_falta = _PortalQueNaoCorta(itens)
+    _dividida(sem_falta)
+    inicio = min(inicio for inicio, _, pagina in sem_falta.pedidos if inicio and pagina == 2)
+    portal = _PortalQueNaoCorta(itens)
+    portal.erra_em = [(inicio, 2)]
+
+    ids = _dividida(portal, pasta=tmp_path if na_pasta else None)
+
+    _sem_repeticao_e_completo(ids, 20)
+    a_mais = Counter(portal.pedidos) - Counter(sem_falta.pedidos)
+    assert [(janela, pagina) for janela, _, pagina in a_mais] == [(inicio, 1), (inicio, 2)]
+
+
+@pytest.mark.parametrize("na_pasta", [False, True], ids=["memoria", "pasta"])
+def test_os_sem_data_e_os_de_antes_do_piso_saem_das_ultimas_paginas(tmp_path, na_pasta, recwarn):
+    antigo = {"id": 20, "data": PISO - timedelta(days=5000)}
+    itens = [*_um_por_dia(20), antigo, *_sem_data(4, 21)]
+    portal = _PortalQueNaoCorta(itens)
+    pasta = tmp_path if na_pasta else None
+
+    ids = _dividida(portal, pasta=pasta)
+
+    _sem_repeticao_e_completo(ids, 25)
+    # Além da página 1, que abre a busca, só as três últimas, com os cinco que faltavam.
+    assert [pagina for inicio, _, pagina in portal.pedidos if inicio is None] == [1, 11, 12, 13]
+    assert not [aviso for aviso in recwarn if "TJXX" in str(aviso.message)]
+    if na_pasta:
+        pedidos = len(portal.pedidos)
+        _sem_repeticao_e_completo(_dividida(portal, pasta=pasta), 25)
+        assert len(portal.pedidos) == pedidos
+
+
+def test_o_fim_da_busca_tambem_e_repassado():
+    portal = _PortalQueNaoCorta([*_um_por_dia(20), *_sem_data(6, 20)])
+    portal.erra_em = [(date.min, 12)]
+
+    ids = _dividida(portal)
+
+    _sem_repeticao_e_completo(ids, 26)
+    assert [pagina for inicio, _, pagina in portal.pedidos if inicio is None] == [1, 11, 12, 13, 11, 12]
+
+
+def test_o_que_nem_o_fim_da_busca_traz_sai_no_aviso():
+    """O registro com data futura vem no começo da busca, e não no fim: nenhuma janela o alcança."""
+    futuro = {"id": 99, "data": HOJE + timedelta(days=30)}
+    portal = _PortalQueNaoCorta([futuro, *_um_por_dia(20), *_sem_data(3, 20)])
+
+    with pytest.warns(UserWarning, match=r"informou 24 resultados.* somaram 20, e as últimas páginas dela, mais 3\. A"):
+        ids = _dividida(portal)
+
+    _sem_repeticao_e_completo(ids, 23)
+
+
+@pytest.mark.parametrize("na_pasta", [False, True], ids=["memoria", "pasta"])
+def test_falha_no_fim_da_busca_guarda_as_janelas_e_diz_as_paginas(tmp_path, na_pasta):
+    itens = [*_um_por_dia(20), *_sem_data(6, 20)]
+    portal = _PortalQueNaoCorta(itens)
+    portal.falhar_em = (None, None, 12)
+    texto = "da página 11 à 13" if na_pasta else r"paginas=range\(11, 14\)"
+
+    with pytest.raises(ColetaParcialError, match=texto) as erro:
+        _dividida(portal, pasta=tmp_path if na_pasta else None)
+
+    assert len(erro.value.resultado) == 22
+    if na_pasta:
+        portal.falhar_em, portal.pedidos = None, []
+        _sem_repeticao_e_completo(_dividida(portal, pasta=tmp_path), 26)
+        # A página 11, que dá o total do pedaço, e as que faltavam dele.
+        assert portal.pedidos == [(None, None, 11), (None, None, 12), (None, None, 13)]
+
+
+def test_falha_na_janela_diz_que_o_intervalo_nao_traz_os_sem_data():
+    portal = _PortalQueNaoCorta([*_um_por_dia(20), *_sem_data(2, 20)])
+    primeira, fim, _ = next(pedido for pedido in _pedidos_da_divisao(portal) if pedido[0] and pedido[2] == 2)
+    portal.falhar_em = (primeira, fim, 2)
+
+    with pytest.raises(ColetaParcialError, match="Os resultados sem essa data ou anteriores a 2024-01-01 não estão"):
+        _dividida(portal)
+
+
+def _pedidos_da_divisao(portal: _PortalQueNaoCorta) -> list[tuple]:
+    """Os pedidos da coleta sem falha; o ``portal`` volta sem nenhum."""
+    _dividida(portal)
+    pedidos, portal.pedidos = portal.pedidos, []
+    return pedidos
+
+
+def test_o_dia_acima_do_limite_sai_inteiro_e_sem_aviso(recwarn):
+    portal = _PortalQueNaoCorta(_no_mesmo_dia(15))
+
+    ids = _dividida(portal)
+
+    _sem_repeticao_e_completo(ids, 15)
+    assert not [aviso for aviso in recwarn if "TJXX" in str(aviso.message)]
+
+
+def test_a_busca_ate_o_limite_segue_no_laco_comum():
+    portal = _PortalQueNaoCorta(_um_por_dia(8))
+
+    _sem_repeticao_e_completo(_dividida(portal), 8)
+
+    assert portal.pedidos == [(None, None, pagina) for pagina in range(1, 5)]
+
+
+def test_a_pasta_comecada_sem_divisao_segue_sem_ela(tmp_path):
+    """A pasta da versão que não dividia guarda páginas da busca inteira, que a divisão jogaria fora."""
+    portal = _PortalQueNaoCorta(_um_por_dia(20))
+    portal.falhar_em = (None, None, 4)
+    sem_divisao = replace(_busca_que_nao_corta(portal), teto=1000)
+    with pytest.raises(ColetaParcialError):
+        _na_pasta(tmp_path, sem_divisao, lambda retomada: baixar_com_teto(
+            sem_divisao, None, None, None, OpcoesDaColeta(auto_chunk=True, retomada=retomada)
+        ))
+    portal.falhar_em, portal.pedidos = None, []
+
+    ids = _dividida(portal, pasta=tmp_path)
+
+    _sem_repeticao_e_completo(ids, 20)
+    assert portal.pedidos == [(None, None, pagina) for pagina in (1, *range(4, 11))]
+
+
+def test_paginas_explicitas_passam_do_limite_sem_erro():
+    portal = _PortalQueNaoCorta(_um_por_dia(20))
+    busca = _busca_que_nao_corta(portal)
+
+    baixar_com_teto(busca, selecao_de_paginas([9, 10]), None, None, OpcoesDaColeta(auto_chunk=True))
+
+    assert portal.pedidos == [(None, None, 9), (None, None, 10)]
 
 
 def _em_dobro(itens: list[dict]) -> list[dict]:

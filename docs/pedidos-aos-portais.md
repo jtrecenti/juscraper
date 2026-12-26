@@ -37,6 +37,12 @@ Se a sua conexão for lenta e a página não chegar a tempo, aumente o prazo com
 
 Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e não com resultados a menos: o raspador confere se a primeira página veio cheia e se o total bate. Nesse caso, [abra uma issue](https://github.com/jtrecenti/juscraper/issues).
 
+## Quando uma decisão troca de página
+
+No TJBA, no TSE e no TJSC, a ordem dos resultados muda entre um pedido e outro: uma página repete uma decisão de outra e deixa uma terceira de fora. A coleta completa compara as decisões distintas com o total do portal e, se faltam, pede as páginas de novo, só até completar o total.
+
+No TJBA, que entrega até 10.000 resultados por busca, e no TJSC, a busca grande é dividida por data, e só o período em que falta decisão é pedido de novo. O TJSC não tem esse limite de resultados, e a divisão existe só para poupar pedidos. Dividir também custa, porque cada período tem a sua última página incompleta e é preciso contar os períodos: por isso ela só começa acima de 500 decisões. Numa simulação com as 234 mil decisões de "dano moral" (26/12/2026), a coleta inteira sai com cerca de 4.700 pedidos; repetindo a busca toda a cada falta, seriam 11.700. Entre 500 e 1.000 decisões espalhadas por décadas, a divisão pode custar uns 4 pedidos a mais.
+
 ## Coletas grandes no eproc do TJSP
 
 O buscador do eproc do TJSP entrega até 100 decisões por pedido, da mais recente para a mais antiga. Quando a busca passa de 100, o `cjpg` e o `cjsg` com `fonte="eproc"` guardam os dias que vieram inteiros e pedem só o resto. Numa coleta real de 2.919 sentenças, de setembro de 2025 a janeiro de 2026, refeita em simulação, isso dá 35 pedidos; antes, em que a resposta acima de 100 era descartada e o período cortado, eram 67. O ganho é grande até umas 40 decisões por dia e quase some a partir de 150, porque aí cada dia precisa ser dividido por órgão, classe ou assunto.

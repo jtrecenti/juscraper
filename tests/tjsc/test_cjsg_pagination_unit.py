@@ -1,47 +1,31 @@
-"""Testes unitarios da extracao de contagem TJSC via util compartilhado (refs #87)."""
+"""O total da busca do TJSC, lido na página ("N documentos encontrados")."""
 from __future__ import annotations
 
 import pytest
 
-from juscraper.courts.tjsc.download import _contagem
-from juscraper.utils.pagination import Contagem
+from juscraper.courts.tjsc.download import _Pagina, _total
 from tests._helpers import load_sample
 
 
-def _sample(name: str) -> str:
-    return load_sample("tjsc", f"cjsg/{name}", encoding="latin-1")
+@pytest.mark.parametrize(
+    ("sample", "total"),
+    [
+        ("results_normal_page_01.html", 231089),
+        ("single_page.html", 9),
+        ("no_results.html", 0),
+        # A página 2 (AJAX) de uma busca de uma página só (27/11/2026).
+        ("pagina_alem_do_total.html", 9),
+    ],
+)
+def test_total_da_busca(sample, total):
+    assert _total(_Pagina.ler(load_sample("tjsc", f"cjsg/{sample}", encoding="latin-1"))) == total
 
 
-def test_contagem_results_normal():
-    html = _sample("results_normal_page_01.html")
-    assert _contagem(html) == Contagem(n_pags=23109, n_resultados=231089, resultados_por_pagina=10)
+def test_total_nao_depende_da_classe_do_h2():
+    assert _total(_Pagina.ler('<div><h2 class="qualquer-classe">75 documentos encontrados</h2></div>')) == 75
 
 
-def test_contagem_single_page():
-    html = _sample("single_page.html")
-    assert _contagem(html).n_pags == 1
-
-
-def test_contagem_no_results_returns_one():
-    html = _sample("no_results.html")
-    assert _contagem(html).n_pags == 1
-
-
-def test_contagem_pagina_alem_do_total_traz_o_total_da_busca():
-    """A página 2 (AJAX) de uma busca de uma página só traz "9 documentos encontrados" (27/11/2026)."""
-    esperada = Contagem(n_pags=1, n_resultados=9, resultados_por_pagina=10)
-    assert _contagem(_sample("pagina_alem_do_total.html")) == esperada
-
-
-def test_contagem_resilient_to_h2_class_change():
-    html = '<div><h2 class="qualquer-classe">75 documentos encontrados</h2></div>'
-    assert _contagem(html).n_pags == 8
-
-
-def test_sem_contagem_levanta():
-    """HTML derivado do sample real sem "N documentos encontrados": markup novo, não 1 página."""
-    html = _sample("results_normal_page_01.html")
-    sem_contagem = html.replace("documentos encontrados", "documentos")
-    assert sem_contagem != html
-    with pytest.raises(ValueError, match="TJSC: a página lida não traz a contagem"):
-        _contagem(sem_contagem)
+def test_sem_contagem_nao_ha_total():
+    """Markup novo não vira zero nem uma página; que a busca levanta com ele está em ``_conferencia.py``."""
+    html = load_sample("tjsc", "cjsg/results_normal_page_01.html", encoding="latin-1")
+    assert _total(_Pagina.ler(html.replace("documentos encontrados", "documentos"))) is None
