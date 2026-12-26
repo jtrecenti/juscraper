@@ -118,6 +118,22 @@ def test_falha_no_repasse_sai_com_o_motivo_e_mantem_o_que_o_trf6_trouxe(mocker) 
     ]
 
 
+def test_cada_consulta_ao_trf1_tem_o_seu_motivo(mocker) -> None:
+    """O erro do repasse saía também nos números que só o TRF1 tem."""
+    falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": _trf6})
+    trf1 = mocker.patch(
+        "juscraper.courts.trf1.client.TRF1Scraper.cpopg",
+        side_effect=[requests.Timeout("lento"), requests.ConnectionError("caiu")],
+    )
+
+    with pytest.raises(ColetaParcialError) as erro:
+        jus.cpopg([DE_GOIAS, SO_NO_TRF1])
+
+    resultado: Any = erro.value.resultado
+    assert trf1.call_count == 2
+    assert resultado["processos"]["motivo_falha"].tolist() == ["timeout", "conexao"]
+
+
 def test_falha_no_trf6_nao_vira_consulta_ao_trf1(mocker) -> None:
     """O TRF6 que não respondeu não disse que não tem o processo: a cópia parada do TRF1 enganaria."""
     mocks = falsificar_metodo(mocker, "cpopg", {"trf1": _trf1, "trf6": requests.ConnectionError("caiu")})
