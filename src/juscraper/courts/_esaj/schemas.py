@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, ValidationInfo, model_validator
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
@@ -50,10 +50,11 @@ Na medição de #1089, uma de três perdeu decisões.
 """
 
 TENTATIVAS_NO_ZERO = 5
-"""Consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
+"""Máximo de consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
 
-Como no pacote ``tjsp``, de José de Jesus Filho, que repete a busca vazia
-até cinco vezes, com pausas crescentes de 30 s.
+O número e as pausas crescentes de 30 s são do pacote ``tjsp``, de José de
+Jesus Filho. As consultas depois da segunda só saem enquanto o zero vem
+demorado (:data:`ZERO_DEMORADO`), a marca do zero falso medido (#1468).
 """
 
 PAUSA_ANTES_DE_CONFIRMAR_ZERO = 10.0
@@ -210,12 +211,20 @@ class InputCJPGEsaj(
             ge=1,
             le=10,
             exclude=True,
-            description="Consultas à busca que volta sem resultados, contando a primeira, com pausas "
+            description="Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda "
+            f"confirma o zero; as seguintes só saem enquanto ele demora {ZERO_DEMORADO:g} s ou mais, com pausas "
             f"crescentes ({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g} s, depois {PAUSA_DO_ZERO:g}, {2 * PAUSA_DO_ZERO:g}, "
-            f"{3 * PAUSA_DO_ZERO:g} s); se o último zero demora {ZERO_DEMORADO:g} s ou mais (o tempo estourado do "
-            "portal), emite ``UserWarning``. ``1`` desliga a confirmação do zero.",
+            f"{3 * PAUSA_DO_ZERO:g} s), depois de um aviso (``BuscaVaziaRepetidaWarning``); se o último zero ainda "
+            "é demorado (o tempo estourado do portal), emite ``UserWarning``. ``1`` desliga a confirmação do zero.",
         ),
     ] = TENTATIVAS_NO_ZERO
+    # Lista, e não ``bool``: as janelas da busca dividida são cópias rasas (``model_copy``) e a dividem.
+    _buscas_vazias: list[bool] = PrivateAttr(default_factory=list)
+
+    def primeira_busca_vazia(self) -> bool:
+        """``True`` só na primeira vez em cada chamada pública, com uma janela ou várias."""
+        self._buscas_vazias.append(True)
+        return len(self._buscas_vazias) == 1
 
     @model_validator(mode="after")
     def _max_passadas_sem_efeito(self, info: ValidationInfo) -> InputCJPGEsaj:
