@@ -13,10 +13,9 @@ import pytest
 
 from juscraper.courts.tjpa.parse import cjsg_parse_manager
 from tests._helpers import load_sample
-from tests._samples import ler_sample, samples_em
 
 _DATAS = ("data_julgamento", "data_publicacao", "data_documento")
-_SAMPLES = samples_em(Path(__file__).parent / "samples" / "cjsg", "*.json")
+_SAMPLES = sorted(Path(__file__).parent.joinpath("samples", "cjsg").glob("*.json"))
 
 
 def _pagina(nome: str) -> dict:
@@ -66,7 +65,7 @@ def test_parse_nunca_entrega_1970(sample):
     em 1970 num sample novo, este teste reprova: tratar também essa coluna em
     ``tjpa/parse.py`` (``_data``).
     """
-    df = cjsg_parse_manager([json.loads(ler_sample(sample))])
+    df = cjsg_parse_manager([json.loads(sample.read_text(encoding="utf-8"))])
 
     for coluna in _DATAS:
         anos = {data.year for data in df[coluna].dropna()}
