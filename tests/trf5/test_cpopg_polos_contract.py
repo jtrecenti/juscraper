@@ -13,7 +13,13 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts._trf.download import MOVIMENTACOES, POLO_ATIVO, com_paginas_extras, paginacao_da_tabela
+from juscraper.courts._trf.download import (
+    MOVIMENTACOES,
+    POLO_ATIVO,
+    POLO_PASSIVO,
+    com_paginas_extras,
+    paginacao_da_tabela,
+)
 from juscraper.courts._trf.parse import parse_detail
 from tests._helpers import load_sample_bytes
 from tests._trf._samples import cpopg_html
@@ -85,3 +91,16 @@ def test_polo_de_varias_paginas_sem_o_paginador_levanta() -> None:
     detalhe = cpopg_html("trf5", DETALHE).replace("new Richfaces.Datascroller", "new Richfaces.Outro")
     with pytest.raises(PaginaInesperadaError, match=r"28 linhas, 3 páginas de 10, mas o paginador .* não aparece"):
         paginacao_da_tabela(detalhe, POLO_ATIVO, "TRF5")
+
+
+def test_processo_sem_polo_passivo_nao_falha() -> None:
+    """O PJe deixa vazio o ``<div>`` do quadro sem ninguém, como faz com o de outros interessados."""
+    detalhe = cpopg_html("trf5", DETALHE)
+    inicio = detalhe.index(">", detalhe.index(POLO_PASSIVO.painel)) + 1
+    assert POLO_PASSIVO.fim is not None
+    fim = detalhe.rindex("<div", 0, detalhe.index(POLO_PASSIVO.fim))
+    vazio = f"{detalhe[:inicio]}</div>{detalhe[fim:]}"
+
+    assert paginacao_da_tabela(detalhe, POLO_PASSIVO, "TRF5") is not None
+    assert paginacao_da_tabela(vazio, POLO_PASSIVO, "TRF5") is None
+    assert parse_detail(vazio)["polo_passivo"] == []

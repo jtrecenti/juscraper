@@ -579,6 +579,7 @@ class TabelaPaginada(NamedTuple):
         paginador: Acha no painel o controle que pede as páginas 2..N.
         pagina_ativa: O número da página na resposta. Com ele, a página repetida se reconhece por ele e não pelas
             linhas, que num polo se repetem (o mesmo advogado sob cada parte).
+        pode_faltar: O painel sem linhas, sem contagem e sem paginador é uma tabela vazia, e não uma página errada.
     """
 
     itens: str
@@ -588,6 +589,7 @@ class TabelaPaginada(NamedTuple):
     linhas_por_pagina: int = LINHAS_POR_PAGINA
     paginador: Callable[[str, str, str], Paginador | None] = _paginador
     pagina_ativa: re.Pattern[str] | None = None
+    pode_faltar: bool = False
 
     @property
     def pagina(self) -> PaginaEsperada:
@@ -626,6 +628,7 @@ def _polo(itens: str, tabela: str, fim: str) -> TabelaPaginada:
         linhas_por_pagina=10,
         paginador=_paginador_do_polo,
         pagina_ativa=re.compile(r'class="rich-datascr-act[^"]*"[^>]*>\s*(\d+)\s*<'),
+        pode_faltar=True,
     )
 
 
@@ -670,7 +673,8 @@ class Paginacao(NamedTuple):
 def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str) -> Paginacao | None:
     """As páginas da tabela pela contagem do painel, conferida com o slider e com a página 1.
 
-    ``None`` quando o detalhe não traz o painel da tabela. O total sai da
+    ``None`` quando o detalhe não traz o painel da tabela, ou quando o traz vazio e ela
+    ``pode_faltar`` (o processo sem polo passivo). O total sai da
     contagem (``N resultados encontrados``), não do slider: o sample
     ``detail_normal.html`` (TRF1) veio sem slider com 106 movimentações, que
     sairiam só com as 15 da página 1. Com mais de uma página, a página 1 tem de
@@ -687,6 +691,8 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
     linhas = linhas_da_tabela(detail_html, tabela)
     n_linhas = None if linhas is None else len(linhas)
     n_resultados = _contagem_do_painel(regiao)
+    if tabela.pode_faltar and not linhas and n_resultados is None and "Richfaces.Datascroller" not in regiao:
+        return None
     n_pags = resolve_total_pages(
         n_resultados,
         resultados_por_pagina=tabela.linhas_por_pagina,
