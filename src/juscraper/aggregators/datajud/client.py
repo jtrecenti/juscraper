@@ -37,6 +37,7 @@ from .download import (
     build_contar_processos_payload,
     build_listar_processos_payload,
     call_datajud_api,
+    codigos_na_identidade,
 )
 from .mappings import ALIAS_TO_TRIBUNAL, AliasSelection, aliases_da_busca
 from .paginacao import (
@@ -370,7 +371,7 @@ class DatajudScraper(HTTPScraper):
             inp,
             tribunal="DataJud",
             metodo="listar_processos",
-            opcoes=OpcoesDaPasta(unidade="cursor"),
+            opcoes=OpcoesDaPasta(unidade="cursor", identidade=codigos_na_identidade(inp)),
             baixar=lambda retomada: self._listar_aliases(aliases, inp, inp.paginas_normalizadas, retomada),
         )
         if isinstance(coletado, str):

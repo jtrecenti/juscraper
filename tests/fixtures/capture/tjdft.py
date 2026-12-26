@@ -6,10 +6,12 @@ Run from repo root::
 
 Corta os textos longos de cada registro (:func:`_cortar`), menos nos
 ``inteiro_teor_completo_*``, que :func:`capturar_textos_inteiros` grava com uma
-decisão cada.
+decisão cada. ``python -m tests.fixtures.capture.tjdft reunidas`` grava só
+``turmas_recursais_reunidas.json``.
 """
 import json
 import logging
+import sys
 import time
 from pathlib import Path
 
@@ -62,6 +64,10 @@ _TEXTOS_INTEIROS = {
     "acordao": ("0756598-10.2023.8.07.0016", "8dde9feb-81e2-4d94-bb41-affd65a2ded2"),
     "monocratica": ("0752371-11.2022.8.07.0016", "caea223d-d9bb-43e9-a520-4cbc31e658a5"),
 }
+
+
+# A decisão das Turmas Recursais Reunidas que a API marca com ``turmaRecursal`` falso (26/12/2026).
+PROCESSO_DAS_REUNIDAS = '"0702612-53.2026.8.07.9000"'
 
 
 #: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
@@ -123,6 +129,11 @@ def capturar_textos_inteiros(session: requests.Session, dest: Path) -> None:
         _gravar(dest / f"inteiro_teor_completo_{nome}.json", dados)
 
 
+def capturar_reunidas(session: requests.Session, dest: Path) -> None:
+    """Grava ``turmas_recursais_reunidas.json``, a busca por :data:`PROCESSO_DAS_REUNIDAS`."""
+    _capture(session, dest / "turmas_recursais_reunidas.json", PROCESSO_DAS_REUNIDAS, 1)
+
+
 def main() -> None:
     """Capture cjsg JSON samples for TJDFT."""
     dest = samples_dir_for("tjdft", "cjsg")
@@ -149,8 +160,12 @@ def main() -> None:
     for nome, pesquisa in DATAS_EM_UTC.items():
         _capture(session, dest / f"{nome}.json", pesquisa, 1)
     capturar_textos_inteiros(session, dest)
+    capturar_reunidas(session, dest)
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if sys.argv[1:] == ["reunidas"]:
+        capturar_reunidas(requests.Session(), samples_dir_for("tjdft", "cjsg"))
+    else:
+        main()

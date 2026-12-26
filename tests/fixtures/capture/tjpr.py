@@ -36,14 +36,17 @@ classifies each response by URL/scenario. Files produced:
   half of 2025) and the POST that completes its rows. One of them is a
   monocratic decision without ementa, in whose place the list shows the
   beginning of the text.
+- ``extinto_tribunal_de_alcada.html`` — a search in 2003, with rows whose court
+  body is marked "(extinto TA)".
 - ``decisao_com_arquivo.html`` and ``decisao_em_segredo.html`` — the decision
   page that ``baixar_acordao`` opens to find the link of the file.
 
 ``python -m tests.fixtures.capture.tjpr inteiro_teor`` captures only
 ``inteiro_teor_completo.html`` and the two ``decisao_*.html`` (3 requests),
 ``... tjpr ementas`` only ``ementas_das_selecionadas.html`` (1 request, for the
-rows of the saved ``single_page.html``), and ``... tjpr busca_no_inteiro_teor``
-only the two of that search (3 requests).
+rows of the saved ``single_page.html``), ``... tjpr busca_no_inteiro_teor``
+only the two of that search (3 requests), and ``... tjpr extinto_ta`` only
+``extinto_tribunal_de_alcada.html`` (3 requests).
 
 Not captured here: ``ementa_completa_cidh.html`` (Corte IDH case 120,
 ``actionType=exibirTextoCompletoCidh``), ``parser_edge_cases.html``
@@ -88,6 +91,14 @@ BUSCA_NO_INTEIRO_TEOR: dict[str, Any] = {
     "buscar_em": "inteiro_teor",
     "data_julgamento_inicio": "01/01/2025",
     "data_julgamento_fim": "30/06/2025",
+}
+
+
+#: Busca pequena com acórdãos do Tribunal de Justiça e do Tribunal de Alçada, extinto (26/12/2026).
+BUSCA_DO_EXTINTO_TA: dict[str, Any] = {
+    "pesquisa": "usufruto",
+    "data_julgamento_inicio": "01/03/2003",
+    "data_julgamento_fim": "30/04/2003",
 }
 
 
@@ -138,6 +149,14 @@ def capturar_busca_no_inteiro_teor() -> None:
     _home, busca, selecionadas = respostas
     dump(dest / "busca_no_inteiro_teor.html", busca.content)
     dump(dest / "selecionadas_do_inteiro_teor.html", selecionadas.content)
+
+
+def capturar_extinto_ta() -> None:
+    """Capture a lista de ``BUSCA_DO_EXTINTO_TA``; a resposta que completa as ementas não é gravada."""
+    scraper = jus.scraper("tjpr", sleep_time=3)
+    with respostas_da_sessao(scraper.session) as respostas:
+        scraper.cjsg(paginas=1, **BUSCA_DO_EXTINTO_TA)
+    dump(samples_dir_for("tjpr", "cjsg") / "extinto_tribunal_de_alcada.html", respostas[1].content)
 
 
 def capturar_ementa_individual() -> None:
@@ -231,9 +250,12 @@ if __name__ == "__main__":
         capturar_ementas()
     elif sys.argv[1:] == ["busca_no_inteiro_teor"]:
         capturar_busca_no_inteiro_teor()
+    elif sys.argv[1:] == ["extinto_ta"]:
+        capturar_extinto_ta()
     else:
         main()
         capturar_ementa_individual()
         capturar_ementas()
         capturar_inteiro_teor()
         capturar_busca_no_inteiro_teor()
+        capturar_extinto_ta()

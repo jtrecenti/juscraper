@@ -11,6 +11,7 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.html import HtmlElement, css_first, element_text, ler_json_anexado, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
+from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 
 from .exceptions import EmentaPendenteWarning
@@ -157,6 +158,11 @@ def _tipo_e_url(dados_td: HtmlElement) -> tuple[str | None, str | None]:
     return None, None
 
 
+def _instancia(orgao: str) -> Instancia | None:
+    """De quem é a decisão, pelo órgão; ``None`` nas câmaras do Tribunal de Alçada, "Nona Câmara Cível (extinto TA)"."""
+    return None if orgao.endswith("(extinto TA)") else instancia_do_orgao(orgao)
+
+
 def _parse_row_corte_idh(
     id_caso: str,
     dados_td: HtmlElement,
@@ -172,6 +178,7 @@ def _parse_row_corte_idh(
     return {
         "processo": None,
         "orgao_julgador": None,
+        "instancia": None,
         "relator": None,
         "data_julgamento": _extract_labeled_value(dados_td, "Data Julgamento:"),
         "ementa": _extract_ementa(ementa_td, id_caso, completas, corte_idh=True),
@@ -206,9 +213,11 @@ def _parse_row(
 
     id_documento = _input_value(dados_td, "idsSelecionados")
     tipo, url = _tipo_e_url(dados_td)
+    orgao_julgador = _extract_labeled_value(dados_td, "Órgão Julgador:")
     resultado: dict[str, str | None] = {
         "processo": _extract_processo(dados_td),
-        "orgao_julgador": _extract_labeled_value(dados_td, "Órgão Julgador:"),
+        "orgao_julgador": orgao_julgador,
+        "instancia": _instancia(orgao_julgador),
         "relator": _extract_labeled_value(dados_td, "Relator:", use_text_sibling=True),
         "data_julgamento": _extract_labeled_value(dados_td, "Data Julgamento:", use_text_sibling=True),
         "ementa": _extract_ementa(ementa_td, id_documento, completas),
@@ -230,7 +239,7 @@ def _linha_com_ementa_pendente(row: HtmlElement) -> bool:
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer;
 # com ``incluir_corte_idh``, toda linha (do TJ e da Corte IDH) traz ``fonte`` e ``caso``.
 _COLUNAS = [
-    "processo", "orgao_julgador", "relator", "data_julgamento", "ementa",
+    "processo", "orgao_julgador", "instancia", "relator", "data_julgamento", "ementa",
     "id_documento", "tipo_decisao", "url_documento",
 ]
 _COLUNA_INTEIRO_TEOR = "inteiro_teor"

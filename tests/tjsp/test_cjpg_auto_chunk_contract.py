@@ -25,7 +25,7 @@ def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(t
     _patch_pipeline(mocker, "cjpg", parse_side_effect=lambda _path: next(janelas))
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
-        classe=8657, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024",
+        classe=8657, data_disponibilizacao_inicio="01/01/2022", data_disponibilizacao_fim="31/12/2024",
     )
 
     assert list(df["cd_documento"]) == ["111", "222"]
@@ -37,7 +37,7 @@ def test_auto_chunk_mantem_linhas_sem_cd_documento(tmp_path, mocker):
     _patch_pipeline(mocker, "cjpg", parse_side_effect=lambda _path: next(janelas))
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
-        classe=8657, data_julgamento_inicio="01/01/2022", data_julgamento_fim="31/12/2024",
+        classe=8657, data_disponibilizacao_inicio="01/01/2022", data_disponibilizacao_fim="31/12/2024",
     )
 
     assert len(df) == 3
@@ -56,8 +56,8 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
 
     scraper.cjpg(
         pesquisa=pesquisa, classe="12728",
-        data_julgamento_inicio="01/01/2022",
-        data_julgamento_fim="31/12/2024",
+        data_disponibilizacao_inicio="01/01/2022",
+        data_disponibilizacao_fim="31/12/2024",
     )
 
     # 01/01/2022 -> 31/12/2024 = 1096 dias = 3 janelas de até 366 dias.
@@ -69,14 +69,14 @@ def test_pesquisa_long_window_reaches_every_window(tmp_path, mocker, pesquisa):
 
 # --- Auto-fill de data parcial (refs bug TJSP cjpg) --------------------------
 # Antes: o backend eSAJ recebia ``dadosConsulta.dtFim=`` vazio quando o
-# usuário passava só ``data_julgamento_inicio`` e devolvia "tudo desde X até
+# usuário passava só ``data_disponibilizacao_inicio`` e devolvia "tudo desde X até
 # hoje", fazendo o paginador iterar sobre dezenas de milhares de páginas.
 # Agora: o pipeline autopreenche a data faltante (``_fim=hoje`` ou
 # ``_inicio=01/01/1990``) e emite ``UserWarning``.
 
 
 def test_cjpg_so_data_inicio_completa_o_fim_e_avisa_uma_vez(tmp_path, mocker):
-    """Só ``data_julgamento_inicio`` numa janela só: valida uma vez, completa o fim e avisa uma vez.
+    """Só ``data_disponibilizacao_inicio`` numa janela só: valida uma vez, completa o fim e avisa uma vez.
 
     O fim completado vai ao ``fins_abertos`` da entrada, que o leva ao manifesto da pasta de ``retomada``.
     """
@@ -85,19 +85,19 @@ def test_cjpg_so_data_inicio_completa_o_fim_e_avisa_uma_vez(tmp_path, mocker):
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
-        scraper.cjpg("dano moral", data_julgamento_inicio="01/04/2026")
+        scraper.cjpg("dano moral", data_disponibilizacao_inicio="01/04/2026")
 
-    abertos = [aviso for aviso in avisos if "'data_julgamento_fim' não foi informada" in str(aviso.message)]
+    abertos = [aviso for aviso in avisos if "'data_disponibilizacao_fim' não foi informada" in str(aviso.message)]
     assert len(abertos) == 1
     download.assert_called_once()
     inp = download.call_args.args[0]
-    assert inp.data_julgamento_inicio == "01/04/2026"
-    assert inp.data_julgamento_fim is not None
-    assert inp.fins_abertos == {"data_julgamento_fim": inp.data_julgamento_fim}
+    assert inp.data_disponibilizacao_inicio == "01/04/2026"
+    assert inp.data_disponibilizacao_fim is not None
+    assert inp.fins_abertos == {"data_disponibilizacao_fim": inp.data_disponibilizacao_fim}
 
 
 def test_cjpg_so_data_fim_dispara_auto_chunk_de_1990(tmp_path, mocker):
-    """Só ``data_julgamento_fim`` → auto-fill ``_inicio=01/01/1990`` + auto-chunk."""
+    """Só ``data_disponibilizacao_fim`` → auto-fill ``_inicio=01/01/1990`` + auto-chunk."""
     counter = {"i": 0}
 
     def fake_parse(_path):
@@ -108,7 +108,7 @@ def test_cjpg_so_data_fim_dispara_auto_chunk_de_1990(tmp_path, mocker):
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
     with pytest.warns(UserWarning, match=r"01/01/1990"):
-        df = scraper.cjpg("dano moral", data_julgamento_fim="31/12/1991")
+        df = scraper.cjpg("dano moral", data_disponibilizacao_fim="31/12/1991")
 
     # 01/01/1990 → 31/12/1991 = 2 anos de calendario = 2 janelas.
     assert download.call_count == 2

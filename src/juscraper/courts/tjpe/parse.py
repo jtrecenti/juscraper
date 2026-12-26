@@ -6,8 +6,9 @@ from datetime import date
 
 from juscraper.common.datas import ler_data_e_hora_iso, ler_data_iso
 from juscraper.common.sob_demanda import pd
-from juscraper.common.texto import clean_document_text
+from juscraper.common.texto import clean_document_text, sem_acento
 from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
 
 COLUNAS = [
     "processo",
@@ -16,6 +17,7 @@ COLUNAS = [
     "assunto",
     "relator",
     "orgao_julgador",
+    "instancia",
     "data_julgamento",
     "data_publicacao",
     "data_hora_julgamento",
@@ -51,12 +53,22 @@ def data_julgamento(item: dict) -> date | None:
     return ler_data_iso(item.get("dataJulgamentoString"), com_hora=True)
 
 
+def _instancia(orgao: str | None) -> Instancia | None:
+    """De quem é a decisão, pelo órgão; as "Turmas Extraordinárias" são dos juizados, sem o "Recursal" no nome."""
+    # Em 26/12/2026, 49 dos 300 recursos inominados vistos eram delas ("3º Gabinete da 2ª Turma Extraordinária"). No
+    # 2º grau, as turmas são de câmara ("1ª Câmara Regional de Caruaru - 2ª Turma") ou de núcleo.
+    if orgao is not None and "TURMA EXTRAORDINARIA" in sem_acento(orgao).upper():
+        return "turma_recursal"
+    return instancia_do_orgao(orgao)
+
+
 def _linha(item: dict) -> dict:
     """Uma decisão da API nas colunas de :data:`COLUNAS`."""
     tipo = item.get("tipoSentenca")
     # ``AAAA-MM-DD``, com ou sem a hora: o dia em ``data_*`` e, com a hora, ``data_hora_*``.
     julgamento, hora_do_julgamento = ler_data_e_hora_iso(item.get("dataJulgamentoString"))
     publicacao, hora_da_publicacao = ler_data_e_hora_iso(item.get("dataPublicacaoString"))
+    orgao_julgador = _texto(item.get("nomeOrgaoJulgador"))
     return {
         # O processo físico antigo pode não ter NPU: fica o número antigo.
         "processo": item.get("npu") or item.get("numAntigo"),
@@ -64,7 +76,8 @@ def _linha(item: dict) -> dict:
         "classe": _texto(item.get("descrClasseCNJ")),
         "assunto": _texto(item.get("descrAssuntoCNJ")),
         "relator": _texto(item.get("relator")),
-        "orgao_julgador": _texto(item.get("nomeOrgaoJulgador")),
+        "orgao_julgador": orgao_julgador,
+        "instancia": _instancia(orgao_julgador),
         "data_julgamento": julgamento,
         "data_publicacao": publicacao,
         "data_hora_julgamento": hora_do_julgamento,

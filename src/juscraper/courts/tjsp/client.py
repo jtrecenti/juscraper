@@ -11,7 +11,9 @@ from typing import Any, ClassVar, Literal, cast, overload
 
 from juscraper.common.sob_demanda import np, pd
 
+from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
+from ...common.identidade import CAMPOS_RENOMEADOS
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...schemas import InputVinculos
 from ...utils.consulta_padrao import Padronizar
@@ -25,7 +27,7 @@ from ...utils.vinculos import avisar_falhas_dos_vinculos, coletar_nos_graus
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
-from .._esaj.cjpg import EsajCjpgScraper
+from .._esaj.cjpg import EsajCjpgScraper, trocar_data_do_cjpg
 from .._esaj.classes import avisar_classe_sem_separar
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
@@ -59,6 +61,27 @@ HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
     ),
 })
 """Os headers de navegador dos pedidos do TJSP ao eSAJ (``cjsg``, documentos e árvores)."""
+
+
+def _trocar_datas_da_fonte(kwargs: dict[str, Any], tribunal: str) -> None:
+    """O nome antigo do filtro de data do ``cjpg`` do eSAJ, conforme ``fonte``; no eproc, ele é o nome certo.
+
+    Com ``"ambos"``, ``data_julgamento_*`` sozinho valia para as duas fontes: vai também ao eSAJ, com aviso próprio.
+    """
+    fonte = kwargs.get("fonte", "esaj")
+    if fonte == "esaj":
+        trocar_data_do_cjpg(kwargs, tribunal)
+    elif fonte == "ambos":
+        nomes = CAMPOS_RENOMEADOS[tribunal, "cjpg"]
+        do_esaj = {novo: kwargs[antigo] for antigo, novo in nomes.items() if kwargs.get(antigo) is not None}
+        if do_esaj and all(kwargs.get(novo) is None for novo in nomes.values()):
+            kwargs.update(do_esaj)
+            avisar(
+                f"{tribunal}: no cjpg com fonte='ambos', data_julgamento_* sozinho está deprecado e sai na 0.9.0: "
+                "passe também data_disponibilizacao_*, com o mesmo período, para a mesma busca. O eSAJ filtra a data "
+                "da disponibilização, e o eproc, a do julgamento.",
+                DeprecationWarning,
+            )
 
 
 # Cada capacidade do eSAJ (cjpg, sentença, as duas rotas do acórdão) é uma base da família; o
@@ -505,10 +528,26 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
 
+        Cada fonte filtra a sua data. No eSAJ, ``data_disponibilizacao_*`` vai
+        à data em que a sentença foi disponibilizada (a coluna
+        ``data_disponibilizacao``), a única que ele dá, e que pode vir dias
+        depois da data em que ela foi dada. No eproc, ``data_julgamento_*`` vai
+        à do julgamento. Com ``fonte="ambos"``, passe as duas. No eSAJ,
+        ``data_julgamento_*`` é o nome antigo do filtro: faz a mesma busca, com
+        ``DeprecationWarning``, e sai na 0.9.0.
+
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
         ``EsajCjpgScraper.cjpg``. O eSAJ aceita até 1 ano entre
-        ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
+        ``data_disponibilizacao_inicio`` e ``data_disponibilizacao_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas.
+
+        No eSAJ, a busca sem resultados é repetida depois de 10 s, porque o
+        portal às vezes responde zero a uma busca que tem decisões. O zero falso
+        medido demora cerca de 30 s: enquanto a resposta vem demorada, a busca é
+        repetida outras vezes, com pausas que somam até 190 s, em cada ano da
+        busca dividida. Um
+        :class:`~juscraper.courts._esaj.exceptions.BuscaVaziaRepetidaWarning`
+        avisa no começo, e ``tentativas_no_zero`` muda o número de consultas.
 
         Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
         no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
@@ -549,14 +588,16 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, um filtro
                 só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, um só do
-                eproc com ``fonte="esaj"`` ou ``"ambos"``, ou sem termo nem
+                eproc com ``fonte="esaj"`` ou ``"ambos"``, a data de uma fonte
+                só com ``"ambos"``, ou sem termo nem
                 filtro: o eSAJ recusa a busca com "Preencha ao menos um campo
                 de pesquisa.".
-            ValueError: No eSAJ, quando o intervalo de julgamento passa de 1
+            ValueError: No eSAJ, quando o intervalo de datas passa de 1
                 ano com ``paginas`` (fora de ``count_only``) ou com
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
                 quando ``paginas`` passa da página 1, ou quando um filtro
-                ``*_eproc`` não existe na busca.
+                ``*_eproc`` não existe na busca. No eSAJ, também quando vêm
+                ``data_julgamento_*``, o nome antigo, e ``data_disponibilizacao_*``.
             BotChallengeBlockedError: Quando o eproc recusa o pedido duas
                 vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
                 de baixada alguma parte, sai como ``ColetaParcialError``.
@@ -590,6 +631,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             >>> df = tjsp.cjpg("dano moral", paginas=range(1, 3), vara="1-1-1")
             >>> # As duas fontes, num dia:
             >>> df = tjsp.cjpg("dano moral", fonte="ambos",
+            ...                data_disponibilizacao_inicio="25/11/2026",
+            ...                data_disponibilizacao_fim="25/11/2026",
             ...                data_julgamento_inicio="25/11/2026",
             ...                data_julgamento_fim="25/11/2026")
             >>> n = tjsp.cjpg("dano moral", fonte="eproc", count_only=True)
@@ -599,6 +642,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             ...                               "Inclusão Indevida em Cadastro de Inadimplentes (Direito Civil)"],
             ...                data_julgamento_inicio="01/11/2026", data_julgamento_fim="30/11/2026")
         """
+        _trocar_datas_da_fonte(kwargs, self.tribunal_name)
         return self._buscar_por_fonte(self._busca_cjpg(), pesquisa, paginas, kwargs)
 
     def cjpg_download(
@@ -630,9 +674,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 a pasta dela, que :meth:`cjpg_parse` lê.
 
         Raises:
-            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
-                qualquer pedido.
+            ValueError: Antes de qualquer pedido, quando ``diretorio`` e
+                ``retomada`` vêm juntos ou, no eSAJ, ``data_julgamento_*``, o
+                nome antigo, com ``data_disponibilizacao_*``.
         """
+        _trocar_datas_da_fonte(kwargs, self.tribunal_name)
         chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
         return self._baixar_por_fonte(self._busca_cjpg(), chamada, super().cjpg_download)
 

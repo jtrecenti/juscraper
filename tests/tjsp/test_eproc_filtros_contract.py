@@ -21,6 +21,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjsp.eproc.busca import URL, FiltroDeFacetas
 from juscraper.courts.tjsp.eproc.filtros import conferir_filtro
 from juscraper.utils.facetas import FacetaQueNaoFechaError
+from tests._helpers import datas_da_fonte
 from tests.tjsp._eproc import enviado as _enviado
 from tests.tjsp._eproc import responder as _responder
 
@@ -224,7 +225,7 @@ def test_tipo_decisao_do_cjpg(tjsp, tipo, enviado):
 @pytest.mark.filterwarnings("ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning")
 def test_filtro_so_do_eproc_e_recusado_fora_dele(tjsp, metodo, filtro, fonte):
     with pytest.raises(ValueError, match="só o eproc entende"):
-        getattr(tjsp, metodo)("dano moral", fonte=fonte, **filtro, **DIA_2)
+        getattr(tjsp, metodo)("dano moral", fonte=fonte, **filtro, **datas_da_fonte(metodo, fonte, DIA_2))
     assert len(responses.calls) == 0
 
 

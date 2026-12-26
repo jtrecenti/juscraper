@@ -17,13 +17,15 @@ from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import TypeVar, cast
 from zoneinfo import ZoneInfo
 
-# As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
+# As datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
 # as tira de lá com ``pop_datas_canonicas`` depois de lê-las.
 DATE_CANONICAL: tuple[str, ...] = (
     "data_julgamento_inicio",
     "data_julgamento_fim",
     "data_publicacao_inicio",
     "data_publicacao_fim",
+    "data_disponibilizacao_inicio",
+    "data_disponibilizacao_fim",
 )
 
 # Date input formats accepted by ``coerce_brazilian_date``, tried in order: separator
@@ -463,7 +465,8 @@ def validate_intervalo_datas(
         )
 
     if opcoes.max_anos is not None and dt_fim >= _limite_exclusivo_janela(dt_inicio, opcoes.max_anos):
-        dica = " ou use cjsg()/cjpg() com auto_chunk=True (default)" if opcoes.rotulo == "data_julgamento" else ""
+        divide = opcoes.rotulo in ("data_julgamento", "data_disponibilizacao")
+        dica = " ou use cjsg()/cjpg() com auto_chunk=True (default)" if divide else ""
         raise ValueError(
             f"{opcoes.origem} aceita no máximo {opcoes.max_anos} ano(s) entre '{opcoes.rotulo}_inicio' e "
             f"'{opcoes.rotulo}_fim', com o fim "

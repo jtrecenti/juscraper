@@ -279,6 +279,7 @@ def test_cjsg_linha_inteira_com_a_ementa_e_o_inteiro_teor_normalizados():
         "segredoJustica": False,
         "turmaRecursal": False,
         "orgao_julgador": "2ª TURMA CRIMINAL",
+        "instancia": "segundo_grau",
         "versao": "01",
         "codigoClasseCnj": 420,
         "codigoSistjOrgaoJulgador": 52,

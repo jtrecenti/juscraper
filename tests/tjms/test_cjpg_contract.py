@@ -15,7 +15,6 @@ from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados, url_enviada, urls_enviadas
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 from tests.tjms._cjpg_contract import (
@@ -94,8 +93,8 @@ _FILTROS_CJPG: dict[str, Any] = {
     "assunto": [10433, 7779],
     "vara": "1-2-3",
     "id_processo": "0800123-45.2023.8.12.0001",
-    "data_julgamento_inicio": "01/01/2024",
-    "data_julgamento_fim": "31/03/2024",
+    "data_disponibilizacao_inicio": "01/01/2024",
+    "data_disponibilizacao_fim": "31/03/2024",
 }
 
 
@@ -126,7 +125,7 @@ def test_cjpg_filtros_chegam_a_consulta_do_tjms(tmp_path, mocker):
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=1, **_FILTROS_CJPG)
 
     assert df.empty
-    assert len(responses.calls) == TENTATIVAS_NO_ZERO  # a busca vazia é repetida (#1089)
+    assert len(responses.calls) == 2  # a busca vazia é confirmada (#1089)
 
 
 @responses.activate
@@ -149,12 +148,12 @@ def test_cjpg_count_only_sem_auto_chunk_recusa_janela_longa(tmp_path):
     scraper = jus.scraper("tjms", download_path=str(tmp_path))
 
     with pytest.raises(
-        ValueError, match=r"no máximo 1 ano.* 'data_julgamento_inicio' e 'data_julgamento_fim'",
+        ValueError, match=r"no máximo 1 ano.* 'data_disponibilizacao_inicio' e 'data_disponibilizacao_fim'",
     ):
         scraper.cjpg(
             "dano moral",
-            data_julgamento_inicio="01/01/2020",
-            data_julgamento_fim="01/01/2022",
+            data_disponibilizacao_inicio="01/01/2020",
+            data_disponibilizacao_fim="01/01/2022",
             auto_chunk=False,
             count_only=True,
         )
@@ -185,7 +184,7 @@ def test_cjpg_nao_aplica_ao_tjms_o_limite_de_120_caracteres_do_tjsp(tmp_path, mo
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg(pesquisa, paginas=1)
 
     assert df.empty
-    assert len(responses.calls) == TENTATIVAS_NO_ZERO  # a busca vazia é repetida (#1089)
+    assert len(responses.calls) == 2  # a busca vazia é confirmada (#1089)
 
 
 @responses.activate
