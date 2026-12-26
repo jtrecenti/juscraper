@@ -274,7 +274,7 @@ def test_leitura_da_pasta_ignora_o_temporario(tmp_path):
         lidos.append(arquivo.name)
         return pd.DataFrame()
 
-    esaj_parse.ler_diretorio(tmp_path, ler, pd.concat, endpoint="cjsg")
+    esaj_parse.ler_diretorio(tmp_path, ler, lambda lidas: lidas[0], endpoint="cjsg")
 
     assert lidos == ["cjsg_00001.html", "cjsg_00003.htm"]
 
