@@ -34,6 +34,10 @@ Se a sua conexão for lenta e a página não chegar a tempo, aumente o prazo com
 
 Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e não com resultados a menos: o raspador confere se a primeira página veio cheia e se o total bate. Nesse caso, [abra uma issue](https://github.com/jtrecenti/juscraper/issues).
 
+## O que só vem se você pedir
+
+Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
+
 ## Onde a página não pode ser maior
 
 Nestes tribunais, tentamos e não deu, ou não compensa:
