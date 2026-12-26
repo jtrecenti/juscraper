@@ -19,7 +19,13 @@ from typing import Any
 import responses
 from responses import matchers
 
-from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, AplicacaoPJe, busca_url, recurso_url
+from juscraper.courts._pje_api.download import (
+    ITENS_POR_PAGINA,
+    RECURSOS_PAGINADOS,
+    AplicacaoPJe,
+    busca_url,
+    recurso_url,
+)
 
 
 def carregar(pasta: Path, nome: str) -> dict[str, Any]:
@@ -142,7 +148,7 @@ def registrar_processo(
                 responses.GET,
                 url,
                 json=envelope,
-                match=[matchers.query_param_matcher({"page": str(page)}), origem],
+                match=[matchers.query_param_matcher({"page": str(page), "size": str(ITENS_POR_PAGINA)}), origem],
             )
             paginas += 1
     return paginas

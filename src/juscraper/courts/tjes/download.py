@@ -35,8 +35,6 @@ from .schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES
 
 BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
-DEFAULT_PER_PAGE = 20
-
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
 _RESPOSTA = RespostaJson(("total",), ("docs",), "id")

@@ -9,7 +9,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.common.texto import normalizar_texto
 from tests._helpers import load_sample
-from tests.tjes._cjsg_contract import _add_page
+from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES, _add_page
 
 
 def test_cjsg_rejects_pje1g_core(mocker):
@@ -28,7 +28,7 @@ def test_cjsg_core_legado_preenche_colunas_canonicas(mocker):
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/results_legado_page_01.json", core="legado")
 
-    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="legado")
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="legado", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 20
     for coluna in ("processo", "ementa", "relator", "orgao_julgador", "data_julgamento", "data_publicacao", "acordao"):
@@ -52,7 +52,9 @@ def test_cjsg_core_turma_recursal_legado_preenche_colunas_canonicas(mocker):
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/results_turma_recursal_legado_page_01.json", core="turma_recursal_legado")
 
-    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="turma_recursal_legado")
+    df = jus.scraper("tjes").cjsg(
+        "dano moral", paginas=1, core="turma_recursal_legado", tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )
 
     assert len(df) == 20
     for coluna in ("processo", "ementa", "relator", "orgao_julgador", "classe", "data_julgamento"):
@@ -73,7 +75,7 @@ def test_cjsg_core_pje2g_mono_traz_o_inteiro_teor(mocker):
     _add_page("dano moral", 1, "cjsg/results_pje2g_mono_page_01.json", core="pje2g_mono")
     documentos = json.loads(load_sample("tjes", "cjsg/results_pje2g_mono_page_01.json"))["docs"]
 
-    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="pje2g_mono")
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core="pje2g_mono", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 20
     assert df["inteiro_teor"].tolist() == [normalizar_texto(doc["inteiro_teor"]) for doc in documentos]
@@ -88,7 +90,7 @@ def test_cjsg_core_pje2g_traz_inteiro_teor_vazio(mocker):
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
 
-    df = jus.scraper("tjes").cjsg("dano moral", paginas=1)
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df["inteiro_teor"].isna().all()
     assert df["ementa"].notna().all()
@@ -110,7 +112,7 @@ def test_cjsg_nao_traz_comarca(mocker, core, sample_path):
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, sample_path, core=core)
 
-    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core)
+    df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert not {"comarca", "id_comarca"} & set(df.columns)
 
@@ -185,7 +187,7 @@ def test_cjsg_lista_assunto_apara_cada_item(mocker):
     listas = [doc.get("lista_assunto") or [] for doc in documentos]
     assert any(item != item.strip() for lista in listas for item in lista)
 
-    df = jus.scraper("tjes").cjsg("mandado de seguranca", paginas=1)
+    df = jus.scraper("tjes").cjsg("mandado de seguranca", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     esperado = ["; ".join(item.strip() for item in lista) if lista else None for lista in listas]
     assert df["lista_assunto"].tolist() == esperado

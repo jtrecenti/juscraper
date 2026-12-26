@@ -439,7 +439,9 @@ mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha))
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `tamanho_pagina` | `int` | Resultados por página (padrão `10`; `20` no TJES, por causa do servidor Elasticsearch, `100` no TSE e `250` no TJBA e no STF, para pedir menos páginas ao portal) |
+| `tamanho_pagina` | `int` | Resultados por página. O padrão é o maior que o portal serve com folga (ver [Menos pedidos aos portais](pedidos-aos-portais.md)) |
+
+No ComunicaCNJ e no PDPJ, o parâmetro se chama `itens_por_pagina`.
 
 `tamanho_pagina` é o nome canônico em todos os tribunais que deixam escolher
 o tamanho da página. O nome histórico que cada tribunal aceitava até a 0.5.0
@@ -1305,7 +1307,8 @@ a decisão, e `ementa` trazia só o começo dele. Agora, nas linhas de acórdão
   novas `relator` e `orgao_julgador`, também nas decisões terminativas.
 
 O acórdão com o relatório e o voto vem por `baixar_acordaos`. Nas decisões
-terminativas, nas súmulas e nas teses, `ementa` e `inteiro_teor` não mudam.
+terminativas, nas súmulas e nas teses, `inteiro_teor` não muda; `ementa` muda,
+como diz a seção seguinte.
 Não há ciclo de deprecação: a coluna não tem como avisar quem a lê, e manter a
 ementa nas duas duplicaria o dado.
 
@@ -1329,6 +1332,30 @@ df["texto"] = df["inteiro_teor"].fillna(df["ementa"])
 A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com a `ementa` cortada, com o texto em `inteiro_teor` e
 sem as colunas novas: colete numa pasta nova.
+
+### TJPI `cjsg`: `ementa` vazia nas decisões sem ementa (depois da 0.7.0)
+
+Nas decisões terminativas, nas súmulas e nas teses, `ementa` trazia o `resumo`
+(o trecho que a página mostra) quando o texto não tinha o rótulo "Ementa:", e a
+ementa de um precedente quando o rótulo era o de um julgado citado. Agora traz
+só a ementa da própria decisão, inteira, e sai `None` quando não há uma, ou
+quando o texto foge das formas que o parser reconhece (2 de 164 decisões de uma
+conferência de 25/12/2026). O acórdão sem ementa no texto também sai `None`.
+`resumo` e `inteiro_teor` não mudam. Não há ciclo de deprecação: a coluna não
+tem como avisar quem a lê.
+
+```python
+df = jus.scraper("tjpi").cjsg("dano moral", paginas=1)
+
+# Só as decisões com ementa
+df[df["ementa"].notna()]
+
+# Para voltar a ter o trecho da página onde não há ementa
+df["ementa"] = df["ementa"].fillna(df["resumo"])
+```
+
+A pasta de `retomada` começada antes da mudança guarda as páginas já lidas, com
+a `ementa` antiga: colete numa pasta nova.
 
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
 
@@ -2443,7 +2470,7 @@ dentro de todos os raspadores:
 
 Os métodos em lote mantêm uma linha por item pedido, mesmo quando o item
 falha, e dizem o motivo na coluna `motivo_falha` (`None` quando o item foi
-lido). Isso vale para:
+lido por inteiro). Isso vale para:
 
 - o `cpopg` (tabela `basicos`) do TJSP, TJAC, TJAL, TJAM e TJCE, e o
   `cposg` do TJSP;
@@ -2523,7 +2550,7 @@ erro, qualquer que seja o método:
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |
-| `resposta_parcial` | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log. |
+| `resposta_parcial` | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log. No `cpopg` do TRF6, o HTML ou a pasta de uma versão anterior, que só tem os 10 últimos eventos do processo. |
 | `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão

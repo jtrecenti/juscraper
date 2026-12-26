@@ -113,15 +113,29 @@ CENARIOS_MOVIMENTACOES: list[tuple[str, str]] = [
 # Sessão de julgamento com 38 processos pautados, a maior da coleta de 05/12/2026.
 _SESSAO_GRANDE = "721758561837668016358601900343"
 
+#: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
+TAMANHO_DA_PAGINA = 100
+
+
+def _sessoes(pagina: int, inicio: str | None, fim: str | None) -> dict[str, Any]:
+    paginacao = {"start": (pagina - 1) * TAMANHO_DA_PAGINA, "length": TAMANHO_DA_PAGINA}
+    return build_sessoes_data(pagina, inicio, fim) | paginacao
+
+
+def _busca(pesquisa: str, pagina: int, filtros: dict[str, Any]) -> dict[str, str]:
+    paginacao = {"start": str((pagina - 1) * TAMANHO_DA_PAGINA), "rows": str(TAMANHO_DA_PAGINA)}
+    return build_cjsg_params(pesquisa, pagina, **filtros) | paginacao
+
+
 # Cenários do eproc de 2º grau: pasta e arquivo de destino, ação e formulário.
 CENARIOS_EPROC: list[tuple[str, str, str, dict[str, Any]]] = [
     # Sem filtro de data: as 304 sessões de 06/12/2026, em 4 páginas de 100.
-    ("sessoes", "todas_pagina_01.json", ACAO_SESSOES, build_sessoes_data(1, None, None)),
-    ("sessoes", "todas_pagina_04.json", ACAO_SESSOES, build_sessoes_data(4, None, None)),
-    ("sessoes", "primeiro_trimestre_2024.json", ACAO_SESSOES, build_sessoes_data(1, "01/01/2024", "31/03/2024")),
-    ("sessoes", "sem_sessoes.json", ACAO_SESSOES, build_sessoes_data(1, "01/01/2010", "31/12/2010")),
+    ("sessoes", "todas_pagina_01.json", ACAO_SESSOES, _sessoes(1, None, None)),
+    ("sessoes", "todas_pagina_04.json", ACAO_SESSOES, _sessoes(4, None, None)),
+    ("sessoes", "primeiro_trimestre_2024.json", ACAO_SESSOES, _sessoes(1, "01/01/2024", "31/03/2024")),
+    ("sessoes", "sem_sessoes.json", ACAO_SESSOES, _sessoes(1, "01/01/2010", "31/12/2010")),
     # O erro do eproc: HTTP 200 com XML no lugar do JSON.
-    ("sessoes", "erro_data.xml", ACAO_SESSOES, build_sessoes_data(1, "99/99/2024", None)),
+    ("sessoes", "erro_data.xml", ACAO_SESSOES, _sessoes(1, "99/99/2024", None)),
     ("pautas", "pauta_38_processos.json", ACAO_PAUTA, build_pauta_data(_SESSAO_GRANDE, 0)),
     ("pautas", "sessao_desconhecida.json", ACAO_PAUTA, build_pauta_data("9" * 30, 0)),
 ]
@@ -152,7 +166,7 @@ def _capturar_inteiro_teor(session: Any, pedidos: set[str]) -> None:
 def main() -> None:
     """Captura os samples do STM com a sessão do raspador, conferindo cada resposta como o raspador."""
     todos = [
-        (arquivo, BASE_URL, build_cjsg_params(pesquisa, pagina, **filtros))
+        (arquivo, BASE_URL, _busca(pesquisa, pagina, filtros))
         for arquivo, pesquisa, pagina, filtros in CENARIOS
     ]
     todos += [
