@@ -21,6 +21,9 @@ from juscraper.courts.stm.download import BASE_URL as STM_URL
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.tjdft.download import BASE_URL as TJDFT_URL
 from juscraper.courts.tjes.download import BASE_URL as TJES_BASE
+from juscraper.courts.tjgo.download import build_cjsg_payload as build_payload_tjgo
+from juscraper.courts.tjgo.schemas import InputCJSGTJGO
+from juscraper.courts.tjmg.schemas import InputCJPGTJMG, InputCJSGTJMG
 from juscraper.courts.tjro.download import BASE_URL as TJRO_URL
 from juscraper.courts.tjto.download import BASE_URL as TJTO_URL
 from juscraper.courts.trf3.cjsg_download import build_cjsg_payload
@@ -95,6 +98,20 @@ def test_tamanho_padrao_de_quem_deixa_escolher(tribunal, metodo, url, campo, tam
 
 def test_trf3_pede_o_maior_tamanho_do_formulario():
     assert build_cjsg_payload(InputCJSGTRF3(pesquisa="medicamento"))["opcaoQtdePagina"] == "50"
+
+
+def test_tjgo_e_tjmg_pedem_o_maior_tamanho_do_formulario():
+    assert build_payload_tjgo(InputCJSGTJGO(pesquisa="dano moral"), 1, "")["qtdeItensPagina"] == b"50"
+    assert InputCJSGTJMG(pesquisa="dano moral").tamanho_pagina == 50
+    assert InputCJSGTJMG(pesquisa="dano moral", base="monocraticas").tamanho_pagina == 50
+    assert InputCJPGTJMG(pesquisa="dano moral").tamanho_pagina == 50
+
+
+@pytest.mark.parametrize("base", ["turmas_recursais", "turmas_recursais_pje"])
+def test_turmas_recursais_do_tjmg_seguem_com_10_por_pagina(base):
+    """O portal repete decisões entre as páginas, e as de 50 trazem menos decisões diferentes (#1335)."""
+    assert InputCJSGTJMG(pesquisa="dano moral", base=base).tamanho_pagina == 10
+    assert InputCJSGTJMG(pesquisa="dano moral", base=base, tamanho_pagina=50).tamanho_pagina == 50
 
 
 @responses.activate

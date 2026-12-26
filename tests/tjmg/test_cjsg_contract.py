@@ -188,7 +188,9 @@ def test_cjsg_falha_persistente_numa_pagina_guarda_as_anteriores(mocker, metodo)
     _falha_persistente_na_pagina("21")
 
     with pytest.raises(ColetaParcialError, match=r"página 3 falhou.*faltam as páginas range\(3, 6\),") as erro:
-        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 6))
+        getattr(jus.scraper("tjmg"), metodo)(
+            "dano moral", paginas=range(1, 6), tamanho_pagina=TAMANHO_DOS_SAMPLES,
+        )
 
     esperado = _texto_ausente_como_none(cjsg_parse(
         [load_sample_bytes("tjmg", f"cjsg/results_normal_page_0{n}.html").decode("iso-8859-1") for n in (1, 2)]

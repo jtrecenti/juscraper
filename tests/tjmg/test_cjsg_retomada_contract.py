@@ -37,8 +37,8 @@ portal = auto_chunk.portal
 def _categorizada(tjmg: TJMGScraper, **kwargs: Any) -> pd.DataFrame:
     """A busca de janeiro e fevereiro de 2025, que cabe no teto e vem categorizada."""
     return tjmg.cjsg(
-        "dano moral", data_julgamento_inicio="2025-01-01", data_julgamento_fim="2025-02-28", **kwargs,
-        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+        "dano moral", data_julgamento_inicio="2025-01-01", data_julgamento_fim="2025-02-28",
+        **{"tamanho_pagina": TAMANHO_DOS_SAMPLES, **kwargs},
     )
 
 

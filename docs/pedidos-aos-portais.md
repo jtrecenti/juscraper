@@ -23,6 +23,8 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 | TJDFT `cjsg` | 40 | 1,6 MB em 0,7 s | `tamanho_pagina`, até 40 (o máximo do portal) |
 | TJES `cjsg` | 250 | 18,5 MB em 2,3 s | `tamanho_pagina` |
 | TJES `cjpg` | 250 | 12,5 MB em 3,6 s | `tamanho_pagina` |
+| TJGO `cjsg` | 50 | 0,6 MB em 1 s | `tamanho_pagina`, até 50 (o máximo do formulário) |
+| TJMG `cjsg` e `cjpg` | 50 | acórdãos: 0,2 MB em 10,4 s; decisões monocráticas: 0,7 MB em 6,7 s; sentenças, na busca sem datas: 0,07 MB em 47,8 s (com 10, 35,9 s) (26/12/2026) | `tamanho_pagina`: 10, 20 ou 50 (o máximo do formulário) |
 | TJRO `cjsg` | 100 | 4,5 MB em 11,6 s | não |
 | TJTO `cjsg` e `cjpg` | 100 | 1,9 MB em 3,8 s | não |
 | TRF1 e TRF3 `cpopg` e `cposg` (partes, movimentações e documentos) | 100 | 18 kB em 0,2 s, com 55 movimentações (26/12/2026) | não |
@@ -46,6 +48,7 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 | TJPR | 50 | o portal manda sempre 50 |
 | TJPE | 100 | com 500, o portal responde com erro (HTTP 500) |
 | TJPA | 100 | com 500, a página leva 48 segundos (22/12/2026) |
+| TJMG, turmas recursais | 10 | o portal repete decisões entre as páginas, e as de 50 trazem menos decisões diferentes (25/12/2026) |
 | TJRS | 10 | 10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026) |
 
 ## Pedidos que parecem sobrar, mas ficam

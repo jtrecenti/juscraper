@@ -117,6 +117,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- **BREAKING:** TJGO `cjsg` e TJMG `cjsg` e `cjpg`: o padrão de `tamanho_pagina` passa de 10 para 50, o máximo dos formulários, para mandar menos pedidos e, no TJMG, menos captchas. As turmas recursais do TJMG (`base="turmas_recursais"` e `"turmas_recursais_pje"`) seguem com 10, porque o portal repete decisões entre as páginas e as de 50 trazem menos decisões diferentes. A coleta completa traz os mesmos resultados; com `paginas=`, cada página traz mais. Para o tamanho antigo, passe `tamanho_pagina=10`, que também continua uma pasta de `retomada=` começada com o padrão antigo; sem ele, ela é recusada antes do primeiro pedido.
 - Menos pedidos aos portais, com o mesmo resultado (parte do levantamento de 25/12/2026):
   - STF `listar_decisoes`: sem pedidos só de contagem antes e depois das páginas. O total vem na resposta de cada página, e uma busca que cabe numa página passa de três pedidos para um. A busca acima de 10.000 decisões, dividida por data, ainda confere a soma das partes com uma contagem.
   - TJSP `cposg` e `vinculos`: a página inicial da consulta de 2º grau não é mais aberta antes de cada processo, um pedido a menos por processo.

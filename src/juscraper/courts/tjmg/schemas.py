@@ -47,6 +47,7 @@ UmNome = Annotated[str | None, AfterValidator(_sem_branco)]
 """O nome de um filtro que aceita um só; o texto em branco vale como ausente."""
 
 _BASES_COM_COMARCA = frozenset(base for base, acervo in ACERVOS.items() if acervo.acao_dwr)
+_BASES_QUE_REPETEM = frozenset(base for base, acervo in ACERVOS.items() if acervo.repete)
 # Os filtros que só o formulário de acórdãos tem, fora do valor padrão.
 _SO_DOS_ACORDAOS = ("data_julgamento_inicio", "data_julgamento_fim", "classe", "assunto")
 
@@ -84,7 +85,9 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
         default=2, description="``2`` data de julgamento, ``1`` data de publicação, ``0`` precisão."
     )
     tamanho_pagina: Literal[10, 20, 50] = Field(
-        default=50, description="``50``, o máximo do formulário, pede menos páginas, e menos captchas."
+        default=50,
+        description="``50``, o máximo do formulário, pede menos páginas, e menos captchas. Nas turmas recursais, o "
+        "padrão é ``10``: o portal repete decisões entre as páginas, e as de 50 trazem menos decisões diferentes.",
     )
     orgao_julgador: NomeOuLista = Field(
         default=None,
@@ -108,6 +111,9 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 
     @model_validator(mode="after")
     def _filtros_da_base(self) -> InputCJSGTJMG:
+        # 25/12/2026 (#1335): nas turmas recursais, a página de 10 recuperou mais documentos que a de 50.
+        if self.base in _BASES_QUE_REPETEM and "tamanho_pagina" not in self.model_fields_set:
+            self.tamanho_pagina = 10
         if self.base == "acordaos":
             self._conferir_acordaos()
         else:
