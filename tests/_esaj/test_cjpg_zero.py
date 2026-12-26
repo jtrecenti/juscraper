@@ -3,8 +3,9 @@
 Em 16/12/2026, o CJPG do TJSP respondeu "Não foi encontrado nenhum resultado"
 a buscas de um dia com 531, 552 e 567 sentenças, com os filtros preenchidos
 no formulário; repetidas, as buscas trouxeram o total. O zero falso chega
-depois de cerca de 30 s. Enquanto volta zero, a busca é repetida, como no
-pacote ``tjsp``, de José de Jesus Filho. O ``no_results.html`` de cada
+depois de cerca de 30 s. A segunda consulta confirma o zero, e, enquanto ele
+vem demorado, a busca é repetida, como no pacote ``tjsp``, de José de Jesus
+Filho (#1468). O ``no_results.html`` de cada
 tribunal faz o papel da resposta vazia.
 """
 from __future__ import annotations
@@ -82,16 +83,17 @@ def test_zero_falso_e_confirmado_com_paginas_e_com_retomada(tribunal, caminho, t
 
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
 @responses.activate(registry=OrderedRegistry)
-def test_zero_confirmado_devolve_vazio(tribunal, tmp_path, espera):
-    url = _pesquisar(tribunal, *["no_results"] * 5)
+def test_zero_rapido_na_segunda_consulta_e_aceito(tribunal, tmp_path, espera):
+    """#1468: eram cinco consultas e 190 s de pausas em toda busca vazia."""
+    url = _pesquisar(tribunal, *["no_results"] * 2)
 
     with warnings.catch_warnings():
         warnings.filterwarnings("error", message=AVISO_DO_ZERO)
         df = jus.scraper(tribunal, download_path=str(tmp_path)).cjpg("juscraper_probe_zero_hits_xyzqwe")
 
     assert df.empty
-    assert _pedidos(url) == 5
-    assert espera == [10, 30, 60, 90]
+    assert _pedidos(url) == 2
+    assert espera == [10]
 
 
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
@@ -185,16 +187,17 @@ def test_busca_com_resultados_nao_e_repetida(tmp_path):
 
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
 @responses.activate(registry=OrderedRegistry)
-def test_zero_demorado_ate_a_ultima_consulta_avisa(tribunal, tmp_path, mocker):
+def test_zero_demorado_ate_a_ultima_consulta_avisa(tribunal, tmp_path, mocker, espera):
     """O zero falso chega depois de cerca de 30 s, o tempo estourado do portal (#1089, #1088)."""
     url = _pesquisar(tribunal, *["no_results"] * 5)
-    _tempos(mocker, 0.4, 0.4, 0.4, 0.4, 32.0)
+    _tempos(mocker, 0.4, 32.0)
 
     with pytest.warns(UserWarning, match=r"em 5 consultas, a última depois de 32 s.*o zero pode ser falso"):
         df = jus.scraper(tribunal, download_path=str(tmp_path)).cjpg("roubo", paginas=[1, 2])
 
     assert df.empty
     assert _pedidos(url) == 5
+    assert espera == [10, 30, 60, 90]
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -211,16 +214,16 @@ def test_zero_demorado_desfeito_na_terceira_consulta(tmp_path, mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_zero_demorado_antes_e_rapido_na_ultima_nao_avisa(tmp_path, mocker):
-    url = _pesquisar("tjsp", *["no_results"] * 5)
-    _tempos(mocker, 32.0, 32.0, 32.0, 32.0, 0.4)
+def test_zero_rapido_depois_dos_demorados_e_aceito_sem_aviso(tmp_path, mocker):
+    url = _pesquisar("tjsp", *["no_results"] * 3)
+    _tempos(mocker, 32.0, 32.0, 0.4)
 
     with warnings.catch_warnings():
         warnings.filterwarnings("error", message=AVISO_DO_ZERO)
         df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg("roubo")
 
     assert df.empty
-    assert _pedidos(url) == 5
+    assert _pedidos(url) == 3
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -264,11 +267,15 @@ def test_tentativas_no_zero_fica_fora_da_busca_da_retomada():
 
 
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
-@pytest.mark.parametrize(("tentativas", "pausas"), [(5, 190), (2, 10)])
+@pytest.mark.parametrize(
+    ("tentativas", "trechos"),
+    [(5, ("repetida em 10 s", "até 5 consultas", "até 190 s")), (2, ("repetida em 10 s",))],
+)
 @responses.activate(registry=OrderedRegistry)
-def test_aviso_da_repeticao_sai_antes_da_primeira_pausa(tribunal, tentativas, pausas, espera, mocker):
+def test_aviso_da_repeticao_sai_antes_da_primeira_pausa(tribunal, tentativas, trechos, espera, mocker):
     """#1468: a repetição só saía no log, e a busca vazia parecia travada por mais de 3 minutos."""
     _pesquisar(tribunal, *["no_results"] * tentativas)
+    _tempos(mocker, 32.0)
     esperas_no_aviso = []
     mocker.patch("juscraper.common.avisos.warnings.warn", side_effect=lambda *a, **_k: esperas_no_aviso.append(
         (len(espera), str(a[0]), a[1])
@@ -278,10 +285,9 @@ def test_aviso_da_repeticao_sai_antes_da_primeira_pausa(tribunal, tentativas, pa
 
     [(feitas, mensagem, _)] = [a for a in esperas_no_aviso if a[2] is BuscaVaziaRepetidaWarning]
     assert feitas == 0
-    assert sum(espera) == pausas
-    assert f"até {tentativas} consultas" in mensagem
-    assert f"até {pausas} s" in mensagem
-    assert "tentativas_no_zero" in mensagem
+    assert all(trecho in mensagem for trecho in (*trechos, "tentativas_no_zero"))
+    assert ("consultas no total" in mensagem) is (tentativas > 2)
+    assert sum(espera) == (190 if tentativas == 5 else 10)
 
 
 @pytest.mark.parametrize("count_only", [True, False])

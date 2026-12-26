@@ -138,14 +138,15 @@ def fetch_cjpg_first_page(scraper: RaspadorDaBusca, inp: InputCJPGEsaj) -> reque
     nenhum resultado" a uma busca com centenas de sentenças, com os filtros
     preenchidos no formulário; repetida, a busca traz o total (#1089). A
     página não traz nenhum sinal que a distinga da busca vazia de verdade.
-    Enquanto volta zero, a busca é repetida até ``tentativas_no_zero``
-    consultas, contando a primeira, com pausas de 30, 60, 90 s... depois da
-    segunda (:data:`PAUSA_DO_ZERO`), como no pacote ``tjsp``; um
-    :class:`~.exceptions.BuscaVaziaRepetidaWarning` diz isso antes da
-    primeira pausa. O
-    zero falso chega depois de cerca de 30 s, o tempo estourado do portal:
-    se a última resposta ainda é um zero demorado (:data:`ZERO_DEMORADO`),
-    um ``UserWarning`` diz que o zero pode ser falso.
+    O zero falso chega depois de cerca de 30 s, o tempo estourado do portal:
+    o zero que a segunda consulta, ou uma seguinte, traz antes de
+    :data:`ZERO_DEMORADO` é aceito (#1468). Enquanto ele vem demorado, a
+    busca é repetida até ``tentativas_no_zero`` consultas, contando a
+    primeira, com pausas de 30, 60, 90 s... depois da segunda
+    (:data:`PAUSA_DO_ZERO`), como no pacote ``tjsp``; se a última resposta
+    ainda é um zero demorado, um ``UserWarning`` diz que ele pode ser falso.
+    Um :class:`~.exceptions.BuscaVaziaRepetidaWarning` diz isso antes da
+    primeira pausa.
     """
     session, u_base, tentativas_no_zero = scraper.session, scraper.BASE_URL, inp.tentativas_no_zero
     query = _query_da_busca(inp)
@@ -153,7 +154,11 @@ def fetch_cjpg_first_page(scraper: RaspadorDaBusca, inp: InputCJPGEsaj) -> reque
     with intervalo.pedido(0):
         resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
     consultas = 1
-    while _sem_resultados(resposta) and consultas < tentativas_no_zero:
+    while (
+        _sem_resultados(resposta)
+        and consultas < tentativas_no_zero
+        and (consultas == 1 or _segundos(resposta) >= ZERO_DEMORADO)
+    ):
         if inp.primeira_busca_vazia():
             _avisar_repeticao(scraper.tribunal_name, inp)
         pausa = _pausa_antes_da_consulta(consultas + 1)
@@ -214,11 +219,17 @@ def _avisar_repeticao(tribunal: str, inp: InputCJPGEsaj) -> None:
     # O termo, o processo e as datas distinguem as chamadas de um laço: o filtro padrão do Python cala o texto repetido.
     alvo = inp.id_processo or inp.pesquisa
     busca = f"a busca{f' {alvo!r}' if alvo else ''}{_datas(inp)}"
+    insiste = (
+        f" Se o zero continuar demorando {ZERO_DEMORADO:.0f} s ou mais, a busca é repetida até "
+        f"{inp.tentativas_no_zero} consultas no total, com pausas que somam até {pausas:.0f} s, mais o tempo delas."
+        if inp.tentativas_no_zero > 2
+        else ""
+    )
     avisar(
-        f"{tribunal} cjpg: {busca} voltou sem resultados e será repetida enquanto voltar vazia, até "
-        f"{inp.tentativas_no_zero} consultas no total, porque o portal às vezes responde zero a uma busca que tem "
-        f"decisões. As pausas somam até {pausas:.0f} s, mais o tempo das consultas; na busca dividida por ano, em "
-        "cada ano sem resultados. Para mudar, use tentativas_no_zero no cjpg do tribunal: 1 aceita o primeiro zero.",
+        f"{tribunal} cjpg: {busca} voltou sem resultados e será repetida em {PAUSA_ANTES_DE_CONFIRMAR_ZERO:.0f} s, "
+        f"porque o portal às vezes responde zero a uma busca que tem decisões.{insiste} Na busca dividida por ano, "
+        "isso vale para cada ano sem resultados. Para mudar, use tentativas_no_zero no cjpg do tribunal: 1 aceita o "
+        "primeiro zero.",
         BuscaVaziaRepetidaWarning,
     )
 
