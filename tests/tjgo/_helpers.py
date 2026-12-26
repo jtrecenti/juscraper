@@ -1,10 +1,15 @@
 """Pedidos falsos da busca do TJGO para os contratos offline: um POST por página, na ordem registrada."""
 from __future__ import annotations
 
+from typing import Final
+
 import responses
 
 from juscraper.courts.tjgo.download import CODIFICACAO, SEARCH_URL
 from tests._helpers import corpo_form_enviado, load_sample_bytes
+
+#: Os samples têm 10 decisões por página, e não as 50 do padrão.
+TAMANHO_DOS_SAMPLES: Final = 10
 
 
 def responder(*samples: str | bytes) -> None:

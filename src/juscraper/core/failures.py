@@ -99,7 +99,11 @@ mesmo motivo, sem pedido.
 """
 
 MOTIVO_RESPOSTA_PARCIAL = "resposta_parcial"
-"""A fonte declara a resposta incompleta (o DataJud com shard falho ou ``timed_out``); repetir pode completá-la."""
+"""A resposta lida está incompleta; pedir de novo à fonte pode completá-la.
+
+É a que a fonte declara incompleta (o DataJud com shard falho ou ``timed_out``) e o processo do TRF6 só com os
+últimos eventos, lido de um HTML ou de uma pasta de uma versão anterior.
+"""
 
 MOTIVO_COMPRESSAO_NAO_SUPORTADA = "compressao_nao_suportada"
 """Compressão que a instalação não descomprime (:class:`~juscraper.core.sessao.CompressaoNaoSuportadaError`).
@@ -554,4 +558,7 @@ def falhas_de_documentos(
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
     """:func:`avisar_falhas` dos CNJs com motivo, como ``processo <cnj>: <motivo>`` (:func:`falha_de_processo`)."""
     falhas = [falha_de_processo(c, m) for c, m in zip(cnjs, motivos, strict=True) if m]
-    avisar_falhas(falhas, metodo, "consulta(s) de processo")
+    avisar_falhas(
+        falhas, metodo, "consulta(s) de processo",
+        "As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.",
+    )
