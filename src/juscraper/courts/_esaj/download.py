@@ -41,11 +41,12 @@ if TYPE_CHECKING:
     from .schemas import InputCJSGEsajBase
 
 
-class _RaspadorCjsg(RaspadorHTTP, Protocol):
-    """Contrato estrutural do raspador do cjsg do eSAJ (:class:`~juscraper.courts._esaj.base.EsajSearchScraper`)."""
+class RaspadorDaBusca(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador das buscas do eSAJ (:class:`~juscraper.courts._esaj.base.EsajSearchScraper`)."""
 
     BASE_URL: str
     CJSG_RESULTADOS_POR_PAGINA: int
+    session: requests.Session
     tribunal_name: str
     sleep_time: float
 
@@ -101,7 +102,7 @@ def pasta_da_chamada(download_path: str, endpoint: str) -> Generator[Path, None,
         raise
 
 
-def fetch_cjsg_first_page(*, scraper: _RaspadorCjsg, body: dict, tipo_decisao: str) -> str:
+def fetch_cjsg_first_page(*, scraper: RaspadorDaBusca, body: dict, tipo_decisao: str) -> str:
     """Abre a busca pelo POST e lê a primeira página, também usada na contagem sem download."""
     link_cjsg = f"{scraper.BASE_URL}cjsg/resultadoCompleta.do"
     intervalo = scraper.intervalo_entre_pedidos
@@ -114,7 +115,7 @@ def fetch_cjsg_first_page(*, scraper: _RaspadorCjsg, body: dict, tipo_decisao: s
 
 def download_cjsg_pages(
     *,
-    scraper: _RaspadorCjsg,
+    scraper: RaspadorDaBusca,
     inp: InputCJSGEsajBase,
     body: dict,
     diretorio: str | Path | None,
@@ -173,7 +174,7 @@ def _gravar_pagina_cjsg(pasta: Path, pag: int, html: str) -> None:
     gravar_arquivo(html.encode("latin1"), pasta / f"cjsg_{pag:05d}.html")
 
 
-def _pedir_pagina_cjsg(scraper: _RaspadorCjsg, tipo_decisao: str, pag: int) -> requests.Response:
+def _pedir_pagina_cjsg(scraper: RaspadorDaBusca, tipo_decisao: str, pag: int) -> requests.Response:
     """A página ``pag`` da busca do cjsg já aberta, em latin1 (o mesmo pedido com e sem ``retomada``).
 
     O pedido sai a ``sleep_time`` ou mais do fim do anterior da instância (``scraper.intervalo_entre_pedidos``).

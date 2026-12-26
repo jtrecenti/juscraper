@@ -13,7 +13,7 @@ Hooks a subclass may override:
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, Literal, cast, overload
@@ -24,11 +24,16 @@ from pydantic import BaseModel
 from juscraper.common.sob_demanda import np, pd
 
 from ...common.avisos import avisar
+from ...common.celula import texto_da_celula
 from ...common.datas import ler_data_usuario, to_br_date
 from ...core.base import PastaDeDownloadMixin
+from ...core.failures import EntradaInvalidaError
 from ...core.http import HTTPScraper, RequestPolicy
+from ...schemas import RetomadaMixin
+from ...utils.lote import DownloadEmLote, baixar_em_lote
+from ...utils.pagination import Chamada
 from ...utils.pagination.retomada import Retomada
-from ...utils.params import apply_input_pipeline_search, normalize_pesquisa
+from ...utils.params import apply_input_pipeline_search
 from .download import (
     HEADERS_DO_ESAJ,
     download_cjsg_pages,
@@ -105,8 +110,8 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         FONTES_FORA_DO_ESAJ: Valores da coluna ``fonte`` da linha que não
             veio do eSAJ (``"eproc"`` no TJSP), que o ``baixar_sentencas`` e o
             ``baixar_acordaos_por_processo`` recusam sem pedido
-            (:func:`~juscraper.courts._esaj.acordao.so_do_esaj`). O ``baixar_acordaos``
-            do TJSP a leva à rota do eproc.
+            (:meth:`_baixar_lote`). O ``baixar_acordaos`` do TJSP a leva à rota
+            do eproc.
         TURMAS_RECURSAIS_NO_CPOSG: Se a consulta de 2º grau traz os processos
             das turmas recursais. Onde não traz (TJSP), o
             ``baixar_acordaos_por_processo`` recusa a linha delas sem pedido.
@@ -127,7 +132,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
       (TJSP: no máximo 120 caracteres em ``pesquisa``); o auto-chunk o monta antes de dividir
       a busca, e a recusa chega a quem usa, em vez de virar falha de janela.
     - ``_build_cjsg_body(inp)``: o corpo do formulário, quando diverge de ``build_cjsg_form_body``.
-    - ``_cjsg_download``, ``_cjsg_baixar``, ``_cjsg_parse``, ``_cjsg_count_only`` e os do
+    - ``_cjsg_baixar``, ``_cjsg_parse``, ``_cjsg_count_only`` e os do
       ``cjpg``: os ganchos privados que ``_busca_cjsg`` e ``_busca_cjpg`` juntam numa
       ``BuscaDoEsaj``; o template ``_run_search`` chama só eles, nunca os métodos públicos, e
       por isso o raspador pode sobrescrever o método público (o TJSP despacha por ``fonte``).
@@ -424,29 +429,24 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
                 qualquer pedido.
         """
-        return self._cjsg_download(pesquisa, paginas, diretorio, **kwargs)
+        return self._baixar_busca(self._busca_cjsg(), pesquisa, paginas, diretorio, kwargs)
 
-    def _cjsg_download(
-        self,
-        pesquisa: str,
-        paginas: int | np.integer | list | range | None = None,
-        diretorio: str | Path | None = None,
-        **kwargs: Any,
+    def _baixar_busca(
+        self, busca: BuscaDoEsaj, pesquisa: str, paginas: object, diretorio: str | Path | None, kwargs: dict[str, Any]
     ) -> str:
-        """O :meth:`cjsg_download` da família: valida a chamada e baixa por :func:`~.janelas.baixar_entrada`."""
-        pesquisa = normalize_pesquisa(pesquisa)
-
-        input_model = apply_input_pipeline_search(
-            self.INPUT_CJSG,
-            f"{type(self).__name__}.cjsg_download()",
+        """O corpo do ``cjsg_download`` e do ``cjpg_download``: valida a entrada e baixa a janela única."""
+        inp = apply_input_pipeline_search(
+            busca.input_cls,
+            f"{type(self).__name__}.{busca.endpoint}_download()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=kwargs,
+            conferir_pesquisa=True,
+            nullable_pesquisa=busca.nullable_pesquisa,
             max_anos=ESAJ_JANELA_ANOS,
             origem_mensagem="O eSAJ",
         )
-
-        return baixar_entrada(self._busca_cjsg(), input_model, tribunal=self.tribunal_name, diretorio=diretorio)
+        return baixar_entrada(busca, inp, tribunal=self.tribunal_name, diretorio=diretorio)
 
     def _cjsg_baixar(
         self, inp: InputCJSGEsajBase, retomada: Retomada | None, diretorio: str | Path | None = None
@@ -594,19 +594,27 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         """
         return self._listar_arvore(f"orgaos_{grau}")
 
-    @classmethod
-    def _tabela_do_lote(cls, tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
-        """A tabela que o download em lote (``baixar_sentencas``) recebe, com as ``colunas`` dele.
+    def _baixar_lote(
+        self, tabela: pd.DataFrame, baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: str, inp: RetomadaMixin
+    ) -> pd.DataFrame:
+        """O download em lote das linhas de ``tabela``, com a de :attr:`FONTES_FORA_DO_ESAJ` recusada sem pedido.
 
-        A tabela só com linhas de :attr:`FONTES_FORA_DO_ESAJ` (a do eproc do
-        TJSP, sem os códigos do eSAJ) ganha as ``colunas`` que faltam, vazias:
-        sem elas, o lote a recusaria inteira; com elas, cada linha volta com
-        ``motivo_falha``, sem pedido, como em ``fonte="ambos"``. As demais
-        passam como vieram, e a coluna que falta nelas continua recusada.
+        A linha do eproc no TJSP sai ``entrada_invalida``: o documento dela não
+        está no eSAJ. A tabela só com essas linhas, sem os códigos do eSAJ,
+        ganha vazias as ``lote.colunas`` que faltam: sem elas, o lote a
+        recusaria inteira. As demais passam como vieram, e a coluna que falta
+        nelas continua recusada.
         """
-        if "fonte" not in tabela.columns or not tabela["fonte"].isin(cls.FONTES_FORA_DO_ESAJ).all():
-            return tabela
-        return tabela.assign(**{coluna: None for coluna in colunas if coluna not in tabela.columns})
+
+        def baixar_do_esaj(linha: object) -> str:
+            if (fonte := texto_da_celula(getattr(linha, "fonte", None))) in self.FONTES_FORA_DO_ESAJ:
+                raise EntradaInvalidaError(f"decisão do {fonte}, cujo documento não está no eSAJ.")
+            return baixar(linha)
+
+        if "fonte" in tabela.columns and tabela["fonte"].isin(self.FONTES_FORA_DO_ESAJ).all():
+            tabela = tabela.assign(**{coluna: None for coluna in lote.colunas if coluna not in tabela.columns})
+        chamada = Chamada(self.tribunal_name, f"{type(self).__name__}.{metodo}")
+        return baixar_em_lote(tabela, baixar_do_esaj, lote, chamada, inp=inp)
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Convert the validated pydantic input into the eSAJ form body.

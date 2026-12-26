@@ -45,10 +45,7 @@ COLUNAS_PRINCIPAIS = [
 
 
 def _texto(tag: HtmlElement | None, sep: str = " ") -> str | None:
-    if tag is None:
-        return None
-    texto = element_text(tag, sep, strip=True)
-    return texto or None
+    return element_text(tag, sep, strip=True) or None
 
 
 def _juntar_linhas(bruto: str) -> str | None:

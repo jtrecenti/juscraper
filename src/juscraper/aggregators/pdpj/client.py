@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, ClassVar, NamedTuple, cast
 
 import requests
-from pydantic import ValidationError
 
 from juscraper.common.sob_demanda import np, pd
 
@@ -46,7 +45,7 @@ from ...utils.pagination import (
     tabela_da_retomada,
 )
 from ...utils.pagination.retomada import OpcoesDaPasta
-from ...utils.params import normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import normalize_paginas, validar_entrada
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .download import (
     BASE_URL,
@@ -641,13 +640,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             >>> df = pdpj.pesquisa(paginas=1, numero_processo="0000000-00.0000.0.00.0000")
         """
         self._check_auth()
-        try:
-            inp = InputPesquisaPdpj(paginas=normalize_paginas(paginas), **kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(
-                exc, "PdpjScraper.pesquisa()", schema_cls=InputPesquisaPdpj,
-            )
-            raise
+        inp = validar_entrada(
+            InputPesquisaPdpj, "PdpjScraper.pesquisa()", {"paginas": normalize_paginas(paginas), **kwargs}
+        )
 
         base_data = inp.model_dump(exclude={"paginas", "itens_por_pagina", "retomada"})
         base_params = _to_query_params(base_data)
@@ -701,13 +696,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             >>> pdpj.contar(numero_processo="0000000-00.0000.0.00.0000")
         """
         self._check_auth()
-        try:
-            inp = InputContarPdpj(**kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(
-                exc, "PdpjScraper.contar()", schema_cls=InputContarPdpj,
-            )
-            raise
+        inp = validar_entrada(InputContarPdpj, "PdpjScraper.contar()", kwargs)
         params = _to_query_params(inp.model_dump())
         return fetch_contar(self._request_with_retry, params, base_url=self.BASE_URL)
 

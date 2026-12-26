@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any, ClassVar, TypeVar
 
 import requests
-from pydantic import ValidationError
 
 from juscraper.common.celula import texto_da_celula
 from juscraper.common.datas import converter_intervalo_usuario
@@ -40,7 +39,7 @@ from juscraper.utils.params import (
     normalize_datas,
     normalize_paginas,
     pop_datas_canonicas,
-    raise_on_extra_kwargs,
+    validar_entrada,
 )
 
 from ._coleta import Coleta, LimitesDatas
@@ -122,14 +121,8 @@ def search_input(
         eixo: converter_intervalo_usuario(dates, f"data_{eixo}", schema.BACKEND_DATE_FORMAT)
         for eixo in ("julgamento", "publicacao")
     }
-    try:
-        # ``model_validate``, e não o construtor: para o mypy, ``pesquisa`` do construtor é ``str``, sem ``None``.
-        entrada = schema.model_validate(
-            {"pesquisa": pesquisa, **{key: value for key, value in dates.items() if value is not None}, **kwargs}
-        )
-    except ValidationError as exc:
-        raise_on_extra_kwargs(exc, method, schema_cls=schema)
-        raise
+    datas = {key: value for key, value in dates.items() if value is not None}
+    entrada = validar_entrada(schema, method, {"pesquisa": pesquisa, **datas, **kwargs})
     return entrada, limites
 
 

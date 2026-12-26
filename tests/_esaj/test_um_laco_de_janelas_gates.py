@@ -24,8 +24,7 @@ JANELAS = {
 """Onde o eSAJ divide a busca em janelas e percorre cada uma: um lugar para cada."""
 
 VALIDACOES_DA_BUSCA = [
-    "courts/_esaj/base.py:EsajSearchScraper._cjsg_download",
-    "courts/_esaj/cjpg.py:EsajCjpgScraper._cjpg_download",
+    "courts/_esaj/base.py:EsajSearchScraper._baixar_busca",
     "courts/_esaj/janelas.py:dividir_em_janelas",
     "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._entrada_por_fonte",
 ]

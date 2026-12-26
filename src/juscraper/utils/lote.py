@@ -9,7 +9,7 @@ linhas seguintes saem com o mesmo motivo, sem pedido
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import KW_ONLY, dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -17,7 +17,7 @@ from typing import Any, Generic, NamedTuple, TypeVar
 
 from juscraper.common.celula import celula_vazia, texto_da_celula
 from juscraper.common.sob_demanda import pd
-from juscraper.core.download import arquivo_ja_baixado
+from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, arquivo_ja_baixado
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_SEM_ACORDAO,
@@ -27,8 +27,9 @@ from juscraper.core.failures import (
     capturar_falha_do_item,
     motivo_que_encerra,
 )
+from juscraper.schemas.lote import InputBaixarDoCjsgBase
 from juscraper.schemas.mixins import RetomadaMixin
-from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
+from juscraper.utils.consulta_em_lote import LoteDeItens, _Consulta, consultar_em_lote
 from juscraper.utils.pagination import (
     SEM_CHAMADA,
     Chamada,
@@ -44,16 +45,17 @@ _Item = TypeVar("_Item")
 
 @dataclass(frozen=True)
 class DownloadEmLote:
-    """O que muda entre os downloads em lote.
+    """O que muda entre os downloads em lote; os padrões são os do ``baixar_acordaos``.
 
     Attributes:
+        colunas: Colunas que o download de uma linha lê, obrigatórias na tabela.
+        logger: Logger do módulo do download, que registra a falha de cada linha.
         origem: De onde vem a tabela (``"cjsg"``, ``"cjpg"``), para a
             mensagem da coluna que falta.
-        colunas: Colunas que o download de uma linha lê, obrigatórias na tabela.
         coluna_caminho: Coluna com o caminho do arquivo (``None`` na falha).
         descricao: O que falhou, no plural, para o aviso agregado.
-        logger: Logger do módulo do download, que registra a falha de cada linha.
-        rotulo: Identifica a linha (de ``itertuples``) no log e no aviso agregado.
+        rotulo: Identifica a linha (de ``itertuples``) no log e no aviso agregado;
+            ``None`` usa o ``processo`` e, sem ele, a primeira das ``colunas``.
         encerrar: Recebe os downloads das linhas já processadas (cada um com
             o ``motivo``, ``None`` no sucesso) e diz se o lote acaba; as linhas
             seguintes saem com o motivo da última, sem pedido. Ver
@@ -65,15 +67,21 @@ class DownloadEmLote:
             ``colunas``, identificam a tabela na pasta da retomada.
     """
 
-    origem: str
     colunas: tuple[str, ...]
-    coluna_caminho: str
-    descricao: str
     logger: logging.Logger
-    rotulo: Callable[[Any], str]
+    origem: str = "cjsg"
+    coluna_caminho: str = COLUNA_CAMINHO_ACORDAO
+    descricao: str = "download(s) de inteiro teor"
+    rotulo: Callable[[Any], str] | None = None
     encerrar: Callable[[list[_Download]], bool] | None = None
     sinal_nao_encontrado: str | None = None
     opcionais: tuple[str, ...] = ()
+
+    def rotular(self, linha: object) -> str:
+        """O texto que identifica ``linha`` no log e no aviso; ver :attr:`rotulo`."""
+        if self.rotulo is not None:
+            return self.rotulo(linha)
+        return rotulo_da_linha(linha, *dict.fromkeys(("processo", self.colunas[0])))
 
 
 def rotulo_da_linha(linha: object, *colunas: str) -> str:
@@ -181,18 +189,79 @@ def baixar_em_lote(
     faltando = set(lote.colunas) - set(tabela.columns)
     if faltando and tabela.shape != (0, 0):
         raise ValueError(f"{lote.origem} sem as colunas {sorted(faltando)}.")
-    baixar_linha = partial(_baixar_linha, baixar, lote, chamada.metodo)
-    if inp is not None and inp.retomada is not None:
-        return _baixar_com_pasta(tabela, baixar_linha, lote, chamada, inp)
+    com_pasta = inp is not None and inp.retomada is not None
+    identidade = {"linhas": impressao_das_linhas(tabela, (*lote.colunas, *lote.opcionais))} if com_pasta else None
     linhas = list(tabela.itertuples(index=False))
-    downloads = consultar_em_lote(
-        linhas, LoteDeItens(baixar_linha, _sem_pedido, sleep_time=0, encerrar=lote.encerrar)
+    colunas = [lote.coluna_caminho, COLUNA_MOTIVO_FALHA]
+
+    def linha_da_tabela(posicao: int, download: _Download) -> pd.DataFrame:
+        # Absoluto na pasta, para que retomar de outra pasta corrente ache o arquivo gravado.
+        caminho = None if download.caminho is None else str(Path(download.caminho).absolute())
+        valores = {lote.coluna_caminho: [caminho], COLUNA_MOTIVO_FALHA: [download.motivo]}
+        # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
+        return tabela.iloc[[posicao]].assign(**valores)  # type: ignore[arg-type]
+
+    lida = _consultar_e_ler(
+        range(len(linhas)),
+        LoteDeItens(
+            lambda posicao: _baixar_linha(baixar, lote, chamada.metodo, linhas[posicao]),
+            _sem_pedido,
+            sleep_time=0,
+            encerrar=lote.encerrar,
+            tabela_do_item=linha_da_tabela,
+            refazer=partial(arquivo_sumiu, lote.coluna_caminho),
+        ),
+        lambda downloads: pd.DataFrame(downloads, columns=colunas, dtype=object),
+        _Pasta(inp, chamada, identidade),
     )
-    falhas = [f"{lote.rotulo(linha)}: {d.motivo}" for linha, d in zip(linhas, downloads, strict=True) if d.motivo]
+    falhas = [
+        f"{lote.rotular(linha)}: {motivo}"
+        for linha, motivo in zip(linhas, lida[COLUNA_MOTIVO_FALHA], strict=True)
+        if not celula_vazia(motivo)
+    ]
     avisar_falhas(falhas, chamada.metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
-    colunas = {lote.coluna_caminho: [d.caminho for d in downloads], COLUNA_MOTIVO_FALHA: [d.motivo for d in downloads]}
-    # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
-    return tabela.assign(**colunas)  # type: ignore[arg-type]
+    # Não as linhas gravadas: a tabela de CSV de outra sessão é a mesma busca, com outros tipos.
+    entrada = tabela.reset_index(drop=True) if com_pasta else tabela
+    return entrada.assign(**{coluna: lida[coluna].to_numpy() for coluna in colunas})
+
+
+class _Pasta(NamedTuple):
+    """A pasta da retomada de um lote: os argumentos com ela, o método que a grava e o que identifica a busca."""
+
+    inp: RetomadaMixin | None
+    chamada: Chamada
+    identidade: dict[str, Any] | None
+
+
+def _consultar_e_ler(
+    itens: Collection[_Item],
+    lote: LoteDeItens[_Item, _Consulta],
+    ler: Callable[[list[_Consulta]], pd.DataFrame],
+    pasta: _Pasta,
+) -> pd.DataFrame:
+    """``ler`` das consultas do laço de itens; com a retomada, a tabela da pasta, e ``ler([])`` da pasta vazia."""
+    tribunal, metodo = pasta.chamada.tribunal, pasta.chamada.endpoint
+    brutos = baixar_com_retomada(
+        pasta.inp,
+        tribunal=tribunal,
+        metodo=metodo,
+        opcoes=OpcoesDaPasta(unidade="item", identidade=pasta.identidade),
+        baixar=lambda retomada: consultar_em_lote(itens, lote, retomada=retomada),
+    )
+    return tabela_da_retomada(brutos, ler, tribunal=tribunal, metodo=metodo)
+
+
+def baixar_do_cjsg(
+    baixar: Callable[..., str], inp: InputBaixarDoCjsgBase, lote: DownloadEmLote, chamada: Chamada
+) -> pd.DataFrame:
+    """:func:`baixar_em_lote` das linhas de ``inp.cjsg``, com ``baixar(<lote.colunas da linha>, inp.diretorio)``."""
+    return baixar_em_lote(
+        inp.cjsg,
+        lambda linha: baixar(*(getattr(linha, coluna) for coluna in lote.colunas), inp.diretorio),
+        lote,
+        chamada,
+        inp=inp,
+    )
 
 
 def _sem_pedido(_linha: object, motivo: str | None) -> _Download:
@@ -205,7 +274,7 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
         return _Download(baixar(linha), None)
     # A falha que encerra o lote sai em WARNING: é ela que deixa os itens seguintes sem pedido.
     nivel = logging.WARNING if falha.motivo in MOTIVOS_QUE_ENCERRAM else logging.INFO
-    lote.logger.log(nivel, "%s: %s: %s", metodo, lote.rotulo(linha), falha.exc)
+    lote.logger.log(nivel, "%s: %s: %s", metodo, lote.rotular(linha), falha.exc)
     return _Download(None, falha.motivo)
 
 
@@ -238,58 +307,6 @@ def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     return impressao_dos_itens(
         [texto_da_celula(celula) for celula in linha] for linha in tabela[presentes].itertuples(index=False, name=None)
     )
-
-
-def _baixar_com_pasta(
-    tabela: pd.DataFrame,
-    baixar_linha: Callable[[Any], _Download],
-    lote: DownloadEmLote,
-    chamada: Chamada,
-    inp: RetomadaMixin,
-) -> pd.DataFrame:
-    """:func:`baixar_em_lote` com a pasta: ``tabela``, com índice novo, e o caminho e o motivo lidos da pasta."""
-    linhas = list(tabela.itertuples(index=False))
-
-    def linha_da_tabela(posicao: int, download: _Download) -> pd.DataFrame:
-        # Absoluto na pasta, para que retomar de outra pasta corrente ache o arquivo gravado.
-        caminho = None if download.caminho is None else str(Path(download.caminho).absolute())
-        colunas = {lote.coluna_caminho: [caminho], COLUNA_MOTIVO_FALHA: [download.motivo]}
-        # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
-        return tabela.iloc[[posicao]].assign(**colunas)  # type: ignore[arg-type]
-
-    do_lote = LoteDeItens(
-        lambda posicao: baixar_linha(linhas[posicao]),
-        _sem_pedido,
-        sleep_time=0,
-        encerrar=lote.encerrar,
-        tabela_do_item=linha_da_tabela,
-        refazer=partial(arquivo_sumiu, lote.coluna_caminho),
-    )
-    pasta = baixar_com_retomada(
-        inp,
-        tribunal=chamada.tribunal,
-        metodo=chamada.endpoint,
-        opcoes=OpcoesDaPasta(
-            unidade="item",
-            identidade={"linhas": impressao_das_linhas(tabela, (*lote.colunas, *lote.opcionais))},
-        ),
-        baixar=lambda retomada: consultar_em_lote(range(len(linhas)), do_lote, retomada=retomada),
-    )
-    colunas = [lote.coluna_caminho, COLUNA_MOTIVO_FALHA]
-    lida = tabela_da_retomada(
-        str(pasta), lambda _: pd.DataFrame(columns=colunas), tribunal=chamada.tribunal, metodo=chamada.endpoint
-    )
-    # Não as linhas gravadas: a tabela de CSV de outra sessão é a mesma busca, com outros tipos.
-    resultado = tabela.reset_index(drop=True)
-    for coluna in colunas:
-        resultado[coluna] = lida[coluna].to_numpy()
-    falhas = [
-        f"{lote.rotulo(linha)}: {motivo}"
-        for linha, motivo in zip(resultado.itertuples(index=False), resultado[COLUNA_MOTIVO_FALHA], strict=True)
-        if not celula_vazia(motivo)
-    ]
-    avisar_falhas(falhas, chamada.metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
-    return resultado
 
 
 class LinhasDoItem(NamedTuple):
@@ -358,9 +375,8 @@ def coletar_linhas_por_item(
         ColetaParcialError: Com ``retomada``, a exceção que derruba o lote,
             ou o lote encerrado com itens sem consulta, com o que está na pasta.
     """
-    tabela = coleta.tabela
-    anotar = coleta.anotar
-    lote = coleta.lote
+    tabela, anotar = coleta.tabela, coleta.anotar
+    lote = replace(coleta.lote, tabela_do_item=lambda _item, consulta: tabela(consulta.linhas))
     if anotar is not None:
         falha = lote.falha
 
@@ -370,21 +386,12 @@ def coletar_linhas_por_item(
             return sem_consulta
 
         lote = replace(lote, falha=falha_anotada)
-    if inp is None or inp.retomada is None:
-        consultas = consultar_em_lote(itens, lote)
-        return tabela([linha for consulta in consultas for linha in consulta.linhas])
-    do_lote = replace(lote, tabela_do_item=lambda _item, consulta: tabela(consulta.linhas))
-    pasta = baixar_com_retomada(
-        inp,
-        tribunal=coleta.chamada.tribunal,
-        metodo=coleta.chamada.endpoint,
-        opcoes=OpcoesDaPasta(
-            unidade="item",
-            identidade=coleta.identidade,
-        ),
-        baixar=lambda retomada: consultar_em_lote(itens, do_lote, retomada=retomada),
+    lida = _consultar_e_ler(
+        itens,
+        lote,
+        lambda consultas: tabela([linha for consulta in consultas for linha in consulta.linhas]),
+        _Pasta(inp, coleta.chamada, coleta.identidade),
     )
-    lida = tabela_da_retomada(
-        str(pasta), lambda _: tabela([]), tribunal=coleta.chamada.tribunal, metodo=coleta.chamada.endpoint
-    )
-    return lida if coleta.ordenar is None else coleta.ordenar(lida)
+    if coleta.ordenar is None or inp is None or inp.retomada is None:
+        return lida
+    return coleta.ordenar(lida)
