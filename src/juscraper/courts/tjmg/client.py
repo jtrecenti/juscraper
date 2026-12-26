@@ -206,7 +206,7 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         ``ValueError`` com as opções. Nas turmas recursais, ele repete documentos
         entre as páginas e muda o total durante a busca: a coleta vai até a
         página vazia, tira os repetidos e avisa que pode faltar decisão. A
-        página de 10 resultados (o padrão) recuperou mais documentos que a de
+        página de 10 resultados (o padrão nelas) recuperou mais documentos que a de
         50. Nenhuma delas tem o teto de 5.000 dos acórdãos, e ``auto_chunk=False``
         é recusado. A busca das turmas no PJe diferencia o acento do termo, ao
         contrário das outras.

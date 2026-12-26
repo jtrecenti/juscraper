@@ -10,10 +10,12 @@ Adaptado do ``ler_partes`` do tjsp-criminal, de Thaís Lima (@thaislimaf).
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from juscraper.core.html import parse_html
-from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html
+from juscraper.courts._esaj.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html
 from tests._esaj._cpopg import SEM_MOVIMENTACOES, ler
 from tests._helpers import load_sample
 from tests.fixtures.capture._esaj_cpopg import linhas_de_partes
@@ -80,6 +82,20 @@ def test_tjsp_reu_preso_vira_coluna_sem_o_texto_da_marca():
         [],
         [],
     ]
+
+
+@SEM_MOVIMENTACOES
+def test_reu_preso_sai_booleano_na_pasta_com_um_processo_sem_partes(tmp_path):
+    """O processo sem partes não muda o tipo da coluna, que saía ``object`` no pandas 3."""
+    pagina = load_sample("tjsp", "cpopg/search_reu_preso.html")
+    (tmp_path / "com_partes.html").write_text(pagina, encoding="utf-8")
+    sem_partes = pagina.replace("tableTodasPartes", "x").replace("tablePartesPrincipais", "x")
+    (tmp_path / "sem_partes.html").write_text(sem_partes, encoding="utf-8")
+
+    partes = cpopg_parse_manager(str(tmp_path), "TJSPScraper.cpopg_parse")["partes"]
+
+    assert {Path(caminho).name for caminho in partes["file_path"]} == {"com_partes.html"}
+    assert partes["reu_preso"].dtype == bool
 
 
 def test_tjal_reu_preso_vira_coluna_sem_o_texto_da_marca():

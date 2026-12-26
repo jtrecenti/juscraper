@@ -83,7 +83,13 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     order_by: Literal[0, 1, 2, "0", "1", "2"] = Field(
         default=2, description="``2`` data de julgamento, ``1`` data de publicação, ``0`` precisão."
     )
-    tamanho_pagina: Literal[10, 20, 50] = 10
+    # Medido em 25/12/2026: nos acórdãos, 10 por página são 58 KB em 9,2 s, e 50, 221 KB em 9,5 s; nas
+    # monocráticas, que trazem o texto inteiro, 50 são até 1,1 MB em 2 a 4 s.
+    tamanho_pagina: Literal[10, 20, 50] = Field(
+        default=50,
+        description="Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra "
+        "pequena, use ``10`` com ``paginas=1``. Nas turmas recursais, o padrão é ``10``, que recupera mais documentos.",
+    )
     orgao_julgador: NomeOuLista = Field(
         default=None,
         description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um. "
@@ -153,6 +159,9 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
         _exigir_comarca_do_orgao(self.orgao_julgador, self.comarca)
         if base == "turmas_recursais_pje" and self.modo_busca == "qualquer":
             raise ValueError("a busca das turmas recursais no PJe não tem modo_busca='qualquer'.")
+        if ACERVOS[base].repete and "tamanho_pagina" not in self.model_fields_set:
+            # O portal repete documentos entre as páginas, e a página de 50 recupera menos deles (25/12/2026).
+            self.tamanho_pagina = 10
 
 
 class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
@@ -176,7 +185,9 @@ class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):
         default="todas", description="``todas`` as palavras, ``qualquer`` uma delas ou a ``frase`` exata."
     )
     tamanho_pagina: Literal[10, 20, 50] = Field(
-        default=10, description="``50`` pede menos páginas, e menos captchas, numa busca grande."
+        default=50,
+        description="Sentenças por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra "
+        "pequena, use ``10`` com ``paginas=1``.",
     )
     comarca: UmNome = Field(default=None, description="Nome como no formulário, como ``Uberlândia``.")
     orgao_julgador: UmNome = Field(

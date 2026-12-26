@@ -31,7 +31,7 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, HTTPSemanticError
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError, cjsg_parse
 from tests._helpers import load_sample, load_sample_bytes, trocar, trocar_a_primeira, urls_enviadas
-from tests.tjmg._helpers import SEARCH_URL, add_busca, add_falha_persistente, add_sessao
+from tests.tjmg._helpers import SEARCH_URL, TAMANHO_DOS_SAMPLES, add_busca, add_falha_persistente, add_sessao
 
 _DATAS: dict[str, Any] = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/12/2025"}
 
@@ -55,7 +55,7 @@ def test_erro_ora_levanta_logo_depois_da_pagina_1(mocker, metodo):
     add_busca("erro_ora.html")
 
     with pytest.raises(TJMGBuscaSemListaError, match="ORA-20000") as exc:
-        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 4))
+        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 4), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert "DRG-10599: a coluna não está indexada" in str(exc.value)
     assert isinstance(exc.value, HTTPSemanticError)
@@ -88,7 +88,7 @@ def test_muitos_resultados_levanta_value_error_logo_depois_da_pagina_1(mocker, m
     add_busca("muitos_resultados.html")
 
     with pytest.raises(ValueError, match=f"^{re.escape(_MUITOS_RESULTADOS)}$"):
-        getattr(jus.scraper("tjmg"), metodo)("dano moral", **selecao, **_DATAS)
+        getattr(jus.scraper("tjmg"), metodo)("dano moral", **selecao, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     assert len(_consultas_da_busca()) == 1
 
@@ -116,7 +116,7 @@ def test_ementa_com_muitos_resultados_nao_e_a_recusa_do_portal(mocker):
         content_type="text/html; charset=ISO-8859-1",
     )
 
-    df = jus.scraper("tjmg").cjsg("dano moral", paginas=1, **_DATAS)
+    df = jus.scraper("tjmg").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     assert len(df) == 10
     assert df["ementa"].iloc[0].startswith(_EMENTA_COM_A_FRASE)
@@ -148,7 +148,7 @@ def test_busca_categorizada_segue_a_lista_de_cada_categoria(mocker):
         {"excluirRepetitivos": "true", "numeroRegistro": "11", "totalLinhas": "2522", "paginaNumero": "2"},
     )
 
-    df = jus.scraper("tjmg").cjsg("usucapiao", paginas=range(1, 3), **_DATAS)
+    df = jus.scraper("tjmg").cjsg("usucapiao", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     esperado = _texto_ausente_como_none(cjsg_parse([
         _pagina(nome) for nome in (
@@ -176,7 +176,9 @@ def test_busca_categorizada_com_pagina_que_falha_guarda_as_listas_anteriores(moc
 
     falha = r"página 2 da lista 'Acórdãos' falhou.*da lista 'Acórdãos', faltam as páginas \[2, 3\]\.$"
     with pytest.raises(ColetaParcialError, match=falha) as erro:
-        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=range(1, 4), **_DATAS)
+        jus.scraper("tjmg").cjsg_download(
+            "usucapiao", paginas=range(1, 4), tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS
+        )
 
     assert len(erro.value.resultado) == 11
     assert isinstance(erro.value.__cause__, requests.ConnectionError)
@@ -191,7 +193,7 @@ def test_busca_categorizada_abaixo_do_teto_com_paginas_none_guarda_as_listas_ant
     add_falha_persistente({"excluirRepetitivos": "true", "numeroRegistro": "11"})
 
     with pytest.raises(ColetaParcialError, match=r"página 2 da lista 'Acórdãos' falhou.*range\(2, 254\)") as erro:
-        jus.scraper("tjmg").cjsg_download("usucapiao", **_DATAS)
+        jus.scraper("tjmg").cjsg_download("usucapiao", tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     assert len(erro.value.resultado) == 11
 
@@ -207,7 +209,7 @@ def test_recusa_do_formulario_numa_lista_seguinte_sobe_sem_virar_parcial(mocker)
     add_busca("sem_palavras.html", {"excluirRepetitivos": "true", "numeroRegistro": "1"})
 
     with pytest.raises(BuscaRecusadaError, match="pelo menos um dos campos"):
-        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
+        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -220,7 +222,7 @@ def test_busca_categorizada_com_lista_seguinte_que_falha_na_pagina_1(mocker):
     add_falha_persistente({"excluirRepetitivos": "true"})
 
     with pytest.raises(ColetaParcialError, match=r"página 1 da lista 'Acórdãos'.*faltam a lista inteira\.$") as erro:
-        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=[1, 3], **_DATAS)
+        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=[1, 3], tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     assert len(erro.value.resultado) == 1
 
@@ -233,7 +235,7 @@ def test_lista_da_busca_categorizada_com_erro_do_banco_levanta(mocker):
     _add_busca_categorizada(repetitivos="erro_ora.html")
 
     with pytest.raises(TJMGBuscaSemListaError, match="ORA-20000"):
-        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
+        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -247,7 +249,7 @@ def test_erro_do_banco_numa_lista_seguinte_sobe_sem_virar_parcial(mocker):
     add_busca("erro_ora.html", {"excluirRepetitivos": "true", "numeroRegistro": "1"})
 
     with pytest.raises(TJMGBuscaSemListaError, match="ORA-20000"):
-        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
+        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -260,7 +262,7 @@ def test_busca_categorizada_com_link_sem_parametro_proprio_levanta(mocker):
     responses.add(responses.GET, SEARCH_URL, body=pagina, content_type="text/html; charset=ISO-8859-1")
 
     with pytest.raises(TJMGBuscaSemListaError, match="categorizada"):
-        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, **_DATAS)
+        jus.scraper("tjmg").cjsg_download("usucapiao", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
     assert len(_consultas_da_busca()) == 1
 
 
@@ -323,7 +325,9 @@ def test_recusa_do_formulario_levanta_com_a_mensagem_do_portal(mocker, metodo):
     add_busca("sem_palavras.html")
 
     with pytest.raises(BuscaRecusadaError) as exc:
-        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 4), **_DATAS)
+        getattr(jus.scraper("tjmg"), metodo)(
+            "dano moral", paginas=range(1, 4), tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS
+        )
 
     assert exc.value.mensagem_do_portal == _RECUSA_DO_FORMULARIO
     assert "captcha" not in str(exc.value)
