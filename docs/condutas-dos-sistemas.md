@@ -516,7 +516,7 @@ Com as duas opções desligadas, o portal não devolve zero: ignora as duas e tr
 
 **O efeito na pesquisa.** Uma série por ano perde nove meses de 2021 e quase dez de 2022, embora o portal conte as decisões desses meses. A queda parece do tribunal, e é da página de busca.
 
-*Fonte:* medições de 25/12/2026, no [#1431](https://github.com/jtrecenti/juscraper/pull/1431). O juscraper para com um erro que explica o caso e diz quais períodos dá para coletar. Nas páginas que listam só uma parte, a tabela sai com menos decisões que o total do portal: em 26/12/2026, a busca "divórcio" publicada em agosto de 2024 contava 4 e listava 3. No fim da coleta completa, um aviso diz as linhas trazidas e o total ([#1460](https://github.com/jtrecenti/juscraper/issues/1460)).
+*Fonte:* medições de 25/12/2026, no [#1431](https://github.com/jtrecenti/juscraper/pull/1431). O juscraper para com um erro que explica o caso e diz quais períodos dá para coletar. Nas páginas que listam só uma parte, a tabela sai com menos decisões que o total do portal: em 26/12/2026, a busca "divórcio" publicada em agosto de 2024 contava 4 e listava 3. No fim da coleta completa, um aviso diz as linhas trazidas e o total ([#1460](https://github.com/jtrecenti/juscraper/issues/1460)). A última página da busca que vem sem nenhuma decisão, depois de páginas que listaram, não para a coleta: a falta sai no aviso.
 
 ### Meses com quase nenhuma decisão, ou nenhuma
 

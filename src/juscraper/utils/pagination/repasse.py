@@ -68,6 +68,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         pedir: Pede a página, com a pausa da coleta.
         conferencia: A conferência da passada em curso; cada passada extra começa uma, sem as páginas vistas.
         itens_da_pagina: Lê ``(n_itens, chaves)`` de uma página; ``None`` não confere nem tira itens.
+        aceita_vazia: Diz se a página sem item dentro do total é aceita (nas ``OpcoesDoLaco``).
         ler: Lê páginas na tabela que vai para a pasta.
         baixadas: Onde ficam as páginas da coleta sem ``retomada``.
         retomada: A parte da pasta da coleta retomável em que as páginas ficam.
@@ -86,6 +87,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
     itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
     ler: Callable[[list[_Pagina]], pd.DataFrame]
     baixadas: list[_Pagina]
+    aceita_vazia: Callable[[int, _Pagina], bool] | None = None
     retomada: Retomada | None = None
     gravadas: Mapping[int, PaginaGravada] = field(default_factory=dict)
     repasse: Repasse | None = None
@@ -187,7 +189,9 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         lidos = self.itens_da_pagina(conteudo)
         if self.retomada is not None:
             lidos = chaves_canonicas(lidos)
-        self.conferencia.conferir_itens(pagina, lidos)
+        vazia = lidos is not None and lidos[0] == 0
+        if not (vazia and self.aceita_vazia is not None and self.aceita_vazia(pagina, conteudo)):
+            self.conferencia.conferir_itens(pagina, lidos)
         return lidos
 
     def mensagem_da_falha(self, n_baixadas: int, exc: Exception) -> str:
