@@ -39,7 +39,7 @@ def _json_response(payload) -> requests.Response:
 
 
 def _processo_inexistente() -> requests.HTTPError:
-    return requests.HTTPError("404 Error", response=resposta_falsa(json.dumps(PROCESSO_INEXISTENTE), status=404))
+    return requests.HTTPError("404 Error", response=resposta_falsa(PROCESSO_INEXISTENTE, status=404))
 
 
 _ERROS_PROPAGADOS = [

@@ -226,7 +226,7 @@ def test_404_da_listagem_sem_a_mensagem_e_falha_que_a_retomada_pede_de_novo(tmp_
     _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
     pasta = tmp_path / "cpopg"
 
-    with pytest.warns(UserWarning, match=f"processo {CNJ_1_FORMATADO}, listagem: http_404|{CNJ_1_FORMATADO}: http_404"):
+    with pytest.warns(UserWarning, match=f"processo {CNJ_1_FORMATADO}: http_404"):
         falha = scraper.cpopg([CNJ_1], retomada=pasta)
     assert falha["motivo_falha"].tolist() == ["http_404"]
     assert falha["status_consulta"].tolist() == [STATUS_CONSULTA_FALHA]

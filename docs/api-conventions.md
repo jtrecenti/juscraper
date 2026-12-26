@@ -2776,9 +2776,10 @@ No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
 grau. O portal não diz qual dos casos é.
 
-No `cpopg` do JusBR, é o que a listagem responde com 404. No PDPJ, é o que a
-API diz não existir, menos no `existe`, em que a ausência é a resposta: a
-linha sai com `existe` `False` e sem motivo. O `download_documents` dos dois
+No JusBR e no PDPJ, é o processo que a API diz não existir, no 404 com
+"Processo informado não existe no ambiente consultado.". Qualquer outro 404 sai
+`http_404`, que a `retomada` pede de novo. No `existe` do PDPJ, a ausência é a
+resposta: a linha sai com `existe` `False` e sem motivo. O `download_documents` dos dois
 avisa quantas linhas da tabela do `cpopg` pulou por não terem o que baixar.
 
 No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
