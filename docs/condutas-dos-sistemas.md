@@ -540,7 +540,7 @@ O número de fevereiro de 2024 é a diferença entre o de janeiro e fevereiro ju
 
 **O efeito na pesquisa.** Uma série mensal cai a quase zero e volta, sem que se possa dizer que o tribunal julgou menos. A soma do ano também sai menor, e a comparação entre 2023 e 2024 mistura a atividade do tribunal com o que está na base. Antes de ler uma queda, compare com o total de um termo muito comum, como "recurso", no mesmo mês.
 
-*Fonte:* medições de 26/12/2026, no [#NNNN](https://github.com/jtrecenti/juscraper/pull/NNNN). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
+*Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
 
 ### Decisão na lista, sem o texto e sem o arquivo
 
