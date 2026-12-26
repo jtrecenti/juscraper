@@ -7,15 +7,14 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.utils.pagination.retomada import Retomada
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRN
 
 
-class TJRNScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRN]):
+class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[InputCJSGTJRN]):
     """Raspador do Tribunal de Justiça do Rio Grande do Norte (TJRN).
 
     Usa a API JSON do TJRN, sobre Elasticsearch, em ``jurisprudencia.tjrn.jus.br``.
@@ -33,8 +32,7 @@ class TJRNScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRN]):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    def _baixar_cjsg(self, inp: InputCJSGTJRN, retomada: Retomada | None) -> list:
-        return self._com_pedidos(cjsg_download_manager, inp, catalogos=self._catalogos)(retomada)
+    _cjsg_download = staticmethod(cjsg_download_manager)
 
     def cjsg(
         self,

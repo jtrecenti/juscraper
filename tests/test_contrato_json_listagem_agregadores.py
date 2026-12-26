@@ -67,12 +67,13 @@ def test_pdpj_existe_escalar_preserva_excecao_publica_em_200_vazio():
     ("agregador", "status", "corpo"), [("jusbr", 404, ""), ("pdpj", 200, "[]")],
 )
 @responses.activate
-def test_ausencia_legitima_nao_vira_falha(agregador, status, corpo):
+def test_ausencia_sai_nao_encontrado_sem_nova_tentativa(agregador, status, corpo):
     """JusBR usa 404; PDPJ usa lista JSON vazia em 200 para ausência."""
     scraper = _scraper(agregador)
     _add_lista(agregador, corpo, "application/json", status=status)
 
-    tabela = scraper.cpopg(CNJ)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        tabela = scraper.cpopg(CNJ)
 
-    assert tabela["motivo_falha"].tolist() == [None]
+    assert tabela["motivo_falha"].tolist() == ["nao_encontrado"]
     assert len(responses.calls) == 1

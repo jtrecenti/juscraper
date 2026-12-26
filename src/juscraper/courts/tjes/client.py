@@ -7,9 +7,8 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
 from . import parse
@@ -18,7 +17,7 @@ from .parse import conferir_copias
 from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
 
 
-class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
+class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[InputCJSGTJES]):
     """Raspador do Tribunal de Justiça do Espírito Santo."""
 
     cpopg = sem_cpopg
@@ -34,8 +33,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
-        return self._com_pedidos(cjsg_download, inp, catalogos=self._catalogos)(retomada)
+    _cjsg_download = staticmethod(cjsg_download)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa das cópias da mesma decisão.

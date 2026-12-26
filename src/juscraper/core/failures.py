@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
 from juscraper.common.avisos import avisar
-from juscraper.common.celula import rotulo_da_celula
+from juscraper.common.celula import rotulo_da_celula, texto_da_celula
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
@@ -476,6 +476,42 @@ def avisar_falhas(
         f"{metodo}: {resumir_falhas(falhas, descricao)}{sinal} {consequencia}",
         BloqueioAntiBotWarning if bloqueio else UserWarning,
     )
+
+
+def nao_encontrado_pelo_status(df: pd.DataFrame, status: str) -> pd.DataFrame:
+    """``df`` com ``nao_encontrado`` nas linhas de ``status_consulta`` igual a ``status``.
+
+    É a leitura da pasta de ``retomada`` da 0.7.0, que gravou o processo ausente sem motivo.
+    """
+    if "status_consulta" in df.columns:
+        df.loc[df["status_consulta"] == status, COLUNA_MOTIVO_FALHA] = MOTIVO_NAO_ENCONTRADO
+    return df
+
+
+def avisar_linhas_puladas(
+    base_df: pd.DataFrame, coluna_que_falta: Callable[[Mapping[str, Any]], str | None], metodo: str,
+) -> None:
+    """Emite um ``UserWarning`` com as linhas de ``base_df`` que ``metodo`` pula por não terem o que baixar.
+
+    Args:
+        base_df: A tabela de processos que o método recebeu; a linha sai pelo ``processo``, senão pelo
+            ``numeroProcesso``.
+        coluna_que_falta: Dá a coluna sem valor utilizável da linha; ``None`` na linha que serve.
+        metodo: Ver :func:`avisar_falhas`.
+    """
+    puladas = []
+    for linha in cast(list[dict[str, Any]], base_df.to_dict("records")):
+        coluna = coluna_que_falta(linha)
+        if coluna is not None:
+            motivo = linha.get(COLUNA_MOTIVO_FALHA)
+            descricao = motivo if isinstance(motivo, str) else f"sem '{coluna}' utilizável"
+            processo = texto_da_celula(linha.get("processo")) or linha.get("numeroProcesso")
+            puladas.append(falha_de_processo(processo, descricao))
+    if puladas:
+        avisar(
+            f"{metodo}: {len(puladas)} linha(s) de base_df sem documentos a baixar, puladas: "
+            f"{'; '.join(exemplos_do_aviso(puladas))}."
+        )
 
 
 def anotar_falhas_anteriores(erro: FalhaDeAutenticacaoError, falhas: list[str], descricao: str) -> None:

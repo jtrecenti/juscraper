@@ -43,7 +43,7 @@ from .schemas import InputBaixarInteirosTeoresTSE, InputCJSGTSE, normalizar_trib
 logger = logging.getLogger("juscraper.tse")
 
 # A busca exige um token do hCaptcha invisível do portal, de uso único. Num Chrome aberto como processo comum,
-# com o Playwright ligado a ele só por CDP, o hCaptcha entrega o token sem desafio, em menos de 1 s; num
+# controlado só por CDP, o hCaptcha entrega o token sem desafio, em menos de 1 s; num
 # navegador lançado pelo Playwright, ele pede um desafio (22/12/2026).
 HCAPTCHA_DO_TSE = CaptchaNaPagina(
     fonte="TSE",
@@ -183,8 +183,8 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
         janela com perfil temporário, só para gerar os tokens; a janela fica
         aberta para as chamadas seguintes e fecha com :meth:`close`, na saída
         do ``with`` ou no fim do processo. As páginas vêm por pedidos HTTP
-        comuns. Precisa do extra
-        ``juscraper[navegador]`` e de um computador com tela: não roda no
+        comuns. Precisa de
+        um desses navegadores instalado e de um computador com tela: não roda no
         Google Colab nem em CI. Se o hCaptcha mostrar um desafio na janela, a
         coleta para.
 
@@ -214,7 +214,6 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
                 ou ``tipo_decisao`` desconhecido, ou página além dos
                 primeiros 10.000 resultados.
             ValidationError: Filtro inválido, como ``tamanho_pagina`` acima de 250.
-            ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
             TokenDoCaptchaError: O Chrome não deu o token (o hCaptcha pediu um
                 desafio, a janela foi fechada, ou não há Chrome, Chromium ou
                 Edge instalado); fica em :mod:`juscraper.core.token_no_navegador`.

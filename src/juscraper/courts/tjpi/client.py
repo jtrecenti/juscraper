@@ -10,10 +10,9 @@ from typing import Any, ClassVar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
-from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import trocar_datas_renomeadas
 
 from .acordao import (
@@ -33,7 +32,9 @@ from .schemas import InputBaixarAcordaosTJPI, InputCJSGTJPI
 _MOTIVO_DA_TROCA = "O portal só filtra pela data de publicação, e não tem filtro pela de julgamento."
 
 
-class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
+class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as listas do portal e o parser são mixins
+    ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPI], CjsgScraper[InputCJSGTJPI]
+):
     """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
     Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
@@ -54,8 +55,7 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
 
-    def _baixar_cjsg(self, inp: InputCJSGTJPI, retomada: Retomada | None) -> list:
-        return self._com_pedidos(cjsg_download_manager, inp, catalogos=self._catalogos)(retomada)
+    _cjsg_download = staticmethod(cjsg_download_manager)
 
     def cjsg(
         self,

@@ -9,15 +9,15 @@ import requests
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 from .download import CJSG_HEADERS, RESULTS_PER_PAGE, SITE_URL, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO
 
 
-class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
+class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[InputCJSGTJRO]):
     """Raspador do Tribunal de Justiça de Rondônia (TJRO).
 
     Usa o backend do JURIS, sobre Elasticsearch, em ``juris-back.tjro.jus.br``.
@@ -40,8 +40,7 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def _baixar_cjsg(self, inp: InputCJSGTJRO, retomada: Retomada | None) -> list:
-        return self._com_pedidos(cjsg_download_manager, inp, catalogos=self._catalogos)(retomada)
+    _cjsg_download = staticmethod(cjsg_download_manager)
 
     def cjsg(
         self,

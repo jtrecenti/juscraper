@@ -13,7 +13,7 @@ from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.courts._cjsg import CjsgDownloadScraper
+from juscraper.courts._cjsg import CjsgComCatalogos
 from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
@@ -60,7 +60,7 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
 )
 
 
-class STMScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGSTM]):
+class STMScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGSTM]):
     """Raspador do Superior Tribunal Militar.
 
     Usa a Consulta Judicial Unificada da Justiça Militar da União

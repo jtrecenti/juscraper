@@ -67,8 +67,6 @@ PERMITIDOS: dict[tuple[str, str], str] = {
 
 #: Campos de lista sem texto solto: ``"Classe.campo" -> motivo``.
 SO_LISTA: dict[str, str] = {
-    "InputCJSGTJBA.orgaos": "ids do órgão, sem tipo (int ou str)",
-    "InputCJSGTJBA.classe": "ids da classe, sem tipo (int ou str)",
     "InputCJSGTJRO.instancia": "1 ou 2, que o schema confere (int ou str)",
     "InputListarProcessosDataJud.assunto": "códigos TPU (int ou str)",
     "InputContarProcessosDataJud.assunto": "códigos TPU (int ou str)",
@@ -111,10 +109,7 @@ NAO_E_NOME: dict[str, str] = {
     "id_relator": _ID_DO_PORTAL,
     "InputCJSGTJRJ.magistrado_codigo": _ID_DO_PORTAL,
     "InputCJSGTJRJ.orgao_codigo": _ID_DO_PORTAL,
-    "InputCJSGTJRS.classe": _ID_DO_PORTAL,
     "InputCJSGTJRS.assunto": _ID_DO_PORTAL,
-    "InputCJSGTJRS.orgao_julgador": _ID_DO_PORTAL,
-    "InputCJSGTJRS.relator": _ID_DO_PORTAL,
     "InputCJSGTJPE.classe": "código do CNJ, conferido na lista do formulário",
     "InputCJSGTJPE.assunto": "código do CNJ, conferido na lista do formulário",
     "InputListarProcessosDataJud.classe": "código da TPU, e não nome",
@@ -127,7 +122,6 @@ NAO_E_NOME: dict[str, str] = {
     "InputCJSGTJGO.id_instancia": _CONFERIDO,
     "InputCJSGTJGO.id_area": _CONFERIDO,
     "InputCJSGTJGO.id_serventia_subtipo": _CONFERIDO,
-    "InputCJSGTJRS.tipo_processo": _CONFERIDO,
     "InputCJSGTJRJ.ano_inicio": "ano",
     "InputCJSGTJRJ.ano_fim": "ano",
     "InputCJSGTRF3.sistema_interamericano": "ID ou trecho do nome, conferido no formulário, que levanta sem casar",

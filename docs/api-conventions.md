@@ -241,8 +241,8 @@ números de processo a consultar, que têm regra própria:
 ### Filtros pelo nome da opção
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
-catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
+catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores`, os `orgaos` e a
+`classe` do TJBA, a classe, o órgão, o relator e o `tipo_processo` do TJRS, a classe do TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud, o relator, a classe e o órgão do
 TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Todos seguem uma regra só:
 
@@ -276,13 +276,26 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Tod
 - No STM, o portal aceita um nome por busca e guarda alguns relatores do acórdão também
   com espaço sobrando. Vai o nome sem ele, e um `UserWarning` diz quais ficaram de fora:
   para trazê-los, repita a busca com cada um, com o espaço.
-- A lista de opções que o portal publica à parte (os relatores do TJBA, as
+- A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
   listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
   TJPA, o menu "Filtrar por" do STM) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
   ler lista nenhuma.
+
+O código ou id da opção vale no lugar do nome em `orgaos` e `classe` do TJBA e em `classe`, `orgao_julgador` e
+`relator` do TJRS. Outros filtros recebem só o id, e o nome neles levanta `ValidationError` antes da busca:
+
+| Filtro | Onde achar o id | Id que não existe |
+| --- | --- | --- |
+| eSAJ: `classe`, `assunto`, `relator`, `orgao_julgador`, `comarca`, `juiz_prolator` e `vara` | coluna `id` de `listar_classes()`, `listar_assuntos()` e das outras listas | zero decisões, sem erro |
+| TJPB: `id_classe`, `id_orgao_julgador` e `id_relator` | listas do portal, com o endereço na mensagem de erro e na [página de filtros](filtros.md) | aviso antes da busca, que segue |
+| TJRJ: `magistrado_codigo` e `orgao_codigo` | `value` da opção no combo do formulário de busca | aviso, quando a busca inteira vem vazia |
+| TJRS: `assunto` | coluna `cod_assunto_cnj` do `cjsg` | zero decisões, sem erro |
+
+No TJPB, no TJRJ e no TJRS, o id fora da lista não é recusado, porque as listas dos portais deixam de fora opções que
+têm decisões.
 
 No `cjpg` e no `cjsg` do TJSP com `fonte="eproc"`, os filtros pelo nome levam
 o sufixo `_eproc`: `assunto_eproc`, `classe_eproc`, `relator_eproc` e, no
@@ -953,7 +966,9 @@ formato antigos, e só as novas saem como acima. Colete numa pasta nova ou junte
 as colunas como acima. No `download_documents` do JusBR e do PDPJ, a pasta
 começada com a tabela de um `cpopg` ou de um `documentos` anterior é recusada
 (`PastaRecusadaError`) com a tabela coletada de novo, porque o número mudou:
-retome com a tabela salva antes ou comece numa pasta nova.
+no PDPJ, retome com a
+tabela salva antes ou comece numa pasta nova; no JusBR, a pasta da 0.7.0 é
+sempre recusada, e a coleta começa numa pasta nova.
 
 ### Classe, assunto e órgão julgador em `classe`, `assunto` e `orgao_julgador` (depois da 0.7.0)
 
@@ -1332,7 +1347,9 @@ O pip não falha com um extra que não existe mais: `pip install
 'juscraper[stf]'` instala o juscraper sem o Playwright, só com um aviso
 (`WARNING: juscraper 0.7.0 does not provide the extra 'stf'`). A primeira
 chamada que precisa do pacote levanta então `ExtraAusenteError`, com o extra
-a instalar (`pip install 'juscraper[navegador]'`).
+a instalar (`pip install 'juscraper[navegador]'`). Depois da 0.7.0, o
+`navegador` só serve ao STF e ao TJPE: o `auth_govbr()`, o `cjsg` do TSE e do
+TJGO e o `cpopg` do TJMS usam o Chrome já instalado no computador, sem extra.
 
 ### `JusbrScraper.auth_firefox()`: removido, use `auth_govbr()`
 
@@ -2804,6 +2821,11 @@ No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 `nao_encontrado` é o processo que a consulta pública não devolve: o que não
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
 grau. O portal não diz qual dos casos é.
+
+No `cpopg` do JusBR, é o que a listagem responde com 404. No PDPJ, é o que a
+API diz não existir, menos no `existe`, em que a ausência é a resposta: a
+linha sai com `existe` `False` e sem motivo. O `download_documents` dos dois
+avisa quantas linhas da tabela do `cpopg` pulou por não terem o que baixar.
 
 No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
