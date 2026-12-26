@@ -593,7 +593,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f96c870c720>
+  - **item** = <function \_sem_celula_vazia at 0x7fd0ef9bb6a0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -637,7 +637,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f96c88e1a80>
+  - **func** = <function \_reject_bool at 0x7fd0ef9b8860>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -664,7 +664,7 @@ Base: `RetomadaMixin`
 
 Filtros de `PdpjScraper.download_documents()`.
 
-#### *field* base_df *: pd.DataFrame* *[Required]*
+#### *field* base_df *: TabelaDeEntrada* *[Required]*
 
 #### *field* max_docs_per_process *: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

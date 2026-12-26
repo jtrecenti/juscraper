@@ -346,7 +346,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f96c88e1a80>
+  - **func** = <function \_reject_bool at 0x7fd0ef9b8860>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* incluir_inteiro_teor *: StrictBool* *= True*
@@ -390,7 +390,7 @@ Filtros de `STFScraper.listar_pecas()`.
 
 * **Constraints:**
   - **tipo_do_item** = str | int | None
-  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f96c7b26020>)
+  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7fd0eec28f40>)
   - **id_solto** = True
 
 #### model_post_init(context, `/`)
@@ -411,7 +411,7 @@ Base: `DiretorioMixin`, `RetomadaMixin`
 
 Filtros de `STFScraper.baixar_pecas()`.
 
-#### *field* pecas *: pd.DataFrame* *[Required]*
+#### *field* pecas *: TabelaDeEntrada* *[Required]*
 
 #### model_post_init(context, `/`)
 

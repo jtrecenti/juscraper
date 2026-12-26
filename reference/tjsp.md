@@ -1361,7 +1361,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f96c870c720>
+  - **item** = <function \_sem_celula_vazia at 0x7fd0ef9bb6a0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -1417,7 +1417,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 * **Tipo de retorno:**
   None
 
-#### *field* cjpg *: pd.DataFrame* *[Required]*
+#### *field* cjpg *: TabelaDeEntrada* *[Required]*
 
 #### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

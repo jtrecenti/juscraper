@@ -421,13 +421,13 @@ Base: `DiretorioMixin`, `RetomadaMixin`
 
 Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
-#### *field* codigos_decisao *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], IdsDoLote([int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [float](https://docs.python.org/3/builtins/functions.html#float) | [str](https://docs.python.org/3/builtins/stdtypes.html#str), recusa=Recusa('codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos', coluna='codigo_decisao', dica=\_dica_do_codigo_solto), id_solto=False, tabela=\_codigos_da_tabela)]* *[Required]*
+#### *field* codigos_decisao *: Annotated[list[Any], IdsDoLote(lambda: int | np.integer | float | str, recusa=Recusa('codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos', coluna='codigo_decisao', dica=_dica_do_codigo_solto), id_solto=False, tabela=_codigos_da_tabela)]* *[Required]*
 
 * **Constraints:**
-  - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f96c7b86de0>)
+  - **tipo_do_item** = <function <lambda> at 0x7fd0eea81ee0>
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7fd0eea81c60>)
   - **id_solto** = False
-  - **tabela** = <function \_codigos_da_tabela at 0x7f96c7b876a0>
+  - **tabela** = <function \_codigos_da_tabela at 0x7fd0eea825c0>
 
 #### model_post_init(context, `/`)
 
@@ -458,7 +458,7 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f96c88e1940>
+  - **func** = <function \_sem_item_vazio at 0x7fd0ef9b8720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
@@ -472,7 +472,7 @@ Cada página pede um token do captcha; `None` usa o padrão.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f96c88e1a80>
+  - **func** = <function \_reject_bool at 0x7fd0ef9b8860>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

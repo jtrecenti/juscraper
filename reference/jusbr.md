@@ -320,7 +320,7 @@ Base: `RetomadaMixin`
 
 Filtros de `JusbrScraper.download_documents()`.
 
-#### *field* base_df *: pd.DataFrame* *[Required]*
+#### *field* base_df *: TabelaDeEntrada* *[Required]*
 
 #### *field* max_docs_per_process *: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

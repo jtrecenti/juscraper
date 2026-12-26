@@ -36,7 +36,7 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJRS`](#juscraper.courts.tjrs.schemas.InputCJSGTJRS)
 
-#### perfis_http *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[[Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'cjsg': RequestPolicy(timeout=(10, 30), max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=True)}*
+#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'cjsg': RequestPolicy(timeout=(10, 30), max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=True)}*
 
 nova tentativa em timeout e erro
 de conexão, e prazo de conexão curto para o portal fora do ar falhar logo.

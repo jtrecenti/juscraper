@@ -980,14 +980,14 @@ uma pasta temporária é criada no primeiro uso.</p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TSEScraper.baixar_inteiros_teores()</span></code>.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">codigos_decisao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">IdsDoLote</span><span class="p"><span class="pre">(</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">np.integer</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><span class="pre">float</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">recusa</span></span><span class="o"><span class="pre">=</span></span><span class="pre">Recusa</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'codigos_decisao</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">o</span> <span class="pre">DataFrame</span> <span class="pre">do</span> <span class="pre">cjsg</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">de</span> <span class="pre">códigos'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">coluna</span></span><span class="o"><span class="pre">=</span></span><span class="s"><span class="pre">'codigo_decisao'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">dica</span></span><span class="o"><span class="pre">=</span></span><span class="pre">_dica_do_codigo_solto</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">id_solto</span></span><span class="o"><span class="pre">=</span></span><span class="k"><span class="pre">False</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">tabela</span></span><span class="o"><span class="pre">=</span></span><span class="pre">_codigos_da_tabela</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao" title="Link para esta definição">¶</a></dt>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">codigos_decisao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated[list[Any],</span> <span class="pre">IdsDoLote(lambda:</span> <span class="pre">int</span> <span class="pre">|</span> <span class="pre">np.integer</span> <span class="pre">|</span> <span class="pre">float</span> <span class="pre">|</span> <span class="pre">str,</span> <span class="pre">recusa=Recusa('codigos_decisao</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">o</span> <span class="pre">DataFrame</span> <span class="pre">do</span> <span class="pre">cjsg</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">de</span> <span class="pre">códigos',</span> <span class="pre">coluna='codigo_decisao',</span> <span class="pre">dica=_dica_do_codigo_solto),</span> <span class="pre">id_solto=False,</span> <span class="pre">tabela=_codigos_da_tabela)]</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao" title="Link para esta definição">¶</a></dt>
 <dd><dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>tipo_do_item</strong> = int | numpy.integer | float | str</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7fc6474420c0&gt;)</p></li>
+<li><p><strong>tipo_do_item</strong> = &lt;function &lt;lambda&gt; at 0x7f01eafdf880&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7f01eafdf6a0&gt;)</p></li>
 <li><p><strong>id_solto</strong> = False</p></li>
-<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7fc647442980&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7f01eafdff60&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1036,7 +1036,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fc6487db560&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f01ebea4a40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1058,7 +1058,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 250</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fc6487db6a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f01ebea4ae0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
