@@ -6,7 +6,7 @@ A [busca de jurisprudência do TJGO](https://projudi.tjgo.jus.br/ConsultaJurispr
 
 Isso tem duas consequências para quem roda o `cjsg`:
 
-- é preciso instalar o extra `navegador`: `pip install "juscraper[navegador]"`;
+- é preciso ter o Chrome, o Chromium ou o Edge instalado;
 - é preciso um computador com tela: o `cjsg` do TJGO não roda no Google Colab nem em CI.
 
 Detalhes em [Instalação e acesso](../setup.md#tjgo).

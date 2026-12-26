@@ -51,8 +51,8 @@ raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
 janela com perfil temporário, só para gerar os tokens; a janela fica
 aberta para as chamadas seguintes e fecha com [`close()`](#juscraper.courts.tse.client.TSEScraper.close), na saída
 do `with` ou no fim do processo. As páginas vêm por pedidos HTTP
-comuns. Precisa do extra
-`juscraper[navegador]` e de um computador com tela: não roda no
+comuns. Precisa de
+um desses navegadores instalado e de um computador com tela: não roda no
 Google Colab nem em CI. Se o hCaptcha mostrar um desafio na janela, a
 coleta para.
 
@@ -84,7 +84,6 @@ explícitas, as páginas vêm como a API as serviu.
         ou `tipo_decisao` desconhecido, ou página além dos
         primeiros 10.000 resultados.
   * **ValidationError** – Filtro inválido, como `tamanho_pagina` acima de 250.
-  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – Sem o Playwright (extra `juscraper[navegador]`).
   * **TokenDoCaptchaError** – O Chrome não deu o token (o hCaptcha pediu um
         desafio, a janela foi fechada, ou não há Chrome, Chromium ou
         Edge instalado); fica em `juscraper.core.token_no_navegador`.
@@ -436,10 +435,10 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 #### *field* codigos_decisao *: Annotated[list[Any], IdsDoLote(lambda: int | np.integer | float | str, recusa=Recusa('codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos', coluna='codigo_decisao', dica=_dica_do_codigo_solto), id_solto=False, tabela=_codigos_da_tabela)]* *[Required]*
 
 * **Constraints:**
-  - **tipo_do_item** = <function <lambda> at 0x7f1c417bef20>
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f1c417beca0>)
+  - **tipo_do_item** = <function <lambda> at 0x7f7e95c6a200>
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f7e95c69f80>)
   - **id_solto** = False
-  - **tabela** = <function \_codigos_da_tabela at 0x7f1c417bf600>
+  - **tabela** = <function \_codigos_da_tabela at 0x7f7e95c6a8e0>
 
 ### *pydantic model* juscraper.courts.tse.schemas.InputCJSGTSE
 
@@ -458,7 +457,7 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f1c426b8b80>
+  - **func** = <function \_sem_item_vazio at 0x7f7e96cc0b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
@@ -472,7 +471,7 @@ Cada página pede um token do captcha; `None` usa o padrão.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f1c426b8cc0>
+  - **func** = <function \_reject_bool at 0x7f7e96cc0cc0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

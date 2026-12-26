@@ -534,7 +534,7 @@ uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">navegador</span></code></p></td>
 <td><p>Playwright</p></td>
-<td><p>STF (<code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_peca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code>, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um <code class="docutils literal notranslate"><span class="pre">waf_token</span></code>) e <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> (ou <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> no ambiente virtual ativo). Também o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TSE e do TJGO e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS, que usam o navegador já instalado no computador (ver <a class="reference internal" href="#tse">TSE</a>, <a class="reference internal" href="#tjgo">TJGO</a> e <a class="reference internal" href="#tjms">TJMS</a>).</p></td>
+<td><p>STF (<code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_peca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code>, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um <code class="docutils literal notranslate"><span class="pre">waf_token</span></code>) e <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> (ou <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> no ambiente virtual ativo). O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TSE e do TJGO e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS não precisam do extra: usam o navegador já instalado no computador (ver <a class="reference internal" href="#tse">TSE</a>, <a class="reference internal" href="#tjgo">TJGO</a> e <a class="reference internal" href="#tjms">TJMS</a>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tls</span></code></p></td>
 <td><p>curl_cffi</p></td>
@@ -804,8 +804,10 @@ numa conexão residencial no Brasil.</p></li>
 <li><p><strong>O juscraper não resolve CAPTCHA interativo.</strong> Quando o portal mostra a
 caixa de clique, o quebra-cabeça ou o desafio de imagens, a coleta para.
 Nenhum serviço pago de resolução de CAPTCHA entra no pacote.</p></li>
-<li><p><strong>Não traz dependência nova.</strong> O navegador é o Chrome da máquina, ligado
-pelo Playwright do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code>.</p></li>
+<li><p><strong>Não precisa de extra.</strong> O navegador é o Chrome da máquina, e o juscraper
+fala direto com a porta de depuração dele. Em 26 de dezembro de 2026, sem o
+Playwright instalado, o token gerado assim valeu na busca do TSE, do TJGO e
+do TJMS, também com a janela minimizada.</p></li>
 <li><p><strong>A janela fica aberta entre as chamadas.</strong> O raspador abre o Chrome no
 primeiro token e o usa nas chamadas seguintes, porque abri-lo muitas vezes
 seguidas bloqueia o endereço IP (ver <a class="reference internal" href="#tjgo">TJGO</a>). A janela fecha com
@@ -858,11 +860,8 @@ feito fora do navegador (ver <a class="reference internal" href="#captcha-num-ch
 <p>Por isso o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJGO abre o Chrome da máquina (ou o Chromium, ou o Edge)
 numa janela com perfil temporário, só para gerar os tokens, e a deixa aberta
 para as chamadas seguintes (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>);
-as páginas vêm por pedidos HTTP comuns. Ele precisa do extra
-<code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de um computador com tela:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>
-</pre></div>
-</div>
+as páginas vêm por pedidos HTTP comuns. Ele precisa de um desses navegadores
+instalado e de um computador com tela:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjgo</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span>  <span class="c1"># ou jus.scraper("tjgo", navegador="/caminho/do/chrome")</span>
@@ -922,10 +921,7 @@ navegador (ver <a class="reference internal" href="#captcha-num-chrome-comum">CA
 Edge) numa janela com perfil temporário, só para gerar os tokens, e a deixa
 aberta para as chamadas seguintes (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>);
 os processos e os documentos vêm por pedidos HTTP comuns. Ele
-precisa do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de um computador com tela:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>
-</pre></div>
-</div>
+precisa de um desses navegadores instalado e de um computador com tela:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjms</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjms"</span><span class="p">)</span>  <span class="c1"># ou jus.scraper("tjms", navegador="/caminho/do/chrome")</span>
@@ -959,11 +955,8 @@ feito fora do navegador (ver <a class="reference internal" href="#captcha-num-ch
 <p>Por isso o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
 janela com perfil temporário, só para gerar os tokens, e a deixa aberta para as
 chamadas seguintes (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>);
-as páginas vêm por pedidos HTTP comuns. Ele precisa do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de
-um computador com tela:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>
-</pre></div>
-</div>
+as páginas vêm por pedidos HTTP comuns. Ele precisa de um desses navegadores
+instalado e de um computador com tela:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tse</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tse"</span><span class="p">)</span>  <span class="c1"># ou jus.scraper("tse", navegador="/caminho/do/chrome")</span>

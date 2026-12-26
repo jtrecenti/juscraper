@@ -2125,7 +2125,9 @@ extras com nome de tribunal:</p>
 <p>O pip não falha com um extra que não existe mais: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'juscraper[stf]'</span></code> instala o juscraper sem o Playwright, só com um aviso
 (<code class="docutils literal notranslate"><span class="pre">WARNING:</span> <span class="pre">juscraper</span> <span class="pre">0.7.0</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">provide</span> <span class="pre">the</span> <span class="pre">extra</span> <span class="pre">'stf'</span></code>). A primeira
 chamada que precisa do pacote levanta então <code class="docutils literal notranslate"><span class="pre">ExtraAusenteError</span></code>, com o extra
-a instalar (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'juscraper[navegador]'</span></code>).</p>
+a instalar (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'juscraper[navegador]'</span></code>). Depois da 0.7.0, o
+<code class="docutils literal notranslate"><span class="pre">navegador</span></code> só serve ao STF e ao TJPE: o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TSE e do
+TJGO e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS usam o Chrome já instalado no computador, sem extra.</p>
 </section>
 <section id="jusbrscraper-auth-firefox-removido-use-auth-govbr">
 <h3><code class="docutils literal notranslate"><span class="pre">JusbrScraper.auth_firefox()</span></code>: removido, use <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code><a class="headerlink" href="#jusbrscraper-auth-firefox-removido-use-auth-govbr" title="Link para este cabeçalho">¶</a></h3>

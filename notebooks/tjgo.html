@@ -468,7 +468,7 @@
 <p>A <a class="reference external" href="https://projudi.tjgo.jus.br/ConsultaJurisprudencia">busca de jurisprudência do TJGO</a>, no Projudi, exige um token de CAPTCHA (o Cloudflare Turnstile, um teste para barrar robôs) a cada termo buscado, gerado no navegador e conferido pelo servidor. Pedidos HTTP simples não geram esse token, mas um Chrome comum o gera sem pedir nada a quem usa. Por isso, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar os tokens, e a deixa aberta para as chamadas seguintes, até <code class="docutils literal notranslate"><span class="pre">tjgo.close()</span></code> ou o fim do programa; as páginas vêm por pedidos HTTP comuns.</p>
 <p>Isso tem duas consequências para quem roda o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>:</p>
 <ul class="simple">
-<li><p>é preciso instalar o extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code>: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;juscraper[navegador]&quot;</span></code>;</p></li>
+<li><p>é preciso ter o Chrome, o Chromium ou o Edge instalado;</p></li>
 <li><p>é preciso um computador com tela: o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJGO não roda no Google Colab nem em CI.</p></li>
 </ul>
 <p>Detalhes em <a class="reference internal" href="../setup.html#tjgo"><span class="std std-ref">Instalação e acesso</span></a>.</p>

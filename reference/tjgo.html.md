@@ -74,8 +74,8 @@ páginas seguintes do mesmo termo vêm sem token. O raspador abre o
 Chrome da máquina numa janela com perfil temporário, só para gerar
 os tokens; a janela fica aberta para as chamadas seguintes e fecha
 com [`close()`](#juscraper.courts.tjgo.client.TJGOScraper.close), na saída do `with` ou no fim do processo. As
-páginas vêm por pedidos HTTP comuns. Precisa do extra `juscraper[navegador]` e de um computador
-com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
+páginas vêm por pedidos HTTP comuns. Precisa do Chrome, do Chromium ou
+do Edge instalado e de um computador com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
 a caixa “Confirme que é humano” na janela, a coleta para.
 
 O formulário filtra só pela data de publicação (`data_publicacao_*`);
@@ -110,7 +110,6 @@ compare com um termo muito comum antes de ler uma queda.
   * **ValidationError** – Filtro inválido, inclusive código que os seletores
         do formulário não oferecem para a instância, `id_area` e
         `id_serventia_subtipo`, ou combinação deles que o formulário não monta.
-  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – Sem o Playwright (extra `juscraper[navegador]`).
   * **TokenDoCaptchaError** – O Chrome não deu o token (pediu o clique de
         uma pessoa, a janela foi fechada, ou não há navegador
         instalado); fica em `juscraper.core.token_no_navegador`.
@@ -151,8 +150,8 @@ Baixa o PDF do inteiro teor de uma decisão da busca.
 O raspador que fez a busca baixa sem token os arquivos que ela
 listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
 salva de outro dia, ou de outro raspador) pede um token do Cloudflare
-Turnstile só para ele, como o [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg): precisa do extra
-`juscraper[navegador]` e de um computador com tela. O PDF que já
+Turnstile só para ele, como o [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg): precisa do Chrome
+instalado e de um computador com tela. O PDF que já
 está no destino volta sem pedido.
 
 * **Parâmetros:**
@@ -166,7 +165,6 @@ está no destino volta sem pedido.
         gravado. `ArquivoIndisponivelError`, a subclasse, quando ele
         diz que o arquivo não está disponível ou está bloqueado, como
         ao id que não conhece.
-  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O arquivo pede token, e falta o Playwright.
   * **TokenDoCaptchaError** – O arquivo pede token, e o Chrome não o deu.
   * **TurnstileRecusadoError** – O Projudi recusou todos os tokens.
 * **Retorna:**
@@ -209,7 +207,6 @@ linha não interrompe o lote.
 * **Levanta:**
   * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
         `diretorio` ou `retomada` de tipo errado; nada é pedido.
-  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – Um arquivo pede token, e falta o Playwright.
   * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
 * **Retorna:**
   As linhas da entrada com `caminho_acordao` (`None` na falha) e
@@ -340,7 +337,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=False`, e `0`, o padrão.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f1c426b8ae0>
+  - **func** = <function \_id_como_texto at 0x7f7e96cc0ae0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -348,7 +345,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 `0` todas, `1` cível, `2` criminal. Com `segundo_grau=False`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f1c426b8ae0>
+  - **func** = <function \_id_como_texto at 0x7f7e96cc0ae0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -356,7 +353,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f1c426b8ae0>
+  - **func** = <function \_id_como_texto at 0x7f7e96cc0ae0>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -369,7 +366,7 @@ Itens por página (`qtdeItensPagina`), até 50, o máximo do formulário.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f1c426b8cc0>
+  - **func** = <function \_reject_bool at 0x7f7e96cc0cc0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *property* codigo_da_instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*

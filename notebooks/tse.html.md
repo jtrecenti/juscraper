@@ -6,7 +6,7 @@ O portal de jurisprudência do TSE ([jurisprudencia.tse.jus.br](https://jurispru
 
 Isso tem duas consequências para quem roda o `cjsg`:
 
-- é preciso instalar o extra `navegador`: `pip install "juscraper[navegador]"`;
+- é preciso ter o Chrome, o Chromium ou o Edge instalado;
 - é preciso um computador com tela, porque a janela do Chrome abre de verdade. O `cjsg` não roda no Google Colab nem em CI.
 
 O portal dos tribunais regionais eleitorais ([jurisprudencia-tres.tse.jus.br](https://jurisprudencia-tres.tse.jus.br/)) usa os mesmos serviços, com o mesmo CAPTCHA na busca. Por isso, o `cjsg` e os catálogos aceitam `tribunal=`, e o download do inteiro teor também funciona com o código de uma decisão de um TRE. O download e os catálogos não pedem CAPTCHA nem navegador:

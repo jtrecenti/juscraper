@@ -564,8 +564,8 @@ páginas seguintes do mesmo termo vêm sem token. O raspador abre o
 Chrome da máquina numa janela com perfil temporário, só para gerar
 os tokens; a janela fica aberta para as chamadas seguintes e fecha
 com <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.close" title="juscraper.courts.tjgo.client.TJGOScraper.close"><code class="xref py py-meth docutils literal notranslate"><span class="pre">close()</span></code></a>, na saída do <code class="docutils literal notranslate"><span class="pre">with</span></code> ou no fim do processo. As
-páginas vêm por pedidos HTTP comuns. Precisa do extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e de um computador
-com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
+páginas vêm por pedidos HTTP comuns. Precisa do Chrome, do Chromium ou
+do Edge instalado e de um computador com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
 a caixa “Confirme que é humano” na janela, a coleta para.</p>
 <p>O formulário filtra só pela data de publicação (<code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>);
 a data que a página mostra é a do julgamento.</p>
@@ -600,7 +600,6 @@ compare com um termo muito comum antes de ler uma queda.</p>
 <li><p><strong>ValidationError</strong> – Filtro inválido, inclusive código que os seletores
     do formulário não oferecem para a instância, <code class="docutils literal notranslate"><span class="pre">id_area</span></code> e
     <code class="docutils literal notranslate"><span class="pre">id_serventia_subtipo</span></code>, ou combinação deles que o formulário não monta.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Sem o Playwright (extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>).</p></li>
 <li><p><strong>TokenDoCaptchaError</strong> – O Chrome não deu o token (pediu o clique de
     uma pessoa, a janela foi fechada, ou não há navegador
     instalado); fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.core.token_no_navegador</span></code>.</p></li>
@@ -648,8 +647,8 @@ teor, que <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGO
 O raspador que fez a busca baixa sem token os arquivos que ela
 listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
 salva de outro dia, ou de outro raspador) pede um token do Cloudflare
-Turnstile só para ele, como o <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>: precisa do extra
-<code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e de um computador com tela. O PDF que já
+Turnstile só para ele, como o <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>: precisa do Chrome
+instalado e de um computador com tela. O PDF que já
 está no destino volta sem pedido.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
@@ -667,7 +666,6 @@ PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;di
     gravado. <code class="docutils literal notranslate"><span class="pre">ArquivoIndisponivelError</span></code>, a subclasse, quando ele
     diz que o arquivo não está disponível ou está bloqueado, como
     ao id que não conhece.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – O arquivo pede token, e falta o Playwright.</p></li>
 <li><p><strong>TokenDoCaptchaError</strong> – O arquivo pede token, e o Chrome não o deu.</p></li>
 <li><p><strong>TurnstileRecusadoError</strong> – O Projudi recusou todos os tokens.</p></li>
 </ul>
@@ -721,7 +719,6 @@ caminho gravado.</p></li>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>pydantic.ValidationError</strong> – <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> que não é <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>, ou
     <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de tipo errado; nada é pedido.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Um arquivo pede token, e falta o Playwright.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de outra tabela.</p></li>
 </ul>
 </dd>
@@ -884,7 +881,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fe2207bcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f50152b4c20&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -898,7 +895,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fe2207bcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f50152b4c20&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -912,7 +909,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fe2207bcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f50152b4c20&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
@@ -933,7 +930,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fe2207bce00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f50152b4e00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
