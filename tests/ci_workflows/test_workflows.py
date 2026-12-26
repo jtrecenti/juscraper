@@ -25,7 +25,7 @@ WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 # tribunal de propósito e fica fora da regra de não silenciar.
 BLOQUEANTES = ("changelog.yml", "lint.yml", "quality.yml", "tests.yml")
 # A suíte offline sem os testes ``gate``, que rodam só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
-SUITE_SEM_GATES = 'pytest -n auto -m "not integration and not gate"'
+SUITE_SEM_GATES = 'pytest -n logical -m "not integration and not gate"'
 
 
 # Escolha do Python fora do `python-version` do setup-uv. O `-p` só conta logo
@@ -263,16 +263,16 @@ def test_gates_rodam_so_na_perna_de_cobertura():
     rodariam o que ele deixa de fora (a integração ao vivo).
     """
     (filtro,) = re.findall(r"-m '([^']*)'", pyproject()["tool"]["pytest"]["ini_options"]["addopts"])
-    assert f'pytest -n auto -m "{filtro} and not gate"' == SUITE_SEM_GATES
+    assert f'pytest -n logical -m "{filtro} and not gate"' == SUITE_SEM_GATES
     suites = sorted(
         (nome, passo.get("if", ""), passo["run"])
         for nome, job in workflow("tests.yml")["jobs"].items()
         for passo in job["steps"]
-        if re.search(r"\bpytest -n auto\b", passo.get("run", ""))
+        if re.search(r"\bpytest -n logical\b", passo.get("run", ""))
     )
     assert suites == [
         ("pytest", "${{ !matrix.cobertura }}", f"uv run {SUITE_SEM_GATES}"),
-        ("pytest", "${{ matrix.cobertura }}", "uv run pytest -n auto --cov --cov-report="),
+        ("pytest", "${{ matrix.cobertura }}", "uv run pytest -n logical --cov --cov-report="),
         ("pytest-pisos", "", f"uv run --no-sync {SUITE_SEM_GATES}"),
         ("pytest-windows", "", f"uv run {SUITE_SEM_GATES}"),
     ]
@@ -613,7 +613,7 @@ def test_suite_inteira_com_historico_completo():
     for nome, job in workflow("tests.yml")["jobs"].items():
         runs = [passo.get("run", "") for passo in job.get("steps", [])]
         # A suíte inteira: pytest sem caminho de teste (a perna do site roda um arquivo só).
-        if any(re.search(r"\buv run\b.*\bpytest -n auto\b(?!.*\btests/)", run) for run in runs):
+        if any(re.search(r"\buv run\b.*\bpytest -n logical\b(?!.*\btests/)", run) for run in runs):
             (checkout,) = [passo for passo in job["steps"] if passo.get("uses", "").startswith("actions/checkout@")]
             assert checkout.get("with", {}).get("fetch-depth") == 0, nome
             pernas.append(nome)
