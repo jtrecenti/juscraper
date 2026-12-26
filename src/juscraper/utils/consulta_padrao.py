@@ -210,13 +210,10 @@ def padronizar_pje(saida: pd.DataFrame) -> Tabelas:
     processos = nao_encontrado_na_linha_so_com_numero(com_chave(saida))
     pecas = {}
     if "pecas" in processos:
-        arquivos = pd.Series(
-            [[{"arquivo": arquivo} for arquivo in lista] if isinstance(lista, list) else None
-             for lista in processos["pecas"]],
-            index=processos.index,
-            dtype=object,
-        )
-        pecas["pecas"] = linhas_da_lista(processos.assign(pecas=arquivos), "pecas")
+        arquivos = [
+            {**chave, "arquivo": arquivo} for chave, lista in listas_com_chave(processos, "pecas") for arquivo in lista
+        ]
+        pecas["pecas"] = tabela(arquivos, CHAVE)
     if "pecas_falhas" in processos:
         pecas["pecas_falhas"] = linhas_da_lista(processos, "pecas_falhas")
     return padronizada(

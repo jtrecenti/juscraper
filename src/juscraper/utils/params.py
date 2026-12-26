@@ -248,20 +248,21 @@ def raise_on_extra_kwargs(
             the function returns ``None`` and the caller is expected to
             ``raise`` the original exception.
     """
-    extras = [err for err in exc.errors() if err["type"] == "extra_forbidden"]
-    if extras and len(extras) == len(exc.errors()):
-        valid_fields = list(schema_cls.model_fields) if schema_cls is not None else []
-        parts = []
-        for err in extras:
-            name = str(err["loc"][-1])
-            close = difflib.get_close_matches(name, valid_fields, n=1, cutoff=0.7)
-            if close:
-                parts.append(f"'{name}' (você quis dizer '{close[0]}'?)")
-            elif name == "diretorio" and "retomada" in valid_fields:
-                parts.append(f"'{name}' (para gravar a coleta numa pasta, use 'retomada')")
-            else:
-                parts.append(repr(name))
-        raise TypeError(mensagem_de_kwargs_inesperados(method, parts)) from exc
+    erros = exc.errors()
+    if any(err["type"] != "extra_forbidden" for err in erros):
+        return
+    valid_fields = list(schema_cls.model_fields) if schema_cls is not None else []
+    parts = []
+    for err in erros:
+        name = str(err["loc"][-1])
+        close = difflib.get_close_matches(name, valid_fields, n=1, cutoff=0.7)
+        if close:
+            parts.append(f"'{name}' (você quis dizer '{close[0]}'?)")
+        elif name == "diretorio" and "retomada" in valid_fields:
+            parts.append(f"'{name}' (para gravar a coleta numa pasta, use 'retomada')")
+        else:
+            parts.append(repr(name))
+    raise TypeError(mensagem_de_kwargs_inesperados(method, parts)) from exc
 
 
 def _juntar_datas(kwargs: dict, **nominais: Any) -> dict[str, Any]:

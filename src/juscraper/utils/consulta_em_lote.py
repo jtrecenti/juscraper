@@ -161,16 +161,15 @@ def consultar_em_lote(
         TypeError: ``retomada`` sem ``lote.tabela_do_item``.
         ColetaParcialError: Com ``retomada``, o lote encerrado com itens sem consulta.
     """
-    tabela_do_item = lote.tabela_do_item
-    if retomada is not None and tabela_do_item is None:
-        raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
+    pasta = None
+    if retomada is not None:
+        if lote.tabela_do_item is None:
+            raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
+        pasta = _PastaDoLote(retomada, retomada.gravadas(), lote.tabela_do_item)
     intervalo = IntervaloEntrePedidos()
     espera = partial(intervalo.pedido, lote.sleep_time) if lote.sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
     feitas: dict[str, _Consulta] = {}
-    pasta = None
-    if retomada is not None and tabela_do_item is not None:
-        pasta = _PastaDoLote(retomada, retomada.gravadas(), tabela_do_item)
     avisar_mantidos = contextlib.nullcontext() if pasta is None else pasta.avisar_mantidos(descricao)
     with avisar_mantidos, tqdm(cnjs, desc=descricao, disable=descricao is None) as barra:
         pendentes = _itens_pendentes(barra, pasta, lote.refazer)
